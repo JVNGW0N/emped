@@ -1,0 +1,203 @@
+class_name CharacterStyleData
+extends RefCounted
+
+enum StyleId {
+	BRAWLER,
+	SPY,
+	ESPER,
+	AI_ENEMY,
+}
+
+enum AccessoryId {
+	FLAME_GAUNTLET,
+	CYBER_BLADE,
+}
+
+const KNOCKBACK_FRICTION := 24.0
+const STANDARD_PUSH_DIST_3M := 3.0
+# v = sqrt(2 * a * d): 3.0m horizontal knockback at 24.0 m/s^2 friction -> 12.0 m/s
+const STANDARD_PUSH_KB := 12.0
+# Standard finisher knockback speed (~5.3m slide)
+const STANDARD_FINISHER_KB := 16.0
+
+static func get_style_config(style_id: StyleId) -> Dictionary:
+	match style_id:
+		StyleId.BRAWLER:
+			return {
+				"id": StyleId.BRAWLER,
+				"name": "격투가",
+				"hotkey": "F1",
+				"color": Color(0.18, 0.45, 0.96),
+				"visor_color": Color(0.85, 0.94, 1.0),
+				"capsule_radius": 0.42,
+				"capsule_height": 1.75,
+				"max_hp": 100.0,
+				"max_mp": 100.0,
+				"speed_mult": 1.0,
+				"atk_speed_mult": 1.0,
+				"jump_mult": 1.0,
+				"reach_mult": 1.0,
+				"chase_speed": 30.0,
+				"c_combo": [
+					_make_move("c1", "정권 지르기", 8.0, 0.10, 0.16, 0.24, 2.2, 0.0, 0.34, 1.9, false, false, false, Color(0.35, 0.7, 1.0)),
+					_make_move("c2", "연속 훅", 9.0, 0.10, 0.16, 0.24, 2.5, 0.0, 0.36, 2.0, false, false, false, Color(0.35, 0.7, 1.0)),
+					_make_move("c3", "강타 밀치기", 13.0, 0.12, 0.20, 0.32, STANDARD_PUSH_KB, 1.8, 0.58, 2.2, false, true, false, Color(0.25, 0.85, 1.0)),
+				],
+				"c_chase": _make_move("c_chase", "추격 피니시", 18.0, 0.08, 0.20, 0.34, STANDARD_FINISHER_KB, 4.4, 0.68, 2.3, true, false, false, Color(1.0, 0.75, 0.2)),
+				"x_combo": [
+					_make_move("x1", "어퍼컷 띄우기", 14.0, 0.14, 0.22, 0.34, 2.6, 11.4, 0.88, 2.1, true, true, false, Color(0.4, 0.9, 1.0)),
+				],
+				"x_chase": [
+					_make_move("x_chase", "공중 도약 스매시", 18.0, 0.08, 0.22, 0.34, 16.5, -2.5, 0.65, 2.3, true, false, false, Color(1.0, 0.6, 0.15)),
+				],
+				"air_c": _make_move("air_c", "공중 2연속 돌려차기", 8.0, 0.08, 0.28, 0.36, 10.5, 2.8, 0.48, 2.2, false, false, false, Color(0.45, 0.8, 1.0)),
+				"air_x": _make_move("air_x", "공중 급강하 내려찍기", 16.0, 0.10, 0.45, 0.36, 13.5, 4.2, 0.60, 2.7, true, false, false, Color(1.0, 0.55, 0.2)),
+			}
+
+		StyleId.SPY:
+			return {
+				"id": StyleId.SPY,
+				"name": "스파이",
+				"hotkey": "F2",
+				"color": Color(0.13, 0.14, 0.18),
+				"visor_color": Color(1.0, 0.2, 0.3),
+				"capsule_radius": 0.34,
+				"capsule_height": 1.70,
+				"max_hp": 85.0,
+				"max_mp": 100.0,
+				"speed_mult": 1.35,
+				"atk_speed_mult": 1.30,
+				"jump_mult": 1.05,
+				"reach_mult": 1.0,
+				"chase_speed": 46.0,
+				"c_combo": [
+					_make_move("c1", "고속 단검 1타", 6.0, 0.08, 0.12, 0.18, 1.8, 0.0, 0.30, 1.85, false, false, false, Color(0.9, 0.2, 0.35)),
+					_make_move("c2", "고속 단검 2타", 6.0, 0.08, 0.12, 0.18, 2.0, 0.0, 0.30, 1.85, false, false, false, Color(0.9, 0.2, 0.35)),
+					_make_move("c3", "회전 베기 3타", 8.0, 0.08, 0.14, 0.20, 2.4, 0.0, 0.32, 1.95, false, false, false, Color(0.95, 0.25, 0.4)),
+					_make_move("c4", "섬광 밀치기 4타", 11.0, 0.10, 0.18, 0.28, STANDARD_PUSH_KB, 2.0, 0.58, 2.1, false, true, false, Color(1.0, 0.3, 0.45)),
+				],
+				"c_chase": _make_move("c_chase", "순간이동급 추격 베기", 17.0, 0.06, 0.18, 0.30, STANDARD_FINISHER_KB, 3.8, 0.65, 2.2, true, false, false, Color(1.0, 0.15, 0.45)),
+				"x_combo": [
+					_make_move("x1", "연속 발차기 1타", 9.0, 0.10, 0.16, 0.24, 2.0, 7.6, 0.58, 2.0, true, false, false, Color(1.0, 0.35, 0.35)),
+					_make_move("x2", "연속 발차기 띄우기", 11.0, 0.10, 0.18, 0.30, 2.4, 11.2, 0.88, 2.1, true, true, false, Color(1.0, 0.2, 0.4)),
+				],
+				"x_chase": [
+					_make_move("x_chase_1", "공중 난무 1타", 9.0, 0.05, 0.16, 0.24, 1.5, 5.2, 0.60, 2.1, false, true, false, Color(1.0, 0.3, 0.5)),
+					_make_move("x_chase_2", "공중 난무 피니시", 14.0, 0.06, 0.18, 0.30, 16.5, 3.0, 0.65, 2.3, true, false, false, Color(1.0, 0.1, 0.35)),
+				],
+				"air_c": _make_move("air_c", "공중 암기 투척/베기", 11.0, 0.07, 0.18, 0.24, 8.5, 2.0, 0.42, 2.0, false, false, true, Color(0.9, 0.25, 0.4)),
+				"air_x": _make_move("air_x", "대각선 급강하 드릴 킥", 16.0, 0.08, 0.45, 0.30, 14.8, 2.6, 0.58, 2.3, true, false, false, Color(1.0, 0.2, 0.2)),
+			}
+
+		StyleId.ESPER:
+			return {
+				"id": StyleId.ESPER,
+				"name": "에스퍼",
+				"hotkey": "F3",
+				"color": Color(0.58, 0.22, 0.92),
+				"visor_color": Color(0.92, 0.72, 1.0),
+				"capsule_radius": 0.33,
+				"capsule_height": 1.82,
+				"max_hp": 85.0,
+				"max_mp": 120.0,
+				"speed_mult": 1.0,
+				"atk_speed_mult": 1.0,
+				"jump_mult": 1.20,
+				"reach_mult": 1.40,
+				"chase_speed": 28.0,
+				"c_combo": [
+					_make_move("c1", "염동 파동 1타", 9.0, 0.11, 0.18, 0.24, 2.4, 0.0, 0.36, 2.6, false, false, false, Color(0.75, 0.4, 1.0)),
+					# 1.1x stronger horizontal knockback than standard finisher (16.0 * 1.1 = 17.6)
+					_make_move("c2", "초염동 밀치기 2타", 13.0, 0.12, 0.20, 0.30, STANDARD_FINISHER_KB * 1.1, 2.2, 0.62, 2.8, false, true, false, Color(0.85, 0.35, 1.0)),
+				],
+				"c_chase": _make_move("c_chase", "원거리 염동 충격파", 16.0, 0.10, 0.20, 0.32, 16.0, 3.6, 0.62, 2.2, true, false, true, Color(0.9, 0.45, 1.0)),
+				"x_combo": [
+					_make_move("x1", "초대형 염동 폭발", 18.0, 0.18, 0.24, 0.42, 22.5, 5.2, 0.75, 3.2, true, false, false, Color(0.85, 0.25, 1.0)),
+				],
+				"x_chase": [],
+				"air_c": _make_move("air_c", "공중 부유 염동 충격파", 13.0, 0.10, 0.22, 0.28, 13.0, 2.4, 0.48, 2.2, false, false, true, Color(0.8, 0.45, 1.0)),
+				"air_x": _make_move("air_x", "지면 염동 폭발 투하", 18.0, 0.12, 0.28, 0.38, 17.5, 5.0, 0.68, 3.8, true, false, false, Color(0.95, 0.3, 1.0)),
+			}
+
+		_: # AI_ENEMY
+			return {
+				"id": StyleId.AI_ENEMY,
+				"name": "AI 파이터",
+				"hotkey": "AI",
+				"color": Color(0.92, 0.20, 0.22),
+				"visor_color": Color(1.0, 0.9, 0.4),
+				"capsule_radius": 0.42,
+				"capsule_height": 1.75,
+				"max_hp": 100.0,
+				"max_mp": 100.0,
+				"speed_mult": 0.96,
+				"atk_speed_mult": 0.92,
+				"jump_mult": 1.0,
+				"reach_mult": 1.0,
+				"chase_speed": 26.0,
+				"c_combo": [
+					_make_move("c1", "AI 약공격 1", 7.0, 0.12, 0.16, 0.24, 2.0, 0.0, 0.32, 1.9, false, false, false, Color(1.0, 0.35, 0.3)),
+					_make_move("c2", "AI 약공격 2", 8.0, 0.12, 0.16, 0.24, 2.4, 0.0, 0.34, 2.0, false, false, false, Color(1.0, 0.35, 0.3)),
+					_make_move("c3", "AI 약공격 3", 11.0, 0.14, 0.18, 0.34, STANDARD_PUSH_KB, 2.0, 0.52, 2.1, false, false, false, Color(1.0, 0.5, 0.2)),
+				],
+				"c_chase": {},
+				"x_combo": [
+					_make_move("x1", "AI 강공격", 14.0, 0.20, 0.20, 0.40, 14.5, 5.8, 0.68, 2.2, true, false, false, Color(1.0, 0.2, 0.15)),
+				],
+				"x_chase": [],
+				"air_c": _make_move("air_c", "AI 공중 킥", 10.0, 0.10, 0.20, 0.30, 9.0, 2.0, 0.42, 2.0, false, false, false, Color(1.0, 0.4, 0.3)),
+				"air_x": _make_move("air_x", "AI 공중 찍기", 14.0, 0.12, 0.40, 0.35, 12.0, 3.5, 0.55, 2.4, true, false, false, Color(1.0, 0.3, 0.2)),
+			}
+
+static func get_accessory_config(acc_id: AccessoryId) -> Dictionary:
+	match acc_id:
+		AccessoryId.FLAME_GAUNTLET:
+			return {
+				"id": AccessoryId.FLAME_GAUNTLET,
+				"name": "화염 건틀릿",
+				"hotkey": "1",
+				"mp_cost": 25.0,
+				"color": Color(1.0, 0.24, 0.08),
+			}
+		AccessoryId.CYBER_BLADE:
+			return {
+				"id": AccessoryId.CYBER_BLADE,
+				"name": "사이버 블레이드",
+				"hotkey": "2",
+				"mp_cost": 25.0,
+				"color": Color(0.20, 0.88, 1.0),
+			}
+	return {}
+
+static func _make_move(
+	id: String,
+	label: String,
+	damage: float,
+	windup: float,
+	active: float,
+	recovery: float,
+	kb_horiz: float,
+	kb_vert: float,
+	hitstun: float,
+	radius: float,
+	is_strong_mp: bool,
+	opens_chase: bool,
+	spawns_projectile: bool,
+	fx_color: Color
+) -> Dictionary:
+	return {
+		"id": id,
+		"label": label,
+		"damage": damage,
+		"windup": windup,
+		"active": active,
+		"recovery": recovery,
+		"kb_horiz": kb_horiz,
+		"kb_vert": kb_vert,
+		"hitstun": hitstun,
+		"radius": radius,
+		"is_strong_mp": is_strong_mp,
+		"opens_chase": opens_chase,
+		"spawns_projectile": spawns_projectile,
+		"fx_color": fx_color,
+	}
