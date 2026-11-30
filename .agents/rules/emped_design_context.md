@@ -32,11 +32,13 @@ This workspace (`emped`) is a Godot 4.7 3D quarter-view brawler inspired by **Ge
   - **Playable 3D HQ / Training Hub (본부)**: Boot into a live interactive 3D hub where the player can immediately move, test combos/accessories on a training dummy, and open Lobby/Room/Loadout menus without leaving the arena feel.
 
 ## 3. Lobby, HQ & Waiting Room UX Flow
-1. **Main Hub / HQ (본부 · 연습장 겸용)**: Live 3D training ground with dummy bot + floating overlay buttons (`방 만들기 / 대전 시작`, `마이룸 · 장비/스타일 세팅`, `연습 모드 설정`, `키 설정`).
-2. **Waiting Room (대기실)**:
-   - Mode selector: **개인 난투 (FFA 2~4인)** / **팀전 (Red vs Blue)** / **1:1 듀얼** / **연습장**.
-   - Player/AI slots (team toggle, add/remove AI bots, style/accessory preview).
-   - Map selector & match rules (Stocks `1~5`, Ring-Out ON/OFF, Item spawn rate).
-   - Ready / Start flow + match result screen with Rematch / Return to Waiting Room / Return to HQ.
-3. **My Room / Loadout (마이룸)**: Pick Style, Accessory, check 5 stats (`STR/TEC/SPD/JMP/DEF`), preview 14-slot move list, and customize colors/parts.
+1. **Full-Screen GetAmped Main Lobby (메인 로비)**: Live 3D rotating character showcase + Room List table (online room code + AI rooms) + Lobby Chat + Quick Start / Create Room + Top tabs (`대전 로비` / `마이룸·장비` / `챌린지` / `3D 연습장`).
+2. **Full-Screen Waiting Room (게임 대기방)**:
+   - Mode selector: **1:1 듀얼** / **4인 난투 (FFA)** / **2:2 팀전 (Red vs Blue)** / **챌린지 (3-Wave Boss)** / **본부 연습장**.
+   - RED TEAM vs BLUE TEAM / 4-slot character cards with host crown, `READY` toggle, AI bot slots, style/accessory preview.
+   - Map preview, match rules (`1/3/5` stocks, items ON/OFF), 4-char online Room Code copy/share.
+3. **3D My Room / Loadout (마이룸)**: Interactive 360° rotatable 3D character pedestal, 4 Base Styles (`F1~F4`), 10 Anime/Admiral Accessories (`1~0`: Ace, Cyber, Gravity, Chidori, Zoro, Luffy, Rasengan, Akainu, Aokiji, Kizaru), 5-stat bars (`STR/TEC/SPD/JMP/DEF`), and move command guide.
+
+## 4. Multi-Agent Team Workflow
+- For multi-file sprints (Lobby UI + Shaders/VFX + Combat + QA), activate the **`emped-agent-team`** skill (`.agents/skills/emped-agent-team/SKILL.md`) and follow its 5-role file ownership matrix and Visual Reference Bible (`references/visual_bible.md`).
 
