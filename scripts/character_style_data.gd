@@ -6,12 +6,16 @@ enum StyleId {
 	SPY,
 	ESPER,
 	AI_ENEMY,
+	WIND_SAMURAI,
 }
 
 enum AccessoryId {
 	FLAME_GAUNTLET,
 	CYBER_BLADE,
 	GRAVITY_HAMMER,
+	LIGHTNING_CLAW,
+	WIND_KATANA,
+	RUBBER_FIST,
 }
 
 const KNOCKBACK_FRICTION := 24.0
@@ -37,9 +41,10 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 		StyleId.BRAWLER:
 			return {
 				"id": StyleId.BRAWLER,
-				"name": "격투가",
+				"category": "닌자·체술",
+				"name": "시노비 격투가",
 				"hotkey": "F1",
-				"desc": "공수 밸런스와 강력한 근접 연타·어퍼컷이 강점인 정통 파이터.",
+				"desc": "[닌자·체술] 열혈 체술 연타와 강력한 어퍼 추격이 강점인 밸런스 파이터.",
 				"stats": {"str": 6, "tec": 5, "spd": 5, "jmp": 5, "def": 6},
 				"color": Color(0.18, 0.45, 0.96),
 				"visor_color": Color(0.85, 0.94, 1.0),
@@ -73,9 +78,10 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 		StyleId.SPY:
 			return {
 				"id": StyleId.SPY,
-				"name": "스파이",
+				"category": "닌자·암부",
+				"name": "그림자 닌자",
 				"hotkey": "F2",
-				"desc": "압도적인 스피드와 4연타·공중 난무로 상대를 몰아붙이는 암살자.",
+				"desc": "[닌자·암부] 초고속 4연타, 쿠나이 투척, 공중 난무로 몰아붙이는 암살자.",
 				"stats": {"str": 4, "tec": 7, "spd": 8, "jmp": 6, "def": 3},
 				"color": Color(0.13, 0.14, 0.18),
 				"visor_color": Color(1.0, 0.2, 0.3),
@@ -112,9 +118,10 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 		StyleId.ESPER:
 			return {
 				"id": StyleId.ESPER,
-				"name": "에스퍼",
+				"category": "닌자·술사",
+				"name": "차크라 술사",
 				"hotkey": "F3",
-				"desc": "긴 사거리와 강력한 염동 넉백으로 상대를 링아웃시키는 초능력자.",
+				"desc": "[닌자·술사] 긴 사거리와 강력한 충격파 밀치기로 링아웃시키는 초능력 술사.",
 				"stats": {"str": 5, "tec": 8, "spd": 5, "jmp": 7, "def": 4},
 				"color": Color(0.58, 0.22, 0.92),
 				"visor_color": Color(0.92, 0.72, 1.0),
@@ -140,6 +147,44 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 				"air_x": _make_move("air_x", "지면 염동 폭발 투하", 18.0, 0.12, 0.28, 0.38, 17.5, 5.0, 0.68, 3.8, true, false, false, Color(0.95, 0.3, 1.0)),
 				"d_c": _make_move("d_c", "염동 충격 돌진", 10.0, 0.09, 0.18, 0.24, 12.5, 2.2, 0.48, 2.4, false, false, false, Color(0.82, 0.42, 1.0)),
 				"d_x": _make_move("d_x", "사이코 웨이브 태클", 15.0, 0.12, 0.22, 0.34, 18.5, 4.2, 0.70, 2.6, true, false, false, Color(0.92, 0.3, 1.0)),
+			}
+
+		StyleId.WIND_SAMURAI:
+			return {
+				"id": StyleId.WIND_SAMURAI,
+				"category": "챔피언·전사",
+				"name": "질풍 검객",
+				"hotkey": "F4",
+				"desc": "[챔피언·전사] 빠른 찌르기와 회오리 띄우기 → 공중 최후의 일섬 추격에 특화된 검객!",
+				"stats": {"str": 6, "tec": 7, "spd": 7, "jmp": 6, "def": 4},
+				"color": Color(0.16, 0.54, 0.66),
+				"visor_color": Color(0.55, 0.96, 1.0),
+				"capsule_radius": 0.36,
+				"capsule_height": 1.78,
+				"max_hp": 92.0,
+				"max_mp": 110.0,
+				"speed_mult": 1.18,
+				"atk_speed_mult": 1.18,
+				"jump_mult": 1.08,
+				"reach_mult": 1.18,
+				"chase_speed": 42.0,
+				"c_combo": [
+					_make_move("c1", "강철 찌르기 1타", 7.0, 0.08, 0.14, 0.20, 2.0, 0.0, 0.32, 2.2, false, false, false, Color(0.45, 0.92, 1.0)),
+					_make_move("c2", "질풍 베기 2타", 8.0, 0.08, 0.15, 0.22, 2.6, 0.0, 0.36, 2.3, false, false, false, Color(0.35, 0.88, 1.0)),
+					_make_move("c3", "회오리 올려베기", 12.0, 0.10, 0.18, 0.28, 4.0, 11.6, 0.88, 2.5, false, true, false, Color(0.55, 0.98, 1.0)),
+				],
+				"c_chase": _make_move("c_chase", "최후의 질풍 참격!", 20.0, 0.06, 0.22, 0.34, 17.5, -3.0, 0.78, 2.6, true, false, false, Color(0.30, 0.96, 1.0)),
+				"x_combo": [
+					_make_move("x1", "회오리 폭풍 베기", 14.0, 0.12, 0.20, 0.32, 3.2, 12.0, 0.92, 2.5, true, true, false, Color(0.50, 0.95, 1.0)),
+				],
+				"x_chase": [
+					_make_move("x_chase_1", "공중 일섬 1타", 10.0, 0.05, 0.16, 0.22, 1.5, 5.0, 0.62, 2.3, false, true, false, Color(0.45, 0.95, 1.0)),
+					_make_move("x_chase_2", "최후의 숨결 피니시", 16.0, 0.06, 0.20, 0.30, 17.5, -3.5, 0.72, 2.6, true, false, false, Color(0.20, 0.98, 1.0)),
+				],
+				"air_c": _make_move("air_c", "공중 초승달 베기", 10.0, 0.07, 0.20, 0.26, 9.5, 2.4, 0.45, 2.3, false, false, false, Color(0.45, 0.92, 1.0)),
+				"air_x": _make_move("air_x", "질풍 급강하 찌르기", 16.0, 0.09, 0.42, 0.32, 14.5, 3.8, 0.62, 2.6, true, false, false, Color(0.30, 0.95, 1.0)),
+				"d_c": _make_move("d_c", "질풍검 돌진", 10.0, 0.06, 0.16, 0.22, 9.5, 2.0, 0.44, 2.3, false, false, false, Color(0.40, 0.94, 1.0)),
+				"d_x": _make_move("d_x", "회전 폭풍 베기", 15.0, 0.09, 0.20, 0.30, 16.0, 6.2, 0.74, 2.5, true, true, false, Color(0.35, 0.98, 1.0)),
 			}
 
 		_: # AI_ENEMY
@@ -181,32 +226,68 @@ static func get_accessory_config(acc_id: AccessoryId) -> Dictionary:
 		AccessoryId.FLAME_GAUNTLET:
 			return {
 				"id": AccessoryId.FLAME_GAUNTLET,
+				"category": "클래식",
 				"name": "화염 건틀릿",
 				"hotkey": "1",
 				"mp_cost": 25.0,
 				"color": Color(1.0, 0.24, 0.08),
 				"stat_mod": {"str": 2, "tec": 0, "spd": 0, "jmp": 0, "def": -1},
-				"desc": "양손 화염 건틀릿. Z+C 화염탄 / Z+X 화염 폭풍 / Z·D+XC·V+XC 폭발 3종 필살기!",
+				"desc": "[클래식] 양손 화염 건틀릿. Z+C 화염탄 / Z+X 화염 폭풍 / 폭발 3종 필살기!",
 			}
 		AccessoryId.CYBER_BLADE:
 			return {
 				"id": AccessoryId.CYBER_BLADE,
+				"category": "클래식",
 				"name": "사이버 블레이드",
 				"hotkey": "2",
 				"mp_cost": 25.0,
 				"color": Color(0.20, 0.88, 1.0),
 				"stat_mod": {"str": 0, "tec": 2, "spd": 1, "jmp": 0, "def": -1},
-				"desc": "광선 검기 블레이드. Z+C 2연발 검기 / Z+X 가드무시 레이저 / 일섬·사이버 레인!",
+				"desc": "[클래식] 광선 블레이드. Z+C 2연발 검기 / Z+X 가드무시 레이저 / 일섬·사이버 레인!",
 			}
 		AccessoryId.GRAVITY_HAMMER:
 			return {
 				"id": AccessoryId.GRAVITY_HAMMER,
+				"category": "챔피언·무구",
 				"name": "중력 해머",
 				"hotkey": "3",
 				"mp_cost": 25.0,
 				"color": Color(0.72, 0.26, 1.0),
 				"stat_mod": {"str": 3, "tec": 0, "spd": -1, "jmp": 0, "def": 1},
-				"desc": "초중량 워해머. Z+C 중력 끌어당기기 / Z+X 가드브레이크 내려찍기 / 회전·메테오 해머!",
+				"desc": "[챔피언·무구] 초중량 워해머. Z+C 중력 끌어당기기 / Z+X 가드브레이크 스매시!",
+			}
+		AccessoryId.LIGHTNING_CLAW:
+			return {
+				"id": AccessoryId.LIGHTNING_CLAW,
+				"category": "닌자·비술",
+				"name": "뇌전 수갑",
+				"hotkey": "4",
+				"mp_cost": 25.0,
+				"color": Color(0.28, 0.72, 1.0),
+				"stat_mod": {"str": 1, "tec": 2, "spd": 2, "jmp": 0, "def": -2},
+				"desc": "[닌자·비술] 양손 뇌전 오라! Z+C 유도 번개 표창 / Z+X 초고속 뇌절 관통 / Z 기린 낙뢰!",
+			}
+		AccessoryId.WIND_KATANA:
+			return {
+				"id": AccessoryId.WIND_KATANA,
+				"category": "챔피언·무구",
+				"name": "질풍 장검",
+				"hotkey": "5",
+				"mp_cost": 25.0,
+				"color": Color(0.45, 0.96, 0.90),
+				"stat_mod": {"str": 2, "tec": 1, "spd": 1, "jmp": 1, "def": -2},
+				"desc": "[챔피언·무구] 은청색 장검! Z+C 띄우기 회오리 / Z+X 광역 초승달 참 / Z 질풍 난무!",
+			}
+		AccessoryId.RUBBER_FIST:
+			return {
+				"id": AccessoryId.RUBBER_FIST,
+				"category": "해적·패기",
+				"name": "고무 해적 주먹",
+				"hotkey": "6",
+				"mp_cost": 25.0,
+				"color": Color(0.95, 0.16, 0.22),
+				"stat_mod": {"str": 2, "tec": 1, "spd": 1, "jmp": 1, "def": 0},
+				"desc": "[해적·패기] 원피스 모티브! Z+C 장거리 피스톨 / Z+X 가드브레이크 바주카 / Z 고무 개틀링 난타!",
 			}
 	return {}
 

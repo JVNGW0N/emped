@@ -167,6 +167,13 @@ func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictio
 			hmat.emission_energy_multiplier = 2.0
 			halo.material_override = hmat
 			style_ornament_root.add_child(halo)
+		CharacterStyleData.StyleId.WIND_SAMURAI:
+			# Flowing wild samurai ponytail + shoulder guard
+			var hair_mat := _make_ephemeral_mat(Color(0.14, 0.18, 0.24))
+			var pony := _add_box(style_ornament_root, Vector3(0.18, 0.44, 0.22), Vector3(0.0, 0.36, -0.34), hair_mat)
+			pony.rotation_degrees = Vector3(32.0, 0.0, 0.0)
+			var sash_mat := _make_ephemeral_mat(Color(0.35, 0.92, 0.96))
+			_add_box(style_ornament_root, Vector3(0.60, 0.09, 0.56), Vector3(0.0, 0.40, 0.0), sash_mat)
 		_:
 			# AI Fighter armored crest
 			var crest_mat := _make_ephemeral_mat(Color(1.0, 0.82, 0.2))

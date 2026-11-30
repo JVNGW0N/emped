@@ -149,9 +149,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("style_brawler"): _queue_net_act("tag_0")
 		elif event.is_action_pressed("style_spy"): _queue_net_act("tag_1")
 		elif event.is_action_pressed("style_esper"): _queue_net_act("tag_2")
+		elif event.is_action_pressed("style_wind"): _queue_net_act("tag_4")
 		elif event.is_action_pressed("equip_gauntlet"): _queue_net_act("acc_0")
 		elif event.is_action_pressed("equip_blade"): _queue_net_act("acc_1")
 		elif event.is_action_pressed("equip_hammer"): _queue_net_act("acc_2")
+		elif event.is_action_pressed("equip_lightning"): _queue_net_act("acc_3")
+		elif event.is_action_pressed("equip_katana"): _queue_net_act("acc_4")
+		elif event.is_action_pressed("equip_rubber"): _queue_net_act("acc_5")
 		elif event.is_action_pressed("jump"): _queue_net_act("jump")
 		elif event.is_action_pressed("grab"): _queue_net_act("grab")
 		elif event.is_action_pressed("attack_weak"):
@@ -176,6 +180,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		try_tag_style(CharacterStyleData.StyleId.SPY)
 	elif event.is_action_pressed("style_esper"):
 		try_tag_style(CharacterStyleData.StyleId.ESPER)
+	elif event.is_action_pressed("style_wind"):
+		try_tag_style(CharacterStyleData.StyleId.WIND_SAMURAI)
 	elif event.is_action_pressed("equip_gauntlet"):
 		if can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
@@ -185,6 +191,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("equip_hammer"):
 		if can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.GRAVITY_HAMMER)
+	elif event.is_action_pressed("equip_lightning"):
+		if can_swap_loadout():
+			equip_accessory(CharacterStyleData.AccessoryId.LIGHTNING_CLAW)
+	elif event.is_action_pressed("equip_katana"):
+		if can_swap_loadout():
+			equip_accessory(CharacterStyleData.AccessoryId.WIND_KATANA)
+	elif event.is_action_pressed("equip_rubber"):
+		if can_swap_loadout():
+			equip_accessory(CharacterStyleData.AccessoryId.RUBBER_FIST)
 	elif event.is_action_pressed("jump"):
 		try_jump()
 	elif event.is_action_pressed("grab"):

@@ -493,7 +493,7 @@ func _build_ui() -> void:
 	help_lbl.offset_top = -32
 	help_lbl.offset_bottom = -8
 	help_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	help_lbl.text = "방향키(×2대시) | V: 점프/낙법 | C: 약 | X(꾹=브레이크): 강 | X+C: 가드(대시·공중=필살기) | Z(홀드조준 +C/+X/+XC): 특수/필살기 | F: 잡기 | 1~3: 장비 | F1~3: 태그"
+	help_lbl.text = "방향키(×2대시) | V: 점프/낙법 | C: 약 | X(꾹=브레이크): 강 | X+C: 가드(대시·공중=필살기) | Z(조준점+C/+X/+XC): 특수/필살기 | F: 잡기 | 1~6: 장비 | F1~4: 태그"
 	help_lbl.add_theme_font_size_override("font_size", 12)
 	help_lbl.add_theme_color_override("font_color", Color(0.92, 0.94, 0.98, 0.90))
 	root.add_child(help_lbl)
@@ -758,13 +758,13 @@ func _build_myroom_modal(parent: Control) -> void:
 	hdr.add_theme_color_override("font_color", Color(0.85, 0.65, 1.0))
 	vb.add_child(hdr)
 
-	vb.add_child(_make_section_label("스타일 선택 (F1~F3 실시간 태그 가능)"))
+	vb.add_child(_make_section_label("스타일 선택 — 닌자 계열 (F1~F3) · 챔피언 계열 (F4)"))
 	var st_row := HBoxContainer.new()
-	st_row.add_theme_constant_override("separation", 8)
+	st_row.add_theme_constant_override("separation", 6)
 	vb.add_child(st_row)
-	for s_id in [CharacterStyleData.StyleId.BRAWLER, CharacterStyleData.StyleId.SPY, CharacterStyleData.StyleId.ESPER]:
+	for s_id in [CharacterStyleData.StyleId.BRAWLER, CharacterStyleData.StyleId.SPY, CharacterStyleData.StyleId.ESPER, CharacterStyleData.StyleId.WIND_SAMURAI]:
 		var cfg := CharacterStyleData.get_style_config(s_id)
-		var btn := _make_action_btn("%s (%s)" % [cfg["name"], cfg["hotkey"]], Color(0.24, 0.30, 0.42))
+		var btn := _make_action_btn("[%s]\n%s (%s)" % [cfg.get("category", ""), cfg["name"], cfg["hotkey"]], Color(0.24, 0.30, 0.42))
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.pressed.connect(func() -> void:
 			if is_instance_valid(_player):
@@ -774,13 +774,13 @@ func _build_myroom_modal(parent: Control) -> void:
 		st_row.add_child(btn)
 		_myroom_style_btns[s_id] = btn
 
-	vb.add_child(_make_section_label("액세서리 장착 (1~3 단축키)"))
+	vb.add_child(_make_section_label("액세서리 — 클래식(1~2) · 닌자 비술(4) · 챔피언 무구(3,5) · 해적 패기(6)"))
 	var acc_row := HBoxContainer.new()
-	acc_row.add_theme_constant_override("separation", 8)
+	acc_row.add_theme_constant_override("separation", 5)
 	vb.add_child(acc_row)
-	for a_id in [CharacterStyleData.AccessoryId.FLAME_GAUNTLET, CharacterStyleData.AccessoryId.CYBER_BLADE, CharacterStyleData.AccessoryId.GRAVITY_HAMMER]:
+	for a_id in [CharacterStyleData.AccessoryId.FLAME_GAUNTLET, CharacterStyleData.AccessoryId.CYBER_BLADE, CharacterStyleData.AccessoryId.GRAVITY_HAMMER, CharacterStyleData.AccessoryId.LIGHTNING_CLAW, CharacterStyleData.AccessoryId.WIND_KATANA, CharacterStyleData.AccessoryId.RUBBER_FIST]:
 		var acfg := CharacterStyleData.get_accessory_config(a_id)
-		var btn := _make_action_btn("%s [%s]" % [acfg["name"], acfg["hotkey"]], Color(0.24, 0.30, 0.42))
+		var btn := _make_action_btn("[%s]\n%s [%s]" % [acfg.get("category", ""), acfg["name"], acfg["hotkey"]], Color(0.24, 0.30, 0.42))
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.pressed.connect(func() -> void:
 			if is_instance_valid(_player):

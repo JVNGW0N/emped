@@ -60,6 +60,8 @@ func apply_remote_input(pkt: Dictionary) -> void:
 				try_tag_style(CharacterStyleData.StyleId.SPY)
 			"tag_2":
 				try_tag_style(CharacterStyleData.StyleId.ESPER)
+			"tag_4":
+				try_tag_style(CharacterStyleData.StyleId.WIND_SAMURAI)
 			"acc_0":
 				if can_swap_loadout():
 					equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
@@ -69,6 +71,15 @@ func apply_remote_input(pkt: Dictionary) -> void:
 			"acc_2":
 				if can_swap_loadout():
 					equip_accessory(CharacterStyleData.AccessoryId.GRAVITY_HAMMER)
+			"acc_3":
+				if can_swap_loadout():
+					equip_accessory(CharacterStyleData.AccessoryId.LIGHTNING_CLAW)
+			"acc_4":
+				if can_swap_loadout():
+					equip_accessory(CharacterStyleData.AccessoryId.WIND_KATANA)
+			"acc_5":
+				if can_swap_loadout():
+					equip_accessory(CharacterStyleData.AccessoryId.RUBBER_FIST)
 
 func _physics_process(delta: float) -> void:
 	if not net_client_puppet and not is_dead_or_respawning:

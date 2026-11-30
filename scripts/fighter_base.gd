@@ -135,6 +135,9 @@ var right_hand_attach: Node3D
 var guard_shield: MeshInstance3D
 var held_item_visual: Node3D
 var aim_ring: MeshInstance3D
+var aim_crosshair: Node3D
+var aim_beam: MeshInstance3D
+var _aim_beam_mat: StandardMaterial3D
 
 func is_allied_with(other: Node) -> bool:
 	if other == null or other == self:
@@ -227,6 +230,54 @@ func _ensure_hierarchy() -> void:
 	aim_ring.visible = false
 	aim_ring.top_level = true
 	add_child(aim_ring)
+
+	# 3D Floating Lock-On Crosshair (4 neon bars + center dot, always visible through geometry!)
+	aim_crosshair = Node3D.new()
+	aim_crosshair.name = "AimCrosshair"
+	aim_crosshair.top_level = true
+	aim_crosshair.visible = false
+	var ch_mat := StandardMaterial3D.new()
+	ch_mat.albedo_color = Color(1.0, 0.28, 0.20, 0.95)
+	ch_mat.emission_enabled = true
+	ch_mat.emission = Color(1.0, 0.35, 0.18)
+	ch_mat.emission_energy_multiplier = 3.0
+	ch_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ch_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ch_mat.no_depth_test = true
+	for offset in [Vector3(0.42, 0.0, 0.0), Vector3(-0.42, 0.0, 0.0), Vector3(0.0, 0.42, 0.0), Vector3(0.0, -0.42, 0.0)]:
+		var bar := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.28, 0.07, 0.07) if absf(offset.x) > 0.1 else Vector3(0.07, 0.28, 0.07)
+		bar.mesh = bm
+		bar.position = offset
+		bar.material_override = ch_mat
+		aim_crosshair.add_child(bar)
+	var dot := MeshInstance3D.new()
+	var dm := SphereMesh.new()
+	dm.radius = 0.09
+	dm.height = 0.18
+	dot.mesh = dm
+	dot.material_override = ch_mat
+	aim_crosshair.add_child(dot)
+	add_child(aim_crosshair)
+
+	# Translucent laser sightline from fighter chest to locked target or forward aim point
+	aim_beam = MeshInstance3D.new()
+	aim_beam.name = "AimBeam"
+	aim_beam.top_level = true
+	aim_beam.visible = false
+	var beam_box := BoxMesh.new()
+	beam_box.size = Vector3(0.06, 0.06, 1.0)
+	aim_beam.mesh = beam_box
+	_aim_beam_mat = StandardMaterial3D.new()
+	_aim_beam_mat.albedo_color = Color(1.0, 0.85, 0.22, 0.45)
+	_aim_beam_mat.emission_enabled = true
+	_aim_beam_mat.emission = Color(1.0, 0.82, 0.22)
+	_aim_beam_mat.emission_energy_multiplier = 2.2
+	_aim_beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_aim_beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	aim_beam.material_override = _aim_beam_mat
+	add_child(aim_beam)
 
 func can_swap_loadout() -> bool:
 	return not is_dead_or_respawning and (state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE])
@@ -367,6 +418,70 @@ func _rebuild_accessory_visuals() -> void:
 		head.material_override = hm
 		hammer_root.add_child(head)
 		right_hand_attach.add_child(hammer_root)
+	elif accessory_id == CharacterStyleData.AccessoryId.LIGHTNING_CLAW:
+		# Glowing blue Chidori-inspired electric chakra orbs on both hands!
+		for hand in [left_hand_attach, right_hand_attach]:
+			var orb := MeshInstance3D.new()
+			var sp := SphereMesh.new()
+			sp.radius = 0.22
+			sp.height = 0.44
+			orb.mesh = sp
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = Color(0.35, 0.82, 1.0, 0.88)
+			mat.emission_enabled = true
+			mat.emission = color
+			mat.emission_energy_multiplier = 2.8
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			orb.material_override = mat
+			hand.add_child(orb)
+	elif accessory_id == CharacterStyleData.AccessoryId.WIND_KATANA:
+		# Long sleek silver-cyan samurai katana!
+		var kat_root := Node3D.new()
+		var blade := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.05, 0.09, 1.72)
+		blade.mesh = bm
+		blade.position = Vector3(0.0, 0.02, 0.88)
+		var bmat := StandardMaterial3D.new()
+		bmat.albedo_color = Color(0.85, 0.98, 1.0)
+		bmat.metallic = 0.85
+		bmat.roughness = 0.18
+		bmat.emission_enabled = true
+		bmat.emission = color
+		bmat.emission_energy_multiplier = 1.3
+		blade.material_override = bmat
+		kat_root.add_child(blade)
+		var tsuba := MeshInstance3D.new()
+		var tm := CylinderMesh.new()
+		tm.top_radius = 0.16
+		tm.bottom_radius = 0.16
+		tm.height = 0.05
+		tsuba.mesh = tm
+		tsuba.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		tsuba.position = Vector3(0.0, 0.02, 0.06)
+		var tmat := StandardMaterial3D.new()
+		tmat.albedo_color = Color(0.95, 0.80, 0.22)
+		tmat.metallic = 0.7
+		tsuba.material_override = tmat
+		kat_root.add_child(tsuba)
+		right_hand_attach.add_child(kat_root)
+	elif accessory_id == CharacterStyleData.AccessoryId.RUBBER_FIST:
+		# Oversized Haki-infused crimson-black pirate fists!
+		for hand in [left_hand_attach, right_hand_attach]:
+			var fist := MeshInstance3D.new()
+			var sp := SphereMesh.new()
+			sp.radius = 0.28
+			sp.height = 0.56
+			fist.mesh = sp
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = Color(0.14, 0.06, 0.08)
+			mat.metallic = 0.45
+			mat.roughness = 0.25
+			mat.emission_enabled = true
+			mat.emission = color
+			mat.emission_energy_multiplier = 1.6
+			fist.material_override = mat
+			hand.add_child(fist)
 
 func _rebuild_held_item_visual() -> void:
 	for c in held_item_visual.get_children():
@@ -1122,21 +1237,58 @@ func _start_guard_counter() -> void:
 
 func update_aim_lock_on() -> void:
 	var tgt := _find_nearest_enemy(get_aim_range())
+	var origin := global_position + Vector3(0.0, 1.0, 0.0)
+	var cam := get_viewport().get_camera_3d() if get_viewport() else null
+
 	if is_instance_valid(tgt):
 		var to_t := tgt.global_position - global_position
 		to_t.y = 0.0
 		if to_t.length_squared() > 0.001 and state in [State.IDLE, State.MOVE, State.GUARD, State.CHARGING]:
 			facing_dir = to_t.normalized()
+		var target_chest := tgt.global_position + Vector3(0.0, 1.0, 0.0)
 		if aim_ring:
 			aim_ring.visible = true
 			aim_ring.global_position = tgt.global_position + Vector3(0.0, 0.14, 0.0)
-			aim_ring.rotate_y(0.08)
+			aim_ring.rotate_y(0.10)
+		if aim_crosshair:
+			aim_crosshair.visible = true
+			aim_crosshair.global_position = target_chest
+			if is_instance_valid(cam):
+				aim_crosshair.look_at(cam.global_position, Vector3.UP)
+			aim_crosshair.rotate_object_local(Vector3.FORWARD, 0.09)
+		if aim_beam:
+			var dist := maxf(0.1, origin.distance_to(target_chest))
+			aim_beam.visible = true
+			aim_beam.global_position = (origin + target_chest) * 0.5
+			aim_beam.look_at(target_chest, Vector3.UP)
+			aim_beam.scale = Vector3(1.0, 1.0, dist)
+			if _aim_beam_mat:
+				_aim_beam_mat.albedo_color = Color(1.0, 0.35, 0.20, 0.50)
+				_aim_beam_mat.emission = Color(1.0, 0.38, 0.18)
 	else:
-		set_aim_visual(false)
+		# Free-aim reticle forward along facing_dir so you always see your exact firing point!
+		if aim_ring:
+			aim_ring.visible = false
+		var free_end := origin + facing_dir * 6.0
+		if aim_crosshair:
+			aim_crosshair.visible = true
+			aim_crosshair.global_position = free_end
+			if is_instance_valid(cam):
+				aim_crosshair.look_at(cam.global_position, Vector3.UP)
+		if aim_beam:
+			aim_beam.visible = true
+			aim_beam.global_position = (origin + free_end) * 0.5
+			aim_beam.look_at(free_end, Vector3.UP)
+			aim_beam.scale = Vector3(1.0, 1.0, 6.0)
+			if _aim_beam_mat:
+				_aim_beam_mat.albedo_color = Color(0.35, 0.90, 1.0, 0.38)
+				_aim_beam_mat.emission = Color(0.35, 0.90, 1.0)
 
 func set_aim_visual(show_ring: bool) -> void:
-	if aim_ring and not show_ring:
-		aim_ring.visible = false
+	if not show_ring:
+		if aim_ring: aim_ring.visible = false
+		if aim_crosshair: aim_crosshair.visible = false
+		if aim_beam: aim_beam.visible = false
 
 func try_aim_weak() -> void:
 	if is_dead_or_respawning or not (state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE, State.GUARD]):
@@ -1156,6 +1308,15 @@ func try_aim_weak() -> void:
 	elif accessory_id == CharacterStyleData.AccessoryId.CYBER_BLADE:
 		_special_mode = "aim_cyber_twin"
 		_active_move = {"id": "a_s_twin", "label": "사이버 대거 2연사!", "damage": 8.0, "windup": 0.08, "active": 0.22, "recovery": 0.22, "kb_horiz": 9.5, "kb_vert": 2.4, "hitstun": 0.45, "radius": 2.0, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "fx_color": Color(0.2, 0.92, 1.0)}
+	elif accessory_id == CharacterStyleData.AccessoryId.LIGHTNING_CLAW:
+		_special_mode = "aim_lightning_shuriken"
+		_active_move = {"id": "a_s_shuriken", "label": "뇌전 수리검!", "damage": 12.0, "windup": 0.08, "active": 0.16, "recovery": 0.22, "kb_horiz": 9.0, "kb_vert": 2.5, "hitstun": 0.55, "radius": 2.0, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "fx_color": Color(0.30, 0.78, 1.0)}
+	elif accessory_id == CharacterStyleData.AccessoryId.WIND_KATANA:
+		_special_mode = "aim_wind_tornado"
+		_active_move = {"id": "a_s_tornado", "label": "회오리 바람!", "damage": 12.0, "windup": 0.11, "active": 0.18, "recovery": 0.24, "kb_horiz": 6.0, "kb_vert": 11.8, "hitstun": 0.85, "radius": 2.2, "is_strong_mp": false, "opens_chase": true, "spawns_projectile": false, "fx_color": Color(0.45, 0.96, 0.92)}
+	elif accessory_id == CharacterStyleData.AccessoryId.RUBBER_FIST:
+		_special_mode = "aim_rubber_pistol"
+		_active_move = {"id": "a_s_pistol", "label": "고무 피스톨!", "damage": 14.0, "windup": 0.10, "active": 0.16, "recovery": 0.22, "kb_horiz": 14.0, "kb_vert": 3.4, "hitstun": 0.62, "radius": 2.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "fx_color": Color(0.95, 0.18, 0.24)}
 	else:
 		_special_mode = "aim_gravity_pull"
 		_active_move = {"id": "a_s_pull", "label": "중력장 끌어당기기!", "damage": 10.0, "windup": 0.12, "active": 0.18, "recovery": 0.26, "kb_horiz": 11.0, "kb_vert": 3.2, "hitstun": 0.62, "radius": 6.5, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "fx_color": Color(0.75, 0.3, 1.0)}
@@ -1179,6 +1340,15 @@ func try_aim_strong() -> void:
 	elif accessory_id == CharacterStyleData.AccessoryId.CYBER_BLADE:
 		_special_mode = "aim_cyber_laser"
 		_active_move = {"id": "a_b_laser", "label": "크로스 레이저!", "damage": 18.0, "windup": 0.15, "active": 0.18, "recovery": 0.30, "kb_horiz": 15.5, "kb_vert": 3.6, "hitstun": 0.72, "radius": 2.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "fx_color": Color(0.15, 0.98, 1.0)}
+	elif accessory_id == CharacterStyleData.AccessoryId.LIGHTNING_CLAW:
+		_special_mode = "cyber_phantom"
+		_active_move = {"id": "a_b_chidori", "label": "뇌절 관통 돌진!", "damage": 19.0, "windup": 0.10, "active": 0.20, "recovery": 0.28, "kb_horiz": 15.5, "kb_vert": 4.5, "hitstun": 0.85, "radius": 2.8, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.28, 0.76, 1.0)}
+	elif accessory_id == CharacterStyleData.AccessoryId.WIND_KATANA:
+		_special_mode = "aim_wind_crescent"
+		_active_move = {"id": "a_b_crescent", "label": "바람 장막 초승달참!", "damage": 17.0, "windup": 0.12, "active": 0.20, "recovery": 0.28, "kb_horiz": 16.5, "kb_vert": 5.2, "hitstun": 0.76, "radius": 3.6, "is_strong_mp": false, "opens_chase": true, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.45, 0.98, 0.92)}
+	elif accessory_id == CharacterStyleData.AccessoryId.RUBBER_FIST:
+		_special_mode = "aim_gravity_smash"
+		_active_move = {"id": "a_b_bazooka", "label": "패기 고무 바주카!", "damage": 21.0, "windup": 0.16, "active": 0.20, "recovery": 0.32, "kb_horiz": 21.5, "kb_vert": 6.0, "hitstun": 0.90, "radius": 3.6, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.95, 0.18, 0.24)}
 	else:
 		_special_mode = "aim_gravity_smash"
 		_active_move = {"id": "a_b_smash", "label": "그라비티 스매시!", "damage": 22.0, "windup": 0.18, "active": 0.20, "recovery": 0.34, "kb_horiz": 17.5, "kb_vert": 6.2, "hitstun": 0.88, "radius": 3.8, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.8, 0.25, 1.0)}
@@ -1323,6 +1493,39 @@ func try_special_skill() -> void:
 				"causes_knockdown": true,
 				"fx_color": Color(0.20, 0.88, 1.0),
 			}
+		_begin_attack_state()
+	elif accessory_id == CharacterStyleData.AccessoryId.LIGHTNING_CLAW:
+		if is_air:
+			_special_mode = "flame_meteor"
+			_active_move = {"id": "j_z_thunder", "label": "천뢰 강하!", "damage": 24.0, "windup": 0.10, "active": 0.65, "recovery": 0.32, "kb_horiz": 18.0, "kb_vert": 6.5, "hitstun": 0.90, "radius": 4.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.28, 0.78, 1.0)}
+		elif was_dashing:
+			_special_mode = "cyber_phantom"
+			_active_move = {"id": "d_z_lightning", "label": "뇌전 섬광 돌진!", "damage": 22.0, "windup": 0.07, "active": 0.18, "recovery": 0.28, "kb_horiz": 17.5, "kb_vert": 5.5, "hitstun": 0.88, "radius": 3.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.28, 0.78, 1.0)}
+		else:
+			_special_mode = "lightning_kirin"
+			_active_move = {"id": "z_kirin", "label": "기린 낙뢰!", "damage": 26.0, "windup": 0.16, "active": 0.22, "recovery": 0.34, "kb_horiz": 17.0, "kb_vert": 8.0, "hitstun": 0.95, "radius": 3.6, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.35, 0.82, 1.0)}
+		_begin_attack_state()
+	elif accessory_id == CharacterStyleData.AccessoryId.WIND_KATANA:
+		if is_air:
+			_special_mode = "flame_meteor"
+			_active_move = {"id": "j_z_wind", "label": "공중 회전 낙하참!", "damage": 22.0, "windup": 0.10, "active": 0.65, "recovery": 0.30, "kb_horiz": 17.5, "kb_vert": 6.2, "hitstun": 0.86, "radius": 4.0, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.45, 0.98, 0.92)}
+		elif was_dashing:
+			_special_mode = "cyber_phantom"
+			_active_move = {"id": "d_z_wind", "label": "발도 질풍 일섬!", "damage": 21.0, "windup": 0.07, "active": 0.18, "recovery": 0.28, "kb_horiz": 18.0, "kb_vert": 5.8, "hitstun": 0.86, "radius": 3.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.45, 0.98, 0.92)}
+		else:
+			_special_mode = "hammer_cyclone"
+			_active_move = {"id": "z_wind_flurry", "label": "질풍 난무!", "damage": 8.0, "windup": 0.08, "active": 0.42, "recovery": 0.28, "kb_horiz": 18.0, "kb_vert": 6.8, "hitstun": 0.86, "radius": 3.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.45, 0.98, 0.92)}
+		_begin_attack_state()
+	elif accessory_id == CharacterStyleData.AccessoryId.RUBBER_FIST:
+		if is_air:
+			_special_mode = "flame_meteor"
+			_active_move = {"id": "j_z_axe", "label": "거인 해적 도끼!", "damage": 25.0, "windup": 0.10, "active": 0.65, "recovery": 0.34, "kb_horiz": 19.5, "kb_vert": 7.0, "hitstun": 0.92, "radius": 4.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.95, 0.18, 0.24)}
+		elif was_dashing:
+			_special_mode = "cyber_phantom"
+			_active_move = {"id": "d_z_jet", "label": "기어 제트 돌진!", "damage": 21.0, "windup": 0.06, "active": 0.18, "recovery": 0.28, "kb_horiz": 18.5, "kb_vert": 5.6, "hitstun": 0.88, "radius": 3.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.95, 0.18, 0.24)}
+		else:
+			_special_mode = "flame_rush"
+			_active_move = {"id": "z_gatling", "label": "고무 개틀링 난타!", "damage": 7.0, "windup": 0.09, "active": 0.38, "recovery": 0.26, "kb_horiz": 19.0, "kb_vert": 6.0, "hitstun": 0.82, "radius": 2.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.95, 0.18, 0.24)}
 		_begin_attack_state()
 	else:
 		# Gravity Hammer 3 Specials!
@@ -1652,6 +1855,43 @@ func _handle_active_frames(windup: float, active: float) -> void:
 
 	if _special_mode == "aim_fireball":
 		_spawn_custom_projectile(CombatProjectile.ProjKind.ESPER_WAVE, facing_dir, 22.0, 1.15, 13.0, 11.5, 3.0, 0.52, false, 5.5)
+		return
+
+	if _special_mode == "aim_rubber_pistol":
+		# Long-range stretching punch beam + fast impact projectile!
+		VfxHelper.spawn_slash_arc(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 2.6, facing_dir, Color(0.95, 0.18, 0.24), Vector3(0.45, 0.45, 5.2), 0.20)
+		_spawn_custom_projectile(CombatProjectile.ProjKind.ESPER_WAVE, facing_dir, 32.0, 1.25, 14.0, 14.5, 3.6, 0.65, false, 3.0)
+		return
+
+	if _special_mode == "aim_lightning_shuriken":
+		_spawn_custom_projectile(CombatProjectile.ProjKind.SPY_KUNAI, facing_dir, 30.0, 1.05, 12.0, 9.5, 2.6, 0.58, false, 7.5)
+		return
+
+	if _special_mode == "aim_wind_tornado":
+		# Launches target high into the air for Yasuo-inspired follow-up!
+		_spawn_custom_projectile(CombatProjectile.ProjKind.ESPER_WAVE, facing_dir, 20.0, 1.45, 12.0, 5.0, 12.2, 0.92, false, 3.5)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.6, 0.0) + facing_dir * 1.2, Color(0.45, 0.98, 0.92), 0.5, 3.5, 0.24)
+		return
+
+	if _special_mode == "aim_wind_crescent":
+		var pos := global_position + facing_dir * 2.2
+		VfxHelper.spawn_slash_arc(vfx_parent, pos + Vector3(0.0, 1.0, 0.0), facing_dir, Color(0.45, 0.98, 0.92), Vector3(4.2, 0.28, 1.4), 0.24)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, pos + Vector3(0.0, 0.2, 0.0), Color(0.45, 0.98, 0.92), 0.6, 4.4, 0.26)
+		_perform_aoe_at(pos, 3.6, 17.0, 16.5, 5.2, 0.76, false, Color(0.45, 0.98, 0.92), false, true)
+		return
+
+	if _special_mode == "lightning_kirin":
+		# Call down massive sky lightning bolt onto locked enemy or 4m ahead!
+		var tgt := _find_nearest_enemy(get_aim_range())
+		var strike_pos := tgt.global_position if is_instance_valid(tgt) else (global_position + facing_dir * 4.2)
+		VfxHelper.spawn_slash_arc(vfx_parent, strike_pos + Vector3(0.0, 4.5, 0.0), Vector3.FORWARD, Color(0.35, 0.85, 1.0), Vector3(0.9, 9.0, 0.9), 0.32)
+		VfxHelper.spawn_burst(vfx_parent, strike_pos + Vector3(0.0, 1.0, 0.0), Color(0.45, 0.90, 1.0), 0.85, 5.0, 0.36)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, strike_pos + Vector3(0.0, 0.16, 0.0), Color(0.35, 0.85, 1.0), 0.6, 5.8, 0.32)
+		if camera_rig:
+			camera_rig.add_shake(0.75)
+			camera_rig.add_fov_punch(5.5)
+		SfxHelper.play(vfx_parent, "guard_break", -4.0, 1.25)
+		_perform_aoe_at(strike_pos, 3.6, 26.0, 17.0, 8.0, 0.95, false, Color(0.35, 0.85, 1.0), true, true)
 		return
 
 	if _special_mode == "aim_flame_storm":
