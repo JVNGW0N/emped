@@ -8,7 +8,10 @@ signal peers_updated(peers: Array)
 signal room_closed(reason: String)
 signal game_packet(from_peer: int, data: Dictionary)
 
-const DEFAULT_RELAY_URL := "ws://127.0.0.1:8765"
+const LOCAL_RELAY_URL := "ws://127.0.0.1:8765"
+const PUBLIC_RELAY_URL := "wss://emped-relay.onrender.com"
+const DEFAULT_RELAY_URL := PUBLIC_RELAY_URL
+const WEB_GAME_URL := "https://jvngw0n.github.io/emped/"
 
 var ws: WebSocketPeer = null
 var relay_url: String = DEFAULT_RELAY_URL
@@ -18,6 +21,27 @@ var peers: Array = []
 
 var _pending_action: Dictionary = {}
 var _was_open: bool = false
+
+static func get_web_query_param(key: String) -> String:
+	if not OS.has_feature("web"):
+		return ""
+	var safe_key := key.replace("'", "")
+	var js := "new URLSearchParams(window.location.search).get('%s') || ''" % safe_key
+	var res = JavaScriptBridge.eval(js)
+	return str(res).strip_edges() if res != null else ""
+
+static func build_share_url(code: String, current_relay: String) -> String:
+	var base := WEB_GAME_URL
+	if OS.has_feature("web"):
+		var loc = JavaScriptBridge.eval("window.location.origin + window.location.pathname")
+		if loc != null and str(loc).begins_with("http"):
+			base = str(loc)
+	var clean_code := code.strip_edges().to_upper()
+	var url := "%s?room=%s" % [base, clean_code]
+	var clean_relay := current_relay.strip_edges()
+	if clean_relay != "" and clean_relay != PUBLIC_RELAY_URL and clean_relay != LOCAL_RELAY_URL:
+		url += "&relay=%s" % clean_relay.uri_encode()
+	return url
 
 func is_online() -> bool:
 	return ws != null and ws.get_ready_state() == WebSocketPeer.STATE_OPEN and my_peer_id > 0 and room_code != ""

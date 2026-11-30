@@ -1,0 +1,128 @@
+name: Build & Deploy EMPED (Web + Windows)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "emped-deploy"
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.2-stable"
+  GODOT_TPL_DIR: "4.7.2.stable"
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js (for multiplayer verification)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Cache Godot binary & export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/bin/godot
+            ~/.local/share/godot/export_templates/${{ env.GODOT_TPL_DIR }}
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64-v1
+
+      - name: Install Godot ${{ env.GODOT_VERSION }} & Export Templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.local/bin ~/.local/share/godot/export_templates/${GODOT_TPL_DIR}
+          curl -fsSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -o /tmp/godot.zip -d /tmp/godot_bin
+          mv /tmp/godot_bin/Godot_v${GODOT_VERSION}_linux.x86_64 ~/.local/bin/godot
+          chmod +x ~/.local/bin/godot
+
+          curl -fsSL -o /tmp/templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          unzip -o /tmp/templates.tpz -d /tmp/godot_tpl
+          mv /tmp/godot_tpl/templates/* ~/.local/share/godot/export_templates/${GODOT_TPL_DIR}/
+          rm -rf /tmp/godot.zip /tmp/godot_bin /tmp/templates.tpz /tmp/godot_tpl
+
+      - name: Import Godot project assets
+        run: |
+          ~/.local/bin/godot --headless --path . --import
+
+      - name: Run Combat & Multiplayer Verification Tests
+        run: |
+          ~/.local/bin/godot --headless --path . --script res://tests/verify_combat.gd
+          node relay_server/server.mjs &
+          RELAY_PID=$!
+          sleep 1
+          ~/.local/bin/godot --headless --path . --script res://tests/verify_multiplayer.gd
+          kill $RELAY_PID || true
+
+      - name: Export Web (HTML5 Single-Threaded for GitHub Pages)
+        run: |
+          mkdir -p build/web
+          ~/.local/bin/godot --headless --path . --export-release "Web" build/web/index.html
+          touch build/web/.nojekyll
+          ls -lh build/web
+
+      - name: Export Windows Desktop (EMPED.exe)
+        run: |
+          mkdir -p build/windows
+          ~/.local/bin/godot --headless --path . --export-release "Windows Desktop" build/windows/EMPED.exe
+          (cd build/windows && zip -r ../EMPED-Windows-x64.zip .)
+          ls -lh build/EMPED-Windows-x64.zip
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+      - name: Upload Windows build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EMPED-Windows-x64
+          path: build/EMPED-Windows-x64.zip
+          retention-days: 14
+
+  deploy-pages:
+    needs: build-and-test
+    continue-on-error: true
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy Web Build to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  publish-release:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: EMPED-Windows-x64
+          path: release_assets
+
+      - name: Publish Latest Windows Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NOTES=$(printf "## EMPED 최신 빌드 (자동 배포)\n- **웹 바로 실행**: https://%s.github.io/%s/\n- **Windows 다운로드**: 아래 \`EMPED-Windows-x64.zip\` 압축 해제 후 \`EMPED.exe\` 실행\n- **온라인 멀티(무VPN)**: 대전 대기실 → 중계 서버 \`온라인\` → \`방 만들기\` → 4자리 코드 / 초대 링크 공유\n- 커밋: \`%s\`\n" "${{ github.repository_owner }}" "${{ github.event.repository.name }}" "${{ github.sha }}")
+          if gh release view latest --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload latest release_assets/EMPED-Windows-x64.zip --clobber --repo "${{ github.repository }}"
+            gh release edit latest --title "EMPED Latest Build" --notes "$NOTES" --repo "${{ github.repository }}"
+          else
+            gh release create latest release_assets/EMPED-Windows-x64.zip --title "EMPED Latest Build" --notes "$NOTES" --repo "${{ github.repository }}"
+          fi

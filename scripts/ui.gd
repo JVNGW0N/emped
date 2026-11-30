@@ -54,6 +54,7 @@ var _net_url_edit: LineEdit
 var _net_name_edit: LineEdit
 var _net_code_edit: LineEdit
 var _net_code_display: Label
+var _net_copy_btn: Button
 var _net_status_lbl: Label
 var _net_start_btn: Button
 
@@ -80,6 +81,9 @@ func bind_main(main_ref: MainGame) -> void:
 		_main.net.room_joined.connect(func(_c: String, _id: int, _p: Array) -> void: _refresh_room_overlay())
 		_main.net.peers_updated.connect(func(_p: Array) -> void: _refresh_room_overlay())
 		_main.net.room_closed.connect(func(_r: String) -> void: _refresh_room_overlay())
+	# If opened via invite link (?room=XXXX), automatically open Waiting Room!
+	if NetManager.get_web_query_param("room") != "" and _room_overlay and not _room_overlay.visible:
+		call_deferred("toggle_waiting_room")
 
 func bind_fighters(player: FighterBase, enemy: FighterBase) -> void:
 	bind_fighters_list(player, [player, enemy])
@@ -644,10 +648,23 @@ func _build_waiting_room_modal(parent: Control) -> void:
 	net_cfg_row.add_child(_net_name_edit)
 
 	_net_url_edit = LineEdit.new()
-	_net_url_edit.text = NetManager.DEFAULT_RELAY_URL
-	_net_url_edit.placeholder_text = "중계 서버 주소 (ws://127.0.0.1:8765 또는 wss://...)"
+	var q_relay := NetManager.get_web_query_param("relay")
+	_net_url_edit.text = q_relay if q_relay != "" else NetManager.DEFAULT_RELAY_URL
+	_net_url_edit.placeholder_text = "중계 서버 주소 (wss://emped-relay.onrender.com)"
 	_net_url_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	net_cfg_row.add_child(_net_url_edit)
+
+	var pub_btn := _make_action_btn("온라인", Color(0.20, 0.44, 0.72))
+	pub_btn.pressed.connect(func() -> void:
+		_net_url_edit.text = NetManager.PUBLIC_RELAY_URL
+	)
+	net_cfg_row.add_child(pub_btn)
+
+	var loc_btn := _make_action_btn("로컬", Color(0.32, 0.36, 0.45))
+	loc_btn.pressed.connect(func() -> void:
+		_net_url_edit.text = NetManager.LOCAL_RELAY_URL
+	)
+	net_cfg_row.add_child(loc_btn)
 
 	var net_act_row := HBoxContainer.new()
 	net_act_row.add_theme_constant_override("separation", 6)
@@ -664,6 +681,9 @@ func _build_waiting_room_modal(parent: Control) -> void:
 	_net_code_edit.placeholder_text = "4자리 코드"
 	_net_code_edit.max_length = 6
 	_net_code_edit.custom_minimum_size = Vector2(110, 34)
+	var q_room := NetManager.get_web_query_param("room").to_upper()
+	if q_room != "":
+		_net_code_edit.text = q_room
 	net_act_row.add_child(_net_code_edit)
 
 	var join_btn := _make_action_btn("방코드 참가", Color(0.24, 0.70, 0.42))
@@ -680,12 +700,27 @@ func _build_waiting_room_modal(parent: Control) -> void:
 	)
 	net_act_row.add_child(disc_btn)
 
+	var code_row := HBoxContainer.new()
+	code_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	code_row.add_theme_constant_override("separation", 10)
+	vb.add_child(code_row)
+
 	_net_code_display = Label.new()
 	_net_code_display.visible = false
 	_net_code_display.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_net_code_display.add_theme_font_size_override("font_size", 22)
+	_net_code_display.add_theme_font_size_override("font_size", 20)
 	_net_code_display.add_theme_color_override("font_color", Color(1.0, 0.88, 0.22))
-	vb.add_child(_net_code_display)
+	code_row.add_child(_net_code_display)
+
+	_net_copy_btn = _make_action_btn("초대 링크 복사", Color(0.82, 0.56, 0.14))
+	_net_copy_btn.visible = false
+	_net_copy_btn.pressed.connect(func() -> void:
+		if _main and _main.net and _main.net.room_code != "":
+			var share_url := NetManager.build_share_url(_main.net.room_code, _net_url_edit.text)
+			DisplayServer.clipboard_set(share_url)
+			_net_status_lbl.text = "초대 링크 복사 완료! 친구에게 붙여넣기: %s" % share_url
+	)
+	code_row.add_child(_net_copy_btn)
 
 	_net_status_lbl = Label.new()
 	_net_status_lbl.text = "오프라인 (솔로/AI 모드)"
@@ -752,6 +787,8 @@ func _refresh_room_overlay() -> void:
 			p_names.append("%s %s" % [tag, str(p.get("name", ""))])
 		_net_code_display.visible = true
 		_net_code_display.text = "방 코드: %s   (%s)" % [_main.net.room_code, " / ".join(p_names)]
+		if _net_copy_btn:
+			_net_copy_btn.visible = true
 		if _main.net.is_host():
 			_net_start_btn.disabled = false
 			_net_start_btn.text = "멀티 게임 시작! (%d명 접속 중)" % _main.net.peers.size()
@@ -761,6 +798,8 @@ func _refresh_room_overlay() -> void:
 	else:
 		if _net_code_display:
 			_net_code_display.visible = false
+		if _net_copy_btn:
+			_net_copy_btn.visible = false
 		if _net_start_btn:
 			_net_start_btn.disabled = false
 			_net_start_btn.text = "게임 시작! (READY → START)"

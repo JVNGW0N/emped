@@ -51,6 +51,10 @@ function encodeWsPong(payload) {
   return Buffer.concat([header, payload.subarray(0, len)]);
 }
 
+function encodeWsPing() {
+  return Buffer.from([0x89, 0x00]);
+}
+
 function sendJson(peer, obj) {
   if (!peer || peer.closed || peer.socket.destroyed) return;
   try {
@@ -167,6 +171,7 @@ function handleMessage(peer, rawText) {
 }
 
 const server = http.createServer((req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
   if (req.url === "/health" || req.url === "/") {
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ status: "ok", service: "emped-relay", rooms: rooms.size }));
@@ -175,6 +180,22 @@ const server = http.createServer((req, res) => {
   res.writeHead(404);
   res.end("Not Found");
 });
+
+const allPeers = new Set();
+setInterval(() => {
+  const ping = encodeWsPing();
+  for (const p of allPeers) {
+    if (p.closed || p.socket.destroyed) {
+      allPeers.delete(p);
+      continue;
+    }
+    try {
+      p.socket.write(ping);
+    } catch {
+      allPeers.delete(p);
+    }
+  }
+}, 25000).unref();
 
 server.on("upgrade", (req, socket) => {
   const key = req.headers["sec-websocket-key"];
@@ -196,6 +217,7 @@ server.on("upgrade", (req, socket) => {
   socket.setNoDelay(true);
 
   const peer = { id: 0, name: "", roomCode: null, socket, closed: false, buf: Buffer.alloc(0) };
+  allPeers.add(peer);
 
   socket.on("data", (chunk) => {
     peer.buf = Buffer.concat([peer.buf, chunk]);
@@ -249,10 +271,12 @@ server.on("upgrade", (req, socket) => {
 
   socket.on("close", () => {
     peer.closed = true;
+    allPeers.delete(peer);
     leaveRoom(peer);
   });
   socket.on("error", () => {
     peer.closed = true;
+    allPeers.delete(peer);
     leaveRoom(peer);
   });
 });
