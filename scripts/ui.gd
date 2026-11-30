@@ -9,12 +9,18 @@ var _p_hp_bar: ProgressBar
 var _p_hp_val_lbl: Label
 var _p_mp_bar: ProgressBar
 var _p_mp_val_lbl: Label
+var _p_gd_bar: ProgressBar
+var _p_gd_val_lbl: Label
+var _p_gd_fill: StyleBoxFlat
 var _p_stocks_lbl: Label
 var _p_item_lbl: Label
 
 var _e_title_lbl: Label
 var _e_hp_bar: ProgressBar
 var _e_hp_val_lbl: Label
+var _e_gd_bar: ProgressBar
+var _e_gd_val_lbl: Label
+var _e_gd_fill: StyleBoxFlat
 var _e_stocks_lbl: Label
 
 var _banner_panel: PanelContainer
@@ -81,6 +87,11 @@ func _refresh_hud() -> void:
 		_p_mp_bar.value = _player.mp
 		_p_mp_val_lbl.text = "%d / %d" % [int(floor(_player.mp)), int(_player.max_mp)]
 
+		_p_gd_bar.max_value = _player.max_guard_hp
+		_p_gd_bar.value = _player.guard_hp
+		_p_gd_val_lbl.text = "%d%%" % int(round((_player.guard_hp / _player.max_guard_hp) * 100.0))
+		_p_gd_fill.bg_color = _guard_color(_player.guard_hp / _player.max_guard_hp)
+
 		_p_stocks_lbl.text = _format_stocks(_player.stocks)
 
 		if _player.held_item_type == FieldItem.ItemType.POWER_BAT:
@@ -97,7 +108,18 @@ func _refresh_hud() -> void:
 		_e_hp_bar.max_value = _enemy.max_hp
 		_e_hp_bar.value = _enemy.hp
 		_e_hp_val_lbl.text = "%d / %d" % [int(ceil(_enemy.hp)), int(_enemy.max_hp)]
+		_e_gd_bar.max_value = _enemy.max_guard_hp
+		_e_gd_bar.value = _enemy.guard_hp
+		_e_gd_val_lbl.text = "%d%%" % int(round((_enemy.guard_hp / _enemy.max_guard_hp) * 100.0))
+		_e_gd_fill.bg_color = _guard_color(_enemy.guard_hp / _enemy.max_guard_hp)
 		_e_stocks_lbl.text = _format_stocks(_enemy.stocks)
+
+func _guard_color(ratio: float) -> Color:
+	if ratio >= 0.70:
+		return Color(0.25, 0.78, 1.0)
+	elif ratio >= 0.30:
+		return Color(1.0, 0.85, 0.15)
+	return Color(1.0, 0.25, 0.20)
 
 func _format_stocks(count: int) -> String:
 	var parts: Array[String] = []
@@ -147,6 +169,12 @@ func _build_ui() -> void:
 	_p_mp_val_lbl = mp_row["val"]
 	lv.add_child(mp_row["container"])
 
+	var gd_row := _make_bar_row("GD", Color(0.25, 0.78, 1.0), 12)
+	_p_gd_bar = gd_row["bar"]
+	_p_gd_val_lbl = gd_row["val"]
+	_p_gd_fill = gd_row["fill"]
+	lv.add_child(gd_row["container"])
+
 	_p_item_lbl = Label.new()
 	_p_item_lbl.visible = false
 	_p_item_lbl.add_theme_font_size_override("font_size", 13)
@@ -188,6 +216,12 @@ func _build_ui() -> void:
 	_e_hp_bar = e_hp_row["bar"]
 	_e_hp_val_lbl = e_hp_row["val"]
 	rv.add_child(e_hp_row["container"])
+
+	var e_gd_row := _make_bar_row("GD", Color(0.25, 0.78, 1.0), 12)
+	_e_gd_bar = e_gd_row["bar"]
+	_e_gd_val_lbl = e_gd_row["val"]
+	_e_gd_fill = e_gd_row["fill"]
+	rv.add_child(e_gd_row["container"])
 
 	# Center KO / RING OUT / WIN / LOSE Banner
 	var center_box := CenterContainer.new()
@@ -232,7 +266,7 @@ func _build_ui() -> void:
 	help_lbl.offset_top = -34
 	help_lbl.offset_bottom = -8
 	help_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	help_lbl.text = "WASD/방향키: 이동  |  Space: 점프  |  C: 약공격·줍기  |  X: 강공격·투척  |  Z: 필살기(MP25)  |  V: 가드  |  F1~F3: 클래스  |  1~2: 장비  |  R: 재시작"
+	help_lbl.text = "방향 더블탭: 대시(1.6배)  |  대시 C/X: 대시 공격(X: 가드 브레이크)  |  V: 가드  |  Z: 필살기(MP25)  |  F1~F3: 클래스  |  1~2: 장비  |  R: 재시작"
 	help_lbl.add_theme_font_size_override("font_size", 13)
 	help_lbl.add_theme_color_override("font_color", Color(0.92, 0.94, 0.98, 0.88))
 	root.add_child(help_lbl)
@@ -248,7 +282,7 @@ func _make_card_panel() -> PanelContainer:
 	panel.add_theme_stylebox_override("panel", style)
 	return panel
 
-func _make_bar_row(tag: String, fill_color: Color) -> Dictionary:
+func _make_bar_row(tag: String, fill_color: Color, bar_height: int = 18) -> Dictionary:
 	var hbox := HBoxContainer.new()
 	hbox.add_theme_constant_override("separation", 8)
 
@@ -260,7 +294,7 @@ func _make_bar_row(tag: String, fill_color: Color) -> Dictionary:
 
 	var bar := ProgressBar.new()
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.custom_minimum_size = Vector2(0, 18)
+	bar.custom_minimum_size = Vector2(0, bar_height)
 	bar.show_percentage = false
 
 	var bg := StyleBoxFlat.new()
@@ -279,4 +313,4 @@ func _make_bar_row(tag: String, fill_color: Color) -> Dictionary:
 	val_lbl.add_theme_font_size_override("font_size", 13)
 	hbox.add_child(val_lbl)
 
-	return {"container": hbox, "bar": bar, "val": val_lbl}
+	return {"container": hbox, "bar": bar, "val": val_lbl, "fill": fg}

@@ -39,9 +39,9 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 				"reach_mult": 1.0,
 				"chase_speed": 30.0,
 				"c_combo": [
-					_make_move("c1", "정권 지르기", 8.0, 0.10, 0.16, 0.24, 2.2, 0.0, 0.34, 1.9, false, false, false, Color(0.35, 0.7, 1.0)),
-					_make_move("c2", "연속 훅", 9.0, 0.10, 0.16, 0.24, 2.5, 0.0, 0.36, 2.0, false, false, false, Color(0.35, 0.7, 1.0)),
-					_make_move("c3", "강타 밀치기", 13.0, 0.12, 0.20, 0.32, STANDARD_PUSH_KB, 1.8, 0.58, 2.2, false, true, false, Color(0.25, 0.85, 1.0)),
+					_make_move("c1", "정권 지르기", 8.0, 0.10, 0.16, 0.24, 2.2, 0.0, 0.45, 1.9, false, false, false, Color(0.35, 0.7, 1.0)),
+					_make_move("c2", "연속 훅", 9.0, 0.10, 0.16, 0.24, 2.5, 0.0, 0.45, 2.0, false, false, false, Color(0.35, 0.7, 1.0)),
+					_make_move("c3", "강타 밀치기", 13.0, 0.12, 0.20, 0.32, STANDARD_PUSH_KB, 5.6, 0.58, 2.2, false, true, false, Color(0.25, 0.85, 1.0)),
 				],
 				"c_chase": _make_move("c_chase", "추격 피니시", 18.0, 0.08, 0.20, 0.34, STANDARD_FINISHER_KB, 4.4, 0.68, 2.3, true, false, false, Color(1.0, 0.75, 0.2)),
 				"x_combo": [
@@ -71,10 +71,10 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 				"reach_mult": 1.0,
 				"chase_speed": 46.0,
 				"c_combo": [
-					_make_move("c1", "고속 단검 1타", 6.0, 0.08, 0.12, 0.18, 1.8, 0.0, 0.30, 1.85, false, false, false, Color(0.9, 0.2, 0.35)),
-					_make_move("c2", "고속 단검 2타", 6.0, 0.08, 0.12, 0.18, 2.0, 0.0, 0.30, 1.85, false, false, false, Color(0.9, 0.2, 0.35)),
-					_make_move("c3", "회전 베기 3타", 8.0, 0.08, 0.14, 0.20, 2.4, 0.0, 0.32, 1.95, false, false, false, Color(0.95, 0.25, 0.4)),
-					_make_move("c4", "섬광 밀치기 4타", 11.0, 0.10, 0.18, 0.28, STANDARD_PUSH_KB, 2.0, 0.58, 2.1, false, true, false, Color(1.0, 0.3, 0.45)),
+					_make_move("c1", "고속 단검 1타", 6.0, 0.08, 0.12, 0.18, 1.8, 0.0, 0.45, 1.85, false, false, false, Color(0.9, 0.2, 0.35)),
+					_make_move("c2", "고속 단검 2타", 6.0, 0.08, 0.12, 0.18, 2.0, 0.0, 0.45, 1.85, false, false, false, Color(0.9, 0.2, 0.35)),
+					_make_move("c3", "회전 베기 3타", 8.0, 0.08, 0.14, 0.20, 2.4, 0.0, 0.45, 1.95, false, false, false, Color(0.95, 0.25, 0.4)),
+					_make_move("c4", "섬광 밀치기 4타", 11.0, 0.10, 0.18, 0.28, STANDARD_PUSH_KB, 5.8, 0.58, 2.1, false, true, false, Color(1.0, 0.3, 0.45)),
 				],
 				"c_chase": _make_move("c_chase", "순간이동급 추격 베기", 17.0, 0.06, 0.18, 0.30, STANDARD_FINISHER_KB, 3.8, 0.65, 2.2, true, false, false, Color(1.0, 0.15, 0.45)),
 				"x_combo": [
@@ -106,7 +106,7 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 				"reach_mult": 1.40,
 				"chase_speed": 28.0,
 				"c_combo": [
-					_make_move("c1", "염동 파동 1타", 9.0, 0.11, 0.18, 0.24, 2.4, 0.0, 0.36, 2.6, false, false, false, Color(0.75, 0.4, 1.0)),
+					_make_move("c1", "염동 파동 1타", 9.0, 0.11, 0.18, 0.24, 2.4, 0.0, 0.45, 2.6, false, false, false, Color(0.75, 0.4, 1.0)),
 					# 1.1x stronger horizontal knockback than standard finisher (16.0 * 1.1 = 17.6)
 					_make_move("c2", "초염동 밀치기 2타", 13.0, 0.12, 0.20, 0.30, STANDARD_FINISHER_KB * 1.1, 2.2, 0.62, 2.8, false, true, false, Color(0.85, 0.35, 1.0)),
 				],
@@ -136,8 +136,8 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 				"reach_mult": 1.0,
 				"chase_speed": 26.0,
 				"c_combo": [
-					_make_move("c1", "AI 약공격 1", 7.0, 0.12, 0.16, 0.24, 2.0, 0.0, 0.32, 1.9, false, false, false, Color(1.0, 0.35, 0.3)),
-					_make_move("c2", "AI 약공격 2", 8.0, 0.12, 0.16, 0.24, 2.4, 0.0, 0.34, 2.0, false, false, false, Color(1.0, 0.35, 0.3)),
+					_make_move("c1", "AI 약공격 1", 7.0, 0.12, 0.16, 0.24, 2.0, 0.0, 0.45, 1.9, false, false, false, Color(1.0, 0.35, 0.3)),
+					_make_move("c2", "AI 약공격 2", 8.0, 0.12, 0.16, 0.24, 2.4, 0.0, 0.45, 2.0, false, false, false, Color(1.0, 0.35, 0.3)),
 					_make_move("c3", "AI 약공격 3", 11.0, 0.14, 0.18, 0.34, STANDARD_PUSH_KB, 2.0, 0.52, 2.1, false, false, false, Color(1.0, 0.5, 0.2)),
 				],
 				"c_chase": {},

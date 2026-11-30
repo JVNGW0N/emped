@@ -26,6 +26,8 @@ func _ready() -> void:
 
 	player.ko_or_ringout.connect(_on_fighter_ko_or_ringout)
 	enemy_ai.ko_or_ringout.connect(_on_fighter_ko_or_ringout)
+	player.guard_crushed.connect(_on_guard_crushed)
+	enemy_ai.guard_crushed.connect(_on_guard_crushed)
 
 	camera_rig.set_targets(player, enemy_ai)
 	hud.bind_fighters(player, enemy_ai)
@@ -48,6 +50,11 @@ func _start_new_match() -> void:
 	player.reset_for_match(Vector3(-4.5, 0.25, 0.0), Vector3.RIGHT)
 	enemy_ai.reset_for_match(Vector3(4.5, 0.25, 0.0), Vector3.LEFT)
 	hud.reset_banners()
+
+func _on_guard_crushed(_fighter: FighterBase) -> void:
+	if _match_over:
+		return
+	hud.show_event_banner("GUARD CRUSH!", 1.1, Color(1.0, 0.32, 0.18))
 
 func _on_fighter_ko_or_ringout(fighter: FighterBase, reason: String) -> void:
 	if _match_over:

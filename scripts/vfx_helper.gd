@@ -97,3 +97,52 @@ static func spawn_afterimage(parent: Node, world_pos: Vector3, radius: float, he
 	var tween := mesh_inst.create_tween()
 	tween.tween_property(mat, "albedo_color:a", 0.0, 0.22)
 	tween.tween_callback(mesh_inst.queue_free)
+
+static func spawn_foot_dust(parent: Node, world_pos: Vector3, color: Color = Color(0.88, 0.92, 1.0)) -> void:
+	if parent == null:
+		return
+	var mesh_inst := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.20
+	sphere.height = 0.26
+	sphere.radial_segments = 10
+	sphere.rings = 5
+	mesh_inst.mesh = sphere
+
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(color.r, color.g, color.b, 0.55)
+	mat.emission_enabled = true
+	mat.emission = color
+	mat.emission_energy_multiplier = 0.7
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mesh_inst.material_override = mat
+
+	parent.add_child(mesh_inst)
+	mesh_inst.global_position = world_pos
+
+	var tween := mesh_inst.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(mesh_inst, "scale", Vector3(1.65, 0.7, 1.65), 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(mat, "albedo_color:a", 0.0, 0.22)
+	tween.chain().tween_callback(mesh_inst.queue_free)
+
+static func spawn_floating_text(parent: Node, world_pos: Vector3, text: String, color: Color = Color(1.0, 0.3, 0.2), duration: float = 1.35) -> void:
+	if parent == null:
+		return
+	var lbl := Label3D.new()
+	lbl.text = text
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.no_depth_test = true
+	lbl.font_size = 56
+	lbl.outline_size = 10
+	lbl.modulate = color
+	lbl.outline_modulate = Color(0.08, 0.04, 0.04, 1.0)
+	parent.add_child(lbl)
+	lbl.global_position = world_pos
+
+	var tween := lbl.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(lbl, "global_position:y", world_pos.y + 0.9, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(lbl, "modulate:a", 0.0, duration * 0.45).set_delay(duration * 0.55)
+	tween.chain().tween_callback(lbl.queue_free)

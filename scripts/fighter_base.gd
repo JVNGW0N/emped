@@ -3,6 +3,7 @@ extends CharacterBody3D
 
 signal stats_changed
 signal ko_or_ringout(fighter: FighterBase, reason: String)
+signal guard_crushed(fighter: FighterBase)
 
 enum State {
 	IDLE,
@@ -12,11 +13,15 @@ enum State {
 	THROW_WINDUP,
 	THROW_RECOVERY,
 	GUARD,
-	STUNNED,
+	HITSTUN,
+	AIRBORNE,
+	KNOCKDOWN,
+	WAKEUP_ROLL,
 	DEAD,
 }
 
 const BASE_SPEED := 7.2
+const DASH_SPEED_MULT := 1.6
 const BASE_JUMP := 11.2
 const GRAVITY := 22.0
 const SOFT_LOCK_RADIUS := 5.0
@@ -26,6 +31,15 @@ const ITEM_PICKUP_RADIUS := 1.5
 const THROW_BRAKE_TIME := 0.15
 const THROW_RECOVERY_TIME := 0.15
 const INVINCIBLE_DURATION := 2.0
+const WAKEUP_INVINCIBLE_DURATION := 0.6
+const AIRBORNE_CHASE_GRACE := 0.35
+const KNOCKDOWN_DURATION := 0.8
+const WAKEUP_ROLL_DURATION := 0.28
+const WAKEUP_ROLL_SPEED := 12.5
+const MAX_GUARD_HP := 100.0
+const GUARD_DRAIN_PER_SEC := 15.0
+const GUARD_REGEN_PER_SEC := 20.0
+const GUARD_CRUSH_STUN := 1.5
 
 var fighter_name: String = "Fighter"
 var style_id: CharacterStyleData.StyleId = CharacterStyleData.StyleId.BRAWLER
@@ -37,6 +51,8 @@ var max_hp: float = 100.0
 var hp: float = 100.0
 var max_mp: float = 100.0
 var mp: float = 50.0
+var max_guard_hp: float = MAX_GUARD_HP
+var guard_hp: float = MAX_GUARD_HP
 var stocks: int = 3
 
 var state: State = State.IDLE
@@ -47,6 +63,10 @@ var vfx_parent: Node = null
 
 var is_dead_or_respawning: bool = false
 var invincible_timer: float = 0.0
+var wakeup_invincible_timer: float = 0.0
+var is_dashing: bool = false
+var _dash_trail_timer: float = 0.0
+var _is_guard_crushed: bool = false
 
 # Held field item
 var held_item_type: int = -1 # -1 none, else FieldItem.ItemType
@@ -57,6 +77,12 @@ var _throw_target: FighterBase = null
 var knockback_vel: Vector3 = Vector3.ZERO
 var _state_timer: float = 0.0
 var _hitstun_timer: float = 0.0
+var _airborne_elapsed: float = 0.0
+var _airborne_left_floor: bool = false
+var _airborne_chase_grace_timer: float = 0.0
+var _knockdown_timer: float = 0.0
+var _wakeup_roll_timer: float = 0.0
+var _wakeup_roll_dir: Vector3 = Vector3.ZERO
 
 # Attack / Combo tracking
 var _active_move: Dictionary = {}
@@ -88,6 +114,7 @@ var visor_mesh: MeshInstance3D
 var left_hand_attach: Node3D
 var right_hand_attach: Node3D
 var guard_shield: MeshInstance3D
+var guard_shield_material: StandardMaterial3D
 var held_item_visual: Node3D
 
 func _ready() -> void:
@@ -161,12 +188,13 @@ func _ensure_hierarchy() -> void:
 	guard_shield.mesh = shield_sphere
 	guard_shield.position = Vector3(0.0, 0.9, 0.0)
 	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(0.25, 0.78, 1.0, 0.34)
+	smat.albedo_color = Color(0.25, 0.78, 1.0, 0.36)
 	smat.emission_enabled = true
 	smat.emission = Color(0.2, 0.7, 1.0)
 	smat.emission_energy_multiplier = 1.3
 	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	guard_shield_material = smat
 	guard_shield.material_override = smat
 	guard_shield.visible = false
 	visual_root.add_child(guard_shield)
@@ -185,9 +213,14 @@ func apply_style(new_style: CharacterStyleData.StyleId, reset_resources: bool = 
 	if reset_resources:
 		hp = max_hp
 		mp = max_mp * 0.5
+		_clear_combat_timers()
 	else:
 		hp = maxf(1.0, round(hp_ratio * max_hp)) if hp > 0.0 else 0.0
 		mp = minf(mp, max_mp)
+		_combo_step = 0
+		_combo_kind = ""
+		_chase_window_timer = 0.0
+		_chase_target = null
 
 	var radius: float = style_cfg["capsule_radius"]
 	var height: float = style_cfg["capsule_height"]
@@ -308,42 +341,59 @@ func reset_for_match(spawn_pos: Vector3, face_dir: Vector3) -> void:
 	stocks = 3
 	hp = max_hp
 	mp = max_mp * 0.5
+	guard_hp = max_guard_hp
 	held_item_type = -1
 	held_item_durability = 0
 	_rebuild_held_item_visual()
 	_clear_combat_timers()
 	is_dead_or_respawning = false
 	invincible_timer = 0.0
+	wakeup_invincible_timer = 0.0
 	global_position = spawn_pos
 	velocity = Vector3.ZERO
 	knockback_vel = Vector3.ZERO
 	facing_dir = face_dir.normalized()
 	_update_visual_facing()
+	_reset_visual_posture()
 	state = State.IDLE
 	_set_invincible_visual(false)
 	guard_shield.visible = false
+	_update_guard_shield_visual()
 	stats_changed.emit()
 
 func respawn_at_center(spawn_pos: Vector3) -> void:
 	hp = max_hp
 	mp = maxf(mp, max_mp * 0.35)
+	guard_hp = max_guard_hp
 	held_item_type = -1
 	held_item_durability = 0
 	_rebuild_held_item_visual()
 	_clear_combat_timers()
 	is_dead_or_respawning = false
 	invincible_timer = INVINCIBLE_DURATION
+	wakeup_invincible_timer = 0.0
 	global_position = spawn_pos
 	velocity = Vector3.ZERO
 	knockback_vel = Vector3.ZERO
+	_reset_visual_posture()
 	state = State.IDLE
 	_set_invincible_visual(true)
 	guard_shield.visible = false
+	_update_guard_shield_visual()
 	stats_changed.emit()
 
 func _clear_combat_timers() -> void:
 	_state_timer = 0.0
 	_hitstun_timer = 0.0
+	_airborne_elapsed = 0.0
+	_airborne_left_floor = false
+	_airborne_chase_grace_timer = 0.0
+	_knockdown_timer = 0.0
+	_wakeup_roll_timer = 0.0
+	_wakeup_roll_dir = Vector3.ZERO
+	is_dashing = false
+	_dash_trail_timer = 0.0
+	_is_guard_crushed = false
 	_active_move = {}
 	_attack_elapsed = 0.0
 	_attack_phase = ""
@@ -367,14 +417,12 @@ func _physics_process(delta: float) -> void:
 		_trigger_death("RING OUT!")
 		return
 
-	# Invincibility blink
+	# Invincibility blink (respawn or wakeup invincibility)
 	if invincible_timer > 0.0:
-		invincible_timer -= delta
-		if invincible_timer <= 0.0:
-			invincible_timer = 0.0
-			_set_invincible_visual(false)
-		else:
-			_set_invincible_visual(true)
+		invincible_timer = maxf(0.0, invincible_timer - delta)
+	if wakeup_invincible_timer > 0.0:
+		wakeup_invincible_timer = maxf(0.0, wakeup_invincible_timer - delta)
+	_set_invincible_visual(is_invincible())
 
 	# Combo & chase windows decay
 	if _combo_reset_timer > 0.0:
@@ -391,15 +439,29 @@ func _physics_process(delta: float) -> void:
 			_chase_step = 0
 
 	# Knockback horizontal friction
-	var kb_fric: float = CharacterStyleData.KNOCKBACK_FRICTION if is_on_floor() else 5.0
+	var kb_fric: float = CharacterStyleData.KNOCKBACK_FRICTION if (is_on_floor() or state == State.KNOCKDOWN) else 5.0
 	knockback_vel.x = move_toward(knockback_vel.x, 0.0, kb_fric * delta)
 	knockback_vel.z = move_toward(knockback_vel.z, 0.0, kb_fric * delta)
 
-	# Gravity (suspended during chase dash or hover)
+	# Guard gauge drain (15/s while guarding) & auto-recovery (20/s when guard released)
+	if state == State.GUARD:
+		guard_hp = maxf(0.0, guard_hp - GUARD_DRAIN_PER_SEC * delta)
+		_update_guard_shield_visual()
+		stats_changed.emit()
+		if guard_hp <= 0.0:
+			_trigger_guard_crush(Vector3.ZERO, 0.0)
+	elif not _is_guard_crushed and guard_hp < max_guard_hp:
+		guard_hp = minf(max_guard_hp, guard_hp + GUARD_REGEN_PER_SEC * delta)
+		_update_guard_shield_visual()
+		stats_changed.emit()
+
+	# Gravity (suspended during chase dash or hover; softened during airborne chase grace)
 	if state == State.CHASE_DASH:
 		pass
 	elif state == State.ATTACK and _special_mode == "esper_air_c":
 		velocity.y = maxf(velocity.y - GRAVITY * 0.2 * delta, -1.5)
+	elif state == State.AIRBORNE and _airborne_chase_grace_timer > 0.0:
+		velocity.y -= GRAVITY * 0.45 * delta
 	elif not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	elif velocity.y < 0.0:
@@ -407,6 +469,7 @@ func _physics_process(delta: float) -> void:
 
 	_process_state(delta)
 	_update_visual_facing()
+	_update_visual_posture(delta)
 
 func _process_state(delta: float) -> void:
 	guard_shield.visible = (state == State.GUARD)
@@ -414,29 +477,81 @@ func _process_state(delta: float) -> void:
 	match state:
 		State.IDLE, State.MOVE:
 			var move_vec := _get_desired_move_vector()
-			var move_speed: float = BASE_SPEED * style_cfg["speed_mult"]
+			if move_vec.length_squared() <= 0.01:
+				is_dashing = false
+			var move_speed: float = BASE_SPEED * style_cfg["speed_mult"] * (DASH_SPEED_MULT if is_dashing else 1.0)
 			velocity.x = move_vec.x * move_speed + knockback_vel.x
 			velocity.z = move_vec.z * move_speed + knockback_vel.z
 			if move_vec.length_squared() > 0.01:
 				facing_dir = move_vec.normalized()
 				state = State.MOVE
+				if is_dashing:
+					_dash_trail_timer -= delta
+					if _dash_trail_timer <= 0.0:
+						_dash_trail_timer = 0.055
+						VfxHelper.spawn_foot_dust(vfx_parent, global_position + Vector3(0.0, 0.14, 0.0), style_cfg.get("visor_color", Color(0.88, 0.92, 1.0)))
 			else:
 				state = State.IDLE
 			move_and_slide()
 
 		State.GUARD:
+			is_dashing = false
 			velocity.x = knockback_vel.x
 			velocity.z = knockback_vel.z
 			move_and_slide()
 			if not _is_guard_held():
 				state = State.IDLE
 
-		State.STUNNED:
+		State.HITSTUN:
+			is_dashing = false
 			_hitstun_timer -= delta
 			velocity.x = knockback_vel.x
 			velocity.z = knockback_vel.z
 			move_and_slide()
 			if _hitstun_timer <= 0.0:
+				_is_guard_crushed = false
+				state = State.IDLE
+
+		State.AIRBORNE:
+			is_dashing = false
+			_airborne_elapsed += delta
+			if _airborne_chase_grace_timer > 0.0:
+				_airborne_chase_grace_timer = maxf(0.0, _airborne_chase_grace_timer - delta)
+			velocity.x = knockback_vel.x
+			velocity.z = knockback_vel.z
+			move_and_slide()
+			if not is_on_floor():
+				_airborne_left_floor = true
+			if _airborne_chase_grace_timer <= 0.0 and is_on_floor() and (_airborne_left_floor or _airborne_elapsed >= 0.08):
+				state = State.KNOCKDOWN
+				_knockdown_timer = KNOCKDOWN_DURATION
+				velocity.y = 0.0
+				_chase_window_timer = 0.0
+				_chase_target = null
+				VfxHelper.spawn_foot_dust(vfx_parent, global_position + Vector3(0.0, 0.14, 0.0), Color(0.85, 0.85, 0.9))
+
+		State.KNOCKDOWN:
+			is_dashing = false
+			_knockdown_timer -= delta
+			velocity.x = knockback_vel.x
+			velocity.z = knockback_vel.z
+			move_and_slide()
+			if _knockdown_timer <= 0.0:
+				_begin_wakeup()
+
+		State.WAKEUP_ROLL:
+			is_dashing = false
+			_wakeup_roll_timer -= delta
+			var roll_ratio := clampf(_wakeup_roll_timer / WAKEUP_ROLL_DURATION, 0.0, 1.0)
+			var roll_spd := WAKEUP_ROLL_SPEED * (0.35 + 0.65 * roll_ratio)
+			velocity.x = _wakeup_roll_dir.x * roll_spd
+			velocity.z = _wakeup_roll_dir.z * roll_spd
+			move_and_slide()
+			_dash_trail_timer -= delta
+			if _dash_trail_timer <= 0.0:
+				_dash_trail_timer = 0.06
+				VfxHelper.spawn_foot_dust(vfx_parent, global_position + Vector3(0.0, 0.14, 0.0), Color(0.75, 0.90, 1.0))
+			if _wakeup_roll_timer <= 0.0:
 				state = State.IDLE
 
 		State.THROW_WINDUP:
@@ -479,12 +594,16 @@ func _is_guard_held() -> bool:
 
 func try_jump() -> void:
 	if state in [State.IDLE, State.MOVE, State.GUARD] and is_on_floor():
+		is_dashing = false
 		state = State.MOVE
+		guard_shield.visible = false
 		velocity.y = BASE_JUMP * style_cfg["jump_mult"]
 
 func try_guard(pressed: bool) -> void:
-	if pressed and is_on_floor() and state in [State.IDLE, State.MOVE]:
+	if pressed and is_on_floor() and state in [State.IDLE, State.MOVE] and guard_hp > 0.0 and not _is_guard_crushed:
+		is_dashing = false
 		state = State.GUARD
+		_update_guard_shield_visual()
 		guard_shield.visible = true
 	elif not pressed and state == State.GUARD:
 		state = State.IDLE
@@ -499,30 +618,39 @@ func try_weak_attack() -> void:
 	if not (state in [State.IDLE, State.MOVE, State.GUARD]):
 		return
 
-	# 1) Pickup nearby field item (within 1.5m) if hands empty
+	var was_dashing := is_dashing
+	is_dashing = false
+
+	# 1) Held Bomb throws on C or X
+	if held_item_type == FieldItem.ItemType.BOMB:
+		_start_throw_windup()
+		return
+
+	# 2) Held Power Bat swings on C
+	if held_item_type == FieldItem.ItemType.POWER_BAT:
+		_soft_lock_on()
+		_start_bat_swing()
+		return
+
+	# 3) Dash Weak Attack (Dash C)
+	if was_dashing and is_on_floor():
+		_soft_lock_on()
+		_start_dash_weak()
+		return
+
+	# 4) Pickup nearby field item (within 1.5m) if hands empty
 	if held_item_type == -1:
 		var item := _find_nearest_field_item(ITEM_PICKUP_RADIUS)
 		if item != null:
 			_pickup_item(item)
 			return
 
-	# 2) Held Bomb throws on C or X
-	if held_item_type == FieldItem.ItemType.BOMB:
-		_start_throw_windup()
-		return
-
-	# 3) Held Power Bat swings on C
-	if held_item_type == FieldItem.ItemType.POWER_BAT:
-		_soft_lock_on()
-		_start_bat_swing()
-		return
-
-	# 4) Chase follow-up if chase window is active!
+	# 5) Chase follow-up if chase window is active!
 	if _chase_window_timer > 0.0 and is_instance_valid(_chase_target) and not _chase_target.is_dead_or_respawning:
 		_execute_chase_followup()
 		return
 
-	# 5) Normal Air or Ground C combo
+	# 6) Normal Air or Ground C combo
 	_soft_lock_on()
 	if not is_on_floor():
 		_start_move(style_cfg["air_c"], "air_c")
@@ -546,9 +674,18 @@ func try_strong_attack() -> void:
 	if not (state in [State.IDLE, State.MOVE, State.GUARD]):
 		return
 
+	var was_dashing := is_dashing
+	is_dashing = false
+
 	# Held item throws on X (both Power Bat & Bomb)
 	if held_item_type != -1:
 		_start_throw_windup()
+		return
+
+	# Dash Strong Attack (Dash X - Guard Break!)
+	if was_dashing:
+		_soft_lock_on()
+		_start_dash_strong()
 		return
 
 	_soft_lock_on()
@@ -573,6 +710,7 @@ func try_special_skill() -> void:
 	var cost: float = accessory_cfg.get("mp_cost", 25.0)
 	if mp < cost:
 		return
+	is_dashing = false
 	mp -= cost
 	stats_changed.emit()
 	_soft_lock_on(7.5)
@@ -634,6 +772,50 @@ func _start_bat_swing() -> void:
 		"spawns_projectile": false,
 		"fx_color": Color(0.85, 0.58, 0.24),
 	}
+	_begin_attack_state()
+
+func _start_dash_weak() -> void:
+	_special_mode = "dash_weak"
+	_active_move = {
+		"id": "dash_weak",
+		"label": "대시 약공격",
+		"damage": 11.0,
+		"windup": 0.07,
+		"active": 0.18,
+		"recovery": 0.22,
+		"kb_horiz": 7.0,
+		"kb_vert": 0.0,
+		"hitstun": 0.45,
+		"radius": 2.1,
+		"is_strong_mp": false,
+		"opens_chase": false,
+		"spawns_projectile": false,
+		"guard_break": false,
+		"fx_color": Color(0.45, 0.90, 1.0),
+	}
+	_begin_attack_state()
+
+func _start_dash_strong() -> void:
+	_special_mode = "dash_strong"
+	_active_move = {
+		"id": "dash_strong",
+		"label": "대시 강공격 (가드 브레이크)",
+		"damage": 16.0,
+		"windup": 0.11,
+		"active": 0.26,
+		"recovery": 0.30,
+		"kb_horiz": 13.8,
+		"kb_vert": 4.5,
+		"hitstun": 0.65,
+		"radius": 2.3,
+		"is_strong_mp": true,
+		"opens_chase": false,
+		"spawns_projectile": false,
+		"guard_break": true,
+		"fx_color": Color(1.0, 0.42, 0.12),
+	}
+	if is_on_floor():
+		velocity.y = 3.2
 	_begin_attack_state()
 
 func _start_move(move: Dictionary, kind_tag: String) -> void:
@@ -746,6 +928,20 @@ func _process_attack(delta: float) -> void:
 		else:
 			velocity.x = knockback_vel.x
 			velocity.z = knockback_vel.z
+	elif _special_mode == "dash_weak":
+		if _attack_elapsed < windup + active:
+			velocity.x = facing_dir.x * 14.5
+			velocity.z = facing_dir.z * 14.5
+		else:
+			velocity.x = move_toward(velocity.x, 0.0, 42.0 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 42.0 * delta)
+	elif _special_mode == "dash_strong":
+		if _attack_elapsed < windup + active:
+			velocity.x = facing_dir.x * 18.0
+			velocity.z = facing_dir.z * 18.0
+		else:
+			velocity.x = move_toward(velocity.x, 0.0, 38.0 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 38.0 * delta)
 	elif _special_mode == "air_dive":
 		if _attack_elapsed >= windup:
 			var horiz_dive := 12.5 if style_id == CharacterStyleData.StyleId.SPY else 3.5
@@ -766,7 +962,7 @@ func _process_attack(delta: float) -> void:
 		_handle_active_frames(windup, active)
 	elif _attack_elapsed < windup + active + recovery:
 		_attack_phase = "recovery"
-		if _buffered_input != "" and _attack_elapsed >= windup + active + recovery * 0.45:
+		if _buffered_input != "" and _attack_elapsed >= windup + active + recovery * 0.18:
 			var next_in := _buffered_input
 			_buffered_input = ""
 			state = State.IDLE
@@ -798,8 +994,8 @@ func _handle_active_frames(windup: float, active: float) -> void:
 			VfxHelper.spawn_burst(vfx_parent, hit_pos, Color(1.0, 0.35, 0.08), 0.32, 2.8 if is_finisher else 1.8, 0.2)
 			var dmg := 10.0 if is_finisher else 6.0
 			var kbh := 17.5 if is_finisher else 2.2
-			var kbv := 5.5 if is_finisher else 1.0
-			_perform_melee_check(2.15, dmg, kbh, kbv, 0.65 if is_finisher else 0.28, false, false, Color(1.0, 0.35, 0.08))
+			var kbv := 5.5 if is_finisher else 0.0
+			_perform_melee_check(2.15, dmg, kbh, kbv, 0.65 if is_finisher else 0.45, false, false, Color(1.0, 0.35, 0.08))
 		return
 
 	if _special_mode == "brawler_air_c":
@@ -904,7 +1100,8 @@ func _perform_melee_check(
 			if kb_dir.length_squared() < 0.001:
 				kb_dir = facing_dir
 			kb_dir = kb_dir.normalized()
-			var landed := target.receive_hit(self, damage, kb_dir, kb_horiz, kb_vert, hitstun, fx_color)
+			var is_guard_break: bool = _active_move.get("guard_break", false)
+			var landed := target.receive_hit(self, damage, kb_dir, kb_horiz, kb_vert, hitstun, fx_color, is_guard_break, opens_chase)
 			if landed:
 				hit_any = true
 				on_attack_landed(is_strong_mp, target, opens_chase)
@@ -1007,26 +1204,42 @@ func receive_hit(
 	kb_horiz: float,
 	kb_vert: float,
 	hitstun: float,
-	fx_color: Color
+	fx_color: Color,
+	guard_break: bool = false,
+	opens_chase: bool = false
 ) -> bool:
-	if is_dead_or_respawning or invincible_timer > 0.0:
+	if is_dead_or_respawning or is_invincible() or state == State.KNOCKDOWN:
 		return false
 
+	var flat_dir := Vector3(kb_dir.x, 0.0, kb_dir.z).normalized()
+	if flat_dir.length_squared() < 0.001:
+		flat_dir = Vector3.FORWARD
+
 	var is_guarding := (state == State.GUARD)
+	if is_guarding:
+		if guard_break:
+			# Guard Break (e.g., Dash X) shatters guard immediately!
+			hp = maxf(0.0, hp - damage * 0.4)
+			_trigger_guard_crush(flat_dir, kb_horiz * 0.35, attacker)
+			if hp <= 0.0:
+				_trigger_death("K.O.!")
+			return true
+		else:
+			guard_hp = maxf(0.0, guard_hp - damage)
+			_update_guard_shield_visual()
+			if guard_hp <= 0.0:
+				hp = maxf(0.0, hp - damage * 0.25)
+				_trigger_guard_crush(flat_dir, kb_horiz * 0.25, attacker)
+				if hp <= 0.0:
+					_trigger_death("K.O.!")
+				return true
+
 	var final_dmg := damage * (0.2 if is_guarding else 1.0)
 	var final_kbh := kb_horiz * (0.15 if is_guarding else 1.0)
 	var final_kbv := kb_vert * (0.1 if is_guarding else 1.0)
 
 	hp = maxf(0.0, hp - final_dmg)
-	var flat_dir := Vector3(kb_dir.x, 0.0, kb_dir.z).normalized()
-	if flat_dir.length_squared() < 0.001:
-		flat_dir = Vector3.FORWARD
-
 	knockback_vel = flat_dir * final_kbh
-	if final_kbv > 0.0:
-		velocity.y = final_kbv
-	elif final_kbv < 0.0 and not is_on_floor():
-		velocity.y = final_kbv
 
 	VfxHelper.spawn_burst(
 		vfx_parent,
@@ -1037,9 +1250,11 @@ func receive_hit(
 		0.18
 	)
 
-	if not is_guarding:
-		state = State.STUNNED
-		_hitstun_timer = hitstun
+	if is_guarding:
+		if final_kbv > 0.0:
+			velocity.y = final_kbv
+	else:
+		is_dashing = false
 		_active_move = {}
 		_special_mode = ""
 		_chase_window_timer = 0.0
@@ -1051,12 +1266,96 @@ func receive_hit(
 			if to_atk.length_squared() > 0.001:
 				facing_dir = to_atk.normalized()
 
+		var launches_airborne := (
+			final_kbv > 0.5
+			or final_kbh >= 10.0
+			or not is_on_floor()
+			or state == State.AIRBORNE
+		)
+		if launches_airborne:
+			state = State.AIRBORNE
+			_airborne_elapsed = 0.0
+			_airborne_left_floor = not is_on_floor()
+			# Chase-opening hits (CCC, CCCC, X, XX) grant 0.35s hang-time grace; chase finishers clear it immediately
+			_airborne_chase_grace_timer = AIRBORNE_CHASE_GRACE if opens_chase else 0.0
+			if final_kbv > 0.0:
+				velocity.y = final_kbv
+			elif final_kbv < 0.0:
+				velocity.y = final_kbv
+			elif is_on_floor():
+				velocity.y = 2.4
+			else:
+				velocity.y = maxf(velocity.y, 1.8)
+		else:
+			state = State.HITSTUN
+			_hitstun_timer = hitstun
+
 	stats_changed.emit()
 
 	if hp <= 0.0:
 		_trigger_death("K.O.!")
 
 	return true
+
+func _begin_wakeup() -> void:
+	_is_guard_crushed = false
+	wakeup_invincible_timer = WAKEUP_INVINCIBLE_DURATION
+	_set_invincible_visual(true)
+	_reset_visual_posture()
+	var roll_vec := _get_desired_move_vector()
+	if roll_vec.length_squared() > 0.01:
+		state = State.WAKEUP_ROLL
+		_wakeup_roll_dir = roll_vec.normalized()
+		facing_dir = _wakeup_roll_dir
+		_wakeup_roll_timer = WAKEUP_ROLL_DURATION
+		_dash_trail_timer = 0.0
+		VfxHelper.spawn_foot_dust(vfx_parent, global_position + Vector3(0.0, 0.14, 0.0), Color(0.75, 0.90, 1.0))
+	else:
+		state = State.IDLE
+
+func is_invincible() -> bool:
+	return invincible_timer > 0.0 or wakeup_invincible_timer > 0.0
+
+func _trigger_guard_crush(kb_dir: Vector3, kb_horiz: float, attacker: FighterBase = null) -> void:
+	guard_hp = 0.0
+	is_dashing = false
+	_is_guard_crushed = true
+	guard_shield.visible = false
+	state = State.HITSTUN
+	_hitstun_timer = GUARD_CRUSH_STUN
+	_active_move = {}
+	_special_mode = ""
+	_chase_window_timer = 0.0
+	_chase_target = null
+	knockback_vel = kb_dir * kb_horiz
+	if is_instance_valid(attacker):
+		var to_atk := attacker.global_position - global_position
+		to_atk.y = 0.0
+		if to_atk.length_squared() > 0.001:
+			facing_dir = to_atk.normalized()
+	_update_guard_shield_visual()
+	VfxHelper.spawn_burst(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), Color(1.0, 0.25, 0.15), 0.65, 3.6, 0.35)
+	VfxHelper.spawn_burst(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), Color(0.5, 0.9, 1.0), 0.45, 2.8, 0.24)
+	VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.3, 0.0), "GUARD CRUSH!", Color(1.0, 0.32, 0.18), 1.45)
+	guard_crushed.emit(self)
+	stats_changed.emit()
+
+func _update_guard_shield_visual() -> void:
+	if guard_shield_material == null:
+		return
+	var ratio := clampf(guard_hp / max_guard_hp, 0.0, 1.0)
+	var col: Color
+	if ratio >= 0.70:
+		# Sky Blue (>= 70%)
+		col = Color(0.25, 0.78, 1.0, 0.36)
+	elif ratio >= 0.30:
+		# Yellow (30% ~ 70%)
+		col = Color(1.0, 0.85, 0.15, 0.42)
+	else:
+		# Red (< 30%)
+		col = Color(1.0, 0.22, 0.18, 0.48)
+	guard_shield_material.albedo_color = col
+	guard_shield_material.emission = Color(col.r, col.g, col.b)
 
 func _trigger_death(reason: String) -> void:
 	if is_dead_or_respawning:
@@ -1193,11 +1492,28 @@ func _update_visual_facing() -> void:
 	if visual_root and facing_dir.length_squared() > 0.001:
 		visual_root.rotation.y = atan2(facing_dir.x, facing_dir.z)
 
+func _update_visual_posture(delta: float) -> void:
+	if visual_root == null:
+		return
+	if state == State.KNOCKDOWN:
+		var cap_r: float = style_cfg.get("capsule_radius", 0.42)
+		visual_root.rotation.x = lerpf(visual_root.rotation.x, -PI * 0.5, clampf(22.0 * delta, 0.0, 1.0))
+		visual_root.position.y = lerpf(visual_root.position.y, cap_r, clampf(22.0 * delta, 0.0, 1.0))
+	else:
+		visual_root.rotation.x = lerpf(visual_root.rotation.x, 0.0, clampf(24.0 * delta, 0.0, 1.0))
+		visual_root.position.y = lerpf(visual_root.position.y, 0.0, clampf(24.0 * delta, 0.0, 1.0))
+
+func _reset_visual_posture() -> void:
+	if visual_root:
+		visual_root.rotation.x = 0.0
+		visual_root.position.y = 0.0
+
 func _set_invincible_visual(active: bool) -> void:
 	if body_material == null:
 		return
 	if active:
-		var pulse := 0.38 + 0.25 * absf(sin(invincible_timer * 14.0))
+		var t_val := maxf(invincible_timer, wakeup_invincible_timer)
+		var pulse := 0.35 + 0.30 * absf(sin(t_val * 18.0))
 		body_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		body_material.albedo_color.a = pulse
 	else:
