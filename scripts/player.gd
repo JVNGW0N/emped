@@ -153,6 +153,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.is_action_pressed("equip_katana"): _queue_net_act("acc_4")
 		elif event.is_action_pressed("equip_rubber"): _queue_net_act("acc_5")
 		elif event.is_action_pressed("equip_rasengan"): _queue_net_act("acc_6")
+		elif event.is_action_pressed("equip_magma"): _queue_net_act("acc_7")
+		elif event.is_action_pressed("equip_ice"): _queue_net_act("acc_8")
+		elif event.is_action_pressed("equip_light"): _queue_net_act("acc_9")
 		elif event.is_action_pressed("jump"): _queue_net_act("jump")
 		elif event.is_action_pressed("grab"): _queue_net_act("grab")
 		elif event.is_action_pressed("attack_weak"):
@@ -200,6 +203,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("equip_rasengan"):
 		if can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.RASENGAN_SCROLL)
+	elif event.is_action_pressed("equip_magma"):
+		if can_swap_loadout():
+			equip_accessory(CharacterStyleData.AccessoryId.ADMIRAL_MAGMA)
+	elif event.is_action_pressed("equip_ice"):
+		if can_swap_loadout():
+			equip_accessory(CharacterStyleData.AccessoryId.ADMIRAL_ICE)
+	elif event.is_action_pressed("equip_light"):
+		if can_swap_loadout():
+			equip_accessory(CharacterStyleData.AccessoryId.ADMIRAL_LIGHT)
 	elif event.is_action_pressed("jump"):
 		try_jump()
 	elif event.is_action_pressed("grab"):

@@ -790,13 +790,13 @@ func _build_ui() -> void:
 
 	var dock_row := HBoxContainer.new()
 	dock_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	dock_row.add_theme_constant_override("separation", 4)
+	dock_row.add_theme_constant_override("separation", 3)
 	dock_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom_wrap.add_child(dock_row)
 
 	for s_id in [CharacterStyleData.StyleId.BRAWLER, CharacterStyleData.StyleId.SPY, CharacterStyleData.StyleId.ESPER, CharacterStyleData.StyleId.WIND_SAMURAI]:
 		var cfg := CharacterStyleData.get_style_config(s_id)
-		var b := _make_dock_btn("%s %s" % [cfg["hotkey"], cfg["name"]])
+		var b := _make_dock_btn("%s%s" % [cfg["hotkey"], cfg["name"]])
 		b.pressed.connect(func() -> void:
 			if is_instance_valid(_player):
 				_player.try_tag_style(s_id)
@@ -807,18 +807,21 @@ func _build_ui() -> void:
 	var sep := VSeparator.new()
 	dock_row.add_child(sep)
 
-	for a_id in [
-		CharacterStyleData.AccessoryId.FLAME_GAUNTLET,
-		CharacterStyleData.AccessoryId.CYBER_BLADE,
-		CharacterStyleData.AccessoryId.GRAVITY_HAMMER,
-		CharacterStyleData.AccessoryId.LIGHTNING_CLAW,
-		CharacterStyleData.AccessoryId.WIND_KATANA,
-		CharacterStyleData.AccessoryId.RUBBER_FIST,
-		CharacterStyleData.AccessoryId.RASENGAN_SCROLL,
-	]:
-		var acfg := CharacterStyleData.get_accessory_config(a_id)
-		var short_n: String = str(acfg["name"]).split(" ")[-1]
-		var b := _make_dock_btn("[%s] %s" % [acfg["hotkey"], short_n])
+	var dock_acc_defs := [
+		[CharacterStyleData.AccessoryId.FLAME_GAUNTLET, "1화염"],
+		[CharacterStyleData.AccessoryId.CYBER_BLADE, "2사이버"],
+		[CharacterStyleData.AccessoryId.GRAVITY_HAMMER, "3중력"],
+		[CharacterStyleData.AccessoryId.LIGHTNING_CLAW, "4뇌전"],
+		[CharacterStyleData.AccessoryId.WIND_KATANA, "5삼도류"],
+		[CharacterStyleData.AccessoryId.RUBBER_FIST, "6고무"],
+		[CharacterStyleData.AccessoryId.RASENGAN_SCROLL, "7나선환"],
+		[CharacterStyleData.AccessoryId.ADMIRAL_MAGMA, "8마그마"],
+		[CharacterStyleData.AccessoryId.ADMIRAL_ICE, "9얼음"],
+		[CharacterStyleData.AccessoryId.ADMIRAL_LIGHT, "0빛"],
+	]
+	for ad in dock_acc_defs:
+		var a_id: CharacterStyleData.AccessoryId = ad[0]
+		var b := _make_dock_btn(ad[1])
 		b.pressed.connect(func() -> void:
 			if is_instance_valid(_player) and _player.can_swap_loadout():
 				_player.equip_accessory(a_id)
@@ -840,7 +843,7 @@ func _build_ui() -> void:
 	bottom_wrap.add_child(key_bar)
 
 	var help_lbl := Label.new()
-	help_lbl.text = "[방향×2] 대시  •  [V] 점프/낙법  •  [C] 약  •  [X(꾹)] 강/브레이크  •  [X+C] 가드  •  [Z+방향키] 조준커서 이동 (+C/+X/+XC)  •  [F] 잡기  •  [1~7] 장비"
+	help_lbl.text = "[방향×2] 대시  •  [V] 점프/낙법  •  [C] 약  •  [X(꾹)] 강/브레이크  •  [X+C] 가드  •  [Z] 정지 록온 (+C/+X/+XC)  •  [F] 잡기  •  [1~0] 장비"
 	help_lbl.add_theme_font_size_override("font_size", 11)
 	help_lbl.add_theme_color_override("font_color", Color(0.84, 0.90, 0.98))
 	key_bar.add_child(help_lbl)
@@ -1227,11 +1230,11 @@ func _build_myroom_modal(parent: Control) -> void:
 		st_grid.add_child(btn)
 		_myroom_style_btns[s_id] = btn
 
-	left_col.add_child(_make_section_label("액세서리 — 원피스 · 나루토 · 사이버 (1~7)"))
+	left_col.add_child(_make_section_label("액세서리 — 원피스 3대장 · 나루토 · 사이버 (1~0)"))
 	var acc_grid := GridContainer.new()
 	acc_grid.columns = 2
-	acc_grid.add_theme_constant_override("h_separation", 8)
-	acc_grid.add_theme_constant_override("v_separation", 8)
+	acc_grid.add_theme_constant_override("h_separation", 6)
+	acc_grid.add_theme_constant_override("v_separation", 6)
 	left_col.add_child(acc_grid)
 	for a_id in [
 		CharacterStyleData.AccessoryId.FLAME_GAUNTLET,
@@ -1241,9 +1244,12 @@ func _build_myroom_modal(parent: Control) -> void:
 		CharacterStyleData.AccessoryId.WIND_KATANA,
 		CharacterStyleData.AccessoryId.RUBBER_FIST,
 		CharacterStyleData.AccessoryId.RASENGAN_SCROLL,
+		CharacterStyleData.AccessoryId.ADMIRAL_MAGMA,
+		CharacterStyleData.AccessoryId.ADMIRAL_ICE,
+		CharacterStyleData.AccessoryId.ADMIRAL_LIGHT,
 	]:
 		var acfg := CharacterStyleData.get_accessory_config(a_id)
-		var btn := _make_card_btn("[%s] %s\n%s" % [acfg["hotkey"], acfg["name"], acfg.get("category", "")])
+		var btn := _make_card_btn("[%s] %s" % [acfg["hotkey"], acfg["name"]])
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.pressed.connect(func() -> void:
 			if is_instance_valid(_player):
@@ -1440,8 +1446,8 @@ func _style_dock_btn(btn: Button, active: bool, accent: Color) -> void:
 	st.border_color = accent if active else Color(0.32, 0.42, 0.60, 0.38)
 	st.set_border_width_all(2 if active else 1)
 	st.set_corner_radius_all(6)
-	st.content_margin_left = 8
-	st.content_margin_right = 8
+	st.content_margin_left = 6
+	st.content_margin_right = 6
 	st.content_margin_top = 4
 	st.content_margin_bottom = 4
 	var hov := st.duplicate()

@@ -89,6 +89,7 @@ var camera_rig: CameraRig = null
 var is_dead_or_respawning: bool = false
 var invincible_timer: float = 0.0
 var wakeup_invincible_timer: float = 0.0
+var freeze_timer: float = 0.0
 var _is_guard_crushed: bool = false
 var _airborne_chase_grace_timer: float = 0.0
 var _wakeup_roll_timer: float = 0.0
@@ -163,6 +164,7 @@ var aim_cursor_pos: Vector3 = Vector3.ZERO
 var _aim_was_active: bool = false
 var _aim_locked_target: FighterBase = null
 var _aim_anim_t: float = 0.0
+var _aim_switch_cd: float = 0.0
 
 func is_allied_with(other: Node) -> bool:
 	if other == null or other == self:
@@ -701,6 +703,165 @@ func _rebuild_accessory_visuals() -> void:
 			# Gear 2 / Gear 4 floating crimson-white Haki ring!
 			var hring := _add_acc_torus(back_root, 0.38, 0.44, Vector3(0.0, 0.08, -0.10), Color(1.0, 0.32, 0.28), true)
 			hring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	elif accessory_id == CharacterStyleData.AccessoryId.ADMIRAL_MAGMA:
+		# One Piece Marine Admiral Akainu: Justice Coat + Marine Cap + Molten Magma Shader Fists!
+		var magma_mat := VfxHelper._make_element_mat(Color(1.0, 0.24, 0.03), Color(0.09, 0.03, 0.03), 4.0, 0.08, 4.2, 0.98)
+		for hand in [left_hand_attach, right_hand_attach]:
+			var fist := MeshInstance3D.new()
+			var sp := SphereMesh.new()
+			sp.radius = 0.27
+			sp.height = 0.54
+			fist.mesh = sp
+			fist.material_override = magma_mat
+			hand.add_child(fist)
+		if head_root:
+			# White Marine Admiral Cap with visor brim & red trim
+			_add_acc_cylinder(head_root, 0.34, 0.33, 0.19, Vector3(0.0, 0.56, 0.0), Color(0.96, 0.97, 1.0))
+			_add_acc_torus(head_root, 0.29, 0.34, Vector3(0.0, 0.49, 0.0), Color(0.88, 0.14, 0.12), false)
+			var brim := MeshInstance3D.new()
+			var bbm := BoxMesh.new()
+			bbm.size = Vector3(0.46, 0.04, 0.26)
+			brim.mesh = bbm
+			brim.position = Vector3(0.0, 0.48, 0.27)
+			brim.rotation_degrees = Vector3(12.0, 0.0, 0.0)
+			var bmat := StandardMaterial3D.new()
+			bmat.albedo_color = Color(0.10, 0.12, 0.18)
+			brim.material_override = bmat
+			head_root.add_child(brim)
+		if back_root:
+			_add_admiral_coat(back_root, Color(0.92, 0.16, 0.12))
+			var mring := _add_acc_torus(back_root, 0.40, 0.46, Vector3(0.0, 0.06, -0.18), Color(1.0, 0.26, 0.04), true)
+			mring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	elif accessory_id == CharacterStyleData.AccessoryId.ADMIRAL_ICE:
+		# One Piece Marine Admiral Aokiji: Justice Coat + Sleep Mask + Faceted Ice Crystal Fists!
+		var ice_mat := VfxHelper._make_element_mat(Color(0.62, 0.96, 1.0), Color(0.10, 0.42, 0.72), 2.8, 0.02, 1.4, 0.84)
+		for hand in [left_hand_attach, right_hand_attach]:
+			var fist := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.08
+			cm.bottom_radius = 0.25
+			cm.height = 0.50
+			cm.radial_segments = 6
+			fist.mesh = cm
+			fist.rotation_degrees = Vector3(86.0, 0.0, 0.0)
+			fist.position = Vector3(0.0, 0.0, 0.14)
+			fist.material_override = ice_mat
+			hand.add_child(fist)
+		if head_root:
+			# Iconic Forehead Sleep Mask
+			var strap := MeshInstance3D.new()
+			var sm := BoxMesh.new()
+			sm.size = Vector3(0.62, 0.10, 0.58)
+			strap.mesh = sm
+			strap.position = Vector3(0.0, 0.45, 0.0)
+			var stmat := StandardMaterial3D.new()
+			stmat.albedo_color = Color(0.10, 0.26, 0.34)
+			strap.material_override = stmat
+			head_root.add_child(strap)
+			var mask := MeshInstance3D.new()
+			var mm := BoxMesh.new()
+			mm.size = Vector3(0.42, 0.16, 0.08)
+			mask.mesh = mm
+			mask.position = Vector3(0.0, 0.46, 0.30)
+			var mmat := StandardMaterial3D.new()
+			mmat.albedo_color = Color(0.24, 0.80, 0.88)
+			mask.material_override = mmat
+			head_root.add_child(mask)
+		if back_root:
+			_add_admiral_coat(back_root, Color(0.24, 0.74, 0.96))
+			var iring := _add_acc_torus(back_root, 0.40, 0.46, Vector3(0.0, 0.06, -0.18), Color(0.45, 0.95, 1.0), true)
+			iring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	elif accessory_id == CharacterStyleData.AccessoryId.ADMIRAL_LIGHT:
+		# One Piece Marine Admiral Kizaru: Justice Coat + Gold Sunglasses + Ama-no-Murakumo Light Sword!
+		var lmat := StandardMaterial3D.new()
+		lmat.albedo_color = Color(1.0, 0.96, 0.55)
+		lmat.emission_enabled = true
+		lmat.emission = Color(1.0, 0.88, 0.16)
+		lmat.emission_energy_multiplier = 3.2
+		var sword_root := Node3D.new()
+		var s_blade := MeshInstance3D.new()
+		var sbm := BoxMesh.new()
+		sbm.size = Vector3(0.065, 0.11, 1.65)
+		s_blade.mesh = sbm
+		s_blade.position = Vector3(0.0, 0.02, 0.84)
+		s_blade.material_override = lmat
+		sword_root.add_child(s_blade)
+		var s_guard := MeshInstance3D.new()
+		var sgm := BoxMesh.new()
+		sgm.size = Vector3(0.32, 0.08, 0.08)
+		s_guard.mesh = sgm
+		s_guard.position = Vector3(0.0, 0.02, 0.06)
+		s_guard.material_override = lmat
+		sword_root.add_child(s_guard)
+		right_hand_attach.add_child(sword_root)
+		var l_orb := MeshInstance3D.new()
+		var lsp := SphereMesh.new()
+		lsp.radius = 0.21
+		lsp.height = 0.42
+		l_orb.mesh = lsp
+		l_orb.material_override = lmat
+		left_hand_attach.add_child(l_orb)
+		if head_root:
+			# Iconic Amber-Gold Sunglasses
+			var glasses := MeshInstance3D.new()
+			var gm := BoxMesh.new()
+			gm.size = Vector3(0.46, 0.11, 0.06)
+			glasses.mesh = gm
+			glasses.position = Vector3(0.0, 0.27, 0.31)
+			var gmat := StandardMaterial3D.new()
+			gmat.albedo_color = Color(1.0, 0.72, 0.10)
+			gmat.metallic = 0.65
+			gmat.roughness = 0.15
+			gmat.emission_enabled = true
+			gmat.emission = Color(1.0, 0.78, 0.14)
+			gmat.emission_energy_multiplier = 1.4
+			glasses.material_override = gmat
+			head_root.add_child(glasses)
+		if back_root:
+			_add_admiral_coat(back_root, Color(1.0, 0.84, 0.16))
+			var pring := _add_acc_torus(back_root, 0.40, 0.46, Vector3(0.0, 0.06, -0.18), Color(1.0, 0.90, 0.20), true)
+			pring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+
+func _add_admiral_coat(back_root: Node3D, accent_col: Color) -> void:
+	# White Marine Justice Coat draped across shoulders + twin golden epaulets!
+	var coat_mat := StandardMaterial3D.new()
+	coat_mat.albedo_color = Color(0.96, 0.97, 0.99)
+	coat_mat.roughness = 0.62
+	var cape := MeshInstance3D.new()
+	var cbm := BoxMesh.new()
+	cbm.size = Vector3(0.76, 0.88, 0.07)
+	cape.mesh = cbm
+	cape.position = Vector3(0.0, -0.14, -0.06)
+	cape.rotation_degrees = Vector3(13.0, 0.0, 0.0)
+	cape.material_override = coat_mat
+	back_root.add_child(cape)
+
+	var stripe := MeshInstance3D.new()
+	var sbm := BoxMesh.new()
+	sbm.size = Vector3(0.18, 0.56, 0.085)
+	stripe.mesh = sbm
+	stripe.position = Vector3(0.0, -0.12, -0.065)
+	stripe.rotation_degrees = Vector3(13.0, 0.0, 0.0)
+	var smat := StandardMaterial3D.new()
+	smat.albedo_color = accent_col
+	smat.emission_enabled = true
+	smat.emission = accent_col
+	smat.emission_energy_multiplier = 1.1
+	stripe.material_override = smat
+	back_root.add_child(stripe)
+
+	var gold_mat := StandardMaterial3D.new()
+	gold_mat.albedo_color = Color(1.0, 0.82, 0.20)
+	gold_mat.metallic = 0.78
+	gold_mat.roughness = 0.24
+	for sx in [-0.36, 0.36]:
+		var ep := MeshInstance3D.new()
+		var ebm := BoxMesh.new()
+		ebm.size = Vector3(0.24, 0.09, 0.18)
+		ep.mesh = ebm
+		ep.position = Vector3(sx, 0.24, 0.16)
+		ep.material_override = gold_mat
+		back_root.add_child(ep)
 
 func _add_acc_cylinder(parent: Node3D, top_r: float, bot_r: float, h: float, pos: Vector3, col: Color) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -815,6 +976,9 @@ func _clear_combat_timers() -> void:
 	_state_timer = 0.0
 	_hitstun_timer = 0.0
 	_hitstop_timer = 0.0
+	freeze_timer = 0.0
+	if sd_rig:
+		sd_rig.set_frozen(false)
 	_is_guard_crushed = false
 	_airborne_chase_grace_timer = 0.0
 	_wakeup_roll_timer = 0.0
@@ -848,6 +1012,23 @@ func _clear_combat_timers() -> void:
 func apply_hitstop(duration: float) -> void:
 	_hitstop_timer = maxf(_hitstop_timer, duration)
 
+func apply_freeze(duration: float = 1.8) -> void:
+	if is_dead_or_respawning or is_invincible():
+		return
+	freeze_timer = maxf(freeze_timer, duration)
+	state = State.STUNNED
+	_hitstun_timer = maxf(_hitstun_timer, duration)
+	velocity = Vector3.ZERO
+	knockback_vel = Vector3.ZERO
+	_active_move = {}
+	_special_mode = ""
+	guard_shield.visible = false
+	if sd_rig:
+		sd_rig.set_frozen(true)
+	VfxHelper.spawn_ice_prison(vfx_parent, global_position, duration)
+	VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.25, 0.0), "FREEZE!", Color(0.55, 0.96, 1.0), 1.15)
+	SfxHelper.play(vfx_parent, "guard", -5.0, 1.65)
+
 func to_net_snapshot() -> Dictionary:
 	return {
 		"p": [snappedf(global_position.x, 0.01), snappedf(global_position.y, 0.01), snappedf(global_position.z, 0.01)],
@@ -867,6 +1048,7 @@ func to_net_snapshot() -> Dictionary:
 		"am": str(_active_move.get("id", "")),
 		"dd": is_dead_or_respawning,
 		"iv": snappedf(invincible_timer, 0.05),
+		"fr": 1 if freeze_timer > 0.0 else 0,
 	}
 
 func apply_net_snapshot(d: Dictionary) -> void:
@@ -909,6 +1091,8 @@ func apply_net_snapshot(d: Dictionary) -> void:
 	_active_move = {"id": str(d.get("am", ""))}
 	is_dead_or_respawning = bool(d.get("dd", false))
 	invincible_timer = float(d.get("iv", 0.0))
+	if sd_rig:
+		sd_rig.set_frozen(int(d.get("fr", 0)) == 1)
 
 	if hp < prev_hp - 0.5:
 		var dmg := prev_hp - hp
@@ -1007,6 +1191,15 @@ func _physics_process(delta: float) -> void:
 			_chase_target = null
 			_chase_kind = ""
 			_chase_step = 0
+
+	# Freeze status (Aokiji Ice Time / Ice Age): locks target in solid crystal until thawed or shattered!
+	if freeze_timer > 0.0:
+		freeze_timer = maxf(0.0, freeze_timer - delta)
+		knockback_vel = Vector3.ZERO
+		velocity.x = 0.0
+		velocity.z = 0.0
+		if freeze_timer <= 0.0 and sd_rig:
+			sd_rig.set_frozen(false)
 
 	# Knockback horizontal friction
 	var kb_fric: float = CharacterStyleData.KNOCKBACK_FRICTION if is_on_floor() else 5.0
@@ -1579,99 +1772,117 @@ func _find_magnet_target(cursor: Vector3, max_dist: float, snap_radius: float = 
 			best = f
 	return best
 
+func _find_enemy_in_direction(dir_n: Vector3, max_dist: float, exclude: FighterBase = null) -> FighterBase:
+	var best: FighterBase = null
+	var best_score := -1.0
+	for node in get_tree().get_nodes_in_group("fighters"):
+		if node == self or node == exclude or not is_instance_valid(node) or is_allied_with(node):
+			continue
+		var f := node as FighterBase
+		if f == null or f.is_dead_or_respawning:
+			continue
+		var to_f := f.global_position - global_position
+		to_f.y = 0.0
+		var d := to_f.length()
+		if d < 0.05 or d > max_dist:
+			continue
+		var dot := dir_n.dot(to_f / d)
+		if dot >= 0.42:
+			var score := dot * 2.0 - (d / maxf(max_dist, 1.0)) * 0.5
+			if score > best_score:
+				best_score = score
+				best = f
+	return best
+
 func update_aim_lock_on(delta: float = 0.016) -> void:
+	# Authentic GetAmped Z Lock-On: stationary stance, crisp auto-lock on nearest enemy,
+	# direction keys switch lock target or rotate facing cleanly — ZERO cluttered range rings or dots!
 	_aim_anim_t += delta
+	_aim_switch_cd = maxf(0.0, _aim_switch_cd - delta)
 	var max_r := get_aim_range()
 	var aim_in := _get_aim_input_vector()
 	var prev_locked := _aim_locked_target
 
-	# 1) On first frame pressing Z: auto-snap to nearest enemy in TEC range, or place 5.5m ahead!
 	if not _aim_was_active:
 		_aim_was_active = true
-		var initial_t := _find_nearest_enemy(max_r)
-		if is_instance_valid(initial_t):
-			aim_cursor_pos = initial_t.global_position
-			_aim_locked_target = initial_t
+		_aim_locked_target = _find_nearest_enemy(max_r)
+		if is_instance_valid(_aim_locked_target):
+			aim_cursor_pos = _aim_locked_target.global_position
 		else:
-			aim_cursor_pos = global_position + facing_dir * minf(5.5, max_r)
-			_aim_locked_target = null
+			aim_cursor_pos = global_position + facing_dir * minf(4.8, max_r)
 	else:
-		# 2) Direction keys move the 3D ground target cursor smoothly within TEC range!
-		if aim_in.length_squared() > 0.01:
-			aim_cursor_pos += aim_in.normalized() * 16.5 * delta
-			var offset := aim_cursor_pos - global_position
-			offset.y = 0.0
-			if offset.length() > max_r:
-				offset = offset.normalized() * max_r
-			aim_cursor_pos = Vector3(global_position.x + offset.x, global_position.y, global_position.z + offset.z)
-			_aim_locked_target = _find_magnet_target(aim_cursor_pos, max_r, 2.2)
-			if is_instance_valid(_aim_locked_target):
-				aim_cursor_pos = aim_cursor_pos.lerp(_aim_locked_target.global_position, clampf(delta * 12.0, 0.0, 1.0))
-		else:
-			# No directional stick: track locked target smoothly if still in range!
-			if is_instance_valid(_aim_locked_target) and not _aim_locked_target.is_dead_or_respawning and global_position.distance_to(_aim_locked_target.global_position) <= max_r + 1.0:
-				aim_cursor_pos = _aim_locked_target.global_position
-			else:
-				_aim_locked_target = _find_magnet_target(aim_cursor_pos, max_r, 2.6)
+		if aim_in.length_squared() > 0.04:
+			var dir_n := aim_in.normalized()
+			var switched := false
+			if _aim_switch_cd <= 0.0:
+				var other := _find_enemy_in_direction(dir_n, max_r, _aim_locked_target)
+				if is_instance_valid(other):
+					_aim_locked_target = other
+					_aim_switch_cd = 0.22
+					switched = true
+			if not switched:
+				var keep_lock := false
+				if is_instance_valid(_aim_locked_target) and not _aim_locked_target.is_dead_or_respawning:
+					var to_cur_t := _aim_locked_target.global_position - global_position
+					to_cur_t.y = 0.0
+					if to_cur_t.length() <= max_r + 1.0 and to_cur_t.length() > 0.05 and dir_n.dot(to_cur_t.normalized()) >= 0.35:
+						keep_lock = true
+				if not keep_lock:
+					_aim_locked_target = _find_enemy_in_direction(dir_n, max_r, null)
 				if is_instance_valid(_aim_locked_target):
 					aim_cursor_pos = _aim_locked_target.global_position
+				else:
+					facing_dir = facing_dir.lerp(dir_n, clampf(delta * 18.0, 0.0, 1.0)).normalized()
+					aim_cursor_pos = global_position + facing_dir * minf(4.8, max_r)
+			else:
+				aim_cursor_pos = _aim_locked_target.global_position
+		else:
+			if is_instance_valid(_aim_locked_target) and not _aim_locked_target.is_dead_or_respawning and global_position.distance_to(_aim_locked_target.global_position) <= max_r + 1.2:
+				aim_cursor_pos = _aim_locked_target.global_position
+			else:
+				_aim_locked_target = _find_nearest_enemy(max_r)
+				if is_instance_valid(_aim_locked_target):
+					aim_cursor_pos = _aim_locked_target.global_position
+				else:
+					aim_cursor_pos = global_position + facing_dir * minf(4.8, max_r)
 
-	# Play crisp lock-on beep whenever acquiring a target!
 	if is_instance_valid(_aim_locked_target) and _aim_locked_target != prev_locked:
 		SfxHelper.play(vfx_parent, "ukemi", -14.0, 1.75)
 
-	# Rotate fighter smoothly toward cursor while grounded aiming
 	var to_cur := aim_cursor_pos - global_position
 	to_cur.y = 0.0
 	if to_cur.length_squared() > 0.01 and state in [State.IDLE, State.MOVE, State.AIMING, State.GUARD, State.CHARGING]:
 		facing_dir = to_cur.normalized()
 
 	var is_locked := is_instance_valid(_aim_locked_target)
-	var col := Color(1.0, 0.28, 0.18, 0.94) if is_locked else Color(0.28, 0.94, 1.0, 0.88)
+	var col := Color(1.0, 0.28, 0.16, 0.94) if is_locked else Color(0.28, 0.94, 1.0, 0.85)
 
-	# Update Range Ring around fighter feet
+	# Keep range perimeter ring & trajectory dots hidden (clean arcade lock-on!)
 	if aim_range_ring:
-		aim_range_ring.visible = true
-		aim_range_ring.scale = Vector3(max_r, 1.0, max_r)
-		aim_range_ring.rotate_y(delta * 0.4)
+		aim_range_ring.visible = false
+	for d in aim_dots:
+		d.visible = false
 
-	# Update Movable Target Cursor Ring
+	# Crisp Rotating Ground Lock Ring directly under locked target (or ahead when free-aiming)
 	if aim_ring:
 		aim_ring.visible = true
 		aim_ring.global_position = Vector3(aim_cursor_pos.x, aim_cursor_pos.y + 0.12, aim_cursor_pos.z)
-		aim_ring.rotate_y(delta * (3.6 if is_locked else 1.8))
-		var pulse := 1.0 + sin(_aim_anim_t * 11.0) * (0.10 if is_locked else 0.04)
+		aim_ring.rotate_y(delta * (4.2 if is_locked else 2.2))
+		var pulse := 1.0 + sin(_aim_anim_t * 12.0) * (0.09 if is_locked else 0.04)
 		aim_ring.scale = Vector3(pulse, 1.0, pulse)
 		if _aim_ring_mat:
 			_aim_ring_mat.albedo_color = col
 			_aim_ring_mat.emission = Color(col.r, col.g, col.b)
 
-	# Update Overhead Bouncing Lock Marker (when locked onto enemy!)
+	# Crisp Bouncing Overhead Chevron (▼) above locked target
 	if aim_crosshair:
 		if is_locked:
 			aim_crosshair.visible = true
-			var bob := sin(_aim_anim_t * 10.0) * 0.18
-			aim_crosshair.global_position = _aim_locked_target.global_position + Vector3(0.0, 2.65 + bob, 0.0)
-			aim_crosshair.rotate_y(delta * 4.5)
+			var bob := sin(_aim_anim_t * 11.0) * 0.16
+			aim_crosshair.global_position = _aim_locked_target.global_position + Vector3(0.0, 2.55 + bob, 0.0)
+			aim_crosshair.rotate_y(delta * 5.0)
 		else:
 			aim_crosshair.visible = false
-
-	# Update Flowing Energy Trajectory Dots from fighter chest to aim cursor!
-	var start_p := global_position + Vector3(0.0, 1.05, 0.0)
-	var end_p := (aim_cursor_pos + Vector3(0.0, 0.95, 0.0)) if is_locked else (aim_cursor_pos + Vector3(0.0, 0.16, 0.0))
-	if _aim_dot_mat:
-		_aim_dot_mat.albedo_color = col
-		_aim_dot_mat.emission = Color(col.r, col.g, col.b)
-	var flow := fmod(_aim_anim_t * 1.4, 1.0)
-	for i in aim_dots.size():
-		var dot_m := aim_dots[i]
-		dot_m.visible = true
-		var t := fmod((float(i) + flow) / float(aim_dots.size()), 1.0)
-		var p := start_p.lerp(end_p, t)
-		p.y += sin(t * PI) * 0.65 # subtle stylish arc!
-		dot_m.global_position = p
-		var s := 0.55 + sin(t * PI) * 0.65
-		dot_m.scale = Vector3.ONE * s
 
 func set_aim_visual(show_ring: bool) -> void:
 	if not show_ring:
@@ -1718,6 +1929,15 @@ func try_aim_weak() -> void:
 	elif accessory_id == CharacterStyleData.AccessoryId.RASENGAN_SCROLL:
 		_special_mode = "aim_shadow_clone"
 		_active_move = {"id": "a_s_clone", "label": "그림자 분신 연격!", "damage": 14.0, "windup": 0.09, "active": 0.22, "recovery": 0.22, "kb_horiz": 10.5, "kb_vert": 4.5, "hitstun": 0.66, "radius": 2.8, "is_strong_mp": false, "opens_chase": true, "spawns_projectile": false, "fx_color": Color(1.0, 0.56, 0.14)}
+	elif accessory_id == CharacterStyleData.AccessoryId.ADMIRAL_MAGMA:
+		_special_mode = "aim_magma_meigo"
+		_active_move = {"id": "a_s_meigo", "label": "명구 (冥狗)!", "damage": 17.0, "windup": 0.11, "active": 0.20, "recovery": 0.24, "kb_horiz": 16.0, "kb_vert": 4.2, "hitstun": 0.70, "radius": 2.6, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "fx_color": Color(1.0, 0.24, 0.04)}
+	elif accessory_id == CharacterStyleData.AccessoryId.ADMIRAL_ICE:
+		_special_mode = "aim_ice_partisan"
+		_active_move = {"id": "a_s_partisan", "label": "아이스 파르티잔 5연창!", "damage": 10.0, "windup": 0.09, "active": 0.18, "recovery": 0.24, "kb_horiz": 10.5, "kb_vert": 2.8, "hitstun": 0.52, "radius": 2.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "fx_color": Color(0.50, 0.95, 1.0)}
+	elif accessory_id == CharacterStyleData.AccessoryId.ADMIRAL_LIGHT:
+		_special_mode = "aim_light_yata"
+		_active_move = {"id": "a_s_yata", "label": "야타의 거울 · 광속 킥!", "damage": 15.0, "windup": 0.07, "active": 0.18, "recovery": 0.22, "kb_horiz": 15.5, "kb_vert": 4.8, "hitstun": 0.72, "radius": 2.8, "is_strong_mp": false, "opens_chase": true, "spawns_projectile": false, "fx_color": Color(1.0, 0.90, 0.20)}
 	else:
 		_special_mode = "aim_gravity_pull"
 		_active_move = {"id": "a_s_pull", "label": "중력장 끌어당기기!", "damage": 10.0, "windup": 0.12, "active": 0.18, "recovery": 0.26, "kb_horiz": 11.0, "kb_vert": 3.2, "hitstun": 0.62, "radius": 6.5, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "fx_color": Color(0.75, 0.3, 1.0)}
@@ -1758,6 +1978,15 @@ func try_aim_strong() -> void:
 	elif accessory_id == CharacterStyleData.AccessoryId.RASENGAN_SCROLL:
 		_special_mode = "aim_rasengan"
 		_active_move = {"id": "a_b_rasengan", "label": "나선환 (螺旋丸)!", "damage": 21.0, "windup": 0.11, "active": 0.24, "recovery": 0.30, "kb_horiz": 19.5, "kb_vert": 6.2, "hitstun": 0.90, "radius": 2.9, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.28, 0.84, 1.0)}
+	elif accessory_id == CharacterStyleData.AccessoryId.ADMIRAL_MAGMA:
+		_special_mode = "aim_magma_eruption"
+		_active_move = {"id": "a_b_eruption", "label": "대분화 (大噴火)!", "damage": 24.0, "windup": 0.15, "active": 0.22, "recovery": 0.32, "kb_horiz": 21.5, "kb_vert": 6.8, "hitstun": 0.94, "radius": 3.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.22, 0.03)}
+	elif accessory_id == CharacterStyleData.AccessoryId.ADMIRAL_ICE:
+		_special_mode = "aim_ice_time"
+		_active_move = {"id": "a_b_icetime", "label": "아이스 타임 (빙결)!", "damage": 16.0, "windup": 0.10, "active": 0.24, "recovery": 0.26, "kb_horiz": 2.0, "kb_vert": 0.5, "hitstun": 1.80, "radius": 3.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": false, "fx_color": Color(0.55, 0.96, 1.0)}
+	elif accessory_id == CharacterStyleData.AccessoryId.ADMIRAL_LIGHT:
+		_special_mode = "aim_light_sword"
+		_active_move = {"id": "a_b_murakumo", "label": "천총운검 (天叢雲劍)!", "damage": 21.0, "windup": 0.08, "active": 0.26, "recovery": 0.26, "kb_horiz": 17.5, "kb_vert": 5.5, "hitstun": 0.88, "radius": 3.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.90, 0.18)}
 	else:
 		_special_mode = "aim_gravity_smash"
 		_active_move = {"id": "a_b_smash", "label": "그라비티 스매시!", "damage": 22.0, "windup": 0.18, "active": 0.20, "recovery": 0.34, "kb_horiz": 17.5, "kb_vert": 6.2, "hitstun": 0.88, "radius": 3.8, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.8, 0.25, 1.0)}
@@ -1906,6 +2135,30 @@ func try_special_skill() -> void:
 		else:
 			_special_mode = "rasenshuriken"
 			_active_move = {"id": "z_rasenshuriken", "label": "풍둔 · 나선수리검!", "damage": 27.0, "windup": 0.18, "active": 0.24, "recovery": 0.34, "kb_horiz": 18.5, "kb_vert": 8.0, "hitstun": 1.0, "radius": 4.6, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.32, 0.90, 1.0)}
+		_begin_attack_state()
+	elif accessory_id == CharacterStyleData.AccessoryId.ADMIRAL_MAGMA:
+		if is_air:
+			_special_mode = "flame_meteor"
+			_active_move = {"id": "j_z_magma", "label": "용암 유성 강하!", "damage": 27.0, "windup": 0.10, "active": 0.65, "recovery": 0.34, "kb_horiz": 20.0, "kb_vert": 7.5, "hitstun": 0.94, "radius": 4.6, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.22, 0.03)}
+		else:
+			_special_mode = "magma_meteor_rain"
+			_active_move = {"id": "z_ryusei", "label": "유성화산 (流星火山)!", "damage": 9.0, "windup": 0.14, "active": 0.56, "recovery": 0.32, "kb_horiz": 16.5, "kb_vert": 6.8, "hitstun": 0.92, "radius": 4.5, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.24, 0.03)}
+		_begin_attack_state()
+	elif accessory_id == CharacterStyleData.AccessoryId.ADMIRAL_ICE:
+		if is_air:
+			_special_mode = "flame_meteor"
+			_active_move = {"id": "j_z_ice", "label": "빙하 강하!", "damage": 23.0, "windup": 0.10, "active": 0.65, "recovery": 0.32, "kb_horiz": 15.0, "kb_vert": 6.0, "hitstun": 0.90, "radius": 4.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.55, 0.96, 1.0)}
+		else:
+			_special_mode = "ice_age"
+			_active_move = {"id": "z_iceage", "label": "아이스 에이지 (氷河時代)!", "damage": 22.0, "windup": 0.16, "active": 0.24, "recovery": 0.32, "kb_horiz": 4.5, "kb_vert": 2.0, "hitstun": 1.65, "radius": 5.0, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": false, "fx_color": Color(0.52, 0.96, 1.0)}
+		_begin_attack_state()
+	elif accessory_id == CharacterStyleData.AccessoryId.ADMIRAL_LIGHT:
+		if is_air:
+			_special_mode = "light_yasakani"
+			_active_move = {"id": "j_z_yasakani", "label": "팔척경 곡옥 폭격!", "damage": 7.5, "windup": 0.10, "active": 0.52, "recovery": 0.28, "kb_horiz": 16.0, "kb_vert": 5.5, "hitstun": 0.85, "radius": 4.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.90, 0.18)}
+		else:
+			_special_mode = "light_yasakani"
+			_active_move = {"id": "z_yasakani", "label": "야사카니의 곡옥!", "damage": 7.5, "windup": 0.14, "active": 0.54, "recovery": 0.30, "kb_horiz": 16.5, "kb_vert": 6.0, "hitstun": 0.88, "radius": 4.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.90, 0.18)}
 		_begin_attack_state()
 	else:
 		# Gravity Hammer 3 Specials!
@@ -2064,9 +2317,9 @@ func _process_attack(delta: float) -> void:
 		else:
 			velocity.x = knockback_vel.x
 			velocity.z = knockback_vel.z
-	elif _special_mode in ["cyber_phantom", "aim_chidori", "zoro_sanzen_sekai", "aim_rasengan"]:
+	elif _special_mode in ["cyber_phantom", "aim_chidori", "zoro_sanzen_sekai", "aim_rasengan", "aim_ice_time", "aim_light_sword"]:
 		if _attack_elapsed >= windup and _attack_elapsed < windup + active:
-			var rush_v := 29.0 if _special_mode in ["aim_chidori", "zoro_sanzen_sekai"] else 23.0
+			var rush_v := 29.0 if _special_mode in ["aim_chidori", "zoro_sanzen_sekai", "aim_light_sword"] else 23.0
 			velocity.x = facing_dir.x * rush_v
 			velocity.z = facing_dir.z * rush_v
 		else:
@@ -2099,8 +2352,23 @@ func _process_attack(delta: float) -> void:
 			velocity.x = knockback_vel.x
 			velocity.z = knockback_vel.z
 	else:
-		velocity.x = facing_dir.x * 1.6 + knockback_vel.x if _attack_phase == "active" else knockback_vel.x
-		velocity.z = facing_dir.z * 1.6 + knockback_vel.z if _attack_phase == "active" else knockback_vel.z
+		# Real GetAmped Step-in Lunge combat movement (recoil anticipation -> forward lunge -> crisp brake!)
+		var move_id: String = str(_active_move.get("id", ""))
+		if _attack_elapsed < windup:
+			velocity.x = -facing_dir.x * 1.4 + knockback_vel.x
+			velocity.z = -facing_dir.z * 1.4 + knockback_vel.z
+		elif _attack_elapsed < windup + active * 0.68:
+			var lunge_spd := 9.2 if (move_id in ["c3", "c4", "x1", "x2", "c_chase", "x_chase"]) else 6.8
+			if is_instance_valid(opponent) and not opponent.is_dead_or_respawning:
+				var to_opp := opponent.global_position - global_position
+				to_opp.y = 0.0
+				if to_opp.length() < 1.15 and to_opp.length() > 0.01 and facing_dir.dot(to_opp.normalized()) > 0.35:
+					lunge_spd = 2.0
+			velocity.x = facing_dir.x * lunge_spd + knockback_vel.x
+			velocity.z = facing_dir.z * lunge_spd + knockback_vel.z
+		else:
+			velocity.x = move_toward(velocity.x, knockback_vel.x, 48.0 * delta)
+			velocity.z = move_toward(velocity.z, knockback_vel.z, 48.0 * delta)
 
 	move_and_slide()
 
@@ -2296,9 +2564,136 @@ func _handle_active_frames(windup: float, active: float) -> void:
 					camera_rig.add_fov_punch(5.0)
 		return
 
+	if _special_mode == "magma_meteor_rain":
+		# Akainu Ryusei Kazan (Meteor Volcano): 5 volcanic magma meteors crashing around aimed point!
+		var aim_c := get_aim_point(5.5)
+		while _multi_hit_stage < 5 and active_progress >= float(_multi_hit_stage) / 5.0:
+			var idx := _multi_hit_stage
+			_multi_hit_stage += 1
+			var ang := float(idx) * 1.2566
+			var spread := Vector3.ZERO if idx == 0 else Vector3(cos(ang) * 2.2, 0.0, sin(ang) * 2.2)
+			var drop_p := aim_c + spread
+			VfxHelper.spawn_magma_meteor(vfx_parent, drop_p)
+			SfxHelper.play(vfx_parent, "hit_heavy", -6.0, 0.72 + float(idx) * 0.06)
+			if camera_rig:
+				camera_rig.add_shake(0.45)
+			var is_fin := (idx == 4)
+			_perform_aoe_at(drop_p, 3.2 if is_fin else 2.6, 11.0 if is_fin else 7.5, 18.0 if is_fin else 5.5, 6.8 if is_fin else 2.4, 0.88 if is_fin else 0.45, false, Color(1.0, 0.24, 0.03), true, is_fin)
+		return
+
+	if _special_mode == "aim_ice_time":
+		# Aokiji Ice Time: high-speed frost skate rush -> freezes opponent solid on contact!
+		if _multi_hit_stage < 3 and active_progress >= float(_multi_hit_stage) / 3.0:
+			_multi_hit_stage += 1
+			VfxHelper.spawn_foot_dust(vfx_parent, global_position + Vector3(0.0, 0.16, 0.0), Color(0.55, 0.96, 1.0))
+		if not _attack_hit_done:
+			var landed := _perform_melee_check(3.2, _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], false, false, _active_move["fx_color"], true, false, 1.8)
+			if landed:
+				_attack_hit_done = true
+				if camera_rig:
+					camera_rig.add_shake(0.48)
+					camera_rig.add_fov_punch(4.5)
+		return
+
+	if _special_mode == "aim_light_sword":
+		# Kizaru Ama-no-Murakumo: 3-hit light-speed golden shader slashes + guard break finisher!
+		while _multi_hit_stage < 3 and active_progress >= float(_multi_hit_stage) / 3.0:
+			var idx := _multi_hit_stage
+			_multi_hit_stage += 1
+			var is_fin := (idx == 2)
+			var tilts := [24.0, -28.0, 82.0]
+			var cx := global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 1.4
+			VfxHelper.spawn_slash_arc(vfx_parent, cx, facing_dir, Color(1.0, 0.90, 0.18), Vector3(3.6 if is_fin else 2.8, 0.25, 1.3), 0.22, tilts[idx])
+			SfxHelper.play(vfx_parent, "hit_heavy" if is_fin else "dash", -5.0, 1.25 + float(idx) * 0.15)
+			_perform_melee_check(3.3, 12.0 if is_fin else 6.0, 18.0 if is_fin else 4.0, 5.8 if is_fin else 1.5, 0.88 if is_fin else 0.36, false, false, Color(1.0, 0.90, 0.18), is_fin, is_fin)
+		return
+
+	if _special_mode == "light_yasakani":
+		# Kizaru Yasakani no Magatama: 5-wave golden sky laser barrage raining on aimed area!
+		var aim_c := get_aim_point(5.5)
+		var sky_o := global_position + Vector3(0.0, 5.8, 0.0)
+		while _multi_hit_stage < 5 and active_progress >= float(_multi_hit_stage) / 5.0:
+			var idx := _multi_hit_stage
+			_multi_hit_stage += 1
+			var is_fin := (idx == 4)
+			for b_i in 2:
+				var jitter := Vector3(randf_range(-2.0, 2.0), 0.0, randf_range(-2.0, 2.0))
+				VfxHelper.spawn_light_beam(vfx_parent, sky_o + jitter * 0.3, aim_c + jitter, 0.28 if is_fin else 0.20, 0.28)
+			SfxHelper.play(vfx_parent, "special", -7.0, 1.45 + float(idx) * 0.08)
+			if camera_rig:
+				camera_rig.add_shake(0.35)
+			_perform_aoe_at(aim_c, 3.8 if is_fin else 3.2, 10.0 if is_fin else 6.5, 16.5 if is_fin else 4.5, 6.0 if is_fin else 2.0, 0.86 if is_fin else 0.40, false, Color(1.0, 0.90, 0.18), true, is_fin)
+		return
+
 	if _attack_hit_done:
 		return
 	_attack_hit_done = true
+
+	if _special_mode == "aim_magma_meigo":
+		# Akainu Meigo (Dark Hound): Molten magma shader fist piercing forward!
+		var p_origin := global_position + Vector3(0.0, 1.0, 0.0)
+		VfxHelper.spawn_magma_fist(vfx_parent, p_origin, facing_dir, 7.8, 0.72, 0.44)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, p_origin + facing_dir * 1.6, Color(1.0, 0.28, 0.04), 0.4, 3.4, 0.24)
+		SfxHelper.play(vfx_parent, "hit_heavy", -4.0, 0.78)
+		_perform_line_pierce(8.0, 1.85, 17.0, 16.0, 4.2, 0.70, Color(1.0, 0.24, 0.04), false, true)
+		return
+
+	if _special_mode == "aim_magma_eruption":
+		# Akainu Dai Funka (Great Eruption): Colossal guard-breaking magma fist!
+		var p_origin := global_position + Vector3(0.0, 1.1, 0.0)
+		VfxHelper.spawn_magma_fist(vfx_parent, p_origin, facing_dir, 9.2, 1.08, 0.52)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, p_origin + facing_dir * 2.4, Color(1.0, 0.22, 0.03), 0.6, 5.4, 0.32)
+		SfxHelper.play(vfx_parent, "guard_break", -3.0, 0.72)
+		if camera_rig:
+			camera_rig.add_shake(0.75)
+			camera_rig.add_fov_punch(5.5)
+		_perform_line_pierce(9.2, 2.35, 24.0, 21.5, 6.8, 0.94, Color(1.0, 0.22, 0.03), true, true)
+		return
+
+	if _special_mode == "aim_ice_partisan":
+		# Aokiji Ice Partisan: 5-way fan of crystalline ice spears!
+		for deg in [-22.0, -11.0, 0.0, 11.0, 22.0]:
+			var d := facing_dir.rotated(Vector3.UP, deg_to_rad(deg))
+			_spawn_custom_projectile(CombatProjectile.ProjKind.SPY_KUNAI, d, 30.0, 1.05, 8.0, 9.5, 2.4, 0.50, false, 3.5)
+		VfxHelper.spawn_slash_arc(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 1.4, facing_dir, Color(0.50, 0.95, 1.0), Vector3(3.4, 0.24, 1.2), 0.22, -16.0)
+		return
+
+	if _special_mode == "ice_age":
+		# Aokiji Ice Age: Erupts 14 jagged shader ice crystals + FREEZES every enemy in range!
+		var target_p := get_aim_point(3.6) if _aim_was_active else global_position
+		VfxHelper.spawn_ice_spikes(vfx_parent, target_p, 14, 4.8, 0.78)
+		SfxHelper.play(vfx_parent, "guard_break", -4.0, 1.45)
+		if camera_rig:
+			camera_rig.add_shake(0.68)
+			camera_rig.add_fov_punch(5.0)
+		_perform_aoe_at(target_p, 5.0, 22.0, 4.5, 2.0, 1.65, false, Color(0.52, 0.96, 1.0), true, false, 1.6)
+		return
+
+	if _special_mode == "aim_light_yata":
+		# Kizaru Yata no Kagami: 2-segment golden zigzag reflection blink + light-speed kick!
+		var aim_t := _aim_locked_target if is_instance_valid(_aim_locked_target) and not _aim_locked_target.is_dead_or_respawning else _find_nearest_enemy(get_aim_range())
+		var old_p := global_position
+		if is_instance_valid(aim_t):
+			var side_v := facing_dir.cross(Vector3.UP).normalized()
+			var mid_p := (old_p + aim_t.global_position) * 0.5 + side_v * 2.8 + Vector3(0.0, 1.6, 0.0)
+			var dest_p := aim_t.global_position - aim_t.facing_dir * 1.4
+			dest_p.y = maxf(0.15, aim_t.global_position.y)
+			VfxHelper.spawn_light_beam(vfx_parent, old_p + Vector3(0.0, 1.0, 0.0), mid_p, 0.24, 0.30)
+			VfxHelper.spawn_light_beam(vfx_parent, mid_p, dest_p + Vector3(0.0, 1.0, 0.0), 0.24, 0.30)
+			global_position = dest_p
+			facing_dir = (aim_t.global_position - global_position)
+			facing_dir.y = 0.0
+			if facing_dir.length_squared() > 0.01:
+				facing_dir = facing_dir.normalized()
+			_update_visual_facing()
+			VfxHelper.spawn_slash_arc(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 0.9, facing_dir, Color(1.0, 0.92, 0.20), Vector3(3.2, 0.25, 1.2), 0.24, 28.0)
+			SfxHelper.play(vfx_parent, "ukemi", -4.0, 1.55)
+			_perform_melee_check(2.9, 15.0, 15.5, 4.8, 0.72, false, true, Color(1.0, 0.90, 0.20), false, true)
+		else:
+			var end_p := old_p + facing_dir * 7.5
+			VfxHelper.spawn_light_beam(vfx_parent, old_p + Vector3(0.0, 1.0, 0.0), end_p + Vector3(0.0, 1.0, 0.0), 0.24, 0.28)
+			_perform_line_pierce(7.6, 1.6, 14.0, 14.0, 3.6, 0.65, Color(1.0, 0.90, 0.20), false, true)
+		return
 
 	if _special_mode == "aim_fireball":
 		# One Piece Ace Hiken (Fire Fist): blazing giant fire fist pillar streaking forward!
@@ -2523,8 +2918,38 @@ func _handle_active_frames(windup: float, active: float) -> void:
 
 func _spawn_attack_vfx() -> void:
 	var reach_mult: float = style_cfg["reach_mult"]
-	var vfx_pos := global_position + Vector3(0.0, 0.95, 0.0) + facing_dir * (1.05 * reach_mult)
-	VfxHelper.spawn_slash_arc(vfx_parent, vfx_pos, facing_dir, _active_move["fx_color"], Vector3(1.6 * reach_mult, 0.25, 0.85), 0.16)
+	var move_id: String = str(_active_move.get("id", ""))
+	var base_col: Color = _active_move.get("fx_color", Color.WHITE)
+	var acc_col: Color = accessory_cfg.get("color", base_col)
+	var col: Color = base_col.lerp(acc_col, 0.55)
+	var vfx_pos := global_position + Vector3(0.0, 0.98, 0.0) + facing_dir * (1.05 * reach_mult)
+
+	if move_id in ["c3", "c4", "c_chase"]:
+		# Heavy combo finisher: twin crossed shader slash ribbons + shockwave + dust!
+		VfxHelper.spawn_slash_arc(vfx_parent, vfx_pos, facing_dir, col, Vector3(2.35 * reach_mult, 0.25, 1.0), 0.22, 18.0)
+		VfxHelper.spawn_slash_arc(vfx_parent, vfx_pos + Vector3(0.0, 0.14, 0.0), facing_dir, col.lightened(0.25), Vector3(2.15 * reach_mult, 0.25, 1.0), 0.22, -22.0)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, vfx_pos, col, 0.30, 2.8, 0.20)
+		VfxHelper.spawn_foot_dust(vfx_parent, global_position + Vector3(0.0, 0.14, 0.0), col)
+		SfxHelper.play(vfx_parent, "dash", -12.0, 1.15)
+	elif move_id in ["x1", "x2", "charge_break"]:
+		# Uppercut / Strong launcher: soaring vertical 82-deg shader crescent!
+		VfxHelper.spawn_slash_arc(vfx_parent, vfx_pos + Vector3(0.0, 0.22, 0.0), facing_dir, col, Vector3(2.45 * reach_mult, 0.26, 1.0), 0.24, 82.0)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.15, 0.0), col, 0.35, 3.2, 0.22)
+		SfxHelper.play(vfx_parent, "dash", -11.0, 0.92)
+	elif move_id == "c2":
+		VfxHelper.spawn_slash_arc(vfx_parent, vfx_pos, facing_dir, col, Vector3(1.95 * reach_mult, 0.24, 0.92), 0.18, -24.0)
+		SfxHelper.play(vfx_parent, "dash", -15.0, 1.48)
+	elif move_id in ["d_c", "d_x"]:
+		VfxHelper.spawn_slash_arc(vfx_parent, vfx_pos, facing_dir, col, Vector3(2.3 * reach_mult, 0.26, 1.05), 0.22, -12.0)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, vfx_pos, col, 0.28, 2.6, 0.18)
+		SfxHelper.play(vfx_parent, "dash", -12.0, 1.25)
+	elif move_id in ["air_c", "air_x", "x_chase", "x_chase_1", "x_chase_2"]:
+		VfxHelper.spawn_slash_arc(vfx_parent, vfx_pos, facing_dir, col, Vector3(2.15 * reach_mult, 0.25, 0.95), 0.20, 48.0)
+		SfxHelper.play(vfx_parent, "dash", -14.0, 1.38)
+	else:
+		# Snappy c1 opening diagonal slash!
+		VfxHelper.spawn_slash_arc(vfx_parent, vfx_pos, facing_dir, col, Vector3(1.85 * reach_mult, 0.24, 0.90), 0.17, 16.0)
+		SfxHelper.play(vfx_parent, "dash", -15.0, 1.35)
 
 func _perform_melee_check(
 	radius: float,
@@ -2536,7 +2961,8 @@ func _perform_melee_check(
 	opens_chase: bool,
 	fx_color: Color,
 	breaks_guard: bool = false,
-	causes_knockdown: bool = false
+	causes_knockdown: bool = false,
+	inflict_freeze: float = 0.0
 ) -> bool:
 	var hit_origin := global_position + Vector3(0.0, 0.9, 0.0) + facing_dir * (radius * 0.55)
 	var hit_any := false
@@ -2557,6 +2983,8 @@ func _perform_melee_check(
 			var landed := target.receive_hit(self, damage, kb_dir, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, causes_knockdown, opens_chase)
 			if landed:
 				hit_any = true
+				if inflict_freeze > 0.0 and target.state != State.GUARD and not target.is_dead_or_respawning:
+					target.apply_freeze(inflict_freeze)
 				on_attack_landed(is_strong_mp, target, opens_chase)
 	return hit_any
 
@@ -2599,7 +3027,8 @@ func _perform_aoe_at(
 	is_strong_mp: bool,
 	fx_color: Color,
 	breaks_guard: bool = false,
-	causes_knockdown: bool = false
+	causes_knockdown: bool = false,
+	inflict_freeze: float = 0.0
 ) -> void:
 	for node in get_tree().get_nodes_in_group("fighters"):
 		if node == self or not is_instance_valid(node) or is_allied_with(node):
@@ -2614,6 +3043,8 @@ func _perform_aoe_at(
 				kb_dir = facing_dir
 			var landed := target.receive_hit(self, damage, kb_dir.normalized(), kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, causes_knockdown)
 			if landed:
+				if inflict_freeze > 0.0 and target.state != State.GUARD and not target.is_dead_or_respawning:
+					target.apply_freeze(inflict_freeze)
 				on_attack_landed(is_strong_mp, target, false)
 
 func _spawn_custom_projectile(kind: CombatProjectile.ProjKind, dir: Vector3, speed: float, hit_rad: float, dmg: float, kbh: float, kbv: float, stun: float, breaks_g: bool = false, homing: float = 0.0) -> void:
@@ -2769,7 +3200,16 @@ func receive_hit(
 				_trigger_death("K.O.!")
 			return true
 
+	var was_frozen := (freeze_timer > 0.0 and not is_guarding)
+	if was_frozen:
+		freeze_timer = 0.0
+		if sd_rig:
+			sd_rig.set_frozen(false)
+		VfxHelper.spawn_gpu_particles(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), Color(0.62, 0.96, 1.0), 18, 8.5, 0.35, 0.11)
+
 	var dmg_mult := 0.2 if is_guarding else (1.15 if is_back_hit else (0.75 if is_down_hit else 1.0))
+	if was_frozen:
+		dmg_mult *= 1.25
 	var stat_scale := (attacker.get_str_mult() if is_instance_valid(attacker) else 1.0) * get_def_mult()
 	var final_dmg := damage * dmg_mult * (1.0 if is_guarding else stat_scale)
 	var final_kbh := kb_horiz * (0.15 if is_guarding else (0.65 if is_down_hit else 1.0))
@@ -2850,7 +3290,10 @@ func receive_hit(
 			VfxHelper.spawn_shockwave_ring(vfx_parent, hit_pos, Color(1.0, 0.85, 0.2) if is_guard_broken else fx_color, 0.35, 4.4 if is_guard_broken else 3.6, 0.24)
 		var pop_txt := "-%d" % int(round(final_dmg))
 		var pop_col := Color(1.0, 0.98, 0.92)
-		if is_guard_broken:
+		if was_frozen:
+			pop_txt = "ICE SHATTER! -%d" % int(round(final_dmg))
+			pop_col = Color(0.58, 0.96, 1.0)
+		elif is_guard_broken:
 			pop_txt = "GUARD BREAK! -%d" % int(round(final_dmg))
 			pop_col = Color(1.0, 0.85, 0.12)
 		elif is_back_hit:

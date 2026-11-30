@@ -83,6 +83,15 @@ func apply_remote_input(pkt: Dictionary) -> void:
 			"acc_6":
 				if can_swap_loadout():
 					equip_accessory(CharacterStyleData.AccessoryId.RASENGAN_SCROLL)
+			"acc_7":
+				if can_swap_loadout():
+					equip_accessory(CharacterStyleData.AccessoryId.ADMIRAL_MAGMA)
+			"acc_8":
+				if can_swap_loadout():
+					equip_accessory(CharacterStyleData.AccessoryId.ADMIRAL_ICE)
+			"acc_9":
+				if can_swap_loadout():
+					equip_accessory(CharacterStyleData.AccessoryId.ADMIRAL_LIGHT)
 
 func _physics_process(delta: float) -> void:
 	if not net_client_puppet and not is_dead_or_respawning:

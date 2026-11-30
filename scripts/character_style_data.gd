@@ -17,6 +17,9 @@ enum AccessoryId {
 	WIND_KATANA,
 	RUBBER_FIST,
 	RASENGAN_SCROLL,
+	ADMIRAL_MAGMA,
+	ADMIRAL_ICE,
+	ADMIRAL_LIGHT,
 }
 
 const KNOCKBACK_FRICTION := 24.0
@@ -299,7 +302,40 @@ static func get_accessory_config(acc_id: AccessoryId) -> Dictionary:
 				"mp_cost": 25.0,
 				"color": Color(0.24, 0.76, 1.0),
 				"stat_mod": {"str": 1, "tec": 3, "spd": 1, "jmp": 1, "def": -1},
-				"desc": "[나루토·나선] Z+C 그림자 분신 2체 협공 / Z+X 나선환 돌진 / Z+XC 조준 풍둔 나선수리검!",
+				"desc": "[나루토·나선] Z+C 그림자 분신 2체 협공 / Z+X 나선환 돌진 / Z+XC 풍둔 나선수리검!",
+			}
+		AccessoryId.ADMIRAL_MAGMA:
+			return {
+				"id": AccessoryId.ADMIRAL_MAGMA,
+				"category": "원피스·3대장",
+				"name": "마그마그 (아카이누)",
+				"hotkey": "8",
+				"mp_cost": 25.0,
+				"color": Color(1.0, 0.22, 0.04),
+				"stat_mod": {"str": 3, "tec": 1, "spd": -1, "jmp": 0, "def": 2},
+				"desc": "[해군 3대장·붉은 개] 정의 코트+용암 쉐이더! Z+C 명구 / Z+X 대분화(브레이크) / Z+XC 유성화산 폭격!",
+			}
+		AccessoryId.ADMIRAL_ICE:
+			return {
+				"id": AccessoryId.ADMIRAL_ICE,
+				"category": "원피스·3대장",
+				"name": "얼음얼음 (아오키지)",
+				"hotkey": "9",
+				"mp_cost": 25.0,
+				"color": Color(0.42, 0.92, 1.0),
+				"stat_mod": {"str": 1, "tec": 3, "spd": 0, "jmp": 0, "def": 1},
+				"desc": "[해군 3대장·푸른 꿩] 정의 코트+수정 빙결! Z+C 파르티잔 5연창 / Z+X 아이스 타임(빙결!) / Z+XC 아이스 에이지!",
+			}
+		AccessoryId.ADMIRAL_LIGHT:
+			return {
+				"id": AccessoryId.ADMIRAL_LIGHT,
+				"category": "원피스·3대장",
+				"name": "번쩍번쩍 (키자루)",
+				"hotkey": "0",
+				"mp_cost": 25.0,
+				"color": Color(1.0, 0.88, 0.16),
+				"stat_mod": {"str": 1, "tec": 2, "spd": 3, "jmp": 1, "def": -2},
+				"desc": "[해군 3대장·노란 원숭이] 정의 코트+광속! Z+C 야타의 거울 광속킥 / Z+X 천총운검 / Z+XC 야사카니의 곡옥!",
 			}
 	return {}
 

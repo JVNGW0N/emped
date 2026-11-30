@@ -1,9 +1,12 @@
 class_name SDCharacterRig
 extends Node3D
 
-# Articulated SD (Super-Deformed ~2.8-head-tall) blocky arcade brawler rig.
-# Accessories and held items attach directly to left_hand_attach / right_hand_attach
-# so gauntlets, blades, bats, and bombs swing naturally with every punch and dash.
+# Stylized Anime/GetAmped 3D SD Fighter Rig with Cel-Shading + Ink Outline Shaders!
+# Replaces boxy Roblox-style primitives with rounded athletic SD proportions, dynamic step-in combat poses,
+# and dedicated head/back/hand attachment sockets for One Piece / Naruto / Admiral accessories.
+
+const TOON_SHADER := preload("res://shaders/toon_character.gdshader")
+const OUTLINE_SHADER := preload("res://shaders/toon_outline.gdshader")
 
 var body_pivot: Node3D
 var torso_pivot: Node3D
@@ -18,16 +21,16 @@ var accessory_head_attach: Node3D
 var accessory_back_attach: Node3D
 var style_ornament_root: Node3D
 
-var _primary_mat: StandardMaterial3D
-var _secondary_mat: StandardMaterial3D
-var _skin_mat: StandardMaterial3D
+var _primary_mat: ShaderMaterial
+var _secondary_mat: ShaderMaterial
+var _skin_mat: ShaderMaterial
+var _shoe_mat: ShaderMaterial
 var _visor_mat: StandardMaterial3D
-var _shoe_mat: StandardMaterial3D
-var _all_mats: Array[StandardMaterial3D] = []
+var _outline_mat: ShaderMaterial
+var _toon_mats: Array[ShaderMaterial] = []
 
 var _anim_time: float = 0.0
 var _hit_flash_timer: float = 0.0
-var _base_colors: Dictionary = {}
 
 func _init() -> void:
 	name = "SDCharacterRig"
@@ -36,47 +39,63 @@ func build() -> void:
 	if body_pivot != null:
 		return
 
-	_primary_mat = _make_mat(Color(0.18, 0.45, 0.96), 0.42)
-	_secondary_mat = _make_mat(Color(0.12, 0.14, 0.20), 0.5)
-	_skin_mat = _make_mat(Color(0.98, 0.82, 0.70), 0.55)
-	_visor_mat = _make_mat(Color(0.85, 0.94, 1.0), 0.25)
+	_outline_mat = ShaderMaterial.new()
+	_outline_mat.shader = OUTLINE_SHADER
+	_outline_mat.set_shader_parameter("outline_color", Color(0.03, 0.04, 0.08, 1.0))
+	_outline_mat.set_shader_parameter("outline_width", 0.022)
+
+	_primary_mat = _make_toon_mat(Color(0.18, 0.48, 0.96), Color(0.55, 0.85, 1.0))
+	_secondary_mat = _make_toon_mat(Color(0.14, 0.16, 0.24), Color(0.45, 0.55, 0.78))
+	_skin_mat = _make_toon_mat(Color(0.99, 0.82, 0.70), Color(1.0, 0.90, 0.80))
+	_shoe_mat = _make_toon_mat(Color(0.18, 0.20, 0.28), Color(0.55, 0.65, 0.85))
+
+	_visor_mat = StandardMaterial3D.new()
+	_visor_mat.albedo_color = Color(0.85, 0.96, 1.0)
 	_visor_mat.emission_enabled = true
-	_visor_mat.emission_energy_multiplier = 1.4
-	_shoe_mat = _make_mat(Color(0.16, 0.18, 0.24), 0.45)
+	_visor_mat.emission = Color(0.45, 0.88, 1.0)
+	_visor_mat.emission_energy_multiplier = 2.0
 
 	body_pivot = Node3D.new()
 	body_pivot.name = "BodyPivot"
 	add_child(body_pivot)
 
-	# Torso & Belt
+	# Athletic tapered SD Torso + Jacket Collar + Belt
 	torso_pivot = Node3D.new()
 	torso_pivot.name = "TorsoPivot"
 	torso_pivot.position = Vector3(0.0, 0.62, 0.0)
 	body_pivot.add_child(torso_pivot)
 
-	var chest := _add_box(torso_pivot, Vector3(0.56, 0.52, 0.34), Vector3(0.0, 0.24, 0.0), _primary_mat)
-	chest.name = "Chest"
-	var belt := _add_box(torso_pivot, Vector3(0.58, 0.11, 0.36), Vector3(0.0, 0.01, 0.0), _secondary_mat)
-	belt.name = "Belt"
-	var buckle := _add_box(torso_pivot, Vector3(0.16, 0.11, 0.05), Vector3(0.0, 0.01, 0.18), _visor_mat)
-	buckle.name = "Buckle"
+	_add_taper_cyl(torso_pivot, 0.28, 0.21, 0.54, Vector3(0.0, 0.26, 0.0), _primary_mat) # V-taper chest
+	_add_taper_cyl(torso_pivot, 0.23, 0.24, 0.12, Vector3(0.0, 0.02, 0.0), _secondary_mat) # Belt
+	_add_box(torso_pivot, Vector3(0.15, 0.10, 0.06), Vector3(0.0, 0.02, 0.22), _visor_mat) # Belt buckle
+	_add_taper_cyl(torso_pivot, 0.17, 0.20, 0.12, Vector3(0.0, 0.53, 0.0), _secondary_mat) # Collar
 
-	# Big expressive SD Head
+	# Expressive Rounded Anime SD Head (NOT a Roblox cube!)
 	head_pivot = Node3D.new()
 	head_pivot.name = "HeadPivot"
-	head_pivot.position = Vector3(0.0, 0.54, 0.0)
+	head_pivot.position = Vector3(0.0, 0.56, 0.0)
 	torso_pivot.add_child(head_pivot)
 
-	var head := _add_box(head_pivot, Vector3(0.56, 0.52, 0.52), Vector3(0.0, 0.27, 0.0), _skin_mat)
-	head.name = "Head"
-	var hair_top := _add_box(head_pivot, Vector3(0.60, 0.18, 0.56), Vector3(0.0, 0.48, -0.02), _secondary_mat)
-	hair_top.name = "HairTop"
-	var hair_back := _add_box(head_pivot, Vector3(0.58, 0.38, 0.16), Vector3(0.0, 0.30, -0.24), _secondary_mat)
-	hair_back.name = "HairBack"
+	var head_sphere := _add_sphere(head_pivot, 0.30, Vector3(0.0, 0.28, 0.0), _skin_mat)
+	head_sphere.scale = Vector3(1.02, 0.96, 0.98)
 
-	# Eyes / Visor band
-	var visor := _add_box(head_pivot, Vector3(0.46, 0.13, 0.10), Vector3(0.0, 0.27, 0.24), _visor_mat)
-	visor.name = "FaceVisor"
+	# Stylized Anime Hair Dome + Spiky Hair Tufts
+	var hair_cap := _add_sphere(head_pivot, 0.315, Vector3(0.0, 0.33, -0.04), _secondary_mat)
+	hair_cap.scale = Vector3(1.04, 0.88, 1.05)
+	for sp_def in [
+		[Vector3(-0.18, 0.52, 0.12), Vector3(28.0, 0.0, 26.0)],
+		[Vector3(0.0, 0.56, 0.14), Vector3(36.0, 0.0, 0.0)],
+		[Vector3(0.18, 0.52, 0.12), Vector3(28.0, 0.0, -26.0)],
+		[Vector3(0.0, 0.48, -0.26), Vector3(-42.0, 0.0, 0.0)],
+	]:
+		var tuft := _add_taper_cyl(head_pivot, 0.01, 0.10, 0.24, sp_def[0], _secondary_mat)
+		tuft.rotation_degrees = sp_def[1]
+
+	# Sharp Anime Eyes (Left & Right glowing pupils + dark brow)
+	var eye_dark := _make_toon_mat(Color(0.05, 0.06, 0.10), Color(0.2, 0.2, 0.3))
+	for sx in [-0.11, 0.11]:
+		_add_box(head_pivot, Vector3(0.09, 0.09, 0.04), Vector3(sx, 0.26, 0.275), eye_dark)
+		_add_box(head_pivot, Vector3(0.055, 0.06, 0.045), Vector3(sx, 0.26, 0.282), _visor_mat)
 
 	style_ornament_root = Node3D.new()
 	style_ornament_root.name = "StyleOrnaments"
@@ -88,123 +107,107 @@ func build() -> void:
 
 	accessory_back_attach = Node3D.new()
 	accessory_back_attach.name = "AccessoryBackAttach"
-	accessory_back_attach.position = Vector3(0.0, 0.28, -0.22)
+	accessory_back_attach.position = Vector3(0.0, 0.30, -0.23)
 	torso_pivot.add_child(accessory_back_attach)
 
-	# Left Arm & Hand Attach (rounded shoulder pad + arm)
+	# Rounded Capsule Arms + Shoulder Armor + Gloves
 	left_arm_pivot = Node3D.new()
 	left_arm_pivot.name = "LeftArmPivot"
-	left_arm_pivot.position = Vector3(-0.38, 0.44, 0.0)
+	left_arm_pivot.position = Vector3(-0.34, 0.45, 0.0)
 	torso_pivot.add_child(left_arm_pivot)
-	_add_sphere(left_arm_pivot, 0.145, Vector3(0.0, 0.02, 0.0), _secondary_mat)
-	_add_box(left_arm_pivot, Vector3(0.18, 0.34, 0.18), Vector3(0.0, -0.15, 0.0), _primary_mat)
-	_add_sphere(left_arm_pivot, 0.12, Vector3(0.0, -0.37, 0.04), _skin_mat)
+	_add_sphere(left_arm_pivot, 0.135, Vector3(0.0, 0.02, 0.0), _secondary_mat)
+	_add_capsule(left_arm_pivot, 0.088, 0.36, Vector3(0.0, -0.16, 0.0), _primary_mat)
+	_add_sphere(left_arm_pivot, 0.115, Vector3(0.0, -0.37, 0.03), _skin_mat)
 	left_hand_attach = Node3D.new()
 	left_hand_attach.name = "LeftHandAttach"
 	left_hand_attach.position = Vector3(0.0, -0.38, 0.08)
 	left_arm_pivot.add_child(left_hand_attach)
 
-	# Right Arm & Hand Attach (rounded shoulder pad + arm)
 	right_arm_pivot = Node3D.new()
 	right_arm_pivot.name = "RightArmPivot"
-	right_arm_pivot.position = Vector3(0.38, 0.44, 0.0)
+	right_arm_pivot.position = Vector3(0.34, 0.45, 0.0)
 	torso_pivot.add_child(right_arm_pivot)
-	_add_sphere(right_arm_pivot, 0.145, Vector3(0.0, 0.02, 0.0), _secondary_mat)
-	_add_box(right_arm_pivot, Vector3(0.18, 0.34, 0.18), Vector3(0.0, -0.15, 0.0), _primary_mat)
-	_add_sphere(right_arm_pivot, 0.12, Vector3(0.0, -0.37, 0.04), _skin_mat)
+	_add_sphere(right_arm_pivot, 0.135, Vector3(0.0, 0.02, 0.0), _secondary_mat)
+	_add_capsule(right_arm_pivot, 0.088, 0.36, Vector3(0.0, -0.16, 0.0), _primary_mat)
+	_add_sphere(right_arm_pivot, 0.115, Vector3(0.0, -0.37, 0.03), _skin_mat)
 	right_hand_attach = Node3D.new()
 	right_hand_attach.name = "RightHandAttach"
 	right_hand_attach.position = Vector3(0.0, -0.38, 0.08)
 	right_arm_pivot.add_child(right_hand_attach)
 
-	# Left Leg
+	# Rounded Capsule Legs + Stylized Boots
 	left_leg_pivot = Node3D.new()
 	left_leg_pivot.name = "LeftLegPivot"
-	left_leg_pivot.position = Vector3(-0.16, 0.58, 0.0)
+	left_leg_pivot.position = Vector3(-0.145, 0.58, 0.0)
 	body_pivot.add_child(left_leg_pivot)
-	_add_box(left_leg_pivot, Vector3(0.21, 0.34, 0.22), Vector3(0.0, -0.18, 0.0), _secondary_mat)
-	_add_box(left_leg_pivot, Vector3(0.24, 0.18, 0.32), Vector3(0.0, -0.44, 0.05), _shoe_mat)
+	_add_capsule(left_leg_pivot, 0.095, 0.38, Vector3(0.0, -0.18, 0.0), _secondary_mat)
+	var lb := _add_capsule(left_leg_pivot, 0.105, 0.28, Vector3(0.0, -0.45, 0.06), _shoe_mat)
+	lb.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 
-	# Right Leg
 	right_leg_pivot = Node3D.new()
 	right_leg_pivot.name = "RightLegPivot"
-	right_leg_pivot.position = Vector3(0.16, 0.58, 0.0)
+	right_leg_pivot.position = Vector3(0.145, 0.58, 0.0)
 	body_pivot.add_child(right_leg_pivot)
-	_add_box(right_leg_pivot, Vector3(0.21, 0.34, 0.22), Vector3(0.0, -0.18, 0.0), _secondary_mat)
-	_add_box(right_leg_pivot, Vector3(0.24, 0.18, 0.32), Vector3(0.0, -0.44, 0.05), _shoe_mat)
+	_add_capsule(right_leg_pivot, 0.095, 0.38, Vector3(0.0, -0.18, 0.0), _secondary_mat)
+	var rb := _add_capsule(right_leg_pivot, 0.105, 0.28, Vector3(0.0, -0.45, 0.06), _shoe_mat)
+	rb.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 
 func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictionary) -> void:
 	build()
-	var main_col: Color = style_cfg.get("color", Color(0.2, 0.45, 0.95))
+	var main_col: Color = style_cfg.get("color", Color(0.2, 0.48, 0.96))
 	var visor_col: Color = style_cfg.get("visor_color", Color(0.85, 0.94, 1.0))
 
-	_primary_mat.albedo_color = main_col
-	_secondary_mat.albedo_color = main_col.darkened(0.55)
-	_shoe_mat.albedo_color = main_col.darkened(0.38)
+	_primary_mat.set_shader_parameter("albedo_color", main_col)
+	_primary_mat.set_shader_parameter("rim_color", visor_col)
+	_secondary_mat.set_shader_parameter("albedo_color", main_col.darkened(0.55))
+	_shoe_mat.set_shader_parameter("albedo_color", main_col.darkened(0.38))
 	_visor_mat.albedo_color = visor_col
 	_visor_mat.emission = visor_col
-
-	_base_colors[_primary_mat] = _primary_mat.albedo_color
-	_base_colors[_secondary_mat] = _secondary_mat.albedo_color
-	_base_colors[_skin_mat] = _skin_mat.albedo_color
-	_base_colors[_shoe_mat] = _shoe_mat.albedo_color
 
 	for c in style_ornament_root.get_children():
 		c.queue_free()
 
 	match style_id:
 		CharacterStyleData.StyleId.BRAWLER:
-			# Hero fighting headband + trailing tails
-			var band_mat := _make_ephemeral_mat(Color(0.95, 0.24, 0.22))
-			_add_box(style_ornament_root, Vector3(0.61, 0.10, 0.56), Vector3(0.0, 0.39, 0.0), band_mat)
-			var tail := _add_box(style_ornament_root, Vector3(0.10, 0.24, 0.08), Vector3(0.12, 0.28, -0.32), band_mat)
-			tail.rotation_degrees = Vector3(28.0, 0.0, -14.0)
+			var band_mat := _make_ephemeral_toon(Color(0.95, 0.24, 0.22))
+			var band := _add_taper_cyl(style_ornament_root, 0.31, 0.31, 0.08, Vector3(0.0, 0.40, 0.0), band_mat)
+			band.scale = Vector3(1.02, 1.0, 1.02)
 		CharacterStyleData.StyleId.SPY:
-			# Sleek crimson scarf + twin tactical ear antennas
-			var scarf_mat := _make_ephemeral_mat(Color(0.92, 0.16, 0.30))
-			_add_box(style_ornament_root, Vector3(0.54, 0.12, 0.42), Vector3(0.0, 0.02, -0.02), scarf_mat)
-			var scarf_tail := _add_box(style_ornament_root, Vector3(0.16, 0.34, 0.07), Vector3(-0.08, -0.14, -0.28), scarf_mat)
-			scarf_tail.rotation_degrees = Vector3(36.0, 0.0, 12.0)
+			var scarf_mat := _make_ephemeral_toon(Color(0.92, 0.16, 0.30))
+			_add_taper_cyl(style_ornament_root, 0.24, 0.27, 0.11, Vector3(0.0, 0.02, 0.0), scarf_mat)
 		CharacterStyleData.StyleId.ESPER:
-			# Floating glowing psychic halo above head
 			var halo := MeshInstance3D.new()
 			var torus := TorusMesh.new()
 			torus.inner_radius = 0.22
-			torus.outer_radius = 0.29
+			torus.outer_radius = 0.28
 			halo.mesh = torus
 			halo.position = Vector3(0.0, 0.72, 0.0)
 			var hmat := StandardMaterial3D.new()
 			hmat.albedo_color = Color(0.88, 0.55, 1.0)
 			hmat.emission_enabled = true
 			hmat.emission = Color(0.75, 0.32, 1.0)
-			hmat.emission_energy_multiplier = 2.0
+			hmat.emission_energy_multiplier = 2.4
 			halo.material_override = hmat
 			style_ornament_root.add_child(halo)
 		CharacterStyleData.StyleId.WIND_SAMURAI:
-			# Flowing wild samurai ponytail + shoulder guard
-			var hair_mat := _make_ephemeral_mat(Color(0.14, 0.18, 0.24))
-			var pony := _add_box(style_ornament_root, Vector3(0.18, 0.44, 0.22), Vector3(0.0, 0.36, -0.34), hair_mat)
-			pony.rotation_degrees = Vector3(32.0, 0.0, 0.0)
-			var sash_mat := _make_ephemeral_mat(Color(0.35, 0.92, 0.96))
-			_add_box(style_ornament_root, Vector3(0.60, 0.09, 0.56), Vector3(0.0, 0.40, 0.0), sash_mat)
+			var hair_mat := _make_ephemeral_toon(Color(0.14, 0.18, 0.26))
+			var pony := _add_capsule(style_ornament_root, 0.08, 0.42, Vector3(0.0, 0.34, -0.32), hair_mat)
+			pony.rotation_degrees = Vector3(45.0, 0.0, 0.0)
 		_:
-			# AI Fighter armored crest
-			var crest_mat := _make_ephemeral_mat(Color(1.0, 0.82, 0.2))
-			_add_box(style_ornament_root, Vector3(0.10, 0.24, 0.42), Vector3(0.0, 0.62, 0.02), crest_mat)
+			var crest_mat := _make_ephemeral_toon(Color(1.0, 0.80, 0.20))
+			_add_box(style_ornament_root, Vector3(0.09, 0.22, 0.38), Vector3(0.0, 0.62, 0.02), crest_mat)
 
-func trigger_hit_flash(duration: float = 0.08) -> void:
+func trigger_hit_flash(duration: float = 0.09) -> void:
 	_hit_flash_timer = duration
 	_apply_flash_state(true)
 
+func set_frozen(active: bool) -> void:
+	for m in _toon_mats:
+		m.set_shader_parameter("freeze_amount", 1.0 if active else 0.0)
+
 func set_invincible_alpha(alpha: float) -> void:
-	var translucent := alpha < 0.99
-	for m in _all_mats:
-		if translucent:
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			m.albedo_color.a = alpha
-		else:
-			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-			m.albedo_color.a = 1.0
+	for m in _toon_mats:
+		m.set_shader_parameter("alpha_val", alpha)
 
 func update_pose(
 	delta: float,
@@ -233,158 +236,177 @@ func update_pose(
 	var r_arm := Vector3(-0.35, 0.0, -0.14)
 	var l_leg := Vector3.ZERO
 	var r_leg := Vector3.ZERO
+	var blend_spd := 24.0
 
-	# State enum values match FighterBase.State:
-	# 0 IDLE, 1 MOVE, 2 DASH, 3 BRAKE, 4 ATTACK, 5 CHASE_DASH, 6 THROW_WINDUP, 7 THROW_RECOVERY, 8 GUARD, 9 STUNNED, 10 DOWNED, 11 CHARGING, 12 GRAB_HOLD, 13 DEAD
 	match state:
-		0: # IDLE
-			var bob := sin(_anim_time * 5.2)
-			target_body_pos.y = bob * 0.035
-			target_torso_rot.y = sin(_anim_time * 2.6) * 0.08
-			l_arm = Vector3(-0.95 + bob * 0.08, 0.25, 0.18)
-			r_arm = Vector3(-1.10 - bob * 0.08, -0.25, -0.18)
+		0: # IDLE (fighting stance bob!)
+			var bob := sin(_anim_time * 5.6)
+			target_body_pos.y = bob * 0.04
+			target_torso_rot.y = 0.22 + sin(_anim_time * 2.8) * 0.08
+			l_arm = Vector3(-1.05 + bob * 0.08, 0.32, 0.22)
+			r_arm = Vector3(-1.22 - bob * 0.08, -0.32, -0.22)
+			l_leg = Vector3(0.14, 0.0, 0.08)
+			r_leg = Vector3(-0.16, 0.0, -0.08)
 		1: # MOVE
 			if not is_on_floor:
-				l_arm = Vector3(-1.2, 0.0, 0.45)
-				r_arm = Vector3(-1.2, 0.0, -0.45)
-				l_leg = Vector3(0.55, 0.0, 0.0)
-				r_leg = Vector3(-0.45, 0.0, 0.0)
+				target_body_rot.x = 0.12
+				l_arm = Vector3(-1.35, 0.0, 0.55)
+				r_arm = Vector3(-1.35, 0.0, -0.55)
+				l_leg = Vector3(0.62, 0.0, 0.0)
+				r_leg = Vector3(-0.52, 0.0, 0.0)
 			else:
-				var s := sin(_anim_time * 13.5) * clampf(move_speed_ratio, 0.4, 1.2)
-				target_body_pos.y = absf(s) * 0.08
-				target_body_rot.x = 0.16
-				target_torso_rot.y = -s * 0.16
-				l_arm = Vector3(-0.6 - s * 0.85, 0.0, 0.12)
-				r_arm = Vector3(-0.6 + s * 0.85, 0.0, -0.12)
-				l_leg = Vector3(s * 0.95, 0.0, 0.0)
-				r_leg = Vector3(-s * 0.95, 0.0, 0.0)
-		2, 5: # DASH or CHASE_DASH
-			var ds := sin(_anim_time * 22.0)
-			target_body_pos.y = 0.04 + absf(ds) * 0.07
-			target_body_rot.x = 0.48 if state == 2 else 0.62
-			target_body_scale = Vector3(0.94, 0.96, 1.12)
-			target_head_rot.x = -0.35
-			l_arm = Vector3(0.95 + ds * 0.25, 0.0, 0.35)
-			r_arm = Vector3(0.95 - ds * 0.25, 0.0, -0.35)
+				var s := sin(_anim_time * 14.5) * clampf(move_speed_ratio, 0.45, 1.3)
+				target_body_pos.y = absf(s) * 0.09
+				target_body_rot.x = 0.20
+				target_torso_rot.y = -s * 0.22
+				l_arm = Vector3(-0.65 - s * 0.95, 0.0, 0.14)
+				r_arm = Vector3(-0.65 + s * 0.95, 0.0, -0.14)
+				l_leg = Vector3(s * 1.05, 0.0, 0.0)
+				r_leg = Vector3(-s * 1.05, 0.0, 0.0)
+		2, 5: # DASH or CHASE_DASH (Anime Naruto sprint lean!)
+			var ds := sin(_anim_time * 24.0)
+			target_body_pos.y = 0.05 + absf(ds) * 0.08
+			target_body_rot.x = 0.58
+			target_head_rot.x = -0.45
+			l_arm = Vector3(1.15, 0.0, 0.35)
+			r_arm = Vector3(1.15, 0.0, -0.35)
 			l_leg = Vector3(ds * 1.25, 0.0, 0.0)
 			r_leg = Vector3(-ds * 1.25, 0.0, 0.0)
 		3: # BRAKE
-			target_body_rot.x = -0.26
-			target_body_pos.y = -0.05
-			l_arm = Vector3(-0.5, 0.0, 0.55)
-			r_arm = Vector3(-0.5, 0.0, -0.55)
-			l_leg = Vector3(-0.55, 0.0, 0.0)
+			target_body_pos.y = -0.10
+			target_body_rot.x = -0.32
+			l_arm = Vector3(-1.1, 0.0, 0.55)
+			r_arm = Vector3(-1.1, 0.0, -0.55)
+			l_leg = Vector3(-0.65, 0.0, 0.0)
 			r_leg = Vector3(0.45, 0.0, 0.0)
 		8: # GUARD
-			target_body_pos.y = -0.08
-			target_body_rot.x = 0.08
-			l_arm = Vector3(-1.65, 0.65, 0.35)
-			r_arm = Vector3(-1.65, -0.65, -0.35)
-			l_leg = Vector3(-0.22, 0.0, 0.14)
-			r_leg = Vector3(0.22, 0.0, -0.14)
+			target_body_pos.y = -0.12
+			target_body_rot.x = -0.10
+			l_arm = Vector3(-1.42, 0.85, 0.20)
+			r_arm = Vector3(-1.42, -0.85, -0.20)
+			l_leg = Vector3(0.28, 0.0, 0.12)
+			r_leg = Vector3(-0.28, 0.0, -0.12)
 		9: # STUNNED
-			var jitter := sin(_anim_time * 48.0) * 0.09
-			target_body_pos.x = jitter
-			target_body_rot.x = -0.48
-			target_body_scale = Vector3(1.12, 0.88, 1.12)
+			var shake := sin(_anim_time * 36.0) * 0.14
+			target_body_rot = Vector3(-0.46, 0.0, shake)
 			target_head_rot.x = -0.35
-			l_arm = Vector3(-1.9, 0.0, 0.75)
-			r_arm = Vector3(-1.9, 0.0, -0.75)
-			l_leg = Vector3(-0.35, 0.0, 0.1)
-			r_leg = Vector3(-0.20, 0.0, -0.1)
-		10: # DOWNED (flat on floor!)
-			target_body_pos.y = 0.24
-			target_body_rot.x = -1.48
-			target_body_scale = Vector3(1.06, 0.94, 1.0)
-			l_arm = Vector3(-0.3, 0.0, 0.85)
-			r_arm = Vector3(-0.3, 0.0, -0.85)
-			l_leg = Vector3(0.15, 0.0, 0.18)
-			r_leg = Vector3(-0.15, 0.0, -0.18)
-		11: # CHARGING (coiled power-up stance!)
-			var pulse := sin(_anim_time * 32.0) * 0.05
-			target_body_pos.y = -0.14
-			target_body_rot.x = 0.18
-			target_body_scale = Vector3(1.10 + pulse, 0.86 - pulse, 1.10 + pulse)
-			target_torso_rot.y = -0.85
-			l_arm = Vector3(-1.1, 0.35, 0.45)
-			r_arm = Vector3(0.65, -0.3, -0.55)
-			l_leg = Vector3(-0.32, 0.0, 0.2)
-			r_leg = Vector3(0.32, 0.0, -0.2)
-		12: # GRAB_HOLD (lifting opponent overhead!)
+			l_arm = Vector3(-0.5, 0.0, 0.85)
+			r_arm = Vector3(-0.5, 0.0, -0.85)
+			l_leg = Vector3(-0.35, 0.0, 0.15)
+			r_leg = Vector3(0.25, 0.0, -0.15)
+		10: # DOWNED
+			target_body_pos = Vector3(0.0, -0.48, 0.0)
+			target_body_rot = Vector3(-1.48, 0.0, 0.0)
+			l_arm = Vector3(-0.2, 0.0, 0.75)
+			r_arm = Vector3(-0.2, 0.0, -0.75)
+		11: # CHARGING
+			var vib := sin(_anim_time * 42.0) * 0.05
+			target_body_pos = Vector3(vib, -0.18, 0.0)
+			target_body_rot.x = 0.25
+			target_body_scale = Vector3(1.12, 0.86, 1.12)
+			target_torso_rot.y = -0.68
+			r_arm = Vector3(-0.6, -0.5, -0.75)
+			l_arm = Vector3(-1.2, 0.5, 0.35)
+		12: # GRAB_HOLD
 			target_body_pos.y = -0.05
-			target_body_scale = Vector3(1.08, 0.94, 1.08)
-			l_arm = Vector3(-2.75, 0.15, 0.22)
-			r_arm = Vector3(-2.75, -0.15, -0.22)
-			l_leg = Vector3(-0.22, 0.0, 0.18)
-			r_leg = Vector3(0.22, 0.0, -0.18)
+			l_arm = Vector3(-2.65, 0.0, 0.25)
+			r_arm = Vector3(-2.65, 0.0, -0.25)
 		6: # THROW_WINDUP
-			target_torso_rot.y = -0.75
-			r_arm = Vector3(-2.4, -0.2, -0.3)
+			target_torso_rot.y = -0.8
+			r_arm = Vector3(-2.2, -0.2, -0.3)
 			l_arm = Vector3(-0.9, 0.4, 0.2)
 		7: # THROW_RECOVERY
-			target_torso_rot.y = 0.65
-			target_body_rot.x = 0.22
+			target_torso_rot.y = 0.72
+			target_body_rot.x = 0.26
 			r_arm = Vector3(-1.1, 0.4, -0.1)
-		4: # ATTACK
-			var punch_left := attack_id.ends_with("2") or attack_id == "c2"
-			var is_kick := attack_id.contains("x") or attack_id.contains("kick") or attack_id == "d_x" or attack_id == "air_c"
-			var is_counter := attack_id == "guard_counter"
-			if attack_phase == "windup":
-				target_torso_rot.y = 0.65 if punch_left else -0.65
-				target_body_rot.x = -0.12
-				target_body_scale = Vector3(1.06, 0.92, 1.04)
-				l_arm = Vector3(-0.7, 0.0, 0.5)
-				r_arm = Vector3(-0.7, 0.0, -0.5)
-			elif attack_phase == "active":
-				if is_counter:
-					target_body_scale = Vector3(1.16, 0.92, 1.16)
-					l_arm = Vector3(-1.55, 0.0, 1.15)
-					r_arm = Vector3(-1.55, 0.0, -1.15)
-				elif is_kick:
-					target_body_rot.x = -0.22 if attack_id != "air_x" else 0.58
-					target_torso_rot.y = 0.75
-					r_leg = Vector3(-1.45, 0.0, -0.15)
-					l_arm = Vector3(-0.8, 0.0, 0.65)
-					r_arm = Vector3(0.5, 0.0, -0.65)
-				elif punch_left:
-					target_body_rot.x = 0.22
-					target_torso_rot.y = -0.75
-					l_arm = Vector3(-1.62, -0.15, 0.05)
-					r_arm = Vector3(0.45, 0.0, -0.35)
-				else:
-					target_body_rot.x = 0.26
-					target_torso_rot.y = 0.78
-					r_arm = Vector3(-1.68, 0.15, -0.05)
-					l_arm = Vector3(0.45, 0.0, 0.35)
-					if attack_id == "z_flame":
-						var flurry := sin(_anim_time * 38.0)
-						l_arm = Vector3(-1.65 + flurry * 0.45, 0.0, 0.12)
-						r_arm = Vector3(-1.65 - flurry * 0.45, 0.0, -0.12)
-			else: # recovery
-				var rec := clampf(attack_progress, 0.0, 1.0)
-				target_torso_rot.y = lerpf(0.35, 0.0, rec)
-				l_arm = Vector3(-0.8, 0.2, 0.2)
-				r_arm = Vector3(-0.8, -0.2, -0.2)
 		14: # WAKEUP_ROLL
 			target_body_pos.y = -0.24
-			target_body_rot.x = 1.15
+			target_body_rot.x = 1.25
 			target_body_scale = Vector3(1.08, 0.82, 1.08)
 			l_arm = Vector3(-1.35, 0.3, 0.4)
 			r_arm = Vector3(-1.35, -0.3, -0.4)
 			l_leg = Vector3(-0.9, 0.0, 0.0)
 			r_leg = Vector3(-0.9, 0.0, 0.0)
-		15: # AIMING (Authentic GetAmped focused stationary lock-on stance!)
-			var breathe := sin(_anim_time * 9.0) * 0.03
+		15: # AIMING
+			var breathe := sin(_anim_time * 9.0) * 0.025
 			target_body_pos.y = -0.10 + breathe
 			target_body_rot.x = 0.14
-			target_torso_rot.y = 0.35
-			head_pivot.rotation.y = lerpf(head_pivot.rotation.y, -0.28, clampf(delta * 20.0, 0.0, 1.0))
-			r_arm = Vector3(-1.58, 0.08, -0.05) # Right hand/weapon pointed straight at aim cursor!
-			l_arm = Vector3(-1.10, 0.55, 0.30)  # Left arm raised in balanced combat guard
-			l_leg = Vector3(0.28, 0.0, 0.14)
+			target_torso_rot.y = 0.38
+			target_head_rot.y = -0.32
+			r_arm = Vector3(-1.60, 0.06, -0.04)
+			l_arm = Vector3(-1.15, 0.58, 0.28)
+			l_leg = Vector3(0.30, 0.0, 0.14)
 			r_leg = Vector3(-0.34, 0.0, -0.14)
+		4: # ATTACK — Snappy Anime/GetAmped Kinetic Poses!
+			blend_spd = 36.0
+			var is_c2 := attack_id == "c2" or attack_id.ends_with("2")
+			var is_c3 := attack_id == "c3" or attack_id == "c4"
+			var is_upper := attack_id == "x1" or attack_id == "charge_break"
+			var is_kick := is_c3 or attack_id == "d_x" or attack_id == "air_c" or attack_id == "air_x" or attack_id == "a_s_yata"
+			var is_counter := attack_id == "guard_counter"
 
-	var blend := clampf(delta * 20.0, 0.0, 1.0)
+			if attack_phase == "windup":
+				# Deep expressive anticipation coil!
+				target_body_pos.y = -0.14
+				target_body_scale = Vector3(1.10, 0.88, 1.08)
+				target_torso_rot.y = 0.95 if is_c2 else -0.95
+				target_body_rot.x = -0.20 if is_upper else 0.12
+				l_arm = Vector3(-0.55, 0.0, 0.65)
+				r_arm = Vector3(-0.55, 0.0, -0.65)
+				l_leg = Vector3(-0.35, 0.0, 0.10)
+				r_leg = Vector3(0.35, 0.0, -0.10)
+			elif attack_phase == "active":
+				# Explosive snap-through with squash/stretch!
+				if is_counter:
+					target_body_scale = Vector3(1.20, 0.90, 1.20)
+					l_arm = Vector3(-1.6, 0.0, 1.25)
+					r_arm = Vector3(-1.6, 0.0, -1.25)
+				elif is_upper:
+					target_body_pos.y = 0.24
+					target_body_rot.x = -0.28
+					target_body_scale = Vector3(0.90, 1.18, 0.92)
+					target_torso_rot.y = 0.85
+					r_arm = Vector3(-2.75, 0.15, -0.08)
+					l_arm = Vector3(0.55, 0.0, 0.45)
+					r_leg = Vector3(-0.55, 0.0, 0.0)
+				elif is_kick:
+					target_body_pos.y = 0.12
+					target_body_rot.x = -0.34 if attack_id != "air_x" else 0.65
+					target_torso_rot.y = 1.15
+					target_body_scale = Vector3(1.06, 0.94, 1.14)
+					r_leg = Vector3(-1.68, 0.0, -0.22)
+					l_leg = Vector3(0.45, 0.0, 0.12)
+					l_arm = Vector3(-0.85, 0.0, 0.85)
+					r_arm = Vector3(0.65, 0.0, -0.85)
+				elif is_c2:
+					target_body_pos.z = 0.16
+					target_body_rot.x = 0.28
+					target_torso_rot.y = -1.05
+					target_body_scale = Vector3(0.95, 1.04, 1.14)
+					l_arm = Vector3(-1.72, -0.22, 0.04)
+					r_arm = Vector3(0.75, 0.0, -0.55)
+					l_leg = Vector3(-0.50, 0.0, 0.0)
+					r_leg = Vector3(0.55, 0.0, 0.0)
+				else:
+					target_body_pos.z = 0.18
+					target_body_rot.x = 0.30
+					target_torso_rot.y = 1.08
+					target_body_scale = Vector3(0.94, 1.04, 1.16)
+					r_arm = Vector3(-1.76, 0.22, -0.04)
+					l_arm = Vector3(0.75, 0.0, 0.55)
+					l_leg = Vector3(0.55, 0.0, 0.0)
+					r_leg = Vector3(-0.50, 0.0, 0.0)
+					if attack_id in ["z_flame", "z_gatling"]:
+						var flurry := sin(_anim_time * 48.0)
+						l_arm = Vector3(-1.68 + flurry * 0.55, 0.0, 0.12)
+						r_arm = Vector3(-1.68 - flurry * 0.55, 0.0, -0.12)
+			else: # recovery
+				var rec := clampf(attack_progress, 0.0, 1.0)
+				target_torso_rot.y = lerpf(0.42, 0.18, rec)
+				l_arm = Vector3(-0.9, 0.25, 0.22)
+				r_arm = Vector3(-0.9, -0.25, -0.22)
+
+	var blend := clampf(delta * blend_spd, 0.0, 1.0)
 	body_pivot.position = body_pivot.position.lerp(target_body_pos, blend)
 	body_pivot.rotation = body_pivot.rotation.lerp(target_body_rot, blend)
 	body_pivot.scale = body_pivot.scale.lerp(target_body_scale, blend)
@@ -396,28 +418,24 @@ func update_pose(
 	right_leg_pivot.rotation = right_leg_pivot.rotation.lerp(r_leg, blend)
 
 func _apply_flash_state(active: bool) -> void:
-	for m in [_primary_mat, _secondary_mat, _skin_mat, _shoe_mat]:
-		if m == null:
-			continue
-		if active:
-			m.emission_enabled = true
-			m.emission = Color(1.0, 0.98, 0.92)
-			m.emission_energy_multiplier = 2.4
-		else:
-			m.emission_enabled = false
-			m.emission_energy_multiplier = 0.0
+	for m in _toon_mats:
+		m.set_shader_parameter("flash_amount", 1.0 if active else 0.0)
 
-func _make_mat(col: Color, rough: float) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = col
-	m.roughness = rough
-	_all_mats.append(m)
+func _make_toon_mat(col: Color, rim_col: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = TOON_SHADER
+	m.set_shader_parameter("albedo_color", col)
+	m.set_shader_parameter("rim_color", rim_col)
+	m.next_pass = _outline_mat
+	_toon_mats.append(m)
 	return m
 
-func _make_ephemeral_mat(col: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = col
-	m.roughness = 0.42
+func _make_ephemeral_toon(col: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = TOON_SHADER
+	m.set_shader_parameter("albedo_color", col)
+	m.set_shader_parameter("rim_color", col.lightened(0.4))
+	m.next_pass = _outline_mat
 	return m
 
 func _add_box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
@@ -435,11 +453,35 @@ func _add_sphere(parent: Node3D, rad: float, pos: Vector3, mat: Material) -> Mes
 	var sm := SphereMesh.new()
 	sm.radius = rad
 	sm.height = rad * 2.0
-	sm.radial_segments = 14
-	sm.rings = 8
+	sm.radial_segments = 18
+	sm.rings = 10
 	mi.mesh = sm
 	mi.position = pos
 	mi.material_override = mat
 	parent.add_child(mi)
 	return mi
 
+func _add_capsule(parent: Node3D, rad: float, height: float, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CapsuleMesh.new()
+	cm.radius = rad
+	cm.height = height
+	cm.radial_segments = 14
+	mi.mesh = cm
+	mi.position = pos
+	mi.material_override = mat
+	parent.add_child(mi)
+	return mi
+
+func _add_taper_cyl(parent: Node3D, top_r: float, bot_r: float, height: float, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = top_r
+	cm.bottom_radius = bot_r
+	cm.height = height
+	cm.radial_segments = 16
+	mi.mesh = cm
+	mi.position = pos
+	mi.material_override = mat
+	parent.add_child(mi)
+	return mi

@@ -173,7 +173,7 @@ func _run_all() -> void:
 	var has_straw_hat := player.sd_rig.accessory_head_attach.get_child_count() >= 3
 	_assert(main.current_mode == MainGame.GameMode.CHALLENGE and main.challenge_wave == 1 and main._all_fighters.size() == 3 and has_straw_hat, "challenge_mode_and_strawhat_costume")
 
-	# 14) Authentic GetAmped Z-Aim: holding Z enters AIMING stance (feet locked!) & direction keys move 3D cursor!
+	# 14) Authentic GetAmped Z Lock-On: holding Z enters stationary AIMING stance (feet locked!), hides range-ring/dots, & direction keys cleanly turn/switch aim!
 	var rem := RemotePlayerFighter.new()
 	main.add_child(rem)
 	rem.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
@@ -181,18 +181,45 @@ func _run_all() -> void:
 	var start_pos := rem.global_position
 	rem.apply_remote_input({"mx": 0.0, "mz": 0.0, "aim": true, "dash": false, "guard": false, "acts": []})
 	await _step(4)
-	var cursor_before := rem.aim_cursor_pos
+	var clean_visuals := (not rem.aim_range_ring.visible) and rem.aim_ring.visible
+	var facing_before := rem.facing_dir
 	rem.apply_remote_input({"mx": 0.0, "mz": 1.0, "aim": true, "dash": false, "guard": false, "acts": []})
 	await _step(12)
 	var moved_dist := start_pos.distance_to(rem.global_position)
-	var cursor_moved := cursor_before.distance_to(rem.aim_cursor_pos)
-	_assert(moved_dist < 0.08 and rem.state == FighterBase.State.AIMING and cursor_moved > 0.5, "z_aim_stationary_and_cursor_moves", "moved=%.3f state=%d cursor_d=%.2f" % [moved_dist, rem.state, cursor_moved])
+	var turned := facing_before.distance_to(rem.facing_dir) > 0.25 or rem.aim_cursor_pos.distance_to(start_pos) > 0.5
+	_assert(moved_dist < 0.08 and rem.state == FighterBase.State.AIMING and clean_visuals and turned, "z_aim_stationary_clean_lock_on", "moved=%.3f state=%d clean=%s" % [moved_dist, rem.state, str(clean_visuals)])
 	rem.queue_free()
 
 	# 15) One Piece Zoro 3-Sword (mouth blade!) & Naruto Rasengan [7] Scroll
 	player.equip_accessory(CharacterStyleData.AccessoryId.RASENGAN_SCROLL)
 	var has_rasengan_orb := player.right_hand_attach.get_child_count() >= 2
 	_assert(player.accessory_id == CharacterStyleData.AccessoryId.RASENGAN_SCROLL and has_rasengan_orb, "naruto_rasengan_scroll_equipped")
+
+	# 16) One Piece 3 Marine Admirals (Akainu Magma [8], Aokiji Ice + Freeze [9], Kizaru Light [0])!
+	main.start_mode(MainGame.GameMode.DUEL_1V1)
+	await _step(10)
+	player = main.get_node("Player")
+	enemy = main.get_node("EnemyAI")
+	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(2.0, 0.05, 0.0), Vector3.LEFT)
+	enemy._ai_attack_cooldown = 99.0
+	player.mp = 100.0
+	player.equip_accessory(CharacterStyleData.AccessoryId.ADMIRAL_MAGMA)
+	var has_admiral_coat := player.sd_rig.accessory_back_attach.get_child_count() >= 4
+	player.try_aim_weak()
+	var magma_ok: bool = (str(player._active_move.get("id", "")) == "a_s_meigo") and has_admiral_coat
+	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	player.mp = 100.0
+	player.equip_accessory(CharacterStyleData.AccessoryId.ADMIRAL_ICE)
+	player.try_special_skill()
+	await _step(18)
+	var ice_freeze_ok: bool = enemy.freeze_timer > 0.8 and enemy.state == FighterBase.State.STUNNED
+	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	player.mp = 100.0
+	player.equip_accessory(CharacterStyleData.AccessoryId.ADMIRAL_LIGHT)
+	player.try_aim_strong()
+	var light_ok: bool = str(player._active_move.get("id", "")) == "a_b_murakumo"
+	_assert(magma_ok and ice_freeze_ok and light_ok, "one_piece_three_admirals_and_freeze", "magma=%s freeze=%.2f light=%s" % [str(magma_ok), enemy.freeze_timer, str(light_ok)])
 
 	print("=== VERIFY SUMMARY: %d passed, %d failed ===" % [_passed, _failures.size()])
 	quit(0 if _failures.is_empty() else 1)
