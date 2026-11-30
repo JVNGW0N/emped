@@ -173,17 +173,26 @@ func _run_all() -> void:
 	var has_straw_hat := player.sd_rig.accessory_head_attach.get_child_count() >= 3
 	_assert(main.current_mode == MainGame.GameMode.CHALLENGE and main.challenge_wave == 1 and main._all_fighters.size() == 3 and has_straw_hat, "challenge_mode_and_strawhat_costume")
 
-	# 14) Authentic GetAmped Z-Aim: holding Z locks feet in place (no movement while aiming!)
+	# 14) Authentic GetAmped Z-Aim: holding Z enters AIMING stance (feet locked!) & direction keys move 3D cursor!
 	var rem := RemotePlayerFighter.new()
 	main.add_child(rem)
 	rem.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
 	await _step(12)
 	var start_pos := rem.global_position
+	rem.apply_remote_input({"mx": 0.0, "mz": 0.0, "aim": true, "dash": false, "guard": false, "acts": []})
+	await _step(4)
+	var cursor_before := rem.aim_cursor_pos
 	rem.apply_remote_input({"mx": 0.0, "mz": 1.0, "aim": true, "dash": false, "guard": false, "acts": []})
 	await _step(12)
 	var moved_dist := start_pos.distance_to(rem.global_position)
-	_assert(moved_dist < 0.08 and rem.state == FighterBase.State.IDLE, "z_aim_locks_movement_stationary", "moved=%.3f state=%d" % [moved_dist, rem.state])
+	var cursor_moved := cursor_before.distance_to(rem.aim_cursor_pos)
+	_assert(moved_dist < 0.08 and rem.state == FighterBase.State.AIMING and cursor_moved > 0.5, "z_aim_stationary_and_cursor_moves", "moved=%.3f state=%d cursor_d=%.2f" % [moved_dist, rem.state, cursor_moved])
 	rem.queue_free()
+
+	# 15) One Piece Zoro 3-Sword (mouth blade!) & Naruto Rasengan [7] Scroll
+	player.equip_accessory(CharacterStyleData.AccessoryId.RASENGAN_SCROLL)
+	var has_rasengan_orb := player.right_hand_attach.get_child_count() >= 2
+	_assert(player.accessory_id == CharacterStyleData.AccessoryId.RASENGAN_SCROLL and has_rasengan_orb, "naruto_rasengan_scroll_equipped")
 
 	print("=== VERIFY SUMMARY: %d passed, %d failed ===" % [_passed, _failures.size()])
 	quit(0 if _failures.is_empty() else 1)

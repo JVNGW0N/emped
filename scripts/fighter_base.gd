@@ -22,6 +22,7 @@ enum State {
 	GRAB_HOLD,
 	DEAD,
 	WAKEUP_ROLL,
+	AIMING,
 }
 
 const BASE_SPEED := 7.2
@@ -152,10 +153,16 @@ var right_hand_attach: Node3D
 var guard_shield: MeshInstance3D
 var guard_shield_material: StandardMaterial3D
 var held_item_visual: Node3D
-var aim_ring: MeshInstance3D
+var aim_ring: Node3D
+var aim_range_ring: MeshInstance3D
 var aim_crosshair: Node3D
-var aim_beam: MeshInstance3D
-var _aim_beam_mat: StandardMaterial3D
+var aim_dots: Array[MeshInstance3D] = []
+var _aim_dot_mat: StandardMaterial3D
+var _aim_ring_mat: StandardMaterial3D
+var aim_cursor_pos: Vector3 = Vector3.ZERO
+var _aim_was_active: bool = false
+var _aim_locked_target: FighterBase = null
+var _aim_anim_t: float = 0.0
 
 func is_allied_with(other: Node) -> bool:
 	if other == null or other == self:
@@ -232,71 +239,113 @@ func _ensure_hierarchy() -> void:
 	guard_shield.visible = false
 	visual_root.add_child(guard_shield)
 
-	aim_ring = MeshInstance3D.new()
-	aim_ring.name = "AimRing"
-	var atorus := TorusMesh.new()
-	atorus.inner_radius = 0.65
-	atorus.outer_radius = 0.80
-	aim_ring.mesh = atorus
-	var amat := StandardMaterial3D.new()
-	amat.albedo_color = Color(1.0, 0.85, 0.18, 0.9)
-	amat.emission_enabled = true
-	amat.emission = Color(1.0, 0.82, 0.12)
-	amat.emission_energy_multiplier = 2.4
-	amat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	amat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	aim_ring.material_override = amat
-	aim_ring.visible = false
+	# 1) Ground TEC Aim Range Perimeter Ring (shows exact max aim radius around feet!)
+	aim_range_ring = MeshInstance3D.new()
+	aim_range_ring.name = "AimRangeRing"
+	var rtor := TorusMesh.new()
+	rtor.inner_radius = 0.965
+	rtor.outer_radius = 1.0
+	rtor.rings = 48
+	aim_range_ring.mesh = rtor
+	var rmat := StandardMaterial3D.new()
+	rmat.albedo_color = Color(0.28, 0.86, 1.0, 0.28)
+	rmat.emission_enabled = true
+	rmat.emission = Color(0.25, 0.85, 1.0)
+	rmat.emission_energy_multiplier = 1.6
+	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	aim_range_ring.material_override = rmat
+	aim_range_ring.position = Vector3(0.0, 0.09, 0.0)
+	aim_range_ring.visible = false
+	add_child(aim_range_ring)
+
+	# 2) Movable Ground Target Cursor (Dual counter-rotating geometric rings + center pip!)
+	aim_ring = Node3D.new()
+	aim_ring.name = "AimCursorRoot"
 	aim_ring.top_level = true
+	aim_ring.visible = false
+	_aim_ring_mat = StandardMaterial3D.new()
+	_aim_ring_mat.albedo_color = Color(0.28, 0.94, 1.0, 0.92)
+	_aim_ring_mat.emission_enabled = true
+	_aim_ring_mat.emission = Color(0.28, 0.94, 1.0)
+	_aim_ring_mat.emission_energy_multiplier = 2.8
+	_aim_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_aim_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_aim_ring_mat.no_depth_test = true
+
+	var outer_r := MeshInstance3D.new()
+	var ot := TorusMesh.new()
+	ot.inner_radius = 0.72
+	ot.outer_radius = 0.84
+	ot.rings = 32
+	outer_r.mesh = ot
+	outer_r.material_override = _aim_ring_mat
+	aim_ring.add_child(outer_r)
+
+	var inner_r := MeshInstance3D.new()
+	var it := TorusMesh.new()
+	it.inner_radius = 0.30
+	it.outer_radius = 0.38
+	it.rings = 24
+	inner_r.mesh = it
+	inner_r.material_override = _aim_ring_mat
+	aim_ring.add_child(inner_r)
+
+	for dir_v in [Vector3(1.0, 0.0, 0.0), Vector3(-1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0), Vector3(0.0, 0.0, -1.0)]:
+		var tick := MeshInstance3D.new()
+		var tbm := BoxMesh.new()
+		tbm.size = Vector3(0.36, 0.04, 0.08) if absf(dir_v.x) > 0.5 else Vector3(0.08, 0.04, 0.36)
+		tick.mesh = tbm
+		tick.position = dir_v * 0.98
+		tick.material_override = _aim_ring_mat
+		aim_ring.add_child(tick)
 	add_child(aim_ring)
 
-	# 3D Floating Lock-On Crosshair (4 neon bars + center dot, always visible through geometry!)
+	# 3) Overhead Bouncing Lock-On Marker (inverted crimson-gold chevron above locked target!)
 	aim_crosshair = Node3D.new()
-	aim_crosshair.name = "AimCrosshair"
+	aim_crosshair.name = "AimLockMarker"
 	aim_crosshair.top_level = true
 	aim_crosshair.visible = false
 	var ch_mat := StandardMaterial3D.new()
-	ch_mat.albedo_color = Color(1.0, 0.28, 0.20, 0.95)
+	ch_mat.albedo_color = Color(1.0, 0.24, 0.18, 0.96)
 	ch_mat.emission_enabled = true
-	ch_mat.emission = Color(1.0, 0.35, 0.18)
-	ch_mat.emission_energy_multiplier = 3.0
+	ch_mat.emission = Color(1.0, 0.34, 0.14)
+	ch_mat.emission_energy_multiplier = 3.5
 	ch_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ch_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ch_mat.no_depth_test = true
-	for offset in [Vector3(0.42, 0.0, 0.0), Vector3(-0.42, 0.0, 0.0), Vector3(0.0, 0.42, 0.0), Vector3(0.0, -0.42, 0.0)]:
-		var bar := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.28, 0.07, 0.07) if absf(offset.x) > 0.1 else Vector3(0.07, 0.28, 0.07)
-		bar.mesh = bm
-		bar.position = offset
-		bar.material_override = ch_mat
-		aim_crosshair.add_child(bar)
-	var dot := MeshInstance3D.new()
-	var dm := SphereMesh.new()
-	dm.radius = 0.09
-	dm.height = 0.18
-	dot.mesh = dm
-	dot.material_override = ch_mat
-	aim_crosshair.add_child(dot)
+	var cone := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.32
+	cm.bottom_radius = 0.01
+	cm.height = 0.46
+	cm.radial_segments = 4
+	cone.mesh = cm
+	cone.material_override = ch_mat
+	aim_crosshair.add_child(cone)
 	add_child(aim_crosshair)
 
-	# Translucent laser sightline from fighter chest to locked target or forward aim point
-	aim_beam = MeshInstance3D.new()
-	aim_beam.name = "AimBeam"
-	aim_beam.top_level = true
-	aim_beam.visible = false
-	var beam_box := BoxMesh.new()
-	beam_box.size = Vector3(0.06, 0.06, 1.0)
-	aim_beam.mesh = beam_box
-	_aim_beam_mat = StandardMaterial3D.new()
-	_aim_beam_mat.albedo_color = Color(1.0, 0.85, 0.22, 0.45)
-	_aim_beam_mat.emission_enabled = true
-	_aim_beam_mat.emission = Color(1.0, 0.82, 0.22)
-	_aim_beam_mat.emission_energy_multiplier = 2.2
-	_aim_beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_aim_beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	aim_beam.material_override = _aim_beam_mat
-	add_child(aim_beam)
+	# 4) Flowing Energy Trajectory Dots (8 glowing beads arcing from fighter to aim cursor!)
+	_aim_dot_mat = StandardMaterial3D.new()
+	_aim_dot_mat.albedo_color = Color(0.32, 0.94, 1.0, 0.85)
+	_aim_dot_mat.emission_enabled = true
+	_aim_dot_mat.emission = Color(0.32, 0.94, 1.0)
+	_aim_dot_mat.emission_energy_multiplier = 2.6
+	_aim_dot_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_aim_dot_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_aim_dot_mat.no_depth_test = true
+	aim_dots.clear()
+	for i in 8:
+		var dot_m := MeshInstance3D.new()
+		var dsm := SphereMesh.new()
+		dsm.radius = 0.085
+		dsm.height = 0.17
+		dot_m.mesh = dsm
+		dot_m.material_override = _aim_dot_mat
+		dot_m.top_level = true
+		dot_m.visible = false
+		add_child(dot_m)
+		aim_dots.append(dot_m)
 
 func can_swap_loadout() -> bool:
 	return not is_dead_or_respawning and (state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE])
@@ -519,41 +568,103 @@ func _rebuild_accessory_visuals() -> void:
 			var lring := _add_acc_torus(back_root, 0.36, 0.41, Vector3(0.0, 0.06, -0.14), color, true)
 			lring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	elif accessory_id == CharacterStyleData.AccessoryId.WIND_KATANA:
-		# LoL Wind Swordsman style: sleek katana + scabbard + glowing wind vortex halo!
-		var kat_root := Node3D.new()
-		var blade := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.05, 0.09, 1.72)
-		blade.mesh = bm
-		blade.position = Vector3(0.0, 0.02, 0.88)
+		# One Piece Zoro 3-Sword Style (Santoryu): Twin hand katanas + 3rd Wado katana gripped in mouth + emerald demon aura!
 		var bmat := StandardMaterial3D.new()
-		bmat.albedo_color = Color(0.85, 0.98, 1.0)
-		bmat.metallic = 0.85
-		bmat.roughness = 0.18
+		bmat.albedo_color = Color(0.88, 1.0, 0.94)
+		bmat.metallic = 0.88
+		bmat.roughness = 0.15
 		bmat.emission_enabled = true
 		bmat.emission = color
 		bmat.emission_energy_multiplier = 1.6
-		blade.material_override = bmat
-		kat_root.add_child(blade)
-		var tsuba := MeshInstance3D.new()
-		var tm := CylinderMesh.new()
-		tm.top_radius = 0.16
-		tm.bottom_radius = 0.16
-		tm.height = 0.05
-		tsuba.mesh = tm
-		tsuba.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-		tsuba.position = Vector3(0.0, 0.02, 0.06)
 		var tmat := StandardMaterial3D.new()
 		tmat.albedo_color = Color(0.95, 0.80, 0.22)
-		tmat.metallic = 0.7
-		tsuba.material_override = tmat
-		kat_root.add_child(tsuba)
-		right_hand_attach.add_child(kat_root)
+		tmat.metallic = 0.75
+		for hand in [left_hand_attach, right_hand_attach]:
+			var kat_root := Node3D.new()
+			var blade := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.045, 0.085, 1.65)
+			blade.mesh = bm
+			blade.position = Vector3(0.0, 0.02, 0.84)
+			blade.material_override = bmat
+			kat_root.add_child(blade)
+			var tsuba := MeshInstance3D.new()
+			var tm := CylinderMesh.new()
+			tm.top_radius = 0.15
+			tm.bottom_radius = 0.15
+			tm.height = 0.045
+			tsuba.mesh = tm
+			tsuba.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+			tsuba.position = Vector3(0.0, 0.02, 0.05)
+			tsuba.material_override = tmat
+			kat_root.add_child(tsuba)
+			hand.add_child(kat_root)
+		if head_root:
+			# Iconic 3rd sword gripped horizontally in mouth + green bandana!
+			var bandana := MeshInstance3D.new()
+			var bdm := BoxMesh.new()
+			bdm.size = Vector3(0.61, 0.14, 0.58)
+			bandana.mesh = bdm
+			bandana.position = Vector3(0.0, 0.44, 0.0)
+			var bdmat := StandardMaterial3D.new()
+			bdmat.albedo_color = Color(0.08, 0.26, 0.16)
+			bandana.material_override = bdmat
+			head_root.add_child(bandana)
+
+			var mouth_sword := MeshInstance3D.new()
+			var msb := BoxMesh.new()
+			msb.size = Vector3(1.55, 0.07, 0.045)
+			mouth_sword.mesh = msb
+			mouth_sword.position = Vector3(0.42, 0.14, 0.30)
+			mouth_sword.material_override = bmat
+			head_root.add_child(mouth_sword)
+			var mouth_hilt := _add_acc_cylinder(head_root, 0.055, 0.055, 0.36, Vector3(-0.24, 0.14, 0.30), Color(0.96, 0.96, 0.98))
+			mouth_hilt.rotation_degrees = Vector3(0.0, 0.0, 90.0)
 		if back_root:
-			var scabbard := _add_acc_cylinder(back_root, 0.045, 0.045, 1.15, Vector3(-0.12, 0.05, -0.02), Color(0.14, 0.24, 0.34))
-			scabbard.rotation_degrees = Vector3(0.0, 0.0, -35.0)
-			var wring := _add_acc_torus(back_root, 0.38, 0.43, Vector3(0.0, 0.06, -0.10), color, true)
-			wring.rotation_degrees = Vector3(78.0, 0.0, 0.0)
+			var wring := _add_acc_torus(back_root, 0.40, 0.46, Vector3(0.0, 0.06, -0.10), color, true)
+			wring.rotation_degrees = Vector3(82.0, 0.0, 0.0)
+	elif accessory_id == CharacterStyleData.AccessoryId.RASENGAN_SCROLL:
+		# Naruto Rasengan + Sage Scroll style: Swirling chakra orb in right hand + orange-black headband + giant Sage scroll on back!
+		var orb := MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = 0.27
+		sp.height = 0.54
+		orb.mesh = sp
+		var rmat := StandardMaterial3D.new()
+		rmat.albedo_color = Color(0.45, 0.90, 1.0, 0.92)
+		rmat.emission_enabled = true
+		rmat.emission = Color(0.28, 0.80, 1.0)
+		rmat.emission_energy_multiplier = 3.4
+		rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		orb.material_override = rmat
+		right_hand_attach.add_child(orb)
+		_add_acc_torus(right_hand_attach, 0.24, 0.31, Vector3.ZERO, Color(0.85, 0.98, 1.0), true)
+		if head_root:
+			var hb := MeshInstance3D.new()
+			var hbm := BoxMesh.new()
+			hbm.size = Vector3(0.62, 0.11, 0.58)
+			hb.mesh = hbm
+			hb.position = Vector3(0.0, 0.42, 0.0)
+			var hbmat := StandardMaterial3D.new()
+			hbmat.albedo_color = Color(0.96, 0.44, 0.10)
+			hb.material_override = hbmat
+			head_root.add_child(hb)
+			var plate := MeshInstance3D.new()
+			var pm := BoxMesh.new()
+			pm.size = Vector3(0.28, 0.10, 0.05)
+			plate.mesh = pm
+			plate.position = Vector3(0.0, 0.42, 0.29)
+			var pmat := StandardMaterial3D.new()
+			pmat.albedo_color = Color(0.86, 0.92, 0.98)
+			pmat.metallic = 0.92
+			pmat.roughness = 0.16
+			plate.material_override = pmat
+			head_root.add_child(plate)
+		if back_root:
+			var sage_scr := _add_acc_cylinder(back_root, 0.15, 0.15, 0.95, Vector3(0.0, 0.08, -0.06), Color(0.90, 0.18, 0.14))
+			sage_scr.rotation_degrees = Vector3(0.0, 0.0, 75.0)
+			var sring := _add_acc_torus(back_root, 0.38, 0.44, Vector3(0.0, 0.08, -0.14), Color(1.0, 0.58, 0.12), true)
+			sring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	elif accessory_id == CharacterStyleData.AccessoryId.RUBBER_FIST:
 		# One Piece Straw-Hat Pirate style: Iconic Straw Hat with red band + Haki crimson-black fists + Gear steam halo!
 		for hand in [left_hand_attach, right_hand_attach]:
@@ -959,11 +1070,11 @@ func _process_state(delta: float) -> void:
 
 	match state:
 		State.IDLE, State.MOVE:
-			# Authentic GetAmped Z-Aim: holding Z locks your feet in place; direction keys aim-rotate only!
+			# Authentic GetAmped Z-Aim: holding Z enters stationary AIMING stance; direction keys move the 3D aim cursor!
 			if _is_aiming() and is_on_floor():
-				velocity.x = move_toward(velocity.x, knockback_vel.x, 48.0 * delta)
-				velocity.z = move_toward(velocity.z, knockback_vel.z, 48.0 * delta)
-				state = State.IDLE
+				state = State.AIMING
+				velocity.x = move_toward(velocity.x, knockback_vel.x, 55.0 * delta)
+				velocity.z = move_toward(velocity.z, knockback_vel.z, 55.0 * delta)
 				move_and_slide()
 				return
 			var move_vec := _get_desired_move_vector()
@@ -979,6 +1090,13 @@ func _process_state(delta: float) -> void:
 			else:
 				state = State.IDLE
 			move_and_slide()
+
+		State.AIMING:
+			velocity.x = move_toward(velocity.x, knockback_vel.x, 55.0 * delta)
+			velocity.z = move_toward(velocity.z, knockback_vel.z, 55.0 * delta)
+			move_and_slide()
+			if not _is_aiming() or not is_on_floor():
+				state = State.IDLE
 
 		State.DASH:
 			if _is_aiming() and is_on_floor():
@@ -1434,94 +1552,139 @@ func _start_guard_counter() -> void:
 	stats_changed.emit()
 	_begin_attack_state()
 
-func _find_aim_target(max_dist: float, aim_input: Vector3) -> FighterBase:
-	if aim_input.length_squared() <= 0.01:
-		return _find_nearest_enemy(max_dist)
-	var dir := aim_input.normalized()
+func get_aim_point(default_dist: float = 4.8) -> Vector3:
+	if is_instance_valid(_aim_locked_target) and not _aim_locked_target.is_dead_or_respawning:
+		return _aim_locked_target.global_position
+	if _aim_was_active:
+		return aim_cursor_pos
+	var near := _find_nearest_enemy(get_aim_range())
+	if is_instance_valid(near):
+		return near.global_position
+	return global_position + facing_dir * default_dist
+
+func _find_magnet_target(cursor: Vector3, max_dist: float, snap_radius: float = 2.2) -> FighterBase:
 	var best: FighterBase = null
-	var best_score := -999.0
+	var best_d := snap_radius
 	for node in get_tree().get_nodes_in_group("fighters"):
 		if node == self or not is_instance_valid(node) or is_allied_with(node):
 			continue
 		var f := node as FighterBase
 		if f == null or f.is_dead_or_respawning:
 			continue
-		var to_f := f.global_position - global_position
-		var dist := to_f.length()
-		if dist > max_dist or dist < 0.01:
+		if global_position.distance_to(f.global_position) > max_dist + 0.5:
 			continue
-		var flat := Vector3(to_f.x, 0.0, to_f.z).normalized()
-		var d := dir.dot(flat)
-		if d >= 0.45:
-			var score := d * 10.0 - dist * 0.25
-			if score > best_score:
-				best_score = score
-				best = f
+		var d := Vector2(cursor.x - f.global_position.x, cursor.z - f.global_position.z).length()
+		if d <= best_d:
+			best_d = d
+			best = f
 	return best
 
-func update_aim_lock_on() -> void:
+func update_aim_lock_on(delta: float = 0.016) -> void:
+	_aim_anim_t += delta
+	var max_r := get_aim_range()
 	var aim_in := _get_aim_input_vector()
-	var tgt := _find_aim_target(get_aim_range(), aim_in)
-	var origin := global_position + Vector3(0.0, 1.0, 0.0)
-	var cam := get_viewport().get_camera_3d() if get_viewport() else null
+	var prev_locked := _aim_locked_target
 
-	if is_instance_valid(tgt):
-		var to_t := tgt.global_position - global_position
-		to_t.y = 0.0
-		if to_t.length_squared() > 0.001 and state in [State.IDLE, State.MOVE, State.GUARD, State.CHARGING]:
-			facing_dir = to_t.normalized()
-	elif aim_in.length_squared() > 0.01 and state in [State.IDLE, State.MOVE, State.GUARD, State.CHARGING]:
-		# Manual stationary aim rotation with direction keys!
-		facing_dir = aim_in.normalized()
-
-	if is_instance_valid(tgt):
-		var target_chest := tgt.global_position + Vector3(0.0, 1.0, 0.0)
-		if aim_ring:
-			aim_ring.visible = true
-			aim_ring.global_position = tgt.global_position + Vector3(0.0, 0.14, 0.0)
-			aim_ring.rotate_y(0.10)
-		if aim_crosshair:
-			aim_crosshair.visible = true
-			aim_crosshair.global_position = target_chest
-			if is_instance_valid(cam):
-				aim_crosshair.look_at(cam.global_position, Vector3.UP)
-			aim_crosshair.rotate_object_local(Vector3.FORWARD, 0.09)
-		if aim_beam:
-			var dist := maxf(0.1, origin.distance_to(target_chest))
-			aim_beam.visible = true
-			aim_beam.global_position = (origin + target_chest) * 0.5
-			aim_beam.look_at(target_chest, Vector3.UP)
-			aim_beam.scale = Vector3(1.0, 1.0, dist)
-			if _aim_beam_mat:
-				_aim_beam_mat.albedo_color = Color(1.0, 0.35, 0.20, 0.50)
-				_aim_beam_mat.emission = Color(1.0, 0.38, 0.18)
+	# 1) On first frame pressing Z: auto-snap to nearest enemy in TEC range, or place 5.5m ahead!
+	if not _aim_was_active:
+		_aim_was_active = true
+		var initial_t := _find_nearest_enemy(max_r)
+		if is_instance_valid(initial_t):
+			aim_cursor_pos = initial_t.global_position
+			_aim_locked_target = initial_t
+		else:
+			aim_cursor_pos = global_position + facing_dir * minf(5.5, max_r)
+			_aim_locked_target = null
 	else:
-		# Free-aim reticle forward along facing_dir so you always see your exact firing point!
-		if aim_ring:
-			aim_ring.visible = false
-		var free_end := origin + facing_dir * 6.0
-		if aim_crosshair:
+		# 2) Direction keys move the 3D ground target cursor smoothly within TEC range!
+		if aim_in.length_squared() > 0.01:
+			aim_cursor_pos += aim_in.normalized() * 16.5 * delta
+			var offset := aim_cursor_pos - global_position
+			offset.y = 0.0
+			if offset.length() > max_r:
+				offset = offset.normalized() * max_r
+			aim_cursor_pos = Vector3(global_position.x + offset.x, global_position.y, global_position.z + offset.z)
+			_aim_locked_target = _find_magnet_target(aim_cursor_pos, max_r, 2.2)
+			if is_instance_valid(_aim_locked_target):
+				aim_cursor_pos = aim_cursor_pos.lerp(_aim_locked_target.global_position, clampf(delta * 12.0, 0.0, 1.0))
+		else:
+			# No directional stick: track locked target smoothly if still in range!
+			if is_instance_valid(_aim_locked_target) and not _aim_locked_target.is_dead_or_respawning and global_position.distance_to(_aim_locked_target.global_position) <= max_r + 1.0:
+				aim_cursor_pos = _aim_locked_target.global_position
+			else:
+				_aim_locked_target = _find_magnet_target(aim_cursor_pos, max_r, 2.6)
+				if is_instance_valid(_aim_locked_target):
+					aim_cursor_pos = _aim_locked_target.global_position
+
+	# Play crisp lock-on beep whenever acquiring a target!
+	if is_instance_valid(_aim_locked_target) and _aim_locked_target != prev_locked:
+		SfxHelper.play(vfx_parent, "ukemi", -14.0, 1.75)
+
+	# Rotate fighter smoothly toward cursor while grounded aiming
+	var to_cur := aim_cursor_pos - global_position
+	to_cur.y = 0.0
+	if to_cur.length_squared() > 0.01 and state in [State.IDLE, State.MOVE, State.AIMING, State.GUARD, State.CHARGING]:
+		facing_dir = to_cur.normalized()
+
+	var is_locked := is_instance_valid(_aim_locked_target)
+	var col := Color(1.0, 0.28, 0.18, 0.94) if is_locked else Color(0.28, 0.94, 1.0, 0.88)
+
+	# Update Range Ring around fighter feet
+	if aim_range_ring:
+		aim_range_ring.visible = true
+		aim_range_ring.scale = Vector3(max_r, 1.0, max_r)
+		aim_range_ring.rotate_y(delta * 0.4)
+
+	# Update Movable Target Cursor Ring
+	if aim_ring:
+		aim_ring.visible = true
+		aim_ring.global_position = Vector3(aim_cursor_pos.x, aim_cursor_pos.y + 0.12, aim_cursor_pos.z)
+		aim_ring.rotate_y(delta * (3.6 if is_locked else 1.8))
+		var pulse := 1.0 + sin(_aim_anim_t * 11.0) * (0.10 if is_locked else 0.04)
+		aim_ring.scale = Vector3(pulse, 1.0, pulse)
+		if _aim_ring_mat:
+			_aim_ring_mat.albedo_color = col
+			_aim_ring_mat.emission = Color(col.r, col.g, col.b)
+
+	# Update Overhead Bouncing Lock Marker (when locked onto enemy!)
+	if aim_crosshair:
+		if is_locked:
 			aim_crosshair.visible = true
-			aim_crosshair.global_position = free_end
-			if is_instance_valid(cam):
-				aim_crosshair.look_at(cam.global_position, Vector3.UP)
-		if aim_beam:
-			aim_beam.visible = true
-			aim_beam.global_position = (origin + free_end) * 0.5
-			aim_beam.look_at(free_end, Vector3.UP)
-			aim_beam.scale = Vector3(1.0, 1.0, 6.0)
-			if _aim_beam_mat:
-				_aim_beam_mat.albedo_color = Color(0.35, 0.90, 1.0, 0.38)
-				_aim_beam_mat.emission = Color(0.35, 0.90, 1.0)
+			var bob := sin(_aim_anim_t * 10.0) * 0.18
+			aim_crosshair.global_position = _aim_locked_target.global_position + Vector3(0.0, 2.65 + bob, 0.0)
+			aim_crosshair.rotate_y(delta * 4.5)
+		else:
+			aim_crosshair.visible = false
+
+	# Update Flowing Energy Trajectory Dots from fighter chest to aim cursor!
+	var start_p := global_position + Vector3(0.0, 1.05, 0.0)
+	var end_p := (aim_cursor_pos + Vector3(0.0, 0.95, 0.0)) if is_locked else (aim_cursor_pos + Vector3(0.0, 0.16, 0.0))
+	if _aim_dot_mat:
+		_aim_dot_mat.albedo_color = col
+		_aim_dot_mat.emission = Color(col.r, col.g, col.b)
+	var flow := fmod(_aim_anim_t * 1.4, 1.0)
+	for i in aim_dots.size():
+		var dot_m := aim_dots[i]
+		dot_m.visible = true
+		var t := fmod((float(i) + flow) / float(aim_dots.size()), 1.0)
+		var p := start_p.lerp(end_p, t)
+		p.y += sin(t * PI) * 0.65 # subtle stylish arc!
+		dot_m.global_position = p
+		var s := 0.55 + sin(t * PI) * 0.65
+		dot_m.scale = Vector3.ONE * s
 
 func set_aim_visual(show_ring: bool) -> void:
 	if not show_ring:
+		_aim_was_active = false
+		_aim_locked_target = null
+		if aim_range_ring: aim_range_ring.visible = false
 		if aim_ring: aim_ring.visible = false
 		if aim_crosshair: aim_crosshair.visible = false
-		if aim_beam: aim_beam.visible = false
+		for d in aim_dots:
+			d.visible = false
 
 func try_aim_weak() -> void:
-	if is_dead_or_respawning or not (state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE, State.GUARD]):
+	if is_dead_or_respawning or not (state in [State.IDLE, State.MOVE, State.AIMING, State.DASH, State.BRAKE, State.GUARD]):
 		return
 	var cost := 12.0
 	if mp < cost:
@@ -1529,37 +1692,39 @@ func try_aim_weak() -> void:
 		return
 	mp -= cost
 	stats_changed.emit()
-	var aim_t := _find_aim_target(get_aim_range(), _get_aim_input_vector())
-	if is_instance_valid(aim_t):
-		var to_at := aim_t.global_position - global_position
-		to_at.y = 0.0
-		if to_at.length_squared() > 0.001:
-			facing_dir = to_at.normalized()
-			_update_visual_facing()
+	var aim_pt := get_aim_point(5.5)
+	var to_at := aim_pt - global_position
+	to_at.y = 0.0
+	if to_at.length_squared() > 0.01:
+		facing_dir = to_at.normalized()
+		_update_visual_facing()
 	SfxHelper.play(vfx_parent, "special", -9.0, 1.25)
 
 	if accessory_id == CharacterStyleData.AccessoryId.FLAME_GAUNTLET:
 		_special_mode = "aim_fireball"
-		_active_move = {"id": "a_s_fireball", "label": "조준 화염탄!", "damage": 13.0, "windup": 0.10, "active": 0.16, "recovery": 0.24, "kb_horiz": 11.5, "kb_vert": 3.0, "hitstun": 0.52, "radius": 2.0, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "fx_color": Color(1.0, 0.4, 0.1)}
+		_active_move = {"id": "a_s_fireball", "label": "화권 (火拳)!", "damage": 15.0, "windup": 0.11, "active": 0.18, "recovery": 0.24, "kb_horiz": 14.5, "kb_vert": 3.5, "hitstun": 0.62, "radius": 2.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "fx_color": Color(1.0, 0.38, 0.08)}
 	elif accessory_id == CharacterStyleData.AccessoryId.CYBER_BLADE:
 		_special_mode = "aim_cyber_twin"
 		_active_move = {"id": "a_s_twin", "label": "사이버 대거 2연사!", "damage": 8.0, "windup": 0.08, "active": 0.22, "recovery": 0.22, "kb_horiz": 9.5, "kb_vert": 2.4, "hitstun": 0.45, "radius": 2.0, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "fx_color": Color(0.2, 0.92, 1.0)}
 	elif accessory_id == CharacterStyleData.AccessoryId.LIGHTNING_CLAW:
-		_special_mode = "aim_lightning_shuriken"
-		_active_move = {"id": "a_s_shuriken", "label": "뇌전 수리검!", "damage": 12.0, "windup": 0.08, "active": 0.16, "recovery": 0.22, "kb_horiz": 9.0, "kb_vert": 2.5, "hitstun": 0.55, "radius": 2.0, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "fx_color": Color(0.30, 0.78, 1.0)}
+		_special_mode = "aim_hiraishin"
+		_active_move = {"id": "a_s_hiraishin", "label": "비뢰신 · 순간이동 습격!", "damage": 13.0, "windup": 0.08, "active": 0.18, "recovery": 0.22, "kb_horiz": 8.0, "kb_vert": 4.2, "hitstun": 0.65, "radius": 2.4, "is_strong_mp": false, "opens_chase": true, "spawns_projectile": false, "fx_color": Color(1.0, 0.88, 0.22)}
 	elif accessory_id == CharacterStyleData.AccessoryId.WIND_KATANA:
-		_special_mode = "aim_wind_tornado"
-		_active_move = {"id": "a_s_tornado", "label": "회오리 바람!", "damage": 12.0, "windup": 0.11, "active": 0.18, "recovery": 0.24, "kb_horiz": 6.0, "kb_vert": 11.8, "hitstun": 0.85, "radius": 2.2, "is_strong_mp": false, "opens_chase": true, "spawns_projectile": false, "fx_color": Color(0.45, 0.96, 0.92)}
+		_special_mode = "aim_zoro_pound"
+		_active_move = {"id": "a_s_pound", "label": "삼도류 · 108번뇌봉!", "damage": 13.0, "windup": 0.10, "active": 0.18, "recovery": 0.24, "kb_horiz": 11.5, "kb_vert": 4.0, "hitstun": 0.62, "radius": 2.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "fx_color": Color(0.22, 0.94, 0.62)}
 	elif accessory_id == CharacterStyleData.AccessoryId.RUBBER_FIST:
 		_special_mode = "aim_rubber_pistol"
-		_active_move = {"id": "a_s_pistol", "label": "고무 피스톨!", "damage": 14.0, "windup": 0.10, "active": 0.16, "recovery": 0.22, "kb_horiz": 14.0, "kb_vert": 3.4, "hitstun": 0.62, "radius": 2.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "fx_color": Color(0.95, 0.18, 0.24)}
+		_active_move = {"id": "a_s_pistol", "label": "고무고무 피스톨!", "damage": 15.0, "windup": 0.09, "active": 0.18, "recovery": 0.22, "kb_horiz": 16.0, "kb_vert": 3.8, "hitstun": 0.68, "radius": 2.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "fx_color": Color(0.96, 0.18, 0.24)}
+	elif accessory_id == CharacterStyleData.AccessoryId.RASENGAN_SCROLL:
+		_special_mode = "aim_shadow_clone"
+		_active_move = {"id": "a_s_clone", "label": "그림자 분신 연격!", "damage": 14.0, "windup": 0.09, "active": 0.22, "recovery": 0.22, "kb_horiz": 10.5, "kb_vert": 4.5, "hitstun": 0.66, "radius": 2.8, "is_strong_mp": false, "opens_chase": true, "spawns_projectile": false, "fx_color": Color(1.0, 0.56, 0.14)}
 	else:
 		_special_mode = "aim_gravity_pull"
 		_active_move = {"id": "a_s_pull", "label": "중력장 끌어당기기!", "damage": 10.0, "windup": 0.12, "active": 0.18, "recovery": 0.26, "kb_horiz": 11.0, "kb_vert": 3.2, "hitstun": 0.62, "radius": 6.5, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "fx_color": Color(0.75, 0.3, 1.0)}
 	_begin_attack_state()
 
 func try_aim_strong() -> void:
-	if is_dead_or_respawning or not (state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE, State.GUARD]):
+	if is_dead_or_respawning or not (state in [State.IDLE, State.MOVE, State.AIMING, State.DASH, State.BRAKE, State.GUARD]):
 		return
 	var cost := 16.0
 	if mp < cost:
@@ -1567,30 +1732,32 @@ func try_aim_strong() -> void:
 		return
 	mp -= cost
 	stats_changed.emit()
-	var aim_t := _find_aim_target(get_aim_range(), _get_aim_input_vector())
-	if is_instance_valid(aim_t):
-		var to_at := aim_t.global_position - global_position
-		to_at.y = 0.0
-		if to_at.length_squared() > 0.001:
-			facing_dir = to_at.normalized()
-			_update_visual_facing()
+	var aim_pt := get_aim_point(5.5)
+	var to_at := aim_pt - global_position
+	to_at.y = 0.0
+	if to_at.length_squared() > 0.01:
+		facing_dir = to_at.normalized()
+		_update_visual_facing()
 	SfxHelper.play(vfx_parent, "special", -7.0, 0.95)
 
 	if accessory_id == CharacterStyleData.AccessoryId.FLAME_GAUNTLET:
 		_special_mode = "aim_flame_storm"
-		_active_move = {"id": "a_b_storm", "label": "화염 폭풍!", "damage": 18.0, "windup": 0.14, "active": 0.20, "recovery": 0.30, "kb_horiz": 14.5, "kb_vert": 6.8, "hitstun": 0.78, "radius": 2.8, "is_strong_mp": false, "opens_chase": true, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(1.0, 0.32, 0.08)}
+		_active_move = {"id": "a_b_storm", "label": "염계 · 화염 기둥!", "damage": 19.0, "windup": 0.14, "active": 0.20, "recovery": 0.30, "kb_horiz": 8.0, "kb_vert": 11.5, "hitstun": 0.88, "radius": 3.2, "is_strong_mp": false, "opens_chase": true, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(1.0, 0.32, 0.08)}
 	elif accessory_id == CharacterStyleData.AccessoryId.CYBER_BLADE:
 		_special_mode = "aim_cyber_laser"
 		_active_move = {"id": "a_b_laser", "label": "크로스 레이저!", "damage": 18.0, "windup": 0.15, "active": 0.18, "recovery": 0.30, "kb_horiz": 15.5, "kb_vert": 3.6, "hitstun": 0.72, "radius": 2.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "fx_color": Color(0.15, 0.98, 1.0)}
 	elif accessory_id == CharacterStyleData.AccessoryId.LIGHTNING_CLAW:
-		_special_mode = "cyber_phantom"
-		_active_move = {"id": "a_b_chidori", "label": "뇌절 관통 돌진!", "damage": 19.0, "windup": 0.10, "active": 0.20, "recovery": 0.28, "kb_horiz": 15.5, "kb_vert": 4.5, "hitstun": 0.85, "radius": 2.8, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.28, 0.76, 1.0)}
+		_special_mode = "aim_chidori"
+		_active_move = {"id": "a_b_chidori", "label": "치도리 · 뇌절 관통!", "damage": 20.0, "windup": 0.10, "active": 0.22, "recovery": 0.28, "kb_horiz": 16.5, "kb_vert": 5.0, "hitstun": 0.88, "radius": 2.8, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.28, 0.82, 1.0)}
 	elif accessory_id == CharacterStyleData.AccessoryId.WIND_KATANA:
-		_special_mode = "aim_wind_crescent"
-		_active_move = {"id": "a_b_crescent", "label": "바람 장막 초승달참!", "damage": 17.0, "windup": 0.12, "active": 0.20, "recovery": 0.28, "kb_horiz": 16.5, "kb_vert": 5.2, "hitstun": 0.76, "radius": 3.6, "is_strong_mp": false, "opens_chase": true, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.45, 0.98, 0.92)}
+		_special_mode = "aim_zoro_tatsumaki"
+		_active_move = {"id": "a_b_tatsumaki", "label": "삼도류 · 용권(龍卷)!", "damage": 18.0, "windup": 0.12, "active": 0.20, "recovery": 0.28, "kb_horiz": 7.0, "kb_vert": 12.2, "hitstun": 0.92, "radius": 3.6, "is_strong_mp": false, "opens_chase": true, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.22, 0.94, 0.62)}
 	elif accessory_id == CharacterStyleData.AccessoryId.RUBBER_FIST:
-		_special_mode = "aim_gravity_smash"
-		_active_move = {"id": "a_b_bazooka", "label": "패기 고무 바주카!", "damage": 21.0, "windup": 0.16, "active": 0.20, "recovery": 0.32, "kb_horiz": 21.5, "kb_vert": 6.0, "hitstun": 0.90, "radius": 3.6, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.95, 0.18, 0.24)}
+		_special_mode = "aim_rubber_bazooka"
+		_active_move = {"id": "a_b_bazooka", "label": "고무고무 바주카!", "damage": 22.0, "windup": 0.15, "active": 0.20, "recovery": 0.30, "kb_horiz": 23.0, "kb_vert": 6.5, "hitstun": 0.92, "radius": 3.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.96, 0.18, 0.24)}
+	elif accessory_id == CharacterStyleData.AccessoryId.RASENGAN_SCROLL:
+		_special_mode = "aim_rasengan"
+		_active_move = {"id": "a_b_rasengan", "label": "나선환 (螺旋丸)!", "damage": 21.0, "windup": 0.11, "active": 0.24, "recovery": 0.30, "kb_horiz": 19.5, "kb_vert": 6.2, "hitstun": 0.90, "radius": 2.9, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.28, 0.84, 1.0)}
 	else:
 		_special_mode = "aim_gravity_smash"
 		_active_move = {"id": "a_b_smash", "label": "그라비티 스매시!", "damage": 22.0, "windup": 0.18, "active": 0.20, "recovery": 0.34, "kb_horiz": 17.5, "kb_vert": 6.2, "hitstun": 0.88, "radius": 3.8, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.8, 0.25, 1.0)}
@@ -1599,80 +1766,42 @@ func try_aim_strong() -> void:
 func try_special_skill() -> void:
 	if is_dead_or_respawning:
 		return
-	if not (state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE, State.GUARD]):
+	if not (state in [State.IDLE, State.MOVE, State.AIMING, State.DASH, State.BRAKE, State.GUARD]):
 		return
 	var cost: float = accessory_cfg.get("mp_cost", 25.0)
 	if mp < cost:
 		return
+	var was_aiming := (state == State.AIMING) or _is_aiming()
 	var was_dashing := (state in [State.DASH, State.BRAKE]) and is_on_floor()
 	var is_air := not is_on_floor()
 
 	mp -= cost
 	stats_changed.emit()
-	_soft_lock_on(7.5)
+	if was_aiming:
+		var ap := get_aim_point(5.5)
+		var to_ap := ap - global_position
+		to_ap.y = 0.0
+		if to_ap.length_squared() > 0.01:
+			facing_dir = to_ap.normalized()
+			_update_visual_facing()
+	else:
+		_soft_lock_on(7.5)
 	SfxHelper.play(vfx_parent, "special", -7.0)
 
 	if accessory_id == CharacterStyleData.AccessoryId.FLAME_GAUNTLET:
 		if is_air:
-			# Air Z: Meteor Crash dive AoE on landing!
 			_special_mode = "flame_meteor"
-			_active_move = {
-				"id": "j_z_meteor",
-				"label": "메테오 크래시!",
-				"damage": 24.0,
-				"windup": 0.10,
-				"active": 0.65,
-				"recovery": 0.34,
-				"kb_horiz": 18.5,
-				"kb_vert": 7.2,
-				"hitstun": 0.88,
-				"radius": 4.2,
-				"is_strong_mp": false,
-				"opens_chase": false,
-				"spawns_projectile": false,
-				"causes_knockdown": true,
-				"fx_color": Color(1.0, 0.28, 0.06),
-			}
+			_active_move = {"id": "j_z_meteor", "label": "메테오 크래시!", "damage": 24.0, "windup": 0.10, "active": 0.65, "recovery": 0.34, "kb_horiz": 18.5, "kb_vert": 7.2, "hitstun": 0.88, "radius": 4.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(1.0, 0.28, 0.06)}
 		elif was_dashing:
-			# Dash Z: Eruption 3-pillar volcanic line!
 			_special_mode = "flame_eruption"
-			_active_move = {
-				"id": "d_z_eruption",
-				"label": "이럽션 브레이크!",
-				"damage": 10.0,
-				"windup": 0.08,
-				"active": 0.36,
-				"recovery": 0.28,
-				"kb_horiz": 17.0,
-				"kb_vert": 6.4,
-				"hitstun": 0.82,
-				"radius": 2.4,
-				"is_strong_mp": false,
-				"opens_chase": false,
-				"spawns_projectile": false,
-				"causes_knockdown": true,
-				"fx_color": Color(1.0, 0.42, 0.08),
-			}
+			_active_move = {"id": "d_z_eruption", "label": "이럽션 브레이크!", "damage": 10.0, "windup": 0.08, "active": 0.36, "recovery": 0.28, "kb_horiz": 17.0, "kb_vert": 6.4, "hitstun": 0.82, "radius": 2.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(1.0, 0.42, 0.08)}
+		elif was_aiming:
+			# Z+XC: Ace's Dai Enkai Entei (Giant Sun Fireball on aimed cursor!)
+			_special_mode = "flame_emperor"
+			_active_move = {"id": "z_emperor", "label": "염제 (大炎帝)!", "damage": 28.0, "windup": 0.20, "active": 0.24, "recovery": 0.34, "kb_horiz": 21.0, "kb_vert": 8.5, "hitstun": 1.0, "radius": 4.6, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.36, 0.06)}
 		else:
-			# Ground Z: 4-hit Flame Rush
 			_special_mode = "flame_rush"
-			_active_move = {
-				"id": "z_flame",
-				"label": "화염 돌진 연타",
-				"damage": 6.5,
-				"windup": 0.10,
-				"active": 0.36,
-				"recovery": 0.25,
-				"kb_horiz": 17.5,
-				"kb_vert": 5.5,
-				"hitstun": 0.75,
-				"radius": 2.1,
-				"is_strong_mp": false,
-				"opens_chase": false,
-				"spawns_projectile": false,
-				"causes_knockdown": true,
-				"fx_color": Color(1.0, 0.35, 0.08),
-			}
+			_active_move = {"id": "z_flame", "label": "화염 돌진 연타", "damage": 6.5, "windup": 0.10, "active": 0.36, "recovery": 0.25, "kb_horiz": 17.5, "kb_vert": 5.5, "hitstun": 0.75, "radius": 2.1, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(1.0, 0.35, 0.08)}
 		_begin_attack_state()
 	elif accessory_id == CharacterStyleData.AccessoryId.CYBER_BLADE:
 		if is_air:
@@ -1750,24 +1879,33 @@ func try_special_skill() -> void:
 	elif accessory_id == CharacterStyleData.AccessoryId.WIND_KATANA:
 		if is_air:
 			_special_mode = "flame_meteor"
-			_active_move = {"id": "j_z_wind", "label": "공중 회전 낙하참!", "damage": 22.0, "windup": 0.10, "active": 0.65, "recovery": 0.30, "kb_horiz": 17.5, "kb_vert": 6.2, "hitstun": 0.86, "radius": 4.0, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.45, 0.98, 0.92)}
-		elif was_dashing:
-			_special_mode = "cyber_phantom"
-			_active_move = {"id": "d_z_wind", "label": "발도 질풍 일섬!", "damage": 21.0, "windup": 0.07, "active": 0.18, "recovery": 0.28, "kb_horiz": 18.0, "kb_vert": 5.8, "hitstun": 0.86, "radius": 3.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.45, 0.98, 0.92)}
+			_active_move = {"id": "j_z_wind", "label": "삼도류 · 호랑이 사냥!", "damage": 23.0, "windup": 0.10, "active": 0.65, "recovery": 0.30, "kb_horiz": 18.0, "kb_vert": 6.5, "hitstun": 0.88, "radius": 4.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.22, 0.94, 0.62)}
 		else:
-			_special_mode = "hammer_cyclone"
-			_active_move = {"id": "z_wind_flurry", "label": "질풍 난무!", "damage": 8.0, "windup": 0.08, "active": 0.42, "recovery": 0.28, "kb_horiz": 18.0, "kb_vert": 6.8, "hitstun": 0.86, "radius": 3.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.45, 0.98, 0.92)}
+			# Zoro's Signature Santoryu Ogi: Sanzen Sekai!
+			_special_mode = "zoro_sanzen_sekai"
+			_active_move = {"id": "z_sanzen", "label": "삼도류 오의 · 삼천세계!", "damage": 26.0, "windup": 0.14, "active": 0.22, "recovery": 0.30, "kb_horiz": 19.5, "kb_vert": 6.8, "hitstun": 0.96, "radius": 3.6, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.22, 0.94, 0.62)}
 		_begin_attack_state()
 	elif accessory_id == CharacterStyleData.AccessoryId.RUBBER_FIST:
 		if is_air:
 			_special_mode = "flame_meteor"
-			_active_move = {"id": "j_z_axe", "label": "거인 해적 도끼!", "damage": 25.0, "windup": 0.10, "active": 0.65, "recovery": 0.34, "kb_horiz": 19.5, "kb_vert": 7.0, "hitstun": 0.92, "radius": 4.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.95, 0.18, 0.24)}
+			_active_move = {"id": "j_z_axe", "label": "고무고무 거인 도끼!", "damage": 25.0, "windup": 0.10, "active": 0.65, "recovery": 0.34, "kb_horiz": 19.5, "kb_vert": 7.0, "hitstun": 0.92, "radius": 4.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.95, 0.18, 0.24)}
 		elif was_dashing:
 			_special_mode = "cyber_phantom"
-			_active_move = {"id": "d_z_jet", "label": "기어 제트 돌진!", "damage": 21.0, "windup": 0.06, "active": 0.18, "recovery": 0.28, "kb_horiz": 18.5, "kb_vert": 5.6, "hitstun": 0.88, "radius": 3.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.95, 0.18, 0.24)}
+			_active_move = {"id": "d_z_jet", "label": "기어2 제트 블릿!", "damage": 22.0, "windup": 0.06, "active": 0.18, "recovery": 0.28, "kb_horiz": 19.0, "kb_vert": 5.8, "hitstun": 0.88, "radius": 3.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.95, 0.18, 0.24)}
 		else:
-			_special_mode = "flame_rush"
-			_active_move = {"id": "z_gatling", "label": "고무 개틀링 난타!", "damage": 7.0, "windup": 0.09, "active": 0.38, "recovery": 0.26, "kb_horiz": 19.0, "kb_vert": 6.0, "hitstun": 0.82, "radius": 2.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.95, 0.18, 0.24)}
+			_special_mode = "rubber_gatling"
+			_active_move = {"id": "z_gatling", "label": "고무고무 제트 개틀링!", "damage": 7.5, "windup": 0.09, "active": 0.44, "recovery": 0.26, "kb_horiz": 19.5, "kb_vert": 6.4, "hitstun": 0.86, "radius": 3.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.96, 0.18, 0.24)}
+		_begin_attack_state()
+	elif accessory_id == CharacterStyleData.AccessoryId.RASENGAN_SCROLL:
+		if is_air:
+			_special_mode = "flame_meteor"
+			_active_move = {"id": "j_z_oodama", "label": "대옥 나선환 강하!", "damage": 25.0, "windup": 0.10, "active": 0.65, "recovery": 0.34, "kb_horiz": 19.0, "kb_vert": 7.2, "hitstun": 0.92, "radius": 4.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.28, 0.84, 1.0)}
+		elif was_dashing:
+			_special_mode = "aim_rasengan"
+			_active_move = {"id": "d_z_rasengan", "label": "선법 · 대옥 나선환!", "damage": 24.0, "windup": 0.09, "active": 0.24, "recovery": 0.28, "kb_horiz": 21.0, "kb_vert": 6.8, "hitstun": 0.95, "radius": 3.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.28, 0.84, 1.0)}
+		else:
+			_special_mode = "rasenshuriken"
+			_active_move = {"id": "z_rasenshuriken", "label": "풍둔 · 나선수리검!", "damage": 27.0, "windup": 0.18, "active": 0.24, "recovery": 0.34, "kb_horiz": 18.5, "kb_vert": 8.0, "hitstun": 1.0, "radius": 4.6, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.32, 0.90, 1.0)}
 		_begin_attack_state()
 	else:
 		# Gravity Hammer 3 Specials!
@@ -1926,10 +2064,11 @@ func _process_attack(delta: float) -> void:
 		else:
 			velocity.x = knockback_vel.x
 			velocity.z = knockback_vel.z
-	elif _special_mode == "cyber_phantom":
+	elif _special_mode in ["cyber_phantom", "aim_chidori", "zoro_sanzen_sekai", "aim_rasengan"]:
 		if _attack_elapsed >= windup and _attack_elapsed < windup + active:
-			velocity.x = facing_dir.x * 26.0
-			velocity.z = facing_dir.z * 26.0
+			var rush_v := 29.0 if _special_mode in ["aim_chidori", "zoro_sanzen_sekai"] else 23.0
+			velocity.x = facing_dir.x * rush_v
+			velocity.z = facing_dir.z * rush_v
 		else:
 			velocity.x = move_toward(velocity.x, knockback_vel.x, 55.0 * delta)
 			velocity.z = move_toward(velocity.z, knockback_vel.z, 55.0 * delta)
@@ -2091,56 +2230,203 @@ func _handle_active_frames(windup: float, active: float) -> void:
 			_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, facing_dir, 28.0, 1.1, 9.0, 11.5, 3.0, 0.50, false, 4.0)
 		return
 
+	if _special_mode == "rubber_gatling":
+		# Luffy Gear 2 Jet Gatling: 4 waves of blazing crimson Haki fists + giant finisher!
+		while _multi_hit_stage < 4 and active_progress >= float(_multi_hit_stage) / 4.0:
+			var is_fin := (_multi_hit_stage == 3)
+			_multi_hit_stage += 1
+			VfxHelper.spawn_gatling_fists(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), facing_dir, 8 if is_fin else 5, 5.2)
+			if is_fin:
+				VfxHelper.spawn_rubber_arm(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), facing_dir, 6.2, 0.56, 0.30)
+				VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 2.5, Color(1.0, 0.22, 0.24), 0.5, 4.8, 0.26)
+			SfxHelper.play(vfx_parent, "hit_heavy" if is_fin else "hit_light", -6.0, 1.05 + float(_multi_hit_stage) * 0.08)
+			_perform_melee_check(4.2, 11.0 if is_fin else 5.5, 19.5 if is_fin else 3.5, 6.4 if is_fin else 1.2, 0.84 if is_fin else 0.32, is_fin, false, Color(0.96, 0.18, 0.24), is_fin, is_fin)
+		return
+
+	if _special_mode == "aim_chidori":
+		# Sasuke/Kakashi Chidori: zigzag 3D lightning bolts + high-speed guard-breaking pierce!
+		if _multi_hit_stage < 4 and active_progress >= float(_multi_hit_stage) / 4.0:
+			_multi_hit_stage += 1
+			var p_from := global_position + Vector3(0.0, 1.0, 0.0) - facing_dir * 2.2
+			var p_to := global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 1.4
+			VfxHelper.spawn_lightning_bolt(vfx_parent, p_from, p_to, Color(0.28, 0.84, 1.0), 6, 0.22)
+		if not _attack_hit_done:
+			var landed := _perform_melee_check(2.8, _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], false, false, _active_move["fx_color"], true, true)
+			if landed:
+				_attack_hit_done = true
+				VfxHelper.spawn_burst(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 1.0, Color(0.35, 0.90, 1.0), 0.7, 4.4, 0.32)
+				if camera_rig:
+					camera_rig.add_shake(0.6)
+					camera_rig.add_fov_punch(5.0)
+		return
+
+	if _special_mode == "zoro_sanzen_sekai":
+		# Zoro Santoryu Ogi: Sanzen Sekai dash-through + massive triple green X-slashes!
+		if _multi_hit_stage < 3 and active_progress >= float(_multi_hit_stage) / 3.0:
+			_multi_hit_stage += 1
+			var yaw := atan2(facing_dir.x, facing_dir.z)
+			VfxHelper.spawn_afterimage(vfx_parent, global_position + Vector3(0.0, 0.85, 0.0), 0.38, 1.65, Color(0.20, 0.96, 0.58), yaw, 0.50)
+		if not _attack_hit_done:
+			var landed := _perform_melee_check(3.4, _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], false, false, _active_move["fx_color"], true, true)
+			if landed or active_progress >= 0.72:
+				_attack_hit_done = true
+				var cx := global_position + Vector3(0.0, 1.0, 0.0)
+				VfxHelper.spawn_slash_arc(vfx_parent, cx, facing_dir, Color(0.20, 0.96, 0.58), Vector3(4.5, 0.26, 1.6), 0.28)
+				VfxHelper.spawn_slash_arc(vfx_parent, cx + Vector3(0.0, 0.35, 0.0), facing_dir.rotated(Vector3.UP, 0.6), Color(0.85, 1.0, 0.92), Vector3(4.2, 0.26, 1.6), 0.28)
+				VfxHelper.spawn_shockwave_ring(vfx_parent, cx, Color(0.20, 0.96, 0.58), 0.6, 5.6, 0.30)
+				if camera_rig:
+					camera_rig.add_shake(0.70)
+					camera_rig.add_fov_punch(5.5)
+					camera_rig.trigger_slowmo(0.26, 0.14)
+		return
+
+	if _special_mode == "aim_rasengan":
+		# Naruto Rasengan rush + swirling spiral chakra dome detonation on contact!
+		if _multi_hit_stage < 3 and active_progress >= float(_multi_hit_stage) / 3.0:
+			_multi_hit_stage += 1
+			VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.95, 0.0) + facing_dir * 0.8, Color(0.32, 0.88, 1.0), 0.22, 1.8, 0.16)
+		if not _attack_hit_done:
+			var landed := _perform_melee_check(2.8, _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], false, false, _active_move["fx_color"], true, true)
+			if landed:
+				_attack_hit_done = true
+				VfxHelper.spawn_energy_dome(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 1.1, 2.7, Color(0.28, 0.86, 1.0), 0.45)
+				SfxHelper.play(vfx_parent, "guard_break", -4.0, 1.15)
+				if camera_rig:
+					camera_rig.add_shake(0.68)
+					camera_rig.add_fov_punch(5.0)
+		return
+
 	if _attack_hit_done:
 		return
 	_attack_hit_done = true
 
 	if _special_mode == "aim_fireball":
-		_spawn_custom_projectile(CombatProjectile.ProjKind.ESPER_WAVE, facing_dir, 22.0, 1.15, 13.0, 11.5, 3.0, 0.52, false, 5.5)
+		# One Piece Ace Hiken (Fire Fist): blazing giant fire fist pillar streaking forward!
+		var p_origin := global_position + Vector3(0.0, 1.0, 0.0)
+		for step_i in range(1, 5):
+			var bp := global_position + facing_dir * (float(step_i) * 1.8)
+			VfxHelper.spawn_burst(vfx_parent, bp + Vector3(0.0, 1.0, 0.0), Color(1.0, 0.36, 0.06), 0.48, 3.2, 0.28)
+		VfxHelper.spawn_rubber_arm(vfx_parent, p_origin, facing_dir, 7.2, 0.58, 0.30)
+		_perform_line_pierce(7.6, 1.65, 15.0, 14.5, 3.8, 0.64, Color(1.0, 0.38, 0.08), false, true)
+		return
+
+	if _special_mode == "flame_emperor":
+		# One Piece Ace Dai Enkai Entei (Giant Sun Fireball on aimed cursor!)
+		var target_p := get_aim_point(5.5)
+		VfxHelper.spawn_energy_dome(vfx_parent, target_p + Vector3(0.0, 1.4, 0.0), 4.4, Color(1.0, 0.34, 0.05), 0.65)
+		VfxHelper.spawn_flame_pillar(vfx_parent, target_p, 7.2, 2.4, Color(1.0, 0.42, 0.08), 0.55)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, target_p + Vector3(0.0, 0.16, 0.0), Color(1.0, 0.68, 0.15), 0.8, 6.8, 0.38)
+		SfxHelper.play(vfx_parent, "ko", -4.0, 0.92)
+		if camera_rig:
+			camera_rig.add_shake(0.85)
+			camera_rig.add_fov_punch(6.0)
+		_perform_aoe_at(target_p, 4.6, 28.0, 21.0, 8.5, 1.0, false, Color(1.0, 0.36, 0.06), true, true)
 		return
 
 	if _special_mode == "aim_rubber_pistol":
-		# Long-range stretching punch beam + fast impact projectile!
-		VfxHelper.spawn_slash_arc(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 2.6, facing_dir, Color(0.95, 0.18, 0.24), Vector3(0.45, 0.45, 5.2), 0.20)
-		_spawn_custom_projectile(CombatProjectile.ProjKind.ESPER_WAVE, facing_dir, 32.0, 1.25, 14.0, 14.5, 3.6, 0.65, false, 3.0)
+		# One Piece Luffy Gum-Gum Pistol: TRUE 8m stretching 3D rubber arm + snapback + piercing impact!
+		var p_origin := global_position + Vector3(0.0, 1.0, 0.0)
+		VfxHelper.spawn_rubber_arm(vfx_parent, p_origin, facing_dir, 8.2, 0.44, 0.28)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, p_origin + facing_dir * 1.4, Color(1.0, 0.26, 0.28), 0.3, 2.6, 0.20)
+		SfxHelper.play(vfx_parent, "dash", -5.0, 1.35)
+		_perform_line_pierce(8.2, 1.55, 15.0, 16.0, 3.8, 0.68, Color(0.96, 0.18, 0.24), false, true)
 		return
 
-	if _special_mode == "aim_lightning_shuriken":
-		_spawn_custom_projectile(CombatProjectile.ProjKind.SPY_KUNAI, facing_dir, 30.0, 1.05, 12.0, 9.5, 2.6, 0.58, false, 7.5)
+	if _special_mode == "aim_rubber_bazooka":
+		# One Piece Luffy Gum-Gum Bazooka: Twin stretching Haki fists + huge Guard Break knockback!
+		var right_v := facing_dir.cross(Vector3.UP).normalized()
+		var p_origin := global_position + Vector3(0.0, 1.0, 0.0)
+		VfxHelper.spawn_rubber_arm(vfx_parent, p_origin - right_v * 0.35, facing_dir, 6.5, 0.50, 0.30)
+		VfxHelper.spawn_rubber_arm(vfx_parent, p_origin + right_v * 0.35, facing_dir, 6.5, 0.50, 0.30)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, p_origin + facing_dir * 2.5, Color(1.0, 0.22, 0.24), 0.5, 4.8, 0.28)
+		SfxHelper.play(vfx_parent, "guard_break", -4.0, 0.92)
+		if camera_rig:
+			camera_rig.add_shake(0.65)
+			camera_rig.add_fov_punch(5.0)
+		_perform_line_pierce(6.6, 2.0, 22.0, 23.0, 6.5, 0.92, Color(0.96, 0.18, 0.24), true, true)
 		return
 
-	if _special_mode == "aim_wind_tornado":
-		# Launches target high into the air for Yasuo-inspired follow-up!
-		_spawn_custom_projectile(CombatProjectile.ProjKind.ESPER_WAVE, facing_dir, 20.0, 1.45, 12.0, 5.0, 12.2, 0.92, false, 3.5)
-		VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.6, 0.0) + facing_dir * 1.2, Color(0.45, 0.98, 0.92), 0.5, 3.5, 0.24)
+	if _special_mode == "aim_hiraishin":
+		# Naruto Flying Raijin: yellow flash blink straight behind aimed enemy + combo starter strike!
+		var aim_t := _aim_locked_target if is_instance_valid(_aim_locked_target) and not _aim_locked_target.is_dead_or_respawning else _find_nearest_enemy(get_aim_range())
+		if is_instance_valid(aim_t):
+			var old_p := global_position
+			var behind_p := aim_t.global_position - aim_t.facing_dir * 1.45
+			behind_p.y = maxf(0.15, aim_t.global_position.y)
+			VfxHelper.spawn_lightning_bolt(vfx_parent, old_p + Vector3(0.0, 1.0, 0.0), behind_p + Vector3(0.0, 1.0, 0.0), Color(1.0, 0.88, 0.22), 6, 0.26)
+			global_position = behind_p
+			facing_dir = (aim_t.global_position - global_position)
+			facing_dir.y = 0.0
+			if facing_dir.length_squared() > 0.01:
+				facing_dir = facing_dir.normalized()
+			_update_visual_facing()
+			VfxHelper.spawn_burst(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), Color(1.0, 0.88, 0.22), 0.5, 3.2, 0.22)
+			SfxHelper.play(vfx_parent, "ukemi", -5.0, 1.35)
+			_perform_melee_check(2.6, 13.0, 8.0, 4.4, 0.68, false, true, Color(1.0, 0.88, 0.22), false, false)
+		else:
+			_spawn_custom_projectile(CombatProjectile.ProjKind.SPY_KUNAI, facing_dir, 32.0, 1.05, 12.0, 9.5, 2.6, 0.58, false, 7.5)
 		return
 
-	if _special_mode == "aim_wind_crescent":
-		var pos := global_position + facing_dir * 2.2
-		VfxHelper.spawn_slash_arc(vfx_parent, pos + Vector3(0.0, 1.0, 0.0), facing_dir, Color(0.45, 0.98, 0.92), Vector3(4.2, 0.28, 1.4), 0.24)
-		VfxHelper.spawn_shockwave_ring(vfx_parent, pos + Vector3(0.0, 0.2, 0.0), Color(0.45, 0.98, 0.92), 0.6, 4.4, 0.26)
-		_perform_aoe_at(pos, 3.6, 17.0, 16.5, 5.2, 0.76, false, Color(0.45, 0.98, 0.92), false, true)
+	if _special_mode == "aim_zoro_pound":
+		# Zoro 108 Pound Phoenix: triple emerald intersecting slash waves!
+		for deg in [-14.0, 0.0, 14.0]:
+			var d := facing_dir.rotated(Vector3.UP, deg_to_rad(deg))
+			_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, d, 26.0, 1.25, 11.0, 11.5, 3.6, 0.62, false, 3.0)
+		VfxHelper.spawn_slash_arc(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 1.4, facing_dir, Color(0.22, 0.94, 0.62), Vector3(3.6, 0.26, 1.3), 0.22)
+		return
+
+	if _special_mode == "aim_zoro_tatsumaki":
+		# Zoro Dragon Twister (Tatsumaki) vortex pillar directly at aimed cursor!
+		var pos := get_aim_point(4.2)
+		VfxHelper.spawn_flame_pillar(vfx_parent, pos, 6.2, 2.1, Color(0.22, 0.96, 0.62), 0.52)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, pos + Vector3(0.0, 0.2, 0.0), Color(0.22, 0.96, 0.62), 0.6, 4.8, 0.30)
+		SfxHelper.play(vfx_parent, "dash", -5.0, 0.78)
+		_perform_aoe_at(pos, 3.6, 18.0, 7.0, 12.2, 0.92, false, Color(0.22, 0.94, 0.62), false, true)
+		return
+
+	if _special_mode == "aim_shadow_clone":
+		# Naruto Shadow Clone Jutsu: 2 physical 3D clones burst from smoke on left & right and rush aimed point!
+		var target_p := get_aim_point(5.0)
+		var right_v := facing_dir.cross(Vector3.UP).normalized()
+		VfxHelper.spawn_shadow_clone_rush(vfx_parent, global_position - right_v * 1.6, target_p, Color(1.0, 0.48, 0.12))
+		VfxHelper.spawn_shadow_clone_rush(vfx_parent, global_position + right_v * 1.6, target_p, Color(1.0, 0.48, 0.12))
+		SfxHelper.play(vfx_parent, "ukemi", -6.0, 0.95)
+		_perform_aoe_at(target_p, 3.0, 14.0, 10.5, 4.8, 0.68, false, Color(1.0, 0.56, 0.14), false, false)
+		return
+
+	if _special_mode == "rasenshuriken":
+		# Naruto Wind Style: Rasenshuriken massive expanding wind dome on aimed cursor!
+		var target_p := get_aim_point(6.0)
+		VfxHelper.spawn_lightning_bolt(vfx_parent, global_position + Vector3(0.0, 1.1, 0.0), target_p + Vector3(0.0, 1.1, 0.0), Color(0.45, 0.95, 1.0), 5, 0.22)
+		VfxHelper.spawn_energy_dome(vfx_parent, target_p + Vector3(0.0, 1.2, 0.0), 4.6, Color(0.32, 0.90, 1.0), 0.65)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, target_p + Vector3(0.0, 0.18, 0.0), Color(0.65, 0.98, 1.0), 0.7, 6.6, 0.36)
+		SfxHelper.play(vfx_parent, "ko", -4.0, 1.18)
+		if camera_rig:
+			camera_rig.add_shake(0.85)
+			camera_rig.add_fov_punch(6.0)
+		_perform_aoe_at(target_p, 4.6, 27.0, 18.5, 8.0, 1.0, false, Color(0.32, 0.90, 1.0), true, true)
 		return
 
 	if _special_mode == "lightning_kirin":
-		# Call down massive sky lightning bolt onto locked enemy or 4m ahead!
-		var tgt := _find_nearest_enemy(get_aim_range())
-		var strike_pos := tgt.global_position if is_instance_valid(tgt) else (global_position + facing_dir * 4.2)
-		VfxHelper.spawn_slash_arc(vfx_parent, strike_pos + Vector3(0.0, 4.5, 0.0), Vector3.FORWARD, Color(0.35, 0.85, 1.0), Vector3(0.9, 9.0, 0.9), 0.32)
-		VfxHelper.spawn_burst(vfx_parent, strike_pos + Vector3(0.0, 1.0, 0.0), Color(0.45, 0.90, 1.0), 0.85, 5.0, 0.36)
-		VfxHelper.spawn_shockwave_ring(vfx_parent, strike_pos + Vector3(0.0, 0.16, 0.0), Color(0.35, 0.85, 1.0), 0.6, 5.8, 0.32)
+		# Sasuke Kirin: 3 massive zigzag sky lightning bolts crash onto aimed cursor point!
+		var strike_pos := get_aim_point(5.5)
+		for offset_x in [-0.7, 0.0, 0.7]:
+			VfxHelper.spawn_lightning_bolt(vfx_parent, strike_pos + Vector3(offset_x, 11.0, 0.0), strike_pos + Vector3(offset_x * 0.4, 0.1, 0.0), Color(0.35, 0.88, 1.0), 8, 0.38)
+		VfxHelper.spawn_burst(vfx_parent, strike_pos + Vector3(0.0, 1.0, 0.0), Color(0.45, 0.90, 1.0), 0.90, 5.4, 0.38)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, strike_pos + Vector3(0.0, 0.16, 0.0), Color(0.35, 0.85, 1.0), 0.6, 6.2, 0.34)
 		if camera_rig:
-			camera_rig.add_shake(0.75)
-			camera_rig.add_fov_punch(5.5)
+			camera_rig.add_shake(0.82)
+			camera_rig.add_fov_punch(6.0)
 		SfxHelper.play(vfx_parent, "guard_break", -4.0, 1.25)
-		_perform_aoe_at(strike_pos, 3.6, 26.0, 17.0, 8.0, 0.95, false, Color(0.35, 0.85, 1.0), true, true)
+		_perform_aoe_at(strike_pos, 3.8, 26.0, 17.0, 8.0, 0.95, false, Color(0.35, 0.85, 1.0), true, true)
 		return
 
 	if _special_mode == "aim_flame_storm":
-		var p_pos := global_position + facing_dir * 2.8
-		VfxHelper.spawn_burst(vfx_parent, p_pos + Vector3(0.0, 1.0, 0.0), Color(1.0, 0.32, 0.08), 0.7, 4.4, 0.32)
-		VfxHelper.spawn_shockwave_ring(vfx_parent, p_pos + Vector3(0.0, 0.15, 0.0), Color(1.0, 0.55, 0.12), 0.5, 4.6, 0.28)
-		_perform_aoe_at(p_pos, 2.8, 18.0, 14.5, 6.8, 0.78, false, Color(1.0, 0.35, 0.08), false, true)
+		# Ace Fire Pillar (Enkai) erupting directly at aimed cursor!
+		var p_pos := get_aim_point(4.2)
+		VfxHelper.spawn_flame_pillar(vfx_parent, p_pos, 6.0, 2.0, Color(1.0, 0.34, 0.06), 0.52)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, p_pos + Vector3(0.0, 0.15, 0.0), Color(1.0, 0.55, 0.12), 0.5, 4.8, 0.28)
+		_perform_aoe_at(p_pos, 3.2, 19.0, 8.0, 11.5, 0.88, false, Color(1.0, 0.35, 0.08), false, true)
 		return
 
 	if _special_mode == "aim_cyber_laser":
@@ -2149,7 +2435,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		return
 
 	if _special_mode == "aim_gravity_pull":
-		var center := global_position + facing_dir * 3.8
+		var center := get_aim_point(4.2)
 		VfxHelper.spawn_shockwave_ring(vfx_parent, center + Vector3(0.0, 0.6, 0.0), Color(0.75, 0.3, 1.0), 2.4, 0.25, 0.26)
 		for node in get_tree().get_nodes_in_group("fighters"):
 			if node == self or not is_instance_valid(node) or is_allied_with(node):
@@ -2273,6 +2559,35 @@ func _perform_melee_check(
 				hit_any = true
 				on_attack_landed(is_strong_mp, target, opens_chase)
 	return hit_any
+
+func _perform_line_pierce(
+	length: float,
+	width: float,
+	damage: float,
+	kb_horiz: float,
+	kb_vert: float,
+	hitstun: float,
+	fx_color: Color,
+	breaks_guard: bool = false,
+	causes_knockdown: bool = false
+) -> void:
+	for node in get_tree().get_nodes_in_group("fighters"):
+		if node == self or not is_instance_valid(node) or is_allied_with(node):
+			continue
+		var target := node as FighterBase
+		if target == null or target.is_dead_or_respawning:
+			continue
+		if absf(target.global_position.y - global_position.y) > 2.2:
+			continue
+		var rel := target.global_position - global_position
+		rel.y = 0.0
+		var along := rel.dot(facing_dir)
+		if along >= -0.3 and along <= length:
+			var perp := (rel - facing_dir * along).length()
+			if perp <= width:
+				var landed := target.receive_hit(self, damage, facing_dir, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, causes_knockdown)
+				if landed:
+					on_attack_landed(true, target, false)
 
 func _perform_aoe_at(
 	center: Vector3,

@@ -814,6 +814,7 @@ func _build_ui() -> void:
 		CharacterStyleData.AccessoryId.LIGHTNING_CLAW,
 		CharacterStyleData.AccessoryId.WIND_KATANA,
 		CharacterStyleData.AccessoryId.RUBBER_FIST,
+		CharacterStyleData.AccessoryId.RASENGAN_SCROLL,
 	]:
 		var acfg := CharacterStyleData.get_accessory_config(a_id)
 		var short_n: String = str(acfg["name"]).split(" ")[-1]
@@ -839,7 +840,7 @@ func _build_ui() -> void:
 	bottom_wrap.add_child(key_bar)
 
 	var help_lbl := Label.new()
-	help_lbl.text = "[방향×2] 대시  •  [V] 점프/낙법  •  [C] 약공격  •  [X(꾹)] 강/가드브레이크  •  [X+C] 가드/필살기  •  [Z(정지조준)] +C/+X/+XC  •  [F] 잡기  •  [Esc] 대기실"
+	help_lbl.text = "[방향×2] 대시  •  [V] 점프/낙법  •  [C] 약  •  [X(꾹)] 강/브레이크  •  [X+C] 가드  •  [Z+방향키] 조준커서 이동 (+C/+X/+XC)  •  [F] 잡기  •  [1~7] 장비"
 	help_lbl.add_theme_font_size_override("font_size", 11)
 	help_lbl.add_theme_color_override("font_color", Color(0.84, 0.90, 0.98))
 	key_bar.add_child(help_lbl)
@@ -1226,7 +1227,7 @@ func _build_myroom_modal(parent: Control) -> void:
 		st_grid.add_child(btn)
 		_myroom_style_btns[s_id] = btn
 
-	left_col.add_child(_make_section_label("액세서리 — 원피스 · 나루토 · 롤 · 사이버 (1~6)"))
+	left_col.add_child(_make_section_label("액세서리 — 원피스 · 나루토 · 사이버 (1~7)"))
 	var acc_grid := GridContainer.new()
 	acc_grid.columns = 2
 	acc_grid.add_theme_constant_override("h_separation", 8)
@@ -1239,6 +1240,7 @@ func _build_myroom_modal(parent: Control) -> void:
 		CharacterStyleData.AccessoryId.LIGHTNING_CLAW,
 		CharacterStyleData.AccessoryId.WIND_KATANA,
 		CharacterStyleData.AccessoryId.RUBBER_FIST,
+		CharacterStyleData.AccessoryId.RASENGAN_SCROLL,
 	]:
 		var acfg := CharacterStyleData.get_accessory_config(a_id)
 		var btn := _make_card_btn("[%s] %s\n%s" % [acfg["hotkey"], acfg["name"], acfg.get("category", "")])

@@ -373,6 +373,16 @@ func update_pose(
 			r_arm = Vector3(-1.35, -0.3, -0.4)
 			l_leg = Vector3(-0.9, 0.0, 0.0)
 			r_leg = Vector3(-0.9, 0.0, 0.0)
+		15: # AIMING (Authentic GetAmped focused stationary lock-on stance!)
+			var breathe := sin(_anim_time * 9.0) * 0.03
+			target_body_pos.y = -0.10 + breathe
+			target_body_rot.x = 0.14
+			target_torso_rot.y = 0.35
+			head_pivot.rotation.y = lerpf(head_pivot.rotation.y, -0.28, clampf(delta * 20.0, 0.0, 1.0))
+			r_arm = Vector3(-1.58, 0.08, -0.05) # Right hand/weapon pointed straight at aim cursor!
+			l_arm = Vector3(-1.10, 0.55, 0.30)  # Left arm raised in balanced combat guard
+			l_leg = Vector3(0.28, 0.0, 0.14)
+			r_leg = Vector3(-0.34, 0.0, -0.14)
 
 	var blend := clampf(delta * 20.0, 0.0, 1.0)
 	body_pivot.position = body_pivot.position.lerp(target_body_pos, blend)

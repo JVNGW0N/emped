@@ -80,11 +80,14 @@ func apply_remote_input(pkt: Dictionary) -> void:
 			"acc_5":
 				if can_swap_loadout():
 					equip_accessory(CharacterStyleData.AccessoryId.RUBBER_FIST)
+			"acc_6":
+				if can_swap_loadout():
+					equip_accessory(CharacterStyleData.AccessoryId.RASENGAN_SCROLL)
 
 func _physics_process(delta: float) -> void:
 	if not net_client_puppet and not is_dead_or_respawning:
 		if _rem_aim_held:
-			update_aim_lock_on()
+			update_aim_lock_on(delta)
 		else:
 			set_aim_visual(false)
 		if _rem_guard_held:

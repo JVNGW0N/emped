@@ -74,7 +74,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			start_dash()
 
-	# Z Aiming press / quick-tap fallback
+	# Z Aiming press / release (Authentic GetAmped: holding Z enters stationary aiming cursor mode; releasing Z NEVER misfires MP!)
 	if event.is_action_pressed("skill_special", false):
 		_z_hold_elapsed = 0.0
 		_z_used_combo = false
@@ -86,11 +86,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				try_special_skill()
 		return
 	elif event.is_action_released("skill_special"):
-		if not _z_used_combo and _z_hold_elapsed <= Z_TAP_SPECIAL_MAX:
-			if net_client_puppet:
-				_queue_net_act("special")
-			else:
-				try_special_skill()
 		_z_hold_elapsed = 0.0
 		_z_used_combo = false
 		return
@@ -157,6 +152,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.is_action_pressed("equip_lightning"): _queue_net_act("acc_3")
 		elif event.is_action_pressed("equip_katana"): _queue_net_act("acc_4")
 		elif event.is_action_pressed("equip_rubber"): _queue_net_act("acc_5")
+		elif event.is_action_pressed("equip_rasengan"): _queue_net_act("acc_6")
 		elif event.is_action_pressed("jump"): _queue_net_act("jump")
 		elif event.is_action_pressed("grab"): _queue_net_act("grab")
 		elif event.is_action_pressed("attack_weak"):
@@ -201,6 +197,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("equip_rubber"):
 		if can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.RUBBER_FIST)
+	elif event.is_action_pressed("equip_rasengan"):
+		if can_swap_loadout():
+			equip_accessory(CharacterStyleData.AccessoryId.RASENGAN_SCROLL)
 	elif event.is_action_pressed("jump"):
 		try_jump()
 	elif event.is_action_pressed("grab"):
@@ -235,7 +234,7 @@ func _physics_process(delta: float) -> void:
 		if _is_aim_held():
 			_z_hold_elapsed += delta
 			if not net_client_puppet:
-				update_aim_lock_on()
+				update_aim_lock_on(delta)
 		else:
 			set_aim_visual(false)
 

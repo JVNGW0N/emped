@@ -16,6 +16,7 @@ enum AccessoryId {
 	LIGHTNING_CLAW,
 	WIND_KATANA,
 	RUBBER_FIST,
+	RASENGAN_SCROLL,
 }
 
 const KNOCKBACK_FRICTION := 24.0
@@ -230,9 +231,9 @@ static func get_accessory_config(acc_id: AccessoryId) -> Dictionary:
 				"name": "이글 화염 주먹",
 				"hotkey": "1",
 				"mp_cost": 25.0,
-				"color": Color(1.0, 0.28, 0.08),
+				"color": Color(1.0, 0.30, 0.08),
 				"stat_mod": {"str": 2, "tec": 0, "spd": 0, "jmp": 0, "def": -1},
-				"desc": "[원피스·불꽃] 화염 모자+이글 건틀릿! Z+C 화권 / Z+X 염계 폭풍 / Z 불꽃 난타!",
+				"desc": "[원피스·에이스] Z+C 화권(火拳) / Z+X 조준 염계 화염기둥 / Z+XC 대염제 태양폭발!",
 			}
 		AccessoryId.CYBER_BLADE:
 			return {
@@ -243,7 +244,7 @@ static func get_accessory_config(acc_id: AccessoryId) -> Dictionary:
 				"mp_cost": 25.0,
 				"color": Color(0.20, 0.88, 1.0),
 				"stat_mod": {"str": 0, "tec": 2, "spd": 1, "jmp": 0, "def": -1},
-				"desc": "[SF·사이버] 부스터 윙+광선검! Z+C 2연발 검기 / Z+X 가드무시 레이저 / Z 일섬!",
+				"desc": "[SF·사이버] 부스터 윙+광선검! Z+C 2연발 검기 / Z+X 가드무시 레이저 / Z+XC 일섬!",
 			}
 		AccessoryId.GRAVITY_HAMMER:
 			return {
@@ -254,29 +255,29 @@ static func get_accessory_config(acc_id: AccessoryId) -> Dictionary:
 				"mp_cost": 25.0,
 				"color": Color(0.72, 0.26, 1.0),
 				"stat_mod": {"str": 3, "tec": 0, "spd": -1, "jmp": 0, "def": 1},
-				"desc": "[원피스·사황] 중력 오라+초중량 워해머! Z+C 중력 끌어당기기 / Z+X 가드브레이크 강타!",
+				"desc": "[원피스·사황] Z+C 조준 중력장 끌어당기기 / Z+X 가드브레이크 강타 / Z+XC 중력 메테오!",
 			}
 		AccessoryId.LIGHTNING_CLAW:
 			return {
 				"id": AccessoryId.LIGHTNING_CLAW,
 				"category": "나루토·뇌둔",
-				"name": "뇌전 닌자 수갑",
+				"name": "치도리 뇌전 수갑",
 				"hotkey": "4",
 				"mp_cost": 25.0,
-				"color": Color(0.28, 0.72, 1.0),
+				"color": Color(0.28, 0.78, 1.0),
 				"stat_mod": {"str": 1, "tec": 2, "spd": 2, "jmp": 0, "def": -2},
-				"desc": "[나루토·뇌둔] 닌자 서클릿+두루마리+뇌전! Z+C 유도 번개표창 / Z+X 뇌절 관통 / Z 기린 낙뢰!",
+				"desc": "[나루토·사스케/카카시] Z+C 비뢰신 순간이동 쿠나이 / Z+X 치도리 번개 관통 / Z+XC 조준 기린 낙뢰!",
 			}
 		AccessoryId.WIND_KATANA:
 			return {
 				"id": AccessoryId.WIND_KATANA,
-				"category": "롤·질풍",
-				"name": "질풍 장검",
+				"category": "원피스·삼도류",
+				"name": "삼도류 귀기검",
 				"hotkey": "5",
 				"mp_cost": 25.0,
-				"color": Color(0.45, 0.96, 0.90),
+				"color": Color(0.22, 0.94, 0.62),
 				"stat_mod": {"str": 2, "tec": 1, "spd": 1, "jmp": 1, "def": -2},
-				"desc": "[롤·질풍] 은청색 장검+풍압 오라! Z+C 회오리 띄우기 / Z+X 초승달 참 / Z 질풍 난무!",
+				"desc": "[원피스·조로] 입+양손 3검! Z+C 108번뇌봉 / Z+X 조준 용권 회오리 / Z+XC 오의·삼천세계!",
 			}
 		AccessoryId.RUBBER_FIST:
 			return {
@@ -285,9 +286,20 @@ static func get_accessory_config(acc_id: AccessoryId) -> Dictionary:
 				"name": "고무 해적 주먹",
 				"hotkey": "6",
 				"mp_cost": 25.0,
-				"color": Color(0.95, 0.16, 0.22),
+				"color": Color(0.96, 0.16, 0.22),
 				"stat_mod": {"str": 2, "tec": 1, "spd": 1, "jmp": 1, "def": 0},
-				"desc": "[원피스·고무] 밀짚모자+패기 주먹! Z+C 장거리 피스톨 / Z+X 바주카 / Z 고무 개틀링 난타!",
+				"desc": "[원피스·루피] 밀짚모자+신축 고무팔! Z+C 8m 피스톨 / Z+X 쌍팔 바주카 / Z+XC 제트 개틀링!",
+			}
+		AccessoryId.RASENGAN_SCROLL:
+			return {
+				"id": AccessoryId.RASENGAN_SCROLL,
+				"category": "나루토·나선",
+				"name": "나선환 두루마리",
+				"hotkey": "7",
+				"mp_cost": 25.0,
+				"color": Color(0.24, 0.76, 1.0),
+				"stat_mod": {"str": 1, "tec": 3, "spd": 1, "jmp": 1, "def": -1},
+				"desc": "[나루토·나선] Z+C 그림자 분신 2체 협공 / Z+X 나선환 돌진 / Z+XC 조준 풍둔 나선수리검!",
 			}
 	return {}
 
