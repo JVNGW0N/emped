@@ -50,6 +50,11 @@ const HITSTOP_HEAVY := 0.075
 var fighter_name: String = "Fighter"
 var team_id: int = -1 # -1 = FFA/solo, 0 = Blue Team, 1 = Red Team
 var training_infinite_mp: bool = false
+var net_peer_id: int = 0
+var net_client_puppet: bool = false
+var _net_target_pos: Vector3 = Vector3.ZERO
+var _net_target_facing: Vector3 = Vector3.FORWARD
+var _net_has_snap: bool = false
 var style_id: CharacterStyleData.StyleId = CharacterStyleData.StyleId.BRAWLER
 var style_cfg: Dictionary = {}
 var accessory_id: CharacterStyleData.AccessoryId = CharacterStyleData.AccessoryId.FLAME_GAUNTLET
@@ -467,7 +472,90 @@ func _clear_combat_timers() -> void:
 func apply_hitstop(duration: float) -> void:
 	_hitstop_timer = maxf(_hitstop_timer, duration)
 
+func to_net_snapshot() -> Dictionary:
+	return {
+		"p": [snappedf(global_position.x, 0.01), snappedf(global_position.y, 0.01), snappedf(global_position.z, 0.01)],
+		"f": [snappedf(facing_dir.x, 0.01), snappedf(facing_dir.z, 0.01)],
+		"st": int(state),
+		"hp": snappedf(hp, 0.5),
+		"mhp": snappedf(max_hp, 0.5),
+		"mp": snappedf(mp, 0.5),
+		"mmp": snappedf(max_mp, 0.5),
+		"sk": stocks,
+		"sy": int(style_id),
+		"ac": int(accessory_id),
+		"it": held_item_type,
+		"id": held_item_durability,
+		"ap": _attack_phase,
+		"am": str(_active_move.get("id", "")),
+		"dd": is_dead_or_respawning,
+		"iv": snappedf(invincible_timer, 0.05),
+	}
+
+func apply_net_snapshot(d: Dictionary) -> void:
+	var prev_hp := hp
+	var p_arr: Array = d.get("p", [0.0, 0.0, 0.0])
+	if p_arr.size() >= 3:
+		_net_target_pos = Vector3(float(p_arr[0]), float(p_arr[1]), float(p_arr[2]))
+		if not _net_has_snap or global_position.distance_to(_net_target_pos) > 4.5:
+			global_position = _net_target_pos
+		_net_has_snap = true
+	var f_arr: Array = d.get("f", [0.0, 1.0])
+	if f_arr.size() >= 2:
+		var fv := Vector3(float(f_arr[0]), 0.0, float(f_arr[1]))
+		if fv.length_squared() > 0.001:
+			_net_target_facing = fv.normalized()
+
+	var new_sy := int(d.get("sy", int(style_id)))
+	if new_sy != int(style_id):
+		apply_style(new_sy as CharacterStyleData.StyleId, false)
+	var new_ac := int(d.get("ac", int(accessory_id)))
+	if new_ac != int(accessory_id):
+		equip_accessory(new_ac as CharacterStyleData.AccessoryId)
+
+	var new_it := int(d.get("it", -1))
+	var new_id := int(d.get("id", 0))
+	if new_it != held_item_type or new_id != held_item_durability:
+		held_item_type = new_it
+		held_item_durability = new_id
+		_rebuild_held_item_visual()
+
+	state = int(d.get("st", int(State.IDLE))) as State
+	hp = float(d.get("hp", hp))
+	max_hp = float(d.get("mhp", max_hp))
+	mp = float(d.get("mp", mp))
+	max_mp = float(d.get("mmp", max_mp))
+	stocks = int(d.get("sk", stocks))
+	_attack_phase = str(d.get("ap", ""))
+	_active_move = {"id": str(d.get("am", ""))}
+	is_dead_or_respawning = bool(d.get("dd", false))
+	invincible_timer = float(d.get("iv", 0.0))
+
+	if hp < prev_hp - 0.5:
+		var dmg := prev_hp - hp
+		if sd_rig:
+			sd_rig.trigger_hit_flash(0.08)
+		VfxHelper.spawn_hit_sparks(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), Color(1.0, 0.78, 0.2), 9, 2.2)
+		VfxHelper.spawn_damage_popup(vfx_parent, global_position, "-%d" % int(round(dmg)), Color(1.0, 0.9, 0.25))
+		SfxHelper.play(vfx_parent, "hit_heavy" if dmg >= 13.0 else "hit_light", -7.0)
+		if camera_rig:
+			camera_rig.add_shake(0.35 if dmg >= 13.0 else 0.14)
+
+	stats_changed.emit()
+
 func _physics_process(delta: float) -> void:
+	if net_client_puppet:
+		if _net_has_snap:
+			global_position = global_position.lerp(_net_target_pos, clampf(delta * 20.0, 0.0, 1.0))
+			facing_dir = facing_dir.lerp(_net_target_facing, clampf(delta * 20.0, 0.0, 1.0)).normalized()
+		visible = not is_dead_or_respawning
+		guard_shield.visible = (state == State.GUARD)
+		_set_invincible_visual(invincible_timer > 0.0)
+		_update_visual_facing()
+		if sd_rig:
+			sd_rig.update_pose(delta, int(state), global_position.y <= 0.35, 1.0 if state == State.MOVE else 0.0, _attack_phase, str(_active_move.get("id", "")), 0.5)
+		return
+
 	if is_dead_or_respawning or state == State.DEAD:
 		return
 

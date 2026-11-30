@@ -1,9 +1,12 @@
 class_name PlayerFighter
 extends FighterBase
 
+signal net_input_packet(pkt: Dictionary)
+
 const DOUBLE_TAP_WINDOW := 0.28
 const XC_GUARD_GRACE := 0.09
 const Z_TAP_SPECIAL_MAX := 0.24
+const NET_INPUT_INTERVAL := 0.033
 
 var input_blocked: bool = false
 
@@ -12,6 +15,8 @@ var _last_tap_timer: float = 0.0
 var _double_tap_dash_active: bool = false
 var _z_hold_elapsed: float = 0.0
 var _z_used_combo: bool = false
+var _net_queued_acts: Array[String] = []
+var _net_send_accum: float = 0.0
 
 func _ready() -> void:
 	style_id = CharacterStyleData.StyleId.BRAWLER
@@ -24,6 +29,25 @@ func _is_xc_chord_held() -> bool:
 func _is_aim_held() -> bool:
 	return not input_blocked and Input.is_action_pressed("skill_special")
 
+func _queue_net_act(act_name: String) -> void:
+	_net_queued_acts.append(act_name)
+	_flush_net_input()
+
+func _flush_net_input() -> void:
+	var mv := _get_desired_move_vector()
+	var pkt := {
+		"k": "in",
+		"mx": snappedf(mv.x, 0.05),
+		"mz": snappedf(mv.z, 0.05),
+		"dash": _is_dash_held(),
+		"guard": _is_guard_held(),
+		"aim": _is_aim_held(),
+		"acts": _net_queued_acts.duplicate(),
+	}
+	_net_queued_acts.clear()
+	_net_send_accum = 0.0
+	net_input_packet.emit(pkt)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if is_dead_or_respawning or input_blocked:
 		return
@@ -34,14 +58,20 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _last_tap_action == move_act and _last_tap_timer > 0.0:
 				_double_tap_dash_active = true
 				_last_tap_timer = 0.0
-				start_dash()
+				if net_client_puppet:
+					_queue_net_act("dash")
+				else:
+					start_dash()
 			else:
 				_last_tap_action = move_act
 				_last_tap_timer = DOUBLE_TAP_WINDOW
 			break
 
 	if event.is_action_pressed("dash", false):
-		start_dash()
+		if net_client_puppet:
+			_queue_net_act("dash")
+		else:
+			start_dash()
 
 	# Z Aiming press / quick-tap fallback
 	if event.is_action_pressed("skill_special", false):
@@ -49,19 +79,30 @@ func _unhandled_input(event: InputEvent) -> void:
 		_z_used_combo = false
 		if _is_xc_chord_held():
 			_z_used_combo = true
-			try_special_skill()
+			if net_client_puppet:
+				_queue_net_act("special")
+			else:
+				try_special_skill()
 		return
 	elif event.is_action_released("skill_special"):
 		if not _z_used_combo and _z_hold_elapsed <= Z_TAP_SPECIAL_MAX:
-			try_special_skill()
+			if net_client_puppet:
+				_queue_net_act("special")
+			else:
+				try_special_skill()
 		_z_hold_elapsed = 0.0
 		_z_used_combo = false
 		return
 
 	# Classic GetAmped X+C simultaneous chord:
-	# - With Z held (Z+XC) OR in Air (V+XC) OR Dashing (D+XC): trigger context Special!
-	# - Standing/Walking without Z: Guard!
 	if (event.is_action_pressed("attack_weak", false) or event.is_action_pressed("attack_strong", false)) and _is_xc_chord_held():
+		if net_client_puppet:
+			if _is_aim_held() or global_position.y > 0.35 or state in [State.DASH, State.BRAKE]:
+				_z_used_combo = true
+				_queue_net_act("special")
+			else:
+				_queue_net_act("guard_on")
+			return
 		if _is_aim_held():
 			_z_used_combo = true
 			if state == State.ATTACK and _attack_elapsed <= XC_GUARD_GRACE:
@@ -103,6 +144,31 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif state in [State.IDLE, State.MOVE]:
 				try_guard(true)
 				return
+
+	if net_client_puppet:
+		if event.is_action_pressed("style_brawler"): _queue_net_act("tag_0")
+		elif event.is_action_pressed("style_spy"): _queue_net_act("tag_1")
+		elif event.is_action_pressed("style_esper"): _queue_net_act("tag_2")
+		elif event.is_action_pressed("equip_gauntlet"): _queue_net_act("acc_0")
+		elif event.is_action_pressed("equip_blade"): _queue_net_act("acc_1")
+		elif event.is_action_pressed("equip_hammer"): _queue_net_act("acc_2")
+		elif event.is_action_pressed("jump"): _queue_net_act("jump")
+		elif event.is_action_pressed("grab"): _queue_net_act("grab")
+		elif event.is_action_pressed("attack_weak"):
+			if _is_aim_held():
+				_z_used_combo = true
+				_queue_net_act("aim_c")
+			else:
+				_queue_net_act("c")
+		elif event.is_action_pressed("attack_strong"):
+			if _is_aim_held():
+				_z_used_combo = true
+				_queue_net_act("aim_x")
+			else:
+				_queue_net_act("x_charge")
+		elif event.is_action_released("attack_strong"):
+			_queue_net_act("x_rel")
+		return
 
 	if event.is_action_pressed("style_brawler"):
 		try_tag_style(CharacterStyleData.StyleId.BRAWLER)
@@ -152,16 +218,23 @@ func _physics_process(delta: float) -> void:
 	if not is_dead_or_respawning and not input_blocked:
 		if _is_aim_held():
 			_z_hold_elapsed += delta
-			update_aim_lock_on()
+			if not net_client_puppet:
+				update_aim_lock_on()
 		else:
 			set_aim_visual(false)
 
 		if _get_desired_move_vector().length_squared() <= 0.01:
 			_double_tap_dash_active = false
-		if _is_guard_held():
-			try_guard(true)
-		elif state == State.GUARD:
-			try_guard(false)
+
+		if net_client_puppet:
+			_net_send_accum += delta
+			if _net_send_accum >= NET_INPUT_INTERVAL:
+				_flush_net_input()
+		else:
+			if _is_guard_held():
+				try_guard(true)
+			elif state == State.GUARD:
+				try_guard(false)
 	else:
 		set_aim_visual(false)
 	super._physics_process(delta)
@@ -185,4 +258,4 @@ func _is_dash_held() -> bool:
 func _is_guard_held() -> bool:
 	if input_blocked:
 		return false
-	return is_on_floor() and not _is_aim_held() and not (state in [State.DASH, State.BRAKE]) and _is_xc_chord_held()
+	return (is_on_floor() or net_client_puppet) and not _is_aim_held() and not (state in [State.DASH, State.BRAKE]) and _is_xc_chord_held()

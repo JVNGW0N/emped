@@ -46,6 +46,14 @@ var _room_stage_btns: Dictionary = {}
 var _room_stock_btns: Dictionary = {}
 var _room_item_btn: Button
 
+# Online Room-Code Controls (Zero-VPN WebSocket Relay)
+var _net_url_edit: LineEdit
+var _net_name_edit: LineEdit
+var _net_code_edit: LineEdit
+var _net_code_display: Label
+var _net_status_lbl: Label
+var _net_start_btn: Button
+
 # My Room Overlay (Style + Accessory + 5-Stat Bars + Move Guide)
 var _myroom_overlay: ColorRect
 var _myroom_desc_lbl: Label
@@ -59,6 +67,16 @@ func _ready() -> void:
 
 func bind_main(main_ref: MainGame) -> void:
 	_main = main_ref
+	if _main and _main.net:
+		_main.net.status_changed.connect(func(msg: String) -> void:
+			if _net_status_lbl:
+				_net_status_lbl.text = msg
+			_refresh_room_overlay()
+		)
+		_main.net.room_created.connect(func(_c: String, _p: Array) -> void: _refresh_room_overlay())
+		_main.net.room_joined.connect(func(_c: String, _id: int, _p: Array) -> void: _refresh_room_overlay())
+		_main.net.peers_updated.connect(func(_p: Array) -> void: _refresh_room_overlay())
+		_main.net.room_closed.connect(func(_r: String) -> void: _refresh_room_overlay())
 
 func bind_fighters(player: FighterBase, enemy: FighterBase) -> void:
 	bind_fighters_list(player, [player, enemy])
@@ -575,25 +593,90 @@ func _build_waiting_room_modal(parent: Control) -> void:
 
 	_room_summary_lbl = Label.new()
 	_room_summary_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_room_summary_lbl.add_theme_font_size_override("font_size", 14)
+	_room_summary_lbl.add_theme_font_size_override("font_size", 13)
 	_room_summary_lbl.add_theme_color_override("font_color", Color(0.84, 0.90, 1.0))
 	vb.add_child(_room_summary_lbl)
+
+	# 4. Online Room-Code Panel (Zero-VPN WebSocket Relay!)
+	vb.add_child(_make_section_label("4. 온라인 멀티 (방코드 · 무VPN)"))
+
+	var net_cfg_row := HBoxContainer.new()
+	net_cfg_row.add_theme_constant_override("separation", 6)
+	vb.add_child(net_cfg_row)
+
+	_net_name_edit = LineEdit.new()
+	_net_name_edit.text = "플레이어"
+	_net_name_edit.placeholder_text = "닉네임"
+	_net_name_edit.custom_minimum_size = Vector2(115, 34)
+	net_cfg_row.add_child(_net_name_edit)
+
+	_net_url_edit = LineEdit.new()
+	_net_url_edit.text = NetManager.DEFAULT_RELAY_URL
+	_net_url_edit.placeholder_text = "중계 서버 주소 (ws://127.0.0.1:8765 또는 wss://...)"
+	_net_url_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	net_cfg_row.add_child(_net_url_edit)
+
+	var net_act_row := HBoxContainer.new()
+	net_act_row.add_theme_constant_override("separation", 6)
+	vb.add_child(net_act_row)
+
+	var host_btn := _make_action_btn("방 만들기 (코드 생성)", Color(0.18, 0.56, 0.92))
+	host_btn.pressed.connect(func() -> void:
+		if _main and _main.net:
+			_main.net.create_room(_net_url_edit.text, _net_name_edit.text)
+	)
+	net_act_row.add_child(host_btn)
+
+	_net_code_edit = LineEdit.new()
+	_net_code_edit.placeholder_text = "4자리 코드"
+	_net_code_edit.max_length = 6
+	_net_code_edit.custom_minimum_size = Vector2(110, 34)
+	net_act_row.add_child(_net_code_edit)
+
+	var join_btn := _make_action_btn("방코드 참가", Color(0.24, 0.70, 0.42))
+	join_btn.pressed.connect(func() -> void:
+		if _main and _main.net:
+			_main.net.join_room(_net_url_edit.text, _net_code_edit.text, _net_name_edit.text)
+	)
+	net_act_row.add_child(join_btn)
+
+	var disc_btn := _make_action_btn("끊기", Color(0.55, 0.25, 0.25))
+	disc_btn.pressed.connect(func() -> void:
+		if _main and _main.net:
+			_main.net.disconnect_room()
+	)
+	net_act_row.add_child(disc_btn)
+
+	_net_code_display = Label.new()
+	_net_code_display.visible = false
+	_net_code_display.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_net_code_display.add_theme_font_size_override("font_size", 22)
+	_net_code_display.add_theme_color_override("font_color", Color(1.0, 0.88, 0.22))
+	vb.add_child(_net_code_display)
+
+	_net_status_lbl = Label.new()
+	_net_status_lbl.text = "오프라인 (솔로/AI 모드)"
+	_net_status_lbl.add_theme_font_size_override("font_size", 12)
+	_net_status_lbl.add_theme_color_override("font_color", Color(0.75, 0.88, 0.98))
+	vb.add_child(_net_status_lbl)
 
 	# Bottom start / close buttons
 	var bot_row := HBoxContainer.new()
 	bot_row.add_theme_constant_override("separation", 10)
 	vb.add_child(bot_row)
 
-	var start_btn := _make_action_btn("게임 시작! (READY → START)", Color(0.92, 0.38, 0.14))
-	start_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	start_btn.custom_minimum_size = Vector2(0, 44)
-	start_btn.pressed.connect(func() -> void:
+	_net_start_btn = _make_action_btn("게임 시작! (READY → START)", Color(0.92, 0.38, 0.14))
+	_net_start_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_net_start_btn.custom_minimum_size = Vector2(0, 44)
+	_net_start_btn.pressed.connect(func() -> void:
 		if _main:
+			if _main.net and _main.net.is_online() and not _main.net.is_host():
+				return
 			var target_m := _main.current_mode
 			close_all_modals()
 			_main.start_mode(target_m)
 	)
-	bot_row.add_child(start_btn)
+	bot_row.add_child(_net_start_btn)
 
 	var myroom_shortcut := _make_action_btn("마이룸·장비", Color(0.56, 0.30, 0.88))
 	myroom_shortcut.custom_minimum_size = Vector2(120, 44)
@@ -628,6 +711,26 @@ func _refresh_room_overlay() -> void:
 		MainGame.GameMode.HQ_TRAINING:
 			roster = "본부 연습장: 무한 MP + 자동 회복 샌드백으로 콤보·반격·액세서리 자유 연습!"
 	_room_summary_lbl.text = "%s\n스테이지: %s | 스톡: %d | 아이템: %s" % [roster, ArenaBuilder.get_stage_name(_main.selected_stage), _main.match_stocks, "ON" if _main.items_enabled else "OFF"]
+
+	if _main.net and _main.net.is_online():
+		var p_names: Array[String] = []
+		for p in _main.net.peers:
+			var tag := "[방장]" if bool(p.get("is_host", false)) else "[참가]"
+			p_names.append("%s %s" % [tag, str(p.get("name", ""))])
+		_net_code_display.visible = true
+		_net_code_display.text = "방 코드: %s   (%s)" % [_main.net.room_code, " / ".join(p_names)]
+		if _main.net.is_host():
+			_net_start_btn.disabled = false
+			_net_start_btn.text = "멀티 게임 시작! (%d명 접속 중)" % _main.net.peers.size()
+		else:
+			_net_start_btn.disabled = true
+			_net_start_btn.text = "방장이 게임을 시작할 때까지 대기 중..."
+	else:
+		if _net_code_display:
+			_net_code_display.visible = false
+		if _net_start_btn:
+			_net_start_btn.disabled = false
+			_net_start_btn.text = "게임 시작! (READY → START)"
 
 func _build_myroom_modal(parent: Control) -> void:
 	_myroom_overlay = ColorRect.new()

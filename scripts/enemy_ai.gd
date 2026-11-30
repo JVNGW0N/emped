@@ -55,6 +55,9 @@ func set_brain_mode(mode: BrainMode) -> void:
 		try_guard(false)
 
 func _physics_process(delta: float) -> void:
+	if net_client_puppet:
+		super._physics_process(delta)
+		return
 	_update_ai_brain(delta)
 	super._physics_process(delta)
 
