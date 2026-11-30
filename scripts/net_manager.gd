@@ -11,7 +11,7 @@ signal game_packet(from_peer: int, data: Dictionary)
 const LOCAL_RELAY_URL := "ws://127.0.0.1:8765"
 const PUBLIC_RELAY_URL := "wss://emped-relay.onrender.com"
 const DEFAULT_RELAY_URL := PUBLIC_RELAY_URL
-const WEB_GAME_URL := "https://jvngw0n.github.io/emped/"
+const WEB_GAME_URL := "https://ljh-9809.github.io/emped-play/"
 
 var ws: WebSocketPeer = null
 var relay_url: String = DEFAULT_RELAY_URL
