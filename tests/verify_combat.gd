@@ -173,5 +173,17 @@ func _run_all() -> void:
 	var has_straw_hat := player.sd_rig.accessory_head_attach.get_child_count() >= 3
 	_assert(main.current_mode == MainGame.GameMode.CHALLENGE and main.challenge_wave == 1 and main._all_fighters.size() == 3 and has_straw_hat, "challenge_mode_and_strawhat_costume")
 
+	# 14) Authentic GetAmped Z-Aim: holding Z locks feet in place (no movement while aiming!)
+	var rem := RemotePlayerFighter.new()
+	main.add_child(rem)
+	rem.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	await _step(12)
+	var start_pos := rem.global_position
+	rem.apply_remote_input({"mx": 0.0, "mz": 1.0, "aim": true, "dash": false, "guard": false, "acts": []})
+	await _step(12)
+	var moved_dist := start_pos.distance_to(rem.global_position)
+	_assert(moved_dist < 0.08 and rem.state == FighterBase.State.IDLE, "z_aim_locks_movement_stationary", "moved=%.3f state=%d" % [moved_dist, rem.state])
+	rem.queue_free()
+
 	print("=== VERIFY SUMMARY: %d passed, %d failed ===" % [_passed, _failures.size()])
 	quit(0 if _failures.is_empty() else 1)

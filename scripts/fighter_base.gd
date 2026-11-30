@@ -959,6 +959,13 @@ func _process_state(delta: float) -> void:
 
 	match state:
 		State.IDLE, State.MOVE:
+			# Authentic GetAmped Z-Aim: holding Z locks your feet in place; direction keys aim-rotate only!
+			if _is_aiming() and is_on_floor():
+				velocity.x = move_toward(velocity.x, knockback_vel.x, 48.0 * delta)
+				velocity.z = move_toward(velocity.z, knockback_vel.z, 48.0 * delta)
+				state = State.IDLE
+				move_and_slide()
+				return
 			var move_vec := _get_desired_move_vector()
 			if _is_dash_held() and is_on_floor() and move_vec.length_squared() > 0.01:
 				start_dash()
@@ -974,6 +981,11 @@ func _process_state(delta: float) -> void:
 			move_and_slide()
 
 		State.DASH:
+			if _is_aiming() and is_on_floor():
+				state = State.BRAKE
+				_state_timer = BRAKE_DURATION
+				VfxHelper.spawn_dust(vfx_parent, global_position, 3)
+				return
 			var move_vec := _get_desired_move_vector()
 			if move_vec.length_squared() <= 0.01 or not _is_dash_held():
 				state = State.BRAKE
@@ -1151,6 +1163,12 @@ func _check_wall_bounce(pre_kb: Vector3) -> void:
 func _get_desired_move_vector() -> Vector3:
 	return Vector3.ZERO
 
+func _is_aiming() -> bool:
+	return false
+
+func _get_aim_input_vector() -> Vector3:
+	return _get_desired_move_vector()
+
 func _is_dash_held() -> bool:
 	return false
 
@@ -1158,7 +1176,7 @@ func _is_guard_held() -> bool:
 	return false
 
 func start_dash() -> void:
-	if is_dead_or_respawning or not is_on_floor():
+	if is_dead_or_respawning or not is_on_floor() or _is_aiming():
 		return
 	if not (state in [State.IDLE, State.MOVE, State.BRAKE]):
 		return
@@ -1416,8 +1434,34 @@ func _start_guard_counter() -> void:
 	stats_changed.emit()
 	_begin_attack_state()
 
+func _find_aim_target(max_dist: float, aim_input: Vector3) -> FighterBase:
+	if aim_input.length_squared() <= 0.01:
+		return _find_nearest_enemy(max_dist)
+	var dir := aim_input.normalized()
+	var best: FighterBase = null
+	var best_score := -999.0
+	for node in get_tree().get_nodes_in_group("fighters"):
+		if node == self or not is_instance_valid(node) or is_allied_with(node):
+			continue
+		var f := node as FighterBase
+		if f == null or f.is_dead_or_respawning:
+			continue
+		var to_f := f.global_position - global_position
+		var dist := to_f.length()
+		if dist > max_dist or dist < 0.01:
+			continue
+		var flat := Vector3(to_f.x, 0.0, to_f.z).normalized()
+		var d := dir.dot(flat)
+		if d >= 0.45:
+			var score := d * 10.0 - dist * 0.25
+			if score > best_score:
+				best_score = score
+				best = f
+	return best
+
 func update_aim_lock_on() -> void:
-	var tgt := _find_nearest_enemy(get_aim_range())
+	var aim_in := _get_aim_input_vector()
+	var tgt := _find_aim_target(get_aim_range(), aim_in)
 	var origin := global_position + Vector3(0.0, 1.0, 0.0)
 	var cam := get_viewport().get_camera_3d() if get_viewport() else null
 
@@ -1426,6 +1470,11 @@ func update_aim_lock_on() -> void:
 		to_t.y = 0.0
 		if to_t.length_squared() > 0.001 and state in [State.IDLE, State.MOVE, State.GUARD, State.CHARGING]:
 			facing_dir = to_t.normalized()
+	elif aim_in.length_squared() > 0.01 and state in [State.IDLE, State.MOVE, State.GUARD, State.CHARGING]:
+		# Manual stationary aim rotation with direction keys!
+		facing_dir = aim_in.normalized()
+
+	if is_instance_valid(tgt):
 		var target_chest := tgt.global_position + Vector3(0.0, 1.0, 0.0)
 		if aim_ring:
 			aim_ring.visible = true
@@ -1480,7 +1529,13 @@ func try_aim_weak() -> void:
 		return
 	mp -= cost
 	stats_changed.emit()
-	_soft_lock_on(get_aim_range())
+	var aim_t := _find_aim_target(get_aim_range(), _get_aim_input_vector())
+	if is_instance_valid(aim_t):
+		var to_at := aim_t.global_position - global_position
+		to_at.y = 0.0
+		if to_at.length_squared() > 0.001:
+			facing_dir = to_at.normalized()
+			_update_visual_facing()
 	SfxHelper.play(vfx_parent, "special", -9.0, 1.25)
 
 	if accessory_id == CharacterStyleData.AccessoryId.FLAME_GAUNTLET:
@@ -1512,7 +1567,13 @@ func try_aim_strong() -> void:
 		return
 	mp -= cost
 	stats_changed.emit()
-	_soft_lock_on(get_aim_range())
+	var aim_t := _find_aim_target(get_aim_range(), _get_aim_input_vector())
+	if is_instance_valid(aim_t):
+		var to_at := aim_t.global_position - global_position
+		to_at.y = 0.0
+		if to_at.length_squared() > 0.001:
+			facing_dir = to_at.normalized()
+			_update_visual_facing()
 	SfxHelper.play(vfx_parent, "special", -7.0, 0.95)
 
 	if accessory_id == CharacterStyleData.AccessoryId.FLAME_GAUNTLET:

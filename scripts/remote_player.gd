@@ -96,8 +96,11 @@ func _physics_process(delta: float) -> void:
 func _get_desired_move_vector() -> Vector3:
 	return _rem_move
 
+func _is_aiming() -> bool:
+	return _rem_aim_held
+
 func _is_dash_held() -> bool:
-	return _rem_move.length_squared() > 0.01 and _rem_dash_held
+	return not _rem_aim_held and _rem_move.length_squared() > 0.01 and _rem_dash_held
 
 func _is_guard_held() -> bool:
 	return is_on_floor() and not _rem_aim_held and not (state in [State.DASH, State.BRAKE]) and _rem_guard_held

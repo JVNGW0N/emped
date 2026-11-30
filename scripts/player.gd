@@ -52,20 +52,21 @@ func _unhandled_input(event: InputEvent) -> void:
 	if is_dead_or_respawning or input_blocked:
 		return
 
-	# Double-tap any movement key (within 0.28s) to start classic GetAmped Dash!
-	for move_act in ["move_left", "move_right", "move_up", "move_down"]:
-		if event.is_action_pressed(move_act, false):
-			if _last_tap_action == move_act and _last_tap_timer > 0.0:
-				_double_tap_dash_active = true
-				_last_tap_timer = 0.0
-				if net_client_puppet:
-					_queue_net_act("dash")
+	# Double-tap any movement key (within 0.28s) to start classic GetAmped Dash (disabled while aiming!)
+	if not _is_aim_held():
+		for move_act in ["move_left", "move_right", "move_up", "move_down"]:
+			if event.is_action_pressed(move_act, false):
+				if _last_tap_action == move_act and _last_tap_timer > 0.0:
+					_double_tap_dash_active = true
+					_last_tap_timer = 0.0
+					if net_client_puppet:
+						_queue_net_act("dash")
+					else:
+						start_dash()
 				else:
-					start_dash()
-			else:
-				_last_tap_action = move_act
-				_last_tap_timer = DOUBLE_TAP_WINDOW
-			break
+					_last_tap_action = move_act
+					_last_tap_timer = DOUBLE_TAP_WINDOW
+				break
 
 	if event.is_action_pressed("dash", false):
 		if net_client_puppet:
@@ -264,8 +265,11 @@ func _get_desired_move_vector() -> Vector3:
 		dir = dir.normalized()
 	return dir
 
+func _is_aiming() -> bool:
+	return _is_aim_held()
+
 func _is_dash_held() -> bool:
-	if input_blocked:
+	if input_blocked or _is_aim_held():
 		return false
 	var moving := _get_desired_move_vector().length_squared() > 0.01
 	return moving and (Input.is_action_pressed("dash") or _double_tap_dash_active)
