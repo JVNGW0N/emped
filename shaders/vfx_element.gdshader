@@ -46,3 +46,4 @@ void fragment() {
 	ALBEDO = col;
 	ALPHA = clamp(mask * base_alpha * (1.0 - dissolve * 0.75), 0.0, 1.0);
 }
+

@@ -1,27 +1,97 @@
 class_name GameHUD
 extends CanvasLayer
 
-# EMPED Neo-Arcade UI (GetAmped x Lost Saga inspired, Godot 4.7 responsive layout)
+# EMPED Authentic GetAmped Full-Screen Lobby -> RED/BLUE Waiting Room -> 3D My Room
+# + Naruto Storm Angled Shonen In-Match HUD (Godot 4.7 responsive Control layout)
 
-const COL_BG_DARK := Color(0.052, 0.068, 0.125, 0.90)
-const COL_BG_MODAL := Color(0.060, 0.078, 0.145, 0.96)
-const COL_BG_CARD := Color(0.092, 0.118, 0.200, 0.92)
-const COL_BORDER := Color(0.32, 0.46, 0.72, 0.50)
-const COL_CYAN := Color(0.20, 0.84, 1.0)
+const COL_BG_DARK := Color(0.048, 0.064, 0.122, 0.92)
+const COL_BG_SCREEN := Color(0.030, 0.044, 0.092, 0.98)
+const COL_BG_PANEL := Color(0.062, 0.084, 0.155, 0.96)
+const COL_BG_CARD := Color(0.090, 0.118, 0.205, 0.94)
+const COL_BORDER := Color(0.30, 0.46, 0.74, 0.55)
+const COL_CYAN := Color(0.20, 0.86, 1.0)
+const COL_BLUE := Color(0.18, 0.56, 0.98)
+const COL_ORANGE := Color(0.96, 0.42, 0.12)
 const COL_GOLD := Color(1.0, 0.80, 0.18)
-const COL_CRIMSON := Color(1.0, 0.28, 0.34)
+const COL_CRIMSON := Color(1.0, 0.26, 0.34)
 const COL_GREEN := Color(0.22, 0.88, 0.48)
-const COL_PURPLE := Color(0.68, 0.38, 1.0)
+const COL_PURPLE := Color(0.66, 0.36, 1.0)
 const COL_TEXT := Color(0.95, 0.97, 1.0)
 const COL_SUBTEXT := Color(0.72, 0.80, 0.94)
+
+const UNIVERSE_ORDER: Array[String] = ["원피스", "나루토", "롤(LoL)", "오리지널"]
+
+const PRESET_ROOMS: Array[Dictionary] = [
+	{
+		"no": "001",
+		"title": "천공 콜로세움 1:1 초보환영",
+		"mode": MainGame.GameMode.DUEL_1V1,
+		"mode_tag": "1:1 듀얼",
+		"stage": ArenaBuilder.StageId.SKY_ARENA,
+		"players": "1/2",
+		"status": "대기중",
+		"accent": Color(0.20, 0.84, 1.0),
+	},
+	{
+		"no": "002",
+		"title": "원피스×나루토×롤 올스타 4인 난투",
+		"mode": MainGame.GameMode.FFA_4P,
+		"mode_tag": "4인 난투",
+		"stage": ArenaBuilder.StageId.SKY_ARENA,
+		"players": "3/4",
+		"status": "모집중",
+		"accent": Color(0.96, 0.44, 0.14),
+	},
+	{
+		"no": "003",
+		"title": "2:2 레드 vs 블루 팀전",
+		"mode": MainGame.GameMode.TEAM_2V2,
+		"mode_tag": "2:2 팀전",
+		"stage": ArenaBuilder.StageId.ROOFTOP_RING,
+		"players": "2/4",
+		"status": "대기중",
+		"accent": Color(0.96, 0.26, 0.36),
+	},
+	{
+		"no": "004",
+		"title": "챌린지 3-WAVE 보스 토벌",
+		"mode": MainGame.GameMode.CHALLENGE,
+		"mode_tag": "챌린지 보스",
+		"stage": ArenaBuilder.StageId.SKY_ARENA,
+		"players": "1/4",
+		"status": "도전가능",
+		"accent": Color(1.0, 0.80, 0.18),
+	},
+	{
+		"no": "005",
+		"title": "3D 본부 자유 연습장",
+		"mode": MainGame.GameMode.HQ_TRAINING,
+		"mode_tag": "연습장",
+		"stage": ArenaBuilder.StageId.SKY_ARENA,
+		"players": "1/1",
+		"status": "무한MP",
+		"accent": Color(0.22, 0.88, 0.48),
+	},
+	{
+		"no": "006",
+		"title": "네온 옥상 링아웃 1:1 진검승부",
+		"mode": MainGame.GameMode.DUEL_1V1,
+		"mode_tag": "1:1 듀얼",
+		"stage": ArenaBuilder.StageId.ROOFTOP_RING,
+		"players": "1/2",
+		"status": "대기중",
+		"accent": Color(0.68, 0.40, 1.0),
+	},
+]
 
 var _main: MainGame
 var _player: FighterBase
 var _fighters: Array[FighterBase] = []
 var _root: Control
+var _hud_layer: Control
 var _ui_theme: Theme
 
-# Player HUD (Top-Left Arcade Frame)
+# Player HUD (Top-Left Naruto Storm Angled Frame)
 var _p_badge_panel: PanelContainer
 var _p_badge_lbl: Label
 var _p_name_lbl: Label
@@ -53,11 +123,14 @@ var _boss_fighter: FighterBase = null
 
 # Top-Right Dynamic Opponents / Allies Stack
 var _others_container: VBoxContainer
-var _other_cards: Dictionary = {} # FighterBase -> {title, hp_bar, hp_trail, hp_lbl, gd_bar, gd_fill, stocks_lbl}
+var _other_cards: Dictionary = {}
 
-# Bottom Quick Loadout Dock (Clickable Style F1~F4 + Accessory 1~6!)
+# Bottom Quick Loadout Dock (Styles F1~F4 + Universe Switcher + 18 Accessories!)
 var _quick_style_btns: Dictionary = {}
 var _quick_acc_btns: Dictionary = {}
+var _dock_univ_btn: Button
+var _dock_acc_container: HBoxContainer
+var _dock_universe: String = "원피스"
 
 # Center Event / Result Banner
 var _banner_panel: PanelContainer
@@ -74,9 +147,27 @@ var _combo_count_lbl: Label
 var _combo_move_lbl: Label
 var _combo_pop_scale: float = 1.0
 
-# 2-Column Waiting Room Modal
+# Screen 1: Full-Screen GetAmped Main Lobby
+var _lobby_overlay: ColorRect
+var _lobby_preview: Dictionary = {}
+var _lobby_loadout_lbl: Label
+var _lobby_univ_lbl: Label
+var _lobby_player_tag_lbl: Label
+var _lobby_filter_btns: Dictionary = {}
+var _lobby_active_filter: String = "전체"
+var _lobby_room_list_vbox: VBoxContainer
+var _lobby_code_edit: LineEdit
+var _lobby_chat_scroll: ScrollContainer
+var _lobby_chat_vbox: VBoxContainer
+var _lobby_chat_edit: LineEdit
+var _lobby_quick_btn: Button
+
+# Screen 2: Full-Screen RED/BLUE Waiting Room
 var _room_overlay: ColorRect
-var _room_card: PanelContainer
+var _room_title_lbl: Label
+var _room_selected_title: String = "[001] 천공 콜로세움 1:1 초보환영"
+var _room_stage_preview_panel: PanelContainer
+var _room_stage_preview_lbl: Label
 var _room_summary_lbl: Label
 var _room_mode_btns: Dictionary = {}
 var _room_stage_btns: Dictionary = {}
@@ -89,18 +180,28 @@ var _net_code_box: PanelContainer
 var _net_code_display: Label
 var _net_copy_btn: Button
 var _net_status_lbl: Label
-var _net_slot_labels: Array[Label] = []
+var _room_left_team_hdr: Label
+var _room_right_team_hdr: Label
+var _room_slot_cards: Array[Dictionary] = []
+var _room_chat_scroll: ScrollContainer
+var _room_chat_vbox: VBoxContainer
+var _room_chat_edit: LineEdit
 var _net_start_btn: Button
 
-# 2-Column My Room Modal
+# Screen 3: Full-Screen 3D My Room & All-Star Armory
 var _myroom_overlay: ColorRect
-var _myroom_card: PanelContainer
+var _myroom_preview: Dictionary = {}
 var _myroom_preview_lbl: Label
+var _myroom_univ_chip: Label
 var _myroom_desc_lbl: Label
 var _myroom_stat_bars: Dictionary = {}
 var _myroom_stat_vals: Dictionary = {}
 var _myroom_style_btns: Dictionary = {}
+var _myroom_univ_btns: Dictionary = {}
+var _myroom_acc_grid: GridContainer
 var _myroom_acc_btns: Dictionary = {}
+var _myroom_active_univ: String = "전체"
+var _myroom_done_btn: Button
 
 func _ready() -> void:
 	_ui_theme = _build_theme()
@@ -118,8 +219,12 @@ func bind_main(main_ref: MainGame) -> void:
 		_main.net.room_joined.connect(func(_c: String, _id: int, _p: Array) -> void: _refresh_room_overlay())
 		_main.net.peers_updated.connect(func(_p: Array) -> void: _refresh_room_overlay())
 		_main.net.room_closed.connect(func(_r: String) -> void: _refresh_room_overlay())
-	if NetManager.get_web_query_param("room") != "" and _room_overlay and not _room_overlay.visible:
-		call_deferred("toggle_waiting_room")
+
+	if NetManager.get_web_query_param("room") != "":
+		if _room_overlay and not _room_overlay.visible:
+			call_deferred("toggle_waiting_room")
+	else:
+		show_lobby()
 
 func bind_fighters(player: FighterBase, enemy: FighterBase) -> void:
 	bind_fighters_list(player, [player, enemy])
@@ -152,6 +257,9 @@ func bind_fighters_list(player: FighterBase, all_fighters: Array) -> void:
 
 	_rebuild_other_cards()
 	_refresh_hud()
+	_refresh_lobby_overlay()
+	_refresh_room_overlay()
+	_refresh_myroom_overlay()
 
 func refresh_mode_ui() -> void:
 	if _main == null:
@@ -164,57 +272,98 @@ func refresh_mode_ui() -> void:
 	if _mode_pill_lbl:
 		match _main.current_mode:
 			MainGame.GameMode.HQ_TRAINING:
-				_mode_pill_lbl.text = "본부 · 3D 연습장  |  MP 무한  |  %s" % ArenaBuilder.get_stage_name(_main.selected_stage)
+				_mode_pill_lbl.text = "본부 3D 연습장  |  MP 무한  |  %s" % _short_stage_name(_main.selected_stage)
 			MainGame.GameMode.DUEL_1V1:
-				_mode_pill_lbl.text = "1:1 듀얼  |  %s  |  %d스톡" % [ArenaBuilder.get_stage_name(_main.selected_stage), _main.match_stocks]
+				_mode_pill_lbl.text = "1:1 듀얼  |  %s  |  %d스톡" % [_short_stage_name(_main.selected_stage), _main.match_stocks]
 			MainGame.GameMode.FFA_4P:
-				_mode_pill_lbl.text = "4인 개인 난투  |  %s  |  %d스톡" % [ArenaBuilder.get_stage_name(_main.selected_stage), _main.match_stocks]
+				_mode_pill_lbl.text = "4인 난투  |  %s  |  %d스톡" % [_short_stage_name(_main.selected_stage), _main.match_stocks]
 			MainGame.GameMode.TEAM_2V2:
-				_mode_pill_lbl.text = "2:2 팀전  |  %s  |  %d스톡" % [ArenaBuilder.get_stage_name(_main.selected_stage), _main.match_stocks]
+				_mode_pill_lbl.text = "2:2 팀전  |  %s  |  %d스톡" % [_short_stage_name(_main.selected_stage), _main.match_stocks]
 			MainGame.GameMode.CHALLENGE:
-				_mode_pill_lbl.text = "챌린지 WAVE %d/%d  |  점수 %d  |  %s" % [_main.challenge_wave, MainGame.MAX_CHALLENGE_WAVES, _main.challenge_score, ArenaBuilder.get_stage_name(_main.selected_stage)]
+				_mode_pill_lbl.text = "챌린지 W%d/%d  |  %d점  |  %s" % [_main.challenge_wave, MainGame.MAX_CHALLENGE_WAVES, _main.challenge_score, _short_stage_name(_main.selected_stage)]
 	_update_dummy_btn_label()
+	_refresh_lobby_overlay()
 	_refresh_room_overlay()
 	_refresh_myroom_overlay()
 
-func toggle_waiting_room() -> void:
-	if _myroom_overlay.visible:
-		_myroom_overlay.visible = false
-	var opening := not _room_overlay.visible
-	_room_overlay.visible = opening
-	if _main:
-		_main.set_menu_open(opening)
-	if opening:
-		_refresh_room_overlay()
-		_pop_modal(_room_card)
-
-func toggle_myroom() -> void:
-	if _room_overlay.visible:
-		_room_overlay.visible = false
-	var opening := not _myroom_overlay.visible
-	_myroom_overlay.visible = opening
-	if _main:
-		_main.set_menu_open(opening)
-	if opening:
-		_refresh_myroom_overlay()
-		_pop_modal(_myroom_card)
-
-func close_all_modals() -> void:
+func show_lobby() -> void:
+	if _lobby_overlay == null:
+		return
 	_room_overlay.visible = false
 	_myroom_overlay.visible = false
+	_lobby_overlay.visible = true
+	if _hud_layer:
+		_hud_layer.visible = false
+	if _main:
+		_main.set_menu_open(true)
+	_refresh_lobby_overlay()
+	_sync_preview_viewports()
+	_focus_control(_lobby_quick_btn)
+
+func toggle_waiting_room() -> void:
+	if _room_overlay == null:
+		return
+	if _room_overlay.visible:
+		close_all_modals()
+		return
+	_lobby_overlay.visible = false
+	_myroom_overlay.visible = false
+	_room_overlay.visible = true
+	if _hud_layer:
+		_hud_layer.visible = false
+	if _main:
+		_main.set_menu_open(true)
+	_refresh_room_overlay()
+	_sync_preview_viewports()
+	_focus_control(_net_start_btn)
+
+func toggle_myroom() -> void:
+	if _myroom_overlay == null:
+		return
+	if _myroom_overlay.visible:
+		close_all_modals()
+		return
+	_lobby_overlay.visible = false
+	_room_overlay.visible = false
+	_myroom_overlay.visible = true
+	if _hud_layer:
+		_hud_layer.visible = false
+	if _main:
+		_main.set_menu_open(true)
+	_refresh_myroom_overlay()
+	_sync_preview_viewports()
+	_focus_control(_myroom_done_btn)
+
+func close_all_modals() -> void:
+	if _lobby_overlay:
+		_lobby_overlay.visible = false
+	if _room_overlay:
+		_room_overlay.visible = false
+	if _myroom_overlay:
+		_myroom_overlay.visible = false
+	if _hud_layer:
+		_hud_layer.visible = true
 	if _main:
 		_main.set_menu_open(false)
+	_sync_preview_viewports()
+	var vp := get_viewport()
+	if vp and vp.gui_get_focus_owner() != null:
+		vp.gui_release_focus()
 
-func _pop_modal(card: Control) -> void:
-	if card == null or DisplayServer.get_name() == "headless":
-		return
-	card.pivot_offset = card.size * 0.5
-	card.scale = Vector2(0.93, 0.93)
-	card.modulate.a = 0.0
-	var tw := create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(card, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(card, "modulate:a", 1.0, 0.14)
+func _focus_control(ctrl: Control) -> void:
+	if ctrl != null and ctrl.is_visible_in_tree() and ctrl.focus_mode != Control.FOCUS_NONE:
+		ctrl.call_deferred("grab_focus")
+
+func _sync_preview_viewports() -> void:
+	var is_headless := (DisplayServer.get_name() == "headless")
+	var lobby_vp: SubViewport = _lobby_preview.get("viewport", null)
+	if lobby_vp:
+		var want_lobby := (not is_headless) and _lobby_overlay != null and _lobby_overlay.visible
+		lobby_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if want_lobby else SubViewport.UPDATE_DISABLED
+	var myroom_vp: SubViewport = _myroom_preview.get("viewport", null)
+	if myroom_vp:
+		var want_myroom := (not is_headless) and _myroom_overlay != null and _myroom_overlay.visible
+		myroom_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if want_myroom else SubViewport.UPDATE_DISABLED
 
 func _on_player_combo_updated(count: int, move_label: String) -> void:
 	if _combo_box == null:
@@ -245,7 +394,7 @@ func _process(delta: float) -> void:
 		if _banner_timer <= 0.0:
 			_banner_panel.visible = false
 
-	# Smooth fighting-game delayed damage trail bars!
+	# Smooth fighting-game delayed damage trail bars
 	var trail_spd := delta * 46.0
 	if _p_hp_trail and _p_hp_bar:
 		if _p_hp_trail.value > _p_hp_bar.value:
@@ -273,6 +422,20 @@ func _process(delta: float) -> void:
 	if _combo_box != null and _combo_box.visible and _combo_pop_scale > 1.0:
 		_combo_pop_scale = lerpf(_combo_pop_scale, 1.0, clampf(delta * 15.0, 0.0, 1.0))
 		_combo_box.scale = Vector2.ONE * _combo_pop_scale
+
+	# Animate live 3D Character Turnaround Pedestals ONLY when visible & non-headless
+	if DisplayServer.get_name() != "headless":
+		if _lobby_overlay != null and _lobby_overlay.visible and not _lobby_preview.is_empty():
+			var lpiv: Node3D = _lobby_preview["pivot"]
+			var lrig: SDCharacterRig = _lobby_preview["rig"]
+			lpiv.rotation.y += delta * 0.72
+			lrig.update_pose(delta, 0, true, 0.0, "", "", 0.0)
+		if _myroom_overlay != null and _myroom_overlay.visible and not _myroom_preview.is_empty():
+			var mpiv: Node3D = _myroom_preview["pivot"]
+			var mrig: SDCharacterRig = _myroom_preview["rig"]
+			if not bool(_myroom_preview.get("dragging", false)):
+				mpiv.rotation.y += delta * 0.34
+			mrig.update_pose(delta, 0, true, 0.0, "", "", 0.0)
 
 func show_event_banner(text: String, duration: float = 1.5, color: Color = COL_GOLD) -> void:
 	if _match_ended:
@@ -305,6 +468,26 @@ func reset_banners() -> void:
 	_result_btn_row.visible = false
 	_refresh_hud()
 
+func _get_player_nickname() -> String:
+	if _net_name_edit != null:
+		var n := _net_name_edit.text.strip_edges()
+		if n != "":
+			return n
+	return "플레이어"
+
+func _format_player_hud_name(fighter_name: String, style_name: String) -> String:
+	var f_clean := fighter_name.strip_edges()
+	var s_clean := style_name.strip_edges()
+	if f_clean != "" and f_clean != s_clean:
+		return "%s · %s" % [f_clean, s_clean]
+	var nick := _get_player_nickname()
+	if nick != "" and nick != "플레이어" and nick != s_clean:
+		return "%s · %s" % [nick, s_clean]
+	return "1P · %s" % s_clean if s_clean != "" else "1P"
+
+func _short_stage_name(stage: ArenaBuilder.StageId) -> String:
+	return "천공 콜로세움" if stage == ArenaBuilder.StageId.SKY_ARENA else "네온 타워 옥상"
+
 func _rebuild_other_cards() -> void:
 	if _others_container == null:
 		return
@@ -316,12 +499,12 @@ func _rebuild_other_cards() -> void:
 		if f == _player or not is_instance_valid(f):
 			continue
 		if f == _boss_fighter:
-			continue # Boss gets dedicated giant Top-Center Boss Bar!
+			continue
 		var is_ally := (is_instance_valid(_player) and _player.is_allied_with(f))
 		var accent := COL_CYAN if is_ally else COL_CRIMSON
 
 		var card := _make_hud_panel(accent, true)
-		card.custom_minimum_size = Vector2(278, 0)
+		card.custom_minimum_size = Vector2(256, 0)
 		_others_container.add_child(card)
 
 		var v := VBoxContainer.new()
@@ -332,21 +515,23 @@ func _rebuild_other_cards() -> void:
 		v.add_child(top)
 
 		var stock_lbl := Label.new()
-		stock_lbl.add_theme_font_size_override("font_size", 13)
+		stock_lbl.add_theme_font_size_override("font_size", 12)
 		stock_lbl.add_theme_color_override("font_color", accent)
 		top.add_child(stock_lbl)
 
 		var title_lbl := Label.new()
 		title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		title_lbl.add_theme_font_size_override("font_size", 14)
+		title_lbl.clip_text = true
+		title_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		title_lbl.add_theme_font_size_override("font_size", 13)
 		title_lbl.add_theme_color_override("font_color", COL_TEXT)
 		top.add_child(title_lbl)
 
-		var hp_row := _make_arcade_hp_row(accent, 14)
+		var hp_row := _make_arcade_hp_row(accent, 14, true, true)
 		v.add_child(hp_row["container"])
 
-		var gd_row := _make_slim_bar_row("GD", COL_CYAN, 7)
+		var gd_row := _make_slim_bar_row("GD", COL_CYAN, 7, false, 24, true)
 		v.add_child(gd_row["container"])
 
 		_other_cards[f] = {
@@ -361,20 +546,24 @@ func _rebuild_other_cards() -> void:
 
 func _refresh_hud() -> void:
 	if is_instance_valid(_player):
-		var acc_name: String = _player.accessory_cfg.get("name", "")
+		var acc_name: String = str(_player.accessory_cfg.get("name", ""))
 		var acc_col: Color = _player.accessory_cfg.get("color", COL_GOLD)
-		var style_name: String = _player.style_cfg.get("name", "")
+		var acc_univ: String = str(_player.accessory_cfg.get("universe", "원피스"))
+		var style_name: String = str(_player.style_cfg.get("name", ""))
 		var style_col: Color = _player.style_cfg.get("color", COL_CYAN)
-		_p_name_lbl.text = "%s · %s" % [_player.fighter_name, style_name]
-		_p_acc_chip.text = "★ %s" % acc_name
-		_p_acc_chip.add_theme_color_override("font_color", acc_col.lightened(0.28))
+
+		# Fix duplicate name bug: NEVER show "스파이 · 스파이"!
+		_p_name_lbl.text = _format_player_hud_name(_player.fighter_name, style_name)
+		_p_acc_chip.text = "★ [%s] %s" % [acc_univ, acc_name]
+		_p_acc_chip.add_theme_color_override("font_color", acc_col.lightened(0.26))
 
 		if _p_badge_panel:
 			var bs := StyleBoxFlat.new()
 			bs.bg_color = style_col
 			bs.border_color = style_col.lightened(0.45)
 			bs.set_border_width_all(2)
-			bs.set_corner_radius_all(8)
+			bs.set_corner_radius_all(6)
+			bs.skew = Vector2(-0.14, 0.0)
 			_p_badge_panel.add_theme_stylebox_override("panel", bs)
 		if _p_badge_lbl:
 			_p_badge_lbl.text = style_name.substr(0, 1)
@@ -389,7 +578,7 @@ func _refresh_hud() -> void:
 		var sp_ready := _player.mp >= float(_player.accessory_cfg.get("mp_cost", 25.0))
 		_p_mp_val_lbl.text = "%d%s" % [int(floor(_player.mp)), " ★" if sp_ready else ""]
 		if _p_mp_fill:
-			_p_mp_fill.bg_color = Color(0.20, 0.72, 1.0) if sp_ready else Color(0.22, 0.42, 0.75)
+			_p_mp_fill.bg_color = Color(0.20, 0.76, 1.0) if sp_ready else Color(0.22, 0.42, 0.75)
 
 		var p_gd_ratio := clampf(_player.guard_hp / maxf(_player.max_guard_hp, 1.0), 0.0, 1.0)
 		_p_gd_bar.max_value = _player.max_guard_hp
@@ -409,12 +598,22 @@ func _refresh_hud() -> void:
 		else:
 			_p_item_chip.visible = false
 
-		# Highlight active quick-dock buttons
+		# Keep quick-dock active universe synced when equipping via hotkey or My Room
+		if acc_univ != "" and acc_univ != _dock_universe and acc_univ in UNIVERSE_ORDER:
+			_dock_universe = acc_univ
+			_rebuild_dock_accessories()
+
 		for s_id in _quick_style_btns.keys():
 			_style_dock_btn(_quick_style_btns[s_id], s_id == _player.style_id, COL_CYAN)
 		for a_id in _quick_acc_btns.keys():
 			var acfg := CharacterStyleData.get_accessory_config(a_id)
 			_style_dock_btn(_quick_acc_btns[a_id], a_id == _player.accessory_id, acfg.get("color", COL_GOLD))
+
+		# Sync visible overlay previews if open
+		if _lobby_overlay != null and _lobby_overlay.visible:
+			_refresh_lobby_loadout_display()
+		if _myroom_overlay != null and _myroom_overlay.visible:
+			_sync_preview_rig(_myroom_preview)
 
 	if is_instance_valid(_boss_fighter) and _boss_panel and _boss_panel.visible:
 		_boss_hp_bar.max_value = _boss_fighter.max_hp
@@ -458,20 +657,23 @@ func _update_dummy_btn_label() -> void:
 		return
 	match _main.dummy_mode:
 		EnemyAIFighter.BrainMode.DUMMY_IDLE:
-			_dummy_btn.text = "더미: 대기"
+			_dummy_btn.text = "더미:대기"
 		EnemyAIFighter.BrainMode.DUMMY_GUARD:
-			_dummy_btn.text = "더미: 가드"
+			_dummy_btn.text = "더미:가드"
 		EnemyAIFighter.BrainMode.DUMMY_ATTACK:
-			_dummy_btn.text = "더미: 반격"
+			_dummy_btn.text = "더미:반격"
 
 func _build_theme() -> Theme:
 	var t := Theme.new()
 	var le_norm := StyleBoxFlat.new()
-	le_norm.bg_color = Color(0.04, 0.055, 0.10, 0.95)
+	le_norm.bg_color = Color(0.04, 0.055, 0.105, 0.96)
 	le_norm.border_color = Color(0.32, 0.48, 0.78, 0.65)
 	le_norm.set_border_width_all(1)
 	le_norm.set_corner_radius_all(6)
-	le_norm.set_content_margin_all(7)
+	le_norm.content_margin_left = 8
+	le_norm.content_margin_right = 8
+	le_norm.content_margin_top = 5
+	le_norm.content_margin_bottom = 5
 	var le_foc := le_norm.duplicate()
 	le_foc.border_color = COL_CYAN
 	le_foc.set_border_width_all(2)
@@ -489,29 +691,44 @@ func _build_ui() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 
-	# 1) Top-Left Player Arcade Frame
+	_hud_layer = Control.new()
+	_hud_layer.name = "InMatchHUD"
+	_hud_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hud_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_hud_layer)
+
+	_build_in_match_hud(_hud_layer)
+	_build_lobby_screen(_root)
+	_build_waiting_room_screen(_root)
+	_build_myroom_screen(_root)
+
+# ==============================================================================
+# IN-MATCH HUD (Naruto Storm Angled Gauges + Universe-Switched 18-Accessory Dock)
+# ==============================================================================
+
+func _build_in_match_hud(parent: Control) -> void:
+	# 1) Top-Left Player Arcade Frame (offset_left = 24 keeps skewed gauges inside viewport!)
 	var left_panel := _make_hud_panel(COL_CYAN, false)
 	left_panel.anchor_left = 0.0
 	left_panel.anchor_top = 0.0
-	left_panel.offset_left = 18
+	left_panel.offset_left = 24
 	left_panel.offset_top = 14
-	left_panel.custom_minimum_size = Vector2(362, 0)
-	_root.add_child(left_panel)
+	left_panel.custom_minimum_size = Vector2(336, 0)
+	parent.add_child(left_panel)
 
 	var l_hbox := HBoxContainer.new()
 	l_hbox.add_theme_constant_override("separation", 10)
 	left_panel.add_child(l_hbox)
 
-	# Class Emblem Portrait Box
 	_p_badge_panel = PanelContainer.new()
-	_p_badge_panel.custom_minimum_size = Vector2(48, 48)
+	_p_badge_panel.custom_minimum_size = Vector2(46, 46)
 	_p_badge_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	l_hbox.add_child(_p_badge_panel)
 	_p_badge_lbl = Label.new()
 	_p_badge_lbl.text = "격"
 	_p_badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_p_badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_p_badge_lbl.add_theme_font_size_override("font_size", 22)
+	_p_badge_lbl.add_theme_font_size_override("font_size", 21)
 	_p_badge_lbl.add_theme_color_override("font_color", Color.WHITE)
 	_p_badge_panel.add_child(_p_badge_lbl)
 
@@ -524,33 +741,37 @@ func _build_ui() -> void:
 	lv.add_child(p_head)
 	_p_name_lbl = Label.new()
 	_p_name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_p_name_lbl.add_theme_font_size_override("font_size", 15)
+	_p_name_lbl.clip_text = true
+	_p_name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_p_name_lbl.add_theme_font_size_override("font_size", 14)
 	_p_name_lbl.add_theme_color_override("font_color", COL_TEXT)
 	p_head.add_child(_p_name_lbl)
 
 	_p_stocks_lbl = Label.new()
-	_p_stocks_lbl.add_theme_font_size_override("font_size", 15)
+	_p_stocks_lbl.add_theme_font_size_override("font_size", 14)
 	_p_stocks_lbl.add_theme_color_override("font_color", COL_CYAN)
 	p_head.add_child(_p_stocks_lbl)
 
 	_p_acc_chip = Label.new()
-	_p_acc_chip.add_theme_font_size_override("font_size", 12)
+	_p_acc_chip.clip_text = true
+	_p_acc_chip.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_p_acc_chip.add_theme_font_size_override("font_size", 11)
 	_p_acc_chip.add_theme_color_override("font_color", COL_GOLD)
 	lv.add_child(_p_acc_chip)
 
-	var hp_row := _make_arcade_hp_row(COL_GREEN, 16)
+	var hp_row := _make_arcade_hp_row(COL_GREEN, 16, true, true)
 	_p_hp_bar = hp_row["bar"]
 	_p_hp_trail = hp_row["trail"]
 	_p_hp_val_lbl = hp_row["val"]
 	lv.add_child(hp_row["container"])
 
-	var mp_row := _make_slim_bar_row("MP", Color(0.20, 0.72, 1.0), 11, true)
+	var mp_row := _make_slim_bar_row("MP", Color(0.20, 0.76, 1.0), 11, true, 24, true)
 	_p_mp_bar = mp_row["bar"]
 	_p_mp_fill = mp_row["fill"]
 	_p_mp_val_lbl = mp_row["val"]
 	lv.add_child(mp_row["container"])
 
-	var gd_row := _make_slim_bar_row("GD", COL_CYAN, 8, true)
+	var gd_row := _make_slim_bar_row("GD", COL_CYAN, 8, true, 24, true)
 	_p_gd_bar = gd_row["bar"]
 	_p_gd_fill = gd_row["fill"]
 	_p_gd_val_lbl = gd_row["val"]
@@ -567,7 +788,7 @@ func _build_ui() -> void:
 	_p_item_chip.add_theme_stylebox_override("panel", ic_st)
 	lv.add_child(_p_item_chip)
 	_p_item_lbl = Label.new()
-	_p_item_lbl.add_theme_font_size_override("font_size", 12)
+	_p_item_lbl.add_theme_font_size_override("font_size", 11)
 	_p_item_lbl.add_theme_color_override("font_color", COL_GOLD)
 	_p_item_chip.add_child(_p_item_lbl)
 
@@ -575,21 +796,22 @@ func _build_ui() -> void:
 	var top_center := VBoxContainer.new()
 	top_center.anchor_left = 0.5
 	top_center.anchor_right = 0.5
-	top_center.offset_left = -255
-	top_center.offset_right = 255
+	top_center.offset_left = -228
+	top_center.offset_right = 228
 	top_center.offset_top = 10
-	top_center.add_theme_constant_override("separation", 6)
+	top_center.add_theme_constant_override("separation", 5)
 	top_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(top_center)
+	parent.add_child(top_center)
 
 	var pill := PanelContainer.new()
 	pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var p_st := StyleBoxFlat.new()
-	p_st.bg_color = Color(0.05, 0.07, 0.13, 0.84)
-	p_st.border_color = Color(0.28, 0.68, 0.96, 0.55)
+	p_st.bg_color = Color(0.05, 0.07, 0.13, 0.86)
+	p_st.border_color = Color(0.28, 0.68, 0.96, 0.60)
 	p_st.set_border_width_all(1)
-	p_st.set_corner_radius_all(14)
+	p_st.set_corner_radius_all(12)
+	p_st.skew = Vector2(-0.14, 0.0)
 	p_st.content_margin_left = 14
 	p_st.content_margin_right = 14
 	p_st.content_margin_top = 4
@@ -598,25 +820,29 @@ func _build_ui() -> void:
 	top_center.add_child(pill)
 
 	_mode_pill_lbl = Label.new()
-	_mode_pill_lbl.text = "본부 · 3D 연습장"
+	_mode_pill_lbl.text = "본부 3D 연습장"
 	_mode_pill_lbl.add_theme_font_size_override("font_size", 12)
-	_mode_pill_lbl.add_theme_color_override("font_color", Color(0.80, 0.92, 1.0))
+	_mode_pill_lbl.add_theme_color_override("font_color", Color(0.84, 0.94, 1.0))
 	pill.add_child(_mode_pill_lbl)
 
 	_hq_bar = HBoxContainer.new()
 	_hq_bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	_hq_bar.add_theme_constant_override("separation", 6)
+	_hq_bar.add_theme_constant_override("separation", 5)
 	top_center.add_child(_hq_bar)
 
-	var btn_room := _make_pill_btn("대전 대기실", Color(0.16, 0.50, 0.94))
+	var btn_lobby := _make_compact_pill_btn("로비", Color(0.14, 0.44, 0.78))
+	btn_lobby.pressed.connect(show_lobby)
+	_hq_bar.add_child(btn_lobby)
+
+	var btn_room := _make_compact_pill_btn("대기방", Color(0.16, 0.52, 0.94))
 	btn_room.pressed.connect(toggle_waiting_room)
 	_hq_bar.add_child(btn_room)
 
-	var btn_myroom := _make_pill_btn("마이룸·장비", Color(0.52, 0.28, 0.88))
+	var btn_myroom := _make_compact_pill_btn("마이룸", Color(0.52, 0.28, 0.88))
 	btn_myroom.pressed.connect(toggle_myroom)
 	_hq_bar.add_child(btn_myroom)
 
-	_dummy_btn = _make_pill_btn("더미: 대기", Color(0.24, 0.32, 0.44))
+	_dummy_btn = _make_compact_pill_btn("더미:대기", Color(0.24, 0.32, 0.44))
 	_dummy_btn.pressed.connect(func() -> void:
 		if _main:
 			_main.cycle_dummy_mode()
@@ -624,7 +850,7 @@ func _build_ui() -> void:
 	)
 	_hq_bar.add_child(_dummy_btn)
 
-	var btn_quick := _make_pill_btn("1:1 대전", Color(0.88, 0.34, 0.18))
+	var btn_quick := _make_compact_pill_btn("1:1 대전", Color(0.90, 0.36, 0.14))
 	btn_quick.pressed.connect(func() -> void:
 		if _main:
 			close_all_modals()
@@ -632,7 +858,7 @@ func _build_ui() -> void:
 	)
 	_hq_bar.add_child(btn_quick)
 
-	var btn_chal := _make_pill_btn("챌린지 보스", Color(0.86, 0.56, 0.10))
+	var btn_chal := _make_compact_pill_btn("보스전", Color(0.86, 0.56, 0.10))
 	btn_chal.pressed.connect(func() -> void:
 		if _main:
 			close_all_modals()
@@ -640,16 +866,16 @@ func _build_ui() -> void:
 	)
 	_hq_bar.add_child(btn_chal)
 
-	_match_menu_btn = _make_pill_btn("대기실 / 메뉴 (Esc)", Color(0.20, 0.27, 0.38))
+	_match_menu_btn = _make_compact_pill_btn("대기방 / 로비 (Esc)", Color(0.20, 0.28, 0.42))
 	_match_menu_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_match_menu_btn.visible = false
 	_match_menu_btn.pressed.connect(toggle_waiting_room)
 	top_center.add_child(_match_menu_btn)
 
-	# Dedicated Giant BOSS HP Bar (auto-shown during Challenge Wave 3!)
+	# Dedicated Giant BOSS HP Bar
 	_boss_panel = _make_hud_panel(COL_GOLD, false)
 	_boss_panel.visible = false
-	_boss_panel.custom_minimum_size = Vector2(440, 0)
+	_boss_panel.custom_minimum_size = Vector2(420, 0)
 	top_center.add_child(_boss_panel)
 	var bv := VBoxContainer.new()
 	bv.add_theme_constant_override("separation", 4)
@@ -658,43 +884,43 @@ func _build_ui() -> void:
 	bv.add_child(b_top)
 	_boss_name_lbl = Label.new()
 	_boss_name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_boss_name_lbl.add_theme_font_size_override("font_size", 15)
+	_boss_name_lbl.add_theme_font_size_override("font_size", 14)
 	_boss_name_lbl.add_theme_color_override("font_color", COL_GOLD)
 	b_top.add_child(_boss_name_lbl)
 	_boss_hp_lbl = Label.new()
 	_boss_hp_lbl.add_theme_font_size_override("font_size", 13)
 	_boss_hp_lbl.add_theme_color_override("font_color", COL_TEXT)
 	b_top.add_child(_boss_hp_lbl)
-	var b_hp := _make_arcade_hp_row(COL_CRIMSON, 18, false)
+	var b_hp := _make_arcade_hp_row(COL_CRIMSON, 18, false, true)
 	_boss_hp_bar = b_hp["bar"]
 	_boss_hp_trail = b_hp["trail"]
 	bv.add_child(b_hp["container"])
 
-	# 3) Top-Right Dynamic Opponents / Allies Stack
+	# 3) Top-Right Dynamic Opponents / Allies Stack (offset_right = -24 keeps skewed gauges inside!)
 	_others_container = VBoxContainer.new()
 	_others_container.anchor_left = 1.0
 	_others_container.anchor_right = 1.0
-	_others_container.offset_left = -296
+	_others_container.offset_left = -284
 	_others_container.offset_top = 14
-	_others_container.offset_right = -18
+	_others_container.offset_right = -24
 	_others_container.add_theme_constant_override("separation", 8)
 	_others_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(_others_container)
+	parent.add_child(_others_container)
 
 	# 4) Center Event & Result Banner
 	var center_box := CenterContainer.new()
 	center_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(center_box)
+	parent.add_child(center_box)
 
 	_banner_panel = PanelContainer.new()
 	_banner_panel.visible = false
 	var b_style := StyleBoxFlat.new()
-	b_style.bg_color = Color(0.04, 0.055, 0.10, 0.92)
+	b_style.bg_color = Color(0.04, 0.055, 0.10, 0.94)
 	b_style.border_color = COL_GOLD
 	b_style.set_border_width_all(2)
-	b_style.set_corner_radius_all(14)
-	b_style.set_content_margin_all(26)
+	b_style.set_corner_radius_all(12)
+	b_style.set_content_margin_all(24)
 	b_style.shadow_size = 18
 	b_style.shadow_color = Color(0.0, 0.0, 0.0, 0.65)
 	_banner_panel.add_theme_stylebox_override("panel", b_style)
@@ -707,14 +933,14 @@ func _build_ui() -> void:
 
 	_banner_lbl = Label.new()
 	_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner_lbl.add_theme_font_size_override("font_size", 46)
+	_banner_lbl.add_theme_font_size_override("font_size", 44)
 	_banner_lbl.add_theme_color_override("font_outline_color", Color(0.04, 0.04, 0.08))
 	_banner_lbl.add_theme_constant_override("outline_size", 6)
 	banner_vbox.add_child(_banner_lbl)
 
 	_sub_banner_lbl = Label.new()
 	_sub_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_sub_banner_lbl.add_theme_font_size_override("font_size", 15)
+	_sub_banner_lbl.add_theme_font_size_override("font_size", 14)
 	_sub_banner_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
 	_sub_banner_lbl.visible = false
 	banner_vbox.add_child(_sub_banner_lbl)
@@ -732,13 +958,18 @@ func _build_ui() -> void:
 	)
 	_result_btn_row.add_child(rematch_btn)
 
-	var room_btn := _make_pill_btn("대전 대기실", Color(0.56, 0.30, 0.88))
+	var room_btn := _make_pill_btn("대전 대기방", Color(0.56, 0.30, 0.88))
 	room_btn.pressed.connect(toggle_waiting_room)
 	_result_btn_row.add_child(room_btn)
+
+	var lobby_res_btn := _make_pill_btn("메인 로비", Color(0.90, 0.44, 0.14))
+	lobby_res_btn.pressed.connect(show_lobby)
+	_result_btn_row.add_child(lobby_res_btn)
 
 	var hq_btn := _make_pill_btn("본부 연습장", Color(0.24, 0.65, 0.42))
 	hq_btn.pressed.connect(func() -> void:
 		if _main:
+			close_all_modals()
 			_main.start_mode(MainGame.GameMode.HQ_TRAINING)
 	)
 	_result_btn_row.add_child(hq_btn)
@@ -755,7 +986,7 @@ func _build_ui() -> void:
 	_combo_box.offset_bottom = 50
 	_combo_box.visible = false
 	_combo_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(_combo_box)
+	parent.add_child(_combo_box)
 
 	_combo_rank_lbl = Label.new()
 	_combo_rank_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -776,21 +1007,23 @@ func _build_ui() -> void:
 	_combo_move_lbl.add_theme_color_override("font_color", COL_TEXT)
 	_combo_box.add_child(_combo_move_lbl)
 
-	# 6) Bottom Quick-Loadout Dock + Compact Keycap Guide
+	# 6) Bottom Quick-Loadout Dock with Universe Switcher (ALL 18 Accessories 1-Click!)
 	var bottom_wrap := VBoxContainer.new()
 	bottom_wrap.anchor_left = 0.0
 	bottom_wrap.anchor_right = 1.0
 	bottom_wrap.anchor_top = 1.0
 	bottom_wrap.anchor_bottom = 1.0
-	bottom_wrap.offset_top = -68
+	bottom_wrap.offset_left = 12
+	bottom_wrap.offset_right = -12
+	bottom_wrap.offset_top = -66
 	bottom_wrap.offset_bottom = -8
-	bottom_wrap.add_theme_constant_override("separation", 5)
+	bottom_wrap.add_theme_constant_override("separation", 4)
 	bottom_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(bottom_wrap)
+	parent.add_child(bottom_wrap)
 
 	var dock_row := HBoxContainer.new()
 	dock_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	dock_row.add_theme_constant_override("separation", 3)
+	dock_row.add_theme_constant_override("separation", 4)
 	dock_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom_wrap.add_child(dock_row)
 
@@ -807,33 +1040,25 @@ func _build_ui() -> void:
 	var sep := VSeparator.new()
 	dock_row.add_child(sep)
 
-	var dock_acc_defs := [
-		[CharacterStyleData.AccessoryId.FLAME_GAUNTLET, "1화염"],
-		[CharacterStyleData.AccessoryId.CYBER_BLADE, "2사이버"],
-		[CharacterStyleData.AccessoryId.GRAVITY_HAMMER, "3중력"],
-		[CharacterStyleData.AccessoryId.LIGHTNING_CLAW, "4뇌전"],
-		[CharacterStyleData.AccessoryId.WIND_KATANA, "5삼도류"],
-		[CharacterStyleData.AccessoryId.RUBBER_FIST, "6고무"],
-		[CharacterStyleData.AccessoryId.RASENGAN_SCROLL, "7나선환"],
-		[CharacterStyleData.AccessoryId.ADMIRAL_MAGMA, "8마그마"],
-		[CharacterStyleData.AccessoryId.ADMIRAL_ICE, "9얼음"],
-		[CharacterStyleData.AccessoryId.ADMIRAL_LIGHT, "0빛"],
-	]
-	for ad in dock_acc_defs:
-		var a_id: CharacterStyleData.AccessoryId = ad[0]
-		var b := _make_dock_btn(ad[1])
-		b.pressed.connect(func() -> void:
-			if is_instance_valid(_player) and _player.can_swap_loadout():
-				_player.equip_accessory(a_id)
-		)
-		dock_row.add_child(b)
-		_quick_acc_btns[a_id] = b
+	_dock_univ_btn = _make_dock_btn("원피스 ▸")
+	_dock_univ_btn.pressed.connect(func() -> void:
+		var idx := UNIVERSE_ORDER.find(_dock_universe)
+		_dock_universe = UNIVERSE_ORDER[(idx + 1) % UNIVERSE_ORDER.size()]
+		_rebuild_dock_accessories()
+	)
+	dock_row.add_child(_dock_univ_btn)
+
+	_dock_acc_container = HBoxContainer.new()
+	_dock_acc_container.add_theme_constant_override("separation", 3)
+	_dock_acc_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dock_row.add_child(_dock_acc_container)
+	_rebuild_dock_accessories()
 
 	var key_bar := PanelContainer.new()
 	key_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	key_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var kb_st := StyleBoxFlat.new()
-	kb_st.bg_color = Color(0.04, 0.055, 0.10, 0.78)
+	kb_st.bg_color = Color(0.04, 0.055, 0.10, 0.82)
 	kb_st.set_corner_radius_all(8)
 	kb_st.content_margin_left = 12
 	kb_st.content_margin_right = 12
@@ -843,90 +1068,858 @@ func _build_ui() -> void:
 	bottom_wrap.add_child(key_bar)
 
 	var help_lbl := Label.new()
-	help_lbl.text = "[방향×2] 대시  •  [V] 점프/낙법  •  [C] 약  •  [X(꾹)] 강/브레이크  •  [X+C] 가드  •  [Z] 정지 록온 (+C/+X/+XC)  •  [F] 잡기  •  [1~0] 장비"
+	help_lbl.text = "[방향×2] 대시 • [V] 점프/낙법 • [C] 약 • [X(꾹)] 강/브레이크 • [X+C] 가드 • [Z] 정지록온(+C/+X/+XC) • [F] 잡기 • [1~0] 장비"
 	help_lbl.add_theme_font_size_override("font_size", 11)
 	help_lbl.add_theme_color_override("font_color", Color(0.84, 0.90, 0.98))
 	key_bar.add_child(help_lbl)
 
-	_build_waiting_room_modal(_root)
-	_build_myroom_modal(_root)
+func _rebuild_dock_accessories() -> void:
+	if _dock_acc_container == null:
+		return
+	for c in _dock_acc_container.get_children():
+		c.queue_free()
+	_quick_acc_btns.clear()
 
-func _build_waiting_room_modal(parent: Control) -> void:
+	if _dock_univ_btn:
+		var u_short := _universe_display_short(_dock_universe)
+		_dock_univ_btn.text = "%s ▸" % u_short
+		_style_dock_btn(_dock_univ_btn, true, _universe_color(_dock_universe))
+
+	var acc_ids := CharacterStyleData.get_accessories_by_universe(_dock_universe)
+	for a_id in acc_ids:
+		var acfg := CharacterStyleData.get_accessory_config(a_id)
+		var hk := str(acfg.get("hotkey", ""))
+		var sh := str(acfg.get("short", acfg.get("name", "")))
+		var lbl := "%s%s" % [hk, sh] if hk.length() == 1 else sh
+		var b := _make_dock_btn(lbl)
+		b.pressed.connect(func() -> void:
+			if is_instance_valid(_player) and _player.can_swap_loadout():
+				_player.equip_accessory(a_id)
+		)
+		_dock_acc_container.add_child(b)
+		_quick_acc_btns[a_id] = b
+		var is_active := is_instance_valid(_player) and _player.accessory_id == a_id
+		_style_dock_btn(b, is_active, acfg.get("color", COL_GOLD))
+
+func _universe_display_short(univ: String) -> String:
+	match univ:
+		"원피스":
+			return "원피스"
+		"나루토":
+			return "나루토"
+		"롤(LoL)":
+			return "롤 LoL"
+		"오리지널":
+			return "오리지널"
+	return univ
+
+func _universe_color(univ: String) -> Color:
+	match univ:
+		"원피스":
+			return COL_CRIMSON
+		"나루토":
+			return COL_ORANGE
+		"롤(LoL)":
+			return COL_CYAN
+		"오리지널":
+			return COL_PURPLE
+	return COL_GOLD
+
+# ==============================================================================
+# SHARED 3D CHARACTER TURNAROUND PEDESTAL (SubViewport + SDCharacterRig)
+# ==============================================================================
+
+func _create_3d_preview_stage(interactive_drag: bool, min_size: Vector2) -> Dictionary:
+	var frame := PanelContainer.new()
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	frame.custom_minimum_size = min_size
+	var fst := StyleBoxFlat.new()
+	fst.bg_color = Color(0.032, 0.048, 0.105, 0.96)
+	fst.border_color = Color(0.24, 0.72, 1.0, 0.55)
+	fst.set_border_width_all(2)
+	fst.set_corner_radius_all(10)
+	fst.set_content_margin_all(4)
+	frame.add_theme_stylebox_override("panel", fst)
+
+	var overlay_box := Control.new()
+	overlay_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	overlay_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	frame.add_child(overlay_box)
+
+	var svc := SubViewportContainer.new()
+	svc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	svc.stretch = true
+	svc.mouse_filter = Control.MOUSE_FILTER_STOP if interactive_drag else Control.MOUSE_FILTER_PASS
+	overlay_box.add_child(svc)
+
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	vp.transparent_bg = true
+	vp.msaa_3d = Viewport.MSAA_2X
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	svc.add_child(vp)
+
+	# Clean anime studio lighting + Environment (balanced so cel-shaded skin never blows out white)
+	var we := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.54, 0.66, 0.88)
+	env.ambient_light_energy = 0.36
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.glow_enabled = false
+	we.environment = env
+	vp.add_child(we)
+
+	var key_light := DirectionalLight3D.new()
+	key_light.rotation_degrees = Vector3(-30.0, 36.0, 0.0)
+	key_light.light_energy = 0.88
+	key_light.light_color = Color(1.0, 0.96, 0.90)
+	vp.add_child(key_light)
+
+	var rim_light := DirectionalLight3D.new()
+	rim_light.rotation_degrees = Vector3(-16.0, -142.0, 0.0)
+	rim_light.light_energy = 0.52
+	rim_light.light_color = Color(0.42, 0.84, 1.0)
+	vp.add_child(rim_light)
+
+	var cam := Camera3D.new()
+	cam.fov = 34.0
+	cam.position = Vector3(0.0, 1.12, 3.95)
+	vp.add_child(cam)
+	cam.look_at_from_position(Vector3(0.0, 1.12, 3.95), Vector3(0.0, 0.98, 0.0), Vector3.UP)
+
+	var pivot := Node3D.new()
+	pivot.name = "TurnaroundPivot"
+	vp.add_child(pivot)
+
+	# Glowing Cyber Pedestal Base
+	var base := MeshInstance3D.new()
+	var bcyl := CylinderMesh.new()
+	bcyl.top_radius = 0.70
+	bcyl.bottom_radius = 0.78
+	bcyl.height = 0.11
+	base.mesh = bcyl
+	base.position = Vector3(0.0, -0.02, 0.0)
+	var bmat := StandardMaterial3D.new()
+	bmat.albedo_color = Color(0.08, 0.12, 0.22)
+	bmat.metallic = 0.65
+	bmat.roughness = 0.28
+	base.material_override = bmat
+	pivot.add_child(base)
+
+	var ring := MeshInstance3D.new()
+	var rtor := TorusMesh.new()
+	rtor.inner_radius = 0.68
+	rtor.outer_radius = 0.75
+	ring.mesh = rtor
+	ring.position = Vector3(0.0, 0.04, 0.0)
+	var rmat := StandardMaterial3D.new()
+	rmat.albedo_color = COL_CYAN
+	rmat.emission_enabled = true
+	rmat.emission = COL_CYAN
+	rmat.emission_energy_multiplier = 1.6
+	ring.material_override = rmat
+	pivot.add_child(ring)
+
+	var rig := SDCharacterRig.new()
+	rig.position = Vector3(0.0, 0.05, 0.0)
+	pivot.add_child(rig)
+	rig.build()
+
+	if interactive_drag:
+		var hint := Label.new()
+		hint.text = "◀ 마우스 드래그 360° 회전 ▶"
+		hint.anchor_left = 0.0
+		hint.anchor_right = 1.0
+		hint.anchor_top = 1.0
+		hint.anchor_bottom = 1.0
+		hint.offset_top = -22
+		hint.offset_bottom = -2
+		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hint.add_theme_font_size_override("font_size", 11)
+		hint.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0, 0.85))
+		overlay_box.add_child(hint)
+
+	var stage := {
+		"frame": frame,
+		"container": svc,
+		"viewport": vp,
+		"pivot": pivot,
+		"rig": rig,
+		"ring_mat": rmat,
+		"dragging": false,
+	}
+
+	if interactive_drag:
+		svc.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+				stage["dragging"] = ev.pressed
+			elif ev is InputEventMouseMotion and bool(stage.get("dragging", false)):
+				var p: Node3D = stage["pivot"]
+				p.rotation.y += ev.relative.x * 0.014
+		)
+
+	return stage
+
+func _sync_preview_rig(stage: Dictionary) -> void:
+	if stage.is_empty() or not is_instance_valid(_player):
+		return
+	var rig: SDCharacterRig = stage["rig"]
+	rig.apply_style_visuals(_player.style_id, _player.style_cfg)
+
+	var rmat: StandardMaterial3D = stage["ring_mat"]
+	var acc_col: Color = _player.accessory_cfg.get("color", COL_CYAN)
+	rmat.albedo_color = acc_col
+	rmat.emission = acc_col
+
+	# Clone live 3D accessory meshes directly from player's SDCharacterRig sockets!
+	if _player.sd_rig != null:
+		_clone_socket_meshes(_player.sd_rig.left_hand_attach, rig.left_hand_attach)
+		_clone_socket_meshes(_player.sd_rig.right_hand_attach, rig.right_hand_attach)
+		_clone_socket_meshes(_player.sd_rig.accessory_head_attach, rig.accessory_head_attach)
+		_clone_socket_meshes(_player.sd_rig.accessory_back_attach, rig.accessory_back_attach)
+
+func _clone_socket_meshes(src: Node3D, dst: Node3D) -> void:
+	if src == null or dst == null:
+		return
+	for old_c in dst.get_children():
+		old_c.queue_free()
+	for child in src.get_children():
+		if child.is_queued_for_deletion():
+			continue
+		if is_instance_valid(_player) and child == _player.held_item_visual:
+			continue
+		var dup := child.duplicate()
+		if dup != null:
+			dst.add_child(dup)
+
+# ==============================================================================
+# SCREEN 1: FULL-SCREEN GETAMPED MAIN LOBBY (_lobby_overlay)
+# ==============================================================================
+
+func _build_lobby_screen(parent: Control) -> void:
+	_lobby_overlay = ColorRect.new()
+	_lobby_overlay.name = "MainLobbyScreen"
+	_lobby_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_lobby_overlay.color = COL_BG_SCREEN
+	_lobby_overlay.visible = false
+	parent.add_child(_lobby_overlay)
+
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	_lobby_overlay.add_child(margin)
+
+	var root_v := VBoxContainer.new()
+	root_v.add_theme_constant_override("separation", 10)
+	margin.add_child(root_v)
+
+	# --- TOP BAR: Neon Logo + Navigation Tabs + Player Rank/GM Badge ---
+	var top_bar := _make_header_bar_panel(COL_CYAN)
+	root_v.add_child(top_bar)
+
+	var top_h := HBoxContainer.new()
+	top_h.add_theme_constant_override("separation", 10)
+	top_bar.add_child(top_h)
+
+	var logo_box := HBoxContainer.new()
+	logo_box.add_theme_constant_override("separation", 6)
+	top_h.add_child(logo_box)
+
+	var logo_lbl := Label.new()
+	logo_lbl.text = "EMPED"
+	logo_lbl.add_theme_font_size_override("font_size", 24)
+	logo_lbl.add_theme_color_override("font_color", COL_GOLD)
+	logo_lbl.add_theme_color_override("font_outline_color", Color(0.10, 0.36, 0.72))
+	logo_lbl.add_theme_constant_override("outline_size", 4)
+	logo_box.add_child(logo_lbl)
+
+	var sub_logo := Label.new()
+	sub_logo.text = "ALL-STAR"
+	sub_logo.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	sub_logo.add_theme_font_size_override("font_size", 11)
+	sub_logo.add_theme_color_override("font_color", COL_CYAN)
+	logo_box.add_child(sub_logo)
+
+	var nav_row := HBoxContainer.new()
+	nav_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nav_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	nav_row.add_theme_constant_override("separation", 6)
+	top_h.add_child(nav_row)
+
+	var tab_lobby := _make_nav_tab_btn("[대전 로비]", true, COL_CYAN)
+	nav_row.add_child(tab_lobby)
+
+	var tab_room := _make_nav_tab_btn("[게임 대기방]", false, COL_BLUE)
+	tab_room.pressed.connect(toggle_waiting_room)
+	nav_row.add_child(tab_room)
+
+	var tab_myroom := _make_nav_tab_btn("[마이룸 · 3D 장비]", false, COL_PURPLE)
+	tab_myroom.pressed.connect(toggle_myroom)
+	nav_row.add_child(tab_myroom)
+
+	var tab_hq := _make_nav_tab_btn("[3D 연습장 바로가기]", false, COL_GREEN)
+	tab_hq.pressed.connect(func() -> void:
+		if _main:
+			close_all_modals()
+			_main.start_mode(MainGame.GameMode.HQ_TRAINING)
+	)
+	nav_row.add_child(tab_hq)
+
+	var rank_panel := PanelContainer.new()
+	var rst := StyleBoxFlat.new()
+	rst.bg_color = Color(0.12, 0.10, 0.04, 0.90)
+	rst.border_color = COL_GOLD
+	rst.set_border_width_all(1)
+	rst.set_corner_radius_all(8)
+	rst.content_margin_left = 10
+	rst.content_margin_right = 10
+	rst.content_margin_top = 5
+	rst.content_margin_bottom = 5
+	rank_panel.add_theme_stylebox_override("panel", rst)
+	top_h.add_child(rank_panel)
+
+	var rank_lbl := Label.new()
+	rank_lbl.text = "★ Lv.12 에이스  |  12,400 GM"
+	rank_lbl.add_theme_font_size_override("font_size", 12)
+	rank_lbl.add_theme_color_override("font_color", COL_GOLD)
+	rank_panel.add_child(rank_lbl)
+
+	# --- MIDDLE 2-COLUMN BODY ---
+	var mid_h := HBoxContainer.new()
+	mid_h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mid_h.add_theme_constant_override("separation", 12)
+	root_v.add_child(mid_h)
+
+	# LEFT COLUMN: 3D Turnaround Character Pedestal + Loadout Chip + Quick Actions
+	var left_panel := _make_screen_panel(COL_CYAN)
+	left_panel.custom_minimum_size = Vector2(288, 0)
+	left_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_panel.size_flags_stretch_ratio = 0.29
+	mid_h.add_child(left_panel)
+
+	var lv := VBoxContainer.new()
+	lv.add_theme_constant_override("separation", 7)
+	left_panel.add_child(lv)
+
+	var l_hdr := HBoxContainer.new()
+	lv.add_child(l_hdr)
+	var lf_title := _make_section_label("MY FIGHTER 3D")
+	lf_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l_hdr.add_child(lf_title)
+	_lobby_player_tag_lbl = Label.new()
+	_lobby_player_tag_lbl.text = "1P · 플레이어"
+	_lobby_player_tag_lbl.add_theme_font_size_override("font_size", 11)
+	_lobby_player_tag_lbl.add_theme_color_override("font_color", COL_GOLD)
+	l_hdr.add_child(_lobby_player_tag_lbl)
+
+	_lobby_preview = _create_3d_preview_stage(false, Vector2(240, 180))
+	lv.add_child(_lobby_preview["frame"])
+
+	var chip_panel := _make_sub_panel(COL_GOLD)
+	lv.add_child(chip_panel)
+	var chip_v := VBoxContainer.new()
+	chip_v.add_theme_constant_override("separation", 2)
+	chip_panel.add_child(chip_v)
+
+	_lobby_loadout_lbl = Label.new()
+	_lobby_loadout_lbl.text = "격투가 + 이글 화염 주먹"
+	_lobby_loadout_lbl.clip_text = true
+	_lobby_loadout_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_lobby_loadout_lbl.add_theme_font_size_override("font_size", 13)
+	_lobby_loadout_lbl.add_theme_color_override("font_color", COL_TEXT)
+	chip_v.add_child(_lobby_loadout_lbl)
+
+	_lobby_univ_lbl = Label.new()
+	_lobby_univ_lbl.text = "★ 원피스  |  Z+C / Z+X / Z+XC"
+	_lobby_univ_lbl.clip_text = true
+	_lobby_univ_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_lobby_univ_lbl.add_theme_font_size_override("font_size", 11)
+	_lobby_univ_lbl.add_theme_color_override("font_color", COL_GOLD)
+	chip_v.add_child(_lobby_univ_lbl)
+
+	var qa_row := HBoxContainer.new()
+	qa_row.add_theme_constant_override("separation", 6)
+	lv.add_child(qa_row)
+
+	var qa_myroom := _make_pill_btn("마이룸 장비 교체", Color(0.54, 0.28, 0.88), true)
+	qa_myroom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	qa_myroom.pressed.connect(toggle_myroom)
+	qa_row.add_child(qa_myroom)
+
+	var qa_hq := _make_pill_btn("3D 연습장 입장", Color(0.16, 0.66, 0.42), true)
+	qa_hq.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	qa_hq.pressed.connect(func() -> void:
+		if _main:
+			close_all_modals()
+			_main.start_mode(MainGame.GameMode.HQ_TRAINING)
+	)
+	qa_row.add_child(qa_hq)
+
+	# CENTER MAIN AREA: Room List Table + Filter Pills + Online 4-Char Code Join Bar
+	var center_panel := _make_screen_panel(COL_BLUE)
+	center_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center_panel.size_flags_stretch_ratio = 0.71
+	mid_h.add_child(center_panel)
+
+	var cv := VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 7)
+	center_panel.add_child(cv)
+
+	var filter_row := HBoxContainer.new()
+	filter_row.add_theme_constant_override("separation", 6)
+	cv.add_child(filter_row)
+
+	var rlist_title := _make_section_label("대전 방 목록  |  ROOM LIST")
+	rlist_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	filter_row.add_child(rlist_title)
+
+	for f_name in ["전체", "1:1 듀얼", "4인 난투", "2:2 팀전", "챌린지 보스"]:
+		var fb := _make_card_btn(f_name, true)
+		fb.pressed.connect(func() -> void:
+			_lobby_active_filter = f_name
+			_rebuild_lobby_room_list()
+		)
+		filter_row.add_child(fb)
+		_lobby_filter_btns[f_name] = fb
+
+	# Table Column Header Strip
+	var tbl_hdr_panel := PanelContainer.new()
+	var th_st := StyleBoxFlat.new()
+	th_st.bg_color = Color(0.04, 0.06, 0.12, 0.95)
+	th_st.border_color = Color(0.26, 0.44, 0.72, 0.45)
+	th_st.border_width_bottom = 1
+	th_st.set_corner_radius_all(6)
+	th_st.content_margin_left = 10
+	th_st.content_margin_right = 10
+	th_st.content_margin_top = 4
+	th_st.content_margin_bottom = 4
+	tbl_hdr_panel.add_theme_stylebox_override("panel", th_st)
+	cv.add_child(tbl_hdr_panel)
+
+	var th_h := HBoxContainer.new()
+	th_h.add_theme_constant_override("separation", 8)
+	tbl_hdr_panel.add_child(th_h)
+	_add_table_hdr_lbl(th_h, "No.", 46, HORIZONTAL_ALIGNMENT_CENTER)
+	_add_table_hdr_lbl(th_h, "방 제목 (클릭하여 즉시 입장)", 0, HORIZONTAL_ALIGNMENT_LEFT, true)
+	_add_table_hdr_lbl(th_h, "모드", 92, HORIZONTAL_ALIGNMENT_CENTER)
+	_add_table_hdr_lbl(th_h, "스테이지", 110, HORIZONTAL_ALIGNMENT_CENTER)
+	_add_table_hdr_lbl(th_h, "인원", 50, HORIZONTAL_ALIGNMENT_CENTER)
+	_add_table_hdr_lbl(th_h, "상태", 68, HORIZONTAL_ALIGNMENT_CENTER)
+
+	var room_scroll := ScrollContainer.new()
+	room_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	room_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	cv.add_child(room_scroll)
+
+	_lobby_room_list_vbox = VBoxContainer.new()
+	_lobby_room_list_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lobby_room_list_vbox.add_theme_constant_override("separation", 5)
+	room_scroll.add_child(_lobby_room_list_vbox)
+	_rebuild_lobby_room_list()
+
+	# Quick 4-Char Online Room Code Join Bar
+	var code_bar := _make_sub_panel(COL_CYAN)
+	cv.add_child(code_bar)
+	var code_h := HBoxContainer.new()
+	code_h.add_theme_constant_override("separation", 8)
+	code_bar.add_child(code_h)
+
+	var code_lbl := Label.new()
+	code_lbl.text = "온라인 4자리 방코드 빠른 참가:"
+	code_lbl.add_theme_font_size_override("font_size", 12)
+	code_lbl.add_theme_color_override("font_color", COL_CYAN)
+	code_h.add_child(code_lbl)
+
+	_lobby_code_edit = LineEdit.new()
+	_lobby_code_edit.placeholder_text = "예: A7K2"
+	_lobby_code_edit.max_length = 6
+	_lobby_code_edit.custom_minimum_size = Vector2(110, 30)
+	_lobby_code_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	code_h.add_child(_lobby_code_edit)
+
+	var l_join_btn := _make_pill_btn("코드 입장", Color(0.18, 0.72, 0.42), true)
+	l_join_btn.pressed.connect(func() -> void:
+		var code := _lobby_code_edit.text.strip_edges().to_upper()
+		if _net_code_edit:
+			_net_code_edit.text = code
+		if _main and _main.net and code.length() >= 4:
+			var url := _net_url_edit.text if _net_url_edit else NetManager.DEFAULT_RELAY_URL
+			_main.net.join_room(url, code, _get_player_nickname())
+		toggle_waiting_room()
+	)
+	code_h.add_child(l_join_btn)
+
+	var l_host_btn := _make_pill_btn("온라인 방 생성", Color(0.16, 0.52, 0.94), true)
+	l_host_btn.pressed.connect(func() -> void:
+		if _main and _main.net:
+			var url := _net_url_edit.text if _net_url_edit else NetManager.DEFAULT_RELAY_URL
+			_main.net.create_room(url, _get_player_nickname())
+		toggle_waiting_room()
+	)
+	code_h.add_child(l_host_btn)
+
+	# --- BOTTOM AREA: Interactive Lobby Chat + Arcade Quick Start / Create Room CTAs ---
+	var bot_h := HBoxContainer.new()
+	bot_h.custom_minimum_size = Vector2(0, 146)
+	bot_h.add_theme_constant_override("separation", 12)
+	root_v.add_child(bot_h)
+
+	var chat_panel := _make_screen_panel(COL_BORDER)
+	chat_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chat_panel.size_flags_stretch_ratio = 0.68
+	bot_h.add_child(chat_panel)
+
+	var chat_v := VBoxContainer.new()
+	chat_v.add_theme_constant_override("separation", 5)
+	chat_panel.add_child(chat_v)
+
+	var ch_hdr := Label.new()
+	ch_hdr.text = "로비 채팅  |  CHANNEL #1 [ALL-STAR 자유 채널]"
+	ch_hdr.add_theme_font_size_override("font_size", 11)
+	ch_hdr.add_theme_color_override("font_color", COL_CYAN)
+	chat_v.add_child(ch_hdr)
+
+	_lobby_chat_scroll = ScrollContainer.new()
+	_lobby_chat_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_lobby_chat_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	chat_v.add_child(_lobby_chat_scroll)
+
+	_lobby_chat_vbox = VBoxContainer.new()
+	_lobby_chat_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lobby_chat_vbox.add_theme_constant_override("separation", 2)
+	_lobby_chat_scroll.add_child(_lobby_chat_vbox)
+
+	var chat_in_row := HBoxContainer.new()
+	chat_in_row.add_theme_constant_override("separation", 6)
+	chat_v.add_child(chat_in_row)
+
+	_lobby_chat_edit = LineEdit.new()
+	_lobby_chat_edit.placeholder_text = "로비 채팅 메시지를 입력하고 Enter를 누르세요..."
+	_lobby_chat_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lobby_chat_edit.text_submitted.connect(_on_lobby_chat_submitted)
+	chat_in_row.add_child(_lobby_chat_edit)
+
+	var send_btn := _make_pill_btn("전송", Color(0.22, 0.44, 0.78), true)
+	send_btn.pressed.connect(func() -> void: _on_lobby_chat_submitted(_lobby_chat_edit.text))
+	chat_in_row.add_child(send_btn)
+
+	_append_chat_line(_lobby_chat_vbox, _lobby_chat_scroll, "[시스템]", "EMPED ALL-STAR ARENA 로비에 오신 것을 환영합니다!", COL_GOLD)
+	_append_chat_line(_lobby_chat_vbox, _lobby_chat_scroll, "[안내]", "원피스(9)·나루토(4)·롤 LoL(4)·오리지널 총 18종 액세서리 마이룸에서 즉시 교체 가능!", COL_CYAN)
+	_append_chat_line(_lobby_chat_vbox, _lobby_chat_scroll, "[에이스]", "4인 올스타 난투 하실 분 [002] 방 클릭해서 바로 입장하세요!", COL_TEXT)
+
+	# Arcade Action Buttons Column
+	var cta_col := VBoxContainer.new()
+	cta_col.custom_minimum_size = Vector2(268, 0)
+	cta_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cta_col.size_flags_stretch_ratio = 0.32
+	cta_col.add_theme_constant_override("separation", 8)
+	bot_h.add_child(cta_col)
+
+	_lobby_quick_btn = _make_pill_btn("⚡ 빠른 시작  (QUICK START)", COL_ORANGE, true)
+	_lobby_quick_btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_lobby_quick_btn.add_theme_font_size_override("font_size", 17)
+	_lobby_quick_btn.pressed.connect(func() -> void:
+		if _main:
+			var target := _main.current_mode
+			if target == MainGame.GameMode.HQ_TRAINING:
+				target = MainGame.GameMode.DUEL_1V1
+			close_all_modals()
+			_main.start_mode(target)
+	)
+	cta_col.add_child(_lobby_quick_btn)
+
+	var create_btn := _make_pill_btn("＋ 방 만들기  (CREATE ROOM)", COL_BLUE, true)
+	create_btn.custom_minimum_size = Vector2(0, 50)
+	create_btn.add_theme_font_size_override("font_size", 15)
+	create_btn.pressed.connect(toggle_waiting_room)
+	cta_col.add_child(create_btn)
+
+func _add_table_hdr_lbl(parent: HBoxContainer, txt: String, min_w: int, align: HorizontalAlignment, expand: bool = false) -> void:
+	var l := Label.new()
+	l.text = txt
+	l.horizontal_alignment = align
+	if expand:
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	else:
+		l.custom_minimum_size = Vector2(min_w, 0)
+	l.add_theme_font_size_override("font_size", 11)
+	l.add_theme_color_override("font_color", COL_SUBTEXT)
+	parent.add_child(l)
+
+func _rebuild_lobby_room_list() -> void:
+	if _lobby_room_list_vbox == null:
+		return
+	for f_key in _lobby_filter_btns.keys():
+		_set_card_btn_active(_lobby_filter_btns[f_key], f_key == _lobby_active_filter, COL_CYAN)
+	for c in _lobby_room_list_vbox.get_children():
+		c.queue_free()
+
+	for r in PRESET_ROOMS:
+		var m_tag := str(r["mode_tag"])
+		if _lobby_active_filter != "전체" and m_tag != _lobby_active_filter:
+			continue
+		var accent: Color = r["accent"]
+		var row_btn := Button.new()
+		row_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row_btn.custom_minimum_size = Vector2(0, 42)
+		row_btn.focus_mode = Control.FOCUS_ALL
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color(0.085, 0.115, 0.195, 0.94)
+		st.border_color = accent
+		st.border_width_left = 5
+		st.border_width_top = 1
+		st.border_width_right = 1
+		st.border_width_bottom = 1
+		st.set_corner_radius_all(7)
+		var hov := st.duplicate()
+		hov.bg_color = Color(0.135, 0.185, 0.305, 0.98)
+		var prs := st.duplicate()
+		prs.bg_color = Color(accent.r * 0.30, accent.g * 0.30, accent.b * 0.30, 0.98)
+		row_btn.add_theme_stylebox_override("normal", st)
+		row_btn.add_theme_stylebox_override("hover", hov)
+		row_btn.add_theme_stylebox_override("pressed", prs)
+
+		var rh := HBoxContainer.new()
+		rh.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		rh.offset_left = 10
+		rh.offset_right = -10
+		rh.add_theme_constant_override("separation", 8)
+		rh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row_btn.add_child(rh)
+
+		var no_lbl := Label.new()
+		no_lbl.text = "[%s]" % str(r["no"])
+		no_lbl.custom_minimum_size = Vector2(46, 0)
+		no_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		no_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		no_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		no_lbl.add_theme_font_size_override("font_size", 12)
+		no_lbl.add_theme_color_override("font_color", COL_GOLD)
+		rh.add_child(no_lbl)
+
+		var t_lbl := Label.new()
+		t_lbl.text = str(r["title"])
+		t_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		t_lbl.clip_text = true
+		t_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		t_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		t_lbl.add_theme_font_size_override("font_size", 13)
+		t_lbl.add_theme_color_override("font_color", COL_TEXT)
+		rh.add_child(t_lbl)
+
+		var m_lbl := Label.new()
+		m_lbl.text = m_tag
+		m_lbl.custom_minimum_size = Vector2(92, 0)
+		m_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		m_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		m_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		m_lbl.add_theme_font_size_override("font_size", 12)
+		m_lbl.add_theme_color_override("font_color", accent.lightened(0.2))
+		rh.add_child(m_lbl)
+
+		var st_lbl := Label.new()
+		st_lbl.text = _short_stage_name(r["stage"])
+		st_lbl.custom_minimum_size = Vector2(110, 0)
+		st_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		st_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		st_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		st_lbl.add_theme_font_size_override("font_size", 11)
+		st_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
+		rh.add_child(st_lbl)
+
+		var p_lbl := Label.new()
+		p_lbl.text = str(r["players"])
+		p_lbl.custom_minimum_size = Vector2(50, 0)
+		p_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		p_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		p_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p_lbl.add_theme_font_size_override("font_size", 12)
+		p_lbl.add_theme_color_override("font_color", COL_TEXT)
+		rh.add_child(p_lbl)
+
+		var s_lbl := Label.new()
+		s_lbl.text = str(r["status"])
+		s_lbl.custom_minimum_size = Vector2(68, 0)
+		s_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		s_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		s_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		s_lbl.add_theme_font_size_override("font_size", 11)
+		s_lbl.add_theme_color_override("font_color", COL_GREEN)
+		rh.add_child(s_lbl)
+
+		row_btn.pressed.connect(func() -> void:
+			if _main:
+				_main.current_mode = r["mode"]
+				_main.selected_stage = r["stage"]
+			_room_selected_title = "[%s] %s" % [str(r["no"]), str(r["title"])]
+			toggle_waiting_room()
+		)
+		_lobby_room_list_vbox.add_child(row_btn)
+
+func _on_lobby_chat_submitted(raw_text: String) -> void:
+	var txt := raw_text.strip_edges()
+	if txt == "":
+		return
+	_lobby_chat_edit.text = ""
+	_append_chat_line(_lobby_chat_vbox, _lobby_chat_scroll, "[%s]" % _get_player_nickname(), txt, COL_TEXT)
+
+func _append_chat_line(vbox: VBoxContainer, scroll: ScrollContainer, sender: String, msg: String, col: Color) -> void:
+	if vbox == null:
+		return
+	var lbl := Label.new()
+	lbl.text = "%s %s" % [sender, msg]
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.add_theme_color_override("font_color", col)
+	vbox.add_child(lbl)
+	while vbox.get_child_count() > 40:
+		vbox.get_child(0).queue_free()
+	if scroll:
+		scroll.call_deferred("set_v_scroll", 999999)
+
+func _refresh_lobby_loadout_display() -> void:
+	if not is_instance_valid(_player) or _lobby_loadout_lbl == null:
+		return
+	var s_name := str(_player.style_cfg.get("name", "격투가"))
+	var a_name := str(_player.accessory_cfg.get("name", "이글 화염 주먹"))
+	var a_univ := str(_player.accessory_cfg.get("universe", "원피스"))
+	var a_col: Color = _player.accessory_cfg.get("color", COL_GOLD)
+	_lobby_loadout_lbl.text = "%s  +  %s" % [s_name, a_name]
+	_lobby_univ_lbl.text = "★ [%s]  |  Z+C / Z+X / Z+XC 필살기" % a_univ
+	_lobby_univ_lbl.add_theme_color_override("font_color", a_col.lightened(0.25))
+	if _lobby_player_tag_lbl:
+		_lobby_player_tag_lbl.text = "1P · %s" % _get_player_nickname()
+	_sync_preview_rig(_lobby_preview)
+
+func _refresh_lobby_overlay() -> void:
+	if _lobby_overlay == null:
+		return
+	_refresh_lobby_loadout_display()
+
+# ==============================================================================
+# SCREEN 2: FULL-SCREEN GETAMPED RED/BLUE WAITING ROOM (_room_overlay)
+# ==============================================================================
+
+func _build_waiting_room_screen(parent: Control) -> void:
 	_room_overlay = ColorRect.new()
+	_room_overlay.name = "WaitingRoomScreen"
 	_room_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_room_overlay.color = Color(0.02, 0.03, 0.07, 0.76)
+	_room_overlay.color = COL_BG_SCREEN
 	_room_overlay.visible = false
 	parent.add_child(_room_overlay)
 
-	var cc := CenterContainer.new()
-	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_room_overlay.add_child(cc)
-
-	_room_card = _make_modal_panel(COL_CYAN)
-	_room_card.custom_minimum_size = Vector2(840, 0)
-	cc.add_child(_room_card)
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	_room_overlay.add_child(margin)
 
 	var root_v := VBoxContainer.new()
-	root_v.add_theme_constant_override("separation", 14)
-	_room_card.add_child(root_v)
+	root_v.add_theme_constant_override("separation", 10)
+	margin.add_child(root_v)
 
-	# Modal Header
-	var hdr_row := HBoxContainer.new()
-	root_v.add_child(hdr_row)
-	var hdr := Label.new()
-	hdr.text = "EMPED 대전 대기실  |  WAITING ROOM"
-	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hdr.add_theme_font_size_override("font_size", 22)
-	hdr.add_theme_color_override("font_color", COL_GOLD)
-	hdr_row.add_child(hdr)
+	# --- TOP BAR: Back-to-Lobby + Room Title + Online 4-Char Code Banner & Copy ---
+	var top_bar := _make_header_bar_panel(COL_BLUE)
+	root_v.add_child(top_bar)
 
-	var x_btn := _make_pill_btn("✕ 닫기", Color(0.30, 0.34, 0.44))
-	x_btn.pressed.connect(close_all_modals)
-	hdr_row.add_child(x_btn)
+	var hdr_h := HBoxContainer.new()
+	hdr_h.add_theme_constant_override("separation", 10)
+	top_bar.add_child(hdr_h)
 
-	# 2-Column Body
+	var back_btn := _make_pill_btn("◀ 로비로", Color(0.22, 0.30, 0.46), true)
+	back_btn.pressed.connect(show_lobby)
+	hdr_h.add_child(back_btn)
+
+	_room_title_lbl = Label.new()
+	_room_title_lbl.text = _room_selected_title
+	_room_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_room_title_lbl.clip_text = true
+	_room_title_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_room_title_lbl.add_theme_font_size_override("font_size", 18)
+	_room_title_lbl.add_theme_color_override("font_color", COL_GOLD)
+	hdr_h.add_child(_room_title_lbl)
+
+	# Online 4-Char Room Code Banner
+	_net_code_box = PanelContainer.new()
+	var cb_st := StyleBoxFlat.new()
+	cb_st.bg_color = Color(0.14, 0.11, 0.04, 0.92)
+	cb_st.border_color = COL_GOLD
+	cb_st.set_border_width_all(2)
+	cb_st.set_corner_radius_all(8)
+	cb_st.content_margin_left = 10
+	cb_st.content_margin_right = 8
+	cb_st.content_margin_top = 4
+	cb_st.content_margin_bottom = 4
+	_net_code_box.add_theme_stylebox_override("panel", cb_st)
+	hdr_h.add_child(_net_code_box)
+
+	var cb_h := HBoxContainer.new()
+	cb_h.add_theme_constant_override("separation", 8)
+	_net_code_box.add_child(cb_h)
+
+	_net_code_display = Label.new()
+	_net_code_display.text = "방 코드: OFFLINE"
+	_net_code_display.add_theme_font_size_override("font_size", 14)
+	_net_code_display.add_theme_color_override("font_color", COL_GOLD)
+	cb_h.add_child(_net_code_display)
+
+	_net_copy_btn = _make_compact_pill_btn("초대 링크 복사", Color(0.86, 0.56, 0.12))
+	_net_copy_btn.visible = false
+	_net_copy_btn.pressed.connect(func() -> void:
+		if _main and _main.net and _main.net.room_code != "":
+			var share_url := NetManager.build_share_url(_main.net.room_code, _net_url_edit.text)
+			DisplayServer.clipboard_set(share_url)
+			_net_status_lbl.text = "초대 링크 복사 완료! 친구에게 붙여넣기 하세요."
+	)
+	cb_h.add_child(_net_copy_btn)
+
+	var close_btn := _make_pill_btn("✕ 닫기", Color(0.32, 0.36, 0.48), true)
+	close_btn.pressed.connect(close_all_modals)
+	hdr_h.add_child(close_btn)
+
+	# --- MAIN 2-COLUMN BODY ---
 	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 16)
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cols.add_theme_constant_override("separation", 12)
 	root_v.add_child(cols)
 
-	# LEFT COLUMN: Game Mode, Stage, Rules
-	var left_col := VBoxContainer.new()
-	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_col.size_flags_stretch_ratio = 1.05
-	left_col.add_theme_constant_override("separation", 10)
-	cols.add_child(left_col)
+	# LEFT COLUMN: Stage + Mode + Rules + Online Relay Controls
+	var left_panel := _make_screen_panel(COL_CYAN)
+	left_panel.custom_minimum_size = Vector2(360, 0)
+	left_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_panel.size_flags_stretch_ratio = 0.40
+	cols.add_child(left_panel)
 
-	left_col.add_child(_make_section_label("1. 게임 모드"))
-	var mode_grid := GridContainer.new()
-	mode_grid.columns = 3
-	mode_grid.add_theme_constant_override("h_separation", 6)
-	mode_grid.add_theme_constant_override("v_separation", 6)
-	left_col.add_child(mode_grid)
-	var mode_defs := [
-		[MainGame.GameMode.DUEL_1V1, "1:1 듀얼"],
-		[MainGame.GameMode.FFA_4P, "4인 난투"],
-		[MainGame.GameMode.TEAM_2V2, "2:2 팀전"],
-		[MainGame.GameMode.CHALLENGE, "챌린지 (보스)"],
-		[MainGame.GameMode.HQ_TRAINING, "본부 연습장"],
-	]
-	for md in mode_defs:
-		var m_id: MainGame.GameMode = md[0]
-		var btn := _make_card_btn(md[1])
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.pressed.connect(func() -> void:
-			if _main:
-				_main.current_mode = m_id
-				_refresh_room_overlay()
-		)
-		mode_grid.add_child(btn)
-		_room_mode_btns[m_id] = btn
+	var lv := VBoxContainer.new()
+	lv.add_theme_constant_override("separation", 7)
+	left_panel.add_child(lv)
 
-	left_col.add_child(_make_section_label("2. 스테이지 (2.4배 광활 맵)"))
+	lv.add_child(_make_section_label("1. 스테이지 선택"))
+	_room_stage_preview_panel = _make_sub_panel(COL_GOLD)
+	lv.add_child(_room_stage_preview_panel)
+	_room_stage_preview_lbl = Label.new()
+	_room_stage_preview_lbl.text = "천공 콜로세움 — 2.4배 광활 공중 아레나"
+	_room_stage_preview_lbl.clip_text = true
+	_room_stage_preview_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_room_stage_preview_lbl.add_theme_font_size_override("font_size", 12)
+	_room_stage_preview_lbl.add_theme_color_override("font_color", COL_GOLD)
+	_room_stage_preview_panel.add_child(_room_stage_preview_lbl)
+
 	var st_row := HBoxContainer.new()
-	st_row.add_theme_constant_override("separation", 8)
-	left_col.add_child(st_row)
+	st_row.add_theme_constant_override("separation", 6)
+	lv.add_child(st_row)
 	for st_id in [ArenaBuilder.StageId.SKY_ARENA, ArenaBuilder.StageId.ROOFTOP_RING]:
-		var btn := _make_card_btn(ArenaBuilder.get_stage_name(st_id))
+		var btn := _make_card_btn(_short_stage_name(st_id), true)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.pressed.connect(func() -> void:
 			if _main:
@@ -936,12 +1929,37 @@ func _build_waiting_room_modal(parent: Control) -> void:
 		st_row.add_child(btn)
 		_room_stage_btns[st_id] = btn
 
-	left_col.add_child(_make_section_label("3. 규칙 (스톡 · 필드 아이템)"))
+	lv.add_child(_make_section_label("2. 게임 모드"))
+	var mode_grid := GridContainer.new()
+	mode_grid.columns = 3
+	mode_grid.add_theme_constant_override("h_separation", 6)
+	mode_grid.add_theme_constant_override("v_separation", 5)
+	lv.add_child(mode_grid)
+	var mode_defs := [
+		[MainGame.GameMode.DUEL_1V1, "1:1 듀얼"],
+		[MainGame.GameMode.FFA_4P, "4인 난투"],
+		[MainGame.GameMode.TEAM_2V2, "2:2 팀전"],
+		[MainGame.GameMode.CHALLENGE, "챌린지"],
+		[MainGame.GameMode.HQ_TRAINING, "연습장"],
+	]
+	for md in mode_defs:
+		var m_id: MainGame.GameMode = md[0]
+		var btn := _make_card_btn(md[1], true)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.pressed.connect(func() -> void:
+			if _main:
+				_main.current_mode = m_id
+				_refresh_room_overlay()
+		)
+		mode_grid.add_child(btn)
+		_room_mode_btns[m_id] = btn
+
+	lv.add_child(_make_section_label("3. 매치 규칙 (스톡 · 필드 아이템)"))
 	var rule_row := HBoxContainer.new()
-	rule_row.add_theme_constant_override("separation", 6)
-	left_col.add_child(rule_row)
+	rule_row.add_theme_constant_override("separation", 5)
+	lv.add_child(rule_row)
 	for s_val in [1, 3, 5]:
-		var btn := _make_card_btn("%d스톡" % s_val)
+		var btn := _make_card_btn("%d스톡" % s_val, true)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.pressed.connect(func() -> void:
 			if _main:
@@ -950,7 +1968,7 @@ func _build_waiting_room_modal(parent: Control) -> void:
 		)
 		rule_row.add_child(btn)
 		_room_stock_btns[s_val] = btn
-	_room_item_btn = _make_card_btn("아이템: ON")
+	_room_item_btn = _make_card_btn("아이템 ON", true)
 	_room_item_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_room_item_btn.pressed.connect(func() -> void:
 		if _main:
@@ -959,40 +1977,36 @@ func _build_waiting_room_modal(parent: Control) -> void:
 	)
 	rule_row.add_child(_room_item_btn)
 
-	var sum_panel := _make_sub_panel()
-	left_col.add_child(sum_panel)
-	_room_summary_lbl = Label.new()
-	_room_summary_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_room_summary_lbl.add_theme_font_size_override("font_size", 12)
-	_room_summary_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
-	sum_panel.add_child(_room_summary_lbl)
-
-	# RIGHT COLUMN: Online Zero-VPN Room-Code Panel
-	var net_panel := _make_sub_panel(COL_CYAN)
-	net_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	net_panel.size_flags_stretch_ratio = 0.95
-	cols.add_child(net_panel)
-
+	# Online Relay Control Sub-Panel
+	var net_box := _make_sub_panel(COL_CYAN)
+	net_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	lv.add_child(net_box)
 	var nv := VBoxContainer.new()
-	nv.add_theme_constant_override("separation", 8)
-	net_panel.add_child(nv)
+	nv.add_theme_constant_override("separation", 6)
+	net_box.add_child(nv)
 
-	nv.add_child(_make_section_label("4. 온라인 멀티 (4자리 방코드 · 무VPN)"))
+	nv.add_child(_make_section_label("4. 온라인 멀티 (무VPN 4자리 방코드)"))
 
 	var name_row := HBoxContainer.new()
-	name_row.add_theme_constant_override("separation", 6)
+	name_row.add_theme_constant_override("separation", 5)
 	nv.add_child(name_row)
+
 	_net_name_edit = LineEdit.new()
 	_net_name_edit.text = "플레이어"
 	_net_name_edit.placeholder_text = "닉네임"
-	_net_name_edit.custom_minimum_size = Vector2(100, 32)
+	_net_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_net_name_edit.text_changed.connect(func(_t: String) -> void:
+		_refresh_hud()
+		_refresh_lobby_loadout_display()
+		_refresh_room_overlay()
+	)
 	name_row.add_child(_net_name_edit)
 
-	var pub_btn := _make_pill_btn("온라인", Color(0.18, 0.46, 0.78))
+	var pub_btn := _make_compact_pill_btn("온라인", Color(0.18, 0.48, 0.84))
 	pub_btn.pressed.connect(func() -> void: _net_url_edit.text = NetManager.PUBLIC_RELAY_URL)
 	name_row.add_child(pub_btn)
 
-	var loc_btn := _make_pill_btn("로컬", Color(0.30, 0.34, 0.44))
+	var loc_btn := _make_compact_pill_btn("로컬", Color(0.28, 0.34, 0.46))
 	loc_btn.pressed.connect(func() -> void: _net_url_edit.text = NetManager.LOCAL_RELAY_URL)
 	name_row.add_child(loc_btn)
 
@@ -1003,18 +2017,18 @@ func _build_waiting_room_modal(parent: Control) -> void:
 	nv.add_child(_net_url_edit)
 
 	var act_row := HBoxContainer.new()
-	act_row.add_theme_constant_override("separation", 6)
+	act_row.add_theme_constant_override("separation", 5)
 	nv.add_child(act_row)
 
-	var host_btn := _make_pill_btn("방 만들기", Color(0.18, 0.56, 0.94))
+	var host_btn := _make_compact_pill_btn("방 만들기", Color(0.16, 0.54, 0.94))
 	host_btn.pressed.connect(func() -> void:
 		if _main and _main.net:
-			_main.net.create_room(_net_url_edit.text, _net_name_edit.text)
+			_main.net.create_room(_net_url_edit.text, _get_player_nickname())
 	)
 	act_row.add_child(host_btn)
 
 	_net_code_edit = LineEdit.new()
-	_net_code_edit.placeholder_text = "코드 4자리"
+	_net_code_edit.placeholder_text = "4자리코드"
 	_net_code_edit.max_length = 6
 	_net_code_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var q_room := NetManager.get_web_query_param("room").to_upper()
@@ -1022,84 +2036,142 @@ func _build_waiting_room_modal(parent: Control) -> void:
 		_net_code_edit.text = q_room
 	act_row.add_child(_net_code_edit)
 
-	var join_btn := _make_pill_btn("참가", Color(0.22, 0.70, 0.42))
+	var join_btn := _make_compact_pill_btn("참가", Color(0.20, 0.70, 0.42))
 	join_btn.pressed.connect(func() -> void:
 		if _main and _main.net:
-			_main.net.join_room(_net_url_edit.text, _net_code_edit.text, _net_name_edit.text)
+			_main.net.join_room(_net_url_edit.text, _net_code_edit.text, _get_player_nickname())
 	)
 	act_row.add_child(join_btn)
 
-	var disc_btn := _make_pill_btn("끊기", Color(0.58, 0.24, 0.26))
+	var disc_btn := _make_compact_pill_btn("끊기", Color(0.60, 0.24, 0.28))
 	disc_btn.pressed.connect(func() -> void:
 		if _main and _main.net:
 			_main.net.disconnect_room()
 	)
 	act_row.add_child(disc_btn)
 
-	# Big Neon Room Code Display Box + Copy Invite Button
-	_net_code_box = PanelContainer.new()
-	_net_code_box.visible = false
-	var cb_st := StyleBoxFlat.new()
-	cb_st.bg_color = Color(0.16, 0.12, 0.04, 0.85)
-	cb_st.border_color = COL_GOLD
-	cb_st.set_border_width_all(2)
-	cb_st.set_corner_radius_all(8)
-	cb_st.set_content_margin_all(8)
-	_net_code_box.add_theme_stylebox_override("panel", cb_st)
-	nv.add_child(_net_code_box)
-
-	var cb_h := HBoxContainer.new()
-	cb_h.add_theme_constant_override("separation", 8)
-	_net_code_box.add_child(cb_h)
-	_net_code_display = Label.new()
-	_net_code_display.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_net_code_display.add_theme_font_size_override("font_size", 20)
-	_net_code_display.add_theme_color_override("font_color", COL_GOLD)
-	cb_h.add_child(_net_code_display)
-
-	_net_copy_btn = _make_pill_btn("초대 복사", Color(0.85, 0.56, 0.12))
-	_net_copy_btn.pressed.connect(func() -> void:
-		if _main and _main.net and _main.net.room_code != "":
-			var share_url := NetManager.build_share_url(_main.net.room_code, _net_url_edit.text)
-			DisplayServer.clipboard_set(share_url)
-			_net_status_lbl.text = "초대 링크 복사 완료! 친구에게 붙여넣기 하세요."
-	)
-	cb_h.add_child(_net_copy_btn)
-
-	# 4-Player Visual Slot Cards
-	var slot_grid := GridContainer.new()
-	slot_grid.columns = 2
-	slot_grid.add_theme_constant_override("h_separation", 6)
-	slot_grid.add_theme_constant_override("v_separation", 6)
-	nv.add_child(slot_grid)
-	_net_slot_labels.clear()
-	for idx in 4:
-		var sp := _make_sub_panel()
-		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var sl := Label.new()
-		sl.text = "%dP  대기 슬롯" % (idx + 1)
-		sl.add_theme_font_size_override("font_size", 12)
-		sl.add_theme_color_override("font_color", COL_SUBTEXT)
-		sp.add_child(sl)
-		slot_grid.add_child(sp)
-		_net_slot_labels.append(sl)
-
 	_net_status_lbl = Label.new()
 	_net_status_lbl.text = "오프라인 (솔로 / AI 대전)"
 	_net_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_net_status_lbl.add_theme_font_size_override("font_size", 12)
+	_net_status_lbl.add_theme_font_size_override("font_size", 11)
 	_net_status_lbl.add_theme_color_override("font_color", COL_CYAN)
 	nv.add_child(_net_status_lbl)
 
-	# Bottom CTA Bar
+	var tip_lbl := Label.new()
+	tip_lbl.text = "• 방 만들기 → 4자리 코드 복사 → 친구에게 링크 공유!\n• 2:2 팀전은 1P·2P(BLUE) vs 3P·4P(RED)로 자동 편성됩니다."
+	tip_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip_lbl.add_theme_font_size_override("font_size", 11)
+	tip_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
+	nv.add_child(tip_lbl)
+
+	# RIGHT/CENTER COLUMN: RED TEAM vs BLUE TEAM 4-Slot Player Board + Room Chat
+	var right_col := VBoxContainer.new()
+	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_col.size_flags_stretch_ratio = 0.60
+	right_col.add_theme_constant_override("separation", 8)
+	cols.add_child(right_col)
+
+	var board_panel := _make_screen_panel(COL_BLUE)
+	board_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	board_panel.size_flags_stretch_ratio = 0.66
+	right_col.add_child(board_panel)
+
+	var bv := VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 8)
+	board_panel.add_child(bv)
+
+	_room_summary_lbl = Label.new()
+	_room_summary_lbl.clip_text = true
+	_room_summary_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_room_summary_lbl.add_theme_font_size_override("font_size", 12)
+	_room_summary_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
+	bv.add_child(_room_summary_lbl)
+
+	# Two-Column Team Board (Left = BLUE / Slots 1-2, Right = RED / Slots 3-4)
+	var team_cols := HBoxContainer.new()
+	team_cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	team_cols.add_theme_constant_override("separation", 10)
+	bv.add_child(team_cols)
+
+	var left_team_v := VBoxContainer.new()
+	left_team_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_team_v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_team_v.add_theme_constant_override("separation", 8)
+	team_cols.add_child(left_team_v)
+
+	_room_left_team_hdr = _make_team_banner_label("BLUE TEAM", COL_BLUE)
+	left_team_v.add_child(_room_left_team_hdr)
+
+	var right_team_v := VBoxContainer.new()
+	right_team_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_team_v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_team_v.add_theme_constant_override("separation", 8)
+	team_cols.add_child(right_team_v)
+
+	_room_right_team_hdr = _make_team_banner_label("RED TEAM", COL_CRIMSON)
+	right_team_v.add_child(_room_right_team_hdr)
+
+	_room_slot_cards.clear()
+	for idx in 4:
+		var slot_card := _make_player_slot_card(idx)
+		if idx < 2:
+			left_team_v.add_child(slot_card["panel"])
+		else:
+			right_team_v.add_child(slot_card["panel"])
+		_room_slot_cards.append(slot_card)
+
+	# Room Chat Log
+	var rchat_panel := _make_screen_panel(COL_BORDER)
+	rchat_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rchat_panel.size_flags_stretch_ratio = 0.34
+	rchat_panel.custom_minimum_size = Vector2(0, 122)
+	right_col.add_child(rchat_panel)
+
+	var rcv := VBoxContainer.new()
+	rcv.add_theme_constant_override("separation", 4)
+	rchat_panel.add_child(rcv)
+
+	var rch_lbl := Label.new()
+	rch_lbl.text = "대기방 채팅  |  ROOM CHAT"
+	rch_lbl.add_theme_font_size_override("font_size", 11)
+	rch_lbl.add_theme_color_override("font_color", COL_CYAN)
+	rcv.add_child(rch_lbl)
+
+	_room_chat_scroll = ScrollContainer.new()
+	_room_chat_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_room_chat_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	rcv.add_child(_room_chat_scroll)
+
+	_room_chat_vbox = VBoxContainer.new()
+	_room_chat_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_room_chat_vbox.add_theme_constant_override("separation", 2)
+	_room_chat_scroll.add_child(_room_chat_vbox)
+
+	var rc_in := HBoxContainer.new()
+	rc_in.add_theme_constant_override("separation", 6)
+	rcv.add_child(rc_in)
+
+	_room_chat_edit = LineEdit.new()
+	_room_chat_edit.placeholder_text = "대기방 채팅 입력..."
+	_room_chat_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_room_chat_edit.text_submitted.connect(_on_room_chat_submitted)
+	rc_in.add_child(_room_chat_edit)
+
+	var rc_send := _make_compact_pill_btn("전송", Color(0.22, 0.44, 0.78))
+	rc_send.pressed.connect(func() -> void: _on_room_chat_submitted(_room_chat_edit.text))
+	rc_in.add_child(rc_send)
+
+	_append_chat_line(_room_chat_vbox, _room_chat_scroll, "[안내]", "모드·맵·장비를 확인한 뒤 GAME START! 버튼을 누르세요.", COL_CYAN)
+
+	# --- BOTTOM GIANT CTA ROW ---
 	var bot_row := HBoxContainer.new()
 	bot_row.add_theme_constant_override("separation", 10)
 	root_v.add_child(bot_row)
 
-	_net_start_btn = _make_pill_btn("게임 시작!  (READY → START)", Color(0.92, 0.36, 0.14))
+	_net_start_btn = _make_pill_btn("GAME START!  (전투 개시)", COL_ORANGE, true)
 	_net_start_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_net_start_btn.custom_minimum_size = Vector2(0, 44)
-	_net_start_btn.add_theme_font_size_override("font_size", 16)
+	_net_start_btn.custom_minimum_size = Vector2(0, 48)
+	_net_start_btn.add_theme_font_size_override("font_size", 18)
 	_net_start_btn.pressed.connect(func() -> void:
 		if _main:
 			if _main.net and _main.net.is_online() and not _main.net.is_host():
@@ -1110,10 +2182,130 @@ func _build_waiting_room_modal(parent: Control) -> void:
 	)
 	bot_row.add_child(_net_start_btn)
 
-	var myroom_shortcut := _make_pill_btn("마이룸 · 장비", Color(0.54, 0.28, 0.88))
-	myroom_shortcut.custom_minimum_size = Vector2(140, 44)
+	var myroom_shortcut := _make_pill_btn("마이룸 · 장비 교체", Color(0.54, 0.28, 0.88), true)
+	myroom_shortcut.custom_minimum_size = Vector2(190, 48)
+	myroom_shortcut.add_theme_font_size_override("font_size", 15)
 	myroom_shortcut.pressed.connect(toggle_myroom)
 	bot_row.add_child(myroom_shortcut)
+
+func _on_room_chat_submitted(raw_text: String) -> void:
+	var txt := raw_text.strip_edges()
+	if txt == "":
+		return
+	_room_chat_edit.text = ""
+	_append_chat_line(_room_chat_vbox, _room_chat_scroll, "[%s]" % _get_player_nickname(), txt, COL_TEXT)
+
+func _make_team_banner_label(title: String, accent: Color) -> Label:
+	var l := Label.new()
+	l.text = title
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 13)
+	l.add_theme_color_override("font_color", accent.lightened(0.2))
+	return l
+
+func _make_player_slot_card(idx: int) -> Dictionary:
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	p.custom_minimum_size = Vector2(0, 76)
+	var st := StyleBoxFlat.new()
+	st.bg_color = COL_BG_CARD
+	st.border_color = COL_BLUE if idx < 2 else COL_CRIMSON
+	st.border_width_left = 5
+	st.border_width_top = 1
+	st.border_width_right = 1
+	st.border_width_bottom = 2
+	st.set_corner_radius_all(9)
+	st.set_content_margin_all(10)
+	p.add_theme_stylebox_override("panel", st)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	p.add_child(row)
+
+	var badge_panel := PanelContainer.new()
+	badge_panel.custom_minimum_size = Vector2(44, 44)
+	badge_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var bst := StyleBoxFlat.new()
+	bst.bg_color = COL_BLUE if idx < 2 else COL_CRIMSON
+	bst.border_color = bst.bg_color.lightened(0.4)
+	bst.set_border_width_all(2)
+	bst.set_corner_radius_all(7)
+	bst.skew = Vector2(-0.12, 0.0)
+	badge_panel.add_theme_stylebox_override("panel", bst)
+	row.add_child(badge_panel)
+
+	var badge_lbl := Label.new()
+	badge_lbl.text = "%dP" % (idx + 1)
+	badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge_lbl.add_theme_font_size_override("font_size", 15)
+	badge_lbl.add_theme_color_override("font_color", Color.WHITE)
+	badge_panel.add_child(badge_lbl)
+
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	v.add_theme_constant_override("separation", 4)
+	row.add_child(v)
+
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 6)
+	v.add_child(top)
+
+	var team_lbl := Label.new()
+	team_lbl.text = "%dP" % (idx + 1)
+	team_lbl.add_theme_font_size_override("font_size", 11)
+	team_lbl.add_theme_color_override("font_color", COL_CYAN if idx < 2 else COL_CRIMSON)
+	top.add_child(team_lbl)
+
+	var name_lbl := Label.new()
+	name_lbl.text = "대기 슬롯"
+	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_lbl.clip_text = true
+	name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_lbl.add_theme_font_size_override("font_size", 14)
+	name_lbl.add_theme_color_override("font_color", COL_TEXT)
+	top.add_child(name_lbl)
+
+	var ready_pill := PanelContainer.new()
+	var rst := StyleBoxFlat.new()
+	rst.bg_color = Color(0.10, 0.34, 0.20, 0.90)
+	rst.border_color = COL_GREEN
+	rst.set_border_width_all(1)
+	rst.set_corner_radius_all(6)
+	rst.content_margin_left = 7
+	rst.content_margin_right = 7
+	rst.content_margin_top = 2
+	rst.content_margin_bottom = 2
+	ready_pill.add_theme_stylebox_override("panel", rst)
+	top.add_child(ready_pill)
+
+	var ready_lbl := Label.new()
+	ready_lbl.text = "READY"
+	ready_lbl.add_theme_font_size_override("font_size", 10)
+	ready_lbl.add_theme_color_override("font_color", COL_GREEN)
+	ready_pill.add_child(ready_lbl)
+
+	var loadout_lbl := Label.new()
+	loadout_lbl.text = "격투가  +  이글 화염 주먹"
+	loadout_lbl.clip_text = true
+	loadout_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	loadout_lbl.add_theme_font_size_override("font_size", 12)
+	loadout_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
+	v.add_child(loadout_lbl)
+
+	return {
+		"panel": p,
+		"style": st,
+		"badge_style": bst,
+		"badge_lbl": badge_lbl,
+		"ready_style": rst,
+		"team_lbl": team_lbl,
+		"name_lbl": name_lbl,
+		"ready_lbl": ready_lbl,
+		"loadout_lbl": loadout_lbl,
+	}
 
 func _refresh_room_overlay() -> void:
 	if _main == null or _room_overlay == null:
@@ -1124,157 +2316,252 @@ func _refresh_room_overlay() -> void:
 		_set_card_btn_active(_room_stage_btns[st_id], st_id == _main.selected_stage, COL_GOLD)
 	for s_val in _room_stock_btns.keys():
 		_set_card_btn_active(_room_stock_btns[s_val], s_val == _main.match_stocks, COL_GREEN)
-	_room_item_btn.text = "아이템: ON" if _main.items_enabled else "아이템: OFF"
+	_room_item_btn.text = "아이템 ON" if _main.items_enabled else "아이템 OFF"
 	_set_card_btn_active(_room_item_btn, _main.items_enabled, COL_GREEN)
 
-	var roster := ""
+	if _room_title_lbl:
+		_room_title_lbl.text = _room_selected_title
+
+	if _room_stage_preview_lbl:
+		if _main.selected_stage == ArenaBuilder.StageId.SKY_ARENA:
+			_room_stage_preview_lbl.text = "☁ 천공 콜로세움  —  구름 위 2.4배 광활 결투장"
+			_room_stage_preview_lbl.add_theme_color_override("font_color", COL_CYAN)
+		else:
+			_room_stage_preview_lbl.text = "🌆 네온 타워 옥상  —  초고속 링아웃 스릴 아레나"
+			_room_stage_preview_lbl.add_theme_color_override("font_color", COL_ORANGE)
+
+	var is_team := (_main.current_mode == MainGame.GameMode.TEAM_2V2)
+	if _room_left_team_hdr and _room_right_team_hdr:
+		if is_team:
+			_room_left_team_hdr.text = "◆ BLUE TEAM (아군 오사 OFF)"
+			_room_right_team_hdr.text = "◆ RED TEAM (상대 진영)"
+		elif _main.current_mode == MainGame.GameMode.CHALLENGE:
+			_room_left_team_hdr.text = "◆ 도전자 슬롯"
+			_room_right_team_hdr.text = "◆ 3-WAVE 보스 군단"
+		else:
+			_room_left_team_hdr.text = "◆ FIGHTER SLOTS (1P · 2P)"
+			_room_right_team_hdr.text = "◆ FIGHTER SLOTS (3P · 4P)"
+
+	var roster_desc := ""
 	match _main.current_mode:
 		MainGame.GameMode.DUEL_1V1:
-			roster = "1:1 진검승부 — 기본 캐릭터 & 액세서리 실력 대결!"
+			roster_desc = "1:1 듀얼 — 기본 스타일 & 액세서리 진검승부!"
 		MainGame.GameMode.FFA_4P:
-			roster = "4인 개인 난투 — 최후의 1인이 남을 때까지 난전!"
+			roster_desc = "4인 개인 난투 — 최후의 1인이 남을 때까지 난전!"
 		MainGame.GameMode.TEAM_2V2:
-			roster = "2:2 팀전 — BLUE vs RED (아군 오사 OFF)!"
+			roster_desc = "2:2 팀전 — BLUE vs RED 협동전!"
 		MainGame.GameMode.CHALLENGE:
-			roster = "3-WAVE 챌린지 — 수련생 → 닌자×해적단 → FINAL BOSS [질풍의 대검호]!"
+			roster_desc = "3-WAVE 챌린지 — 수련생 → 닌자×해적단 → FINAL BOSS!"
 		MainGame.GameMode.HQ_TRAINING:
-			roster = "3D 본부 연습장 — 무한 MP & 더미로 콤보·조준·가드반격 연습!"
-	_room_summary_lbl.text = "%s\n스테이지: %s  |  %d스톡  |  아이템 %s" % [roster, ArenaBuilder.get_stage_name(_main.selected_stage), _main.match_stocks, "ON" if _main.items_enabled else "OFF"]
+			roster_desc = "3D 본부 연습장 — 무한 MP & 샌드백 콤보 연습!"
+	_room_summary_lbl.text = "%s  |  %s  |  %d스톡  |  아이템 %s" % [roster_desc, _short_stage_name(_main.selected_stage), _main.match_stocks, "ON" if _main.items_enabled else "OFF"]
 
-	if _main.net and _main.net.is_online():
-		_net_code_box.visible = true
-		_net_code_display.text = "방 코드: %s" % _main.net.room_code
+	var my_style := str(_player.style_cfg.get("name", "격투가")) if is_instance_valid(_player) else "격투가"
+	var my_acc := str(_player.accessory_cfg.get("name", "이글 화염 주먹")) if is_instance_valid(_player) else "이글 화염 주먹"
+	var my_nick := _get_player_nickname()
+
+	var is_online := (_main.net != null and _main.net.is_online())
+	if is_online:
+		_net_code_display.text = "ROOM CODE: %s" % _main.net.room_code
+		_net_copy_btn.visible = true
 		for idx in 4:
+			var sc: Dictionary = _room_slot_cards[idx]
+			var team_tag := ("BLUE %dP" if idx < 2 else "RED %dP") % (idx + 1) if is_team else "%dP" % (idx + 1)
+			var accent := (COL_BLUE if idx < 2 else COL_CRIMSON) if is_team else (COL_CYAN if idx == 0 else COL_GOLD)
+			sc["style"].border_color = accent
+			sc["badge_style"].bg_color = accent.darkened(0.18)
+			sc["badge_style"].border_color = accent.lightened(0.35)
+			sc["badge_lbl"].text = "%dP" % (idx + 1)
+			sc["team_lbl"].text = team_tag
+			sc["team_lbl"].add_theme_color_override("font_color", accent.lightened(0.2))
 			if idx < _main.net.peers.size():
 				var p: Dictionary = _main.net.peers[idx]
-				var tag := "★ 방장" if bool(p.get("is_host", false)) else "● 참가"
-				_net_slot_labels[idx].text = "%dP  %s  %s" % [idx + 1, tag, str(p.get("name", ""))]
-				_net_slot_labels[idx].add_theme_color_override("font_color", COL_GOLD if bool(p.get("is_host", false)) else COL_GREEN)
+				var is_h := bool(p.get("is_host", false))
+				sc["name_lbl"].text = "%s %s" % ["★" if is_h else "●", str(p.get("name", "Player"))]
+				sc["name_lbl"].add_theme_color_override("font_color", COL_GOLD if is_h else COL_TEXT)
+				sc["ready_lbl"].text = "HOST ★" if is_h else "READY ●"
+				var rcol := COL_GOLD if is_h else COL_GREEN
+				sc["ready_lbl"].add_theme_color_override("font_color", rcol)
+				sc["ready_style"].border_color = rcol
+				sc["ready_style"].bg_color = Color(rcol.r * 0.22, rcol.g * 0.22, rcol.b * 0.22, 0.90)
+				sc["loadout_lbl"].text = "%s + %s" % [my_style, my_acc] if idx == 0 else "온라인 참가자 (준비 완료)"
 			else:
-				_net_slot_labels[idx].text = "%dP  (빈 슬롯 / AI 자동 채움)" % (idx + 1)
-				_net_slot_labels[idx].add_theme_color_override("font_color", COL_SUBTEXT)
+				sc["name_lbl"].text = "빈 슬롯 (AI 자동 참여)"
+				sc["name_lbl"].add_theme_color_override("font_color", COL_SUBTEXT)
+				sc["ready_lbl"].text = "AI FILL"
+				sc["ready_lbl"].add_theme_color_override("font_color", COL_SUBTEXT)
+				sc["ready_style"].border_color = COL_BORDER
+				sc["ready_style"].bg_color = Color(0.08, 0.10, 0.16, 0.85)
+				sc["loadout_lbl"].text = "시작 시 AI 파이터 자동 배치"
 		if _main.net.is_host():
 			_net_start_btn.disabled = false
-			_net_start_btn.text = "멀티 게임 시작! (%d명 접속 중)" % _main.net.peers.size()
+			_net_start_btn.text = "GAME START!  (%d명 온라인 접속 중)" % _main.net.peers.size()
 		else:
 			_net_start_btn.disabled = true
 			_net_start_btn.text = "방장이 게임을 시작할 때까지 대기 중..."
 	else:
-		if _net_code_box:
-			_net_code_box.visible = false
+		_net_code_display.text = "로컬 / AI 대기방"
+		_net_copy_btn.visible = false
+		var presets := _get_local_slot_preview(_main.current_mode, my_nick, my_style, my_acc)
 		for idx in 4:
-			_net_slot_labels[idx].text = "1P  ★ 나 (로컬)" if idx == 0 else "%dP  AI 파이터" % (idx + 1)
-			_net_slot_labels[idx].add_theme_color_override("font_color", COL_CYAN if idx == 0 else COL_SUBTEXT)
+			var sc: Dictionary = _room_slot_cards[idx]
+			var info: Dictionary = presets[idx]
+			var accent: Color = info["accent"]
+			var is_act := bool(info["active"])
+			sc["style"].border_color = accent
+			sc["badge_style"].bg_color = accent.darkened(0.18) if is_act else Color(0.10, 0.12, 0.18)
+			sc["badge_style"].border_color = accent.lightened(0.32) if is_act else COL_BORDER
+			sc["badge_lbl"].text = my_style.substr(0, 1) if idx == 0 else ("%dP" % (idx + 1))
+			sc["team_lbl"].text = str(info["tag"])
+			sc["team_lbl"].add_theme_color_override("font_color", accent.lightened(0.2))
+			sc["name_lbl"].text = str(info["name"])
+			sc["name_lbl"].add_theme_color_override("font_color", COL_GOLD if idx == 0 else (COL_TEXT if is_act else COL_SUBTEXT))
+			sc["ready_lbl"].text = str(info["status"])
+			var rcol := COL_GREEN if is_act else COL_SUBTEXT
+			sc["ready_lbl"].add_theme_color_override("font_color", rcol)
+			sc["ready_style"].border_color = rcol if is_act else COL_BORDER
+			sc["ready_style"].bg_color = Color(0.08, 0.30, 0.18, 0.90) if is_act else Color(0.08, 0.10, 0.16, 0.85)
+			sc["loadout_lbl"].text = str(info["loadout"])
 		if _net_start_btn:
 			_net_start_btn.disabled = false
-			_net_start_btn.text = "게임 시작!  (READY → START)"
+			_net_start_btn.text = "GAME START!  (전투 개시)"
 
-func _build_myroom_modal(parent: Control) -> void:
+func _get_local_slot_preview(mode: MainGame.GameMode, nick: String, st: String, acc: String) -> Array[Dictionary]:
+	var p1 := {"tag": "1P BLUE" if mode == MainGame.GameMode.TEAM_2V2 else "1P ★", "name": "★ 나 (%s)" % nick, "loadout": "%s  +  %s" % [st, acc], "status": "READY ●", "active": true, "accent": COL_BLUE if mode == MainGame.GameMode.TEAM_2V2 else COL_CYAN}
+	match mode:
+		MainGame.GameMode.TEAM_2V2:
+			return [
+				p1,
+				{"tag": "2P BLUE", "name": "[BLUE] AI 스파이", "loadout": "스파이  +  사이버 블레이드", "status": "READY ●", "active": true, "accent": COL_BLUE},
+				{"tag": "3P RED", "name": "[RED] AI 파이터", "loadout": "AI 파이터  +  이글 화염 주먹", "status": "READY ●", "active": true, "accent": COL_CRIMSON},
+				{"tag": "4P RED", "name": "[RED] AI 해머", "loadout": "에스퍼  +  사황 중력 해머", "status": "READY ●", "active": true, "accent": COL_CRIMSON},
+			]
+		MainGame.GameMode.FFA_4P:
+			return [
+				p1,
+				{"tag": "2P AI", "name": "AI 격투가", "loadout": "AI 파이터  +  이글 화염 주먹", "status": "READY ●", "active": true, "accent": COL_ORANGE},
+				{"tag": "3P AI", "name": "AI 스파이", "loadout": "스파이  +  사이버 블레이드", "status": "READY ●", "active": true, "accent": COL_CRIMSON},
+				{"tag": "4P AI", "name": "AI 에스퍼", "loadout": "에스퍼  +  사황 중력 해머", "status": "READY ●", "active": true, "accent": COL_PURPLE},
+			]
+		MainGame.GameMode.CHALLENGE:
+			return [
+				p1,
+				{"tag": "WAVE 1", "name": "수련 격투가 & 스파이", "loadout": "이글 화염 주먹 / 사이버 블레이드", "status": "WAVE 1", "active": true, "accent": COL_GOLD},
+				{"tag": "WAVE 2", "name": "뇌전 암부 & 밀짚 해적", "loadout": "치도리 뇌전 수갑 / 고무 해적 주먹", "status": "WAVE 2", "active": true, "accent": COL_ORANGE},
+				{"tag": "BOSS", "name": "👑 [BOSS] 질풍의 대검호", "loadout": "검사  +  삼도류 귀기검 (HP 200)", "status": "FINAL", "active": true, "accent": COL_CRIMSON},
+			]
+		MainGame.GameMode.HQ_TRAINING:
+			return [
+				p1,
+				{"tag": "DUMMY", "name": "연습 샌드백 AI", "loadout": "대기 / 가드 / 반격 모드 전환 가능", "status": "TRAINING", "active": true, "accent": COL_GREEN},
+				{"tag": "3P", "name": "(연습장 미사용 슬롯)", "loadout": "무한 MP로 18종 필살기 자유 테스트", "status": "LOCKED", "active": false, "accent": COL_BORDER},
+				{"tag": "4P", "name": "(연습장 미사용 슬롯)", "loadout": "마이룸에서 실시간 장비 변경 가능", "status": "LOCKED", "active": false, "accent": COL_BORDER},
+			]
+		_:
+			return [
+				p1,
+				{"tag": "2P", "name": "(1:1 모드 빈 슬롯)", "loadout": "2:2 또는 4인 난투에서 활성화", "status": "EMPTY", "active": false, "accent": COL_BORDER},
+				{"tag": "2P RIVAL", "name": "AI 파이터", "loadout": "AI 파이터  +  이글 화염 주먹", "status": "READY ●", "active": true, "accent": COL_CRIMSON},
+				{"tag": "4P", "name": "(1:1 모드 빈 슬롯)", "loadout": "온라인 4자리 코드로 친구 초대 가능", "status": "EMPTY", "active": false, "accent": COL_BORDER},
+			]
+
+# ==============================================================================
+# SCREEN 3: FULL-SCREEN 3D MY ROOM & ALL-STAR ARMORY (_myroom_overlay)
+# ==============================================================================
+
+func _build_myroom_screen(parent: Control) -> void:
 	_myroom_overlay = ColorRect.new()
+	_myroom_overlay.name = "MyRoomScreen"
 	_myroom_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_myroom_overlay.color = Color(0.02, 0.03, 0.07, 0.76)
+	_myroom_overlay.color = COL_BG_SCREEN
 	_myroom_overlay.visible = false
 	parent.add_child(_myroom_overlay)
 
-	var cc := CenterContainer.new()
-	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_myroom_overlay.add_child(cc)
-
-	_myroom_card = _make_modal_panel(COL_PURPLE)
-	_myroom_card.custom_minimum_size = Vector2(840, 0)
-	cc.add_child(_myroom_card)
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	_myroom_overlay.add_child(margin)
 
 	var root_v := VBoxContainer.new()
-	root_v.add_theme_constant_override("separation", 14)
-	_myroom_card.add_child(root_v)
+	root_v.add_theme_constant_override("separation", 10)
+	margin.add_child(root_v)
 
-	var hdr_row := HBoxContainer.new()
-	root_v.add_child(hdr_row)
-	var hdr := Label.new()
-	hdr.text = "마이룸 · 기본 캐릭터 & 액세서리  |  MY ROOM"
-	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hdr.add_theme_font_size_override("font_size", 22)
-	hdr.add_theme_color_override("font_color", Color(0.88, 0.70, 1.0))
-	hdr_row.add_child(hdr)
+	# --- TOP BAR ---
+	var top_bar := _make_header_bar_panel(COL_PURPLE)
+	root_v.add_child(top_bar)
 
-	var x_btn := _make_pill_btn("✕ 닫기", Color(0.30, 0.34, 0.44))
-	x_btn.pressed.connect(close_all_modals)
-	hdr_row.add_child(x_btn)
+	var hdr_h := HBoxContainer.new()
+	hdr_h.add_theme_constant_override("separation", 10)
+	top_bar.add_child(hdr_h)
 
+	var back_lobby := _make_pill_btn("◀ 로비로", Color(0.22, 0.30, 0.46), true)
+	back_lobby.pressed.connect(show_lobby)
+	hdr_h.add_child(back_lobby)
+
+	var title := Label.new()
+	title.text = "마이룸 · 3D ALL-STAR ARMORY  (18종 액세서리)"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.clip_text = true
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.add_theme_font_size_override("font_size", 19)
+	title.add_theme_color_override("font_color", Color(0.88, 0.74, 1.0))
+	hdr_h.add_child(title)
+
+	var to_room := _make_pill_btn("게임 대기방", Color(0.16, 0.50, 0.94), true)
+	to_room.pressed.connect(toggle_waiting_room)
+	hdr_h.add_child(to_room)
+
+	var close_btn := _make_pill_btn("✕ 닫기", Color(0.32, 0.36, 0.48), true)
+	close_btn.pressed.connect(close_all_modals)
+	hdr_h.add_child(close_btn)
+
+	# --- MAIN 2-COLUMN BODY ---
 	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 16)
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cols.add_theme_constant_override("separation", 12)
 	root_v.add_child(cols)
 
-	# LEFT COLUMN: Base Classes + Anime/Champion Accessories
-	var left_col := VBoxContainer.new()
-	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_col.size_flags_stretch_ratio = 1.15
-	left_col.add_theme_constant_override("separation", 10)
-	cols.add_child(left_col)
+	# LEFT COLUMN: Interactive 3D Turnaround Pedestal + Live 5-Stat Bars + Move Command Card
+	var left_panel := _make_screen_panel(COL_PURPLE)
+	left_panel.custom_minimum_size = Vector2(340, 0)
+	left_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_panel.size_flags_stretch_ratio = 0.38
+	cols.add_child(left_panel)
 
-	left_col.add_child(_make_section_label("기본 캐릭터 (F1~F4)"))
-	var st_grid := GridContainer.new()
-	st_grid.columns = 2
-	st_grid.add_theme_constant_override("h_separation", 8)
-	st_grid.add_theme_constant_override("v_separation", 8)
-	left_col.add_child(st_grid)
-	for s_id in [CharacterStyleData.StyleId.BRAWLER, CharacterStyleData.StyleId.SPY, CharacterStyleData.StyleId.ESPER, CharacterStyleData.StyleId.WIND_SAMURAI]:
-		var cfg := CharacterStyleData.get_style_config(s_id)
-		var btn := _make_card_btn("%s (%s)" % [cfg["name"], cfg["hotkey"]])
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.pressed.connect(func() -> void:
-			if is_instance_valid(_player):
-				_player.apply_style(s_id, false)
-				_refresh_myroom_overlay()
-		)
-		st_grid.add_child(btn)
-		_myroom_style_btns[s_id] = btn
+	var lv := VBoxContainer.new()
+	lv.add_theme_constant_override("separation", 6)
+	left_panel.add_child(lv)
 
-	left_col.add_child(_make_section_label("액세서리 — 원피스 3대장 · 나루토 · 사이버 (1~0)"))
-	var acc_grid := GridContainer.new()
-	acc_grid.columns = 2
-	acc_grid.add_theme_constant_override("h_separation", 6)
-	acc_grid.add_theme_constant_override("v_separation", 6)
-	left_col.add_child(acc_grid)
-	for a_id in [
-		CharacterStyleData.AccessoryId.FLAME_GAUNTLET,
-		CharacterStyleData.AccessoryId.CYBER_BLADE,
-		CharacterStyleData.AccessoryId.GRAVITY_HAMMER,
-		CharacterStyleData.AccessoryId.LIGHTNING_CLAW,
-		CharacterStyleData.AccessoryId.WIND_KATANA,
-		CharacterStyleData.AccessoryId.RUBBER_FIST,
-		CharacterStyleData.AccessoryId.RASENGAN_SCROLL,
-		CharacterStyleData.AccessoryId.ADMIRAL_MAGMA,
-		CharacterStyleData.AccessoryId.ADMIRAL_ICE,
-		CharacterStyleData.AccessoryId.ADMIRAL_LIGHT,
-	]:
-		var acfg := CharacterStyleData.get_accessory_config(a_id)
-		var btn := _make_card_btn("[%s] %s" % [acfg["hotkey"], acfg["name"]])
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.pressed.connect(func() -> void:
-			if is_instance_valid(_player):
-				_player.equip_accessory(a_id)
-				_refresh_myroom_overlay()
-		)
-		acc_grid.add_child(btn)
-		_myroom_acc_btns[a_id] = btn
-
-	# RIGHT COLUMN: Stat Profile + Move Spec
-	var right_panel := _make_sub_panel(COL_PURPLE)
-	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_panel.size_flags_stretch_ratio = 0.85
-	cols.add_child(right_panel)
-
-	var rv := VBoxContainer.new()
-	rv.add_theme_constant_override("separation", 8)
-	right_panel.add_child(rv)
+	var head_row := HBoxContainer.new()
+	head_row.add_theme_constant_override("separation", 6)
+	lv.add_child(head_row)
 
 	_myroom_preview_lbl = Label.new()
-	_myroom_preview_lbl.add_theme_font_size_override("font_size", 17)
+	_myroom_preview_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_myroom_preview_lbl.clip_text = true
+	_myroom_preview_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_myroom_preview_lbl.add_theme_font_size_override("font_size", 15)
 	_myroom_preview_lbl.add_theme_color_override("font_color", COL_GOLD)
-	rv.add_child(_myroom_preview_lbl)
+	head_row.add_child(_myroom_preview_lbl)
 
-	rv.add_child(_make_section_label("5대 전투 능력치 (STR·TEC·SPD·JMP·DEF)"))
+	_myroom_univ_chip = Label.new()
+	_myroom_univ_chip.text = "[원피스]"
+	_myroom_univ_chip.add_theme_font_size_override("font_size", 12)
+	_myroom_univ_chip.add_theme_color_override("font_color", COL_CRIMSON)
+	head_row.add_child(_myroom_univ_chip)
+
+	_myroom_preview = _create_3d_preview_stage(true, Vector2(270, 195))
+	lv.add_child(_myroom_preview["frame"])
+
+	var stat_box := _make_sub_panel(COL_BORDER)
+	lv.add_child(stat_box)
+	var sv := VBoxContainer.new()
+	sv.add_theme_constant_override("separation", 3)
+	stat_box.add_child(sv)
+
 	var stat_defs := [
 		["str", "STR 힘", Color(0.96, 0.34, 0.28)],
 		["tec", "TEC 기술", Color(0.28, 0.80, 1.0)],
@@ -1284,79 +2571,218 @@ func _build_myroom_modal(parent: Control) -> void:
 	]
 	for sd in stat_defs:
 		var key: String = sd[0]
-		var row := _make_slim_bar_row(sd[1], sd[2], 14, true, 76)
+		var row := _make_slim_bar_row(sd[1], sd[2], 11, true, 66, true)
 		var bar: ProgressBar = row["bar"]
 		bar.max_value = 10
-		rv.add_child(row["container"])
+		sv.add_child(row["container"])
 		_myroom_stat_bars[key] = bar
 		_myroom_stat_vals[key] = row["val"]
 
-	var desc_box := _make_sub_panel()
-	rv.add_child(desc_box)
+	var desc_box := _make_sub_panel(COL_PURPLE)
+	desc_box.custom_minimum_size = Vector2(0, 92)
+	lv.add_child(desc_box)
 	_myroom_desc_lbl = Label.new()
 	_myroom_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_myroom_desc_lbl.add_theme_font_size_override("font_size", 12)
-	_myroom_desc_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
+	_myroom_desc_lbl.add_theme_font_size_override("font_size", 11)
+	_myroom_desc_lbl.add_theme_color_override("font_color", COL_TEXT)
 	desc_box.add_child(_myroom_desc_lbl)
 
-	var done_btn := _make_pill_btn("장착 완료 · 바로 연습하기", Color(0.56, 0.30, 0.88))
-	done_btn.custom_minimum_size = Vector2(0, 42)
-	done_btn.pressed.connect(close_all_modals)
-	root_v.add_child(done_btn)
+	# RIGHT COLUMN: 4 Base Styles + Universe Filter Tabs + Scrollable 18-Accessory 2-Col Grid
+	var right_panel := _make_screen_panel(COL_CYAN)
+	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_panel.size_flags_stretch_ratio = 0.62
+	cols.add_child(right_panel)
+
+	var rv := VBoxContainer.new()
+	rv.add_theme_constant_override("separation", 8)
+	right_panel.add_child(rv)
+
+	rv.add_child(_make_section_label("1. 기본 클래스 스타일 (F1~F4)"))
+	var st_row := HBoxContainer.new()
+	st_row.add_theme_constant_override("separation", 8)
+	rv.add_child(st_row)
+	for s_id in [CharacterStyleData.StyleId.BRAWLER, CharacterStyleData.StyleId.SPY, CharacterStyleData.StyleId.ESPER, CharacterStyleData.StyleId.WIND_SAMURAI]:
+		var cfg := CharacterStyleData.get_style_config(s_id)
+		var btn := _make_card_btn("%s %s" % [cfg["hotkey"], cfg["name"]], true)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.pressed.connect(func() -> void:
+			if is_instance_valid(_player):
+				_player.apply_style(s_id, false)
+				_refresh_myroom_overlay()
+		)
+		st_row.add_child(btn)
+		_myroom_style_btns[s_id] = btn
+
+	rv.add_child(_make_section_label("2. 세계관 필터 · 올스타 액세서리 (18종 즉시 장착)"))
+	var univ_row := HBoxContainer.new()
+	univ_row.add_theme_constant_override("separation", 6)
+	rv.add_child(univ_row)
+
+	var univ_tabs := [
+		["전체", "전체 (%d)" % CharacterStyleData.get_all_accessory_ids().size()],
+		["원피스", "원피스 (%d)" % CharacterStyleData.get_accessories_by_universe("원피스").size()],
+		["나루토", "나루토 (%d)" % CharacterStyleData.get_accessories_by_universe("나루토").size()],
+		["롤(LoL)", "롤 LoL (%d)" % CharacterStyleData.get_accessories_by_universe("롤(LoL)").size()],
+		["오리지널", "오리지널 (%d)" % CharacterStyleData.get_accessories_by_universe("오리지널").size()],
+	]
+	for ut in univ_tabs:
+		var u_key: String = ut[0]
+		var u_lbl: String = ut[1]
+		var btn := _make_card_btn(u_lbl, true)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.pressed.connect(func() -> void:
+			_myroom_active_univ = u_key
+			_rebuild_myroom_accessory_grid()
+			_refresh_myroom_overlay()
+		)
+		univ_row.add_child(btn)
+		_myroom_univ_btns[u_key] = btn
+
+	var acc_scroll := ScrollContainer.new()
+	acc_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	acc_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	rv.add_child(acc_scroll)
+
+	_myroom_acc_grid = GridContainer.new()
+	_myroom_acc_grid.columns = 2
+	_myroom_acc_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_myroom_acc_grid.add_theme_constant_override("h_separation", 8)
+	_myroom_acc_grid.add_theme_constant_override("v_separation", 7)
+	acc_scroll.add_child(_myroom_acc_grid)
+	_rebuild_myroom_accessory_grid()
+
+	# --- BOTTOM CTA BAR ---
+	var bot_row := HBoxContainer.new()
+	bot_row.add_theme_constant_override("separation", 10)
+	root_v.add_child(bot_row)
+
+	_myroom_done_btn = _make_pill_btn("장착 완료 · 로비로", Color(0.56, 0.30, 0.88), true)
+	_myroom_done_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_myroom_done_btn.custom_minimum_size = Vector2(0, 44)
+	_myroom_done_btn.add_theme_font_size_override("font_size", 15)
+	_myroom_done_btn.pressed.connect(show_lobby)
+	bot_row.add_child(_myroom_done_btn)
+
+	var test_hq_btn := _make_pill_btn("바로 3D 연습장에서 써보기", Color(0.18, 0.70, 0.44), true)
+	test_hq_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	test_hq_btn.custom_minimum_size = Vector2(0, 44)
+	test_hq_btn.add_theme_font_size_override("font_size", 15)
+	test_hq_btn.pressed.connect(func() -> void:
+		close_all_modals()
+		if _main and _main.current_mode != MainGame.GameMode.HQ_TRAINING:
+			_main.start_mode(MainGame.GameMode.HQ_TRAINING)
+	)
+	bot_row.add_child(test_hq_btn)
+
+func _rebuild_myroom_accessory_grid() -> void:
+	if _myroom_acc_grid == null:
+		return
+	for c in _myroom_acc_grid.get_children():
+		c.queue_free()
+	_myroom_acc_btns.clear()
+
+	var ids := CharacterStyleData.get_accessories_by_universe(_myroom_active_univ)
+	for a_id in ids:
+		var acfg := CharacterStyleData.get_accessory_config(a_id)
+		var univ := _universe_display_short(str(acfg.get("universe", "")))
+		var hk := str(acfg.get("hotkey", ""))
+		var tag := "%s·%s" % [univ, hk] if hk.length() == 1 else univ
+		var btn := _make_card_btn("[%s]  %s" % [tag, str(acfg.get("name", ""))], true)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(0, 42)
+		btn.clip_text = true
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.pressed.connect(func() -> void:
+			if is_instance_valid(_player):
+				_player.equip_accessory(a_id)
+				_refresh_myroom_overlay()
+		)
+		_myroom_acc_grid.add_child(btn)
+		_myroom_acc_btns[a_id] = btn
 
 func _refresh_myroom_overlay() -> void:
-	if not is_instance_valid(_player) or _myroom_overlay == null:
+	if _myroom_overlay == null:
+		return
+	for u_key in _myroom_univ_btns.keys():
+		_set_card_btn_active(_myroom_univ_btns[u_key], u_key == _myroom_active_univ, _universe_color(u_key))
+	if not is_instance_valid(_player):
 		return
 	for s_id in _myroom_style_btns.keys():
 		var cfg := CharacterStyleData.get_style_config(s_id)
 		_set_card_btn_active(_myroom_style_btns[s_id], s_id == _player.style_id, cfg.get("color", COL_CYAN))
 	for a_id in _myroom_acc_btns.keys():
 		var acfg := CharacterStyleData.get_accessory_config(a_id)
-		_set_card_btn_active(_myroom_acc_btns[a_id], a_id == _player.accessory_id, acfg.get("color", COL_GOLD))
+		_set_card_btn_active(_myroom_acc_btns[a_id], a_id == _player.accessory_id, acfg.get("color", COL_GOLD), true)
 
-	_myroom_preview_lbl.text = "%s  +  %s" % [_player.style_cfg.get("name", ""), _player.accessory_cfg.get("name", "")]
+	var s_name := str(_player.style_cfg.get("name", ""))
+	var a_name := str(_player.accessory_cfg.get("name", ""))
+	var a_univ := str(_player.accessory_cfg.get("universe", ""))
+	_myroom_preview_lbl.text = "%s  +  %s" % [s_name, a_name]
+	_myroom_univ_chip.text = "[%s]" % _universe_display_short(a_univ)
+	_myroom_univ_chip.add_theme_color_override("font_color", _universe_color(a_univ).lightened(0.2))
+
 	var eff := _player.get_effective_stats()
 	for key in _myroom_stat_bars.keys():
 		var v: int = int(eff[key])
 		_myroom_stat_bars[key].value = v
 		_myroom_stat_vals[key].text = "%d / 10" % v
 
-	var s_desc: String = _player.style_cfg.get("desc", "")
-	var a_desc: String = _player.accessory_cfg.get("desc", "")
-	_myroom_desc_lbl.text = "• 클래스: %s\n• 액세서리: %s\n• 정지 조준: Z 꾹(이동 정지 + 방향키 회전) + C / X / XC!" % [s_desc, a_desc]
+	var s_desc := str(_player.style_cfg.get("desc", ""))
+	var a_desc := str(_player.accessory_cfg.get("desc", ""))
+	_myroom_desc_lbl.text = "▶ 커맨드: %s\n▶ 클래스: %s" % [a_desc, s_desc]
+	_sync_preview_rig(_myroom_preview)
 
-# --- Neo-Arcade UI Builders ---
+# ==============================================================================
+# NEO-ARCADE & NARUTO STORM STYLE BUILDERS
+# ==============================================================================
+
+func _make_header_bar_panel(accent: Color) -> PanelContainer:
+	var p := PanelContainer.new()
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.052, 0.074, 0.145, 0.98)
+	s.border_color = Color(accent.r, accent.g, accent.b, 0.78)
+	s.border_width_bottom = 2
+	s.border_width_top = 1
+	s.border_width_left = 1
+	s.border_width_right = 1
+	s.set_corner_radius_all(10)
+	s.content_margin_left = 12
+	s.content_margin_right = 12
+	s.content_margin_top = 7
+	s.content_margin_bottom = 7
+	p.add_theme_stylebox_override("panel", s)
+	return p
+
+func _make_screen_panel(accent: Color) -> PanelContainer:
+	var p := PanelContainer.new()
+	var s := StyleBoxFlat.new()
+	s.bg_color = COL_BG_PANEL
+	s.border_color = Color(accent.r, accent.g, accent.b, 0.55)
+	s.set_border_width_all(1)
+	s.border_width_top = 2
+	s.set_corner_radius_all(10)
+	s.set_content_margin_all(10)
+	p.add_theme_stylebox_override("panel", s)
+	return p
 
 func _make_hud_panel(accent: Color, right_accent: bool) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var s := StyleBoxFlat.new()
 	s.bg_color = COL_BG_DARK
-	s.border_color = Color(accent.r, accent.g, accent.b, 0.72)
+	s.border_color = Color(accent.r, accent.g, accent.b, 0.78)
 	s.border_width_left = 1 if right_accent else 4
 	s.border_width_right = 4 if right_accent else 1
 	s.border_width_top = 1
-	s.border_width_bottom = 1
-	s.set_corner_radius_all(10)
+	s.border_width_bottom = 2
+	s.set_corner_radius_all(8)
+	s.skew = Vector2(-0.08, 0.0)
 	s.content_margin_left = 12
 	s.content_margin_right = 12
-	s.content_margin_top = 9
-	s.content_margin_bottom = 9
+	s.content_margin_top = 8
+	s.content_margin_bottom = 8
 	s.shadow_size = 10
-	s.shadow_color = Color(0.0, 0.0, 0.0, 0.42)
-	p.add_theme_stylebox_override("panel", s)
-	return p
-
-func _make_modal_panel(accent: Color) -> PanelContainer:
-	var p := PanelContainer.new()
-	var s := StyleBoxFlat.new()
-	s.bg_color = COL_BG_MODAL
-	s.border_color = Color(accent.r, accent.g, accent.b, 0.75)
-	s.set_border_width_all(2)
-	s.set_corner_radius_all(14)
-	s.set_content_margin_all(20)
-	s.shadow_size = 24
-	s.shadow_color = Color(0.0, 0.0, 0.0, 0.65)
+	s.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
 	p.add_theme_stylebox_override("panel", s)
 	return p
 
@@ -1364,24 +2790,52 @@ func _make_sub_panel(accent: Color = COL_BORDER) -> PanelContainer:
 	var p := PanelContainer.new()
 	var s := StyleBoxFlat.new()
 	s.bg_color = COL_BG_CARD
-	s.border_color = Color(accent.r, accent.g, accent.b, 0.45)
+	s.border_color = Color(accent.r, accent.g, accent.b, 0.48)
 	s.set_border_width_all(1)
-	s.set_corner_radius_all(10)
-	s.set_content_margin_all(12)
+	s.set_corner_radius_all(8)
+	s.content_margin_left = 10
+	s.content_margin_right = 10
+	s.content_margin_top = 7
+	s.content_margin_bottom = 7
 	p.add_theme_stylebox_override("panel", s)
 	return p
 
 func _make_section_label(text: String) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", 13)
+	l.add_theme_font_size_override("font_size", 12)
 	l.add_theme_color_override("font_color", COL_CYAN)
 	return l
 
-func _make_pill_btn(label_txt: String, bg_col: Color) -> Button:
+func _make_nav_tab_btn(label_txt: String, active: bool, accent: Color) -> Button:
 	var btn := Button.new()
 	btn.text = label_txt
-	btn.focus_mode = Control.FOCUS_NONE
+	btn.focus_mode = Control.FOCUS_ALL
+	btn.add_theme_font_size_override("font_size", 13)
+	btn.add_theme_color_override("font_color", Color.WHITE if active else COL_SUBTEXT)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(accent.r * 0.42, accent.g * 0.42, accent.b * 0.42, 0.96) if active else Color(0.09, 0.12, 0.21, 0.92)
+	st.border_color = accent if active else Color(0.28, 0.40, 0.62, 0.50)
+	st.border_width_bottom = 3 if active else 1
+	st.border_width_top = 1
+	st.border_width_left = 1
+	st.border_width_right = 1
+	st.set_corner_radius_all(8)
+	st.content_margin_left = 11
+	st.content_margin_right = 11
+	st.content_margin_top = 6
+	st.content_margin_bottom = 6
+	var hov := st.duplicate()
+	hov.bg_color = st.bg_color.lightened(0.14)
+	btn.add_theme_stylebox_override("normal", st)
+	btn.add_theme_stylebox_override("hover", hov)
+	btn.add_theme_stylebox_override("pressed", st)
+	return btn
+
+func _make_pill_btn(label_txt: String, bg_col: Color, focusable: bool = false) -> Button:
+	var btn := Button.new()
+	btn.text = label_txt
+	btn.focus_mode = Control.FOCUS_ALL if focusable else Control.FOCUS_NONE
 	btn.add_theme_font_size_override("font_size", 13)
 	btn.add_theme_color_override("font_color", Color.WHITE)
 	var st := StyleBoxFlat.new()
@@ -1398,38 +2852,57 @@ func _make_pill_btn(label_txt: String, bg_col: Color) -> Button:
 	hov.bg_color = bg_col.lightened(0.14)
 	var prs := st.duplicate()
 	prs.bg_color = bg_col.darkened(0.15)
+	var foc := st.duplicate()
+	foc.border_color = COL_GOLD
+	foc.set_border_width_all(2)
 	btn.add_theme_stylebox_override("normal", st)
 	btn.add_theme_stylebox_override("hover", hov)
 	btn.add_theme_stylebox_override("pressed", prs)
+	btn.add_theme_stylebox_override("focus", foc)
 	return btn
 
-func _make_card_btn(label_txt: String) -> Button:
+func _make_compact_pill_btn(label_txt: String, bg_col: Color) -> Button:
+	var btn := _make_pill_btn(label_txt, bg_col, false)
+	btn.add_theme_font_size_override("font_size", 12)
+	for sn in ["normal", "hover", "pressed"]:
+		var st := btn.get_theme_stylebox(sn).duplicate() as StyleBoxFlat
+		st.content_margin_left = 8
+		st.content_margin_right = 8
+		st.content_margin_top = 4
+		st.content_margin_bottom = 4
+		btn.add_theme_stylebox_override(sn, st)
+	return btn
+
+func _make_card_btn(label_txt: String, focusable: bool = false) -> Button:
 	var btn := Button.new()
 	btn.text = label_txt
-	btn.focus_mode = Control.FOCUS_NONE
+	btn.focus_mode = Control.FOCUS_ALL if focusable else Control.FOCUS_NONE
 	btn.add_theme_font_size_override("font_size", 12)
 	btn.add_theme_color_override("font_color", COL_TEXT)
 	_set_card_btn_active(btn, false, COL_CYAN)
 	return btn
 
-func _set_card_btn_active(btn: Button, active: bool, accent: Color) -> void:
+func _set_card_btn_active(btn: Button, active: bool, accent: Color, show_idle_stripe: bool = false) -> void:
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(accent.r * 0.34, accent.g * 0.34, accent.b * 0.34, 0.95) if active else Color(0.11, 0.14, 0.22, 0.92)
-	st.border_color = accent if active else Color(0.28, 0.36, 0.52, 0.45)
-	st.border_width_left = 4 if active else 2
+	st.bg_color = Color(accent.r * 0.36, accent.g * 0.36, accent.b * 0.36, 0.96) if active else Color(0.10, 0.13, 0.22, 0.94)
+	st.border_color = accent if active else (Color(accent.r, accent.g, accent.b, 0.58) if show_idle_stripe else Color(0.28, 0.38, 0.56, 0.48))
+	st.border_width_left = 5 if (active or show_idle_stripe) else 2
 	st.border_width_right = 1
 	st.border_width_top = 1
 	st.border_width_bottom = 2
-	st.set_corner_radius_all(8)
-	st.content_margin_left = 10
-	st.content_margin_right = 10
-	st.content_margin_top = 8
-	st.content_margin_bottom = 8
+	st.set_corner_radius_all(7)
+	st.content_margin_left = 9
+	st.content_margin_right = 9
+	st.content_margin_top = 6
+	st.content_margin_bottom = 6
 	var hov := st.duplicate()
 	hov.bg_color = st.bg_color.lightened(0.12)
+	var foc := st.duplicate()
+	foc.border_color = COL_GOLD
 	btn.add_theme_stylebox_override("normal", st)
 	btn.add_theme_stylebox_override("hover", hov)
 	btn.add_theme_stylebox_override("pressed", st)
+	btn.add_theme_stylebox_override("focus", foc)
 
 func _make_dock_btn(label_txt: String) -> Button:
 	var btn := Button.new()
@@ -1442,8 +2915,8 @@ func _make_dock_btn(label_txt: String) -> Button:
 
 func _style_dock_btn(btn: Button, active: bool, accent: Color) -> void:
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(accent.r * 0.40, accent.g * 0.40, accent.b * 0.40, 0.94) if active else Color(0.06, 0.08, 0.14, 0.82)
-	st.border_color = accent if active else Color(0.32, 0.42, 0.60, 0.38)
+	st.bg_color = Color(accent.r * 0.42, accent.g * 0.42, accent.b * 0.42, 0.95) if active else Color(0.06, 0.08, 0.14, 0.84)
+	st.border_color = accent if active else Color(0.32, 0.42, 0.60, 0.40)
 	st.set_border_width_all(2 if active else 1)
 	st.set_corner_radius_all(6)
 	st.content_margin_left = 6
@@ -1456,7 +2929,7 @@ func _style_dock_btn(btn: Button, active: bool, accent: Color) -> void:
 	btn.add_theme_stylebox_override("hover", hov)
 	btn.add_theme_stylebox_override("pressed", st)
 
-func _make_arcade_hp_row(fill_col: Color, bar_h: int = 16, show_val: bool = true) -> Dictionary:
+func _make_arcade_hp_row(fill_col: Color, bar_h: int = 16, show_val: bool = true, skewed: bool = true) -> Dictionary:
 	var hbox := HBoxContainer.new()
 	hbox.add_theme_constant_override("separation", 6)
 
@@ -1465,30 +2938,35 @@ func _make_arcade_hp_row(fill_col: Color, bar_h: int = 16, show_val: bool = true
 	stack.custom_minimum_size = Vector2(0, bar_h)
 	hbox.add_child(stack)
 
-	# Trailing delayed damage bar (orange-gold glow behind main HP bar!)
+	var skew_vec := Vector2(-0.18, 0.0) if skewed else Vector2.ZERO
+
+	# Trailing delayed damage bar (orange-gold glow behind main HP bar)
 	var trail := ProgressBar.new()
 	trail.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	trail.show_percentage = false
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.09, 0.11, 0.17, 0.96)
-	bg.border_color = Color(0.28, 0.36, 0.52, 0.55)
+	bg.bg_color = Color(0.08, 0.10, 0.16, 0.96)
+	bg.border_color = Color(0.32, 0.44, 0.64, 0.65)
 	bg.set_border_width_all(1)
-	bg.set_corner_radius_all(4)
+	bg.set_corner_radius_all(3)
+	bg.skew = skew_vec
 	var tr_fg := StyleBoxFlat.new()
-	tr_fg.bg_color = Color(1.0, 0.72, 0.18, 0.92)
-	tr_fg.set_corner_radius_all(4)
+	tr_fg.bg_color = Color(1.0, 0.72, 0.18, 0.94)
+	tr_fg.set_corner_radius_all(3)
+	tr_fg.skew = skew_vec
 	trail.add_theme_stylebox_override("background", bg)
 	trail.add_theme_stylebox_override("fill", tr_fg)
 	stack.add_child(trail)
 
-	# Foreground real HP bar (transparent background so trail shows through!)
+	# Foreground real HP bar
 	var bar := ProgressBar.new()
 	bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bar.show_percentage = false
 	var clear_bg := StyleBoxEmpty.new()
 	var fg := StyleBoxFlat.new()
 	fg.bg_color = fill_col
-	fg.set_corner_radius_all(4)
+	fg.set_corner_radius_all(3)
+	fg.skew = skew_vec
 	bar.add_theme_stylebox_override("background", clear_bg)
 	bar.add_theme_stylebox_override("fill", fg)
 	stack.add_child(bar)
@@ -1496,15 +2974,15 @@ func _make_arcade_hp_row(fill_col: Color, bar_h: int = 16, show_val: bool = true
 	var val_lbl: Label = null
 	if show_val:
 		val_lbl = Label.new()
-		val_lbl.custom_minimum_size = Vector2(62, 0)
+		val_lbl.custom_minimum_size = Vector2(58, 0)
 		val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		val_lbl.add_theme_font_size_override("font_size", 12)
+		val_lbl.add_theme_font_size_override("font_size", 11)
 		val_lbl.add_theme_color_override("font_color", COL_TEXT)
 		hbox.add_child(val_lbl)
 
 	return {"container": hbox, "bar": bar, "trail": trail, "val": val_lbl}
 
-func _make_slim_bar_row(tag: String, fill_col: Color, bar_h: int = 10, show_val: bool = false, tag_w: int = 24) -> Dictionary:
+func _make_slim_bar_row(tag: String, fill_col: Color, bar_h: int = 10, show_val: bool = false, tag_w: int = 24, skewed: bool = true) -> Dictionary:
 	var hbox := HBoxContainer.new()
 	hbox.add_theme_constant_override("separation", 6)
 
@@ -1521,12 +2999,17 @@ func _make_slim_bar_row(tag: String, fill_col: Color, bar_h: int = 10, show_val:
 	bar.custom_minimum_size = Vector2(0, bar_h)
 	bar.show_percentage = false
 
+	var skew_vec := Vector2(-0.18, 0.0) if skewed else Vector2.ZERO
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.09, 0.11, 0.17, 0.94)
+	bg.bg_color = Color(0.08, 0.10, 0.16, 0.95)
+	bg.border_color = Color(0.28, 0.38, 0.56, 0.45)
+	bg.set_border_width_all(1)
 	bg.set_corner_radius_all(3)
+	bg.skew = skew_vec
 	var fg := StyleBoxFlat.new()
 	fg.bg_color = fill_col
 	fg.set_corner_radius_all(3)
+	fg.skew = skew_vec
 	bar.add_theme_stylebox_override("background", bg)
 	bar.add_theme_stylebox_override("fill", fg)
 	hbox.add_child(bar)
@@ -1534,7 +3017,7 @@ func _make_slim_bar_row(tag: String, fill_col: Color, bar_h: int = 10, show_val:
 	var val_lbl: Label = null
 	if show_val:
 		val_lbl = Label.new()
-		val_lbl.custom_minimum_size = Vector2(54, 0)
+		val_lbl.custom_minimum_size = Vector2(48, 0)
 		val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		val_lbl.add_theme_font_size_override("font_size", 11)
 		val_lbl.add_theme_color_override("font_color", COL_SUBTEXT)

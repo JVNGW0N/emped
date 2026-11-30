@@ -160,24 +160,24 @@ func start_mode(mode: GameMode) -> void:
 		enemy_ai.set_brain_mode(EnemyAIFighter.BrainMode.FIGHT)
 	elif mode == GameMode.FFA_4P:
 		enemy_ai.team_id = -1
-		enemy_ai.apply_style(CharacterStyleData.StyleId.AI_ENEMY, true)
-		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
-		enemy_ai.fighter_name = "AI 격투가"
+		enemy_ai.apply_style(CharacterStyleData.StyleId.WIND_SAMURAI, true)
+		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.LOL_YASUO)
+		enemy_ai.fighter_name = "AI 야스오"
 		enemy_ai.set_brain_mode(EnemyAIFighter.BrainMode.FIGHT)
 
-		var bot2 := _spawn_bot("AI 스파이", CharacterStyleData.StyleId.SPY, CharacterStyleData.AccessoryId.CYBER_BLADE, -1)
-		var bot3 := _spawn_bot("AI 에스퍼", CharacterStyleData.StyleId.ESPER, CharacterStyleData.AccessoryId.GRAVITY_HAMMER, -1)
+		var bot2 := _spawn_bot("AI 제드", CharacterStyleData.StyleId.SPY, CharacterStyleData.AccessoryId.LOL_ZED, -1)
+		var bot3 := _spawn_bot("AI 이타치", CharacterStyleData.StyleId.ESPER, CharacterStyleData.AccessoryId.NARUTO_ITACHI, -1)
 		_all_fighters.append(bot2)
 		_all_fighters.append(bot3)
 	elif mode == GameMode.TEAM_2V2:
 		enemy_ai.team_id = 1
-		enemy_ai.apply_style(CharacterStyleData.StyleId.AI_ENEMY, true)
-		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
-		enemy_ai.fighter_name = "[RED] 파이터"
+		enemy_ai.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.OP_SHANKS)
+		enemy_ai.fighter_name = "[RED] 샹크스"
 		enemy_ai.set_brain_mode(EnemyAIFighter.BrainMode.FIGHT)
 
-		var ally := _spawn_bot("[BLUE] 스파이", CharacterStyleData.StyleId.SPY, CharacterStyleData.AccessoryId.CYBER_BLADE, 0)
-		var red2 := _spawn_bot("[RED] 해머", CharacterStyleData.StyleId.ESPER, CharacterStyleData.AccessoryId.GRAVITY_HAMMER, 1)
+		var ally := _spawn_bot("[BLUE] 로우", CharacterStyleData.StyleId.WIND_SAMURAI, CharacterStyleData.AccessoryId.OP_LAW, 0)
+		var red2 := _spawn_bot("[RED] 럭스", CharacterStyleData.StyleId.ESPER, CharacterStyleData.AccessoryId.LOL_LUX, 1)
 		_all_fighters.append(ally)
 		_all_fighters.append(red2)
 
@@ -212,7 +212,9 @@ func start_online_match(mode: GameMode) -> void:
 
 	var target_total := 4 if mode in [GameMode.FFA_4P, GameMode.TEAM_2V2] else maxi(2, human_count)
 	var bot_idx := 0
-	var bot_names := ["AI 파이터", "AI 스파이", "AI 해머"]
+	var bot_names := ["AI 야스오", "AI 제드", "AI 이타치"]
+	var bot_styles := [int(CharacterStyleData.StyleId.WIND_SAMURAI), int(CharacterStyleData.StyleId.SPY), int(CharacterStyleData.StyleId.ESPER)]
+	var bot_accs := [int(CharacterStyleData.AccessoryId.LOL_YASUO), int(CharacterStyleData.AccessoryId.LOL_ZED), int(CharacterStyleData.AccessoryId.NARUTO_ITACHI)]
 	while roster.size() < target_total:
 		var t_id := -1
 		if mode == GameMode.TEAM_2V2:
@@ -222,8 +224,8 @@ func start_online_match(mode: GameMode) -> void:
 			"name": ("[RED] " if t_id == 1 else ("[BLUE] " if t_id == 0 else "")) + bot_names[bot_idx % bot_names.size()],
 			"is_bot": true,
 			"team_id": t_id,
-			"style": bot_idx % 3,
-			"acc": bot_idx % 3,
+			"style": bot_styles[bot_idx % bot_styles.size()],
+			"acc": bot_accs[bot_idx % bot_accs.size()],
 		})
 		bot_idx += 1
 
@@ -416,6 +418,7 @@ func _on_fighter_ko_or_ringout(fighter: FighterBase, reason: String) -> void:
 	camera_rig.add_shake(0.95)
 	camera_rig.add_fov_punch(6.0)
 	camera_rig.trigger_slowmo(0.24, 0.22)
+	camera_rig.trigger_impact_frame(2, banner_color, 0.28)
 	hud.show_event_banner(ko_txt, 1.35, banner_color)
 	if is_online_match and net.is_host():
 		net.send_to_all({"k": "banner", "txt": ko_txt, "over": false})
@@ -534,26 +537,26 @@ func _setup_challenge_wave(wave_num: int) -> void:
 		b2.stocks = 1
 		wave_bots.append(b2)
 	elif wave_num == 2:
-		wave_title = "닌자 × 해적단 습격!"
+		wave_title = "올스타 크로스오버 · 그림자 × 만화경!"
 		enemy_ai.apply_style(CharacterStyleData.StyleId.SPY, true)
-		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.LIGHTNING_CLAW)
-		enemy_ai.fighter_name = "뇌전 암부"
+		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.LOL_ZED)
+		enemy_ai.fighter_name = "그림자 제드"
 		enemy_ai.reset_for_match(Vector3(6.5, 2.5, -3.0), Vector3.LEFT)
 		enemy_ai.max_hp = 95.0
 		enemy_ai.hp = 95.0
 		enemy_ai.stocks = 1
 
-		var b2 := _spawn_bot("밀짚 해적", CharacterStyleData.StyleId.BRAWLER, CharacterStyleData.AccessoryId.RUBBER_FIST, 1)
+		var b2 := _spawn_bot("만화경 이타치", CharacterStyleData.StyleId.ESPER, CharacterStyleData.AccessoryId.NARUTO_ITACHI, 1)
 		b2.reset_for_match(Vector3(6.5, 2.5, 3.0), Vector3.LEFT)
 		b2.max_hp = 105.0
 		b2.hp = 105.0
 		b2.stocks = 1
 		wave_bots.append(b2)
 	else:
-		wave_title = "FINAL BOSS · 질풍의 대검호!"
+		wave_title = "FINAL BOSS · 사황 샹크스 & 아카이누!"
 		enemy_ai.apply_style(CharacterStyleData.StyleId.WIND_SAMURAI, true)
-		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.WIND_KATANA)
-		enemy_ai.fighter_name = "[BOSS] 질풍의 대검호"
+		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.OP_SHANKS)
+		enemy_ai.fighter_name = "[BOSS] 사황 샹크스"
 		enemy_ai.reset_for_match(Vector3(7.0, 2.5, 0.0), Vector3.LEFT)
 		enemy_ai.scale = Vector3(1.32, 1.32, 1.32)
 		enemy_ai.max_hp = 200.0
@@ -561,10 +564,10 @@ func _setup_challenge_wave(wave_num: int) -> void:
 		enemy_ai.mp = 100.0
 		enemy_ai.stocks = 1
 
-		var guard_bot := _spawn_bot("[호위] 사황 해머", CharacterStyleData.StyleId.BRAWLER, CharacterStyleData.AccessoryId.GRAVITY_HAMMER, 1)
+		var guard_bot := _spawn_bot("[호위] 해군대장 아카이누", CharacterStyleData.StyleId.BRAWLER, CharacterStyleData.AccessoryId.ADMIRAL_MAGMA, 1)
 		guard_bot.reset_for_match(Vector3(5.0, 2.5, -4.0), Vector3.LEFT)
-		guard_bot.max_hp = 90.0
-		guard_bot.hp = 90.0
+		guard_bot.max_hp = 105.0
+		guard_bot.hp = 105.0
 		guard_bot.stocks = 1
 		wave_bots.append(guard_bot)
 

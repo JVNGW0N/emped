@@ -221,5 +221,85 @@ func _run_all() -> void:
 	var light_ok: bool = str(player._active_move.get("id", "")) == "a_b_murakumo"
 	_assert(magma_ok and ice_freeze_ok and light_ok, "one_piece_three_admirals_and_freeze", "magma=%s freeze=%.2f light=%s" % [str(magma_ok), enemy.freeze_timer, str(light_ok)])
 
+	# 17) Crossover One Piece / Naruto / LoL Roster (8 new accessories: costumes + Z+C / Z+X / XC moves + Remote acc_10..17!)
+	var crossover_cases: Array = [
+		[CharacterStyleData.AccessoryId.OP_LAW, "a_s_shambles", "a_b_radio", "z_gamma"],
+		[CharacterStyleData.AccessoryId.OP_SHANKS, "a_s_shanks_slash", "a_b_shanks_haki", "z_kamusari"],
+		[CharacterStyleData.AccessoryId.NARUTO_ITACHI, "a_s_itachi_fireball", "a_b_amaterasu", "z_susanoo"],
+		[CharacterStyleData.AccessoryId.NARUTO_PAIN, "a_s_bansho", "a_b_shinra", "z_chibaku"],
+		[CharacterStyleData.AccessoryId.LOL_YASUO, "a_s_yasuo_q3", "a_b_yasuo_e", "z_last_breath"],
+		[CharacterStyleData.AccessoryId.LOL_LEESIN, "a_s_leesin_q", "a_b_leesin_e", "z_dragon_kick"],
+		[CharacterStyleData.AccessoryId.LOL_ZED, "a_s_zed_q", "a_b_zed_e", "z_death_mark"],
+		[CharacterStyleData.AccessoryId.LOL_LUX, "a_s_lux_q", "a_b_lux_e", "z_final_spark"],
+	]
+	var crossover_all_ok := true
+	var crossover_detail := ""
+	var lux_snare_ok := false
+	var leesin_kb_ok := false
+	for entry in crossover_cases:
+		var acc_id: CharacterStyleData.AccessoryId = entry[0]
+		var exp_c: String = entry[1]
+		var exp_x: String = entry[2]
+		var exp_xc: String = entry[3]
+
+		player.reset_for_match(Vector3(-1.5, 0.05, 0.0), Vector3.RIGHT)
+		enemy.reset_for_match(Vector3(1.5, 0.05, 0.0), Vector3.LEFT)
+		enemy._ai_attack_cooldown = 99.0
+		player.equip_accessory(acc_id)
+		await _step(2)
+
+		var has_costume := (
+			player.sd_rig.accessory_head_attach.get_child_count() >= 1
+			and player.sd_rig.accessory_back_attach.get_child_count() >= 1
+			and (player.right_hand_attach.get_child_count() >= 2 or player.left_hand_attach.get_child_count() >= 1)
+		)
+
+		player.mp = 100.0
+		player.try_aim_weak()
+		var got_c: String = str(player._active_move.get("id", ""))
+		await _step(16)
+		if acc_id == CharacterStyleData.AccessoryId.LOL_LUX:
+			lux_snare_ok = enemy.freeze_timer > 0.5 and enemy.state == FighterBase.State.STUNNED
+
+		player.reset_for_match(Vector3(-1.5, 0.05, 0.0), Vector3.RIGHT)
+		enemy.reset_for_match(Vector3(1.5, 0.05, 0.0), Vector3.LEFT)
+		enemy._ai_attack_cooldown = 99.0
+		player.mp = 100.0
+		player.try_aim_strong()
+		var got_x: String = str(player._active_move.get("id", ""))
+		await _step(16)
+
+		player.reset_for_match(Vector3(-1.5, 0.05, 0.0), Vector3.RIGHT)
+		enemy.reset_for_match(Vector3(1.5, 0.05, 0.0), Vector3.LEFT)
+		enemy._ai_attack_cooldown = 99.0
+		player.mp = 100.0
+		player.try_special_skill()
+		var got_xc: String = str(player._active_move.get("id", ""))
+		if acc_id == CharacterStyleData.AccessoryId.LOL_LEESIN:
+			leesin_kb_ok = float(player._active_move.get("kb_horiz", 0.0)) >= 27.0
+		await _step(20)
+
+		if not (has_costume and got_c == exp_c and got_x == exp_x and got_xc == exp_xc):
+			crossover_all_ok = false
+			crossover_detail += "[acc=%d costume=%s c=%s/%s x=%s/%s xc=%s/%s] " % [int(acc_id), str(has_costume), got_c, exp_c, got_x, exp_x, got_xc, exp_xc]
+
+	# Verify RemotePlayerFighter acc_10..acc_17 netcode loadout equip
+	var rem_acc := RemotePlayerFighter.new()
+	main.add_child(rem_acc)
+	rem_acc.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	await _step(2)
+	var remote_acc_ok := true
+	for idx in range(10, 18):
+		rem_acc.apply_remote_input({"mx": 0.0, "mz": 0.0, "aim": false, "dash": false, "guard": false, "acts": ["acc_%d" % idx]})
+		if int(rem_acc.accessory_id) != idx:
+			remote_acc_ok = false
+	rem_acc.queue_free()
+
+	_assert(
+		crossover_all_ok and lux_snare_ok and leesin_kb_ok and remote_acc_ok,
+		"crossover_onepiece_naruto_lol_roster",
+		"ok=%s lux_snare=%s leesin_kb=%s rem_acc=%s %s" % [str(crossover_all_ok), str(lux_snare_ok), str(leesin_kb_ok), str(remote_acc_ok), crossover_detail]
+	)
+
 	print("=== VERIFY SUMMARY: %d passed, %d failed ===" % [_passed, _failures.size()])
 	quit(0 if _failures.is_empty() else 1)

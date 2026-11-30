@@ -35,3 +35,4 @@ This reference guides `emped-researcher`, `emped-vfx-artist`, `emped-lobby-ui`, 
   - **Aokiji (Ice)**: Faceted hexagonal crystal prisms + **lingering frost/ice floor decal** + full character freeze tint + explosive cyan **ICE SHATTER** crystal burst on follow-up hit.
   - **Kizaru (Light)**: Blinding golden core laser beams + zigzag mirror reflection trails + crisp **4-point golden star-flares** on every photon explosion.
 - **Stage Lighting Rule**: Keep platform emission modest (never pure-white blown-out glow) and populate the lower horizon with sky cloud layers & distant floating pillars so no empty single-color void sits under the arena.
+

@@ -20,7 +20,45 @@ enum AccessoryId {
 	ADMIRAL_MAGMA,
 	ADMIRAL_ICE,
 	ADMIRAL_LIGHT,
+	OP_LAW,
+	OP_SHANKS,
+	NARUTO_ITACHI,
+	NARUTO_PAIN,
+	LOL_YASUO,
+	LOL_LEESIN,
+	LOL_ZED,
+	LOL_LUX,
 }
+
+static func get_all_accessory_ids() -> Array[AccessoryId]:
+	return [
+		AccessoryId.FLAME_GAUNTLET,
+		AccessoryId.CYBER_BLADE,
+		AccessoryId.GRAVITY_HAMMER,
+		AccessoryId.LIGHTNING_CLAW,
+		AccessoryId.WIND_KATANA,
+		AccessoryId.RUBBER_FIST,
+		AccessoryId.RASENGAN_SCROLL,
+		AccessoryId.ADMIRAL_MAGMA,
+		AccessoryId.ADMIRAL_ICE,
+		AccessoryId.ADMIRAL_LIGHT,
+		AccessoryId.OP_LAW,
+		AccessoryId.OP_SHANKS,
+		AccessoryId.NARUTO_ITACHI,
+		AccessoryId.NARUTO_PAIN,
+		AccessoryId.LOL_YASUO,
+		AccessoryId.LOL_LEESIN,
+		AccessoryId.LOL_ZED,
+		AccessoryId.LOL_LUX,
+	]
+
+static func get_accessories_by_universe(univ: String) -> Array[AccessoryId]:
+	var res: Array[AccessoryId] = []
+	for a_id in get_all_accessory_ids():
+		var cfg := get_accessory_config(a_id)
+		if univ == "전체" or str(cfg.get("universe", "")) == univ:
+			res.append(a_id)
+	return res
 
 const KNOCKBACK_FRICTION := 24.0
 const STANDARD_PUSH_DIST_3M := 3.0
@@ -230,8 +268,10 @@ static func get_accessory_config(acc_id: AccessoryId) -> Dictionary:
 		AccessoryId.FLAME_GAUNTLET:
 			return {
 				"id": AccessoryId.FLAME_GAUNTLET,
+				"universe": "원피스",
 				"category": "원피스·불꽃",
 				"name": "이글 화염 주먹",
+				"short": "에이스",
 				"hotkey": "1",
 				"mp_cost": 25.0,
 				"color": Color(1.0, 0.30, 0.08),
@@ -241,8 +281,10 @@ static func get_accessory_config(acc_id: AccessoryId) -> Dictionary:
 		AccessoryId.CYBER_BLADE:
 			return {
 				"id": AccessoryId.CYBER_BLADE,
+				"universe": "오리지널",
 				"category": "SF·사이버",
 				"name": "사이버 블레이드",
+				"short": "사이버",
 				"hotkey": "2",
 				"mp_cost": 25.0,
 				"color": Color(0.20, 0.88, 1.0),
@@ -252,8 +294,10 @@ static func get_accessory_config(acc_id: AccessoryId) -> Dictionary:
 		AccessoryId.GRAVITY_HAMMER:
 			return {
 				"id": AccessoryId.GRAVITY_HAMMER,
+				"universe": "원피스",
 				"category": "원피스·사황",
 				"name": "사황 중력 해머",
+				"short": "사황",
 				"hotkey": "3",
 				"mp_cost": 25.0,
 				"color": Color(0.72, 0.26, 1.0),
@@ -263,19 +307,23 @@ static func get_accessory_config(acc_id: AccessoryId) -> Dictionary:
 		AccessoryId.LIGHTNING_CLAW:
 			return {
 				"id": AccessoryId.LIGHTNING_CLAW,
+				"universe": "나루토",
 				"category": "나루토·뇌둔",
 				"name": "치도리 뇌전 수갑",
+				"short": "사스케",
 				"hotkey": "4",
 				"mp_cost": 25.0,
 				"color": Color(0.28, 0.78, 1.0),
 				"stat_mod": {"str": 1, "tec": 2, "spd": 2, "jmp": 0, "def": -2},
-				"desc": "[나루토·사스케/카카시] Z+C 비뢰신 순간이동 쿠나이 / Z+X 치도리 번개 관통 / Z+XC 조준 기린 낙뢰!",
+				"desc": "[나루토·사스케/카카시] Z+C 비뢰신 순간이동 / Z+X 치도리 번개 관통 / Z+XC 조준 기린 낙뢰!",
 			}
 		AccessoryId.WIND_KATANA:
 			return {
 				"id": AccessoryId.WIND_KATANA,
+				"universe": "원피스",
 				"category": "원피스·삼도류",
 				"name": "삼도류 귀기검",
+				"short": "조로",
 				"hotkey": "5",
 				"mp_cost": 25.0,
 				"color": Color(0.22, 0.94, 0.62),
@@ -285,8 +333,10 @@ static func get_accessory_config(acc_id: AccessoryId) -> Dictionary:
 		AccessoryId.RUBBER_FIST:
 			return {
 				"id": AccessoryId.RUBBER_FIST,
+				"universe": "원피스",
 				"category": "원피스·고무",
 				"name": "고무 해적 주먹",
+				"short": "루피",
 				"hotkey": "6",
 				"mp_cost": 25.0,
 				"color": Color(0.96, 0.16, 0.22),
@@ -296,8 +346,10 @@ static func get_accessory_config(acc_id: AccessoryId) -> Dictionary:
 		AccessoryId.RASENGAN_SCROLL:
 			return {
 				"id": AccessoryId.RASENGAN_SCROLL,
+				"universe": "나루토",
 				"category": "나루토·나선",
 				"name": "나선환 두루마리",
+				"short": "나루토",
 				"hotkey": "7",
 				"mp_cost": 25.0,
 				"color": Color(0.24, 0.76, 1.0),
@@ -307,19 +359,23 @@ static func get_accessory_config(acc_id: AccessoryId) -> Dictionary:
 		AccessoryId.ADMIRAL_MAGMA:
 			return {
 				"id": AccessoryId.ADMIRAL_MAGMA,
+				"universe": "원피스",
 				"category": "원피스·3대장",
 				"name": "마그마그 (아카이누)",
+				"short": "아카이누",
 				"hotkey": "8",
 				"mp_cost": 25.0,
 				"color": Color(1.0, 0.22, 0.04),
 				"stat_mod": {"str": 3, "tec": 1, "spd": -1, "jmp": 0, "def": 2},
-				"desc": "[해군 3대장·붉은 개] 정의 코트+용암 쉐이더! Z+C 명구 / Z+X 대분화(브레이크) / Z+XC 유성화산 폭격!",
+				"desc": "[해군 3대장·붉은 개] 정의 코트+용암 쉐이더! Z+C 명구 / Z+X 대분화(브레이크) / Z+XC 유성화산!",
 			}
 		AccessoryId.ADMIRAL_ICE:
 			return {
 				"id": AccessoryId.ADMIRAL_ICE,
+				"universe": "원피스",
 				"category": "원피스·3대장",
 				"name": "얼음얼음 (아오키지)",
+				"short": "아오키지",
 				"hotkey": "9",
 				"mp_cost": 25.0,
 				"color": Color(0.42, 0.92, 1.0),
@@ -329,13 +385,119 @@ static func get_accessory_config(acc_id: AccessoryId) -> Dictionary:
 		AccessoryId.ADMIRAL_LIGHT:
 			return {
 				"id": AccessoryId.ADMIRAL_LIGHT,
+				"universe": "원피스",
 				"category": "원피스·3대장",
 				"name": "번쩍번쩍 (키자루)",
+				"short": "키자루",
 				"hotkey": "0",
 				"mp_cost": 25.0,
 				"color": Color(1.0, 0.88, 0.16),
 				"stat_mod": {"str": 1, "tec": 2, "spd": 3, "jmp": 1, "def": -2},
-				"desc": "[해군 3대장·노란 원숭이] 정의 코트+광속! Z+C 야타의 거울 광속킥 / Z+X 천총운검 / Z+XC 야사카니의 곡옥!",
+				"desc": "[해군 3대장·노란 원숭이] 정의 코트+광속! Z+C 야타의 거울 / Z+X 천총운검 / Z+XC 야사카니의 곡옥!",
+			}
+		AccessoryId.OP_LAW:
+			return {
+				"id": AccessoryId.OP_LAW,
+				"universe": "원피스",
+				"category": "원피스·수술",
+				"name": "수술수술 (로우)",
+				"short": "로우",
+				"hotkey": "OP",
+				"mp_cost": 25.0,
+				"color": Color(0.24, 0.90, 0.98),
+				"stat_mod": {"str": 1, "tec": 4, "spd": 1, "jmp": 0, "def": -1},
+				"desc": "[원피스·트라팔가 로우] 털모자+장검 키코쿠! Z+C ROOM 샴블즈 배후강습 / Z+X 라디오 나이프 / Z+XC ROOM 감마 나이프!",
+			}
+		AccessoryId.OP_SHANKS:
+			return {
+				"id": AccessoryId.OP_SHANKS,
+				"universe": "원피스",
+				"category": "원피스·사황",
+				"name": "패왕색 (샹크스)",
+				"short": "샹크스",
+				"hotkey": "OP",
+				"mp_cost": 25.0,
+				"color": Color(0.92, 0.10, 0.22),
+				"stat_mod": {"str": 3, "tec": 2, "spd": 2, "jmp": 0, "def": -1},
+				"desc": "[원피스·붉은 머리 샹크스] 검은 망토+그리폰! Z+C 패기 섬광참 / Z+X 패왕색 위압(흑적 번개) / Z+XC 신피(카무사리)!",
+			}
+		AccessoryId.NARUTO_ITACHI:
+			return {
+				"id": AccessoryId.NARUTO_ITACHI,
+				"universe": "나루토",
+				"category": "나루토·사륜안",
+				"name": "만화경 (이타치)",
+				"short": "이타치",
+				"hotkey": "NR",
+				"mp_cost": 25.0,
+				"color": Color(1.0, 0.34, 0.12),
+				"stat_mod": {"str": 1, "tec": 4, "spd": 1, "jmp": 0, "def": 0},
+				"desc": "[나루토·우치하 이타치] 아카츠키 망토+스사노오! Z+C 호화구 / Z+X 아마테라스(흑염!) / Z+XC 스사노오 토츠카의 검!",
+			}
+		AccessoryId.NARUTO_PAIN:
+			return {
+				"id": AccessoryId.NARUTO_PAIN,
+				"universe": "나루토",
+				"category": "나루토·윤회안",
+				"name": "윤회안 (페인)",
+				"short": "페인",
+				"hotkey": "NR",
+				"mp_cost": 25.0,
+				"color": Color(0.68, 0.38, 1.0),
+				"stat_mod": {"str": 2, "tec": 4, "spd": -1, "jmp": 1, "def": 0},
+				"desc": "[나루토·페인 천도] 아카츠키+윤회안 오라! Z+C 만상천인(끌어당기기) / Z+X 신라천정(전방위 폭풍) / Z+XC 지폭천성!",
+			}
+		AccessoryId.LOL_YASUO:
+			return {
+				"id": AccessoryId.LOL_YASUO,
+				"universe": "롤(LoL)",
+				"category": "롤·아이오니아",
+				"name": "질풍검 (야스오)",
+				"short": "야스오",
+				"hotkey": "LoL",
+				"mp_cost": 25.0,
+				"color": Color(0.20, 0.86, 1.0),
+				"stat_mod": {"str": 2, "tec": 2, "spd": 2, "jmp": 1, "def": -2},
+				"desc": "[롤·야스오] 상투+어깨갑옷+장검! Z+C 강철 폭풍 회오리(에어본!) / Z+X 질풍검 관통 / Z+XC 최후의 숨결(Last Breath)!",
+			}
+		AccessoryId.LOL_LEESIN:
+			return {
+				"id": AccessoryId.LOL_LEESIN,
+				"universe": "롤(LoL)",
+				"category": "롤·수도승",
+				"name": "용의 분노 (리 신)",
+				"short": "리신",
+				"hotkey": "LoL",
+				"mp_cost": 25.0,
+				"color": Color(1.0, 0.46, 0.10),
+				"stat_mod": {"str": 2, "tec": 1, "spd": 3, "jmp": 2, "def": -1},
+				"desc": "[롤·리 신] 붉은 안대+용기운 붕대! Z+C 음파·공명의 일격(추격킥!) / Z+X 폭풍 강타 / Z+XC 용의 분노(초강력 링아웃 킥)!",
+			}
+		AccessoryId.LOL_ZED:
+			return {
+				"id": AccessoryId.LOL_ZED,
+				"universe": "롤(LoL)",
+				"category": "롤·그림자단",
+				"name": "그림자 (제드)",
+				"short": "제드",
+				"hotkey": "LoL",
+				"mp_cost": 25.0,
+				"color": Color(0.88, 0.16, 0.46),
+				"stat_mod": {"str": 2, "tec": 3, "spd": 3, "jmp": 0, "def": -3},
+				"desc": "[롤·제드] 붉은 바이저 투구+쌍표창칼! Z+C 예리한 표창 3연발 / Z+X 그림자 베기 / Z+XC 죽음의 표식(X자 3방향 일섬)!",
+			}
+		AccessoryId.LOL_LUX:
+			return {
+				"id": AccessoryId.LOL_LUX,
+				"universe": "롤(LoL)",
+				"category": "롤·데마시아",
+				"name": "최후의 섬광 (럭스)",
+				"short": "럭스",
+				"hotkey": "LoL",
+				"mp_cost": 25.0,
+				"color": Color(1.0, 0.92, 0.35),
+				"stat_mod": {"str": 0, "tec": 4, "spd": 0, "jmp": 1, "def": -1},
+				"desc": "[롤·럭스] 황금 티아라+별빛 지팡이! Z+C 빛의 속박(고정!) / Z+X 광휘의 특이점 / Z+XC 최후의 섬광(14m 관통 레이저)!",
 			}
 	return {}
 

@@ -43,3 +43,4 @@ When working on medium-to-large EMPED features, split work across **5 specialist
 - **WebGL2 Compatibility**: Every shader must work under `gl_compatibility` (no Vulkan-only features; never write `ALPHA =` in opaque character shaders — use screen-door `discard`).
 - **PowerShell 5.1**: Never chain commands with `&&`; use `;` and verify `$LASTEXITCODE`.
 - **Clean-Room Rule**: Extract design principles, shaders, and layouts from references; never copy third-party copyrighted assets or binaries.
+
