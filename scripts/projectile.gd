@@ -20,6 +20,8 @@ var hitstun: float = 0.5
 var hit_radius: float = 0.9
 var explode_radius: float = 0.0
 var is_strong_mp: bool = false
+var breaks_guard: bool = false
+var homing_strength: float = 0.0
 var fx_color: Color = Color.WHITE
 var lifetime: float = 2.5
 var spin_speed: float = 0.0
@@ -38,6 +40,8 @@ func setup(params: Dictionary) -> void:
 	hit_radius = params.get("hit_radius", 0.9)
 	explode_radius = params.get("explode_radius", 0.0)
 	is_strong_mp = params.get("is_strong_mp", false)
+	breaks_guard = params.get("breaks_guard", false)
+	homing_strength = params.get("homing", 0.0)
 	fx_color = params.get("color", Color(0.85, 0.35, 1.0))
 	lifetime = params.get("lifetime", 2.5)
 	_build_visual()
@@ -120,6 +124,13 @@ func _physics_process(delta: float) -> void:
 		_mesh_inst.rotate_x(spin_speed * delta)
 
 	var prev_pos := global_position
+	if homing_strength > 0.0 and is_instance_valid(owner_fighter) and owner_fighter.has_method("_find_nearest_enemy"):
+		var tgt: Node3D = owner_fighter._find_nearest_enemy(16.0)
+		if is_instance_valid(tgt):
+			var desired_dir := ((tgt.global_position + Vector3(0.0, 0.9, 0.0)) - global_position).normalized()
+			var spd := velocity.length()
+			if spd > 0.1:
+				velocity = velocity.normalized().lerp(desired_dir, clampf(homing_strength * delta, 0.0, 1.0)).normalized() * spd
 	velocity.y -= gravity * delta
 	var next_pos := prev_pos + velocity * delta
 
@@ -151,6 +162,8 @@ func _physics_process(delta: float) -> void:
 	for node in get_tree().get_nodes_in_group("fighters"):
 		if node == owner_fighter or not is_instance_valid(node):
 			continue
+		if is_instance_valid(owner_fighter) and owner_fighter.has_method("is_allied_with") and owner_fighter.is_allied_with(node):
+			continue
 		if not node.has_method("receive_hit") or node.get("is_dead_or_respawning"):
 			continue
 		var target_center: Vector3 = node.global_position + Vector3(0.0, 0.9, 0.0)
@@ -162,7 +175,7 @@ func _physics_process(delta: float) -> void:
 				var dir := Vector3(velocity.x, 0.0, velocity.z).normalized()
 				if dir.length_squared() < 0.001:
 					dir = (node.global_position - prev_pos).normalized()
-				var landed: bool = node.receive_hit(owner_fighter, damage, dir, kb_horiz, kb_vert, hitstun, fx_color)
+				var landed: bool = node.receive_hit(owner_fighter, damage, dir, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard)
 				if landed and is_instance_valid(owner_fighter) and owner_fighter.has_method("on_attack_landed"):
 					owner_fighter.on_attack_landed(is_strong_mp, node, false)
 				VfxHelper.spawn_burst(get_parent(), global_position, fx_color, 0.28, 2.2, 0.2)
@@ -178,6 +191,8 @@ func _trigger_explosion(center: Vector3) -> void:
 		if not is_instance_valid(node) or not node.has_method("receive_hit"):
 			continue
 		if node == owner_fighter:
+			continue
+		if is_instance_valid(owner_fighter) and owner_fighter.has_method("is_allied_with") and owner_fighter.is_allied_with(node):
 			continue
 		var target := node as Node3D
 		if target == null:

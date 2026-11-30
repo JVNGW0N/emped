@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: emped-relay
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: relay_server
+    buildCommand: ""
+    startCommand: node server.mjs
+    healthCheckPath: /health
+    autoDeploy: true
