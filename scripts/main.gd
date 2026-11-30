@@ -51,6 +51,8 @@ func _ready() -> void:
 	enemy_ai.vfx_parent = effects_node
 	enemy_ai.camera_rig = camera_rig
 	enemy_ai.ko_or_ringout.connect(_on_fighter_ko_or_ringout)
+	player.guard_crushed.connect(_on_guard_crushed)
+	enemy_ai.guard_crushed.connect(_on_guard_crushed)
 
 	hud.bind_main(self)
 	start_mode(GameMode.HQ_TRAINING)
@@ -268,6 +270,7 @@ func _apply_online_start(pkt: Dictionary, host_authority: bool) -> void:
 			rf.camera_rig = camera_rig
 			if host_authority:
 				rf.ko_or_ringout.connect(_on_fighter_ko_or_ringout)
+				rf.guard_crushed.connect(_on_guard_crushed)
 			add_child(rf)
 			_extra_fighters.append(rf)
 			f = rf
@@ -372,11 +375,17 @@ func _spawn_bot(bot_name: String, st_id: CharacterStyleData.StyleId, acc_id: Cha
 	bot.vfx_parent = effects_node
 	bot.camera_rig = camera_rig
 	bot.ko_or_ringout.connect(_on_fighter_ko_or_ringout)
+	bot.guard_crushed.connect(_on_guard_crushed)
 	add_child(bot)
 	bot.fighter_name = bot_name
 	bot.set_brain_mode(EnemyAIFighter.BrainMode.FIGHT)
 	_extra_fighters.append(bot)
 	return bot
+
+func _on_guard_crushed(_fighter: FighterBase) -> void:
+	if _match_over:
+		return
+	hud.show_event_banner("GUARD CRUSH!", 1.1, Color(1.0, 0.32, 0.18))
 
 func _on_fighter_ko_or_ringout(fighter: FighterBase, reason: String) -> void:
 	if _match_over:

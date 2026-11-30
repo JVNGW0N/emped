@@ -352,6 +352,14 @@ func update_pose(
 				target_torso_rot.y = lerpf(0.35, 0.0, rec)
 				l_arm = Vector3(-0.8, 0.2, 0.2)
 				r_arm = Vector3(-0.8, -0.2, -0.2)
+		14: # WAKEUP_ROLL
+			target_body_pos.y = -0.24
+			target_body_rot.x = 1.15
+			target_body_scale = Vector3(1.08, 0.82, 1.08)
+			l_arm = Vector3(-1.35, 0.3, 0.4)
+			r_arm = Vector3(-1.35, -0.3, -0.4)
+			l_leg = Vector3(-0.9, 0.0, 0.0)
+			r_leg = Vector3(-0.9, 0.0, 0.0)
 
 	var blend := clampf(delta * 20.0, 0.0, 1.0)
 	body_pivot.position = body_pivot.position.lerp(target_body_pos, blend)

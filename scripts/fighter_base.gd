@@ -4,6 +4,7 @@ extends CharacterBody3D
 signal stats_changed
 signal ko_or_ringout(fighter: FighterBase, reason: String)
 signal combo_updated(count: int, tag: String)
+signal guard_crushed(fighter: FighterBase)
 
 enum State {
 	IDLE,
@@ -20,6 +21,7 @@ enum State {
 	CHARGING,
 	GRAB_HOLD,
 	DEAD,
+	WAKEUP_ROLL,
 }
 
 const BASE_SPEED := 7.2
@@ -36,6 +38,14 @@ const GRAB_HOLD_TIME := 0.28
 const THROW_BRAKE_TIME := 0.15
 const THROW_RECOVERY_TIME := 0.15
 const INVINCIBLE_DURATION := 2.0
+const WAKEUP_INVINCIBLE_DURATION := 0.6
+const AIRBORNE_CHASE_GRACE := 0.35
+const WAKEUP_ROLL_DURATION := 0.28
+const WAKEUP_ROLL_SPEED := 12.5
+const MAX_GUARD_HP := 100.0
+const GUARD_DRAIN_PER_SEC := 15.0
+const GUARD_REGEN_PER_SEC := 20.0
+const GUARD_CRUSH_STUN := 1.5
 const GUARD_COUNTER_WINDOW := 0.26
 const GUARD_COUNTER_MP_COST := 15.0
 const CHARGE_BREAK_TIME := 0.30
@@ -64,6 +74,8 @@ var max_hp: float = 100.0
 var hp: float = 100.0
 var max_mp: float = 100.0
 var mp: float = 50.0
+var max_guard_hp: float = MAX_GUARD_HP
+var guard_hp: float = MAX_GUARD_HP
 var stocks: int = 3
 
 var state: State = State.IDLE
@@ -75,6 +87,11 @@ var camera_rig: CameraRig = null
 
 var is_dead_or_respawning: bool = false
 var invincible_timer: float = 0.0
+var wakeup_invincible_timer: float = 0.0
+var _is_guard_crushed: bool = false
+var _airborne_chase_grace_timer: float = 0.0
+var _wakeup_roll_timer: float = 0.0
+var _wakeup_roll_dir: Vector3 = Vector3.ZERO
 
 # Held field item
 var held_item_type: int = -1 # -1 none, else FieldItem.ItemType
@@ -133,6 +150,7 @@ var sd_rig: SDCharacterRig
 var left_hand_attach: Node3D
 var right_hand_attach: Node3D
 var guard_shield: MeshInstance3D
+var guard_shield_material: StandardMaterial3D
 var held_item_visual: Node3D
 var aim_ring: MeshInstance3D
 var aim_crosshair: Node3D
@@ -209,6 +227,7 @@ func _ensure_hierarchy() -> void:
 	smat.emission_energy_multiplier = 1.3
 	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	guard_shield_material = smat
 	guard_shield.material_override = smat
 	guard_shield.visible = false
 	visual_root.add_child(guard_shield)
@@ -518,12 +537,14 @@ func reset_for_match(spawn_pos: Vector3, face_dir: Vector3) -> void:
 	stocks = 3
 	hp = max_hp
 	mp = max_mp * 0.5
+	guard_hp = max_guard_hp
 	held_item_type = -1
 	held_item_durability = 0
 	_rebuild_held_item_visual()
 	_clear_combat_timers()
 	is_dead_or_respawning = false
 	invincible_timer = 0.0
+	wakeup_invincible_timer = 0.0
 	global_position = spawn_pos
 	velocity = Vector3.ZERO
 	knockback_vel = Vector3.ZERO
@@ -532,6 +553,7 @@ func reset_for_match(spawn_pos: Vector3, face_dir: Vector3) -> void:
 	state = State.IDLE
 	_set_invincible_visual(false)
 	guard_shield.visible = false
+	_update_guard_shield_visual()
 	_hit_combo_count = 0
 	_hit_combo_timer = 0.0
 	combo_updated.emit(0, "")
@@ -540,24 +562,31 @@ func reset_for_match(spawn_pos: Vector3, face_dir: Vector3) -> void:
 func respawn_at_center(spawn_pos: Vector3) -> void:
 	hp = max_hp
 	mp = maxf(mp, max_mp * 0.35)
+	guard_hp = max_guard_hp
 	held_item_type = -1
 	held_item_durability = 0
 	_rebuild_held_item_visual()
 	_clear_combat_timers()
 	is_dead_or_respawning = false
 	invincible_timer = INVINCIBLE_DURATION
+	wakeup_invincible_timer = 0.0
 	global_position = spawn_pos
 	velocity = Vector3.ZERO
 	knockback_vel = Vector3.ZERO
 	state = State.IDLE
 	_set_invincible_visual(true)
 	guard_shield.visible = false
+	_update_guard_shield_visual()
 	stats_changed.emit()
 
 func _clear_combat_timers() -> void:
 	_state_timer = 0.0
 	_hitstun_timer = 0.0
 	_hitstop_timer = 0.0
+	_is_guard_crushed = false
+	_airborne_chase_grace_timer = 0.0
+	_wakeup_roll_timer = 0.0
+	_wakeup_roll_dir = Vector3.ZERO
 	_guard_counter_timer = 0.0
 	_air_dash_momentum = 1.0
 	_charge_elapsed = 0.0
@@ -596,6 +625,7 @@ func to_net_snapshot() -> Dictionary:
 		"mhp": snappedf(max_hp, 0.5),
 		"mp": snappedf(mp, 0.5),
 		"mmp": snappedf(max_mp, 0.5),
+		"gd": snappedf(guard_hp, 0.5),
 		"sk": stocks,
 		"sy": int(style_id),
 		"ac": int(accessory_id),
@@ -640,6 +670,8 @@ func apply_net_snapshot(d: Dictionary) -> void:
 	max_hp = float(d.get("mhp", max_hp))
 	mp = float(d.get("mp", mp))
 	max_mp = float(d.get("mmp", max_mp))
+	guard_hp = float(d.get("gd", guard_hp))
+	_update_guard_shield_visual()
 	stocks = int(d.get("sk", stocks))
 	_attack_phase = str(d.get("ap", ""))
 	_active_move = {"id": str(d.get("am", ""))}
@@ -692,16 +724,16 @@ func _physics_process(delta: float) -> void:
 		stats_changed.emit()
 
 	if invincible_timer > 0.0:
-		invincible_timer -= delta
-		if invincible_timer <= 0.0:
-			invincible_timer = 0.0
-			_set_invincible_visual(false)
-		else:
-			_set_invincible_visual(true)
+		invincible_timer = maxf(0.0, invincible_timer - delta)
+	if wakeup_invincible_timer > 0.0:
+		wakeup_invincible_timer = maxf(0.0, wakeup_invincible_timer - delta)
+	_set_invincible_visual(is_invincible())
 
 	# Decay combat windows
 	if _guard_counter_timer > 0.0:
 		_guard_counter_timer = maxf(0.0, _guard_counter_timer - delta)
+	if _airborne_chase_grace_timer > 0.0:
+		_airborne_chase_grace_timer = maxf(0.0, _airborne_chase_grace_timer - delta)
 	if _ukemi_timer > 0.0:
 		_ukemi_timer = maxf(0.0, _ukemi_timer - delta)
 	if _wall_bounce_cd > 0.0:
@@ -710,6 +742,18 @@ func _physics_process(delta: float) -> void:
 		_tag_cancel_timer = maxf(0.0, _tag_cancel_timer - delta)
 	if _tag_cooldown > 0.0:
 		_tag_cooldown = maxf(0.0, _tag_cooldown - delta)
+
+	# Guard gauge drain (15/s while guarding) & auto-recovery (20/s when guard released)
+	if state == State.GUARD:
+		guard_hp = maxf(0.0, guard_hp - GUARD_DRAIN_PER_SEC * delta)
+		_update_guard_shield_visual()
+		stats_changed.emit()
+		if guard_hp <= 0.0:
+			_trigger_guard_crush(Vector3.ZERO, 0.0)
+	elif not _is_guard_crushed and guard_hp < max_guard_hp:
+		guard_hp = minf(max_guard_hp, guard_hp + GUARD_REGEN_PER_SEC * delta)
+		_update_guard_shield_visual()
+		stats_changed.emit()
 
 	# Live HUD hit-combo decay
 	if _hit_combo_timer > 0.0:
@@ -737,11 +781,13 @@ func _physics_process(delta: float) -> void:
 	knockback_vel.x = move_toward(knockback_vel.x, 0.0, kb_fric * delta)
 	knockback_vel.z = move_toward(knockback_vel.z, 0.0, kb_fric * delta)
 
-	# Gravity (suspended during chase dash or hover)
+	# Gravity (suspended during chase dash or hover; softened during airborne chase grace)
 	if state == State.CHASE_DASH:
 		pass
 	elif state == State.ATTACK and (_special_mode == "esper_air_c" or _special_mode == "cyber_rain"):
 		velocity.y = maxf(velocity.y - GRAVITY * 0.2 * delta, -1.5)
+	elif state == State.STUNNED and _airborne_chase_grace_timer > 0.0 and not is_on_floor():
+		velocity.y -= GRAVITY * 0.45 * delta
 	elif not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	else:
@@ -821,8 +867,8 @@ func _process_state(delta: float) -> void:
 
 			_dash_dust_timer -= delta
 			if _dash_dust_timer <= 0.0 and is_on_floor():
-				_dash_dust_timer = 0.09
-				VfxHelper.spawn_dust(vfx_parent, global_position, 2)
+				_dash_dust_timer = 0.075
+				VfxHelper.spawn_foot_dust(vfx_parent, global_position + Vector3(0.0, 0.14, 0.0), style_cfg.get("visor_color", Color(0.88, 0.92, 1.0)))
 			_dash_afterimage_timer -= delta
 			if _dash_afterimage_timer <= 0.0:
 				_dash_afterimage_timer = 0.085
@@ -898,6 +944,7 @@ func _process_state(delta: float) -> void:
 
 			if _hitstun_timer <= 0.0:
 				_pending_knockdown = false
+				_is_guard_crushed = false
 				state = State.IDLE
 
 		State.DOWNED:
@@ -906,9 +953,21 @@ func _process_state(delta: float) -> void:
 			velocity.z = knockback_vel.z
 			move_and_slide()
 			if _hitstun_timer <= 0.0:
+				_begin_wakeup()
+
+		State.WAKEUP_ROLL:
+			_wakeup_roll_timer -= delta
+			var roll_ratio := clampf(_wakeup_roll_timer / WAKEUP_ROLL_DURATION, 0.0, 1.0)
+			var roll_spd := WAKEUP_ROLL_SPEED * (0.35 + 0.65 * roll_ratio)
+			velocity.x = _wakeup_roll_dir.x * roll_spd
+			velocity.z = _wakeup_roll_dir.z * roll_spd
+			move_and_slide()
+			_dash_dust_timer -= delta
+			if _dash_dust_timer <= 0.0:
+				_dash_dust_timer = 0.06
+				VfxHelper.spawn_foot_dust(vfx_parent, global_position + Vector3(0.0, 0.14, 0.0), Color(0.75, 0.90, 1.0))
+			if _wakeup_roll_timer <= 0.0:
 				state = State.IDLE
-				invincible_timer = maxf(invincible_timer, 0.48)
-				VfxHelper.spawn_dust(vfx_parent, global_position, 2)
 
 		State.THROW_WINDUP:
 			_state_timer -= delta
@@ -1015,8 +1074,9 @@ func try_jump() -> void:
 		SfxHelper.play(vfx_parent, "jump", -11.0, randf_range(0.96, 1.06))
 
 func try_guard(pressed: bool) -> void:
-	if pressed and is_on_floor() and state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE]:
+	if pressed and is_on_floor() and state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE] and guard_hp > 0.0 and not _is_guard_crushed:
 		state = State.GUARD
+		_update_guard_shield_visual()
 		guard_shield.visible = true
 	elif not pressed and state == State.GUARD:
 		state = State.IDLE
@@ -1028,7 +1088,7 @@ func try_grab() -> bool:
 	if not (state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE, State.GUARD]):
 		return false
 	var target := _find_nearest_enemy(GRAB_RADIUS)
-	if target == null or target.invincible_timer > 0.0 or target.state in [State.DOWNED, State.DEAD]:
+	if target == null or target.is_invincible() or target.state in [State.DOWNED, State.DEAD]:
 		return false
 	if absf(target.global_position.y - global_position.y) > 1.5:
 		return false
@@ -2026,7 +2086,7 @@ func _perform_melee_check(
 			if kb_dir.length_squared() < 0.001:
 				kb_dir = facing_dir
 			kb_dir = kb_dir.normalized()
-			var landed := target.receive_hit(self, damage, kb_dir, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, causes_knockdown)
+			var landed := target.receive_hit(self, damage, kb_dir, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, causes_knockdown, opens_chase)
 			if landed:
 				hit_any = true
 				on_attack_landed(is_strong_mp, target, opens_chase)
@@ -2165,9 +2225,10 @@ func receive_hit(
 	hitstun: float,
 	fx_color: Color,
 	breaks_guard: bool = false,
-	causes_knockdown: bool = false
+	causes_knockdown: bool = false,
+	opens_chase: bool = false
 ) -> bool:
-	if is_dead_or_respawning or invincible_timer > 0.0:
+	if is_dead_or_respawning or is_invincible():
 		return false
 
 	# Lost Saga Down Hit (땅긁): allow 1 OTG bounce hit while DOWNED, then wake-up invincibility!
@@ -2177,6 +2238,10 @@ func receive_hit(
 			return false
 		_down_otg_used = true
 		is_down_hit = true
+
+	var flat_dir := Vector3(kb_dir.x, 0.0, kb_dir.z).normalized()
+	if flat_dir.length_squared() < 0.001:
+		flat_dir = Vector3.FORWARD
 
 	# Directional front-180 guard check (back attacks & Guard Break shatter guard!)
 	var was_guard_state := (state == State.GUARD)
@@ -2196,6 +2261,17 @@ func receive_hit(
 		else:
 			is_guarding = true
 
+	# Guard Gauge depletion while blocking (triggers GUARD CRUSH at 0!)
+	if is_guarding:
+		guard_hp = maxf(0.0, guard_hp - damage)
+		_update_guard_shield_visual()
+		if guard_hp <= 0.0:
+			hp = maxf(0.0, hp - damage * 0.25)
+			_trigger_guard_crush(flat_dir, kb_horiz * 0.25, attacker)
+			if hp <= 0.0:
+				_trigger_death("K.O.!")
+			return true
+
 	var dmg_mult := 0.2 if is_guarding else (1.15 if is_back_hit else (0.75 if is_down_hit else 1.0))
 	var stat_scale := (attacker.get_str_mult() if is_instance_valid(attacker) else 1.0) * get_def_mult()
 	var final_dmg := damage * dmg_mult * (1.0 if is_guarding else stat_scale)
@@ -2209,10 +2285,6 @@ func receive_hit(
 		_guard_counter_timer = GUARD_COUNTER_WINDOW
 	else:
 		hp = maxf(0.0, hp - final_dmg)
-
-	var flat_dir := Vector3(kb_dir.x, 0.0, kb_dir.z).normalized()
-	if flat_dir.length_squared() < 0.001:
-		flat_dir = Vector3.FORWARD
 
 	knockback_vel = flat_dir * final_kbh
 	if final_kbv > 0.0:
@@ -2249,8 +2321,15 @@ func receive_hit(
 		SfxHelper.play(vfx_parent, "guard", -7.0, randf_range(0.95, 1.08))
 	else:
 		state = State.STUNNED
-		_hitstun_timer = hitstun * (1.35 if is_guard_broken else 1.0)
+		_hitstun_timer = maxf(hitstun * (1.35 if is_guard_broken else 1.0), GUARD_CRUSH_STUN if is_guard_broken else 0.0)
 		_pending_knockdown = causes_knockdown or is_guard_broken or is_down_hit or kb_horiz >= 15.5
+		_airborne_chase_grace_timer = AIRBORNE_CHASE_GRACE if opens_chase else 0.0
+		if is_guard_broken:
+			guard_hp = 0.0
+			_is_guard_crushed = true
+			_update_guard_shield_visual()
+			VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.3, 0.0), "GUARD CRUSH!", Color(1.0, 0.32, 0.18), 1.45)
+			guard_crushed.emit(self)
 		_active_move = {}
 		_special_mode = ""
 		_chase_window_timer = 0.0
@@ -2436,6 +2515,66 @@ func _release_held_item_throw() -> void:
 			"lifetime": 2.2,
 		})
 
+func is_invincible() -> bool:
+	return invincible_timer > 0.0 or wakeup_invincible_timer > 0.0
+
+func _begin_wakeup() -> void:
+	_is_guard_crushed = false
+	wakeup_invincible_timer = WAKEUP_INVINCIBLE_DURATION
+	_set_invincible_visual(true)
+	var roll_vec := _get_desired_move_vector()
+	if roll_vec.length_squared() > 0.01:
+		state = State.WAKEUP_ROLL
+		_wakeup_roll_dir = roll_vec.normalized()
+		facing_dir = _wakeup_roll_dir
+		_wakeup_roll_timer = WAKEUP_ROLL_DURATION
+		_dash_dust_timer = 0.0
+		VfxHelper.spawn_foot_dust(vfx_parent, global_position + Vector3(0.0, 0.14, 0.0), Color(0.75, 0.90, 1.0))
+	else:
+		state = State.IDLE
+		VfxHelper.spawn_dust(vfx_parent, global_position, 2)
+
+func _trigger_guard_crush(kb_dir: Vector3, kb_horiz: float, attacker: FighterBase = null) -> void:
+	guard_hp = 0.0
+	_is_guard_crushed = true
+	guard_shield.visible = false
+	state = State.STUNNED
+	_hitstun_timer = GUARD_CRUSH_STUN
+	_active_move = {}
+	_special_mode = ""
+	_chase_window_timer = 0.0
+	_chase_target = null
+	_guard_counter_timer = 0.0
+	knockback_vel = kb_dir * kb_horiz
+	if is_instance_valid(attacker):
+		var to_atk := attacker.global_position - global_position
+		to_atk.y = 0.0
+		if to_atk.length_squared() > 0.001:
+			facing_dir = to_atk.normalized()
+	_update_guard_shield_visual()
+	VfxHelper.spawn_burst(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), Color(1.0, 0.25, 0.15), 0.65, 3.6, 0.35)
+	VfxHelper.spawn_burst(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), Color(0.5, 0.9, 1.0), 0.45, 2.8, 0.24)
+	VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.3, 0.0), "GUARD CRUSH!", Color(1.0, 0.32, 0.18), 1.45)
+	SfxHelper.play(vfx_parent, "guard_break", -4.0)
+	if camera_rig:
+		camera_rig.add_shake(0.55)
+	guard_crushed.emit(self)
+	stats_changed.emit()
+
+func _update_guard_shield_visual() -> void:
+	if guard_shield_material == null:
+		return
+	var ratio := clampf(guard_hp / maxf(max_guard_hp, 1.0), 0.0, 1.0)
+	var col: Color
+	if ratio >= 0.70:
+		col = Color(0.25, 0.78, 1.0, 0.36)
+	elif ratio >= 0.30:
+		col = Color(1.0, 0.85, 0.15, 0.42)
+	else:
+		col = Color(1.0, 0.22, 0.18, 0.48)
+	guard_shield_material.albedo_color = col
+	guard_shield_material.emission = Color(col.r, col.g, col.b)
+
 func _update_visual_facing() -> void:
 	if visual_root and facing_dir.length_squared() > 0.001:
 		visual_root.rotation.y = atan2(facing_dir.x, facing_dir.z)
@@ -2444,7 +2583,8 @@ func _set_invincible_visual(active: bool) -> void:
 	if sd_rig == null:
 		return
 	if active:
-		var pulse := 0.38 + 0.25 * absf(sin(invincible_timer * 14.0))
+		var t_val := maxf(invincible_timer, wakeup_invincible_timer)
+		var pulse := 0.35 + 0.30 * absf(sin(t_val * 18.0))
 		sd_rig.set_invincible_alpha(pulse)
 	else:
 		sd_rig.set_invincible_alpha(1.0)

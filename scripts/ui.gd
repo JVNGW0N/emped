@@ -12,6 +12,9 @@ var _p_hp_bar: ProgressBar
 var _p_hp_val_lbl: Label
 var _p_mp_bar: ProgressBar
 var _p_mp_val_lbl: Label
+var _p_gd_bar: ProgressBar
+var _p_gd_val_lbl: Label
+var _p_gd_fill: StyleBoxFlat
 var _p_stocks_lbl: Label
 var _p_item_lbl: Label
 
@@ -230,10 +233,16 @@ func _rebuild_other_cards() -> void:
 		var hp_row := _make_bar_row("HP", Color(0.28, 0.72, 1.0) if is_ally else Color(0.92, 0.25, 0.25))
 		v.add_child(hp_row["container"])
 
+		var gd_row := _make_bar_row("GD", Color(0.25, 0.78, 1.0), 26, 11)
+		v.add_child(gd_row["container"])
+
 		_other_cards[f] = {
 			"title": title_lbl,
 			"hp_bar": hp_row["bar"],
 			"hp_lbl": hp_row["val"],
+			"gd_bar": gd_row["bar"],
+			"gd_lbl": gd_row["val"],
+			"gd_fill": gd_row["fill"],
 			"stocks_lbl": stock_lbl,
 		}
 
@@ -251,6 +260,12 @@ func _refresh_hud() -> void:
 		_p_mp_bar.max_value = _player.max_mp
 		_p_mp_bar.value = _player.mp
 		_p_mp_val_lbl.text = "%d / %d" % [int(floor(_player.mp)), int(_player.max_mp)]
+
+		var p_gd_ratio := clampf(_player.guard_hp / maxf(_player.max_guard_hp, 1.0), 0.0, 1.0)
+		_p_gd_bar.max_value = _player.max_guard_hp
+		_p_gd_bar.value = _player.guard_hp
+		_p_gd_val_lbl.text = "%d%%" % int(round(p_gd_ratio * 100.0))
+		_p_gd_fill.bg_color = _guard_color(p_gd_ratio)
 
 		var is_hq := (_main != null and _main.current_mode == MainGame.GameMode.HQ_TRAINING)
 		_p_stocks_lbl.text = "∞" if is_hq else _format_stocks(_player.stocks, _main.match_stocks if _main else 3)
@@ -274,7 +289,19 @@ func _refresh_hud() -> void:
 		refs["hp_bar"].max_value = f.max_hp
 		refs["hp_bar"].value = f.hp
 		refs["hp_lbl"].text = "%d / %d" % [int(ceil(f.hp)), int(f.max_hp)]
+		var f_gd_ratio := clampf(f.guard_hp / maxf(f.max_guard_hp, 1.0), 0.0, 1.0)
+		refs["gd_bar"].max_value = f.max_guard_hp
+		refs["gd_bar"].value = f.guard_hp
+		refs["gd_lbl"].text = "%d%%" % int(round(f_gd_ratio * 100.0))
+		refs["gd_fill"].bg_color = _guard_color(f_gd_ratio)
 		refs["stocks_lbl"].text = "∞" if hq_flag else _format_stocks(f.stocks, max_s)
+
+func _guard_color(ratio: float) -> Color:
+	if ratio >= 0.70:
+		return Color(0.25, 0.78, 1.0)
+	elif ratio >= 0.30:
+		return Color(1.0, 0.85, 0.15)
+	return Color(1.0, 0.25, 0.20)
 
 func _format_stocks(count: int, total: int = 3) -> String:
 	var cap := maxi(1, mini(total, 5))
@@ -339,6 +366,12 @@ func _build_ui() -> void:
 	_p_mp_bar = mp_row["bar"]
 	_p_mp_val_lbl = mp_row["val"]
 	lv.add_child(mp_row["container"])
+
+	var gd_row := _make_bar_row("GD", Color(0.25, 0.78, 1.0), 26, 12)
+	_p_gd_bar = gd_row["bar"]
+	_p_gd_val_lbl = gd_row["val"]
+	_p_gd_fill = gd_row["fill"]
+	lv.add_child(gd_row["container"])
 
 	_p_item_lbl = Label.new()
 	_p_item_lbl.visible = false
@@ -875,7 +908,7 @@ func _make_card_panel() -> PanelContainer:
 	panel.add_theme_stylebox_override("panel", style)
 	return panel
 
-func _make_bar_row(tag: String, fill_color: Color, tag_min_w: int = 26) -> Dictionary:
+func _make_bar_row(tag: String, fill_color: Color, tag_min_w: int = 26, bar_height: int = 18) -> Dictionary:
 	var hbox := HBoxContainer.new()
 	hbox.add_theme_constant_override("separation", 8)
 
@@ -887,7 +920,7 @@ func _make_bar_row(tag: String, fill_color: Color, tag_min_w: int = 26) -> Dicti
 
 	var bar := ProgressBar.new()
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.custom_minimum_size = Vector2(0, 18)
+	bar.custom_minimum_size = Vector2(0, bar_height)
 	bar.show_percentage = false
 
 	var bg := StyleBoxFlat.new()
@@ -906,4 +939,4 @@ func _make_bar_row(tag: String, fill_color: Color, tag_min_w: int = 26) -> Dicti
 	val_lbl.add_theme_font_size_override("font_size", 13)
 	hbox.add_child(val_lbl)
 
-	return {"container": hbox, "bar": bar, "val": val_lbl}
+	return {"container": hbox, "bar": bar, "val": val_lbl, "fill": fg}
