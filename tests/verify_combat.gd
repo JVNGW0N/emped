@@ -143,5 +143,28 @@ func _run_all() -> void:
 	await _step(45)
 	_assert(item.global_position.y > 1.8, "b2_item_lands_on_elevated_platform", "item_y=%.2f" % item.global_position.y)
 
+	# 11) Gravity Hammer + Z+C / Z+X Aim Attacks + 5-Stat scaling
+	player.reset_for_match(Vector3(-2.0, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(1.0, 0.05, 0.0), Vector3.LEFT)
+	player.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+	player.equip_accessory(CharacterStyleData.AccessoryId.GRAVITY_HAMMER)
+	player.mp = 100.0
+	await _step(12)
+	var eff := player.get_effective_stats()
+	_assert(int(eff["str"]) == 9 and int(eff["spd"]) == 4, "five_stat_hammer_modifiers", "stats=%s" % str(eff))
+	player.try_aim_weak()
+	_assert(player._active_move.get("id", "") == "a_s_pull", "z_c_gravity_pull_triggers", "move=%s" % str(player._active_move.get("id", "")))
+
+	# 12) Waiting Room Modes: 4P FFA, 2v2 Teams (friendly fire off), Stage 2 Rooftop!
+	main.selected_stage = ArenaBuilder.StageId.ROOFTOP_RING
+	main.start_mode(MainGame.GameMode.FFA_4P)
+	await _step(10)
+	_assert(main._all_fighters.size() == 4 and ArenaBuilder.current_stage == ArenaBuilder.StageId.ROOFTOP_RING, "ffa_4p_and_rooftop_stage")
+
+	main.start_mode(MainGame.GameMode.TEAM_2V2)
+	await _step(10)
+	var blue_ally: FighterBase = main._all_fighters[2]
+	_assert(player.is_allied_with(blue_ally) and not player.is_allied_with(enemy), "team_2v2_allies_and_enemies")
+
 	print("=== VERIFY SUMMARY: %d passed, %d failed ===" % [_passed, _failures.size()])
 	quit(0 if _failures.is_empty() else 1)

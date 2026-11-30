@@ -6,6 +6,7 @@ extends Node3D
 @export var pitch_degrees: float = -42.5
 @export var base_fov: float = 46.0
 
+var targets: Array[Node3D] = []
 var target_a: Node3D
 var target_b: Node3D
 var camera: Camera3D
@@ -29,6 +30,19 @@ func _ready() -> void:
 func set_targets(a: Node3D, b: Node3D) -> void:
 	target_a = a
 	target_b = b
+	targets.clear()
+	if is_instance_valid(a):
+		targets.append(a)
+	if is_instance_valid(b):
+		targets.append(b)
+
+func set_fighters(fighter_list: Array) -> void:
+	targets.clear()
+	for f in fighter_list:
+		if is_instance_valid(f) and f is Node3D:
+			targets.append(f)
+	target_a = targets[0] if targets.size() > 0 else null
+	target_b = targets[1] if targets.size() > 1 else null
 
 func add_shake(amount: float) -> void:
 	_trauma = minf(1.0, _trauma + amount)
@@ -43,38 +57,41 @@ func trigger_slowmo(scale_val: float = 0.25, real_duration: float = 0.16) -> voi
 	_slowmo_timer = maxf(_slowmo_timer, real_duration)
 
 func _process(delta: float) -> void:
-	# Unscaled real-time recovery for slow-motion bursts
 	var real_dt := delta / maxf(Engine.time_scale, 0.05)
 	if _slowmo_timer > 0.0:
 		_slowmo_timer -= real_dt
 		if _slowmo_timer <= 0.0:
 			Engine.time_scale = 1.0
 
+	var active_pts: Array[Vector3] = []
+	for t in targets:
+		if not is_instance_valid(t):
+			continue
+		if t is FighterBase and (t as FighterBase).is_dead_or_respawning:
+			continue
+		active_pts.append(_clamped_focus(t.global_position))
+
 	var focus := Vector3.ZERO
 	var separation := 0.0
+	if active_pts.size() > 0:
+		var min_p := active_pts[0]
+		var max_p := active_pts[0]
+		for p in active_pts:
+			min_p = Vector3(minf(min_p.x, p.x), minf(min_p.y, p.y), minf(min_p.z, p.z))
+			max_p = Vector3(maxf(max_p.x, p.x), maxf(max_p.y, p.y), maxf(max_p.z, p.z))
+		focus = (min_p + max_p) * 0.5
+		separation = min_p.distance_to(max_p)
 
-	if is_instance_valid(target_a) and is_instance_valid(target_b):
-		var pa := _clamped_focus(target_a.global_position)
-		var pb := _clamped_focus(target_b.global_position)
-		focus = (pa + pb) * 0.5
-		separation = pa.distance_to(pb)
-	elif is_instance_valid(target_a):
-		focus = _clamped_focus(target_a.global_position)
-	elif is_instance_valid(target_b):
-		focus = _clamped_focus(target_b.global_position)
-
-	var zoom_extra := clampf((separation - 6.0) * 0.45, 0.0, 6.5)
-	var desired_pos := focus + base_offset + Vector3(0.0, zoom_extra * 0.75, zoom_extra * 0.85)
+	var zoom_extra := clampf((separation - 6.0) * 0.48, 0.0, 8.5)
+	var desired_pos := focus + base_offset + Vector3(0.0, zoom_extra * 0.78, zoom_extra * 0.88)
 	global_position = global_position.lerp(desired_pos, clampf(follow_speed * real_dt, 0.0, 1.0))
 
-	# FOV punch spring-back for heavy hits, counters, and guard breaks
 	if _fov_punch > 0.01:
 		camera.fov = lerpf(camera.fov, base_fov - _fov_punch, clampf(real_dt * 26.0, 0.0, 1.0))
 		_fov_punch = move_toward(_fov_punch, 0.0, real_dt * 28.0)
 	else:
 		camera.fov = lerpf(camera.fov, base_fov, clampf(real_dt * 12.0, 0.0, 1.0))
 
-	# Trauma-squared camera shake on camera child node
 	if _trauma > 0.0:
 		_shake_time += real_dt * 58.0
 		var shake := _trauma * _trauma

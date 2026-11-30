@@ -48,6 +48,8 @@ const HITSTOP_LIGHT := 0.04
 const HITSTOP_HEAVY := 0.075
 
 var fighter_name: String = "Fighter"
+var team_id: int = -1 # -1 = FFA/solo, 0 = Blue Team, 1 = Red Team
+var training_infinite_mp: bool = false
 var style_id: CharacterStyleData.StyleId = CharacterStyleData.StyleId.BRAWLER
 var style_cfg: Dictionary = {}
 var accessory_id: CharacterStyleData.AccessoryId = CharacterStyleData.AccessoryId.FLAME_GAUNTLET
@@ -127,6 +129,31 @@ var left_hand_attach: Node3D
 var right_hand_attach: Node3D
 var guard_shield: MeshInstance3D
 var held_item_visual: Node3D
+var aim_ring: MeshInstance3D
+
+func is_allied_with(other: Node) -> bool:
+	if other == null or other == self:
+		return true
+	if team_id < 0:
+		return false
+	if other is FighterBase:
+		return (other as FighterBase).team_id == team_id
+	return false
+
+func get_effective_stats() -> Dictionary:
+	return CharacterStyleData.get_effective_stats(style_id, accessory_id)
+
+func get_str_mult() -> float:
+	var st: int = int(get_effective_stats()["str"])
+	return 0.65 + 0.07 * float(st)
+
+func get_def_mult() -> float:
+	var df: int = int(get_effective_stats()["def"])
+	return 1.25 - 0.05 * float(df)
+
+func get_aim_range() -> float:
+	var tc: int = int(get_effective_stats()["tec"])
+	return 7.5 + 0.9 * float(tc)
 
 func _ready() -> void:
 	add_to_group("fighters")
@@ -177,6 +204,24 @@ func _ensure_hierarchy() -> void:
 	guard_shield.material_override = smat
 	guard_shield.visible = false
 	visual_root.add_child(guard_shield)
+
+	aim_ring = MeshInstance3D.new()
+	aim_ring.name = "AimRing"
+	var atorus := TorusMesh.new()
+	atorus.inner_radius = 0.65
+	atorus.outer_radius = 0.80
+	aim_ring.mesh = atorus
+	var amat := StandardMaterial3D.new()
+	amat.albedo_color = Color(1.0, 0.85, 0.18, 0.9)
+	amat.emission_enabled = true
+	amat.emission = Color(1.0, 0.82, 0.12)
+	amat.emission_energy_multiplier = 2.4
+	amat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	amat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	aim_ring.material_override = amat
+	aim_ring.visible = false
+	aim_ring.top_level = true
+	add_child(aim_ring)
 
 func can_swap_loadout() -> bool:
 	return not is_dead_or_respawning and (state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE])
@@ -288,6 +333,35 @@ func _rebuild_accessory_visuals() -> void:
 		hilt.material_override = hmat
 		blade_root.add_child(hilt)
 		right_hand_attach.add_child(blade_root)
+	elif accessory_id == CharacterStyleData.AccessoryId.GRAVITY_HAMMER:
+		var hammer_root := Node3D.new()
+		var shaft := MeshInstance3D.new()
+		var scyl := CylinderMesh.new()
+		scyl.top_radius = 0.055
+		scyl.bottom_radius = 0.055
+		scyl.height = 1.25
+		shaft.mesh = scyl
+		shaft.rotation_degrees = Vector3(85.0, 0.0, 0.0)
+		shaft.position = Vector3(0.0, 0.0, 0.56)
+		var sm := StandardMaterial3D.new()
+		sm.albedo_color = Color(0.22, 0.18, 0.28)
+		sm.metallic = 0.6
+		shaft.material_override = sm
+		hammer_root.add_child(shaft)
+
+		var head := MeshInstance3D.new()
+		var hbox := BoxMesh.new()
+		hbox.size = Vector3(0.56, 0.42, 0.42)
+		head.mesh = hbox
+		head.position = Vector3(0.0, 0.05, 1.12)
+		var hm := StandardMaterial3D.new()
+		hm.albedo_color = color
+		hm.emission_enabled = true
+		hm.emission = color
+		hm.emission_energy_multiplier = 1.7
+		head.material_override = hm
+		hammer_root.add_child(head)
+		right_hand_attach.add_child(hammer_root)
 
 func _rebuild_held_item_visual() -> void:
 	for c in held_item_visual.get_children():
@@ -410,6 +484,10 @@ func _physics_process(delta: float) -> void:
 		return
 
 	# Invincibility blink
+	if training_infinite_mp and mp < max_mp:
+		mp = minf(max_mp, mp + 45.0 * delta)
+		stats_changed.emit()
+
 	if invincible_timer > 0.0:
 		invincible_timer -= delta
 		if invincible_timer <= 0.0:
@@ -954,6 +1032,70 @@ func _start_guard_counter() -> void:
 	stats_changed.emit()
 	_begin_attack_state()
 
+func update_aim_lock_on() -> void:
+	var tgt := _find_nearest_enemy(get_aim_range())
+	if is_instance_valid(tgt):
+		var to_t := tgt.global_position - global_position
+		to_t.y = 0.0
+		if to_t.length_squared() > 0.001 and state in [State.IDLE, State.MOVE, State.GUARD, State.CHARGING]:
+			facing_dir = to_t.normalized()
+		if aim_ring:
+			aim_ring.visible = true
+			aim_ring.global_position = tgt.global_position + Vector3(0.0, 0.14, 0.0)
+			aim_ring.rotate_y(0.08)
+	else:
+		set_aim_visual(false)
+
+func set_aim_visual(show_ring: bool) -> void:
+	if aim_ring and not show_ring:
+		aim_ring.visible = false
+
+func try_aim_weak() -> void:
+	if is_dead_or_respawning or not (state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE, State.GUARD]):
+		return
+	var cost := 12.0
+	if mp < cost:
+		try_weak_attack()
+		return
+	mp -= cost
+	stats_changed.emit()
+	_soft_lock_on(get_aim_range())
+	SfxHelper.play(vfx_parent, "special", -9.0, 1.25)
+
+	if accessory_id == CharacterStyleData.AccessoryId.FLAME_GAUNTLET:
+		_special_mode = "aim_fireball"
+		_active_move = {"id": "a_s_fireball", "label": "조준 화염탄!", "damage": 13.0, "windup": 0.10, "active": 0.16, "recovery": 0.24, "kb_horiz": 11.5, "kb_vert": 3.0, "hitstun": 0.52, "radius": 2.0, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "fx_color": Color(1.0, 0.4, 0.1)}
+	elif accessory_id == CharacterStyleData.AccessoryId.CYBER_BLADE:
+		_special_mode = "aim_cyber_twin"
+		_active_move = {"id": "a_s_twin", "label": "사이버 대거 2연사!", "damage": 8.0, "windup": 0.08, "active": 0.22, "recovery": 0.22, "kb_horiz": 9.5, "kb_vert": 2.4, "hitstun": 0.45, "radius": 2.0, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "fx_color": Color(0.2, 0.92, 1.0)}
+	else:
+		_special_mode = "aim_gravity_pull"
+		_active_move = {"id": "a_s_pull", "label": "중력장 끌어당기기!", "damage": 10.0, "windup": 0.12, "active": 0.18, "recovery": 0.26, "kb_horiz": 11.0, "kb_vert": 3.2, "hitstun": 0.62, "radius": 6.5, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "fx_color": Color(0.75, 0.3, 1.0)}
+	_begin_attack_state()
+
+func try_aim_strong() -> void:
+	if is_dead_or_respawning or not (state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE, State.GUARD]):
+		return
+	var cost := 16.0
+	if mp < cost:
+		try_strong_attack()
+		return
+	mp -= cost
+	stats_changed.emit()
+	_soft_lock_on(get_aim_range())
+	SfxHelper.play(vfx_parent, "special", -7.0, 0.95)
+
+	if accessory_id == CharacterStyleData.AccessoryId.FLAME_GAUNTLET:
+		_special_mode = "aim_flame_storm"
+		_active_move = {"id": "a_b_storm", "label": "화염 폭풍!", "damage": 18.0, "windup": 0.14, "active": 0.20, "recovery": 0.30, "kb_horiz": 14.5, "kb_vert": 6.8, "hitstun": 0.78, "radius": 2.8, "is_strong_mp": false, "opens_chase": true, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(1.0, 0.32, 0.08)}
+	elif accessory_id == CharacterStyleData.AccessoryId.CYBER_BLADE:
+		_special_mode = "aim_cyber_laser"
+		_active_move = {"id": "a_b_laser", "label": "크로스 레이저!", "damage": 18.0, "windup": 0.15, "active": 0.18, "recovery": 0.30, "kb_horiz": 15.5, "kb_vert": 3.6, "hitstun": 0.72, "radius": 2.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "fx_color": Color(0.15, 0.98, 1.0)}
+	else:
+		_special_mode = "aim_gravity_smash"
+		_active_move = {"id": "a_b_smash", "label": "그라비티 스매시!", "damage": 22.0, "windup": 0.18, "active": 0.20, "recovery": 0.34, "kb_horiz": 17.5, "kb_vert": 6.2, "hitstun": 0.88, "radius": 3.8, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.8, 0.25, 1.0)}
+	_begin_attack_state()
+
 func try_special_skill() -> void:
 	if is_dead_or_respawning:
 		return
@@ -1032,7 +1174,7 @@ func try_special_skill() -> void:
 				"fx_color": Color(1.0, 0.35, 0.08),
 			}
 		_begin_attack_state()
-	else:
+	elif accessory_id == CharacterStyleData.AccessoryId.CYBER_BLADE:
 		if is_air:
 			# Air Z: Cyber Rain 3-way fan wave!
 			_special_mode = "cyber_rain"
@@ -1093,6 +1235,18 @@ func try_special_skill() -> void:
 				"causes_knockdown": true,
 				"fx_color": Color(0.20, 0.88, 1.0),
 			}
+		_begin_attack_state()
+	else:
+		# Gravity Hammer 3 Specials!
+		if is_air:
+			_special_mode = "flame_meteor"
+			_active_move = {"id": "j_z_hammer", "label": "메테오 해머!", "damage": 26.0, "windup": 0.12, "active": 0.65, "recovery": 0.36, "kb_horiz": 19.5, "kb_vert": 7.5, "hitstun": 0.92, "radius": 4.5, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.75, 0.25, 1.0)}
+		elif was_dashing:
+			_special_mode = "hammer_cyclone"
+			_active_move = {"id": "d_z_cyclone", "label": "해머 사이클론!", "damage": 8.0, "windup": 0.08, "active": 0.42, "recovery": 0.28, "kb_horiz": 18.0, "kb_vert": 6.0, "hitstun": 0.82, "radius": 3.0, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.78, 0.32, 1.0)}
+		else:
+			_special_mode = "aim_gravity_smash"
+			_active_move = {"id": "z_hammer", "label": "그라비티 크러시!", "damage": 25.0, "windup": 0.16, "active": 0.22, "recovery": 0.34, "kb_horiz": 19.0, "kb_vert": 7.2, "hitstun": 0.92, "radius": 4.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.82, 0.28, 1.0)}
 		_begin_attack_state()
 
 func _start_bat_swing() -> void:
@@ -1386,9 +1540,71 @@ func _handle_active_frames(windup: float, active: float) -> void:
 				_attack_elapsed = windup + active
 		return
 
+	if _special_mode == "hammer_cyclone":
+		facing_dir = facing_dir.rotated(Vector3.UP, 0.55)
+		while _multi_hit_stage < 4 and active_progress >= float(_multi_hit_stage) / 4.0:
+			var is_fin := (_multi_hit_stage == 3)
+			_multi_hit_stage += 1
+			VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.85, 0.0), Color(0.78, 0.32, 1.0), 0.5, 4.2 if is_fin else 3.2, 0.22)
+			_perform_aoe_at(global_position + Vector3(0.0, 0.8, 0.0), 3.1, 11.0 if is_fin else 6.0, 18.0 if is_fin else 4.0, 6.2 if is_fin else 1.5, 0.8 if is_fin else 0.35, false, Color(0.8, 0.3, 1.0), false, is_fin)
+		return
+
+	if _special_mode == "aim_cyber_twin":
+		if _multi_hit_stage == 0:
+			_multi_hit_stage = 1
+			_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, facing_dir, 28.0, 1.1, 8.0, 8.0, 2.0, 0.42, false, 4.0)
+		elif _multi_hit_stage == 1 and active_progress >= 0.48:
+			_multi_hit_stage = 2
+			_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, facing_dir, 28.0, 1.1, 9.0, 11.5, 3.0, 0.50, false, 4.0)
+		return
+
 	if _attack_hit_done:
 		return
 	_attack_hit_done = true
+
+	if _special_mode == "aim_fireball":
+		_spawn_custom_projectile(CombatProjectile.ProjKind.ESPER_WAVE, facing_dir, 22.0, 1.15, 13.0, 11.5, 3.0, 0.52, false, 5.5)
+		return
+
+	if _special_mode == "aim_flame_storm":
+		var p_pos := global_position + facing_dir * 2.8
+		VfxHelper.spawn_burst(vfx_parent, p_pos + Vector3(0.0, 1.0, 0.0), Color(1.0, 0.32, 0.08), 0.7, 4.4, 0.32)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, p_pos + Vector3(0.0, 0.15, 0.0), Color(1.0, 0.55, 0.12), 0.5, 4.6, 0.28)
+		_perform_aoe_at(p_pos, 2.8, 18.0, 14.5, 6.8, 0.78, false, Color(1.0, 0.35, 0.08), false, true)
+		return
+
+	if _special_mode == "aim_cyber_laser":
+		_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, facing_dir, 34.0, 1.55, 18.0, 15.5, 3.6, 0.72, true, 0.0)
+		VfxHelper.spawn_slash_arc(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 2.2, facing_dir, Color(0.15, 0.98, 1.0), Vector3(0.55, 0.32, 4.4), 0.24)
+		return
+
+	if _special_mode == "aim_gravity_pull":
+		var center := global_position + facing_dir * 3.8
+		VfxHelper.spawn_shockwave_ring(vfx_parent, center + Vector3(0.0, 0.6, 0.0), Color(0.75, 0.3, 1.0), 2.4, 0.25, 0.26)
+		for node in get_tree().get_nodes_in_group("fighters"):
+			if node == self or not is_instance_valid(node) or is_allied_with(node):
+				continue
+			var target := node as FighterBase
+			if target == null or target.is_dead_or_respawning:
+				continue
+			if center.distance_to(target.global_position) <= 4.6:
+				var pull_dir := (global_position - target.global_position)
+				pull_dir.y = 0.0
+				if pull_dir.length_squared() > 0.01:
+					target.receive_hit(self, 10.0, pull_dir.normalized(), 11.5, 3.4, 0.62, Color(0.75, 0.3, 1.0))
+					on_attack_landed(false, target, false)
+		return
+
+	if _special_mode == "aim_gravity_smash":
+		var slam_pos := global_position + facing_dir * 1.8
+		VfxHelper.spawn_burst(vfx_parent, slam_pos + Vector3(0.0, 0.6, 0.0), Color(0.78, 0.25, 1.0), 0.75, 4.8, 0.34)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, slam_pos + Vector3(0.0, 0.14, 0.0), Color(0.85, 0.4, 1.0), 0.6, 5.6, 0.30)
+		if camera_rig:
+			camera_rig.add_shake(0.65)
+			camera_rig.add_fov_punch(5.0)
+		SfxHelper.play(vfx_parent, "guard_break", -5.0, 0.88)
+		_perform_aoe_at(slam_pos, float(_active_move["radius"]), float(_active_move["damage"]), float(_active_move["kb_horiz"]), float(_active_move["kb_vert"]), float(_active_move["hitstun"]), false, _active_move["fx_color"], true, true)
+		return
 
 	if _special_mode == "cyber_rain":
 		# 3-way fan of downward Cyber Waves!
@@ -1470,7 +1686,7 @@ func _perform_melee_check(
 	var hit_any := false
 
 	for node in get_tree().get_nodes_in_group("fighters"):
-		if node == self or not is_instance_valid(node):
+		if node == self or not is_instance_valid(node) or is_allied_with(node):
 			continue
 		var target := node as FighterBase
 		if target == null or target.is_dead_or_respawning:
@@ -1501,7 +1717,7 @@ func _perform_aoe_at(
 	causes_knockdown: bool = false
 ) -> void:
 	for node in get_tree().get_nodes_in_group("fighters"):
-		if node == self or not is_instance_valid(node):
+		if node == self or not is_instance_valid(node) or is_allied_with(node):
 			continue
 		var target := node as FighterBase
 		if target == null or target.is_dead_or_respawning:
@@ -1515,7 +1731,7 @@ func _perform_aoe_at(
 			if landed:
 				on_attack_landed(is_strong_mp, target, false)
 
-func _spawn_custom_projectile(kind: CombatProjectile.ProjKind, dir: Vector3, speed: float, hit_rad: float, dmg: float, kbh: float, kbv: float, stun: float) -> void:
+func _spawn_custom_projectile(kind: CombatProjectile.ProjKind, dir: Vector3, speed: float, hit_rad: float, dmg: float, kbh: float, kbv: float, stun: float, breaks_g: bool = false, homing: float = 0.0) -> void:
 	if projectiles_parent == null:
 		return
 	var proj := CombatProjectile.new()
@@ -1533,8 +1749,10 @@ func _spawn_custom_projectile(kind: CombatProjectile.ProjKind, dir: Vector3, spe
 		"hitstun": stun,
 		"hit_radius": hit_rad,
 		"is_strong_mp": false,
+		"breaks_guard": breaks_g,
+		"homing": homing,
 		"color": _active_move["fx_color"],
-		"lifetime": 1.3,
+		"lifetime": 1.4,
 	})
 
 func _spawn_move_projectile() -> void:
@@ -1651,7 +1869,8 @@ func receive_hit(
 			is_guarding = true
 
 	var dmg_mult := 0.2 if is_guarding else (1.15 if is_back_hit else (0.75 if is_down_hit else 1.0))
-	var final_dmg := damage * dmg_mult
+	var stat_scale := (attacker.get_str_mult() if is_instance_valid(attacker) else 1.0) * get_def_mult()
+	var final_dmg := damage * dmg_mult * (1.0 if is_guarding else stat_scale)
 	var final_kbh := kb_horiz * (0.15 if is_guarding else (0.65 if is_down_hit else 1.0))
 	var final_kbv := kb_vert * (0.1 if is_guarding else 1.0)
 	if is_down_hit:
@@ -1784,7 +2003,7 @@ func _find_nearest_enemy(max_dist: float) -> FighterBase:
 	var best: FighterBase = null
 	var best_d := max_dist
 	for node in get_tree().get_nodes_in_group("fighters"):
-		if node == self or not is_instance_valid(node):
+		if node == self or not is_instance_valid(node) or is_allied_with(node):
 			continue
 		var f := node as FighterBase
 		if f == null or f.is_dead_or_respawning:

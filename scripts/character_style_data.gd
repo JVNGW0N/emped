@@ -11,14 +11,26 @@ enum StyleId {
 enum AccessoryId {
 	FLAME_GAUNTLET,
 	CYBER_BLADE,
+	GRAVITY_HAMMER,
 }
 
 const KNOCKBACK_FRICTION := 24.0
 const STANDARD_PUSH_DIST_3M := 3.0
-# v = sqrt(2 * a * d): 3.0m horizontal knockback at 24.0 m/s^2 friction -> 12.0 m/s
 const STANDARD_PUSH_KB := 12.0
-# Standard finisher knockback speed (~5.3m slide)
 const STANDARD_FINISHER_KB := 16.0
+
+static func get_effective_stats(style_id: StyleId, acc_id: AccessoryId) -> Dictionary:
+	var s := get_style_config(style_id)
+	var a := get_accessory_config(acc_id)
+	var base: Dictionary = s.get("stats", {"str": 5, "tec": 5, "spd": 5, "jmp": 5, "def": 5})
+	var mod: Dictionary = a.get("stat_mod", {"str": 0, "tec": 0, "spd": 0, "jmp": 0, "def": 0})
+	return {
+		"str": clampi(int(base["str"]) + int(mod["str"]), 1, 10),
+		"tec": clampi(int(base["tec"]) + int(mod["tec"]), 1, 10),
+		"spd": clampi(int(base["spd"]) + int(mod["spd"]), 1, 10),
+		"jmp": clampi(int(base["jmp"]) + int(mod["jmp"]), 1, 10),
+		"def": clampi(int(base["def"]) + int(mod["def"]), 1, 10),
+	}
 
 static func get_style_config(style_id: StyleId) -> Dictionary:
 	match style_id:
@@ -27,6 +39,8 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 				"id": StyleId.BRAWLER,
 				"name": "격투가",
 				"hotkey": "F1",
+				"desc": "공수 밸런스와 강력한 근접 연타·어퍼컷이 강점인 정통 파이터.",
+				"stats": {"str": 6, "tec": 5, "spd": 5, "jmp": 5, "def": 6},
 				"color": Color(0.18, 0.45, 0.96),
 				"visor_color": Color(0.85, 0.94, 1.0),
 				"capsule_radius": 0.42,
@@ -61,6 +75,8 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 				"id": StyleId.SPY,
 				"name": "스파이",
 				"hotkey": "F2",
+				"desc": "압도적인 스피드와 4연타·공중 난무로 상대를 몰아붙이는 암살자.",
+				"stats": {"str": 4, "tec": 7, "spd": 8, "jmp": 6, "def": 3},
 				"color": Color(0.13, 0.14, 0.18),
 				"visor_color": Color(1.0, 0.2, 0.3),
 				"capsule_radius": 0.34,
@@ -98,6 +114,8 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 				"id": StyleId.ESPER,
 				"name": "에스퍼",
 				"hotkey": "F3",
+				"desc": "긴 사거리와 강력한 염동 넉백으로 상대를 링아웃시키는 초능력자.",
+				"stats": {"str": 5, "tec": 8, "spd": 5, "jmp": 7, "def": 4},
 				"color": Color(0.58, 0.22, 0.92),
 				"visor_color": Color(0.92, 0.72, 1.0),
 				"capsule_radius": 0.33,
@@ -111,7 +129,6 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 				"chase_speed": 28.0,
 				"c_combo": [
 					_make_move("c1", "염동 파동 1타", 9.0, 0.11, 0.18, 0.24, 2.4, 0.0, 0.36, 2.6, false, false, false, Color(0.75, 0.4, 1.0)),
-					# 1.1x stronger horizontal knockback than standard finisher (16.0 * 1.1 = 17.6)
 					_make_move("c2", "초염동 밀치기 2타", 13.0, 0.12, 0.20, 0.30, STANDARD_FINISHER_KB * 1.1, 2.2, 0.62, 2.8, false, true, false, Color(0.85, 0.35, 1.0)),
 				],
 				"c_chase": _make_move("c_chase", "원거리 염동 충격파", 16.0, 0.10, 0.20, 0.32, 16.0, 3.6, 0.62, 2.2, true, false, true, Color(0.9, 0.45, 1.0)),
@@ -130,6 +147,8 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 				"id": StyleId.AI_ENEMY,
 				"name": "AI 파이터",
 				"hotkey": "AI",
+				"desc": "표준 근접 전투 AI 파이터.",
+				"stats": {"str": 5, "tec": 5, "spd": 5, "jmp": 5, "def": 5},
 				"color": Color(0.92, 0.20, 0.22),
 				"visor_color": Color(1.0, 0.9, 0.4),
 				"capsule_radius": 0.42,
@@ -166,6 +185,8 @@ static func get_accessory_config(acc_id: AccessoryId) -> Dictionary:
 				"hotkey": "1",
 				"mp_cost": 25.0,
 				"color": Color(1.0, 0.24, 0.08),
+				"stat_mod": {"str": 2, "tec": 0, "spd": 0, "jmp": 0, "def": -1},
+				"desc": "양손 화염 건틀릿. Z+C 화염탄 / Z+X 화염 폭풍 / Z·D+XC·V+XC 폭발 3종 필살기!",
 			}
 		AccessoryId.CYBER_BLADE:
 			return {
@@ -174,6 +195,18 @@ static func get_accessory_config(acc_id: AccessoryId) -> Dictionary:
 				"hotkey": "2",
 				"mp_cost": 25.0,
 				"color": Color(0.20, 0.88, 1.0),
+				"stat_mod": {"str": 0, "tec": 2, "spd": 1, "jmp": 0, "def": -1},
+				"desc": "광선 검기 블레이드. Z+C 2연발 검기 / Z+X 가드무시 레이저 / 일섬·사이버 레인!",
+			}
+		AccessoryId.GRAVITY_HAMMER:
+			return {
+				"id": AccessoryId.GRAVITY_HAMMER,
+				"name": "중력 해머",
+				"hotkey": "3",
+				"mp_cost": 25.0,
+				"color": Color(0.72, 0.26, 1.0),
+				"stat_mod": {"str": 3, "tec": 0, "spd": -1, "jmp": 0, "def": 1},
+				"desc": "초중량 워해머. Z+C 중력 끌어당기기 / Z+X 가드브레이크 내려찍기 / 회전·메테오 해머!",
 			}
 	return {}
 
