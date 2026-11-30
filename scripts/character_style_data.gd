@@ -52,6 +52,8 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 				],
 				"air_c": _make_move("air_c", "공중 2연속 돌려차기", 8.0, 0.08, 0.28, 0.36, 10.5, 2.8, 0.48, 2.2, false, false, false, Color(0.45, 0.8, 1.0)),
 				"air_x": _make_move("air_x", "공중 급강하 내려찍기", 16.0, 0.10, 0.45, 0.36, 13.5, 4.2, 0.60, 2.7, true, false, false, Color(1.0, 0.55, 0.2)),
+				"d_c": _make_move("d_c", "대시 숄더 태클", 10.0, 0.08, 0.18, 0.24, 10.5, 2.2, 0.46, 2.1, false, false, false, Color(0.3, 0.85, 1.0)),
+				"d_x": _make_move("d_x", "폭풍 슬라이딩 킥", 15.0, 0.10, 0.22, 0.32, 16.5, 4.6, 0.68, 2.3, true, true, false, Color(1.0, 0.68, 0.2)),
 			}
 
 		StyleId.SPY:
@@ -87,6 +89,8 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 				],
 				"air_c": _make_move("air_c", "공중 암기 투척/베기", 11.0, 0.07, 0.18, 0.24, 8.5, 2.0, 0.42, 2.0, false, false, true, Color(0.9, 0.25, 0.4)),
 				"air_x": _make_move("air_x", "대각선 급강하 드릴 킥", 16.0, 0.08, 0.45, 0.30, 14.8, 2.6, 0.58, 2.3, true, false, false, Color(1.0, 0.2, 0.2)),
+				"d_c": _make_move("d_c", "질풍 단검 돌진", 9.0, 0.06, 0.16, 0.20, 8.8, 1.8, 0.40, 2.0, false, false, false, Color(1.0, 0.28, 0.45)),
+				"d_x": _make_move("d_x", "그림자 관통 킥", 14.0, 0.08, 0.20, 0.28, 15.5, 5.2, 0.66, 2.2, true, true, false, Color(1.0, 0.15, 0.35)),
 			}
 
 		StyleId.ESPER:
@@ -117,6 +121,8 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 				"x_chase": [],
 				"air_c": _make_move("air_c", "공중 부유 염동 충격파", 13.0, 0.10, 0.22, 0.28, 13.0, 2.4, 0.48, 2.2, false, false, true, Color(0.8, 0.45, 1.0)),
 				"air_x": _make_move("air_x", "지면 염동 폭발 투하", 18.0, 0.12, 0.28, 0.38, 17.5, 5.0, 0.68, 3.8, true, false, false, Color(0.95, 0.3, 1.0)),
+				"d_c": _make_move("d_c", "염동 충격 돌진", 10.0, 0.09, 0.18, 0.24, 12.5, 2.2, 0.48, 2.4, false, false, false, Color(0.82, 0.42, 1.0)),
+				"d_x": _make_move("d_x", "사이코 웨이브 태클", 15.0, 0.12, 0.22, 0.34, 18.5, 4.2, 0.70, 2.6, true, false, false, Color(0.92, 0.3, 1.0)),
 			}
 
 		_: # AI_ENEMY
@@ -147,6 +153,8 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 				"x_chase": [],
 				"air_c": _make_move("air_c", "AI 공중 킥", 10.0, 0.10, 0.20, 0.30, 9.0, 2.0, 0.42, 2.0, false, false, false, Color(1.0, 0.4, 0.3)),
 				"air_x": _make_move("air_x", "AI 공중 찍기", 14.0, 0.12, 0.40, 0.35, 12.0, 3.5, 0.55, 2.4, true, false, false, Color(1.0, 0.3, 0.2)),
+				"d_c": _make_move("d_c", "AI 대시 태클", 9.0, 0.10, 0.18, 0.26, 10.0, 2.0, 0.42, 2.0, false, false, false, Color(1.0, 0.45, 0.25)),
+				"d_x": _make_move("d_x", "AI 대시 강킥", 13.0, 0.12, 0.20, 0.32, 14.5, 4.0, 0.60, 2.2, true, false, false, Color(1.0, 0.25, 0.18)),
 			}
 
 static func get_accessory_config(acc_id: AccessoryId) -> Dictionary:

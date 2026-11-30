@@ -1,0 +1,147 @@
+extends SceneTree
+
+# Headless deterministic verification suite for EMPED GAME.md spec cases.
+# Run with: godot --headless --path <emped> --script res://tests/verify_combat.gd
+
+var _failures: Array[String] = []
+var _passed: int = 0
+
+func _initialize() -> void:
+	call_deferred("_run_all")
+
+func _assert(cond: bool, name: String, detail: String = "") -> void:
+	if cond:
+		_passed += 1
+		print("[PASS] %s" % name)
+	else:
+		var msg := "[FAIL] %s%s" % [name, (": " + detail) if detail != "" else ""]
+		_failures.append(msg)
+		printerr(msg)
+
+func _step(frames: int) -> void:
+	for _i in frames:
+		await physics_frame
+
+func _run_all() -> void:
+	var scene := load("res://main.tscn") as PackedScene
+	var main := scene.instantiate()
+	root.add_child(main)
+	await _step(18)
+
+	var player: FighterBase = main.get_node("Player")
+	var enemy: FighterBase = main.get_node("EnemyAI")
+
+	# 1) SD Rig & Hand Attachment sanity check
+	_assert(player.sd_rig != null and player.left_hand_attach == player.sd_rig.left_hand_attach, "sd_rig_attached")
+
+	# 2) B4: Loadout swap blocked during STUNNED
+	player.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+	player.state = FighterBase.State.STUNNED
+	player._hitstun_timer = 0.5
+	_assert(not player.can_swap_loadout(), "b4_swap_blocked_during_stun")
+	player.state = FighterBase.State.IDLE
+	player._hitstun_timer = 0.0
+	_assert(player.can_swap_loadout(), "b4_swap_allowed_when_idle")
+
+	# 3) Dash state & Dash Attacks (D+X) + Dash Special (D+Z Eruption)
+	player.reset_for_match(Vector3(-3.0, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(3.0, 0.05, 0.0), Vector3.LEFT)
+	await _step(12)
+	player.start_dash()
+	_assert(player.state == FighterBase.State.DASH, "dash_enters_dash_state", "state=%d" % player.state)
+	player.try_strong_attack()
+	_assert(player.state == FighterBase.State.ATTACK and player._active_move.get("id", "") == "d_x", "dash_strong_triggers_d_x")
+
+	player.reset_for_match(Vector3(-3.0, 0.05, 0.0), Vector3.RIGHT)
+	player.mp = 100.0
+	await _step(12)
+	player.start_dash()
+	player.try_special_skill()
+	_assert(player._active_move.get("id", "") == "d_z_eruption", "dash_special_triggers_flame_eruption", "move=%s" % str(player._active_move.get("id", "")))
+
+	# 4) Directional front guard + Guard Counter + Back Hit bypass
+	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(1.5, 0.05, 0.0), Vector3.LEFT)
+	enemy._ai_attack_cooldown = 99.0
+	await _step(12)
+	player.facing_dir = Vector3.RIGHT
+	player.try_guard(true)
+	var hp_before := player.hp
+	var blocked := player.receive_hit(enemy, 20.0, Vector3.LEFT, 12.0, 2.0, 0.5, Color.RED)
+	_assert(blocked and is_equal_approx(player.hp, hp_before - 4.0) and player._guard_counter_timer > 0.0, "front_guard_blocks_and_opens_counter", "state=%d hp=%.1f (before %.1f) ct=%.2f" % [player.state, player.hp, hp_before, player._guard_counter_timer])
+	player.try_weak_attack()
+	_assert(player._active_move.get("id", "") == "guard_counter" and player.invincible_timer > 0.1, "guard_counter_triggers_invincible_blast")
+
+	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(-1.5, 0.05, 0.0), Vector3.RIGHT)
+	enemy._ai_attack_cooldown = 99.0
+	await _step(12)
+	player.facing_dir = Vector3.RIGHT
+	player.try_guard(true)
+	hp_before = player.hp
+	player.receive_hit(enemy, 20.0, Vector3.RIGHT, 10.0, 1.0, 0.4, Color.ORANGE)
+	_assert(player.state == FighterBase.State.STUNNED and player.hp < hp_before - 20.0, "back_hit_pierces_guard", "state=%d hp=%.1f (before %.1f)" % [player.state, player.hp, hp_before])
+
+	# 5) Grab & Directional Throw bypasses Guard!
+	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(1.4, 0.05, 0.0), Vector3.LEFT)
+	await _step(12)
+	enemy.try_guard(true)
+	var grabbed := player.try_grab()
+	_assert(grabbed and player.state == FighterBase.State.GRAB_HOLD, "grab_bypasses_guard_and_lifts")
+	var e_hp_pre_throw := enemy.hp
+	await _step(25)
+	_assert(enemy.hp < e_hp_pre_throw and enemy._pending_knockdown, "grab_throw_damages_and_knocks_down", "hp=%.1f kd=%s" % [enemy.hp, str(enemy._pending_knockdown)])
+
+	# 6) Charge Strong (X hold) triggers GUARD BREAK!
+	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(1.6, 0.05, 0.0), Vector3.LEFT)
+	await _step(12)
+	enemy.try_guard(true)
+	player.start_charge_strong()
+	await _step(22) # > 0.30s charge
+	player.release_charge_strong()
+	_assert(player._active_move.get("id", "") == "charge_break", "charge_strong_releases_guard_break")
+	await _step(16)
+	_assert(enemy.state == FighterBase.State.STUNNED, "charge_break_shatters_guard", "enemy_state=%d" % enemy.state)
+
+	# 7) Downed + Ukemi tech-roll + OTG Down Hit
+	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	await _step(12)
+	player.state = FighterBase.State.DOWNED
+	player._hitstun_timer = 1.0
+	player._ukemi_timer = 0.25
+	player.try_jump()
+	_assert(player.state == FighterBase.State.MOVE and player.invincible_timer > 0.2, "ukemi_springs_out_of_downed")
+
+	# 8) Hit-Cancel Tag Combo (Lost Saga hybrid)
+	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	player.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+	player.state = FighterBase.State.ATTACK
+	player._tag_cancel_timer = 0.4
+	player._tag_cooldown = 0.0
+	var tagged := player.try_tag_style(CharacterStyleData.StyleId.SPY)
+	_assert(tagged and player.style_id == CharacterStyleData.StyleId.SPY and player.state == FighterBase.State.IDLE, "hit_cancel_tag_switches_style")
+
+	# 9) B1: Flame Gauntlet Z fires all 4 hits including explosive finisher!
+	player.reset_for_match(Vector3(-1.0, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.5, 0.05, 0.0), Vector3.LEFT)
+	player.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+	player.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
+	player.mp = 100.0
+	await _step(12)
+	var e_hp_start := enemy.hp
+	player.try_special_skill()
+	await _step(60)
+	_assert(player._multi_hit_stage == 4 and enemy.hp <= e_hp_start - 24.0, "b1_flame_rush_all_4_hits_and_finisher", "stages=%d hp=%.1f" % [player._multi_hit_stage, enemy.hp])
+
+	# 10) B2: FieldItem lands on elevated side platform
+	var item := FieldItem.new()
+	main.add_child(item)
+	item.setup(FieldItem.ItemType.POWER_BAT)
+	item.global_position = Vector3(-8.0, 4.5, 0.0)
+	await _step(45)
+	_assert(item.global_position.y > 1.8, "b2_item_lands_on_elevated_platform", "item_y=%.2f" % item.global_position.y)
+
+	print("=== VERIFY SUMMARY: %d passed, %d failed ===" % [_passed, _failures.size()])
+	quit(0 if _failures.is_empty() else 1)

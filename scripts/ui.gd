@@ -23,6 +23,11 @@ var _sub_banner_lbl: Label
 var _banner_timer: float = 0.0
 var _match_ended: bool = false
 
+var _combo_box: VBoxContainer
+var _combo_count_lbl: Label
+var _combo_move_lbl: Label
+var _combo_pop_scale: float = 1.0
+
 func _ready() -> void:
 	_build_ui()
 
@@ -31,15 +36,31 @@ func bind_fighters(player: FighterBase, enemy: FighterBase) -> void:
 	_enemy = enemy
 	if not _player.stats_changed.is_connected(_refresh_hud):
 		_player.stats_changed.connect(_refresh_hud)
+	if not _player.combo_updated.is_connected(_on_player_combo_updated):
+		_player.combo_updated.connect(_on_player_combo_updated)
 	if not _enemy.stats_changed.is_connected(_refresh_hud):
 		_enemy.stats_changed.connect(_refresh_hud)
 	_refresh_hud()
+
+func _on_player_combo_updated(count: int, move_label: String) -> void:
+	if _combo_box == null:
+		return
+	if count >= 2:
+		_combo_box.visible = true
+		_combo_count_lbl.text = "%d HIT!" % count
+		_combo_move_lbl.text = move_label
+		_combo_pop_scale = 1.35
+	else:
+		_combo_box.visible = false
 
 func _process(delta: float) -> void:
 	if not _match_ended and _banner_timer > 0.0:
 		_banner_timer -= delta
 		if _banner_timer <= 0.0:
 			_banner_panel.visible = false
+	if _combo_box != null and _combo_box.visible and _combo_pop_scale > 1.0:
+		_combo_pop_scale = lerpf(_combo_pop_scale, 1.0, clampf(delta * 14.0, 0.0, 1.0))
+		_combo_box.scale = Vector2.ONE * _combo_pop_scale
 
 func show_event_banner(text: String, duration: float = 1.5, color: Color = Color(1.0, 0.85, 0.2)) -> void:
 	if _match_ended:
@@ -223,6 +244,26 @@ func _build_ui() -> void:
 	_sub_banner_lbl.add_theme_color_override("font_color", Color(0.9, 0.92, 0.98))
 	bv.add_child(_sub_banner_lbl)
 
+	# Left-Mid Arcade Combo Counter
+	_combo_box = VBoxContainer.new()
+	_combo_box.position = Vector2(28, 170)
+	_combo_box.visible = false
+	root.add_child(_combo_box)
+
+	_combo_count_lbl = Label.new()
+	_combo_count_lbl.text = "2 HIT!"
+	_combo_count_lbl.add_theme_font_size_override("font_size", 40)
+	_combo_count_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.18))
+	_combo_count_lbl.add_theme_color_override("font_outline_color", Color(0.12, 0.05, 0.02))
+	_combo_count_lbl.add_theme_constant_override("outline_size", 8)
+	_combo_box.add_child(_combo_count_lbl)
+
+	_combo_move_lbl = Label.new()
+	_combo_move_lbl.text = ""
+	_combo_move_lbl.add_theme_font_size_override("font_size", 16)
+	_combo_move_lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.85))
+	_combo_box.add_child(_combo_move_lbl)
+
 	# Bottom Controls Guide
 	var help_lbl := Label.new()
 	help_lbl.anchor_top = 1.0
@@ -232,7 +273,7 @@ func _build_ui() -> void:
 	help_lbl.offset_top = -34
 	help_lbl.offset_bottom = -8
 	help_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	help_lbl.text = "WASD/방향키: 이동  |  Space: 점프  |  C: 약공격·줍기  |  X: 강공격·투척  |  Z: 필살기(MP25)  |  V: 가드  |  F1~F3: 클래스  |  1~2: 장비  |  R: 재시작"
+	help_lbl.text = "이동/대시: 방향키(×2) | 점프/낙법: V(Space) | 약: C | 강(꾹=브레이크): X | 가드: 서서 X+C(막고 C/X 반격) | 필살기: Z / 대시·공중 X+C | 잡기: F | 태그: F1~3"
 	help_lbl.add_theme_font_size_override("font_size", 13)
 	help_lbl.add_theme_color_override("font_color", Color(0.92, 0.94, 0.98, 0.88))
 	root.add_child(help_lbl)

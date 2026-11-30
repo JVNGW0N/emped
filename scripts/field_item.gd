@@ -84,11 +84,24 @@ func _build_visual() -> void:
 	ring.material_override = rmat
 	_visual.add_child(ring)
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	_bob_time += delta
-	if global_position.y > 0.45:
+	var ground_y := 0.45
+	var space_state := get_world_3d().direct_space_state if get_world_3d() else null
+	if space_state != null:
+		var from_pos := Vector3(global_position.x, global_position.y + 0.35, global_position.z)
+		var to_pos := Vector3(global_position.x, -12.0, global_position.z)
+		var q := PhysicsRayQueryParameters3D.create(from_pos, to_pos)
+		q.collision_mask = 1
+		var hit := space_state.intersect_ray(q)
+		if not hit.is_empty():
+			ground_y = hit["position"].y + 0.45
+
+	if global_position.y > ground_y:
 		_fall_vel += 18.0 * delta
-		global_position.y = maxf(0.45, global_position.y - _fall_vel * delta)
+		global_position.y = maxf(ground_y, global_position.y - _fall_vel * delta)
+		if global_position.y <= ground_y:
+			_fall_vel = 0.0
 	if is_instance_valid(_visual):
 		_visual.rotation.y += 1.8 * delta
 		_visual.position.y = sin(_bob_time * 3.5) * 0.08

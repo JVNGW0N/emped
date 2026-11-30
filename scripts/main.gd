@@ -19,10 +19,12 @@ func _ready() -> void:
 	player.opponent = enemy_ai
 	player.projectiles_parent = projectiles_node
 	player.vfx_parent = effects_node
+	player.camera_rig = camera_rig
 
 	enemy_ai.opponent = player
 	enemy_ai.projectiles_parent = projectiles_node
 	enemy_ai.vfx_parent = effects_node
+	enemy_ai.camera_rig = camera_rig
 
 	player.ko_or_ringout.connect(_on_fighter_ko_or_ringout)
 	enemy_ai.ko_or_ringout.connect(_on_fighter_ko_or_ringout)
@@ -55,6 +57,9 @@ func _on_fighter_ko_or_ringout(fighter: FighterBase, reason: String) -> void:
 
 	var gen := _match_generation
 	var banner_color := Color(1.0, 0.35, 0.25) if reason == "RING OUT!" else Color(1.0, 0.85, 0.2)
+	camera_rig.add_shake(0.95)
+	camera_rig.add_fov_punch(6.0)
+	camera_rig.trigger_slowmo(0.24, 0.22)
 	hud.show_event_banner(reason, 1.5, banner_color)
 
 	if fighter.stocks <= 0:
