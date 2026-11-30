@@ -166,5 +166,12 @@ func _run_all() -> void:
 	var blue_ally: FighterBase = main._all_fighters[2]
 	_assert(player.is_allied_with(blue_ally) and not player.is_allied_with(enemy), "team_2v2_allies_and_enemies")
 
+	# 13) Challenge Mode (3-Wave PVE) + One Piece/Naruto Accessory Head/Back Costumes
+	main.start_mode(MainGame.GameMode.CHALLENGE)
+	await _step(10)
+	player.equip_accessory(CharacterStyleData.AccessoryId.RUBBER_FIST)
+	var has_straw_hat := player.sd_rig.accessory_head_attach.get_child_count() >= 3
+	_assert(main.current_mode == MainGame.GameMode.CHALLENGE and main.challenge_wave == 1 and main._all_fighters.size() == 3 and has_straw_hat, "challenge_mode_and_strawhat_costume")
+
 	print("=== VERIFY SUMMARY: %d passed, %d failed ===" % [_passed, _failures.size()])
 	quit(0 if _failures.is_empty() else 1)

@@ -368,21 +368,39 @@ func _rebuild_accessory_visuals() -> void:
 	for child in right_hand_attach.get_children():
 		if child != held_item_visual:
 			child.queue_free()
+	if sd_rig and sd_rig.accessory_head_attach:
+		for child in sd_rig.accessory_head_attach.get_children():
+			child.queue_free()
+	if sd_rig and sd_rig.accessory_back_attach:
+		for child in sd_rig.accessory_back_attach.get_children():
+			child.queue_free()
+
+	var head_root: Node3D = sd_rig.accessory_head_attach if sd_rig else null
+	var back_root: Node3D = sd_rig.accessory_back_attach if sd_rig else null
 
 	var color: Color = accessory_cfg.get("color", Color.RED)
 	if accessory_id == CharacterStyleData.AccessoryId.FLAME_GAUNTLET:
+		# One Piece Flame-Flame Fruit style: fiery gauntlets + orange cowboy hat + flame halo!
 		for hand in [left_hand_attach, right_hand_attach]:
-			var cube := MeshInstance3D.new()
-			var box := BoxMesh.new()
-			box.size = Vector3(0.30, 0.30, 0.32)
-			cube.mesh = box
+			var orb := MeshInstance3D.new()
+			var sp := SphereMesh.new()
+			sp.radius = 0.22
+			sp.height = 0.44
+			orb.mesh = sp
 			var mat := StandardMaterial3D.new()
 			mat.albedo_color = color
 			mat.emission_enabled = true
 			mat.emission = color
-			mat.emission_energy_multiplier = 1.6
-			cube.material_override = mat
-			hand.add_child(cube)
+			mat.emission_energy_multiplier = 2.0
+			orb.material_override = mat
+			hand.add_child(orb)
+		if head_root:
+			_add_acc_cylinder(head_root, 0.56, 0.58, 0.05, Vector3(0.0, 0.56, 0.0), Color(0.95, 0.44, 0.10))
+			_add_acc_cylinder(head_root, 0.30, 0.34, 0.24, Vector3(0.0, 0.68, 0.0), Color(0.92, 0.38, 0.08))
+			_add_acc_torus(head_root, 0.31, 0.36, Vector3(0.0, 0.60, 0.0), Color(0.95, 0.14, 0.12), true)
+		if back_root:
+			var ring := _add_acc_torus(back_root, 0.34, 0.40, Vector3(0.0, 0.05, -0.10), color, true)
+			ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	elif accessory_id == CharacterStyleData.AccessoryId.CYBER_BLADE:
 		var blade_root := Node3D.new()
 		var blade := MeshInstance3D.new()
@@ -394,7 +412,7 @@ func _rebuild_accessory_visuals() -> void:
 		mat.albedo_color = color
 		mat.emission_enabled = true
 		mat.emission = color
-		mat.emission_energy_multiplier = 2.0
+		mat.emission_energy_multiplier = 2.2
 		blade.material_override = mat
 		blade_root.add_child(blade)
 
@@ -408,6 +426,17 @@ func _rebuild_accessory_visuals() -> void:
 		hilt.material_override = hmat
 		blade_root.add_child(hilt)
 		right_hand_attach.add_child(blade_root)
+		if back_root:
+			# Twin cyber energy wings!
+			for side in [-1.0, 1.0]:
+				var wing := MeshInstance3D.new()
+				var wm := BoxMesh.new()
+				wm.size = Vector3(0.55, 0.14, 0.06)
+				wing.mesh = wm
+				wing.position = Vector3(side * 0.36, 0.12, -0.06)
+				wing.rotation_degrees = Vector3(0.0, -side * 18.0, side * 24.0)
+				wing.material_override = mat
+				back_root.add_child(wing)
 	elif accessory_id == CharacterStyleData.AccessoryId.GRAVITY_HAMMER:
 		var hammer_root := Node3D.new()
 		var shaft := MeshInstance3D.new()
@@ -433,12 +462,20 @@ func _rebuild_accessory_visuals() -> void:
 		hm.albedo_color = color
 		hm.emission_enabled = true
 		hm.emission = color
-		hm.emission_energy_multiplier = 1.7
+		hm.emission_energy_multiplier = 1.9
 		head.material_override = hm
 		hammer_root.add_child(head)
 		right_hand_attach.add_child(hammer_root)
+		if head_root:
+			# Emperor twin curved horns!
+			for side in [-1.0, 1.0]:
+				var horn := _add_acc_cylinder(head_root, 0.02, 0.075, 0.36, Vector3(side * 0.26, 0.62, 0.04), Color(0.92, 0.86, 0.72))
+				horn.rotation_degrees = Vector3(12.0, 0.0, -side * 32.0)
+		if back_root:
+			var gring := _add_acc_torus(back_root, 0.42, 0.48, Vector3(0.0, 0.08, -0.10), color, true)
+			gring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	elif accessory_id == CharacterStyleData.AccessoryId.LIGHTNING_CLAW:
-		# Glowing blue Chidori-inspired electric chakra orbs on both hands!
+		# Naruto Shinobi Lightning style: Chidori orbs + Konoha forehead protector + giant ninja scroll!
 		for hand in [left_hand_attach, right_hand_attach]:
 			var orb := MeshInstance3D.new()
 			var sp := SphereMesh.new()
@@ -446,15 +483,43 @@ func _rebuild_accessory_visuals() -> void:
 			sp.height = 0.44
 			orb.mesh = sp
 			var mat := StandardMaterial3D.new()
-			mat.albedo_color = Color(0.35, 0.82, 1.0, 0.88)
+			mat.albedo_color = Color(0.35, 0.82, 1.0, 0.90)
 			mat.emission_enabled = true
 			mat.emission = color
-			mat.emission_energy_multiplier = 2.8
+			mat.emission_energy_multiplier = 3.0
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			orb.material_override = mat
 			hand.add_child(orb)
+		if head_root:
+			# Ninja headband + shiny silver forehead plate!
+			var hb := MeshInstance3D.new()
+			var hbm := BoxMesh.new()
+			hbm.size = Vector3(0.62, 0.11, 0.58)
+			hb.mesh = hbm
+			hb.position = Vector3(0.0, 0.42, 0.0)
+			var hbmat := StandardMaterial3D.new()
+			hbmat.albedo_color = Color(0.10, 0.14, 0.28)
+			hb.material_override = hbmat
+			head_root.add_child(hb)
+			var plate := MeshInstance3D.new()
+			var pm := BoxMesh.new()
+			pm.size = Vector3(0.28, 0.10, 0.05)
+			plate.mesh = pm
+			plate.position = Vector3(0.0, 0.42, 0.29)
+			var pmat := StandardMaterial3D.new()
+			pmat.albedo_color = Color(0.84, 0.90, 0.96)
+			pmat.metallic = 0.9
+			pmat.roughness = 0.18
+			plate.material_override = pmat
+			head_root.add_child(plate)
+		if back_root:
+			# Ninja battle scroll strapped across back + electric aura ring!
+			var scr := _add_acc_cylinder(back_root, 0.11, 0.11, 0.82, Vector3(0.0, 0.05, -0.04), Color(0.88, 0.22, 0.22))
+			scr.rotation_degrees = Vector3(0.0, 0.0, 48.0)
+			var lring := _add_acc_torus(back_root, 0.36, 0.41, Vector3(0.0, 0.06, -0.14), color, true)
+			lring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	elif accessory_id == CharacterStyleData.AccessoryId.WIND_KATANA:
-		# Long sleek silver-cyan samurai katana!
+		# LoL Wind Swordsman style: sleek katana + scabbard + glowing wind vortex halo!
 		var kat_root := Node3D.new()
 		var blade := MeshInstance3D.new()
 		var bm := BoxMesh.new()
@@ -467,7 +532,7 @@ func _rebuild_accessory_visuals() -> void:
 		bmat.roughness = 0.18
 		bmat.emission_enabled = true
 		bmat.emission = color
-		bmat.emission_energy_multiplier = 1.3
+		bmat.emission_energy_multiplier = 1.6
 		blade.material_override = bmat
 		kat_root.add_child(blade)
 		var tsuba := MeshInstance3D.new()
@@ -484,8 +549,13 @@ func _rebuild_accessory_visuals() -> void:
 		tsuba.material_override = tmat
 		kat_root.add_child(tsuba)
 		right_hand_attach.add_child(kat_root)
+		if back_root:
+			var scabbard := _add_acc_cylinder(back_root, 0.045, 0.045, 1.15, Vector3(-0.12, 0.05, -0.02), Color(0.14, 0.24, 0.34))
+			scabbard.rotation_degrees = Vector3(0.0, 0.0, -35.0)
+			var wring := _add_acc_torus(back_root, 0.38, 0.43, Vector3(0.0, 0.06, -0.10), color, true)
+			wring.rotation_degrees = Vector3(78.0, 0.0, 0.0)
 	elif accessory_id == CharacterStyleData.AccessoryId.RUBBER_FIST:
-		# Oversized Haki-infused crimson-black pirate fists!
+		# One Piece Straw-Hat Pirate style: Iconic Straw Hat with red band + Haki crimson-black fists + Gear steam halo!
 		for hand in [left_hand_attach, right_hand_attach]:
 			var fist := MeshInstance3D.new()
 			var sp := SphereMesh.new()
@@ -495,12 +565,63 @@ func _rebuild_accessory_visuals() -> void:
 			var mat := StandardMaterial3D.new()
 			mat.albedo_color = Color(0.14, 0.06, 0.08)
 			mat.metallic = 0.45
-			mat.roughness = 0.25
+			mat.roughness = 0.22
 			mat.emission_enabled = true
 			mat.emission = color
-			mat.emission_energy_multiplier = 1.6
+			mat.emission_energy_multiplier = 1.9
 			fist.material_override = mat
 			hand.add_child(fist)
+		if head_root:
+			# Straw Hat brim + golden dome + crimson ribbon band!
+			_add_acc_cylinder(head_root, 0.62, 0.64, 0.045, Vector3(0.0, 0.55, 0.0), Color(0.96, 0.82, 0.32))
+			var dome := MeshInstance3D.new()
+			var dmesh := SphereMesh.new()
+			dmesh.radius = 0.34
+			dmesh.height = 0.46
+			dome.mesh = dmesh
+			dome.position = Vector3(0.0, 0.62, 0.0)
+			var dmat := StandardMaterial3D.new()
+			dmat.albedo_color = Color(0.95, 0.80, 0.28)
+			dmat.roughness = 0.65
+			dome.material_override = dmat
+			head_root.add_child(dome)
+			_add_acc_torus(head_root, 0.30, 0.36, Vector3(0.0, 0.58, 0.0), Color(0.92, 0.12, 0.16), false)
+		if back_root:
+			# Gear 2 / Gear 4 floating crimson-white Haki ring!
+			var hring := _add_acc_torus(back_root, 0.38, 0.44, Vector3(0.0, 0.08, -0.10), Color(1.0, 0.32, 0.28), true)
+			hring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+
+func _add_acc_cylinder(parent: Node3D, top_r: float, bot_r: float, h: float, pos: Vector3, col: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = top_r
+	cm.bottom_radius = bot_r
+	cm.height = h
+	mi.mesh = cm
+	mi.position = pos
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = 0.55
+	mi.material_override = m
+	parent.add_child(mi)
+	return mi
+
+func _add_acc_torus(parent: Node3D, inner_r: float, outer_r: float, pos: Vector3, col: Color, emissive: bool) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = inner_r
+	tm.outer_radius = outer_r
+	mi.mesh = tm
+	mi.position = pos
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	if emissive:
+		m.emission_enabled = true
+		m.emission = col
+		m.emission_energy_multiplier = 2.2
+	mi.material_override = m
+	parent.add_child(mi)
+	return mi
 
 func _rebuild_held_item_visual() -> void:
 	for c in held_item_visual.get_children():

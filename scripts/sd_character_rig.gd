@@ -14,6 +14,8 @@ var left_leg_pivot: Node3D
 var right_leg_pivot: Node3D
 var left_hand_attach: Node3D
 var right_hand_attach: Node3D
+var accessory_head_attach: Node3D
+var accessory_back_attach: Node3D
 var style_ornament_root: Node3D
 
 var _primary_mat: StandardMaterial3D
@@ -80,25 +82,36 @@ func build() -> void:
 	style_ornament_root.name = "StyleOrnaments"
 	head_pivot.add_child(style_ornament_root)
 
-	# Left Arm & Hand Attach
+	accessory_head_attach = Node3D.new()
+	accessory_head_attach.name = "AccessoryHeadAttach"
+	head_pivot.add_child(accessory_head_attach)
+
+	accessory_back_attach = Node3D.new()
+	accessory_back_attach.name = "AccessoryBackAttach"
+	accessory_back_attach.position = Vector3(0.0, 0.28, -0.22)
+	torso_pivot.add_child(accessory_back_attach)
+
+	# Left Arm & Hand Attach (rounded shoulder pad + arm)
 	left_arm_pivot = Node3D.new()
 	left_arm_pivot.name = "LeftArmPivot"
 	left_arm_pivot.position = Vector3(-0.38, 0.44, 0.0)
 	torso_pivot.add_child(left_arm_pivot)
-	_add_box(left_arm_pivot, Vector3(0.19, 0.36, 0.19), Vector3(0.0, -0.15, 0.0), _primary_mat)
-	_add_box(left_arm_pivot, Vector3(0.22, 0.20, 0.22), Vector3(0.0, -0.37, 0.04), _skin_mat)
+	_add_sphere(left_arm_pivot, 0.145, Vector3(0.0, 0.02, 0.0), _secondary_mat)
+	_add_box(left_arm_pivot, Vector3(0.18, 0.34, 0.18), Vector3(0.0, -0.15, 0.0), _primary_mat)
+	_add_sphere(left_arm_pivot, 0.12, Vector3(0.0, -0.37, 0.04), _skin_mat)
 	left_hand_attach = Node3D.new()
 	left_hand_attach.name = "LeftHandAttach"
 	left_hand_attach.position = Vector3(0.0, -0.38, 0.08)
 	left_arm_pivot.add_child(left_hand_attach)
 
-	# Right Arm & Hand Attach
+	# Right Arm & Hand Attach (rounded shoulder pad + arm)
 	right_arm_pivot = Node3D.new()
 	right_arm_pivot.name = "RightArmPivot"
 	right_arm_pivot.position = Vector3(0.38, 0.44, 0.0)
 	torso_pivot.add_child(right_arm_pivot)
-	_add_box(right_arm_pivot, Vector3(0.19, 0.36, 0.19), Vector3(0.0, -0.15, 0.0), _primary_mat)
-	_add_box(right_arm_pivot, Vector3(0.22, 0.20, 0.22), Vector3(0.0, -0.37, 0.04), _skin_mat)
+	_add_sphere(right_arm_pivot, 0.145, Vector3(0.0, 0.02, 0.0), _secondary_mat)
+	_add_box(right_arm_pivot, Vector3(0.18, 0.34, 0.18), Vector3(0.0, -0.15, 0.0), _primary_mat)
+	_add_sphere(right_arm_pivot, 0.12, Vector3(0.0, -0.37, 0.04), _skin_mat)
 	right_hand_attach = Node3D.new()
 	right_hand_attach.name = "RightHandAttach"
 	right_hand_attach.position = Vector3(0.0, -0.38, 0.08)
@@ -402,6 +415,19 @@ func _add_box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material) -> MeshI
 	var bm := BoxMesh.new()
 	bm.size = sz
 	mi.mesh = bm
+	mi.position = pos
+	mi.material_override = mat
+	parent.add_child(mi)
+	return mi
+
+func _add_sphere(parent: Node3D, rad: float, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = rad
+	sm.height = rad * 2.0
+	sm.radial_segments = 14
+	sm.rings = 8
+	mi.mesh = sm
 	mi.position = pos
 	mi.material_override = mat
 	parent.add_child(mi)

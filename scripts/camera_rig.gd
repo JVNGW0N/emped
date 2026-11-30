@@ -82,7 +82,7 @@ func _process(delta: float) -> void:
 		focus = (min_p + max_p) * 0.5
 		separation = min_p.distance_to(max_p)
 
-	var zoom_extra := clampf((separation - 6.0) * 0.48, 0.0, 8.5)
+	var zoom_extra := clampf((separation - 7.0) * 0.50, 0.0, 12.5)
 	var desired_pos := focus + base_offset + Vector3(0.0, zoom_extra * 0.78, zoom_extra * 0.88)
 	global_position = global_position.lerp(desired_pos, clampf(follow_speed * real_dt, 0.0, 1.0))
 
@@ -115,7 +115,7 @@ func _exit_tree() -> void:
 
 func _clamped_focus(pos: Vector3) -> Vector3:
 	return Vector3(
-		clampf(pos.x, -11.0, 11.0),
-		clampf(pos.y, -2.0, 5.0),
-		clampf(pos.z, -8.0, 8.0)
+		clampf(pos.x, -15.5, 15.5),
+		clampf(pos.y, -2.0, 6.0),
+		clampf(pos.z, -11.5, 11.5)
 	)

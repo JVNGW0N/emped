@@ -121,6 +121,8 @@ func refresh_mode_ui() -> void:
 				_p_mode_lbl.text = "[4인 개인 난투]  %s · %d스톡" % [ArenaBuilder.get_stage_name(_main.selected_stage), _main.match_stocks]
 			MainGame.GameMode.TEAM_2V2:
 				_p_mode_lbl.text = "[2:2 팀전]  %s · %d스톡" % [ArenaBuilder.get_stage_name(_main.selected_stage), _main.match_stocks]
+			MainGame.GameMode.CHALLENGE:
+				_p_mode_lbl.text = "[챌린지 WAVE %d/%d]  점수 %d · %s" % [_main.challenge_wave, MainGame.MAX_CHALLENGE_WAVES, _main.challenge_score, ArenaBuilder.get_stage_name(_main.selected_stage)]
 	_update_dummy_btn_label()
 	_refresh_room_overlay()
 	_refresh_myroom_overlay()
@@ -387,8 +389,8 @@ func _build_ui() -> void:
 	_hq_bar = HBoxContainer.new()
 	_hq_bar.anchor_left = 0.5
 	_hq_bar.anchor_right = 0.5
-	_hq_bar.offset_left = -225
-	_hq_bar.offset_right = 225
+	_hq_bar.offset_left = -285
+	_hq_bar.offset_right = 285
 	_hq_bar.offset_top = 16
 	_hq_bar.offset_bottom = 52
 	_hq_bar.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -418,6 +420,14 @@ func _build_ui() -> void:
 			_main.start_mode(MainGame.GameMode.DUEL_1V1)
 	)
 	_hq_bar.add_child(btn_quick)
+
+	var btn_chal := _make_action_btn("챌린지(보스)", Color(0.86, 0.58, 0.10))
+	btn_chal.pressed.connect(func() -> void:
+		if _main:
+			close_all_modals()
+			_main.start_mode(MainGame.GameMode.CHALLENGE)
+	)
+	_hq_bar.add_child(btn_chal)
 
 	# In-Match Menu Button (Top-Center when in a real match)
 	_match_menu_btn = _make_action_btn("대기실 / 본부 (Esc)", Color(0.22, 0.28, 0.38))
@@ -571,8 +581,9 @@ func _build_waiting_room_modal(parent: Control) -> void:
 	vb.add_child(mode_row)
 	var mode_defs := [
 		[MainGame.GameMode.DUEL_1V1, "1:1 듀얼"],
-		[MainGame.GameMode.FFA_4P, "4인 개인 난투"],
+		[MainGame.GameMode.FFA_4P, "4인 난투"],
 		[MainGame.GameMode.TEAM_2V2, "2:2 팀전"],
+		[MainGame.GameMode.CHALLENGE, "챌린지(보스)"],
 		[MainGame.GameMode.HQ_TRAINING, "본부 연습장"],
 	]
 	for md in mode_defs:
@@ -776,6 +787,8 @@ func _refresh_room_overlay() -> void:
 			roster = "참가자: [나] vs [AI 격투가] vs [AI 스파이] vs [AI 에스퍼] — 4인 최후의 1인 난투!"
 		MainGame.GameMode.TEAM_2V2:
 			roster = "BLUE팀: [나 + AI 스파이]  vs  RED팀: [AI 파이터 + AI 해머] — 아군 오사 OFF!"
+		MainGame.GameMode.CHALLENGE:
+			roster = "챌린지 모드 (3 WAVE): 수련생 → 닌자×해적단 → FINAL BOSS [질풍의 대검호] 도전!"
 		MainGame.GameMode.HQ_TRAINING:
 			roster = "본부 연습장: 무한 MP + 자동 회복 샌드백으로 콤보·반격·액세서리 자유 연습!"
 	_room_summary_lbl.text = "%s\n스테이지: %s | 스톡: %d | 아이템: %s" % [roster, ArenaBuilder.get_stage_name(_main.selected_stage), _main.match_stocks, "ON" if _main.items_enabled else "OFF"]
@@ -830,7 +843,7 @@ func _build_myroom_modal(parent: Control) -> void:
 	hdr.add_theme_color_override("font_color", Color(0.85, 0.65, 1.0))
 	vb.add_child(hdr)
 
-	vb.add_child(_make_section_label("스타일 선택 — 닌자 계열 (F1~F3) · 챔피언 계열 (F4)"))
+	vb.add_child(_make_section_label("기본 캐릭터 선택 (격투가 · 스파이 · 에스퍼 · 검사 — F1~F4)"))
 	var st_row := HBoxContainer.new()
 	st_row.add_theme_constant_override("separation", 6)
 	vb.add_child(st_row)

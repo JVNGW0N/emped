@@ -6,6 +6,7 @@ enum GameMode {
 	DUEL_1V1,
 	FFA_4P,
 	TEAM_2V2,
+	CHALLENGE,
 }
 
 @onready var arena_node: Node3D = $Arena
@@ -17,12 +18,17 @@ enum GameMode {
 @onready var effects_node: Node3D = $Effects
 @onready var hud: GameHUD = $UI
 
+const MAX_CHALLENGE_WAVES := 3
+
 var net: NetManager
 var current_mode: GameMode = GameMode.HQ_TRAINING
 var selected_stage: ArenaBuilder.StageId = ArenaBuilder.StageId.SKY_ARENA
 var match_stocks: int = 3
 var items_enabled: bool = true
 var dummy_mode: EnemyAIFighter.BrainMode = EnemyAIFighter.BrainMode.DUMMY_IDLE
+var challenge_wave: int = 1
+var challenge_score: int = 0
+var _challenge_start_ms: int = 0
 
 var is_online_match: bool = false
 var _extra_fighters: Array[FighterBase] = []
@@ -104,9 +110,11 @@ func _clear_match_entities() -> void:
 	player.net_client_puppet = false
 	player.net_peer_id = 0
 	player.visible = true
+	player.scale = Vector3.ONE
 	enemy_ai.net_client_puppet = false
 	enemy_ai.net_peer_id = 0
 	enemy_ai.visible = true
+	enemy_ai.scale = Vector3.ONE
 	enemy_ai.set_physics_process(true)
 
 func start_mode(mode: GameMode) -> void:
@@ -128,7 +136,16 @@ func start_mode(mode: GameMode) -> void:
 
 	var is_hq := (mode == GameMode.HQ_TRAINING)
 	player.training_infinite_mp = is_hq
-	player.team_id = 0 if mode == GameMode.TEAM_2V2 else -1
+	player.team_id = 0 if mode in [GameMode.TEAM_2V2, GameMode.CHALLENGE] else -1
+
+	if mode == GameMode.CHALLENGE:
+		challenge_wave = 1
+		challenge_score = 0
+		_challenge_start_ms = Time.get_ticks_msec()
+		player.reset_for_match(Vector3(-4.5, 0.25, 0.0), Vector3.RIGHT)
+		player.stocks = match_stocks
+		_setup_challenge_wave(1)
+		return
 
 	if mode == GameMode.HQ_TRAINING:
 		enemy_ai.team_id = -1
@@ -413,6 +430,53 @@ func _on_fighter_ko_or_ringout(fighter: FighterBase, reason: String) -> void:
 		)
 		return
 
+	if current_mode == GameMode.CHALLENGE:
+		if fighter != player:
+			challenge_score += 500 * challenge_wave
+		if player.stocks <= 0:
+			_match_over = true
+			item_spawner.set_enabled(false)
+			var fail_txt := "CHALLENGE FAILED! (WAVE %d · %d점)" % [challenge_wave, challenge_score]
+			get_tree().create_timer(1.2).timeout.connect(func() -> void:
+				if gen == _match_generation:
+					hud.show_match_result_custom(fail_txt, false)
+			)
+			return
+		var enemies_left := 0
+		for f in _all_fighters:
+			if is_instance_valid(f) and f != player and f.stocks > 0:
+				enemies_left += 1
+		if enemies_left == 0:
+			if challenge_wave < MAX_CHALLENGE_WAVES:
+				challenge_wave += 1
+				hud.show_event_banner("WAVE CLEAR! → WAVE %d 준비!" % challenge_wave, 1.5, Color(0.35, 0.96, 0.55))
+				get_tree().create_timer(1.6).timeout.connect(func() -> void:
+					if gen != _match_generation or _match_over:
+						return
+					player.hp = minf(player.max_hp, player.hp + 45.0)
+					player.mp = player.max_mp
+					player.stats_changed.emit()
+					_setup_challenge_wave(challenge_wave)
+				)
+			else:
+				_match_over = true
+				item_spawner.set_enabled(false)
+				var sec := float(Time.get_ticks_msec() - _challenge_start_ms) / 1000.0
+				challenge_score += player.stocks * 400
+				var clr_txt := "CHALLENGE CLEAR! (%.1f초 · %d점)" % [sec, challenge_score]
+				get_tree().create_timer(1.3).timeout.connect(func() -> void:
+					if gen == _match_generation:
+						hud.show_match_result_custom(clr_txt, true)
+				)
+			return
+		elif fighter == player and player.stocks > 0:
+			get_tree().create_timer(1.4).timeout.connect(func() -> void:
+				if gen != _match_generation or _match_over:
+					return
+				player.respawn_at_center(Vector3(-3.5, 6.0, 0.0))
+			)
+		return
+
 	var result := _evaluate_match_winner()
 	if result["ended"]:
 		_match_over = true
@@ -436,6 +500,87 @@ func _on_fighter_ko_or_ringout(fighter: FighterBase, reason: String) -> void:
 			var off_z := randf_range(-1.8, 1.8)
 			fighter.respawn_at_center(Vector3(off_x, 6.5, off_z))
 		)
+
+func _setup_challenge_wave(wave_num: int) -> void:
+	for f in _extra_fighters:
+		if is_instance_valid(f):
+			f.queue_free()
+	_extra_fighters.clear()
+	_all_fighters.clear()
+	_all_fighters.append(player)
+	_all_fighters.append(enemy_ai)
+
+	enemy_ai.visible = true
+	enemy_ai.scale = Vector3.ONE
+	enemy_ai.team_id = 1
+	enemy_ai.set_brain_mode(EnemyAIFighter.BrainMode.FIGHT)
+
+	var wave_title := ""
+	var wave_bots: Array[FighterBase] = []
+	if wave_num == 1:
+		wave_title = "수련생 돌파"
+		enemy_ai.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
+		enemy_ai.fighter_name = "수련 격투가"
+		enemy_ai.reset_for_match(Vector3(5.5, 1.5, -2.5), Vector3.LEFT)
+		enemy_ai.max_hp = 72.0
+		enemy_ai.hp = 72.0
+		enemy_ai.stocks = 1
+
+		var b2 := _spawn_bot("수련 스파이", CharacterStyleData.StyleId.SPY, CharacterStyleData.AccessoryId.CYBER_BLADE, 1)
+		b2.reset_for_match(Vector3(5.5, 1.5, 2.5), Vector3.LEFT)
+		b2.max_hp = 68.0
+		b2.hp = 68.0
+		b2.stocks = 1
+		wave_bots.append(b2)
+	elif wave_num == 2:
+		wave_title = "닌자 × 해적단 습격!"
+		enemy_ai.apply_style(CharacterStyleData.StyleId.SPY, true)
+		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.LIGHTNING_CLAW)
+		enemy_ai.fighter_name = "뇌전 암부"
+		enemy_ai.reset_for_match(Vector3(6.5, 2.5, -3.0), Vector3.LEFT)
+		enemy_ai.max_hp = 95.0
+		enemy_ai.hp = 95.0
+		enemy_ai.stocks = 1
+
+		var b2 := _spawn_bot("밀짚 해적", CharacterStyleData.StyleId.BRAWLER, CharacterStyleData.AccessoryId.RUBBER_FIST, 1)
+		b2.reset_for_match(Vector3(6.5, 2.5, 3.0), Vector3.LEFT)
+		b2.max_hp = 105.0
+		b2.hp = 105.0
+		b2.stocks = 1
+		wave_bots.append(b2)
+	else:
+		wave_title = "FINAL BOSS · 질풍의 대검호!"
+		enemy_ai.apply_style(CharacterStyleData.StyleId.WIND_SAMURAI, true)
+		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.WIND_KATANA)
+		enemy_ai.fighter_name = "[BOSS] 질풍의 대검호"
+		enemy_ai.reset_for_match(Vector3(7.0, 2.5, 0.0), Vector3.LEFT)
+		enemy_ai.scale = Vector3(1.32, 1.32, 1.32)
+		enemy_ai.max_hp = 200.0
+		enemy_ai.hp = 200.0
+		enemy_ai.mp = 100.0
+		enemy_ai.stocks = 1
+
+		var guard_bot := _spawn_bot("[호위] 사황 해머", CharacterStyleData.StyleId.BRAWLER, CharacterStyleData.AccessoryId.GRAVITY_HAMMER, 1)
+		guard_bot.reset_for_match(Vector3(5.0, 2.5, -4.0), Vector3.LEFT)
+		guard_bot.max_hp = 90.0
+		guard_bot.hp = 90.0
+		guard_bot.stocks = 1
+		wave_bots.append(guard_bot)
+
+	for wb in wave_bots:
+		_all_fighters.append(wb)
+	for f in _all_fighters:
+		f.opponent = enemy_ai if f == player else player
+		f.stats_changed.emit()
+
+	item_spawner.reset_spawner()
+	item_spawner.set_enabled(items_enabled)
+	camera_rig.set_fighters(_all_fighters)
+	hud.bind_fighters_list(player, _all_fighters)
+	hud.reset_banners()
+	hud.refresh_mode_ui()
+	hud.show_event_banner("WAVE %d / %d — %s" % [wave_num, MAX_CHALLENGE_WAVES, wave_title], 2.0, Color(1.0, 0.80, 0.22))
 
 func _evaluate_match_winner() -> Dictionary:
 	if current_mode == GameMode.TEAM_2V2:
