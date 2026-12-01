@@ -2,22 +2,49 @@ class_name SfxHelper
 extends RefCounted
 
 const SAMPLE_RATE := 22050
+const POOL_SIZE := 12
+const DEBOUNCE_MS := 30
 static var _cache: Dictionary = {}
+static var _pool: Array[AudioStreamPlayer] = []
+static var _pool_idx: int = 0
+static var _last_play_ms: Dictionary = {}
+
+static func prewarm() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	for sfx_key in [
+		"hit_light", "hit_heavy", "guard", "parry", "dash", "jump",
+		"special", "guard_break", "step", "ko", "ukemi", "heal",
+		"pickup", "bomb"
+	]:
+		_get_stream(sfx_key)
 
 static func play(parent: Node, sfx_name: String, volume_db: float = -8.0, pitch_scale: float = 1.0) -> void:
 	if parent == null or not is_instance_valid(parent):
 		return
 	if DisplayServer.get_name() == "headless":
 		return
+	var now_ms := Time.get_ticks_msec()
+	if _last_play_ms.has(sfx_name) and (now_ms - int(_last_play_ms[sfx_name])) < DEBOUNCE_MS:
+		return
+	_last_play_ms[sfx_name] = now_ms
 	var stream := _get_stream(sfx_name)
 	if stream == null:
 		return
-	var player := AudioStreamPlayer.new()
+	var tree := parent.get_tree()
+	var host_root: Node = tree.root if (tree != null and tree.root != null) else parent
+	var idx := _pool_idx % POOL_SIZE
+	_pool_idx = (_pool_idx + 1) % POOL_SIZE
+	while _pool.size() <= idx:
+		_pool.append(null)
+	var player: AudioStreamPlayer = _pool[idx]
+	if player == null or not is_instance_valid(player) or not player.is_inside_tree():
+		player = AudioStreamPlayer.new()
+		host_root.add_child(player)
+		_pool[idx] = player
 	player.stream = stream
 	player.volume_db = volume_db
 	player.pitch_scale = pitch_scale
-	parent.add_child(player)
-	player.finished.connect(player.queue_free)
 	player.play()
 
 static func _get_stream(sfx_name: String) -> AudioStreamWAV:

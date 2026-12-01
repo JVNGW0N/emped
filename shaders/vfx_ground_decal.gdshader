@@ -47,10 +47,11 @@ float hex_border(vec2 uv) {
 void fragment() {
 	vec2 p = (UV - vec2(0.5)) * 2.0;
 	float r = length(p);
-	float ang = atan(p.y, p.x);
-
 	vec3 out_col = primary_color.rgb;
 	float out_alpha = 0.0;
+
+	if (r <= 1.0) {
+	float ang = atan(p.y, p.x);
 
 	if (decal_mode == 0) {
 		// === MODE 0: LoL Ground Telegraph ===
@@ -186,6 +187,7 @@ void fragment() {
 		vec3 cyan_glow = mix(primary_color.rgb * (intensity * 0.85), vec3(0.88, 0.98, 1.0) * intensity, clamp(ring_out + scan_wave, 0.0, 1.0));
 		out_col = cyan_glow;
 		out_alpha = clamp(max(base_tint, lines * 0.86) * outer_bound * (1.0 - smoothstep(0.75, 1.0, progress)), 0.0, 1.0);
+	}
 	}
 
 	ALBEDO = out_col;

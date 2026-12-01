@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, blend_mix;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 
 // Naruto Storm hard-edged 2-tone cel smoke puff with Fresnel highlight & procedural noise erosion dissolve!
 uniform vec4 lit_color : source_color = vec4(0.96, 0.97, 1.0, 1.0);

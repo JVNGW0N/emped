@@ -26,6 +26,13 @@ var accessory_back_attach: Node3D
 var style_ornament_root: Node3D
 var awakening_rig_root: Node3D
 
+const ATTACK_C3_IDS := ["c4", "c5", "c_chase"]
+const ATTACK_UPPER_IDS := ["x1", "x2", "charge_break"]
+const ATTACK_KICK_IDS := ["c4", "d_x", "air_c", "air_x", "a_s_yata", "z_dragon_kick", "a_s_leesin_q"]
+const ATTACK_KICK_SPECIAL_IDS := ["a_s_yata", "z_dragon_kick"]
+const ATTACK_THRUST_IDS := ["a_s_fireball", "a_s_pistol", "a_b_bazooka", "a_s_meigo", "a_b_eruption", "a_b_rasengan", "a_b_chidori", "z_final_spark", "a_b_laser", "a_s_kaido_bolo"]
+const SWORD_ARCHETYPES := ["sword", "dual_sword", "heavy"]
+
 var _primary_mat: ShaderMaterial
 var _secondary_mat: ShaderMaterial
 var _skin_mat: ShaderMaterial
@@ -166,17 +173,23 @@ func build() -> void:
 		var side := signf(sx)
 		var sclera := _add_sphere(head_pivot, 0.038, Vector3(sx, 0.205, 0.194), sclera_mat)
 		sclera.scale = Vector3(1.18, 0.68, 0.28)
+		sclera.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var iris := _add_sphere(head_pivot, 0.027, Vector3(sx * 0.96, 0.203, 0.201), _iris_mat)
 		iris.scale = Vector3(0.95, 1.00, 0.30)
+		iris.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var pupil := _add_sphere(head_pivot, 0.015, Vector3(sx * 0.96, 0.202, 0.206), pupil_mat)
 		pupil.scale = Vector3(0.95, 1.00, 0.32)
+		pupil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var catch_dot := _add_sphere(head_pivot, 0.008, Vector3(sx + 0.011, 0.214, 0.210), catch_mat)
 		catch_dot.scale = Vector3(1.0, 1.0, 0.5)
+		catch_dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var brow := _add_capsule(head_pivot, 0.013, 0.092, Vector3(sx, 0.242, 0.198), brow_mat)
 		brow.rotation_degrees = Vector3(0.0, 0.0, 90.0 - side * 14.0)
+		brow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	var smirk := _add_capsule(head_pivot, 0.006, 0.044, Vector3(0.005, 0.125, 0.198), brow_mat)
 	smirk.rotation_degrees = Vector3(0.0, 0.0, 84.0)
+	smirk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	style_ornament_root = Node3D.new()
 	style_ornament_root.name = "StyleOrnaments"
@@ -359,6 +372,7 @@ func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictio
 			_shoe_mat.set_shader_parameter("albedo_color", Color(0.82, 0.22, 0.22))
 			var crest_mat := _make_ephemeral_toon(Color(1.0, 0.80, 0.20))
 			_add_taper_cyl(style_ornament_root, 0.295, 0.295, 0.07, Vector3(0.0, 0.39, 0.0), crest_mat)
+	_disable_shadows_recursive(style_ornament_root)
 
 func trigger_hit_flash(duration: float = 0.09) -> void:
 	_hit_flash_timer = duration
@@ -602,11 +616,11 @@ func update_pose(
 			var is_c1 := (attack_id == "c1" or attack_id == "d_c")
 			var is_c2 := (attack_id == "c2" or attack_id.ends_with("2"))
 			var is_flurry := (attack_id == "c3")
-			var is_c3 := (attack_id in ["c4", "c5", "c_chase"])
-			var is_upper := (attack_id in ["x1", "x2", "charge_break"])
-			var is_kick := (weapon_archetype == "fist" and (attack_id in ["c4", "d_x", "air_c", "air_x", "a_s_yata", "z_dragon_kick", "a_s_leesin_q"])) or attack_id in ["a_s_yata", "z_dragon_kick"]
-			var is_thrust := attack_id in ["a_s_fireball", "a_s_pistol", "a_b_bazooka", "a_s_meigo", "a_b_eruption", "a_b_rasengan", "a_b_chidori", "z_final_spark", "a_b_laser", "a_s_kaido_bolo"]
-			var is_sword_move := (weapon_archetype in ["sword", "dual_sword", "heavy"]) and not is_kick and not is_thrust
+			var is_c3 := (attack_id in ATTACK_C3_IDS)
+			var is_upper := (attack_id in ATTACK_UPPER_IDS)
+			var is_kick := (weapon_archetype == "fist" and (attack_id in ATTACK_KICK_IDS)) or attack_id in ATTACK_KICK_SPECIAL_IDS
+			var is_thrust := attack_id in ATTACK_THRUST_IDS
+			var is_sword_move := (weapon_archetype in SWORD_ARCHETYPES) and not is_kick and not is_thrust
 			var is_counter := attack_id == "guard_counter"
 
 			if attack_phase == "windup":
@@ -1140,6 +1154,16 @@ func set_awakening_form(form_id: String, accent_col: Color = Color(1.0, 0.55, 0.
 		awakening_rig_root.add_child(h_ring)
 		_awakening_orbiters.append(h_ring)
 
+	_disable_shadows_recursive(awakening_rig_root)
+
+func _disable_shadows_recursive(root_node: Node) -> void:
+	if root_node == null:
+		return
+	if root_node is GeometryInstance3D:
+		(root_node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch in root_node.get_children():
+		_disable_shadows_recursive(ch)
+
 func _apply_flash_state(active: bool) -> void:
 	for m in _toon_mats:
 		m.set_shader_parameter("flash_amount", 1.0 if active else 0.0)
@@ -1176,8 +1200,8 @@ func _add_sphere(parent: Node3D, rad: float, pos: Vector3, mat: Material) -> Mes
 	var sm := SphereMesh.new()
 	sm.radius = rad
 	sm.height = rad * 2.0
-	sm.radial_segments = 18
-	sm.rings = 10
+	sm.radial_segments = 12
+	sm.rings = 6
 	mi.mesh = sm
 	mi.position = pos
 	mi.material_override = mat
@@ -1189,7 +1213,8 @@ func _add_capsule(parent: Node3D, rad: float, height: float, pos: Vector3, mat: 
 	var cm := CapsuleMesh.new()
 	cm.radius = rad
 	cm.height = height
-	cm.radial_segments = 14
+	cm.radial_segments = 10
+	cm.rings = 4
 	mi.mesh = cm
 	mi.position = pos
 	mi.material_override = mat
@@ -1202,7 +1227,7 @@ func _add_taper_cyl(parent: Node3D, top_r: float, bot_r: float, height: float, p
 	cm.top_radius = top_r
 	cm.bottom_radius = bot_r
 	cm.height = height
-	cm.radial_segments = 16
+	cm.radial_segments = 10
 	mi.mesh = cm
 	mi.position = pos
 	mi.material_override = mat

@@ -11,10 +11,13 @@ var durability: int = 3
 var _bob_time: float = 0.0
 var _visual: Node3D
 var _fall_vel: float = 0.0
+var _grounded: bool = false
+var _ground_y: float = 0.45
 
 func setup(type_val: ItemType) -> void:
 	item_type = type_val
 	durability = 3 if item_type == ItemType.POWER_BAT else 1
+	_grounded = false
 	_build_visual()
 
 func _ready() -> void:
@@ -70,6 +73,7 @@ func _build_visual() -> void:
 
 	# Ground pickup ring indicator
 	var ring := MeshInstance3D.new()
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var disc := CylinderMesh.new()
 	disc.top_radius = 0.55
 	disc.bottom_radius = 0.55
@@ -86,22 +90,25 @@ func _build_visual() -> void:
 
 func _physics_process(delta: float) -> void:
 	_bob_time += delta
-	var ground_y := 0.45
-	var space_state := get_world_3d().direct_space_state if get_world_3d() else null
-	if space_state != null:
-		var from_pos := Vector3(global_position.x, global_position.y + 0.35, global_position.z)
-		var to_pos := Vector3(global_position.x, -12.0, global_position.z)
-		var q := PhysicsRayQueryParameters3D.create(from_pos, to_pos)
-		q.collision_mask = 1
-		var hit := space_state.intersect_ray(q)
-		if not hit.is_empty():
-			ground_y = hit["position"].y + 0.45
+	if not _grounded:
+		_ground_y = 0.45
+		var space_state := get_world_3d().direct_space_state if get_world_3d() else null
+		if space_state != null:
+			var from_pos := Vector3(global_position.x, global_position.y + 0.35, global_position.z)
+			var to_pos := Vector3(global_position.x, -12.0, global_position.z)
+			var q := PhysicsRayQueryParameters3D.create(from_pos, to_pos)
+			q.collision_mask = 1
+			var hit := space_state.intersect_ray(q)
+			if not hit.is_empty():
+				_ground_y = hit["position"].y + 0.45
 
-	if global_position.y > ground_y:
-		_fall_vel += 18.0 * delta
-		global_position.y = maxf(ground_y, global_position.y - _fall_vel * delta)
-		if global_position.y <= ground_y:
+		if global_position.y > _ground_y:
+			_fall_vel += 18.0 * delta
+			global_position.y = maxf(_ground_y, global_position.y - _fall_vel * delta)
+		if global_position.y <= _ground_y:
+			global_position.y = _ground_y
 			_fall_vel = 0.0
+			_grounded = true
 	if is_instance_valid(_visual):
 		_visual.rotation.y += 1.8 * delta
 		_visual.position.y = sin(_bob_time * 3.5) * 0.08

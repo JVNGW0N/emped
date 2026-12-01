@@ -102,6 +102,10 @@ var _p_awk_val_lbl: Label
 var _p_awk_btn: Button
 var _p_item_chip: PanelContainer
 var _p_item_lbl: Label
+var _p_badge_style: StyleBoxFlat = null
+var _last_p_style_id: int = -1
+var _last_p_acc_id: int = -1
+var _last_p_awakened: bool = false
 
 # Top-Center Mode Pill, HQ Dock, & Boss HP Bar
 var _mode_pill_lbl: Label
@@ -573,21 +577,24 @@ func _refresh_hud() -> void:
 		var style_name: String = str(_player.style_cfg.get("name", ""))
 		var style_col: Color = _player.style_cfg.get("color", COL_CYAN)
 
-		# Fix duplicate name bug: NEVER show "스파이 · 스파이"!
-		_p_name_lbl.text = _format_player_hud_name(_player.fighter_name, style_name)
-		_p_acc_chip.text = "★ [%s] %s" % [acc_univ, acc_name]
-		_p_acc_chip.add_theme_color_override("font_color", acc_col.lightened(0.26))
-
-		if _p_badge_panel:
-			var bs := StyleBoxFlat.new()
-			bs.bg_color = style_col
-			bs.border_color = style_col.lightened(0.45)
-			bs.set_border_width_all(2)
-			bs.set_corner_radius_all(6)
-			bs.skew = Vector2(-0.14, 0.0)
-			_p_badge_panel.add_theme_stylebox_override("panel", bs)
-		if _p_badge_lbl:
-			_p_badge_lbl.text = style_name.substr(0, 1)
+		var style_changed := (int(_player.style_id) != _last_p_style_id)
+		var acc_changed := (int(_player.accessory_id) != _last_p_acc_id)
+		var awk_changed := (_player.is_awakened != _last_p_awakened)
+		if style_changed or acc_changed:
+			_p_name_lbl.text = _format_player_hud_name(_player.fighter_name, style_name)
+			_p_acc_chip.text = "★ [%s] %s" % [acc_univ, acc_name]
+			_p_acc_chip.add_theme_color_override("font_color", acc_col.lightened(0.26))
+			if _p_badge_panel:
+				if _p_badge_style == null:
+					_p_badge_style = StyleBoxFlat.new()
+					_p_badge_style.set_border_width_all(2)
+					_p_badge_style.set_corner_radius_all(6)
+					_p_badge_style.skew = Vector2(-0.14, 0.0)
+					_p_badge_panel.add_theme_stylebox_override("panel", _p_badge_style)
+				_p_badge_style.bg_color = style_col
+				_p_badge_style.border_color = style_col.lightened(0.45)
+			if _p_badge_lbl:
+				_p_badge_lbl.text = style_name.substr(0, 1)
 
 		_p_hp_bar.max_value = _player.max_hp
 		_p_hp_bar.value = _player.hp
@@ -636,22 +643,25 @@ func _refresh_hud() -> void:
 		else:
 			_p_item_chip.visible = false
 
-		# Keep quick-dock active universe synced when equipping via hotkey or My Room
-		if acc_univ != "" and acc_univ != _dock_universe and acc_univ in UNIVERSE_ORDER:
-			_dock_universe = acc_univ
-			_rebuild_dock_accessories()
+		if style_changed or acc_changed or awk_changed:
+			_last_p_style_id = int(_player.style_id)
+			_last_p_acc_id = int(_player.accessory_id)
+			_last_p_awakened = _player.is_awakened
 
-		for s_id in _quick_style_btns.keys():
-			_style_dock_btn(_quick_style_btns[s_id], s_id == _player.style_id, COL_CYAN)
-		for a_id in _quick_acc_btns.keys():
-			var acfg := CharacterStyleData.get_accessory_config(a_id)
-			_style_dock_btn(_quick_acc_btns[a_id], a_id == _player.accessory_id, acfg.get("color", COL_GOLD))
+			if acc_univ != "" and acc_univ != _dock_universe and acc_univ in UNIVERSE_ORDER:
+				_dock_universe = acc_univ
+				_rebuild_dock_accessories()
 
-		# Sync visible overlay previews if open
-		if _lobby_overlay != null and _lobby_overlay.visible:
-			_refresh_lobby_loadout_display()
-		if _myroom_overlay != null and _myroom_overlay.visible:
-			_sync_preview_rig(_myroom_preview)
+			for s_id in _quick_style_btns.keys():
+				_style_dock_btn(_quick_style_btns[s_id], s_id == _player.style_id, COL_CYAN)
+			for a_id in _quick_acc_btns.keys():
+				var acfg := CharacterStyleData.get_accessory_config(a_id)
+				_style_dock_btn(_quick_acc_btns[a_id], a_id == _player.accessory_id, acfg.get("color", COL_GOLD))
+
+			if _lobby_overlay != null and _lobby_overlay.visible:
+				_refresh_lobby_loadout_display()
+			if _myroom_overlay != null and _myroom_overlay.visible:
+				_sync_preview_rig(_myroom_preview)
 
 	if is_instance_valid(_boss_fighter) and _boss_panel and _boss_panel.visible:
 		_boss_hp_bar.max_value = _boss_fighter.max_hp
@@ -1206,18 +1216,18 @@ func _create_3d_preview_stage(interactive_drag: bool, min_size: Vector2) -> Dict
 	var vp := SubViewport.new()
 	vp.own_world_3d = true
 	vp.transparent_bg = false
-	vp.msaa_3d = Viewport.MSAA_2X
+	vp.msaa_3d = Viewport.MSAA_DISABLED if OS.has_feature("web") else Viewport.MSAA_2X
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	svc.add_child(vp)
 
-	# Crisp studio-blue anime lighting (face/eyes read sharply without blowing out white)
+	# Crisp studio-blue anime lighting (single directional key + bright ambient for low GPU cost)
 	var we := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.11, 0.17, 0.30)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.62, 0.74, 0.94)
-	env.ambient_light_energy = 0.42
+	env.ambient_light_color = Color(0.68, 0.80, 0.98)
+	env.ambient_light_energy = 0.74
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = false
 	we.environment = env
@@ -1225,21 +1235,9 @@ func _create_3d_preview_stage(interactive_drag: bool, min_size: Vector2) -> Dict
 
 	var key_light := DirectionalLight3D.new()
 	key_light.rotation_degrees = Vector3(-28.0, 34.0, 0.0)
-	key_light.light_energy = 0.78
+	key_light.light_energy = 0.95
 	key_light.light_color = Color(1.0, 0.96, 0.90)
 	vp.add_child(key_light)
-
-	var fill_light := DirectionalLight3D.new()
-	fill_light.rotation_degrees = Vector3(-12.0, -48.0, 0.0)
-	fill_light.light_energy = 0.38
-	fill_light.light_color = Color(0.76, 0.88, 1.0)
-	vp.add_child(fill_light)
-
-	var rim_light := DirectionalLight3D.new()
-	rim_light.rotation_degrees = Vector3(-16.0, -148.0, 0.0)
-	rim_light.light_energy = 0.55
-	rim_light.light_color = Color(0.42, 0.86, 1.0)
-	vp.add_child(rim_light)
 
 	var cam := Camera3D.new()
 	cam.fov = 33.0
@@ -3251,10 +3249,23 @@ func _make_card_btn(label_txt: String, focusable: bool = false) -> Button:
 	return btn
 
 func _set_card_btn_active(btn: Button, active: bool, accent: Color, show_idle_stripe: bool = false) -> void:
+	var bg_col := Color(accent.r * 0.36, accent.g * 0.36, accent.b * 0.36, 0.96) if active else Color(0.10, 0.13, 0.22, 0.94)
+	var bd_col := accent if active else (Color(accent.r, accent.g, accent.b, 0.58) if show_idle_stripe else Color(0.28, 0.38, 0.56, 0.48))
+	var bw_left := 5 if (active or show_idle_stripe) else 2
+	if btn.has_meta("_cached_card_st"):
+		var st: StyleBoxFlat = btn.get_meta("_cached_card_st")
+		var hov: StyleBoxFlat = btn.get_meta("_cached_card_hov")
+		st.bg_color = bg_col
+		st.border_color = bd_col
+		st.border_width_left = bw_left
+		hov.bg_color = bg_col.lightened(0.12)
+		hov.border_color = bd_col
+		hov.border_width_left = bw_left
+		return
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(accent.r * 0.36, accent.g * 0.36, accent.b * 0.36, 0.96) if active else Color(0.10, 0.13, 0.22, 0.94)
-	st.border_color = accent if active else (Color(accent.r, accent.g, accent.b, 0.58) if show_idle_stripe else Color(0.28, 0.38, 0.56, 0.48))
-	st.border_width_left = 5 if (active or show_idle_stripe) else 2
+	st.bg_color = bg_col
+	st.border_color = bd_col
+	st.border_width_left = bw_left
 	st.border_width_right = 1
 	st.border_width_top = 1
 	st.border_width_bottom = 2
@@ -3264,9 +3275,11 @@ func _set_card_btn_active(btn: Button, active: bool, accent: Color, show_idle_st
 	st.content_margin_top = 6
 	st.content_margin_bottom = 6
 	var hov := st.duplicate()
-	hov.bg_color = st.bg_color.lightened(0.12)
+	hov.bg_color = bg_col.lightened(0.12)
 	var foc := st.duplicate()
 	foc.border_color = COL_GOLD
+	btn.set_meta("_cached_card_st", st)
+	btn.set_meta("_cached_card_hov", hov)
 	btn.add_theme_stylebox_override("normal", st)
 	btn.add_theme_stylebox_override("hover", hov)
 	btn.add_theme_stylebox_override("pressed", st)
@@ -3282,17 +3295,32 @@ func _make_dock_btn(label_txt: String) -> Button:
 	return btn
 
 func _style_dock_btn(btn: Button, active: bool, accent: Color) -> void:
+	var bg_col := Color(accent.r * 0.42, accent.g * 0.42, accent.b * 0.42, 0.95) if active else Color(0.06, 0.08, 0.14, 0.84)
+	var bd_col := accent if active else Color(0.32, 0.42, 0.60, 0.40)
+	var bw := 2 if active else 1
+	if btn.has_meta("_cached_dock_st"):
+		var st: StyleBoxFlat = btn.get_meta("_cached_dock_st")
+		var hov: StyleBoxFlat = btn.get_meta("_cached_dock_hov")
+		st.bg_color = bg_col
+		st.border_color = bd_col
+		st.set_border_width_all(bw)
+		hov.bg_color = bg_col.lightened(0.16)
+		hov.border_color = bd_col
+		hov.set_border_width_all(bw)
+		return
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(accent.r * 0.42, accent.g * 0.42, accent.b * 0.42, 0.95) if active else Color(0.06, 0.08, 0.14, 0.84)
-	st.border_color = accent if active else Color(0.32, 0.42, 0.60, 0.40)
-	st.set_border_width_all(2 if active else 1)
+	st.bg_color = bg_col
+	st.border_color = bd_col
+	st.set_border_width_all(bw)
 	st.set_corner_radius_all(6)
 	st.content_margin_left = 6
 	st.content_margin_right = 6
 	st.content_margin_top = 4
 	st.content_margin_bottom = 4
 	var hov := st.duplicate()
-	hov.bg_color = st.bg_color.lightened(0.16)
+	hov.bg_color = bg_col.lightened(0.16)
+	btn.set_meta("_cached_dock_st", st)
+	btn.set_meta("_cached_dock_hov", hov)
 	btn.add_theme_stylebox_override("normal", st)
 	btn.add_theme_stylebox_override("hover", hov)
 	btn.add_theme_stylebox_override("pressed", st)

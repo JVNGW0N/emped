@@ -80,7 +80,17 @@ static func get_effective_stats(style_id: StyleId, acc_id: AccessoryId) -> Dicti
 		"def": clampi(int(base["def"]) + int(mod["def"]), 1, 10),
 	}
 
+static var _style_cache: Dictionary = {}
+static var _acc_cache: Dictionary = {}
+
 static func get_style_config(style_id: StyleId) -> Dictionary:
+	if _style_cache.has(style_id):
+		return _style_cache[style_id]
+	var cfg: Dictionary = _build_style_config(style_id)
+	_style_cache[style_id] = cfg
+	return cfg
+
+static func _build_style_config(style_id: StyleId) -> Dictionary:
 	match style_id:
 		StyleId.BRAWLER:
 			return {
@@ -272,6 +282,13 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 			}
 
 static func get_accessory_config(acc_id: AccessoryId) -> Dictionary:
+	if _acc_cache.has(acc_id):
+		return _acc_cache[acc_id]
+	var cfg: Dictionary = _build_accessory_config(acc_id)
+	_acc_cache[acc_id] = cfg
+	return cfg
+
+static func _build_accessory_config(acc_id: AccessoryId) -> Dictionary:
 	match acc_id:
 		AccessoryId.FLAME_GAUNTLET:
 			return {

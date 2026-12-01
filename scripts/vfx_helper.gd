@@ -8,7 +8,115 @@ const GROUND_DECAL_SHADER := preload("res://shaders/vfx_ground_decal.gdshader")
 const CEL_SMOKE_SHADER := preload("res://shaders/vfx_cel_smoke.gdshader")
 const STARBURST_SHADER := preload("res://shaders/vfx_starburst.gdshader")
 
+const MAX_ACTIVE_VFX := 65
+
 static var _slash_ribbon_cache: ArrayMesh = null
+static var _headless_cached: int = -1
+static var _unit_sphere_cache: SphereMesh = null
+static var _unit_cyl_cache: CylinderMesh = null
+static var _unit_cone_cache: CylinderMesh = null
+static var _unit_torus_cache: TorusMesh = null
+static var _unit_box_cache: BoxMesh = null
+static var _unit_quad_cache: QuadMesh = null
+static var _unit_plane_cache: PlaneMesh = null
+static var _haki_bolt_caches: Array[ArrayMesh] = []
+
+static func _is_headless() -> bool:
+	if _headless_cached == -1:
+		_headless_cached = 1 if DisplayServer.get_name() == "headless" else 0
+	return _headless_cached == 1
+
+static func _can_spawn_vfx(parent: Node) -> bool:
+	if parent == null or not is_instance_valid(parent):
+		return false
+	if parent.get_child_count() >= MAX_ACTIVE_VFX:
+		return false
+	return true
+
+static func _make_vfx_mesh(mesh: Mesh = null, mat: Material = null) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if mesh != null:
+		mi.mesh = mesh
+	if mat != null:
+		mi.material_override = mat
+	return mi
+
+static func _get_unit_sphere() -> SphereMesh:
+	if _unit_sphere_cache == null:
+		var sp := SphereMesh.new()
+		sp.radius = 1.0
+		sp.height = 2.0
+		sp.radial_segments = 12
+		sp.rings = 6
+		_unit_sphere_cache = sp
+	return _unit_sphere_cache
+
+static func _get_unit_cyl() -> CylinderMesh:
+	if _unit_cyl_cache == null:
+		var cm := CylinderMesh.new()
+		cm.top_radius = 1.0
+		cm.bottom_radius = 1.0
+		cm.height = 1.0
+		cm.radial_segments = 12
+		_unit_cyl_cache = cm
+	return _unit_cyl_cache
+
+static func _get_unit_cone() -> CylinderMesh:
+	if _unit_cone_cache == null:
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.006
+		cm.bottom_radius = 0.052
+		cm.height = 1.0
+		cm.radial_segments = 5
+		_unit_cone_cache = cm
+	return _unit_cone_cache
+
+static func _get_unit_torus() -> TorusMesh:
+	if _unit_torus_cache == null:
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.72
+		tm.outer_radius = 1.0
+		tm.rings = 16
+		tm.ring_segments = 8
+		_unit_torus_cache = tm
+	return _unit_torus_cache
+
+static func _get_unit_box() -> BoxMesh:
+	if _unit_box_cache == null:
+		var bm := BoxMesh.new()
+		bm.size = Vector3.ONE
+		_unit_box_cache = bm
+	return _unit_box_cache
+
+static func _get_unit_quad() -> QuadMesh:
+	if _unit_quad_cache == null:
+		var qm := QuadMesh.new()
+		qm.size = Vector2.ONE
+		_unit_quad_cache = qm
+	return _unit_quad_cache
+
+static func _get_unit_plane() -> PlaneMesh:
+	if _unit_plane_cache == null:
+		var pm := PlaneMesh.new()
+		pm.size = Vector2.ONE
+		_unit_plane_cache = pm
+	return _unit_plane_cache
+
+static func _get_haki_bolt_mesh(variant_idx: int) -> ArrayMesh:
+	if _haki_bolt_caches.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 424242
+		for v in 6:
+			var pts: Array[Vector3] = []
+			var segs := 8
+			for s in segs + 1:
+				var t := float(s) / float(segs)
+				var arc_y := sin(t * PI) * (1.0 + rng.randf_range(-0.20, 0.25))
+				var zig := (1.0 if s % 2 == 0 else -1.0) * rng.randf_range(0.08, 0.22) * sin(t * PI)
+				pts.append(Vector3(t, arc_y, zig))
+			_haki_bolt_caches.append(_build_crossed_ribbon_mesh(pts, rng.randf_range(0.07, 0.11)))
+	return _haki_bolt_caches[posmod(variant_idx, _haki_bolt_caches.size())]
 
 static func _get_slash_ribbon_mesh() -> ArrayMesh:
 	if _slash_ribbon_cache != null:
@@ -186,41 +294,31 @@ static func spawn_burst(
 	end_scale: float = 2.4,
 	duration: float = 0.24
 ) -> void:
-	if parent == null:
+	if not _can_spawn_vfx(parent):
 		return
-	# Outer additive shock-glow sphere
-	var outer := MeshInstance3D.new()
-	var sp := SphereMesh.new()
-	sp.radius = start_radius
-	sp.height = start_radius * 2.0
-	sp.radial_segments = 14
-	sp.rings = 8
-	outer.mesh = sp
+	# Outer additive shock-glow sphere (cached unit mesh + shadow-off)
 	var mat := _make_add_mat(color, 0.85, 2.6)
-	outer.material_override = mat
+	var outer := _make_vfx_mesh(_get_unit_sphere(), mat)
 	parent.add_child(outer)
 	outer.global_position = world_pos
+	outer.scale = Vector3.ONE * start_radius
 
 	# Hot white inner flash core
-	var core := MeshInstance3D.new()
-	var csp := SphereMesh.new()
-	csp.radius = start_radius * 0.58
-	csp.height = start_radius * 1.16
-	core.mesh = csp
 	var cmat := _make_add_mat(Color(1.0, 0.98, 0.92), 0.95, 3.8)
-	core.material_override = cmat
+	var core := _make_vfx_mesh(_get_unit_sphere(), cmat)
+	core.scale = Vector3.ONE * 0.58
 	outer.add_child(core)
 
 	var tw := outer.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(outer, "scale", Vector3.ONE * end_scale, duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(outer, "scale", Vector3.ONE * (start_radius * end_scale), duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.tween_property(mat, "albedo_color:a", 0.0, duration)
 	tw.tween_property(cmat, "albedo_color:a", 0.0, duration * 0.65)
 	tw.chain().tween_callback(outer.queue_free)
 
 	# Accompanying GPU particle burst when not headless!
-	if DisplayServer.get_name() != "headless":
-		spawn_gpu_particles(parent, world_pos, color, 14 if end_scale >= 2.8 else 8, 5.5, duration + 0.18)
+	if not _is_headless():
+		spawn_gpu_particles(parent, world_pos, color, 8 if end_scale >= 2.8 else 5, 5.5, duration + 0.18)
 
 static func spawn_gpu_particles(
 	parent: Node,
@@ -231,12 +329,13 @@ static func spawn_gpu_particles(
 	lifetime: float = 0.35,
 	particle_size: float = 0.11
 ) -> void:
-	if parent == null or DisplayServer.get_name() == "headless":
+	if _is_headless() or not _can_spawn_vfx(parent):
 		return
 	var p := GPUParticles3D.new()
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.one_shot = true
 	p.explosiveness = 0.92
-	p.amount = amount
+	p.amount = clampi(amount, 1, 14)
 	p.lifetime = lifetime
 
 	var pm := ParticleProcessMaterial.new()
@@ -247,15 +346,13 @@ static func spawn_gpu_particles(
 	pm.gravity = Vector3(0.0, -9.8, 0.0)
 	pm.damping_min = 3.0
 	pm.damping_max = 6.0
-	pm.scale_min = 0.55
-	pm.scale_max = 1.25
+	pm.scale_min = particle_size * 0.55
+	pm.scale_max = particle_size * 1.25
 	pm.color = color
 	p.process_material = pm
 
-	var draw_mesh := BoxMesh.new()
-	draw_mesh.size = Vector3(particle_size, particle_size, particle_size * 2.2)
-	draw_mesh.material = _make_add_mat(color.lightened(0.25), 0.95, 3.2)
-	p.draw_pass_1 = draw_mesh
+	p.material_override = _make_add_mat(color.lightened(0.25), 0.95, 3.2)
+	p.draw_pass_1 = _get_unit_box()
 
 	parent.add_child(p)
 	p.global_position = world_pos
@@ -280,60 +377,49 @@ static func spawn_hit_sparks(
 	var flare_dur := maxf(0.14, duration * 0.85)
 	var spin0 := randf_range(-PI, PI)
 
-	var star := MeshInstance3D.new()
-	var sq := QuadMesh.new()
-	sq.size = Vector2(flare_size, flare_size)
-	star.mesh = sq
 	var smat := _make_starburst_mat(color, 3.4, spin0)
-	star.material_override = smat
+	var star := _make_vfx_mesh(_get_unit_quad(), smat)
 	parent.add_child(star)
 	star.global_position = world_pos
-	star.scale = Vector3.ONE * 0.35
+	star.scale = Vector3.ONE * (0.35 * flare_size)
 
 	var stw := star.create_tween()
 	stw.set_parallel(true)
-	stw.tween_property(star, "scale", Vector3.ONE * 1.38, flare_dur * 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	stw.tween_property(star, "scale", Vector3.ONE * (1.38 * flare_size), flare_dur * 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	stw.tween_method(func(v: float) -> void: smat.set_shader_parameter("progress", v), 0.0, 1.0, flare_dur)
 	stw.tween_method(func(v: float) -> void: smat.set_shader_parameter("spin_angle", v), spin0, spin0 + 0.55, flare_dur)
 	stw.chain().tween_callback(star.queue_free)
 
 	# Secondary crisp counter-rotated starburst on heavier hits for unmistakable GetAmped impact pop!
 	if count >= 9:
-		var star2 := MeshInstance3D.new()
-		var sq2 := QuadMesh.new()
-		sq2.size = Vector2(flare_size * 0.78, flare_size * 0.78)
-		star2.mesh = sq2
 		var smat2 := _make_starburst_mat(color.lightened(0.32), 3.8, spin0 + PI * 0.125)
-		star2.material_override = smat2
+		var star2 := _make_vfx_mesh(_get_unit_quad(), smat2)
 		parent.add_child(star2)
 		star2.global_position = world_pos
-		star2.scale = Vector3.ONE * 0.28
+		star2.scale = Vector3.ONE * (0.28 * flare_size * 0.78)
 		var stw2 := star2.create_tween()
 		stw2.set_parallel(true)
-		stw2.tween_property(star2, "scale", Vector3.ONE * 1.18, flare_dur * 0.45).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		stw2.tween_property(star2, "scale", Vector3.ONE * (1.18 * flare_size * 0.78), flare_dur * 0.45).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 		stw2.tween_method(func(v: float) -> void: smat2.set_shader_parameter("progress", v), 0.0, 1.0, flare_dur * 0.82)
 		stw2.chain().tween_callback(star2.queue_free)
 
-	# Radial flying tapered spark streaks (blazing head + razor-tapered tail!)
-	for i in count:
+	# Radial flying tapered spark streaks (shared unit cone + capped count!)
+	var spark_count := mini(count, 10)
+	if parent.get_child_count() >= MAX_ACTIVE_VFX:
+		spark_count = mini(spark_count, 4)
+	for i in spark_count:
 		var pivot := Node3D.new()
-		var spark := MeshInstance3D.new()
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.006
-		cone.bottom_radius = 0.052
-		cone.height = randf_range(0.46, 0.74)
-		cone.radial_segments = 5
-		spark.mesh = cone
-		spark.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 		var c := color.lightened(0.35) if i % 2 == 0 else Color(1.0, 0.96, 0.72)
 		var mat := _make_add_mat(c, 0.96, 3.6)
-		spark.material_override = mat
+		var spark := _make_vfx_mesh(_get_unit_cone(), mat)
+		spark.scale = Vector3(1.0, randf_range(0.46, 0.74), 1.0)
+		spark.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 		pivot.add_child(spark)
 
 		parent.add_child(pivot)
 		pivot.global_position = world_pos
 
-		var angle := (TAU * float(i) / float(maxi(1, count))) + randf_range(-0.22, 0.22)
+		var angle := (TAU * float(i) / float(maxi(1, spark_count))) + randf_range(-0.22, 0.22)
 		var elev := randf_range(-0.35, 0.65)
 		var dir := Vector3(cos(angle), elev, sin(angle)).normalized()
 		var up := Vector3.UP if absf(dir.y) < 0.92 else Vector3.RIGHT
@@ -355,25 +441,18 @@ static func spawn_shockwave_ring(
 	end_scale: float = 4.2,
 	duration: float = 0.26
 ) -> void:
-	if parent == null:
+	if not _can_spawn_vfx(parent):
 		return
-	var mi := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = start_radius * 0.72
-	torus.outer_radius = start_radius
-	torus.rings = 18
-	mi.mesh = torus
-
 	var mat := _make_add_mat(color, 0.9, 2.8)
-	mi.material_override = mat
+	var mi := _make_vfx_mesh(_get_unit_torus(), mat)
 
 	parent.add_child(mi)
 	mi.global_position = world_pos
-	mi.scale = Vector3(1.0, 0.30, 1.0)
+	mi.scale = Vector3(start_radius, start_radius * 0.30, start_radius)
 
 	var tw := mi.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(mi, "scale", Vector3(end_scale, 0.10, end_scale), duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mi, "scale", Vector3(start_radius * end_scale, start_radius * 0.10, start_radius * end_scale), duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.tween_property(mat, "albedo_color:a", 0.0, duration)
 	tw.chain().tween_callback(mi.queue_free)
 
@@ -381,7 +460,7 @@ static func spawn_dust(parent: Node, world_pos: Vector3, count: int = 3) -> void
 	if parent == null:
 		return
 	for i in count:
-		var puff := MeshInstance3D.new()
+		var puff := _make_vfx_mesh()
 		var sp := SphereMesh.new()
 		sp.radius = randf_range(0.18, 0.30)
 		sp.height = sp.radius * 2.0
@@ -449,8 +528,6 @@ static func spawn_slash_arc(
 		root.look_at(world_pos + flat_dir.normalized(), Vector3.UP)
 	root.rotate_object_local(Vector3.FORWARD, deg_to_rad(tilt_deg))
 
-	var arc := MeshInstance3D.new()
-	arc.mesh = _get_slash_ribbon_mesh()
 	var smat := ShaderMaterial.new()
 	smat.shader = SLASH_SHADER
 	smat.set_shader_parameter("core_color", Color(1.0, 0.99, 0.94, 1.0))
@@ -458,14 +535,12 @@ static func spawn_slash_arc(
 	smat.set_shader_parameter("progress", 0.0)
 	smat.set_shader_parameter("intensity", 1.75)
 	smat.set_shader_parameter("scroll_speed", 7.0)
-	arc.material_override = smat
+	var arc := _make_vfx_mesh(_get_slash_ribbon_mesh(), smat)
 	root.add_child(arc)
 
 	var base_rad := maxf(1.05, size.x * 0.78)
 	arc.scale = Vector3(base_rad * 0.52, 1.0, base_rad * 0.52)
 	arc.rotation_degrees.y = -52.0
-
-	spawn_gpu_particles(parent, world_pos, color, 9, 5.5, 0.20, 0.075)
 
 	var tw := root.create_tween()
 	tw.set_parallel(true)
@@ -477,7 +552,7 @@ static func spawn_slash_arc(
 static func spawn_afterimage(parent: Node, world_pos: Vector3, radius: float, height: float, color: Color, yaw: float = 0.0, tilt_x: float = 0.35) -> void:
 	if parent == null:
 		return
-	var mesh_inst := MeshInstance3D.new()
+	var mesh_inst := _make_vfx_mesh()
 	var cap := CapsuleMesh.new()
 	cap.radius = radius * 0.85
 	cap.height = height * 0.92
@@ -500,7 +575,7 @@ static func spawn_foot_dust(parent: Node, world_pos: Vector3, color: Color = Col
 	var lit_c := color.lightened(0.22)
 	var shad_c := color.darkened(0.32)
 	for i in 2:
-		var mesh_inst := MeshInstance3D.new()
+		var mesh_inst := _make_vfx_mesh()
 		var sphere := SphereMesh.new()
 		sphere.radius = 0.22 if i == 0 else 0.14
 		sphere.height = sphere.radius * 1.5
@@ -561,7 +636,7 @@ static func spawn_rubber_arm(parent: Node, origin: Vector3, dir: Vector3, max_le
 	root.look_at(origin + flat_d, Vector3.UP)
 
 	# Elastic rubber arm cylinder extending along -Z (Node3D forward)
-	var arm := MeshInstance3D.new()
+	var arm := _make_vfx_mesh()
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 0.11
 	cyl.bottom_radius = 0.12
@@ -579,7 +654,7 @@ static func spawn_rubber_arm(parent: Node, origin: Vector3, dir: Vector3, max_le
 	root.add_child(arm_pivot)
 
 	# Oversized Haki crimson-black fist at tip!
-	var fist := MeshInstance3D.new()
+	var fist := _make_vfx_mesh()
 	var sp := SphereMesh.new()
 	sp.radius = fist_radius
 	sp.height = fist_radius * 2.0
@@ -618,7 +693,7 @@ static func spawn_gatling_fists(parent: Node, origin: Vector3, dir: Vector3, cou
 		var vert := randf_range(-0.45, 0.65)
 		var start_p := origin + right_v * side + Vector3(0.0, vert, 0.0)
 		var end_p := start_p + flat_d * randf_range(reach * 0.65, reach)
-		var fist := MeshInstance3D.new()
+		var fist := _make_vfx_mesh()
 		var sp := SphereMesh.new()
 		sp.radius = randf_range(0.22, 0.34)
 		sp.height = sp.radius * 2.0
@@ -655,7 +730,7 @@ static func spawn_lightning_bolt(parent: Node, start_pos: Vector3, end_pos: Vect
 		var d := a.distance_to(b)
 		if d < 0.02:
 			continue
-		var seg := MeshInstance3D.new()
+		var seg := _make_vfx_mesh()
 		var bm := BoxMesh.new()
 		bm.size = Vector3(0.14, 0.14, d + 0.08)
 		seg.mesh = bm
@@ -664,7 +739,7 @@ static func spawn_lightning_bolt(parent: Node, start_pos: Vector3, end_pos: Vect
 		seg.global_position = (a + b) * 0.5
 		seg.look_at(b, Vector3.UP if absf((b - a).normalized().y) < 0.95 else Vector3.RIGHT)
 
-		var core := MeshInstance3D.new()
+		var core := _make_vfx_mesh()
 		var cbm := BoxMesh.new()
 		cbm.size = Vector3(0.055, 0.055, d + 0.06)
 		core.mesh = cbm
@@ -689,7 +764,7 @@ static func spawn_shadow_clone_rush(parent: Node, start_pos: Vector3, target_pos
 	if start_pos.distance_to(flat_t) > 0.05:
 		clone.look_at(flat_t, Vector3.UP)
 
-	var body := MeshInstance3D.new()
+	var body := _make_vfx_mesh()
 	var cap := CapsuleMesh.new()
 	cap.radius = 0.34
 	cap.height = 1.45
@@ -704,7 +779,7 @@ static func spawn_shadow_clone_rush(parent: Node, start_pos: Vector3, target_pos
 	body.material_override = bmat
 	clone.add_child(body)
 
-	var head := MeshInstance3D.new()
+	var head := _make_vfx_mesh()
 	var hm := SphereMesh.new()
 	hm.radius = 0.28
 	hm.height = 0.56
@@ -729,7 +804,7 @@ static func spawn_flame_pillar(parent: Node, base_pos: Vector3, height: float = 
 	parent.add_child(root)
 	root.global_position = base_pos
 
-	var cyl := MeshInstance3D.new()
+	var cyl := _make_vfx_mesh()
 	var cm := CylinderMesh.new()
 	cm.top_radius = radius * 1.15
 	cm.bottom_radius = radius * 0.55
@@ -742,7 +817,7 @@ static func spawn_flame_pillar(parent: Node, base_pos: Vector3, height: float = 
 
 	# 3 rising spiral rings around the pillar!
 	for i in 3:
-		var r := MeshInstance3D.new()
+		var r := _make_vfx_mesh()
 		var tm := TorusMesh.new()
 		tm.inner_radius = radius * (0.7 + i * 0.22)
 		tm.outer_radius = tm.inner_radius + 0.18
@@ -766,7 +841,7 @@ static func spawn_energy_dome(parent: Node, center_pos: Vector3, max_radius: flo
 	parent.add_child(root)
 	root.global_position = center_pos
 
-	var outer := MeshInstance3D.new()
+	var outer := _make_vfx_mesh()
 	var sp := SphereMesh.new()
 	sp.radius = 1.0
 	sp.height = 2.0
@@ -775,7 +850,7 @@ static func spawn_energy_dome(parent: Node, center_pos: Vector3, max_radius: flo
 	outer.material_override = mat
 	root.add_child(outer)
 
-	var ring1 := MeshInstance3D.new()
+	var ring1 := _make_vfx_mesh()
 	var t1 := TorusMesh.new()
 	t1.inner_radius = 1.05
 	t1.outer_radius = 1.28
@@ -811,7 +886,7 @@ static func spawn_magma_fist(parent: Node, origin: Vector3, dir: Vector3, length
 	root.look_at(origin + flat_d, Vector3.UP)
 
 	var mat := _make_element_mat(Color(1.0, 0.24, 0.03), Color(0.09, 0.03, 0.03), 4.2, 0.12, 4.5, 0.96)
-	var fist := MeshInstance3D.new()
+	var fist := _make_vfx_mesh()
 	var sp := SphereMesh.new()
 	sp.radius = radius
 	sp.height = radius * 2.1
@@ -820,7 +895,7 @@ static func spawn_magma_fist(parent: Node, origin: Vector3, dir: Vector3, length
 	fist.position = Vector3(0.0, 0.0, -0.8)
 	root.add_child(fist)
 
-	var trail := MeshInstance3D.new()
+	var trail := _make_vfx_mesh()
 	var cm := CylinderMesh.new()
 	cm.top_radius = radius * 0.55
 	cm.bottom_radius = radius * 0.35
@@ -845,7 +920,7 @@ static func spawn_magma_meteor(parent: Node, target_pos: Vector3) -> void:
 	if parent == null:
 		return
 	var mat := _make_element_mat(Color(1.0, 0.22, 0.02), Color(0.08, 0.02, 0.02), 4.6, 0.14, 5.5, 0.98)
-	var orb := MeshInstance3D.new()
+	var orb := _make_vfx_mesh()
 	var sp := SphereMesh.new()
 	sp.radius = 0.85
 	sp.height = 1.7
@@ -873,7 +948,7 @@ static func spawn_ice_prison(parent: Node, target_pos: Vector3, duration: float 
 
 	var mat := _make_element_mat(Color(0.62, 0.96, 1.0), Color(0.10, 0.42, 0.72), 2.8, 0.02, 1.2, 0.74)
 	# Faceted jagged crystal prism encasing the frozen target!
-	var main_c := MeshInstance3D.new()
+	var main_c := _make_vfx_mesh()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.45
 	cm.bottom_radius = 0.85
@@ -886,7 +961,7 @@ static func spawn_ice_prison(parent: Node, target_pos: Vector3, duration: float 
 
 	for i in 4:
 		var ang := float(i) * PI * 0.5 + 0.4
-		var shard := MeshInstance3D.new()
+		var shard := _make_vfx_mesh()
 		var sm := CylinderMesh.new()
 		sm.top_radius = 0.02
 		sm.bottom_radius = 0.34
@@ -919,7 +994,7 @@ static func spawn_ice_spikes(parent: Node, center: Vector3, count: int = 12, rad
 	for i in count:
 		var ang := (TAU / float(count)) * float(i) + randf_range(-0.12, 0.12)
 		var r := randf_range(1.0, radius)
-		var spike := MeshInstance3D.new()
+		var spike := _make_vfx_mesh()
 		var cm := CylinderMesh.new()
 		cm.top_radius = 0.02
 		cm.bottom_radius = randf_range(0.32, 0.52)
@@ -955,7 +1030,7 @@ static func spawn_light_beam(parent: Node, start_pos: Vector3, end_pos: Vector3,
 	var mat := _make_add_mat(Color(1.0, 0.92, 0.22), 0.95, 5.2)
 	var core_mat := _make_add_mat(Color(1.0, 1.0, 0.95), 1.0, 6.5)
 
-	var outer := MeshInstance3D.new()
+	var outer := _make_vfx_mesh()
 	var cm := CylinderMesh.new()
 	cm.top_radius = radius
 	cm.bottom_radius = radius
@@ -965,7 +1040,7 @@ static func spawn_light_beam(parent: Node, start_pos: Vector3, end_pos: Vector3,
 	outer.material_override = mat
 	root.add_child(outer)
 
-	var core := MeshInstance3D.new()
+	var core := _make_vfx_mesh()
 	var ccm := CylinderMesh.new()
 	ccm.top_radius = radius * 0.42
 	ccm.bottom_radius = radius * 0.42
@@ -987,46 +1062,31 @@ static func spawn_light_beam(parent: Node, start_pos: Vector3, end_pos: Vector3,
 # --- Track B Signature Anime & MOBA Shader VFX (100% WebGL2 gl_compatibility safe) ---
 
 static func spawn_haki_lightning(parent: Node, origin: Vector3, radius: float = 3.2, bolts: int = 6, duration: float = 0.34) -> void:
-	if parent == null:
+	if not _can_spawn_vfx(parent):
 		return
 	var root := Node3D.new()
 	parent.add_child(root)
 	root.global_position = origin
 
-	var bolt_count := maxi(1, bolts)
+	var bolt_count := clampi(bolts, 1, 8)
 	var mats: Array[ShaderMaterial] = []
 
 	for i in bolt_count:
 		var ang := (TAU * float(i) / float(bolt_count)) + randf_range(-0.35, 0.35)
-		var out_dir := Vector3(cos(ang), 0.0, sin(ang))
-		var side_dir := Vector3(-sin(ang), 0.0, cos(ang))
 		var reach := randf_range(radius * 0.68, radius * 1.18)
 		var peak_y := randf_range(0.55, maxf(1.2, radius * 0.72))
-
-		var pts: Array[Vector3] = []
-		var segs := 8
-		for s in segs + 1:
-			var t := float(s) / float(segs)
-			var arc_y := sin(t * PI) * peak_y + randf_range(-0.22, 0.28) * sin(t * PI)
-			var zig := (1.0 if s % 2 == 0 else -1.0) * randf_range(0.14, 0.42) * sin(t * PI)
-			var p := out_dir * (reach * t) + side_dir * zig + Vector3(0.0, arc_y, 0.0)
-			pts.append(p)
-
-		var bolt := MeshInstance3D.new()
-		bolt.mesh = _build_crossed_ribbon_mesh(pts, randf_range(0.16, 0.26))
 		var mat := _make_haki_mat(Color(0.02, 0.0, 0.03), Color(1.0, 0.20, 0.32), 4.2, 22.0)
-		bolt.material_override = mat
+		var bolt := _make_vfx_mesh(_get_haki_bolt_mesh(i), mat)
+		bolt.rotation.y = -ang
+		bolt.scale = Vector3(reach, peak_y, reach)
 		root.add_child(bolt)
 		mats.append(mat)
 
 	# Crimson-black starburst center snap for One Piece Conqueror's clash readability
-	var core_star := MeshInstance3D.new()
-	var sq := QuadMesh.new()
 	var star_sz := clampf(radius * 0.65, 1.35, 3.2)
-	sq.size = Vector2(star_sz, star_sz)
-	core_star.mesh = sq
 	var smat := _make_starburst_mat(Color(1.0, 0.14, 0.34), 3.6, randf_range(-PI, PI))
-	core_star.material_override = smat
+	var core_star := _make_vfx_mesh(_get_unit_quad(), smat)
+	core_star.scale = Vector3.ONE * star_sz
 	root.add_child(core_star)
 
 	# Expanding crimson shock ring
@@ -1046,7 +1106,7 @@ static func spawn_haki_lightning(parent: Node, origin: Vector3, radius: float = 
 static func spawn_ground_telegraph(parent: Node, world_pos: Vector3, radius: float = 3.5, color: Color = Color(1.0, 0.25, 0.15), duration: float = 0.25) -> void:
 	if parent == null:
 		return
-	var mesh_inst := MeshInstance3D.new()
+	var mesh_inst := _make_vfx_mesh()
 	var pm := PlaneMesh.new()
 	var diam := maxf(0.5, radius * 2.0)
 	pm.size = Vector2(diam, diam)
@@ -1101,7 +1161,7 @@ static func spawn_floor_decal(parent: Node, world_pos: Vector3, radius: float = 
 		intensity = 2.5
 		rand_rot = false
 
-	var mesh_inst := MeshInstance3D.new()
+	var mesh_inst := _make_vfx_mesh()
 	mesh_inst.name = "FloorDecal"
 	var pm := PlaneMesh.new()
 	var diam := maxf(0.5, radius * 2.0)
@@ -1146,7 +1206,7 @@ static func spawn_double_shell_orb(
 	root.global_position = center_pos
 
 	# 1) Blazing solid inner core sphere
-	var core := MeshInstance3D.new()
+	var core := _make_vfx_mesh()
 	var csp := SphereMesh.new()
 	csp.radius = 0.56
 	csp.height = 1.12
@@ -1158,7 +1218,7 @@ static func spawn_double_shell_orb(
 	root.add_child(core)
 
 	# 2) Outer swirling anime energy shell (ELEMENT_SHADER with high wobble + Fresnel glow!)
-	var shell := MeshInstance3D.new()
+	var shell := _make_vfx_mesh()
 	var ssp := SphereMesh.new()
 	ssp.radius = 1.0
 	ssp.height = 2.0
@@ -1170,7 +1230,7 @@ static func spawn_double_shell_orb(
 	root.add_child(shell)
 
 	# 3) Two counter-rotating high-speed orbital chakra rings
-	var ring1 := MeshInstance3D.new()
+	var ring1 := _make_vfx_mesh()
 	var t1 := TorusMesh.new()
 	t1.inner_radius = 1.06
 	t1.outer_radius = 1.24
@@ -1180,7 +1240,7 @@ static func spawn_double_shell_orb(
 	ring1.material_override = rmat
 	root.add_child(ring1)
 
-	var ring2 := MeshInstance3D.new()
+	var ring2 := _make_vfx_mesh()
 	ring2.mesh = t1
 	ring2.rotation_degrees = Vector3(68.0, 0.0, 42.0)
 	ring2.material_override = rmat
@@ -1223,7 +1283,7 @@ static func spawn_final_spark_beam(
 	root.look_at(origin + beam_dir, up)
 
 	# 1) Blazing pure-white inner plasma beam
-	var core := MeshInstance3D.new()
+	var core := _make_vfx_mesh()
 	var ccm := CylinderMesh.new()
 	ccm.top_radius = beam_rad * 0.44
 	ccm.bottom_radius = beam_rad * 0.44
@@ -1237,7 +1297,7 @@ static func spawn_final_spark_beam(
 	root.add_child(core)
 
 	# 2) Outer swirling plasma energy sleeve (ELEMENT_SHADER!)
-	var outer := MeshInstance3D.new()
+	var outer := _make_vfx_mesh()
 	var ocm := CylinderMesh.new()
 	ocm.top_radius = beam_rad
 	ocm.bottom_radius = beam_rad
@@ -1255,7 +1315,7 @@ static func spawn_final_spark_beam(
 	var ring_nodes: Array[MeshInstance3D] = []
 	for i in 4:
 		var t_pos := lerpf(0.08, 0.90, float(i) / 3.0)
-		var ring := MeshInstance3D.new()
+		var ring := _make_vfx_mesh()
 		var tm := TorusMesh.new()
 		tm.inner_radius = beam_rad * 1.15
 		tm.outer_radius = beam_rad * 1.48
@@ -1268,7 +1328,7 @@ static func spawn_final_spark_beam(
 		ring_nodes.append(ring)
 
 	# 4) Muzzle starburst flare + endpoint explosion burst
-	var muzzle := MeshInstance3D.new()
+	var muzzle := _make_vfx_mesh()
 	var mq := QuadMesh.new()
 	mq.size = Vector2(beam_rad * 4.6, beam_rad * 4.6)
 	muzzle.mesh = mq
@@ -1310,7 +1370,7 @@ static func spawn_room_dome(parent: Node, center_pos: Vector3, max_radius: float
 	root.global_position = center_pos
 
 	# Translucent cyan Fresnel surgical dome sphere
-	var dome := MeshInstance3D.new()
+	var dome := _make_vfx_mesh()
 	var sp := SphereMesh.new()
 	sp.radius = 1.0
 	sp.height = 2.0
@@ -1324,7 +1384,7 @@ static func spawn_room_dome(parent: Node, center_pos: Vector3, max_radius: float
 
 	# Crisp equatorial + meridian surgical rings
 	var ring_mat := _make_add_mat(Color(0.45, 0.96, 1.0), 0.85, 3.2)
-	var eq_ring := MeshInstance3D.new()
+	var eq_ring := _make_vfx_mesh()
 	var tm := TorusMesh.new()
 	tm.inner_radius = 0.97
 	tm.outer_radius = 1.02
@@ -1333,7 +1393,7 @@ static func spawn_room_dome(parent: Node, center_pos: Vector3, max_radius: float
 	eq_ring.material_override = ring_mat
 	root.add_child(eq_ring)
 
-	var mer_ring := MeshInstance3D.new()
+	var mer_ring := _make_vfx_mesh()
 	mer_ring.mesh = tm
 	mer_ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	mer_ring.material_override = ring_mat
@@ -1374,7 +1434,7 @@ static func spawn_black_flames(parent: Node, center_pos: Vector3, radius: float 
 			var sway := Vector3(sin(t * PI * 2.0 + float(i)) * 0.24, flame_h * t, cos(t * PI * 1.5 + float(i)) * 0.24)
 			pts.append(base_p + sway)
 
-		var spire := MeshInstance3D.new()
+		var spire := _make_vfx_mesh()
 		spire.mesh = _build_crossed_ribbon_mesh(pts, randf_range(0.26, 0.42))
 		# Pure black ink flame core + blazing crimson-violet rim!
 		var fmat := _make_haki_mat(Color(0.015, 0.005, 0.025), Color(0.92, 0.16, 0.62), 3.8, 15.0)
@@ -1385,7 +1445,7 @@ static func spawn_black_flames(parent: Node, center_pos: Vector3, radius: float 
 	# Rising dark obsidian-violet cel smoke puffs over the Amaterasu blaze!
 	var smoke_mats: Array[ShaderMaterial] = []
 	for j in 3:
-		var puff := MeshInstance3D.new()
+		var puff := _make_vfx_mesh()
 		var sp := SphereMesh.new()
 		sp.radius = randf_range(0.42, 0.62)
 		sp.height = sp.radius * 2.0
@@ -1440,7 +1500,7 @@ static func spawn_tornado_vortex(
 	root.add_child(spin_pivot)
 
 	# 1) Swirling tapered cyclone funnel (ELEMENT_SHADER!)
-	var funnel := MeshInstance3D.new()
+	var funnel := _make_vfx_mesh()
 	var cm := CylinderMesh.new()
 	cm.bottom_radius = 0.48
 	cm.top_radius = 2.15
@@ -1458,7 +1518,7 @@ static func spawn_tornado_vortex(
 	var slash_mats: Array[ShaderMaterial] = []
 	for i in 4:
 		var t := float(i) / 3.0
-		var ribbon := MeshInstance3D.new()
+		var ribbon := _make_vfx_mesh()
 		ribbon.mesh = _get_slash_ribbon_mesh()
 		var smat := ShaderMaterial.new()
 		smat.shader = SLASH_SHADER
@@ -1479,7 +1539,7 @@ static func spawn_tornado_vortex(
 	var smoke_mats: Array[ShaderMaterial] = []
 	for j in 3:
 		var ang := (TAU / 3.0) * float(j)
-		var puff := MeshInstance3D.new()
+		var puff := _make_vfx_mesh()
 		var sp := SphereMesh.new()
 		sp.radius = 0.42
 		sp.height = 0.65
@@ -1529,7 +1589,7 @@ static func spawn_punch_thrust(
 	root.look_at(origin + d_n, up)
 
 	# 1) Outer air-thrust shock cone pointing forward along -Z (blend_mix + vibrant emission so clearly visible on sunlit sky arena!)
-	var cone := MeshInstance3D.new()
+	var cone := _make_vfx_mesh()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.05 * scale_mult
 	cm.bottom_radius = 0.64 * scale_mult
@@ -1552,7 +1612,7 @@ static func spawn_punch_thrust(
 	root.add_child(cone)
 
 	# 2) Bright white inner speed core cone
-	var core := MeshInstance3D.new()
+	var core := _make_vfx_mesh()
 	var ccm := CylinderMesh.new()
 	ccm.top_radius = 0.03 * scale_mult
 	ccm.bottom_radius = 0.34 * scale_mult
@@ -1578,14 +1638,6 @@ static func spawn_punch_thrust(
 	var ring_mats: Array[StandardMaterial3D] = []
 	var rings: Array[MeshInstance3D] = []
 	for idx in 2:
-		var rm := MeshInstance3D.new()
-		var tm := TorusMesh.new()
-		tm.inner_radius = (0.26 + float(idx) * 0.16) * scale_mult
-		tm.outer_radius = (0.38 + float(idx) * 0.18) * scale_mult
-		tm.rings = 18
-		rm.mesh = tm
-		rm.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-		rm.position = Vector3(0.0, 0.0, (-0.22 - float(idx) * 0.34) * scale_mult)
 		var rcol := color.darkened(0.25) if idx == 0 else Color(1.0, 0.99, 0.94)
 		var rmat := StandardMaterial3D.new()
 		rmat.albedo_color = Color(rcol.r, rcol.g, rcol.b, 0.94)
@@ -1594,12 +1646,14 @@ static func spawn_punch_thrust(
 		rmat.emission_energy_multiplier = 2.4
 		rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		rm.material_override = rmat
+		var rm := _make_vfx_mesh(_get_unit_torus(), rmat)
+		var r_rad := (0.38 + float(idx) * 0.18) * scale_mult
+		rm.scale = Vector3(r_rad, r_rad, r_rad)
+		rm.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		rm.position = Vector3(0.0, 0.0, (-0.22 - float(idx) * 0.34) * scale_mult)
 		root.add_child(rm)
 		rings.append(rm)
 		ring_mats.append(rmat)
-
-	spawn_gpu_particles(parent, origin + d_n * 0.5, color, 8, 7.5, duration, 0.07)
 
 	cone.scale = Vector3(0.90, 0.40, 0.90)
 	core.scale = Vector3(0.90, 0.40, 0.90)
@@ -1612,7 +1666,8 @@ static func spawn_punch_thrust(
 	tw.tween_property(cmat, "albedo_color:a", 0.0, duration * 0.6).set_delay(duration * 0.4)
 	tw.tween_property(wmat, "albedo_color:a", 0.0, duration * 0.55).set_delay(duration * 0.35)
 	for j in rings.size():
-		tw.tween_property(rings[j], "scale", Vector3(1.85, 1.0, 1.85), duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		var r_end := (0.38 + float(j) * 0.18) * scale_mult
+		tw.tween_property(rings[j], "scale", Vector3(r_end * 1.85, r_end, r_end * 1.85), duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 		tw.tween_property(rings[j], "position:z", (-0.75 - float(j) * 0.52) * scale_mult, duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 		tw.tween_property(ring_mats[j], "albedo_color:a", 0.0, duration * 0.6).set_delay(duration * 0.4)
 	tw.chain().tween_callback(root.queue_free)
@@ -1648,7 +1703,7 @@ static func spawn_energy_beam(
 	omat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	omat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
-	var outer_beam := MeshInstance3D.new()
+	var outer_beam := _make_vfx_mesh()
 	var ocm := CylinderMesh.new()
 	ocm.top_radius = radius * 1.12
 	ocm.bottom_radius = radius * 0.85
@@ -1667,7 +1722,7 @@ static func spawn_energy_beam(
 	cmat.emission_energy_multiplier = 3.8
 	cmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	cmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var core_beam := MeshInstance3D.new()
+	var core_beam := _make_vfx_mesh()
 	var ccm := CylinderMesh.new()
 	ccm.top_radius = radius * 0.48
 	ccm.bottom_radius = radius * 0.42
@@ -1681,7 +1736,7 @@ static func spawn_energy_beam(
 	var r_mats: Array[StandardMaterial3D] = []
 	var rings: Array[MeshInstance3D] = []
 	for i in 4:
-		var rm := MeshInstance3D.new()
+		var rm := _make_vfx_mesh()
 		var tm := TorusMesh.new()
 		tm.inner_radius = radius * 1.15
 		tm.outer_radius = radius * 1.42
@@ -1727,7 +1782,7 @@ static func spawn_rasengan_vortex(
 	root.global_position = world_pos
 
 	var c_mat := _make_add_mat(core_col, 0.96, 3.6)
-	var core := MeshInstance3D.new()
+	var core := _make_vfx_mesh()
 	var sp := SphereMesh.new()
 	sp.radius = radius * 0.42
 	sp.height = radius * 0.84
@@ -1736,7 +1791,7 @@ static func spawn_rasengan_vortex(
 	root.add_child(core)
 
 	var o_mat := _make_add_mat(outer_col, 0.68, 2.5)
-	var shell := MeshInstance3D.new()
+	var shell := _make_vfx_mesh()
 	var ssp := SphereMesh.new()
 	ssp.radius = radius * 0.72
 	ssp.height = radius * 1.44
@@ -1748,7 +1803,7 @@ static func spawn_rasengan_vortex(
 	var rings: Array[MeshInstance3D] = []
 	var tilts := [Vector3(24.0, 0.0, 32.0), Vector3(-52.0, 18.0, -28.0), Vector3(76.0, -20.0, 14.0)]
 	for i in 3:
-		var rm := MeshInstance3D.new()
+		var rm := _make_vfx_mesh()
 		var tm := TorusMesh.new()
 		tm.inner_radius = radius * (0.68 + float(i) * 0.14)
 		tm.outer_radius = radius * (0.82 + float(i) * 0.16)
@@ -1797,7 +1852,7 @@ static func spawn_crow_swarm(
 		var spread := d_n.rotated(Vector3.UP, randf_range(-0.95, 0.95))
 		crow.global_position = origin + Vector3(randf_range(-0.6, 0.6), randf_range(0.5, 1.5), randf_range(-0.6, 0.6))
 		for side in [-1.0, 1.0]:
-			var wing := MeshInstance3D.new()
+			var wing := _make_vfx_mesh()
 			var bm := BoxMesh.new()
 			bm.size = Vector3(0.26, 0.03, 0.11)
 			wing.mesh = bm
@@ -1837,7 +1892,7 @@ static func spawn_amaterasu_flames(
 		var ang := float(i) * TAU / 10.0 + randf_range(-0.2, 0.2)
 		var dist := radius * (0.2 if i < 2 else randf_range(0.35, 0.85))
 		var h := randf_range(0.9, 1.85)
-		var sp := MeshInstance3D.new()
+		var sp := _make_vfx_mesh()
 		var cm := CylinderMesh.new()
 		cm.top_radius = 0.02
 		cm.bottom_radius = randf_range(0.24, 0.38)
@@ -1877,7 +1932,7 @@ static func spawn_dragon_twister(
 	var tiers: Array[MeshInstance3D] = []
 	for ti in 5:
 		var frac := float(ti) / 4.0
-		var rm := MeshInstance3D.new()
+		var rm := _make_vfx_mesh()
 		var tm := TorusMesh.new()
 		var r_here := radius * (0.45 + frac * 0.75)
 		tm.inner_radius = r_here * 0.78
@@ -1940,7 +1995,7 @@ static func spawn_glacier_spikes(
 		var perp := d_n.cross(Vector3.UP).normalized()
 		var pos := Vector3(origin.x, 0.0, origin.z) + d_n * dist + perp * lat
 		var h := 1.45 + float(i) * 0.25
-		var sp := MeshInstance3D.new()
+		var sp := _make_vfx_mesh()
 		var cm := CylinderMesh.new()
 		cm.top_radius = 0.03
 		cm.bottom_radius = 0.32 + float(i) * 0.03

@@ -48,6 +48,7 @@ func setup(params: Dictionary) -> void:
 
 func _build_visual() -> void:
 	_mesh_inst = MeshInstance3D.new()
+	_mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = fx_color
 
@@ -90,6 +91,7 @@ func _build_visual() -> void:
 			s.height = 0.68
 			_mesh_inst.mesh = s
 			var fuse := MeshInstance3D.new()
+			fuse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var fb := SphereMesh.new()
 			fb.radius = 0.10
 			fb.height = 0.20

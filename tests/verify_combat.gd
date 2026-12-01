@@ -456,5 +456,47 @@ func _run_all() -> void:
 		"ring_top=%.4f decal_y=%.4f" % [ring_top_y, decal_y]
 	)
 
+	# 34) Performance optimizations: zero-shadow VFX, cached arena reuse, style cache, and VFX cap
+	var floor_before := main.find_child("CenterRingInner", true, false)
+	var floor_id_before := floor_before.get_instance_id() if floor_before != null else -1
+	main.start_mode(MainGame.GameMode.HQ_TRAINING)
+	await _step(2)
+	var floor_after := main.find_child("CenterRingInner", true, false)
+	var floor_reused := (floor_after != null and floor_after.get_instance_id() == floor_id_before)
+	for vc in main.effects_node.get_children():
+		vc.queue_free()
+	await _step(2)
+	VfxHelper.spawn_slash_arc(main.effects_node, Vector3.ZERO, Vector3.RIGHT, Color.CYAN)
+	VfxHelper.spawn_punch_thrust(main.effects_node, Vector3(1.0, 1.0, 0.0), Vector3.RIGHT, Color.ORANGE)
+	VfxHelper.spawn_shockwave_ring(main.effects_node, Vector3.ZERO, Color.YELLOW)
+	VfxHelper.spawn_haki_lightning(main.effects_node, Vector3(0.0, 1.0, 0.0), 3.0, 6, 0.30)
+	var vfx_shadow_off := true
+	var vfx_mesh_count := 0
+	var stack: Array[Node] = [main.effects_node]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		for ch in cur.get_children():
+			stack.push_back(ch)
+			if ch is MeshInstance3D:
+				vfx_mesh_count += 1
+				if (ch as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+					vfx_shadow_off = false
+	var sky_island := main.find_child("SkyIslandTop_0", true, false) as MeshInstance3D
+	var bg_shadow_off := (sky_island != null and sky_island.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	var sun := main.find_child("SunLight", true, false) as DirectionalLight3D
+	var sun_ortho := (sun != null and sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL)
+	SfxHelper.prewarm()
+	var st_cfg_1 := CharacterStyleData.get_style_config(CharacterStyleData.StyleId.BRAWLER)
+	var st_cfg_2 := CharacterStyleData.get_style_config(CharacterStyleData.StyleId.BRAWLER)
+	var style_ok := (st_cfg_1.size() > 0 and st_cfg_1 == st_cfg_2)
+	for _k in 80:
+		VfxHelper.spawn_burst(main.effects_node, Vector3.ZERO, Color.WHITE, 0.2, 1.2, 0.4)
+	var cap_ok: bool = main.effects_node.get_child_count() <= VfxHelper.MAX_ACTIVE_VFX + 4
+	_assert(
+		floor_reused and vfx_shadow_off and vfx_mesh_count >= 10 and bg_shadow_off and sun_ortho and style_ok and cap_ok,
+		"perf_optimizations_and_zero_shadow_vfx",
+		"reused=%s vfx_shad_off=%s cnt=%d bg_off=%s ortho=%s style=%s cap=%s(%d)" % [str(floor_reused), str(vfx_shadow_off), vfx_mesh_count, str(bg_shadow_off), str(sun_ortho), str(style_ok), str(cap_ok), main.effects_node.get_child_count()]
+	)
+
 	print("=== VERIFY SUMMARY: %d passed, %d failed ===" % [_passed, _failures.size()])
 	quit(0 if _failures.is_empty() else 1)

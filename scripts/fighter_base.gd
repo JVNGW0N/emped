@@ -100,6 +100,9 @@ var invincible_timer: float = 0.0
 var wakeup_invincible_timer: float = 0.0
 var freeze_timer: float = 0.0
 var _is_guard_crushed: bool = false
+var _hud_dirty: bool = false
+var _hud_emit_accum: float = 0.0
+var _was_invincible_vis: bool = false
 var _airborne_chase_grace_timer: float = 0.0
 var _wakeup_roll_timer: float = 0.0
 var _wakeup_roll_dir: Vector3 = Vector3.ZERO
@@ -242,6 +245,7 @@ func _ensure_hierarchy() -> void:
 
 	guard_shield = MeshInstance3D.new()
 	guard_shield.name = "GuardShield"
+	guard_shield.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var shield_sphere := SphereMesh.new()
 	shield_sphere.radius = 1.05
 	shield_sphere.height = 2.1
@@ -256,26 +260,14 @@ func _ensure_hierarchy() -> void:
 	smat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	guard_shield_material = smat
 	guard_shield.material_override = smat
+	guard_shield.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	guard_shield.visible = false
 	visual_root.add_child(guard_shield)
 
-	# 1) Ground TEC Aim Range Perimeter Ring (shows exact max aim radius around feet!)
+	# 1) Ground TEC Aim Range Perimeter Ring (lightweight state node — keeps compatibility without heavy Torus shadow/render cost)
 	aim_range_ring = MeshInstance3D.new()
 	aim_range_ring.name = "AimRangeRing"
-	var rtor := TorusMesh.new()
-	rtor.inner_radius = 0.965
-	rtor.outer_radius = 1.0
-	rtor.rings = 48
-	aim_range_ring.mesh = rtor
-	var rmat := StandardMaterial3D.new()
-	rmat.albedo_color = Color(0.28, 0.86, 1.0, 0.28)
-	rmat.emission_enabled = true
-	rmat.emission = Color(0.25, 0.85, 1.0)
-	rmat.emission_energy_multiplier = 1.6
-	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	aim_range_ring.material_override = rmat
-	aim_range_ring.position = Vector3(0.0, 0.09, 0.0)
+	aim_range_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	aim_range_ring.visible = false
 	add_child(aim_range_ring)
 
@@ -297,8 +289,9 @@ func _ensure_hierarchy() -> void:
 	var ot := TorusMesh.new()
 	ot.inner_radius = 0.72
 	ot.outer_radius = 0.84
-	ot.rings = 32
+	ot.rings = 24
 	outer_r.mesh = ot
+	outer_r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	outer_r.material_override = _aim_ring_mat
 	aim_ring.add_child(outer_r)
 
@@ -306,8 +299,9 @@ func _ensure_hierarchy() -> void:
 	var it := TorusMesh.new()
 	it.inner_radius = 0.30
 	it.outer_radius = 0.38
-	it.rings = 24
+	it.rings = 18
 	inner_r.mesh = it
+	inner_r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	inner_r.material_override = _aim_ring_mat
 	aim_ring.add_child(inner_r)
 
@@ -317,6 +311,7 @@ func _ensure_hierarchy() -> void:
 		tbm.size = Vector3(0.36, 0.04, 0.08) if absf(dir_v.x) > 0.5 else Vector3(0.08, 0.04, 0.36)
 		tick.mesh = tbm
 		tick.position = dir_v * 0.98
+		tick.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		tick.material_override = _aim_ring_mat
 		aim_ring.add_child(tick)
 	add_child(aim_ring)
@@ -335,37 +330,18 @@ func _ensure_hierarchy() -> void:
 	ch_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ch_mat.no_depth_test = true
 	var cone := MeshInstance3D.new()
+	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.32
 	cm.bottom_radius = 0.01
 	cm.height = 0.46
 	cm.radial_segments = 4
 	cone.mesh = cm
+	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cone.material_override = ch_mat
 	aim_crosshair.add_child(cone)
 	add_child(aim_crosshair)
-
-	# 4) Flowing Energy Trajectory Dots (8 glowing beads arcing from fighter to aim cursor!)
-	_aim_dot_mat = StandardMaterial3D.new()
-	_aim_dot_mat.albedo_color = Color(0.32, 0.94, 1.0, 0.85)
-	_aim_dot_mat.emission_enabled = true
-	_aim_dot_mat.emission = Color(0.32, 0.94, 1.0)
-	_aim_dot_mat.emission_energy_multiplier = 2.6
-	_aim_dot_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_aim_dot_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_aim_dot_mat.no_depth_test = true
 	aim_dots.clear()
-	for i in 8:
-		var dot_m := MeshInstance3D.new()
-		var dsm := SphereMesh.new()
-		dsm.radius = 0.085
-		dsm.height = 0.17
-		dot_m.mesh = dsm
-		dot_m.material_override = _aim_dot_mat
-		dot_m.top_level = true
-		dot_m.visible = false
-		add_child(dot_m)
-		aim_dots.append(dot_m)
 
 func can_swap_loadout() -> bool:
 	return not is_dead_or_respawning and (state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE])
@@ -1522,18 +1498,20 @@ func _physics_process(delta: float) -> void:
 		_trigger_death("RING OUT!")
 		return
 
-	# Invincibility blink
+	# Throttled continuous HUD sync (only mark dirty on actual change, flush at 20 Hz)
+	_hud_emit_accum += delta
 	if training_infinite_mp:
 		if mp < max_mp:
 			mp = minf(max_mp, mp + 45.0 * delta)
-		if not is_awakened:
+			_hud_dirty = true
+		if not is_awakened and awakening_gauge < 100.0:
 			awakening_gauge = 100.0
-		stats_changed.emit()
+			_hud_dirty = true
 
 	if is_awakened:
 		awakening_timer -= delta
 		awakening_gauge = clampf((awakening_timer / AWAKENING_DURATION) * 100.0, 0.0, 100.0)
-		stats_changed.emit()
+		_hud_dirty = true
 		if awakening_timer <= 0.0:
 			_end_awakening()
 
@@ -1561,12 +1539,17 @@ func _physics_process(delta: float) -> void:
 	if state == State.GUARD:
 		guard_hp = maxf(0.0, guard_hp - GUARD_DRAIN_PER_SEC * delta)
 		_update_guard_shield_visual()
-		stats_changed.emit()
+		_hud_dirty = true
 		if guard_hp <= 0.0:
 			_trigger_guard_crush(Vector3.ZERO, 0.0)
 	elif not _is_guard_crushed and guard_hp < max_guard_hp:
 		guard_hp = minf(max_guard_hp, guard_hp + GUARD_REGEN_PER_SEC * delta)
 		_update_guard_shield_visual()
+		_hud_dirty = true
+
+	if _hud_dirty and _hud_emit_accum >= 0.05:
+		_hud_dirty = false
+		_hud_emit_accum = 0.0
 		stats_changed.emit()
 
 	# Live HUD hit-combo decay
@@ -3549,7 +3532,6 @@ func _handle_active_frames(windup: float, active: float) -> void:
 			var spread := Vector3.ZERO if idx == 0 else Vector3(cos(ang) * 2.2, 0.0, sin(ang) * 2.2)
 			var drop_p := aim_c + spread
 			VfxHelper.spawn_magma_meteor(vfx_parent, drop_p)
-			VfxHelper.spawn_floor_decal(vfx_parent, drop_p, 2.8, "magma", 2.8)
 			SfxHelper.play(vfx_parent, "hit_heavy", -6.0, 0.72 + float(idx) * 0.06)
 			if camera_rig:
 				camera_rig.add_shake(0.45)
@@ -3819,7 +3801,6 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		# Law ROOM Gamma Knife: huge 5.4m ROOM dome + floor decal + blinding green internal shockwave + impact frame!
 		var target_p := get_aim_point(4.8)
 		VfxHelper.spawn_room_dome(vfx_parent, target_p, 5.4, 0.78)
-		VfxHelper.spawn_floor_decal(vfx_parent, target_p, 5.2, "room", 3.2)
 		VfxHelper.spawn_burst(vfx_parent, target_p + Vector3(0.0, 1.0, 0.0), Color(0.20, 1.0, 0.70), 0.85, 5.4, 0.36)
 		VfxHelper.spawn_shockwave_ring(vfx_parent, target_p + Vector3(0.0, 0.2, 0.0), Color(0.20, 1.0, 0.70), 0.7, 6.8, 0.36)
 		VfxHelper.spawn_lightning_bolt(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), target_p + Vector3(0.0, 1.0, 0.0), Color(0.20, 1.0, 0.70), 7, 0.32)
@@ -3870,7 +3851,6 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		var target_p := get_aim_point(5.5)
 		VfxHelper.spawn_black_flames(vfx_parent, target_p, 3.4, 1.10)
 		VfxHelper.spawn_amaterasu_flames(vfx_parent, target_p, 3.2, 1.05)
-		VfxHelper.spawn_floor_decal(vfx_parent, target_p, 3.4, "amaterasu", 3.5)
 		VfxHelper.spawn_shockwave_ring(vfx_parent, target_p + Vector3(0.0, 0.16, 0.0), Color(0.95, 0.12, 0.16), 0.5, 4.8, 0.28)
 		SfxHelper.play(vfx_parent, "guard_break", -4.0, 0.90)
 		if camera_rig:
@@ -4098,7 +4078,6 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		var target_p := get_aim_point(3.6) if _aim_was_active else global_position
 		VfxHelper.spawn_ice_spikes(vfx_parent, target_p, 14, 4.8, 0.78)
 		VfxHelper.spawn_glacier_spikes(vfx_parent, target_p, facing_dir, 6, 0.78)
-		VfxHelper.spawn_floor_decal(vfx_parent, target_p, 4.8, "ice", 3.5)
 		SfxHelper.play(vfx_parent, "guard_break", -4.0, 1.45)
 		if camera_rig:
 			camera_rig.add_shake(0.68)
@@ -5040,11 +5019,11 @@ func _update_visual_facing() -> void:
 		visual_root.rotation.y = atan2(facing_dir.x, facing_dir.z)
 
 func _set_invincible_visual(active: bool) -> void:
-	if sd_rig == null:
+	if not active and not _was_invincible_vis:
 		return
-	if active:
-		var t_val := maxf(invincible_timer, wakeup_invincible_timer)
-		var pulse := 0.35 + 0.30 * absf(sin(t_val * 18.0))
-		sd_rig.set_invincible_alpha(pulse)
-	else:
-		sd_rig.set_invincible_alpha(1.0)
+	_was_invincible_vis = active
+	if visual_root:
+		if active:
+			visual_root.visible = (int(Time.get_ticks_msec() / 55) % 2 == 0)
+		else:
+			visual_root.visible = true

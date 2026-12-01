@@ -149,7 +149,8 @@ func _process(delta: float) -> void:
 			_speedline_timer = maxf(0.0, _speedline_timer - real_dt)
 			if _speedline_timer <= 0.0:
 				_speedline_total_dur = 0.0
-		_apply_impact_uniforms()
+		if _impact_timer > 0.0 or _impact_frames_left > 0 or _speedline_timer > 0.0 or _impact_rect.visible:
+			_apply_impact_uniforms()
 
 	var active_pts: Array[Vector3] = []
 	for t in targets:

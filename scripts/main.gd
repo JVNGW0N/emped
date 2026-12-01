@@ -37,6 +37,14 @@ var _peer_to_fighter: Dictionary = {} # peer_id -> FighterBase (Host side)
 var _match_generation: int = 0
 var _match_over: bool = false
 var _snap_accum: float = 0.0
+var _built_stage_id: int = -1
+
+func _ensure_arena_built() -> void:
+	var sid := int(selected_stage)
+	if _built_stage_id == sid and arena_node != null and arena_node.get_child_count() > 0:
+		return
+	ArenaBuilder.build_arena(arena_node, selected_stage)
+	_built_stage_id = sid
 
 func _ready() -> void:
 	net = NetManager.new()
@@ -45,7 +53,8 @@ func _ready() -> void:
 	net.game_packet.connect(_on_net_game_packet)
 	net.room_closed.connect(_on_net_room_closed)
 
-	ArenaBuilder.build_arena(arena_node, selected_stage)
+	SfxHelper.prewarm()
+	_ensure_arena_built()
 
 	player.projectiles_parent = projectiles_node
 	player.vfx_parent = effects_node
@@ -134,7 +143,7 @@ func start_mode(mode: GameMode) -> void:
 	_match_generation += 1
 	_match_over = false
 
-	ArenaBuilder.build_arena(arena_node, selected_stage)
+	_ensure_arena_built()
 	_clear_match_entities()
 
 	_all_fighters.append(player)
@@ -256,7 +265,7 @@ func _apply_online_start(pkt: Dictionary, host_authority: bool) -> void:
 	_match_over = false
 	_snap_accum = 0.0
 
-	ArenaBuilder.build_arena(arena_node, selected_stage)
+	_ensure_arena_built()
 	_clear_match_entities()
 
 	# Hide unused scene EnemyAI node during online roster spawning (we instantiate exact slots cleanly)

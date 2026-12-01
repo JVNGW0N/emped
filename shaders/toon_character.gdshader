@@ -17,13 +17,8 @@ void fragment() {
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), rim_power);
 	vec3 freeze_glow = vec3(0.35, 0.88, 1.0) * (fres * 2.2 + 0.35) * freeze_amount;
 	EMISSION = rim_color.rgb * fres * rim_strength + vec3(2.4, 2.3, 2.0) * flash_amount + freeze_glow;
-	// Screen-door arcade invincibility blink while staying in opaque depth-tested pipeline (no sorting glitches!)
-	if (alpha_val < 0.95) {
-		float dither = mod(floor(FRAGCOORD.x) + floor(FRAGCOORD.y), 2.0);
-		if (dither < 0.5) {
-			discard;
-		}
-	}
+	// Invincibility blink handled via visual_root.visible toggle to keep Early-Z intact (alpha_val uniform retained)
+	EMISSION += vec3(0.0) * alpha_val;
 }
 
 void light() {
