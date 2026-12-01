@@ -73,6 +73,8 @@ var accessory_cfg: Dictionary = {}
 
 var max_hp: float = 100.0
 const AWAKENING_DURATION := 14.0
+const RIG_DISPATCHER := preload("res://scripts/rig/rig_dispatcher.gd")
+const ACC_BASIC_MOVES := preload("res://scripts/rig/accessory_basic_moves.gd")
 const GLOBAL_KB_HORIZ_SCALE := 0.58
 const GLOBAL_KB_VERT_SCALE := 0.80
 
@@ -86,7 +88,9 @@ var stocks: int = 3
 var awakening_gauge: float = 0.0
 var max_awakening_gauge: float = 100.0
 var is_awakened: bool = false
+var awakening_stage: int = 0
 var awakening_timer: float = 0.0
+var _awakening_stage_lock: float = 0.0
 
 var state: State = State.IDLE
 var facing_dir: Vector3 = Vector3.FORWARD
@@ -194,13 +198,13 @@ func get_str_mult() -> float:
 	var st: int = int(get_effective_stats()["str"])
 	var m := 0.65 + 0.07 * float(st)
 	if is_awakened:
-		m *= 1.25
+		m *= 1.38 if awakening_stage >= 2 else 1.25
 	return m
 
 func get_speed_mult() -> float:
 	var spd_m := float(style_cfg.get("speed_mult", 1.0))
 	if is_awakened:
-		spd_m *= 1.18
+		spd_m *= 1.24 if awakening_stage >= 2 else 1.18
 	return spd_m
 
 func get_def_mult() -> float:
@@ -409,6 +413,9 @@ func equip_accessory(new_acc: CharacterStyleData.AccessoryId) -> void:
 	stats_changed.emit()
 
 func _rebuild_accessory_visuals() -> void:
+	var color: Color = accessory_cfg.get("color", Color.RED)
+	if sd_rig and sd_rig.apply_accessory_visuals(int(accessory_id), color, held_item_visual):
+		return
 	for child in left_hand_attach.get_children():
 		if child != held_item_visual:
 			child.queue_free()
@@ -425,7 +432,6 @@ func _rebuild_accessory_visuals() -> void:
 	var head_root: Node3D = sd_rig.accessory_head_attach if sd_rig else null
 	var back_root: Node3D = sd_rig.accessory_back_attach if sd_rig else null
 
-	var color: Color = accessory_cfg.get("color", Color.RED)
 	if accessory_id == CharacterStyleData.AccessoryId.FLAME_GAUNTLET:
 		# One Piece Flame-Flame Fruit style: sleek flame energy gauntlets + orange cowboy hat + flame halo!
 		for hand in [left_hand_attach, right_hand_attach]:
@@ -1388,7 +1394,7 @@ func to_net_snapshot() -> Dictionary:
 		"dd": is_dead_or_respawning,
 		"iv": snappedf(invincible_timer, 0.05),
 		"fr": 1 if freeze_timer > 0.0 else 0,
-		"aw": 1 if is_awakened else 0,
+		"aw": awakening_stage if is_awakened else 0,
 		"ag": int(awakening_gauge),
 	}
 
@@ -1434,15 +1440,19 @@ func apply_net_snapshot(d: Dictionary) -> void:
 	invincible_timer = float(d.get("iv", 0.0))
 	if sd_rig:
 		sd_rig.set_frozen(int(d.get("fr", 0)) == 1)
-	var snap_aw := int(d.get("aw", 0)) == 1
+	var snap_stage: int = int(d.get("aw", 0))
+	var snap_aw := snap_stage >= 1
 	awakening_gauge = float(d.get("ag", awakening_gauge))
-	if snap_aw != is_awakened:
+	if snap_aw != is_awakened or (snap_aw and snap_stage != awakening_stage):
 		if snap_aw:
 			is_awakened = true
-			var info := CharacterStyleData.get_awakening_info(accessory_id)
+			awakening_stage = snap_stage
+			var info: Dictionary = RIG_DISPATCHER.get_stage2_awakening_info(int(accessory_id)) if snap_stage >= 2 else {}
+			if info.is_empty():
+				info = CharacterStyleData.get_awakening_info(accessory_id)
 			if sd_rig:
-				sd_rig.set_awakening_form(str(info["form"]), info["color"])
-				sd_rig.scale = Vector3.ONE * (1.24 if str(info["form"]) == "kaido_dragon" else 1.06)
+				sd_rig.set_awakening_form(str(info["form"]), info["color"], int(accessory_id))
+				sd_rig.scale = Vector3.ONE * sd_rig.get_awakening_rig_scale()
 		else:
 			_end_awakening()
 
@@ -1509,8 +1519,11 @@ func _physics_process(delta: float) -> void:
 			_hud_dirty = true
 
 	if is_awakened:
+		if _awakening_stage_lock > 0.0:
+			_awakening_stage_lock = maxf(0.0, _awakening_stage_lock - delta)
 		awakening_timer -= delta
-		awakening_gauge = clampf((awakening_timer / AWAKENING_DURATION) * 100.0, 0.0, 100.0)
+		var dur_ref: float = 16.0 if awakening_stage >= 2 else AWAKENING_DURATION
+		awakening_gauge = clampf((awakening_timer / dur_ref) * 100.0, 0.0, 100.0)
 		_hud_dirty = true
 		if awakening_timer <= 0.0:
 			_end_awakening()
@@ -1626,11 +1639,44 @@ func _physics_process(delta: float) -> void:
 		sd_rig.update_pose(delta, int(state), is_on_floor(), spd_ratio, _attack_phase, _active_move.get("id", ""), atk_prog, get_weapon_archetype(), phase_prog)
 
 func try_activate_awakening() -> bool:
-	if is_dead_or_respawning or is_awakened:
-		return false
-	if awakening_gauge < 100.0 and not training_infinite_mp:
+	if is_dead_or_respawning:
 		return false
 	if not (state in [State.IDLE, State.MOVE, State.AIMING, State.DASH, State.BRAKE, State.GUARD]):
+		return false
+
+	# Stage 2 Ultimate Awakening (e.g. Kaido Stage 1 Full Azure Dragon -> Stage 2 Azure Dragon Hybrid!)
+	if is_awakened:
+		if awakening_stage >= 2 or _awakening_stage_lock > 0.0:
+			return false
+		var s2: Dictionary = RIG_DISPATCHER.get_stage2_awakening_info(int(accessory_id))
+		if s2.is_empty():
+			return false
+		var s2_form: String = str(s2.get("form", "kaido_hybrid"))
+		var s2_title: String = str(s2.get("title", "2단계 최종 각성!!"))
+		var s2_col: Color = s2.get("color", Color(0.58, 0.18, 0.98))
+		awakening_stage = 2
+		awakening_timer = float(s2.get("duration", 16.0))
+		awakening_gauge = 100.0
+		_awakening_stage_lock = 0.45
+		invincible_timer = maxf(invincible_timer, 0.70)
+		hp = minf(max_hp, hp + max_hp * 0.10)
+		mp = minf(max_mp, mp + 30.0)
+		if sd_rig:
+			sd_rig.set_awakening_form(s2_form, s2_col, int(accessory_id))
+			sd_rig.scale = Vector3.ONE * sd_rig.get_awakening_rig_scale()
+		VfxHelper.spawn_flame_pillar(vfx_parent, global_position, 7.2, 2.2, s2_col, 0.62)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.2, 0.0), s2_col, 0.5, 6.8, 0.40)
+		VfxHelper.spawn_haki_lightning(vfx_parent, global_position + Vector3(0.0, 1.1, 0.0), 5.0, 10, 0.52)
+		VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.55, 0.0), "⚡ " + s2_title, s2_col, 1.50)
+		SfxHelper.play(vfx_parent, "ko", -2.5, 1.05)
+		if camera_rig:
+			camera_rig.add_shake(0.82)
+			camera_rig.add_fov_punch(6.8)
+			camera_rig.trigger_impact_frame(3, s2_col, 0.28)
+		stats_changed.emit()
+		return true
+
+	if awakening_gauge < 100.0 and not training_infinite_mp:
 		return false
 
 	var info := CharacterStyleData.get_awakening_info(accessory_id)
@@ -1639,6 +1685,8 @@ func try_activate_awakening() -> bool:
 	var a_col: Color = info.get("color", accessory_cfg.get("color", Color.GOLD))
 
 	is_awakened = true
+	awakening_stage = 1
+	_awakening_stage_lock = 0.35
 	awakening_timer = AWAKENING_DURATION
 	awakening_gauge = 100.0
 	invincible_timer = maxf(invincible_timer, 0.65)
@@ -1646,13 +1694,14 @@ func try_activate_awakening() -> bool:
 	mp = minf(max_mp, mp + 40.0)
 
 	if sd_rig:
-		sd_rig.set_awakening_form(form_id, a_col)
-		sd_rig.scale = Vector3.ONE * (1.24 if form_id == "kaido_dragon" else 1.06)
+		sd_rig.set_awakening_form(form_id, a_col, int(accessory_id))
+		sd_rig.scale = Vector3.ONE * sd_rig.get_awakening_rig_scale()
 
 	VfxHelper.spawn_flame_pillar(vfx_parent, global_position, 6.2, 1.8, a_col, 0.55)
 	VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.2, 0.0), a_col, 0.5, 5.8, 0.36)
 	VfxHelper.spawn_haki_lightning(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), 4.2, 8, 0.45)
-	VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.35, 0.0), "⚡ " + a_title, a_col, 1.35)
+	var hint_s2 := " ([Q] 2차 변신!)" if not RIG_DISPATCHER.get_stage2_awakening_info(int(accessory_id)).is_empty() else ""
+	VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.35, 0.0), "⚡ " + a_title + hint_s2, a_col, 1.45)
 	SfxHelper.play(vfx_parent, "ko", -3.0, 1.15)
 	if camera_rig:
 		camera_rig.add_shake(0.68)
@@ -1663,7 +1712,9 @@ func try_activate_awakening() -> bool:
 
 func _end_awakening() -> void:
 	is_awakened = false
+	awakening_stage = 0
 	awakening_timer = 0.0
+	_awakening_stage_lock = 0.0
 	if sd_rig:
 		sd_rig.scale = Vector3.ONE
 		sd_rig.set_awakening_form("")
@@ -2094,13 +2145,13 @@ func try_weak_attack() -> void:
 	# 5) Dash Weak Attack (D+C)
 	if state in [State.DASH, State.BRAKE] and is_on_floor() and style_cfg.has("d_c"):
 		_soft_lock_on()
-		_start_move(style_cfg["d_c"], "dash_c")
+		_start_move(_get_accessory_basic_move(style_cfg["d_c"], "d_c", 0), "dash_c")
 		return
 
 	# 6) Normal Air or Ground C combo
 	_soft_lock_on()
 	if not is_on_floor():
-		_start_move(style_cfg["air_c"], "air_c")
+		_start_move(_get_accessory_basic_move(style_cfg["air_c"], "air_c", 0), "air_c")
 		return
 
 	var c_list: Array = style_cfg["c_combo"]
@@ -2135,12 +2186,12 @@ func try_strong_attack() -> void:
 	# Dash Strong Attack (D+X)
 	if state in [State.DASH, State.BRAKE] and is_on_floor() and style_cfg.has("d_x"):
 		_soft_lock_on()
-		_start_move(style_cfg["d_x"], "dash_x")
+		_start_move(_get_accessory_basic_move(style_cfg["d_x"], "d_x", 0), "dash_x")
 		return
 
 	_soft_lock_on()
 	if not is_on_floor():
-		_start_move(style_cfg["air_x"], "air_x")
+		_start_move(_get_accessory_basic_move(style_cfg["air_x"], "air_x", 0), "air_x")
 		return
 
 	var x_list: Array = style_cfg["x_combo"]
@@ -2154,126 +2205,8 @@ func try_strong_attack() -> void:
 	_start_move(move, "ground_x")
 
 func _get_accessory_basic_move(base_move: Dictionary, kind: String, step: int) -> Dictionary:
-	var mv := base_move.duplicate()
-	var acc_col: Color = accessory_cfg.get("color", mv.get("fx_color", Color.WHITE))
-	mv["fx_color"] = acc_col
-	if kind == "x":
-		mv["damage"] = float(mv["damage"]) + (1.5 if is_awakened else 0.0)
-	match accessory_id:
-		CharacterStyleData.AccessoryId.RASENGAN_SCROLL:
-			if is_awakened:
-				var kn := ["구미 차크라 발톱 1타", "구미 연격 2타", "구미 꼬리 후려치기!", "미수 충격 어퍼컷!"]
-				mv["label"] = kn[mini(step if kind == "c" else 3, 3)]
-				mv["fx_color"] = Color(1.0, 0.42, 0.08)
-				mv["radius"] = float(mv["radius"]) + 0.32
-				mv["acc_vfx_tag"] = "kurama_claw"
-			else:
-				var nn := ["나루토 분신 권격 1타", "체술 연속 돌려차기", "분신 합동 밀치기!", "나선 어퍼컷 띄우기!"]
-				mv["label"] = nn[mini(step if kind == "c" else 3, 3)]
-				mv["acc_vfx_tag"] = "naruto_clone"
-		CharacterStyleData.AccessoryId.OP_KAIDO:
-			if is_awakened:
-				if kind == "x":
-					mv["label"] = "청룡 용꼬리 올려치기!"
-					mv["radius"] = float(mv["radius"]) + 0.70
-					mv["damage"] = float(mv["damage"]) + 3.0
-					mv["kb_vert"] = 10.2
-					mv["hitstun"] = 1.05
-					mv["opens_chase"] = true
-					mv["fx_color"] = Color(0.18, 0.92, 1.0)
-					mv["acc_vfx_tag"] = "kaido_dragon_claw"
-				else:
-					var d_labels := ["청룡 발톱 1타", "청룡 화염구 연사!", "청룡 쌍발톱 연격!", "청룡 꼬리 강타!", "청룡 포효 파쇄!"]
-					mv["label"] = d_labels[mini(step, d_labels.size() - 1)]
-					mv["radius"] = float(mv["radius"]) + 0.65
-					mv["damage"] = float(mv["damage"]) + 2.5
-					if step == 1:
-						mv["spawns_projectile"] = true
-					elif step == 2:
-						mv["hits"] = 2
-					mv["fx_color"] = Color(0.18, 0.92, 1.0)
-					mv["acc_vfx_tag"] = "kaido_dragon_claw"
-			else:
-				var kaido_n := ["팔재계 철봉 1타", "뇌명 팔재계 2타", "분쇄 연격!", "패기 꼬리 후리기!", "대위덕 어퍼 띄우기!"]
-				mv["label"] = kaido_n[mini(step if kind == "c" else 4, 4)]
-				mv["radius"] = float(mv["radius"]) + 0.35
-				mv["damage"] = float(mv["damage"]) + 2.0
-				mv["acc_vfx_tag"] = "kaido_bagua"
-		CharacterStyleData.AccessoryId.RUBBER_FIST:
-			if is_awakened:
-				var g5n := ["기어5 고무 펀치", "하얀 도넛 연속 펀치", "태양신 백발 바주카!", "니카 자이언트 어퍼!"]
-				mv["label"] = g5n[mini(step if kind == "c" else 3, 3)]
-				mv["fx_color"] = Color(0.98, 0.99, 1.0)
-			else:
-				var ln := ["고무 펀치 1타", "고무 채찍 연타", "고무 스탬프 밀치기!", "기어2 제트 어퍼!"]
-				mv["label"] = ln[mini(step if kind == "c" else 3, 3)]
-			mv["radius"] = float(mv["radius"]) + 0.28
-			mv["acc_vfx_tag"] = "rubber_stretch"
-		CharacterStyleData.AccessoryId.WIND_KATANA:
-			var zn := ["삼도류 · 귀참 1타", "삼도류 · 이도 베기", "삼도류 · 호랑이 3타!", "회오리 용권 올려베기!"]
-			mv["label"] = zn[mini(step if kind == "c" else 3, 3)]
-			mv["acc_vfx_tag"] = "zoro_triple"
-		CharacterStyleData.AccessoryId.LOL_YASUO:
-			var yn := ["강철 찌르기 Q1", "질풍 가로베기 Q2", "강철 폭풍 회오리 베기!", "풍신 올려베기!"]
-			mv["label"] = yn[mini(step if kind == "c" else 3, 3)]
-			mv["acc_vfx_tag"] = "yasuo_wind"
-		CharacterStyleData.AccessoryId.NARUTO_ITACHI:
-			var itn := ["만화경 환술 연타", "까마귀 분신 2타", "흑염 폭풍 베기!", "츠쿠요미 올려치기!"]
-			mv["label"] = itn[mini(step if kind == "c" else 3, 3)]
-			mv["acc_vfx_tag"] = "itachi_crow"
-		CharacterStyleData.AccessoryId.LOL_ZED:
-			var zedn := ["그림자 단검 1타", "쌍표창 회전 베기", "그림자 교차 참격!", "암살 어퍼컷!"]
-			mv["label"] = zedn[mini(step if kind == "c" else 3, 3)]
-			mv["acc_vfx_tag"] = "zed_shadow"
-		CharacterStyleData.AccessoryId.OP_LAW:
-			var lawn := ["키코쿠 절단 1타", "ROOM 외과 베기", "심장 압박 메스!", "ROOM 전방위 찌르기!"]
-			mv["label"] = lawn[mini(step if kind == "c" else 3, 3)]
-			mv["acc_vfx_tag"] = "law_room"
-		CharacterStyleData.AccessoryId.OP_SHANKS:
-			var shn := ["패기 검격 1타", "적패 연속 참격", "패왕색 진격 베기!", "패기 올려베기!"]
-			mv["label"] = shn[mini(step if kind == "c" else 3, 3)]
-			mv["acc_vfx_tag"] = "shanks_haki"
-		CharacterStyleData.AccessoryId.ADMIRAL_MAGMA:
-			var mgn := ["용암 철권 1타", "마그마 연타", "화산 분출 강타!", "유성 어퍼컷!"]
-			mv["label"] = mgn[mini(step if kind == "c" else 3, 3)]
-			mv["acc_vfx_tag"] = "magma_fist"
-		CharacterStyleData.AccessoryId.ADMIRAL_ICE:
-			var icn := ["빙결 철권 1타", "아이스 사벨 베기", "빙하 파쇄 강타!", "프로스트 올려치기!"]
-			mv["label"] = icn[mini(step if kind == "c" else 3, 3)]
-			mv["acc_vfx_tag"] = "ice_shard"
-		CharacterStyleData.AccessoryId.ADMIRAL_LIGHT:
-			var lgn := ["광속 킥 1타", "천총운검 2타", "빛의 섬광 발차기!", "레이저 어퍼컷!"]
-			mv["label"] = lgn[mini(step if kind == "c" else 3, 3)]
-			mv["acc_vfx_tag"] = "light_kick"
-		CharacterStyleData.AccessoryId.LOL_LUX:
-			var lxn := ["별빛 마탄 1타", "프리즘 지팡이 2타", "빛의 폭발 강타!", "광휘 올려치기!"]
-			mv["label"] = lxn[mini(step if kind == "c" else 3, 3)]
-			mv["acc_vfx_tag"] = "lux_bolt"
-		CharacterStyleData.AccessoryId.LOL_LEESIN:
-			var lsn := ["질풍권 1타", "방호 연타 2타", "무쇠 선풍각!", "승룡각 띄우기!"]
-			mv["label"] = lsn[mini(step if kind == "c" else 3, 3)]
-			mv["acc_vfx_tag"] = "leesin_strike"
-		CharacterStyleData.AccessoryId.LIGHTNING_CLAW:
-			var cln := ["뇌전 수갑 1타", "치도리 연격", "뇌둔 섬광 찌르기!", "뇌룡 어퍼컷!"]
-			mv["label"] = cln[mini(step if kind == "c" else 3, 3)]
-			mv["acc_vfx_tag"] = "chidori_spark"
-		CharacterStyleData.AccessoryId.NARUTO_PAIN:
-			var pnn := ["흑봉 찌르기 1타", "윤회안 콤보 2타", "척력 파동 강타!", "만상 올려치기!"]
-			mv["label"] = pnn[mini(step if kind == "c" else 3, 3)]
-			mv["acc_vfx_tag"] = "pain_rod"
-		CharacterStyleData.AccessoryId.GRAVITY_HAMMER:
-			var ghn := ["중력 철퇴 1타", "중력 스윙 2타", "중력 압박 강타!", "지축 올려치기!"]
-			mv["label"] = ghn[mini(step if kind == "c" else 3, 3)]
-			mv["acc_vfx_tag"] = "gravity_smash"
-		CharacterStyleData.AccessoryId.CYBER_BLADE:
-			var cbn := ["사이버 빔 1타", "플라즈마 베기", "오버클럭 참격!", "레이저 어퍼컷!"]
-			mv["label"] = cbn[mini(step if kind == "c" else 3, 3)]
-			mv["acc_vfx_tag"] = "cyber_slash"
-		_:
-			var fgn := ["화권 1타", "불꽃 훅 2타", "이글 블로우!", "화염 어퍼컷!"]
-			mv["label"] = fgn[mini(step if kind == "c" else 3, 3)]
-			mv["acc_vfx_tag"] = "flame_punch"
-	return mv
+	var acc_col: Color = accessory_cfg.get("color", base_move.get("fx_color", Color.WHITE))
+	return ACC_BASIC_MOVES.customize_move(base_move, int(accessory_id), kind, step, is_awakened, awakening_stage, acc_col)
 
 func _start_guard_counter() -> void:
 	mp -= GUARD_COUNTER_MP_COST
@@ -4351,29 +4284,8 @@ func _spawn_attack_vfx() -> void:
 
 	if vtag != "":
 		var fx_origin := global_position + Vector3(0.0, 1.0, 0.0)
-		match vtag:
-			"kurama_claw":
-				VfxHelper.spawn_slash_arc(vfx_parent, fx_origin + facing_dir * 0.6, facing_dir, Color(1.0, 0.45, 0.08), Vector3(2.4, 0.26, 1.0), 0.22, 18.0)
-				VfxHelper.spawn_haki_lightning(vfx_parent, fx_origin + facing_dir * 0.9, 1.8, 3, 0.18)
-			"kaido_dragon_claw":
-				VfxHelper.spawn_melee_smear(vfx_parent, fx_origin + facing_dir * 0.5, facing_dir, Color(0.18, 0.92, 1.0), "dragon_claw", 1.35)
-				SfxHelper.play(vfx_parent, "dash", -10.0, 0.88)
-				return
-			"kaido_bagua":
-				VfxHelper.spawn_haki_lightning(vfx_parent, fx_origin + facing_dir * 1.1, 2.2, 4, 0.22)
-				VfxHelper.spawn_shockwave_ring(vfx_parent, fx_origin + facing_dir * 1.1, Color(0.58, 0.16, 0.96), 0.25, 2.4, 0.20)
-			"rubber_stretch":
-				VfxHelper.spawn_rubber_arm(vfx_parent, fx_origin, facing_dir, 2.4, 0.34, 0.18)
-			"itachi_crow":
-				VfxHelper.spawn_crow_swarm(vfx_parent, global_position, facing_dir, 4, 0.28)
-			"shanks_haki":
-				VfxHelper.spawn_haki_lightning(vfx_parent, fx_origin + facing_dir * 0.9, 2.0, 4, 0.20)
-			"law_room":
-				VfxHelper.spawn_shockwave_ring(vfx_parent, fx_origin + facing_dir * 0.9, Color(0.24, 0.92, 1.0), 0.22, 2.2, 0.18)
-			"ice_shard":
-				VfxHelper.spawn_glacier_spikes(vfx_parent, global_position, facing_dir, 2, 0.28)
-			"light_kick", "lux_bolt":
-				VfxHelper.spawn_light_beam(vfx_parent, fx_origin, fx_origin + facing_dir * 2.4, 0.12, 0.18)
+		if ACC_BASIC_MOVES.spawn_basic_vfx(vfx_parent, fx_origin, global_position, facing_dir, _active_move, reach_mult):
+			return
 
 	if arch == "fist":
 		var fist_pos := global_position + Vector3(0.0, 1.05, 0.0) + facing_dir * 0.38

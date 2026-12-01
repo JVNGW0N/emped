@@ -127,6 +127,7 @@ static func add_mesh(
 	mi.position = pos
 	mi.rotation_degrees = rot_deg
 	mi.scale = scl
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi
 
@@ -189,26 +190,26 @@ static func build_lofted_tube(
 			var c := r1[j + 1]
 			var d := r1[j]
 			st.set_uv(Vector2(u0, v0)); st.add_vertex(a)
+			st.set_uv(Vector2(u1, v1)); st.add_vertex(c)
 			st.set_uv(Vector2(u1, v0)); st.add_vertex(b)
-			st.set_uv(Vector2(u1, v1)); st.add_vertex(c)
 			st.set_uv(Vector2(u0, v0)); st.add_vertex(a)
-			st.set_uv(Vector2(u1, v1)); st.add_vertex(c)
 			st.set_uv(Vector2(u0, v1)); st.add_vertex(d)
+			st.set_uv(Vector2(u1, v1)); st.add_vertex(c)
 
 	if cap_start:
 		var center0 := points[0]
 		var r0: PackedVector3Array = rings[0]
 		for j in radial_segs:
 			st.set_uv(Vector2(0.5, 0.0)); st.add_vertex(center0)
-			st.set_uv(Vector2(float(j + 1) / float(radial_segs), 0.0)); st.add_vertex(r0[j + 1])
 			st.set_uv(Vector2(float(j) / float(radial_segs), 0.0)); st.add_vertex(r0[j])
+			st.set_uv(Vector2(float(j + 1) / float(radial_segs), 0.0)); st.add_vertex(r0[j + 1])
 	if cap_end:
 		var center1 := points[n - 1]
 		var r1: PackedVector3Array = rings[n - 1]
 		for j in radial_segs:
 			st.set_uv(Vector2(0.5, 1.0)); st.add_vertex(center1)
-			st.set_uv(Vector2(float(j) / float(radial_segs), 1.0)); st.add_vertex(r1[j])
 			st.set_uv(Vector2(float(j + 1) / float(radial_segs), 1.0)); st.add_vertex(r1[j + 1])
+			st.set_uv(Vector2(float(j) / float(radial_segs), 1.0)); st.add_vertex(r1[j])
 
 	st.generate_normals()
 	return st.commit()
@@ -392,27 +393,34 @@ static func build_band_ring(
 		var i_t1 := Vector3(c1 * radius_x, hh, s1 * radius_z)
 		var i_b1 := Vector3(c1 * radius_x, -hh, s1 * radius_z)
 
-		# Outer face
+		# Outer face (outward CW winding)
 		st.set_uv(Vector2(u0, 0.0)); st.add_vertex(o_t0)
+		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(o_b1)
 		st.set_uv(Vector2(u1, 0.0)); st.add_vertex(o_t1)
-		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(o_b1)
 		st.set_uv(Vector2(u0, 0.0)); st.add_vertex(o_t0)
-		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(o_b1)
 		st.set_uv(Vector2(u0, 1.0)); st.add_vertex(o_b0)
-		# Top cap
+		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(o_b1)
+		# Inner face (inward CW winding so thick rings/collars never look hollow)
 		st.set_uv(Vector2(u0, 0.0)); st.add_vertex(i_t0)
 		st.set_uv(Vector2(u1, 0.0)); st.add_vertex(i_t1)
-		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(o_t1)
-		st.set_uv(Vector2(u0, 0.0)); st.add_vertex(i_t0)
-		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(o_t1)
-		st.set_uv(Vector2(u0, 1.0)); st.add_vertex(o_t0)
-		# Bottom cap
-		st.set_uv(Vector2(u0, 0.0)); st.add_vertex(o_b0)
-		st.set_uv(Vector2(u1, 0.0)); st.add_vertex(o_b1)
 		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(i_b1)
-		st.set_uv(Vector2(u0, 0.0)); st.add_vertex(o_b0)
+		st.set_uv(Vector2(u0, 0.0)); st.add_vertex(i_t0)
 		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(i_b1)
 		st.set_uv(Vector2(u0, 1.0)); st.add_vertex(i_b0)
+		# Top cap (+Y outward CW winding)
+		st.set_uv(Vector2(u0, 0.0)); st.add_vertex(i_t0)
+		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(o_t1)
+		st.set_uv(Vector2(u1, 0.0)); st.add_vertex(i_t1)
+		st.set_uv(Vector2(u0, 0.0)); st.add_vertex(i_t0)
+		st.set_uv(Vector2(u0, 1.0)); st.add_vertex(o_t0)
+		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(o_t1)
+		# Bottom cap (-Y outward CW winding)
+		st.set_uv(Vector2(u0, 0.0)); st.add_vertex(o_b0)
+		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(i_b1)
+		st.set_uv(Vector2(u1, 0.0)); st.add_vertex(o_b1)
+		st.set_uv(Vector2(u0, 0.0)); st.add_vertex(o_b0)
+		st.set_uv(Vector2(u0, 1.0)); st.add_vertex(i_b0)
+		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(i_b1)
 
 	st.generate_normals()
 	return st.commit()

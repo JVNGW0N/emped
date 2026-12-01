@@ -544,7 +544,7 @@ static func get_awakening_info(acc_id: AccessoryId) -> Dictionary:
 		AccessoryId.RASENGAN_SCROLL:
 			return {"form": "kurama_9tails", "title": "구미 차크라 모드 각성!!", "color": Color(1.0, 0.56, 0.08)}
 		AccessoryId.OP_KAIDO:
-			return {"form": "kaido_dragon", "title": "청룡 인수형 각성!!", "color": Color(0.12, 0.78, 0.92)}
+			return {"form": "kaido_dragon", "title": "1단계 각성 · 완전 청룡 용폼!!", "color": Color(0.12, 0.78, 0.92)}
 		AccessoryId.RUBBER_FIST:
 			return {"form": "gear5_nika", "title": "기어 5 · 태양신 니카 각성!!", "color": Color(0.98, 0.99, 1.0)}
 		AccessoryId.NARUTO_ITACHI:
@@ -556,13 +556,13 @@ static func get_awakening_info(acc_id: AccessoryId) -> Dictionary:
 		AccessoryId.ADMIRAL_LIGHT:
 			return {"form": "admiral_logia", "title": "팔척경 광속 각성!!", "color": Color(1.0, 0.90, 0.18)}
 		AccessoryId.LOL_YASUO:
-			return {"form": "lol_ascended", "title": "질풍의 화신 각성!!", "color": Color(0.22, 0.90, 1.0)}
+			return {"form": "lol_ascended", "title": "어둠의 인도자 야스오 각성!!", "color": Color(1.0, 0.32, 0.08)}
 		AccessoryId.LOL_LEESIN:
-			return {"form": "lol_ascended", "title": "용의 영혼 각성!!", "color": Color(1.0, 0.48, 0.10)}
+			return {"form": "lol_ascended", "title": "폭풍용 리 신 각성!!", "color": Color(0.22, 0.78, 1.0)}
 		AccessoryId.LOL_ZED:
-			return {"form": "lol_ascended", "title": "그림자 군주 각성!!", "color": Color(0.92, 0.14, 0.48)}
+			return {"form": "lol_ascended", "title": "은하계 학살자 제드 각성!!", "color": Color(0.68, 0.22, 1.0)}
 		AccessoryId.LOL_LUX:
-			return {"form": "lol_ascended", "title": "프리즘 대마법사 각성!!", "color": Color(1.0, 0.94, 0.38)}
+			return {"form": "lol_ascended", "title": "우주 · 원소술사 럭스 각성!!", "color": Color(0.98, 0.88, 0.42)}
 		AccessoryId.FLAME_GAUNTLET:
 			return {"form": "haki_emperor", "title": "대염제 각성!!", "color": Color(1.0, 0.34, 0.06)}
 		AccessoryId.WIND_KATANA:
@@ -572,9 +572,9 @@ static func get_awakening_info(acc_id: AccessoryId) -> Dictionary:
 		AccessoryId.OP_LAW:
 			return {"form": "haki_emperor", "title": "K-ROOM 각성!!", "color": Color(0.22, 0.94, 1.0)}
 		AccessoryId.NARUTO_PAIN:
-			return {"form": "haki_emperor", "title": "윤회안 육도 각성!!", "color": Color(0.72, 0.38, 1.0)}
+			return {"form": "rinnegan_six", "title": "윤회안 육도 각성!!", "color": Color(0.72, 0.38, 1.0)}
 		AccessoryId.LIGHTNING_CLAW:
-			return {"form": "haki_emperor", "title": "주인 2단계 각성!!", "color": Color(0.32, 0.80, 1.0)}
+			return {"form": "curse_mark", "title": "주인 2단계 각성!!", "color": Color(0.32, 0.80, 1.0)}
 		AccessoryId.GRAVITY_HAMMER:
 			return {"form": "haki_emperor", "title": "패왕 중력 각성!!", "color": Color(0.76, 0.28, 1.0)}
 		_:

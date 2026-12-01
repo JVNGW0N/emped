@@ -256,12 +256,11 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 		)
 		pupil_mi.rotation_degrees = Vector3(6.0, side * 24.0, -side * 10.0)
 
-		# Curved ivory upper saber fangs + side teeth
+		# Curved ivory upper saber fangs + sharp mid-jaw fang
 		var main_fang: ArrayMesh = MB.build_curved_horn(0.155, 0.026, 0.004, side * 0.012, -0.025, 6, 8)
 		MB.add_mesh(head_pivot, main_fang, ivory_mat, Vector3(side * 0.105, -0.022, 0.445), Vector3(172.0, 0.0, side * 8.0))
-		for ti in 2:
-			var side_fang: ArrayMesh = MB.build_curved_horn(0.095 - float(ti) * 0.015, 0.018, 0.004, 0.0, -0.014, 5, 6)
-			MB.add_mesh(head_pivot, side_fang, ivory_mat, Vector3(side * (0.125 + float(ti) * 0.015), -0.025, 0.34 - float(ti) * 0.10), Vector3(174.0, 0.0, side * 10.0))
+		var side_fang: ArrayMesh = MB.build_curved_horn(0.095, 0.018, 0.004, 0.0, -0.014, 5, 6)
+		MB.add_mesh(head_pivot, side_fang, ivory_mat, Vector3(side * 0.130, -0.025, 0.31), Vector3(174.0, 0.0, side * 10.0))
 
 		# Majestic branching curved deer-antler horns (main beam + 2 tines each side)
 		var antler_root := Node3D.new()
@@ -432,20 +431,17 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 		var seg_mesh: ArrayMesh = MB.build_lofted_tube(seg_pts, seg_rads, 12, true, true, Vector2(1.06, 0.94))
 		MB.add_mesh(jp, seg_mesh, scale_mat)
 
-		# Overlapping curved golden belly scutes (2 ventral armor ribs per segment)
+		# Curved golden belly scute ridge along the underside of the segment
 		var r_mid: float = (r_front + r_back) * 0.5
-		for bi in 2:
-			var bz: float = -seg_len * (0.28 + float(bi) * 0.44)
-			var bw: float = r_mid * 0.76
-			var by: float = -r_mid * 0.84
-			var b_pts := PackedVector3Array([
-				Vector3(-bw, by + r_mid * 0.28, bz),
-				Vector3(0.0, by, bz + 0.015),
-				Vector3(bw, by + r_mid * 0.28, bz),
-			])
-			var b_rads := PackedFloat32Array([r_mid * 0.14, r_mid * 0.26, r_mid * 0.14])
-			var b_mesh: ArrayMesh = MB.build_lofted_tube(b_pts, b_rads, 7, true, true, Vector2(1.15, 0.62))
-			MB.add_mesh(jp, b_mesh, belly_mat)
+		var b_pts := PackedVector3Array([
+			Vector3(0.0, -r_front * 0.78, 0.04),
+			Vector3(0.0, -r_mid * 0.88, -seg_len * 0.35),
+			Vector3(0.0, -r_mid * 0.86, -seg_len * 0.72),
+			Vector3(0.0, -r_back * 0.76, -seg_len - 0.03),
+		])
+		var b_rads := PackedFloat32Array([r_front * 0.50, r_mid * 0.56, r_mid * 0.52, r_back * 0.48])
+		var b_mesh: ArrayMesh = MB.build_lofted_tube(b_pts, b_rads, 8, true, true, Vector2(1.42, 0.42))
+		MB.add_mesh(jp, b_mesh, belly_mat)
 
 		# Sharp turquoise dorsal fin crest
 		var fin_len: float = maxf(0.11, r_mid * 1.25)
@@ -475,7 +471,7 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 					Vector3(cos(fang) * 0.035, sin(fang) * 0.035, -0.02),
 					Vector3(-82.0 + sin(fang) * 16.0, cos(fang) * 18.0, 0.0)
 				)
-			MB.build_cloud_puff(tuft_root, cloud_mat, Vector3(0.0, 0.02, -0.18), 0.12, 4, 1.3)
+			MB.build_cloud_puff(tuft_root, cloud_mat, Vector3(0.0, 0.02, -0.18), 0.12, 3, 1.3)
 
 		if si == 3:
 			hind_hip_parent = jp
@@ -544,7 +540,7 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 		var f_hand := Node3D.new()
 		f_hand.position = Vector3(side * 0.02, -0.09, 0.31)
 		f_fore.add_child(f_hand)
-		_build_dragon_claw_hand(f_hand, side, scale_mat, fin_mat, ivory_mat, 1.0)
+		_build_dragon_claw_hand(f_hand, side, scale_mat, fin_mat, 1.0)
 
 		anim_parts["front_arm_" + tag] = f_arm
 		anim_parts["front_fore_" + tag] = f_fore
@@ -572,24 +568,19 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 		var h_foot := Node3D.new()
 		h_foot.position = Vector3(side * 0.12, -0.35, 0.08)
 		h_leg.add_child(h_foot)
-		_build_dragon_claw_hand(h_foot, side, scale_mat, fin_mat, ivory_mat, 0.88)
+		_build_dragon_claw_hand(h_foot, side, scale_mat, fin_mat, 0.88)
 
 		anim_parts["hind_leg_" + tag] = h_leg
 
 	# =========================================================================
 	# 6. SWIRLING HOMURAGUMO (FLAME CLOUD RIBBONS + SCULPTED PUFF CLUSTERS)
 	# =========================================================================
-	var clouds_root := Node3D.new()
-	clouds_root.name = "HomuragumoCloudsRoot"
-	dragon_root.add_child(clouds_root)
-	anim_parts["clouds_root"] = clouds_root
-
 	for side_val in [-1.0, 1.0]:
 		var side: float = float(side_val)
 		var tag: String = "r" if side > 0.0 else "l"
 		var ribbon := Node3D.new()
 		ribbon.name = "HomuragumoRibbon_%s" % tag
-		clouds_root.add_child(ribbon)
+		root.add_child(ribbon)
 
 		# Sweeping 11-point helical Homuragumo flame-cloud trail coiling around forelimbs & waist
 		var c_pts := PackedVector3Array()
@@ -613,7 +604,9 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 		for puff_idx in [2, 5, 8]:
 			var p_pos: Vector3 = c_pts[puff_idx]
 			var p_rad: float = 0.135 if puff_idx == 5 else 0.115
-			MB.build_cloud_puff(ribbon, cloud_mat, p_pos, p_rad, 5, float(puff_idx) * 1.1 + side)
+			var puff_node: Node3D = MB.build_cloud_puff(root, cloud_mat, p_pos, p_rad, 4, float(puff_idx) * 1.1 + side)
+			puff_node.set_meta("hover_y", p_pos.y)
+			orbiters.append(puff_node)
 
 		anim_parts["cloud_ribbon_" + tag] = ribbon
 
@@ -621,9 +614,9 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 	for side_val in [-1.0, 1.0]:
 		var side: float = float(side_val)
 		var wisp: Node3D = MB.build_cloud_puff(
-			clouds_root, cloud_mat,
+			root, cloud_mat,
 			Vector3(side * 0.72, 0.26, 0.28),
-			0.11, 4, side * 2.1
+			0.11, 3, side * 2.1
 		)
 		wisp.set_meta("hover_y", 0.26)
 		orbiters.append(wisp)
@@ -693,7 +686,6 @@ static func _build_dragon_claw_hand(
 	side: float,
 	scale_mat: Material,
 	fin_mat: Material,
-	ivory_mat: Material,
 	scl: float
 ) -> void:
 	# Muscular scaled dragon palm
@@ -703,23 +695,16 @@ static func _build_dragon_claw_hand(
 	for ci in 3:
 		var spread: float = float(ci) - 1.0
 		var toe_x: float = spread * 0.058 * scl
-		var toe_len: float = (0.28 - absf(spread) * 0.04) * scl
-		# Azure-cyan knuckle base + razor curved claw talon hooking forward & down
-		var claw_mesh: ArrayMesh = MB.build_curved_horn(toe_len, 0.032 * scl, 0.005, spread * 0.025, 0.11 * scl, 7, 8)
+		var toe_len: float = (0.31 - absf(spread) * 0.04) * scl
+		var claw_mesh: ArrayMesh = MB.build_curved_horn(toe_len, 0.032 * scl, 0.004, spread * 0.025, 0.13 * scl, 7, 8)
 		MB.add_mesh(
 			parent, claw_mesh, fin_mat,
 			Vector3(toe_x, -0.01 * scl, 0.05 * scl),
 			Vector3(102.0, spread * 18.0, 0.0)
 		)
-		var tip_mesh: ArrayMesh = MB.build_curved_horn(toe_len * 0.48, 0.016 * scl, 0.003, 0.0, 0.05 * scl, 5, 6)
-		MB.add_mesh(
-			parent, tip_mesh, ivory_mat,
-			Vector3(toe_x * 1.18, -0.055 * scl, 0.18 * scl),
-			Vector3(122.0, spread * 18.0, 0.0)
-		)
 
 	# 4th inner dewclaw / thumb talon
-	var thumb_mesh: ArrayMesh = MB.build_curved_horn(0.21 * scl, 0.028 * scl, 0.005, -side * 0.04, 0.08 * scl, 6, 7)
+	var thumb_mesh: ArrayMesh = MB.build_curved_horn(0.22 * scl, 0.028 * scl, 0.004, -side * 0.04, 0.09 * scl, 6, 7)
 	MB.add_mesh(
 		parent, thumb_mesh, fin_mat,
 		Vector3(-side * 0.072 * scl, -0.015 * scl, 0.015 * scl),
