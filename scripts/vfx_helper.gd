@@ -17,8 +17,8 @@ static func _get_slash_ribbon_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var segs := 18
-	var inner_r := 0.52
-	var outer_r := 1.15
+	var inner_r := 0.36
+	var outer_r := 1.32
 	for i in segs:
 		var t0 := float(i) / float(segs)
 		var t1 := float(i + 1) / float(segs)
@@ -456,7 +456,7 @@ static func spawn_slash_arc(
 	smat.set_shader_parameter("core_color", Color(1.0, 0.99, 0.94, 1.0))
 	smat.set_shader_parameter("edge_color", Color(color.r, color.g, color.b, 1.0))
 	smat.set_shader_parameter("progress", 0.0)
-	smat.set_shader_parameter("intensity", 4.8)
+	smat.set_shader_parameter("intensity", 1.75)
 	smat.set_shader_parameter("scroll_speed", 7.0)
 	arc.material_override = smat
 	root.add_child(arc)
@@ -1504,4 +1504,112 @@ static func spawn_tornado_vortex(
 		for cm2 in smoke_mats:
 			cm2.set_shader_parameter("dissolve", v)
 	, 0.0, 1.0, dur * 0.45).set_delay(dur * 0.55)
+	tw.chain().tween_callback(root.queue_free)
+
+static func spawn_punch_thrust(
+	parent: Node,
+	origin: Vector3,
+	dir: Vector3,
+	color: Color,
+	scale_mult: float = 1.0,
+	duration: float = 0.16
+) -> void:
+	if parent == null:
+		return
+	var d_n := dir.normalized()
+	if d_n.length_squared() < 0.001:
+		d_n = Vector3.FORWARD
+	var root := Node3D.new()
+	parent.add_child(root)
+	root.global_position = origin
+	var up := Vector3.UP if absf(d_n.y) < 0.95 else Vector3.RIGHT
+	root.look_at(origin + d_n, up)
+
+	# 1) Outer air-thrust shock cone pointing forward along -Z (blend_mix + vibrant emission so clearly visible on sunlit sky arena!)
+	var cone := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.05 * scale_mult
+	cm.bottom_radius = 0.64 * scale_mult
+	cm.height = 1.85 * scale_mult
+	cm.radial_segments = 16
+	cm.cap_top = false
+	cm.cap_bottom = false
+	cone.mesh = cm
+	cone.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	cone.position = Vector3(0.0, 0.0, -0.55 * scale_mult)
+	var cmat := StandardMaterial3D.new()
+	cmat.albedo_color = Color(color.r, color.g, color.b, 0.88)
+	cmat.emission_enabled = true
+	cmat.emission = color
+	cmat.emission_energy_multiplier = 2.6
+	cmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	cone.material_override = cmat
+	root.add_child(cone)
+
+	# 2) Bright white inner speed core cone
+	var core := MeshInstance3D.new()
+	var ccm := CylinderMesh.new()
+	ccm.top_radius = 0.03 * scale_mult
+	ccm.bottom_radius = 0.34 * scale_mult
+	ccm.height = 1.45 * scale_mult
+	ccm.radial_segments = 14
+	ccm.cap_top = false
+	ccm.cap_bottom = false
+	core.mesh = ccm
+	core.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	core.position = Vector3(0.0, 0.0, -0.45 * scale_mult)
+	var wmat := StandardMaterial3D.new()
+	wmat.albedo_color = Color(1.0, 0.99, 0.94, 0.95)
+	wmat.emission_enabled = true
+	wmat.emission = Color(1.0, 0.99, 0.94)
+	wmat.emission_energy_multiplier = 3.2
+	wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	wmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	core.material_override = wmat
+	root.add_child(core)
+
+	# 3) 2 crisp concentric thrust pressure rings perpendicular to punch direction
+	var ring_mats: Array[StandardMaterial3D] = []
+	var rings: Array[MeshInstance3D] = []
+	for idx in 2:
+		var rm := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = (0.26 + float(idx) * 0.16) * scale_mult
+		tm.outer_radius = (0.38 + float(idx) * 0.18) * scale_mult
+		tm.rings = 18
+		rm.mesh = tm
+		rm.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		rm.position = Vector3(0.0, 0.0, (-0.22 - float(idx) * 0.34) * scale_mult)
+		var rcol := color.darkened(0.25) if idx == 0 else Color(1.0, 0.99, 0.94)
+		var rmat := StandardMaterial3D.new()
+		rmat.albedo_color = Color(rcol.r, rcol.g, rcol.b, 0.94)
+		rmat.emission_enabled = true
+		rmat.emission = color
+		rmat.emission_energy_multiplier = 2.4
+		rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		rm.material_override = rmat
+		root.add_child(rm)
+		rings.append(rm)
+		ring_mats.append(rmat)
+
+	spawn_gpu_particles(parent, origin + d_n * 0.5, color, 8, 7.5, duration, 0.07)
+
+	cone.scale = Vector3(0.90, 0.40, 0.90)
+	core.scale = Vector3(0.90, 0.40, 0.90)
+	var tw := root.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(cone, "scale", Vector3(1.22, 1.45, 1.22), duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(cone, "position:z", -1.20 * scale_mult, duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(core, "scale", Vector3(1.08, 1.40, 1.08), duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(core, "position:z", -1.05 * scale_mult, duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(cmat, "albedo_color:a", 0.0, duration * 0.6).set_delay(duration * 0.4)
+	tw.tween_property(wmat, "albedo_color:a", 0.0, duration * 0.55).set_delay(duration * 0.35)
+	for j in rings.size():
+		tw.tween_property(rings[j], "scale", Vector3(1.85, 1.0, 1.85), duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		tw.tween_property(rings[j], "position:z", (-0.75 - float(j) * 0.52) * scale_mult, duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		tw.tween_property(ring_mats[j], "albedo_color:a", 0.0, duration * 0.6).set_delay(duration * 0.4)
 	tw.chain().tween_callback(root.queue_free)

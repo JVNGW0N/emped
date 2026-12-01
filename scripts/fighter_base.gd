@@ -1389,6 +1389,20 @@ func apply_net_snapshot(d: Dictionary) -> void:
 
 	stats_changed.emit()
 
+func get_weapon_archetype() -> String:
+	if held_item_type == FieldItem.ItemType.POWER_BAT:
+		return "heavy"
+	match accessory_id:
+		CharacterStyleData.AccessoryId.WIND_KATANA, CharacterStyleData.AccessoryId.LOL_ZED, CharacterStyleData.AccessoryId.NARUTO_PAIN:
+			return "dual_sword"
+		CharacterStyleData.AccessoryId.CYBER_BLADE, CharacterStyleData.AccessoryId.ADMIRAL_LIGHT, CharacterStyleData.AccessoryId.OP_LAW, CharacterStyleData.AccessoryId.OP_SHANKS, CharacterStyleData.AccessoryId.LOL_YASUO:
+			return "sword"
+		CharacterStyleData.AccessoryId.GRAVITY_HAMMER, CharacterStyleData.AccessoryId.LOL_LUX:
+			return "heavy"
+	if style_id == CharacterStyleData.StyleId.WIND_SAMURAI:
+		return "sword"
+	return "fist"
+
 func _physics_process(delta: float) -> void:
 	if net_client_puppet:
 		if _net_has_snap:
@@ -1399,17 +1413,15 @@ func _physics_process(delta: float) -> void:
 		_set_invincible_visual(invincible_timer > 0.0)
 		_update_visual_facing()
 		if sd_rig:
-			sd_rig.update_pose(delta, int(state), global_position.y <= 0.35, 1.0 if state == State.MOVE else 0.0, _attack_phase, str(_active_move.get("id", "")), 0.5)
+			sd_rig.update_pose(delta, int(state), global_position.y <= 0.35, 1.0 if state == State.MOVE else 0.0, _attack_phase, str(_active_move.get("id", "")), 0.5, get_weapon_archetype(), 0.35)
 		return
 
 	if is_dead_or_respawning or state == State.DEAD:
 		return
 
-	# Hitstop freeze frames for punchy arcade impact feel!
+	# Hitstop freeze frames: freeze exact snapped apex silhouette solid!
 	if _hitstop_timer > 0.0:
 		_hitstop_timer -= delta
-		if sd_rig:
-			sd_rig.update_pose(delta * 0.1, int(state), is_on_floor(), 0.0, _attack_phase, _active_move.get("id", ""), 0.0)
 		return
 
 	# Ring-Out detection
@@ -1511,11 +1523,21 @@ func _physics_process(delta: float) -> void:
 		var flat_spd := Vector2(velocity.x, velocity.z).length()
 		var spd_ratio := flat_spd / maxf(BASE_SPEED, 0.01)
 		var atk_prog := 0.0
+		var phase_prog := 0.0
 		if state == State.ATTACK and not _active_move.is_empty():
 			var spd_m: float = style_cfg["atk_speed_mult"]
-			var total_t: float = (float(_active_move["windup"]) + float(_active_move["active"]) + float(_active_move["recovery"])) / spd_m
+			var wind_t: float = float(_active_move["windup"]) / spd_m
+			var act_t: float = float(_active_move["active"]) / spd_m
+			var rec_t: float = float(_active_move["recovery"]) / spd_m
+			var total_t: float = wind_t + act_t + rec_t
 			atk_prog = clampf(_attack_elapsed / maxf(total_t, 0.01), 0.0, 1.0)
-		sd_rig.update_pose(delta, int(state), is_on_floor(), spd_ratio, _attack_phase, _active_move.get("id", ""), atk_prog)
+			if _attack_phase == "windup":
+				phase_prog = clampf(_attack_elapsed / maxf(wind_t, 0.01), 0.0, 1.0)
+			elif _attack_phase == "active":
+				phase_prog = clampf((_attack_elapsed - wind_t) / maxf(act_t, 0.01), 0.0, 1.0)
+			else:
+				phase_prog = clampf((_attack_elapsed - wind_t - act_t) / maxf(rec_t, 0.01), 0.0, 1.0)
+		sd_rig.update_pose(delta, int(state), is_on_floor(), spd_ratio, _attack_phase, _active_move.get("id", ""), atk_prog, get_weapon_archetype(), phase_prog)
 
 func _apply_soft_body_separation(delta: float) -> void:
 	# Tactile solid fighter spacing (skipped during chase/grab/dash-through specials)
@@ -3758,33 +3780,53 @@ func _spawn_attack_vfx() -> void:
 	var base_col: Color = _active_move.get("fx_color", Color.WHITE)
 	var acc_col: Color = accessory_cfg.get("color", base_col)
 	var col: Color = base_col.lerp(acc_col, 0.55)
-	var vfx_pos := global_position + Vector3(0.0, 0.98, 0.0) + facing_dir * (1.05 * reach_mult)
+	var arch := get_weapon_archetype()
 
+	if arch == "fist":
+		var fist_pos := global_position + Vector3(0.0, 1.05, 0.0) + facing_dir * 0.55
+		if move_id in ["x1", "x2", "charge_break"]:
+			var up_dir := (facing_dir * 0.45 + Vector3.UP).normalized()
+			VfxHelper.spawn_punch_thrust(vfx_parent, fist_pos, up_dir, col, 1.45, 0.25)
+			VfxHelper.spawn_slash_arc(vfx_parent, fist_pos + Vector3(0.0, 0.20, 0.0), facing_dir, col, Vector3(2.2 * reach_mult, 0.25, 0.95), 0.22, 82.0)
+			VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.15, 0.0), col, 0.35, 3.2, 0.22)
+			SfxHelper.play(vfx_parent, "dash", -11.0, 0.92)
+		elif move_id in ["c3", "c4", "c_chase", "d_x", "air_c", "air_x", "x_chase", "x_chase_1", "x_chase_2"]:
+			var kick_pos := global_position + Vector3(0.0, 0.98, 0.0) + facing_dir * 0.42
+			VfxHelper.spawn_slash_arc(vfx_parent, kick_pos, facing_dir, col, Vector3(1.95 * reach_mult, 0.24, 0.92), 0.22, -10.0 if move_id in ["c3", "c4", "d_x"] else 28.0)
+			VfxHelper.spawn_punch_thrust(vfx_parent, fist_pos, facing_dir, col.lightened(0.15), 1.35, 0.22)
+			VfxHelper.spawn_foot_dust(vfx_parent, global_position + Vector3(0.0, 0.14, 0.0), col)
+			SfxHelper.play(vfx_parent, "dash", -12.0, 1.18)
+		else:
+			# Crisp straight jab / cross / shoulder thrust shock-cone!
+			var sc := 1.28 if move_id in ["c2", "d_c"] else 1.12
+			VfxHelper.spawn_punch_thrust(vfx_parent, fist_pos, facing_dir, col, sc, 0.22)
+			SfxHelper.play(vfx_parent, "dash", -14.0, 1.48 if move_id == "c2" else 1.35)
+		return
+
+	# Sword / Dual Sword / Heavy Weapon slashes anchored tightly to the blade arc!
+	var vfx_pos := global_position + Vector3(0.0, 0.98, 0.0) + facing_dir * (0.42 * reach_mult)
 	if move_id in ["c3", "c4", "c_chase"]:
-		# Heavy combo finisher: twin crossed shader slash ribbons + shockwave + dust!
-		VfxHelper.spawn_slash_arc(vfx_parent, vfx_pos, facing_dir, col, Vector3(2.35 * reach_mult, 0.25, 1.0), 0.22, 18.0)
-		VfxHelper.spawn_slash_arc(vfx_parent, vfx_pos + Vector3(0.0, 0.14, 0.0), facing_dir, col.lightened(0.25), Vector3(2.15 * reach_mult, 0.25, 1.0), 0.22, -22.0)
-		VfxHelper.spawn_shockwave_ring(vfx_parent, vfx_pos, col, 0.30, 2.8, 0.20)
+		VfxHelper.spawn_slash_arc(vfx_parent, vfx_pos, facing_dir, col, Vector3(2.35 * reach_mult, 0.25, 1.0), 0.22, 16.0)
+		VfxHelper.spawn_slash_arc(vfx_parent, vfx_pos + Vector3(0.0, 0.14, 0.0), facing_dir, col.lightened(0.25), Vector3(2.15 * reach_mult, 0.25, 1.0), 0.22, -20.0)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, vfx_pos + facing_dir * 0.5, col, 0.30, 2.8, 0.20)
 		VfxHelper.spawn_foot_dust(vfx_parent, global_position + Vector3(0.0, 0.14, 0.0), col)
 		SfxHelper.play(vfx_parent, "dash", -12.0, 1.15)
 	elif move_id in ["x1", "x2", "charge_break"]:
-		# Uppercut / Strong launcher: soaring vertical 82-deg shader crescent!
-		VfxHelper.spawn_slash_arc(vfx_parent, vfx_pos + Vector3(0.0, 0.22, 0.0), facing_dir, col, Vector3(2.45 * reach_mult, 0.26, 1.0), 0.24, 82.0)
+		VfxHelper.spawn_slash_arc(vfx_parent, vfx_pos + Vector3(0.0, 0.22, 0.0), facing_dir, col, Vector3(2.45 * reach_mult, 0.26, 1.0), 0.24, 84.0)
 		VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.15, 0.0), col, 0.35, 3.2, 0.22)
 		SfxHelper.play(vfx_parent, "dash", -11.0, 0.92)
 	elif move_id == "c2":
-		VfxHelper.spawn_slash_arc(vfx_parent, vfx_pos, facing_dir, col, Vector3(1.95 * reach_mult, 0.24, 0.92), 0.18, -24.0)
+		VfxHelper.spawn_slash_arc(vfx_parent, vfx_pos, facing_dir, col, Vector3(2.05 * reach_mult, 0.24, 0.95), 0.18, -18.0)
 		SfxHelper.play(vfx_parent, "dash", -15.0, 1.48)
 	elif move_id in ["d_c", "d_x"]:
 		VfxHelper.spawn_slash_arc(vfx_parent, vfx_pos, facing_dir, col, Vector3(2.3 * reach_mult, 0.26, 1.05), 0.22, -12.0)
-		VfxHelper.spawn_shockwave_ring(vfx_parent, vfx_pos, col, 0.28, 2.6, 0.18)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, vfx_pos + facing_dir * 0.5, col, 0.28, 2.6, 0.18)
 		SfxHelper.play(vfx_parent, "dash", -12.0, 1.25)
 	elif move_id in ["air_c", "air_x", "x_chase", "x_chase_1", "x_chase_2"]:
 		VfxHelper.spawn_slash_arc(vfx_parent, vfx_pos, facing_dir, col, Vector3(2.15 * reach_mult, 0.25, 0.95), 0.20, 48.0)
 		SfxHelper.play(vfx_parent, "dash", -14.0, 1.38)
 	else:
-		# Snappy c1 opening diagonal slash!
-		VfxHelper.spawn_slash_arc(vfx_parent, vfx_pos, facing_dir, col, Vector3(1.85 * reach_mult, 0.24, 0.90), 0.17, 16.0)
+		VfxHelper.spawn_slash_arc(vfx_parent, vfx_pos, facing_dir, col, Vector3(1.95 * reach_mult, 0.24, 0.92), 0.17, 8.0)
 		SfxHelper.play(vfx_parent, "dash", -15.0, 1.35)
 
 func _perform_melee_check(
