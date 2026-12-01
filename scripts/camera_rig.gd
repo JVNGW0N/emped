@@ -16,7 +16,21 @@ var camera: Camera3D
 var _trauma: float = 0.0
 var _shake_time: float = 0.0
 var _fov_punch: float = 0.0
+var _fov_kick_target: float = 0.0
+var _fov_kick_current: float = 0.0
+var _fov_kick_timer: float = 0.0
+var _fov_kick_dur: float = 0.0
 var _slowmo_timer: float = 0.0
+
+var _punch_offset: Vector3 = Vector3.ZERO
+var _punch_vel: Vector3 = Vector3.ZERO
+var _punch_roll: float = 0.0
+var _punch_roll_vel: float = 0.0
+
+var _dramatic_target: Vector3 = Vector3.ZERO
+var _dramatic_weight: float = 0.0
+var _dramatic_timer: float = 0.0
+var _dramatic_total_dur: float = 0.0
 
 var _impact_layer: CanvasLayer = null
 var _impact_rect: ColorRect = null
@@ -61,6 +75,11 @@ func _setup_impact_overlay() -> void:
 	_impact_mat.set_shader_parameter("impact_mode", 0)
 	_impact_mat.set_shader_parameter("speedline_alpha", 0.0)
 	_impact_mat.set_shader_parameter("accent_color", Color.WHITE)
+	_impact_mat.set_shader_parameter("focus_uv", Vector2(0.5, 0.5))
+	VfxHelper._bind_optional_vfx_tex(_impact_mat, PackedStringArray([
+		"res://assets/textures/vfx/manga_speedlines.png",
+		"res://assets/textures/vfx/impact_speedlines.png",
+	]))
 	_impact_rect.material = _impact_mat
 	_impact_layer.add_child(_impact_rect)
 
@@ -86,6 +105,30 @@ func add_shake(amount: float) -> void:
 
 func add_fov_punch(degrees: float) -> void:
 	_fov_punch = maxf(_fov_punch, degrees)
+
+## Applies a directional knock-punch camera impulse along hit_dir with elastic spring recovery.
+func punch_impact(hit_dir: Vector3, intensity: float = 1.0) -> void:
+	var dir := hit_dir.normalized() if hit_dir.length_squared() > 0.0001 else Vector3.RIGHT
+	var power := clampf(intensity, 0.1, 3.0)
+	var kick := Vector3(dir.x, dir.y * 0.45, dir.z * 0.72) * (power * 0.44)
+	_punch_offset += kick * 0.52
+	_punch_vel += kick * 14.5
+	_punch_roll += -dir.x * power * 1.45
+	_punch_roll_vel += -dir.x * power * 28.0
+	add_shake(clampf(power * 0.14, 0.0, 0.36))
+
+## Temporarily kicks camera FOV by delta_fov (negative zooms in on impact, positive widens on dash) and eases back.
+func kick_fov(delta_fov: float, duration: float = 0.16) -> void:
+	_fov_kick_target = clampf(delta_fov, -18.0, 18.0)
+	_fov_kick_dur = maxf(0.04, duration)
+	_fov_kick_timer = _fov_kick_dur
+
+## Smoothly biases the camera focus toward target_pos for a dramatic anime beat before releasing.
+func set_dramatic_focus(target_pos: Vector3, weight: float = 0.35, duration: float = 0.30) -> void:
+	_dramatic_target = _clamped_focus(target_pos)
+	_dramatic_weight = clampf(weight, 0.0, 0.92)
+	_dramatic_total_dur = maxf(0.04, duration)
+	_dramatic_timer = _dramatic_total_dur
 
 func trigger_slowmo(scale_val: float = 0.25, real_duration: float = 0.16) -> void:
 	if DisplayServer.get_name() == "headless":
@@ -121,7 +164,7 @@ func _apply_impact_uniforms() -> void:
 			flash_a = 0.92
 		else:
 			mode = 0
-			flash_a = 0.78
+			flash_a = 0.80
 	var speed_a := 0.0
 	if _speedline_timer > 0.0:
 		var sl_frac := clampf(_speedline_timer / maxf(_speedline_total_dur, 0.001), 0.0, 1.0)
@@ -171,30 +214,73 @@ func _process(delta: float) -> void:
 		focus = (min_p + max_p) * 0.5
 		separation = min_p.distance_to(max_p)
 
-	var zoom_extra := clampf((separation - 7.0) * 0.50, 0.0, 12.5)
-	var desired_pos := focus + base_offset + Vector3(0.0, zoom_extra * 0.78, zoom_extra * 0.88)
-	global_position = global_position.lerp(desired_pos, clampf(follow_speed * real_dt, 0.0, 1.0))
+	var dramatic_pull := 0.0
+	if _dramatic_timer > 0.0:
+		_dramatic_timer = maxf(0.0, _dramatic_timer - real_dt)
+		var d_frac := clampf(_dramatic_timer / maxf(_dramatic_total_dur, 0.001), 0.0, 1.0)
+		var eff_w := _dramatic_weight * minf(1.0, d_frac / 0.35)
+		focus = focus.lerp(_dramatic_target, eff_w)
+		dramatic_pull = eff_w
 
-	if _fov_punch > 0.01:
-		camera.fov = lerpf(camera.fov, base_fov - _fov_punch, clampf(real_dt * 26.0, 0.0, 1.0))
+	var zoom_extra := clampf((separation - 7.0) * 0.50, 0.0, 12.5)
+	var desired_pos := focus + base_offset + Vector3(0.0, zoom_extra * 0.78 - dramatic_pull * 1.35, zoom_extra * 0.88 - dramatic_pull * 1.45)
+	var eff_follow := follow_speed * (1.45 if dramatic_pull > 0.01 else 1.0)
+	global_position = global_position.lerp(desired_pos, clampf(eff_follow * real_dt, 0.0, 1.0))
+
+	# Combine legacy add_fov_punch + bidirectional kick_fov
+	var fov_kick_target_here := 0.0
+	if _fov_kick_timer > 0.0:
+		_fov_kick_timer = maxf(0.0, _fov_kick_timer - real_dt)
+		var k_frac := clampf(_fov_kick_timer / maxf(_fov_kick_dur, 0.001), 0.0, 1.0)
+		var env := 1.0 if k_frac > 0.72 else pow(k_frac / 0.72, 1.6)
+		fov_kick_target_here = _fov_kick_target * env
+	_fov_kick_current = lerpf(_fov_kick_current, fov_kick_target_here, clampf(real_dt * 34.0, 0.0, 1.0))
+
+	var target_fov := clampf(base_fov - _fov_punch + _fov_kick_current, 24.0, 72.0)
+	if _fov_punch > 0.01 or absf(_fov_kick_current) > 0.01 or _fov_kick_timer > 0.0:
+		camera.fov = lerpf(camera.fov, target_fov, clampf(real_dt * 28.0, 0.0, 1.0))
 		_fov_punch = move_toward(_fov_punch, 0.0, real_dt * 28.0)
 	else:
 		camera.fov = lerpf(camera.fov, base_fov, clampf(real_dt * 12.0, 0.0, 1.0))
 
+	# Critically damped spring for directional punch offset & roll
+	if _punch_offset.length_squared() > 0.00001 or _punch_vel.length_squared() > 0.0001:
+		var spring_dt := minf(real_dt, 0.033)
+		var accel := -_punch_offset * 240.0 - _punch_vel * 22.0
+		_punch_vel += accel * spring_dt
+		_punch_offset += _punch_vel * spring_dt
+	else:
+		_punch_offset = Vector3.ZERO
+		_punch_vel = Vector3.ZERO
+
+	if absf(_punch_roll) > 0.005 or absf(_punch_roll_vel) > 0.01:
+		var roll_dt := minf(real_dt, 0.033)
+		var r_acc := -_punch_roll * 260.0 - _punch_roll_vel * 24.0
+		_punch_roll_vel += r_acc * roll_dt
+		_punch_roll += _punch_roll_vel * roll_dt
+	else:
+		_punch_roll = 0.0
+		_punch_roll_vel = 0.0
+
+	var shake_pos := Vector3.ZERO
+	var shake_pitch := 0.0
+	var shake_roll := 0.0
 	if _trauma > 0.0:
 		_shake_time += real_dt * 58.0
 		var shake := _trauma * _trauma
-		camera.position = Vector3(
+		shake_pos = Vector3(
 			sin(_shake_time * 1.7) * 0.52 * shake,
 			cos(_shake_time * 2.3) * 0.42 * shake,
 			0.0
 		)
-		camera.rotation_degrees = Vector3(
-			pitch_degrees + sin(_shake_time * 1.9) * 1.6 * shake,
-			0.0,
-			cos(_shake_time * 2.1) * 2.1 * shake
-		)
+		shake_pitch = sin(_shake_time * 1.9) * 1.6 * shake
+		shake_roll = cos(_shake_time * 2.1) * 2.1 * shake
 		_trauma = maxf(0.0, _trauma - real_dt * 2.8)
+
+	var desired_cam_pos := _punch_offset + shake_pos
+	if _trauma > 0.0 or _punch_offset.length_squared() > 0.00001:
+		camera.position = desired_cam_pos
+		camera.rotation_degrees = Vector3(pitch_degrees + shake_pitch, 0.0, shake_roll + _punch_roll)
 	else:
 		camera.position = camera.position.lerp(Vector3.ZERO, clampf(real_dt * 18.0, 0.0, 1.0))
 		camera.rotation_degrees = Vector3(pitch_degrees, 0.0, 0.0)

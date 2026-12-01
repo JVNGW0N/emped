@@ -1,10 +1,13 @@
 shader_type spatial;
 render_mode diffuse_toon, specular_toon;
 
+// Anime Cel Shading v2 (Guilty Gear Strive / Granblue Fantasy Versus style)
+// 100% backward-compatible with all legacy uniforms + optional albedo/normal texture support.
+
 uniform vec4 albedo_color : source_color = vec4(0.2, 0.45, 0.96, 1.0);
 uniform vec4 rim_color : source_color = vec4(0.85, 0.95, 1.0, 1.0);
 uniform float rim_power : hint_range(1.0, 6.0) = 2.8;
-uniform float rim_strength : hint_range(0.0, 1.5) = 0.42;
+uniform float rim_strength : hint_range(0.0, 1.5) = 0.24;
 uniform float flash_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float freeze_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float alpha_val : hint_range(0.0, 1.0) = 1.0;
@@ -18,6 +21,30 @@ uniform vec4 region_pants_color : source_color = vec4(0.14, 0.17, 0.27, 1.0);
 uniform vec4 region_glove_color : source_color = vec4(0.22, 0.22, 0.28, 1.0);
 uniform vec4 region_boot_color : source_color = vec4(0.14, 0.13, 0.18, 1.0);
 uniform vec4 region_trim_color : source_color = vec4(0.16, 0.16, 0.22, 1.0);
+
+// Cel Shading v2 uniforms (WebGL2 safe defaults)
+uniform vec4 shadow_tint : source_color = vec4(0.54, 0.50, 0.82, 1.0);
+uniform vec4 key_warm_tint : source_color = vec4(0.95, 0.91, 0.85, 1.0);
+uniform float specular_strength : hint_range(0.0, 2.0) = 0.16;
+uniform float specular_size : hint_range(0.5, 0.99) = 0.94;
+uniform float gradient_strength : hint_range(0.0, 0.5) = 0.14;
+
+// Optional texture hooks (default disabled = 0.0)
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;
+uniform float use_albedo_tex : hint_range(0.0, 1.0) = 0.0;
+uniform sampler2D detail_normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform float use_detail_normal : hint_range(0.0, 1.0) = 0.0;
+uniform float detail_normal_scale : hint_range(0.0, 2.0) = 0.65;
+uniform float detail_normal_uv_scale : hint_range(1.0, 24.0) = 8.0;
+
+varying float v_world_up;
+varying float v_local_y;
+
+void vertex() {
+	vec3 wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	v_world_up = clamp(wn.y * 0.5 + 0.5, 0.0, 1.0);
+	v_local_y = clamp(VERTEX.y / 1.68, 0.0, 1.0);
+}
 
 void fragment() {
 	vec3 raw_col = albedo_color.rgb;
@@ -44,24 +71,85 @@ void fragment() {
 			region_boot_color.rgb * w_boot
 		) * inv_tot;
 		skin_mask = clamp((w_skin + w_fore * forearm_skin_mix) * inv_tot, 0.0, 1.0);
+		// Also catch bare-torso skin regions (e.g. Lee Sin chest) mapped onto primary/secondary slots
+		float raw_skin = smoothstep(0.06, 0.18, raw_col.r - raw_col.g)
+			* smoothstep(0.03, 0.13, raw_col.g - raw_col.b)
+			* smoothstep(0.45, 0.72, raw_col.r)
+			* smoothstep(0.28, 0.42, raw_col.b);
+		skin_mask = clamp(max(skin_mask, raw_skin), 0.0, 1.0);
+	} else {
+		float peach_skin = smoothstep(0.06, 0.18, raw_col.r - raw_col.g)
+			* smoothstep(0.04, 0.14, raw_col.g - raw_col.b)
+			* smoothstep(0.35, 0.65, raw_col.r);
+		skin_mask = peach_skin * (1.0 - step(0.24, rim_strength));
 	}
+
+	if (use_albedo_tex > 0.5) {
+		raw_col *= texture(albedo_tex, UV).rgb;
+	}
+	if (use_detail_normal > 0.5 && skin_mask < 0.85) {
+		NORMAL_MAP = texture(detail_normal_tex, UV * detail_normal_uv_scale).rgb;
+		NORMAL_MAP_DEPTH = detail_normal_scale * (1.0 - skin_mask);
+	} else {
+		NORMAL_MAP = vec3(0.5, 0.5, 1.0);
+		NORMAL_MAP_DEPTH = 0.0;
+	}
+
+	// Subtle 3D value gradient (lower limbs grounded, chest/shoulders crisp; gently reduced on skin)
+	float body_grad = (use_region_palette > 0.5) ? mix(v_world_up, v_local_y, 0.65) : v_world_up;
+	float grad_mod = mix(1.0 - gradient_strength * 0.55, 1.0 + gradient_strength * 0.38, body_grad);
+	raw_col *= mix(grad_mod, 1.0, skin_mask * 0.55);
 
 	vec3 base = mix(raw_col, vec3(0.45, 0.90, 1.0), freeze_amount * 0.72);
 	ALBEDO = mix(base, vec3(1.0, 0.98, 0.92), flash_amount);
-	ROUGHNESS = mix(0.62, 0.76, skin_mask);
-	METALLIC = mix(0.08, 0.01, skin_mask);
-	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), rim_power);
-	float effective_rim = rim_strength * mix(0.55, 0.16, skin_mask);
+	// Encode skin_mask smoothly in ROUGHNESS so light() suppresses skin specular & shifts shadow warmth
+	ROUGHNESS = mix(0.56, 0.82, skin_mask);
+	METALLIC = mix(0.08, 0.0, skin_mask);
+
+	float fres = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), rim_power);
 	vec3 freeze_glow = vec3(0.35, 0.85, 0.98) * (fres * 1.45 + 0.22) * freeze_amount;
-	EMISSION = rim_color.rgb * fres * effective_rim + vec3(1.35, 1.30, 1.15) * flash_amount + freeze_glow;
+	// Rim light is computed directionally in light() so shadow/front zones never look plastic!
+	EMISSION = vec3(1.35, 1.30, 1.15) * flash_amount + freeze_glow;
 	// Invincibility blink handled via visual_root.visible toggle to keep Early-Z intact (alpha_val uniform retained)
 	EMISSION += vec3(0.0) * alpha_val;
 }
 
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
-	// Crisp 3-band anime cel shading (Godot multiplies DIFFUSE_LIGHT by ALBEDO automatically, normalize by PI)
-	float band = smoothstep(-0.08, 0.04, ndl) * 0.62 + smoothstep(0.45, 0.56, ndl) * 0.38;
-	band = mix(0.42, 0.98, band);
-	DIFFUSE_LIGHT += (LIGHT_COLOR / PI) * ATTENUATION * band;
+	float shadow_cut = smoothstep(0.18, 0.52, ATTENUATION);
+	float band_lit = smoothstep(-0.06, 0.04, ndl) * shadow_cut;
+	float band_key = smoothstep(0.36, 0.48, ndl) * shadow_cut;
+	float is_skin = smoothstep(0.64, 0.78, ROUGHNESS);
+
+	// 3-tier Guilty Gear / Granblue hue-shifted cel lighting:
+	// Cool saturated indigo-plum shadows on clothing/armor; warm coral-rose shadows on skin
+	vec3 skin_shadow = vec3(0.42, 0.22, 0.26);
+	vec3 effective_shadow = mix(shadow_tint.rgb, skin_shadow, is_skin);
+	vec3 mid_tint = mix(vec3(0.82, 0.81, 0.85), vec3(0.75, 0.71, 0.69), is_skin);
+	vec3 key_tint = mix(key_warm_tint.rgb, vec3(0.82, 0.77, 0.72), is_skin);
+
+	vec3 cel_col = mix(effective_shadow, mid_tint, band_lit);
+	cel_col = mix(cel_col, key_tint, band_key);
+	DIFFUSE_LIGHT += (LIGHT_COLOR / PI) * cel_col;
+
+	// Subtle chromatic shadow bounce so deep reds/darks still pick up rich indigo/plum depth in shadow
+	vec3 bounce_tint = mix(vec3(0.020, 0.014, 0.052), vec3(0.022, 0.008, 0.012), is_skin);
+	SPECULAR_LIGHT += (LIGHT_COLOR / PI) * (1.0 - band_lit) * bounce_tint;
+
+	// Crisp anime specular band on hair, armor, and cloth folds (softly suppressed on skin)
+	vec3 half_vec = normalize(LIGHT + VIEW);
+	float ndh = max(dot(NORMAL, half_vec), 0.0);
+	float spec_band = smoothstep(specular_size - 0.03, specular_size + 0.012, ndh);
+	float spec_core = smoothstep(specular_size + 0.045, specular_size + 0.072, ndh);
+	float spec_mask = (spec_band * 0.62 + spec_core * 0.46) * band_lit * shadow_cut;
+	float skin_spec_gate = mix(1.0, 0.04, is_skin);
+	vec3 spec_col = mix(vec3(0.96, 0.98, 1.05), ALBEDO * 0.45 + vec3(0.60), 0.32);
+	SPECULAR_LIGHT += spec_col * (LIGHT_COLOR / PI) * spec_mask * specular_strength * skin_spec_gate;
+
+	// Directional light-aligned back-rim kick (elevates silhouette cleanly without plastic glow)
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), rim_power);
+	float rim_step = smoothstep(0.38, 0.58, fres);
+	float dir_gate = smoothstep(-0.20, 0.30, ndl) * shadow_cut;
+	float rim_skin_gate = mix(0.65, 0.12, is_skin);
+	SPECULAR_LIGHT += rim_color.rgb * (LIGHT_COLOR / PI) * rim_step * dir_gate * rim_strength * rim_skin_gate;
 }

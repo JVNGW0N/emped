@@ -1,9 +1,9 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 
-// Stylized Anime Sky Cloud-Sea Shader (Skypiea / Dragon Ball / Naruto Storm vibe)
-// Layered scrolling fluffy cumulus billows with sunlit golden crests, azure undersides,
-// and seamless radial horizon fade. 100% WebGL2 (gl_compatibility) safe.
+// Stylized Anime Sky Cloud-Sea Shader v2 (Granblue Fantasy / Studio Ghibli Laputa feel)
+// Multi-octave sculpted cumulus billows with sunlit silver-gold backlit crests,
+// luminous azure-cobalt cloud bellies, and silky atmospheric horizon fade.
 
 uniform vec4 cloud_sun_top : source_color = vec4(1.0, 0.96, 0.86, 1.0);
 uniform vec4 cloud_mid : source_color = vec4(0.84, 0.92, 1.0, 1.0);
@@ -37,7 +37,10 @@ float vnoise(vec2 p) {
 }
 
 float fbm_cloud(vec2 p) {
-	return vnoise(p) * 0.64 + vnoise(p * 2.15 + vec2(3.7, -2.4)) * 0.36;
+	float v = vnoise(p) * 0.58;
+	v += vnoise(p * 2.12 + vec2(3.7, -2.4)) * 0.28;
+	v += vnoise(p * 4.35 + vec2(-5.2, 1.9)) * 0.14;
+	return v;
 }
 
 void vertex() {
@@ -47,34 +50,34 @@ void vertex() {
 void fragment() {
 	vec2 flow = normalize(drift_dir + vec2(0.0001)) * TIME * scroll_speed;
 	vec2 uv_a = UV * cloud_scale + flow;
-	vec2 uv_b = UV * (cloud_scale * 1.65) - flow * 0.62 + vec2(7.3, -4.1);
+	vec2 uv_b = UV * (cloud_scale * 1.75) - flow * 0.58 + vec2(7.3, -4.1);
 
-	// Domain warp for fluffy rounded anime cumulus billows (WebGL2 fast path)
-	float warp = vnoise(uv_a * 0.85 + vec2(1.2, 4.6)) - 0.5;
-	vec2 warped_a = uv_a + vec2(warp, -warp * 0.85) * 0.58;
+	// Domain warp for billowy Ghibli cumulus silhouettes
+	float warp = vnoise(uv_a * 0.82 + vec2(1.2, 4.6)) - 0.5;
+	vec2 warped_a = uv_a + vec2(warp, -warp * 0.85) * 0.62;
 
 	float puff_a = fbm_cloud(warped_a);
 	float puff_b = vnoise(uv_b);
-	float density = puff_a * 0.68 + puff_b * 0.32;
+	float density = puff_a * 0.72 + puff_b * 0.28;
 
-	// Directional faux-sun slope across cloud billow (sun from upper-right-front)
-	float puff_lit = vnoise(warped_a + vec2(-0.20, -0.15));
-	float sun_slope = clamp((density - puff_lit) * 2.8 + 0.52, 0.0, 1.0);
+	// Directional faux-sun slope + silver-lining backlit rim along cloud ridges
+	float puff_lit = vnoise(warped_a + vec2(-0.22, -0.16));
+	float sun_slope = clamp((density - puff_lit) * 3.1 + 0.52, 0.0, 1.0);
 
-	// Stylized anime cel-stepped cloud bands (azure underside -> mid cumulus -> golden sunlit crest)
 	float threshold = 1.0 - coverage;
-	float shape = smoothstep(threshold - 0.12, threshold + 0.24, density);
-	float mid_band = smoothstep(0.28, 0.56, shape * 0.72 + sun_slope * 0.35);
-	float top_band = smoothstep(0.64, 0.86, shape * 0.62 + sun_slope * 0.48);
+	float shape = smoothstep(threshold - 0.14, threshold + 0.22, density);
+	float mid_band = smoothstep(0.24, 0.54, shape * 0.70 + sun_slope * 0.36);
+	float top_band = smoothstep(0.60, 0.84, shape * 0.58 + sun_slope * 0.52);
+	float crest_rim = smoothstep(0.78, 0.95, sun_slope) * smoothstep(0.20, 0.65, shape);
 
 	vec3 col = mix(cloud_shadow.rgb, cloud_mid.rgb, mid_band);
-	col = mix(col, cloud_sun_top.rgb, top_band);
+	col = mix(col, cloud_sun_top.rgb, clamp(top_band + crest_rim * 0.45, 0.0, 1.0));
 
-	// Seamless radial horizon fade so plane boundaries dissolve smoothly into sky mist
+	// Atmospheric aerial perspective toward horizon
 	float dist = length(v_world_pos.xz);
-	float edge_fade = 1.0 - smoothstep(fade_radius * 0.48, fade_radius, dist);
-	float horizon_blend = smoothstep(fade_radius * 0.35, fade_radius * 0.92, dist);
-	col = mix(col, horizon_tint.rgb, horizon_blend * 0.65);
+	float edge_fade = 1.0 - smoothstep(fade_radius * 0.46, fade_radius, dist);
+	float horizon_blend = smoothstep(fade_radius * 0.30, fade_radius * 0.90, dist);
+	col = mix(col, horizon_tint.rgb, horizon_blend * 0.72);
 
 	ALBEDO = col;
 	ALPHA = clamp(shape * opacity * edge_fade, 0.0, 0.96);

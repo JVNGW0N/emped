@@ -891,69 +891,23 @@ static func _build_kaido_base(
 		Color(0.68, 0.06, 0.36), Color(0.96, 0.30, 1.0), 0.84, 2.3, 3.2, 5.2
 	)
 
-	# Right Hand: Iconic Massive Spiked Iron Kanabo — Hassaikai (팔재계)
+	# Right Hand: Sculpted GLB Spiked Iron Kanabo — Hassaikai (팔재계) + Conqueror's Haki Aura
 	if right_hand != null:
-		# Tapered dark-iron octagonal kanabo body (z = -0.25 .. +1.75)
-		var club_pts: PackedVector3Array = PackedVector3Array([
-			Vector3(0.0, 0.0, -0.25),
-			Vector3(0.0, 0.0, 0.08),
-			Vector3(0.0, 0.0, 0.36),
-			Vector3(0.0, 0.0, 0.72),
-			Vector3(0.0, 0.0, 1.10),
-			Vector3(0.0, 0.0, 1.48),
-			Vector3(0.0, 0.0, 1.66),
-			Vector3(0.0, 0.0, 1.75),
-		])
-		var club_rads: PackedFloat32Array = PackedFloat32Array([
-			0.044, 0.042, 0.056, 0.094, 0.126, 0.148, 0.132, 0.072,
-		])
-		MB.add_mesh(right_hand, MB.build_lofted_tube(club_pts, club_rads, 8, true, true), iron_mat)
+		var kanabo_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/kanabo_hassaikai.glb", false)
+		if kanabo_glb != null:
+			kanabo_glb.name = "KaidoHassaikai"
+			kanabo_glb.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+			right_hand.add_child(kanabo_glb)
+		else:
+			var fallback_pts: PackedVector3Array = PackedVector3Array([
+				Vector3(0.0, 0.0, -0.25), Vector3(0.0, 0.0, 0.50), Vector3(0.0, 0.0, 1.48), Vector3(0.0, 0.0, 1.75),
+			])
+			var fallback_rads: PackedFloat32Array = PackedFloat32Array([0.044, 0.075, 0.148, 0.072])
+			MB.add_mesh(right_hand, MB.build_lofted_tube(fallback_pts, fallback_rads, 8, true, true), iron_mat)
 
-		# Leather-wrapped grip with diagonal wrap ribs + iron pommel ring
-		MB.add_cyl(
-			right_hand, 0.049, 0.050, 0.46,
-			Vector3(0.0, 0.0, 0.04), leather_mat, Vector3(90.0, 0.0, 0.0), 12
-		)
-		for gi: int in 6:
-			var gz: float = -0.15 + float(gi) * 0.076
-			MB.add_torus(
-				right_hand, 0.044, 0.057, Vector3(0.0, 0.0, gz), leather_mat, Vector3(80.0, 0.0, 12.0)
-			)
-		MB.add_torus(right_hand, 0.048, 0.068, Vector3(0.0, 0.0, -0.27), iron_mat, Vector3(0.0, 90.0, 0.0))
-
-		# Forged iron collar & Glowing Violet-Crimson Conqueror's Haki Ring Band
-		MB.add_cyl(
-			right_hand, 0.088, 0.072, 0.11,
-			Vector3(0.0, 0.0, 0.36), iron_mat, Vector3(90.0, 0.0, 0.0), 8
-		)
+		# Glowing Violet-Crimson Conqueror's Haki Ring Bands framing barrel
 		MB.add_torus(right_hand, 0.074, 0.104, Vector3(0.0, 0.0, 0.42), haki_ring_mat, Vector3(90.0, 0.0, 0.0))
-		MB.add_torus(right_hand, 0.155, 0.195, Vector3(0.0, 0.0, 1.18), haki_aura_mat, Vector3(78.0, 18.0, 0.0))
-
-		# 18 Sharp Conical Iron Studs in 3 staggered rows (6 studs x 3 rows = 18!)
-		var row_zs: PackedFloat32Array = PackedFloat32Array([0.84, 1.18, 1.50])
-		var row_rads: PackedFloat32Array = PackedFloat32Array([0.106, 0.132, 0.148])
-		for r_idx: int in 3:
-			var z_pos: float = row_zs[r_idx]
-			var barrel_r: float = row_rads[r_idx]
-			var phase: float = (PI / 6.0) if (r_idx % 2 == 1) else 0.0
-			for k: int in 6:
-				var ang: float = (float(k) / 6.0) * TAU + phase
-				var dx: float = cos(ang)
-				var dy: float = sin(ang)
-				var stud_r: float = barrel_r + 0.036
-				MB.add_cyl(
-					right_hand,
-					0.005, 0.036, 0.098,
-					Vector3(dx * stud_r, dy * stud_r, z_pos),
-					spike_mat,
-					Vector3(0.0, 0.0, rad_to_deg(ang) - 90.0),
-					8
-				)
-		# Heavy nose iron cap stud at kanabo tip
-		MB.add_cyl(
-			right_hand, 0.008, 0.048, 0.105,
-			Vector3(0.0, 0.0, 1.79), spike_mat, Vector3(90.0, 0.0, 0.0), 8
-		)
+		MB.add_torus(right_hand, 0.165, 0.205, Vector3(0.0, 0.0, 1.18), haki_aura_mat, Vector3(78.0, 18.0, 0.0))
 
 		# Crackling Conqueror's Haki lightning crystal arcs near the club head
 		var haki_arc: ArrayMesh = MB.build_faceted_shard(0.32, 0.022, 4, 0.35)

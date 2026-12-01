@@ -84,6 +84,7 @@ var accessory_cfg: Dictionary = {}
 var max_hp: float = 100.0
 const AWAKENING_DURATION := 14.0
 const RIG_DISPATCHER := preload("res://scripts/rig/rig_dispatcher.gd")
+const BLADE_TRAIL_SCRIPT := preload("res://scripts/vfx_blade_trail.gd")
 const ACC_BASIC_MOVES := preload("res://scripts/rig/accessory_basic_moves.gd")
 const GLOBAL_KB_HORIZ_SCALE := 0.78
 const GLOBAL_KB_VERT_SCALE := 0.86
@@ -211,6 +212,10 @@ var _chase_afterimage_timer: float = 0.0
 var collision_shape: CollisionShape3D
 var visual_root: Node3D
 var sd_rig: SDCharacterRig
+var _blade_trail_primary: BladeTrail3D
+var _blade_trail_secondary: BladeTrail3D
+var _trail_active_emitting: bool = false
+var _trail_move_id: String = ""
 var left_hand_attach: Node3D
 var right_hand_attach: Node3D
 var guard_shield: MeshInstance3D
@@ -456,6 +461,14 @@ func _ensure_hierarchy() -> void:
 	sd_rig.build()
 	visual_root.add_child(sd_rig)
 
+	_blade_trail_primary = BLADE_TRAIL_SCRIPT.new()
+	_blade_trail_primary.name = "BladeTrailPrimary"
+	visual_root.add_child(_blade_trail_primary)
+
+	_blade_trail_secondary = BLADE_TRAIL_SCRIPT.new()
+	_blade_trail_secondary.name = "BladeTrailSecondary"
+	visual_root.add_child(_blade_trail_secondary)
+
 	left_hand_attach = sd_rig.left_hand_attach
 	right_hand_attach = sd_rig.right_hand_attach
 
@@ -611,6 +624,7 @@ func apply_style(new_style: CharacterStyleData.StyleId, reset_resources: bool = 
 func equip_accessory(new_acc: CharacterStyleData.AccessoryId) -> void:
 	if is_awakened:
 		_end_awakening()
+	_clear_blade_trails()
 	accessory_id = new_acc
 	accessory_cfg = CharacterStyleData.get_accessory_config(accessory_id)
 	_rebuild_accessory_visuals()
@@ -1527,6 +1541,7 @@ func _clear_combat_timers() -> void:
 	_hitstop_shake_axis = Vector3.RIGHT
 	if visual_root:
 		visual_root.position = Vector3.ZERO
+	_clear_blade_trails()
 	freeze_timer = 0.0
 	if sd_rig:
 		sd_rig.set_frozen(false)
@@ -1763,18 +1778,22 @@ func _physics_process(delta: float) -> void:
 		_set_invincible_visual(invincible_timer > 0.0)
 		_update_visual_facing()
 		_rig_update_pose(delta, int(state), global_position.y <= 0.35, 1.0 if state == State.MOVE else 0.0, _attack_phase, str(_active_move.get("id", "")), 0.5, get_weapon_archetype(), 0.35)
+		_update_blade_trails(delta)
 		return
 
 	if is_dead_or_respawning or state == State.DEAD:
 		return
 
-	# Hitstop freeze frames: freeze attacker solid & micro-vibrate victim along hit axis!
+	# Hitstop freeze frames: freeze attacker & trail ribbons solid, micro-vibrate victim (~+-0.04m)!
 	if _hitstop_timer > 0.0:
 		_hitstop_timer -= delta
+		_freeze_blade_trails_on_hitstop()
 		if visual_root and _hitstop_shake_amp > 0.0:
-			var phase := sin(_hitstop_timer * 185.0)
+			var phase := sin(_hitstop_timer * 210.0)
 			var decay := clampf(_hitstop_timer / 0.09, 0.25, 1.0)
-			visual_root.position = _hitstop_shake_axis * (phase * _hitstop_shake_amp * decay)
+			var jit_dir := (Vector3.RIGHT * 0.55 + _hitstop_shake_axis * 0.45)
+			jit_dir = jit_dir.normalized() if jit_dir.length_squared() > 0.001 else Vector3.RIGHT
+			visual_root.position = jit_dir * (phase * _hitstop_shake_amp * decay)
 		if _hitstop_timer <= 0.0:
 			_hitstop_timer = 0.0
 			_hitstop_shake_amp = 0.0
@@ -1961,6 +1980,7 @@ func _physics_process(delta: float) -> void:
 			else:
 				phase_prog = clampf((_attack_elapsed - wind_t - act_t) / maxf(rec_t, 0.01), 0.0, 1.0)
 		_rig_update_pose(delta, int(state), is_on_floor(), spd_ratio, _attack_phase, str(_active_move.get("id", "")), atk_prog, get_weapon_archetype(), phase_prog)
+		_update_blade_trails(delta)
 
 
 static func _get_special_sync_table() -> Dictionary:
@@ -2174,6 +2194,139 @@ func _rig_update_pose(delta: float, st: int, grounded: bool, spd_ratio: float, a
 	else:
 		sd_rig.update_pose(delta, st, grounded, spd_ratio, atk_phase, move_id, atk_prog, arch, phase_prog)
 
+func _clear_blade_trails() -> void:
+	_trail_active_emitting = false
+	_trail_move_id = ""
+	if is_instance_valid(_blade_trail_primary):
+		_blade_trail_primary.clear_trail()
+	if is_instance_valid(_blade_trail_secondary):
+		_blade_trail_secondary.clear_trail()
+
+func _freeze_blade_trails_on_hitstop() -> void:
+	if is_instance_valid(_blade_trail_primary) and _blade_trail_primary.is_active():
+		_blade_trail_primary.tick(0.0)
+	if is_instance_valid(_blade_trail_secondary) and _blade_trail_secondary.is_active():
+		_blade_trail_secondary.tick(0.0)
+
+func _resolve_trail_colors() -> Array[Color]:
+	var base_col: Color = accessory_cfg.get("color", style_cfg.get("color", Color(0.28, 0.86, 1.0)))
+	var p_col := base_col.lightened(0.22)
+	var s_col := base_col.lerp(Color(1.0, 0.94, 0.72), 0.32)
+	match accessory_id:
+		CharacterStyleData.AccessoryId.WIND_KATANA:
+			p_col = Color(0.76, 0.26, 1.0) # Enma violet Conqueror Haki
+			s_col = Color(0.18, 0.96, 0.56) # Kitetsu / Wado emerald slash
+		CharacterStyleData.AccessoryId.LOL_LEESIN:
+			p_col = Color(1.0, 0.74, 0.14)
+			s_col = Color(1.0, 0.42, 0.08)
+		CharacterStyleData.AccessoryId.RASENGAN_SCROLL:
+			if is_awakened:
+				p_col = Color(1.0, 0.68, 0.10)
+				s_col = Color(1.0, 0.42, 0.06)
+			else:
+				p_col = Color(0.26, 0.88, 1.0)
+				s_col = Color(1.0, 0.64, 0.14)
+		CharacterStyleData.AccessoryId.RUBBER_FIST:
+			p_col = Color(0.96, 0.16, 0.22)
+			s_col = Color(1.0, 0.58, 0.18)
+		CharacterStyleData.AccessoryId.NARUTO_ITACHI:
+			p_col = Color(0.98, 0.42, 0.10) if is_awakened else Color(0.92, 0.12, 0.16)
+			s_col = Color(0.98, 0.76, 0.22)
+		CharacterStyleData.AccessoryId.OP_KAIDO:
+			p_col = Color(0.84, 0.22, 1.0)
+			s_col = Color(1.0, 0.38, 0.22)
+	return [p_col, s_col]
+
+func _sample_trail_segment(is_secondary: bool) -> Array[Vector3]:
+	var f := Vector3(facing_dir.x, 0.0, facing_dir.z)
+	f = f.normalized() if f.length_squared() > 0.001 else Vector3.FORWARD
+	var arch := get_weapon_archetype()
+	var move_id := str(_active_move.get("id", ""))
+	var sock := str(_active_move.get("emit_socket", ""))
+	var mstyle := str(_active_move.get("motion_style", ""))
+
+	if is_awakened and accessory_id == CharacterStyleData.AccessoryId.RASENGAN_SCROLL:
+		var paw_sock := "left_hand" if is_secondary else "right_hand"
+		var pxf := sd_rig.get_attack_emit_transform(paw_sock)
+		var pdir := (-pxf.basis.z).lerp(f, 0.35).normalized()
+		return [pxf.origin - pdir * 0.22, pxf.origin + pdir * 0.34]
+
+	if arch in ["sword", "dual_sword", "heavy"] or (is_awakened and sd_rig._awakening_form in ["susanoo", "kaido_hybrid"]):
+		var hand_sock := "left_hand" if is_secondary else "right_hand"
+		var tip_sock := "left_weapon_tip" if is_secondary else "weapon_tip"
+		var b_pos := sd_rig.get_attack_emit_transform(hand_sock).origin
+		var t_pos := sd_rig.get_attack_emit_transform(tip_sock).origin
+		if b_pos.distance_squared_to(t_pos) < 0.06:
+			t_pos = b_pos + f * 1.15
+		return [b_pos, t_pos]
+
+	var is_kick_move := (
+		sock == "right_foot" or sock == "left_foot"
+		or mstyle in ["roundhouse_kick", "air_dive_kick"]
+		or (arch == "fist" and move_id in SDCharacterRig.ATTACK_KICK_IDS)
+		or (accessory_id == CharacterStyleData.AccessoryId.LOL_LEESIN and move_id in ["c3", "c4", "c5", "x2", "d_x", "air_c", "air_x", "aim_leesin_q2", "leesin_dragon_kick", "leesin_resonating_drop"])
+	)
+	if is_kick_move:
+		var ft_sock := "left_foot" if (is_secondary or sock == "left_foot") else "right_foot"
+		var fxf := sd_rig.get_attack_emit_transform(ft_sock)
+		var heel := fxf.origin - fxf.basis.y * 0.16 - fxf.basis.z * 0.08
+		var toe := fxf.origin + fxf.basis.z * 0.30
+		return [heel, toe]
+
+	var use_left := is_secondary or sock == "left_hand" or mstyle == "jab_left"
+	var h_sock := "left_hand" if use_left else "right_hand"
+	var hxf := sd_rig.get_attack_emit_transform(h_sock)
+	var forearm := hxf.origin - hxf.basis.y * 0.20
+	var knuckle := hxf.origin + hxf.basis.z * 0.22 + f * 0.08
+	return [forearm, knuckle]
+
+func _update_blade_trails(delta: float) -> void:
+	if _blade_trail_primary == null or sd_rig == null:
+		return
+	var in_active := (state == State.ATTACK and _attack_phase == "active" and not is_dead_or_respawning)
+	var move_id := str(_active_move.get("id", ""))
+	if in_active:
+		var arch := get_weapon_archetype()
+		var mstyle := str(_active_move.get("motion_style", ""))
+		var want_dual := (
+			arch == "dual_sword"
+			or (is_awakened and accessory_id == CharacterStyleData.AccessoryId.RASENGAN_SCROLL)
+			or mstyle == "rapid_flurry"
+		)
+		if not _trail_active_emitting or _trail_move_id != move_id:
+			var cols := _resolve_trail_colors()
+			var ink := Color(0.05, 0.04, 0.08)
+			var width := 0.78 if arch in ["sword", "dual_sword", "heavy"] else 0.72
+			var life := 0.24 if arch in ["sword", "dual_sword", "heavy"] else 0.18
+			_blade_trail_primary.begin_trail(cols[0], ink, width, life)
+			if want_dual and _blade_trail_secondary != null:
+				_blade_trail_secondary.begin_trail(cols[1], ink, width * 0.94, life)
+			elif _blade_trail_secondary != null:
+				_blade_trail_secondary.end_trail()
+			_trail_active_emitting = true
+			_trail_move_id = move_id
+
+		var seg0 := _sample_trail_segment(false)
+		_blade_trail_primary.push_sample(seg0[0], seg0[1])
+		_blade_trail_primary.tick(delta)
+		if want_dual and _blade_trail_secondary != null:
+			var seg1 := _sample_trail_segment(true)
+			_blade_trail_secondary.push_sample(seg1[0], seg1[1])
+			_blade_trail_secondary.tick(delta)
+		elif _blade_trail_secondary != null and _blade_trail_secondary.is_active():
+			_blade_trail_secondary.tick(delta)
+	else:
+		if _trail_active_emitting:
+			_trail_active_emitting = false
+			_trail_move_id = ""
+			_blade_trail_primary.end_trail()
+			if _blade_trail_secondary != null:
+				_blade_trail_secondary.end_trail()
+		if _blade_trail_primary.is_active():
+			_blade_trail_primary.tick(delta)
+		if _blade_trail_secondary != null and _blade_trail_secondary.is_active():
+			_blade_trail_secondary.tick(delta)
+
 
 func _get_attack_emit_transform(socket_name: String = "") -> Transform3D:
 	var sock := socket_name if socket_name != "" else str(_active_move.get("emit_socket", ""))
@@ -2262,14 +2415,17 @@ func try_activate_awakening() -> bool:
 		if sd_rig:
 			sd_rig.set_awakening_form(s2_form, s2_col, int(accessory_id))
 			sd_rig.scale = Vector3.ONE * sd_rig.get_awakening_rig_scale()
-		VfxHelper.spawn_flame_pillar(vfx_parent, global_position, 7.2, 2.2, s2_col, 0.62)
+		VfxHelper.spawn_flame_pillar(vfx_parent, global_position, 5.4, 1.75, s2_col, 0.56)
 		VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.2, 0.0), s2_col, 0.5, 6.8, 0.40)
 		VfxHelper.spawn_haki_lightning(vfx_parent, global_position + Vector3(0.0, 1.1, 0.0), 5.0, 10, 0.52)
+		VfxHelper.spawn_anime_impact_frame(vfx_parent, s2_col, 0.070)
 		VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.55, 0.0), "⚡ " + s2_title, s2_col, 1.50)
 		SfxHelper.play(vfx_parent, "awakening_stage2", -2.5, 1.0)
 		if camera_rig:
 			camera_rig.add_shake(0.82)
 			camera_rig.add_fov_punch(6.8)
+			camera_rig.kick_fov(-4.5, 0.26)
+			camera_rig.set_dramatic_focus(global_position, 0.42, 0.36)
 			camera_rig.trigger_impact_frame(3, s2_col, 0.28)
 		stats_changed.emit()
 		return true
@@ -2295,15 +2451,18 @@ func try_activate_awakening() -> bool:
 		sd_rig.set_awakening_form(form_id, a_col, int(accessory_id))
 		sd_rig.scale = Vector3.ONE * sd_rig.get_awakening_rig_scale()
 
-	VfxHelper.spawn_flame_pillar(vfx_parent, global_position, 6.2, 1.8, a_col, 0.55)
+	VfxHelper.spawn_flame_pillar(vfx_parent, global_position, 4.6, 1.45, a_col, 0.50)
 	VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.2, 0.0), a_col, 0.5, 5.8, 0.36)
 	VfxHelper.spawn_haki_lightning(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), 4.2, 8, 0.45)
+	VfxHelper.spawn_anime_impact_frame(vfx_parent, a_col, 0.060)
 	var hint_s2 := " ([Q] 2차 변신!)" if not RIG_DISPATCHER.get_stage2_awakening_info(int(accessory_id)).is_empty() else ""
 	VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.35, 0.0), "⚡ " + a_title + hint_s2, a_col, 1.45)
 	SfxHelper.play(vfx_parent, "awakening", -3.0, 1.0)
 	if camera_rig:
 		camera_rig.add_shake(0.68)
 		camera_rig.add_fov_punch(5.5)
+		camera_rig.kick_fov(-3.6, 0.22)
+		camera_rig.set_dramatic_focus(global_position, 0.38, 0.32)
 		camera_rig.trigger_impact_frame(2, a_col, 0.22)
 	stats_changed.emit()
 	return true
@@ -2667,7 +2826,9 @@ func _emit_dash_trail_fx(delta: float) -> void:
 	if _dash_afterimage_timer <= 0.0:
 		_dash_afterimage_timer = 0.085
 		var yaw := atan2(facing_dir.x, facing_dir.z)
-		VfxHelper.spawn_afterimage(vfx_parent, global_position + Vector3(0.0, style_cfg["capsule_height"] * 0.48, 0.0), style_cfg["capsule_radius"] * 0.78, style_cfg["capsule_height"] * 0.85, style_cfg["color"], yaw, 0.45)
+		var g_col: Color = accessory_cfg.get("color", style_cfg["color"])
+		var g_scl := visual_root.scale if visual_root else Vector3.ONE
+		VfxHelper.spawn_dash_ghost(vfx_parent, global_position, yaw, g_col, g_scl, 0.20)
 
 func _process_dash_state(delta: float) -> void:
 	if _is_aiming() and is_on_floor():
@@ -2742,6 +2903,14 @@ func start_dash() -> void:
 	_dash_afterimage_timer = 0.02
 	VfxHelper.spawn_dust(vfx_parent, global_position, 4)
 	VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.15, 0.0), style_cfg["color"], 0.3, 2.2, 0.2)
+	VfxHelper.spawn_dash_ghost(
+		vfx_parent,
+		global_position,
+		atan2(facing_dir.x, facing_dir.z),
+		accessory_cfg.get("color", style_cfg["color"]),
+		visual_root.scale if visual_root else Vector3.ONE,
+		0.22
+	)
 	SfxHelper.play(vfx_parent, "dash", -9.0, randf_range(0.95, 1.08))
 
 func _has_ground_below(max_dist: float = 1.6) -> bool:
@@ -6335,38 +6504,51 @@ func receive_hit(
 		if sd_rig:
 			sd_rig.trigger_hit_flash(0.11 if is_guard_broken else (0.09 if is_heavy else 0.065))
 
-		# 5-tier fighting-game hitstop + victim micro-shake!
+		# 5-tier fighting-game hitstop + victim micro-shake (~+-0.04m)!
 		var stop_t: float
 		var shake_amp: float
 		if is_guard_broken or is_ultimate_move:
 			stop_t = HITSTOP_ULTIMATE + atk_hitstop_bonus * 0.5
-			shake_amp = 0.10
+			shake_amp = 0.056
 		elif is_finisher_move or (is_critical and is_heavy):
 			stop_t = HITSTOP_FINISHER + atk_hitstop_bonus
-			shake_amp = 0.085
+			shake_amp = 0.048
 		elif is_heavy:
 			stop_t = HITSTOP_HEAVY + atk_hitstop_bonus
-			shake_amp = 0.065
+			shake_amp = 0.042
 		else:
 			stop_t = HITSTOP_LIGHT
-			shake_amp = 0.032
+			shake_amp = 0.028
 		apply_hitstop(stop_t, shake_amp, flat_dir)
 		if is_instance_valid(attacker):
 			attacker.apply_hitstop(stop_t * 0.85, 0.0)
 
 		if camera_rig:
 			camera_rig.add_shake(0.68 if is_guard_broken else (0.56 if is_ultimate_move else (0.46 if is_heavy else 0.18)))
+			var punch_pow := 1.85 if (is_guard_broken or is_ultimate_move) else (1.35 if is_finisher_move else (1.0 if is_heavy else 0.48))
+			camera_rig.punch_impact(flat_dir, punch_pow)
 			if is_guard_broken:
 				camera_rig.add_fov_punch(6.0)
+				camera_rig.kick_fov(-4.5, 0.24)
+				camera_rig.set_dramatic_focus(global_position, 0.45, 0.30)
 				camera_rig.trigger_slowmo(0.28, 0.15)
 				camera_rig.trigger_impact_frame(2, Color(1.0, 0.85, 0.15), 0.24)
+				VfxHelper.spawn_anime_impact_frame(vfx_parent, Color(1.0, 0.88, 0.24), 0.065)
 			elif damage >= 24.0 or is_ultimate_move:
 				camera_rig.add_fov_punch(4.8)
+				camera_rig.kick_fov(-4.5, 0.22)
+				camera_rig.set_dramatic_focus(global_position, 0.40, 0.28)
 				camera_rig.trigger_impact_frame(2, fx_color, 0.22)
-			elif is_finisher_move:
+				VfxHelper.spawn_anime_impact_frame(vfx_parent, fx_color, 0.065)
+			elif is_finisher_move or is_critical:
 				camera_rig.add_fov_punch(4.0)
+				camera_rig.kick_fov(-2.8, 0.17)
+				VfxHelper.spawn_anime_impact_frame(vfx_parent, fx_color, 0.050)
 			elif is_heavy:
 				camera_rig.add_fov_punch(3.2)
+				camera_rig.kick_fov(-2.8, 0.15)
+			else:
+				camera_rig.kick_fov(-1.2, 0.10)
 		if is_heavy:
 			VfxHelper.spawn_shockwave_ring(vfx_parent, hit_pos, Color(1.0, 0.85, 0.2) if is_guard_broken else fx_color, 0.35, 4.4 if is_guard_broken else 3.6, 0.24, flat_dir)
 		var pop_txt := "-%d" % int(round(final_dmg))
@@ -6427,7 +6609,13 @@ func _trigger_death(reason: String) -> void:
 	state = State.DEAD
 	stocks = maxi(0, stocks - 1)
 	guard_shield.visible = false
+	_clear_blade_trails()
 	_release_grabbed_stun()
+	if camera_rig:
+		camera_rig.punch_impact(-facing_dir, 1.8)
+		camera_rig.kick_fov(-4.5, 0.28)
+		camera_rig.set_dramatic_focus(global_position, 0.50, 0.42)
+	VfxHelper.spawn_anime_impact_frame(vfx_parent, Color(1.0, 0.65, 0.20), 0.075)
 	VfxHelper.spawn_burst(vfx_parent, global_position + Vector3(0.0, 0.8, 0.0), Color(1.0, 0.75, 0.25), 0.5, 4.4, 0.45)
 	VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.8, 0.0), Color(1.0, 0.55, 0.15), 0.6, 5.5, 0.4)
 	SfxHelper.play(vfx_parent, "ko", -4.0)

@@ -299,21 +299,27 @@ static func _build_leesin(color: Color, sockets: Dictionary) -> void:
 		Color(1.0, 0.78, 0.22), 2.4, 0.90, 0.0
 	)
 
-	# --- HEAD: Fitted Red Cloth Blindfold + 2 Flowing Tails + Dark Topknot Braid ---
+	# --- HEAD: Wraparound Side/Back Crimson Blindfold Strap (no front occlusion over face_leesin.png!) + Flowing Tails + Braided Ponytail ---
 	if head_root != null:
 		var blindfold_root := Node3D.new()
 		blindfold_root.name = "LeeSinHead"
 		head_root.add_child(blindfold_root)
 
-		# Fitted red cloth blindfold cleanly covering eyes at y = 0.305
-		var band_mesh: ArrayMesh = MB.build_band_ring(0.264, 0.260, 0.105, 0.022, 24)
-		MB.add_mesh(blindfold_root, band_mesh, crimson_mat, Vector3(0.0, 0.305, 0.0))
-
-		# Layered diagonal cloth fold crease across brow for sculpted cloth detail
-		var fold_mesh: ArrayMesh = MB.build_band_ring(0.270, 0.266, 0.036, 0.012, 24)
+		# Side-and-rear blindfold strap hugging temples -> back knot cleanly without occluding painted front blindfold
+		var strap_pts := PackedVector3Array([
+			Vector3(-0.148, 0.305, 0.125),
+			Vector3(-0.184, 0.308, 0.020),
+			Vector3(-0.168, 0.310, -0.145),
+			Vector3(0.0, 0.305, -0.245),
+			Vector3(0.168, 0.310, -0.145),
+			Vector3(0.184, 0.308, 0.020),
+			Vector3(0.148, 0.305, 0.125),
+		])
+		var strap_rads := PackedFloat32Array([0.016, 0.026, 0.030, 0.034, 0.030, 0.026, 0.016])
 		MB.add_mesh(
-			blindfold_root, fold_mesh, dark_red_mat,
-			Vector3(0.0, 0.305, 0.0), Vector3(0.0, 0.0, 5.5)
+			blindfold_root,
+			MB.build_lofted_tube(strap_pts, strap_rads, 8, true, true, Vector2(0.85, 1.45)),
+			crimson_mat
 		)
 
 		# Tied cloth knot at back of head
@@ -377,7 +383,7 @@ static func _build_leesin(color: Color, sockets: Dictionary) -> void:
 			Vector3(0.0, 0.08, -0.435), crimson_mat, Vector3(8.0, 0.0, 0.0)
 		)
 
-	# --- HANDS: Layered Off-White Linen Hand Wraps + Fiery Golden Dragon Chi Wisps ---
+	# --- HANDS: Slim Athletic Forearm/Knuckle Linen Taping + Subtle Golden Dragon Chi Ring ---
 	var hands: Array = [left_hand, right_hand]
 	for hi: int in hands.size():
 		var hand_node: Node3D = hands[hi] as Node3D
@@ -388,54 +394,64 @@ static func _build_leesin(color: Color, sockets: Dictionary) -> void:
 		wrap_root.name = "LeeSinHandWrap"
 		hand_node.add_child(wrap_root)
 
-		# 3 overlapping martial-arts linen tape rings along wrist & forearm
-		var wrap_heights: Array[float] = [0.03, 0.09, 0.15]
+		# 3 sleek slimmed forearm linen tape wraps hugging wrist (no bulky mitten profile!)
+		var wrap_heights: Array[float] = [0.035, 0.085, 0.135]
 		var wrap_tilts: Array[float] = [6.0, -7.0, 5.0]
 		for wi: int in 3:
-			var r_wrap: float = 0.088 - float(wi) * 0.005
-			var ring_mesh: ArrayMesh = MB.build_band_ring(r_wrap, r_wrap * 0.96, 0.044, 0.016, 16)
+			var r_wrap: float = 0.056 - float(wi) * 0.002
+			var ring_mesh: ArrayMesh = MB.build_band_ring(r_wrap, r_wrap * 0.97, 0.028, 0.008, 14)
 			MB.add_mesh(
 				wrap_root, ring_mesh, linen_mat,
 				Vector3(0.0, wrap_heights[wi], -0.01),
 				Vector3(wrap_tilts[wi], 0.0, side * wrap_tilts[wi])
 			)
-		# Knuckle linen band wrapping fist
-		MB.add_torus(
-			wrap_root, 0.084, 0.108,
-			Vector3(0.0, -0.01, 0.025), linen_mat, Vector3(86.0, 0.0, side * 8.0)
+		# Sleek slim palm/knuckle taping strap (replacing bulky white mitten torus!)
+		var palm_tape: ArrayMesh = MB.build_band_ring(0.053, 0.051, 0.030, 0.007, 14)
+		MB.add_mesh(
+			wrap_root, palm_tape, linen_mat,
+			Vector3(0.0, -0.008, 0.012), Vector3(82.0, 0.0, side * 6.0)
 		)
-		# Loose trailing bandage ribbon end fluttering off outer wrist
+		# Slim trailing bandage ribbon end fluttering off outer wrist
 		var end_pts := PackedVector3Array([
-			Vector3(side * 0.085, 0.11, -0.02),
-			Vector3(side * 0.14, 0.07, -0.09),
-			Vector3(side * 0.18, 0.00, -0.17),
-			Vector3(side * 0.15, -0.08, -0.24),
+			Vector3(side * 0.058, 0.10, -0.02),
+			Vector3(side * 0.105, 0.06, -0.08),
+			Vector3(side * 0.135, 0.00, -0.15),
+			Vector3(side * 0.115, -0.06, -0.20),
 		])
-		var end_rads := PackedFloat32Array([0.016, 0.019, 0.016, 0.006])
+		var end_rads := PackedFloat32Array([0.011, 0.013, 0.010, 0.004])
 		var loose_end: ArrayMesh = MB.build_lofted_tube(
-			end_pts, end_rads, 7, true, true, Vector2(2.0, 0.35)
+			end_pts, end_rads, 6, true, true, Vector2(1.8, 0.32)
 		)
 		MB.add_mesh(wrap_root, loose_end, linen_mat)
 
-		# Curling Fiery Golden Dragon Chi Wisps spiraling around wrist & fist
+		# Sleek Golden Dragon Chi Ring orbiting wrist + subtle tapered flame arcs
 		MB.add_torus(
-			wrap_root, 0.096, 0.116,
-			Vector3(0.0, 0.06, 0.0), chi_glow_mat, Vector3(12.0, 0.0, side * 14.0)
+			wrap_root, 0.062, 0.072,
+			Vector3(0.0, 0.055, 0.0), chi_glow_mat, Vector3(12.0, 0.0, side * 14.0)
 		)
-		for fi: int in 3:
-			var fang: float = float(fi) * (TAU / 3.0) + side * 0.4
+		for fi: int in 2:
+			var fang: float = float(fi) * PI + side * 0.45
 			var wisp_mesh: ArrayMesh = MB.build_curved_horn(
-				0.34 + float(fi) * 0.04, 0.036, 0.006,
-				side * 0.12 * cos(fang), -0.10, 8, 8
+				0.22 + float(fi) * 0.03, 0.022, 0.004,
+				side * 0.08 * cos(fang), -0.07, 7, 7
 			)
 			MB.add_mesh(
 				wrap_root, wisp_mesh, chi_aura_mat,
-				Vector3(cos(fang) * 0.09, 0.02, sin(fang) * 0.09),
-				Vector3(18.0 * sin(fang), rad_to_deg(fang), -side * 22.0)
+				Vector3(cos(fang) * 0.064, 0.025, sin(fang) * 0.064),
+				Vector3(16.0 * sin(fang), rad_to_deg(fang), -side * 20.0)
 			)
 
-	# --- TORSO: Iconic Thick Golden-Amber Prayer Bead Necklace (12 Glossy Beads) ---
+	# --- TORSO: Iconic Golden Prayer Bead Necklace + Crimson & Gold Martial Waist Sash ---
 	if torso_root != null:
+		var gold_sash_mat: ShaderMaterial = MB.make_toon_mat(
+			Color(0.92, 0.72, 0.18), Color(1.0, 0.92, 0.50), 0.38, 0.013
+		)
+		var sash_root := Node3D.new()
+		sash_root.name = "LeeSinWaistSash"
+		torso_root.add_child(sash_root)
+		MB.add_mesh(sash_root, MB.build_band_ring(0.204, 0.188, 0.115, 0.018, 22), crimson_mat, Vector3(0.0, 0.04, 0.0))
+		MB.add_mesh(sash_root, MB.build_band_ring(0.208, 0.194, 0.034, 0.020, 22), gold_sash_mat, Vector3(0.0, 0.065, 0.0))
+
 		var beads_root := Node3D.new()
 		beads_root.name = "LeeSinPrayerBeads"
 		torso_root.add_child(beads_root)

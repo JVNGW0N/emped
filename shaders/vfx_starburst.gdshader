@@ -1,16 +1,25 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 
-// GetAmped Billboard 8-Point Crisp Polar Starburst Hit Flare
-// Blazing white core + vivid primary_color spikes + crisp black ink outer edge!
+// AAA Anime Asymmetric Cross-Lens Flare & Needle Spark Shader (Guilty Gear / Demon Slayer style)
+// Zero blobby petals, zero thick black borders — crisp razor light rays + directional spark needles.
 uniform vec4 primary_color : source_color = vec4(1.0, 0.78, 0.16, 1.0);
-uniform vec4 ink_color : source_color = vec4(0.02, 0.02, 0.04, 1.0);
-uniform float intensity : hint_range(1.0, 6.0) = 1.85;
+uniform vec4 ink_color : source_color = vec4(0.04, 0.03, 0.06, 1.0);
+uniform float intensity : hint_range(0.5, 6.0) = 1.85;
 uniform float progress : hint_range(0.0, 1.0) = 0.0;
 uniform float spin_angle : hint_range(-6.283185, 6.283185) = 0.0;
+uniform float use_vfx_tex : hint_range(0.0, 1.0) = 0.0;
+uniform sampler2D vfx_tex : source_color, filter_linear_mipmap, repeat_disable;
+
+float hash11(float p) {
+	p = fract(p * 0.1031);
+	p *= p + 33.33;
+	p *= p + p;
+	return fract(p);
+}
 
 void vertex() {
-	// Camera-facing billboard preserving object scale + Z-axis spin (WebGL2 gl_compatibility safe)
+	// Camera-facing billboard preserving node scale + Z spin (WebGL2 gl_compatibility safe)
 	float c = cos(spin_angle);
 	float s = sin(spin_angle);
 	vec3 v = VERTEX;
@@ -33,39 +42,68 @@ void fragment() {
 	float r = length(p);
 	float ang = atan(p.y, p.x);
 
-	// 8 sharp spikes: 4 long primary spikes + 4 snappy secondary diagonal spikes
-	float spikes8 = pow(abs(cos(ang * 4.0)), 2.4);
-	float long_alt = 0.68 + 0.32 * pow(abs(cos(ang * 2.0)), 1.6);
+	// Snappy pop-in & razor sharpening over lifetime
+	float pop = mix(0.76, 1.06, smoothstep(0.0, 0.14, progress)) * (1.0 - smoothstep(0.45, 1.0, progress) * 0.22);
+	vec2 q = p / max(pop, 0.05);
 
-	// Snappy GetAmped anime impact curve: pops out wide, spikes sharpen as progress -> 1
-	float pop = mix(0.88, 1.0, smoothstep(0.0, 0.22, progress)) * (1.0 - smoothstep(0.55, 1.0, progress) * 0.45);
-	float inner_pinch = mix(0.26, 0.09, progress);
-	float star_r = mix(inner_pinch, 0.90 * long_alt, spikes8) * pop;
+	// 1) Long primary razor slash flare (tapers smoothly to needle tips along X)
+	float ax = abs(q.x);
+	float ay = abs(q.y);
+	float half_w_h = mix(0.095, 0.028, progress) * pow(max(1.0 - ax * 0.98, 0.0), 1.35);
+	float ray_h = (1.0 - smoothstep(half_w_h * 0.22, half_w_h + 0.014, ay)) * (1.0 - smoothstep(0.68, 0.98, ax));
 
-	// Crisp 3-layer comic/arcade cutout:
-	// 1) Crisp black ink outer border
-	float ink_r = star_r + 0.075 * pop;
-	float ink_mask = 1.0 - smoothstep(ink_r - 0.022, ink_r + 0.015, r);
+	// 2) Shorter asymmetric perpendicular cross flare along Y
+	float half_w_v = mix(0.072, 0.022, progress) * pow(max(1.0 - ay * 1.42, 0.0), 1.35);
+	float ray_v = (1.0 - smoothstep(half_w_v * 0.22, half_w_v + 0.014, ax)) * (1.0 - smoothstep(0.44, 0.68, ay));
 
-	// 2) Vivid primary_color spikes
-	float color_mask = 1.0 - smoothstep(star_r - 0.022, star_r + 0.015, r);
+	// 3) Asymmetric tilted secondary glint streak (~34 deg)
+	vec2 qd = vec2(q.x * 0.829 - q.y * 0.559, q.x * 0.559 + q.y * 0.829);
+	float half_w_d = mix(0.042, 0.014, progress) * pow(max(1.0 - abs(qd.x) * 1.75, 0.0), 1.4);
+	float ray_d = (1.0 - smoothstep(half_w_d * 0.2, half_w_d + 0.012, abs(qd.y))) * (1.0 - smoothstep(0.30, 0.56, abs(qd.x))) * 0.72;
 
-	// 3) Vivid tinted core (keeps color identity instead of washing out)
-	float core_r = star_r * 0.40;
-	float core_mask = 1.0 - smoothstep(core_r - 0.022, core_r + 0.015, r);
+	// 4) Irregular high-velocity needle spark rays radiating outward
+	float norm_a = (ang + 3.14159265) * 0.15915494;
+	float sec = floor(norm_a * 12.0);
+	float sub = abs(fract(norm_a * 12.0) - 0.5) * 2.0;
+	float h_len = hash11(sec * 17.3 + 4.1);
+	float ray_len = mix(0.32, 0.94, h_len) * (1.0 - progress * 0.12);
+	float needle_w = mix(0.11, 0.025, progress) * (1.0 - smoothstep(0.06, ray_len, r));
+	float spark_needles = (1.0 - smoothstep(needle_w * 0.2, needle_w + 0.03, sub))
+		* smoothstep(0.04, 0.14, r)
+		* (1.0 - smoothstep(ray_len * 0.58, ray_len, r))
+		* (1.0 - smoothstep(0.32, 0.92, progress));
 
-	// Hollow-out punch near final frame for snappy GetAmped vanish
-	float hole_r = smoothstep(0.42, 1.0, progress) * 0.52;
-	float hole_mask = smoothstep(hole_r - 0.02, hole_r + 0.02, r);
+	// 5) Compact crisp diamond core (no fat round circle!)
+	float diamond_r = ax + ay;
+	float core_sz = mix(0.22, 0.06, smoothstep(0.0, 0.72, progress));
+	float core_flash = (1.0 - smoothstep(core_sz * 0.30, core_sz + 0.025, diamond_r)) * (1.0 - smoothstep(0.40, 0.90, progress));
 
-	float safe_i = clamp(intensity, 0.8, 2.2);
-	vec3 hot_white = mix(primary_color.rgb, vec3(1.0, 0.99, 0.95), 0.68) * (safe_i * 1.08);
-	vec3 vivid_spike = primary_color.rgb * safe_i;
+	// 6) Fast razor shock-ring ripple
+	float ring_prog = 1.0 - pow(1.0 - clamp(progress * 1.45, 0.0, 1.0), 2.6);
+	float ring_r = mix(0.08, 0.74, ring_prog);
+	float ring_w = mix(0.030, 0.006, progress);
+	float shock_ring = (1.0 - smoothstep(ring_w * 0.25, ring_w + 0.012, abs(r - ring_r))) * (1.0 - smoothstep(0.18, 0.64, progress)) * 0.70;
 
-	vec3 col = mix(ink_color.rgb, vivid_spike, color_mask);
-	col = mix(col, hot_white, core_mask);
+	float flare_mask = clamp(max(max(ray_h, ray_v), max(ray_d, max(spark_needles * 0.88, max(core_flash, shock_ring)))), 0.0, 1.0);
+	float hot_center = clamp(max(core_flash, max(ray_h, ray_v) * (1.0 - smoothstep(0.08, 0.48, r))), 0.0, 1.0);
 
-	float alpha = clamp(ink_mask * hole_mask * (1.0 - smoothstep(0.82, 1.0, progress)), 0.0, 1.0);
+	if (use_vfx_tex > 0.5) {
+		vec4 tex_s = texture(vfx_tex, UV);
+		float tex_mask = clamp(tex_s.a, 0.0, 1.0);
+		flare_mask = clamp(mix(flare_mask, max(flare_mask * 0.72, tex_mask), 0.62), 0.0, 1.0);
+	}
+
+	float safe_i = clamp(intensity, 0.6, 2.2);
+	vec3 wing_col = primary_color.rgb * safe_i;
+	vec3 hot_white = mix(primary_color.rgb, vec3(1.0, 0.99, 0.95), 0.78) * (safe_i * 1.15);
+
+	// Subtle ink grounding only at very low-intensity fringes for readability against bright sky
+	vec3 col = mix(wing_col, hot_white, hot_center);
+	float fringe = smoothstep(0.04, 0.16, flare_mask) * (1.0 - smoothstep(0.18, 0.34, flare_mask));
+	col = mix(col, mix(ink_color.rgb, primary_color.rgb * 0.45, 0.5), fringe * 0.28);
+
+	float life_fade = 1.0 - smoothstep(0.55, 1.0, progress);
+	float bound = 1.0 - smoothstep(0.90, 1.0, r);
 	ALBEDO = col;
-	ALPHA = alpha;
+	ALPHA = clamp(flare_mask * life_fade * bound, 0.0, 0.96);
 }

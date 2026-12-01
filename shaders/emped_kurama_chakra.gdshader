@@ -1,20 +1,21 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_always, cull_back, unshaded;
+render_mode blend_mix, depth_draw_never, cull_back, unshaded;
 
-// Golden Kurama Nine-Tails Chakra Shader (ref_kurama.png)
-// Burnt amber smoky core (#471E05) -> Deep amber gold (#B85A0B) -> Golden chakra (#F5AD1B)
-// -> Blazing platinum flame rim (#FFF5B8), plus vertex tail sway & opaque seal support.
+// Translucent Golden-Orange Nine-Tails Fox-Flame Chakra Coat
+// Reveals glowing internal ribcage & spine chakra skeleton beneath swirling flame wisps.
 
-uniform vec4 core_color : source_color = vec4(0.278, 0.118, 0.020, 0.86);
-uniform vec4 mid_color : source_color = vec4(0.961, 0.678, 0.106, 0.94);
-uniform vec4 rim_color : source_color = vec4(1.000, 0.961, 0.722, 1.00);
-uniform float rim_power : hint_range(1.0, 5.0) = 2.2;
-uniform float emission_boost : hint_range(1.0, 5.0) = 1.68;
-uniform vec2 scroll_speed = vec2(0.05, -1.1);
-uniform float smoke_strength : hint_range(0.0, 1.0) = 0.48;
+uniform vec4 core_color : source_color = vec4(0.88, 0.34, 0.04, 0.44);
+uniform vec4 mid_color : source_color = vec4(1.00, 0.66, 0.10, 0.72);
+uniform vec4 rim_color : source_color = vec4(1.00, 0.96, 0.74, 1.00);
+uniform float rim_power : hint_range(1.0, 5.0) = 1.9;
+uniform float emission_boost : hint_range(1.0, 5.0) = 2.4;
+uniform vec2 scroll_speed = vec2(0.06, -1.25);
+uniform float smoke_strength : hint_range(0.0, 1.0) = 0.22;
 uniform float tail_sway_amp : hint_range(0.0, 0.4) = 0.0;
 uniform float tail_phase : hint_range(0.0, 20.0) = 0.0;
-uniform float body_fill : hint_range(0.0, 1.0) = 0.38;
+uniform float body_fill : hint_range(0.0, 1.0) = 0.48;
+uniform sampler2D noise_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform float use_noise_tex : hint_range(0.0, 1.0) = 0.0;
 uniform float flash_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float freeze_amount : hint_range(0.0, 1.0) = 0.0;
 
@@ -53,26 +54,33 @@ void fragment() {
 	float fresnel = pow(1.0 - ndotv, rim_power);
 
 	vec2 suv = vec2(UV.x * 2.2 + v_local_pos.x * 0.7, UV.y * 1.8 + v_local_pos.y * 0.7);
-	float n1 = vnoise(suv * 2.4 + TIME * scroll_speed);
-	float n2 = vnoise(suv * 4.8 + TIME * scroll_speed * 1.6 + vec2(2.7, 4.1));
-	float flame = mix(n1, n2, 0.45);
+	float flame;
+	if (use_noise_tex > 0.5) {
+		vec3 wn1 = texture(noise_tex, suv * 0.85 + TIME * scroll_speed * 0.42).rgb;
+		vec3 wn2 = texture(noise_tex, suv * 1.75 + TIME * scroll_speed * 0.75 + vec2(wn1.b * 0.18, wn1.g * 0.14)).rgb;
+		flame = mix(wn1.r, wn2.g, 0.48);
+	} else {
+		float n1 = vnoise(suv * 2.4 + TIME * scroll_speed);
+		float n2 = vnoise(suv * 4.8 + TIME * scroll_speed * 1.6 + vec2(2.7, 4.1));
+		flame = mix(n1, n2, 0.45);
+	}
 
 	const vec3 sun_dir = vec3(0.38872, 0.82602, 0.40815);
 	float cel_lit = smoothstep(-0.25, 0.35, dot(v_world_normal, sun_dir));
 
 	float rim_factor = clamp(
-		fresnel * 1.30 + flame * 0.32 + body_fill * (0.35 + cel_lit * 0.35)
-		- (1.0 - fresnel) * smoke_strength * (0.55 + (1.0 - flame) * 0.45),
+		fresnel * 1.32 + flame * 0.38 + body_fill * (0.36 + cel_lit * 0.28)
+		- (1.0 - fresnel) * smoke_strength * (0.38 * (1.0 - flame)),
 		0.0,
 		1.0
 	);
-	float boost = clamp(emission_boost, 1.0, 2.1);
-	vec3 col = mix(core_color.rgb, mid_color.rgb, smoothstep(0.10, 0.58, rim_factor));
-	col = mix(col, rim_color.rgb * boost, smoothstep(0.48, 0.92, fresnel + flame * 0.14));
+	float boost = clamp(emission_boost, 1.0, 2.35);
+	vec3 col = mix(core_color.rgb, mid_color.rgb, smoothstep(0.08, 0.55, rim_factor));
+	col = mix(col, rim_color.rgb * boost, smoothstep(0.42, 0.88, fresnel + flame * 0.18));
 
 	col = mix(col, vec3(0.45, 0.90, 1.0) * 1.15, freeze_amount * 0.65);
 	col = mix(col, vec3(1.35, 1.30, 1.15), flash_amount);
 
 	ALBEDO = col;
-	ALPHA = clamp(mix(core_color.a, 1.0, fresnel) * (0.86 + 0.14 * flame), 0.0, 1.0);
+	ALPHA = clamp(mix(core_color.a, mid_color.a, fresnel * 0.85 + flame * 0.22) * (0.88 + 0.12 * flame), 0.18, 0.96);
 }

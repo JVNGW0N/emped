@@ -8,8 +8,10 @@ extends Node3D
 const TOON_SHADER := preload("res://shaders/toon_character.gdshader")
 const OUTLINE_SHADER := preload("res://shaders/toon_outline.gdshader")
 const RIG_DISPATCHER := preload("res://scripts/rig/rig_dispatcher.gd")
+const RIG_BUILDER := preload("res://scripts/rig/rig_mesh_builder.gd")
 const MOTION_CHOREOGRAPHER := preload("res://scripts/rig/combat_motion_choreographer.gd")
 const BASE_MODEL_PATH := "res://assets/models/base_fighter.glb"
+const UAL2_GLB_PATH := "res://assets/models/animations/combat_ual2.glb"
 
 var body_pivot: Node3D
 var torso_pivot: Node3D
@@ -66,29 +68,34 @@ const LEFT_FOOT_BONE_CANDIDATES: PackedStringArray = [
 const LOOPING_CLIP_NAMES: PackedStringArray = [
 	"Idle", "Sword_Idle", "Jog_Fwd", "Walk", "Sprint", "Jump", "Crouch_Idle", "Spell_Simple_Idle", "Pistol_Idle",
 ]
-const ANIM_IDLE_AIR: PackedStringArray = ["Jump", "Idle"]
+const UAL2_LOOP_CLIPS: PackedStringArray = [
+	"NinjaJump_Idle", "Idle_FoldArms", "Idle_No", "Idle_Shield", "Slide", "Sword_Block", "Walk_Carry", "TreeChopping", "Zombie_Idle", "Zombie_Walk_Fwd",
+]
+const ANIM_IDLE_AIR: PackedStringArray = ["ual2/NinjaJump_Idle", "Jump", "Idle"]
 const ANIM_IDLE_SWORD: PackedStringArray = ["Sword_Idle", "Idle"]
 const ANIM_IDLE_DEFAULT: PackedStringArray = ["Idle"]
-const ANIM_JUMP_START: PackedStringArray = ["Jump_Start", "Jump"]
+const ANIM_JUMP_START: PackedStringArray = ["ual2/NinjaJump_Start", "Jump_Start", "Jump"]
 const ANIM_MOVE_GND: PackedStringArray = ["Jog_Fwd", "Walk", "Sprint"]
-const ANIM_DASH_AIR: PackedStringArray = ["Jump", "Sprint"]
+const ANIM_DASH_AIR: PackedStringArray = ["ual2/NinjaJump_Idle", "Jump", "Sprint"]
 const ANIM_DASH_GND: PackedStringArray = ["Sprint", "Jog_Fwd"]
-const ANIM_BRAKE: PackedStringArray = ["Jump_Land", "Crouch_Idle", "Idle"]
-const ANIM_GUARD: PackedStringArray = ["Crouch_Idle", "Spell_Simple_Enter", "Idle"]
-const ANIM_STUN: PackedStringArray = ["Hit_Head", "Hit_Chest"]
+const ANIM_BRAKE: PackedStringArray = ["ual2/NinjaJump_Land", "Jump_Land", "Crouch_Idle", "Idle"]
+const ANIM_GUARD: PackedStringArray = ["ual2/Sword_Block", "Crouch_Idle", "Spell_Simple_Enter", "Idle"]
+const ANIM_STUN: PackedStringArray = ["ual2/Hit_Knockback", "Hit_Head", "Hit_Chest"]
 const ANIM_DOWN: PackedStringArray = ["Death01", "Hit_Head"]
 const ANIM_CHARGE: PackedStringArray = ["Spell_Simple_Enter", "Crouch_Idle", "Idle"]
 const ANIM_GRAB: PackedStringArray = ["PickUp_Table", "Punch_Cross", "Idle"]
-const ANIM_THROW: PackedStringArray = ["Punch_Cross", "PickUp_Table", "Punch_Jab"]
-const ANIM_ROLL: PackedStringArray = ["Roll", "Crouch_Fwd"]
+const ANIM_THROW: PackedStringArray = ["ual2/OverhandThrow", "Punch_Cross", "PickUp_Table", "Punch_Jab"]
+const ANIM_ROLL: PackedStringArray = ["ual2/LayToIdle", "Roll", "Crouch_Fwd"]
 const ANIM_AIM: PackedStringArray = ["Spell_Simple_Idle", "Pistol_Aim_Neutral", "Idle"]
-const ANIM_ATK_THRUST: PackedStringArray = ["Spell_Simple_Shoot", "Punch_Cross"]
-const ANIM_ATK_SWORD: PackedStringArray = ["Sword_Attack", "Punch_Cross"]
-const ANIM_ATK_JAB: PackedStringArray = ["Punch_Jab", "Punch_Cross"]
-const ANIM_ATK_CROSS: PackedStringArray = ["Punch_Cross", "Punch_Jab"]
+const ANIM_ATK_THRUST: PackedStringArray = ["ual2/OverhandThrow", "Spell_Simple_Shoot", "Punch_Cross"]
+const ANIM_ATK_SWORD: PackedStringArray = ["ual2/Sword_Regular_A", "ual2/Sword_Regular_B", "Sword_Attack", "Punch_Cross"]
+const ANIM_ATK_JAB: PackedStringArray = ["Punch_Jab", "ual2/Melee_Hook", "Punch_Cross"]
+const ANIM_ATK_CROSS: PackedStringArray = ["ual2/Melee_Hook", "Punch_Cross", "Punch_Jab"]
 
 static var _base_glb_scene: PackedScene = null
 static var _base_glb_checked: bool = false
+static var _ual2_lib: AnimationLibrary = null
+static var _ual2_checked: bool = false
 static var _shared_outline_mat: ShaderMaterial = null
 static var _rig_prim_cache: Dictionary = {}
 static var _rig_static_mat_cache: Dictionary = {}
@@ -152,6 +159,8 @@ var _built_ornament_style_id: int = -999
 var _ornament_is_glb: bool = false
 var _accessory_pool: Dictionary = {}
 var _active_acc_key: String = ""
+var _active_acc_id: int = -1
+var _face_patch_mesh_inst: MeshInstance3D = null
 var _awakening_pool: Dictionary = {}
 var _active_awk_key: String = ""
 
@@ -207,6 +216,8 @@ func build() -> void:
 	_pants_mat = _make_toon_mat(Color(0.15, 0.18, 0.26), Color(0.42, 0.52, 0.72))
 	_glove_mat = _make_toon_mat(Color(0.20, 0.22, 0.30), Color(0.55, 0.65, 0.85))
 	_shoe_mat = _make_toon_mat(Color(0.16, 0.16, 0.22), Color(0.45, 0.52, 0.68))
+	for cm: ShaderMaterial in [_primary_mat, _secondary_mat, _inner_mat, _pants_mat, _glove_mat, _shoe_mat]:
+		_apply_fabric_normal_to_mat(cm)
 
 	_visor_mat = StandardMaterial3D.new()
 	_visor_mat.albedo_color = Color(0.85, 0.96, 1.0)
@@ -405,6 +416,13 @@ func _build_glb_rig(glb_instance: Node3D, skel: Skeleton3D) -> void:
 
 	# Calibrated Head Sockets (DEF-head rest y=1.569, crown y=1.829, center +0.128, forehead +0.195)
 	var head_socket_parent: Node3D = _head_bone_attach if _head_bone_attach != null else head_pivot
+	_face_patch_mesh_inst = MeshInstance3D.new()
+	_face_patch_mesh_inst.name = "FaceOverlayPatch"
+	_face_patch_mesh_inst.mesh = RIG_BUILDER.build_curved_face_patch_mesh()
+	_face_patch_mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_face_patch_mesh_inst.material_override = RIG_BUILDER.get_cached_face_mat(_get_face_tex_path_for_accessory(_active_acc_id))
+	head_socket_parent.add_child(_face_patch_mesh_inst)
+
 	style_ornament_root = Node3D.new()
 	style_ornament_root.name = "StyleOrnaments"
 	style_ornament_root.position = Vector3(0.0, 0.015, 0.0)
@@ -638,8 +656,67 @@ func _configure_animation_player() -> void:
 			var anim: Animation = _anim_player.get_animation(cname)
 			if anim != null:
 				anim.loop_mode = Animation.LOOP_LINEAR
+	var ual2_lib := _get_or_load_ual2_library()
+	if ual2_lib != null and not _anim_player.has_animation_library("ual2"):
+		_anim_player.add_animation_library("ual2", ual2_lib)
 	# Drive skeleton evaluation manually from update_pose() so AnimationPlayer never overwrites procedural bone overlays
 	_anim_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+
+static func _get_or_load_ual2_library() -> AnimationLibrary:
+	if _ual2_checked:
+		return _ual2_lib
+	_ual2_checked = true
+	var ual_scene := RIG_BUILDER.load_cached_glb_scene(UAL2_GLB_PATH)
+	if ual_scene == null:
+		return null
+	var ual_inst := ual_scene.instantiate()
+	if ual_inst == null:
+		return null
+	var src_ap: AnimationPlayer = null
+	var stack: Array[Node] = [ual_inst]
+	while not stack.is_empty():
+		var cur := stack.pop_back() as Node
+		if cur is AnimationPlayer:
+			src_ap = cur as AnimationPlayer
+			break
+		for ch in cur.get_children():
+			stack.append(ch)
+	if src_ap != null:
+		var lib := AnimationLibrary.new()
+		for aname in src_ap.get_animation_list():
+			var orig: Animation = src_ap.get_animation(aname)
+			if orig == null:
+				continue
+			var anim: Animation = orig.duplicate() as Animation
+			if aname in UAL2_LOOP_CLIPS:
+				anim.loop_mode = Animation.LOOP_LINEAR
+			_sanitize_ual2_clip_root_motion(aname, anim)
+			lib.add_animation(aname, anim)
+		_ual2_lib = lib
+	ual_inst.free()
+	return _ual2_lib
+
+static func _sanitize_ual2_clip_root_motion(clip_name: String, anim: Animation) -> void:
+	if anim == null:
+		return
+	var xz_keep := 0.22
+	if clip_name in ["LayToIdle", "Hit_Knockback", "NinjaJump_Land", "Sword_Heavy_Combo"]:
+		xz_keep = 0.0
+	for t in anim.get_track_count():
+		if anim.track_get_type(t) != Animation.TYPE_POSITION_3D:
+			continue
+		var tp: String = str(anim.track_get_path(t))
+		if not tp.ends_with(":DEF-hips"):
+			continue
+		var kcnt: int = anim.track_get_key_count(t)
+		if kcnt <= 1:
+			continue
+		var p0: Vector3 = anim.track_get_key_value(t, 0) as Vector3
+		for k in kcnt:
+			var pk: Vector3 = anim.track_get_key_value(t, k) as Vector3
+			pk.x = lerpf(p0.x, pk.x, xz_keep)
+			pk.z = lerpf(p0.z, pk.z, xz_keep)
+			anim.track_set_key_value(t, k, pk)
 
 func _pick_anim(candidates: PackedStringArray, cache_key: String = "") -> String:
 	if _anim_player == null:
@@ -948,60 +1025,51 @@ func _get_cached_torus(inner_r: float, outer_r: float) -> TorusMesh:
 	return tm
 
 func _build_glb_anime_face_and_hair(style_id: CharacterStyleData.StyleId) -> void:
-	# Exact calibration onto base_fighter.glb DEF-head front plane (z_orn ~ 0.236..0.248, eyes y=0.226)
-	# Sits safely behind acc_* Sharingan/Rinnegan/blindfold overlays (z_orn ~ 0.277) so accessories layer cleanly!
-	var sclera_mat := _get_cached_unshaded_mat("glb_sclera", Color(0.96, 0.97, 0.99))
-	var pupil_mat := _get_cached_unshaded_mat("glb_pupil", Color(0.03, 0.04, 0.07))
-	var catch_mat := _get_cached_unshaded_mat("glb_catch", Color(0.98, 0.99, 1.0), Color(0.92, 0.96, 1.0), 1.25)
-	var brow_mat := _make_ephemeral_toon(Color(0.08, 0.08, 0.12))
-
-	for sx: float in [-0.070, 0.070]:
-		var side: float = signf(sx)
-		var sclera := _add_sphere(style_ornament_root, 0.034, Vector3(sx, 0.224, 0.236), sclera_mat)
-		sclera.scale = Vector3(1.16, 0.64, 0.24)
-		var iris := _add_sphere(style_ornament_root, 0.024, Vector3(sx * 0.96, 0.222, 0.242), _iris_mat)
-		iris.scale = Vector3(0.94, 0.98, 0.26)
-		var pupil := _add_sphere(style_ornament_root, 0.013, Vector3(sx * 0.96, 0.221, 0.246), pupil_mat)
-		pupil.scale = Vector3(0.94, 0.98, 0.28)
-		var catch_dot := _add_sphere(style_ornament_root, 0.0065, Vector3(sx + 0.009, 0.231, 0.249), catch_mat)
-		catch_dot.scale = Vector3(1.0, 1.0, 0.45)
-		var brow := _add_capsule(style_ornament_root, 0.011, 0.078, Vector3(sx, 0.264, 0.242), brow_mat)
-		brow.rotation_degrees = Vector3(0.0, 0.0, 90.0 - side * 15.0)
-
-	# Crisp anime nose bridge shadow & determined smirk
-	var nose := _add_capsule(style_ornament_root, 0.0045, 0.024, Vector3(0.0, 0.158, 0.241), _make_ephemeral_toon(Color(0.70, 0.50, 0.39)))
-	nose.scale = Vector3(1.0, 1.0, 0.5)
-	var smirk := _add_capsule(style_ornament_root, 0.005, 0.044, Vector3(0.004, 0.088, 0.236), brow_mat)
-	smirk.rotation_degrees = Vector3(0.0, 0.0, 84.0)
-
-	# Fitted sculpted anime hair cap (generous clearance over Mannequin skull +/-0.181 / y<=0.511 to avoid any Z-fighting!)
-	var hair_cap := _add_sphere(style_ornament_root, 0.228, Vector3(0.0, 0.326, -0.028), _hair_mat)
-	hair_cap.scale = Vector3(0.97, 0.93, 1.09)
+	# Multi-layered sculpted anime hair mounted on HeadBoneAttach/StyleOrnaments (14+ parts >= 10 invariant).
+	# Facial eyes/brows/scars/mouth are rendered cleanly by the curved FaceOverlayPatch onto DEF-head,
+	# so zero primitive dot-eye or smirk geometry is placed here to avoid any overlap.
+	var hair_cap := _add_sphere(style_ornament_root, 0.226, Vector3(0.0, 0.324, -0.032), _hair_mat)
+	hair_cap.scale = Vector3(0.97, 0.92, 1.07)
+	var crown_layer := _add_sphere(style_ornament_root, 0.175, Vector3(0.0, 0.405, -0.055), _hair_mat)
+	crown_layer.scale = Vector3(1.02, 0.62, 1.08)
 	var back_locks := _add_taper_cyl(style_ornament_root, 0.185, 0.145, 0.24, Vector3(0.0, 0.165, -0.142), _hair_mat)
 	back_locks.scale = Vector3(1.08, 1.0, 0.80)
 
-	# Tousled anime forehead bangs (framing brow line neatly!)
+	# Upper sculpted back-crown spikes for silhouette break
+	for u_si: float in [-1.0, 1.0]:
+		var u_spike := _add_taper_cyl(style_ornament_root, 0.004, 0.044, 0.145, Vector3(u_si * 0.115, 0.395, -0.135), _hair_mat)
+		u_spike.rotation_degrees = Vector3(-48.0, u_si * 22.0, -u_si * 24.0)
+
+	# Layered anime forehead hair locks framing the upper hairline without occluding eyes/brows/blindfold
 	var bang_defs: Array = [
-		[Vector3(-0.095, 0.360, 0.180), Vector3(124.0, 0.0, -20.0), 0.044, 0.115],
-		[Vector3(-0.032, 0.372, 0.192), Vector3(126.0, 0.0, -7.0), 0.048, 0.125],
-		[Vector3(0.038, 0.372, 0.190), Vector3(126.0, 0.0, 9.0), 0.046, 0.120],
-		[Vector3(0.102, 0.356, 0.175), Vector3(122.0, 0.0, 22.0), 0.042, 0.110],
+		[Vector3(-0.125, 0.395, 0.140), Vector3(106.0, -14.0, -32.0), 0.036, 0.082],
+		[Vector3(-0.068, 0.412, 0.158), Vector3(104.0, -8.0, -18.0), 0.040, 0.086],
+		[Vector3(0.002, 0.418, 0.165), Vector3(102.0, 2.0, 8.0), 0.038, 0.082],
+		[Vector3(0.072, 0.412, 0.158), Vector3(104.0, 8.0, 18.0), 0.040, 0.086],
+		[Vector3(0.128, 0.394, 0.138), Vector3(106.0, 14.0, 32.0), 0.036, 0.080],
 	]
 	for bdef: Array in bang_defs:
-		var bang := _add_taper_cyl(style_ornament_root, 0.005, float(bdef[2]), float(bdef[3]), bdef[0] as Vector3, _hair_mat)
+		var bang := _add_taper_cyl(style_ornament_root, 0.004, float(bdef[2]), float(bdef[3]), bdef[0] as Vector3, _hair_mat)
 		bang.rotation_degrees = bdef[1] as Vector3
 	for side: float in [-1.0, 1.0]:
-		var sideburn := _add_taper_cyl(style_ornament_root, 0.030, 0.008, 0.14, Vector3(side * 0.168, 0.195, 0.088), _hair_mat)
-		sideburn.rotation_degrees = Vector3(10.0, 0.0, -side * 10.0)
+		var sideburn := _add_taper_cyl(style_ornament_root, 0.032, 0.007, 0.155, Vector3(side * 0.172, 0.185, 0.088), _hair_mat)
+		sideburn.rotation_degrees = Vector3(12.0, 0.0, -side * 10.0)
+		var cheek_lock := _add_taper_cyl(style_ornament_root, 0.024, 0.006, 0.130, Vector3(side * 0.186, 0.245, -0.008), _hair_mat)
+		cheek_lock.rotation_degrees = Vector3(-16.0, side * 12.0, -side * 16.0)
 
-	# Subtle style signature head accents that layer safely with accessories
+	# Sharp lower nape locks present on all base heads
+	for si: float in [-1.0, 0.0, 1.0]:
+		var n_lock := _add_taper_cyl(style_ornament_root, 0.004, 0.038, 0.130, Vector3(si * 0.095, 0.275, -0.210), _hair_mat)
+		n_lock.rotation_degrees = Vector3(-60.0, si * 18.0, -si * 16.0)
+
+	# Subtle style signature head accents that layer cleanly with accessories
 	if style_id == CharacterStyleData.StyleId.BRAWLER:
-		for si in [-1.0, 1.0]:
-			var sp := _add_taper_cyl(style_ornament_root, 0.006, 0.045, 0.11, Vector3(si * 0.11, 0.42, -0.14), _hair_mat)
+		for si: float in [-1.0, 1.0]:
+			var sp := _add_taper_cyl(style_ornament_root, 0.005, 0.044, 0.125, Vector3(si * 0.11, 0.42, -0.14), _hair_mat)
 			sp.rotation_degrees = Vector3(-42.0, si * 18.0, -si * 22.0)
 	elif style_id == CharacterStyleData.StyleId.SPY:
-		var fringe := _add_taper_cyl(style_ornament_root, 0.006, 0.056, 0.14, Vector3(-0.068, 0.295, 0.218), _hair_mat)
-		fringe.rotation_degrees = Vector3(145.0, 0.0, -16.0)
+		var fringe := _add_taper_cyl(style_ornament_root, 0.005, 0.042, 0.088, Vector3(-0.115, 0.375, 0.165), _hair_mat)
+		fringe.rotation_degrees = Vector3(114.0, -18.0, -24.0)
 	elif style_id == CharacterStyleData.StyleId.ESPER:
 		var halo := MeshInstance3D.new()
 		halo.mesh = _get_cached_torus(0.19, 0.23)
@@ -1009,13 +1077,8 @@ func _build_glb_anime_face_and_hair(style_id: CharacterStyleData.StyleId) -> voi
 		halo.material_override = _get_cached_unshaded_mat("glb_esper_halo", Color(0.84, 0.56, 1.0), Color(0.68, 0.30, 0.96), 1.55)
 		style_ornament_root.add_child(halo)
 	elif style_id == CharacterStyleData.StyleId.WIND_SAMURAI:
-		var tuft := _add_taper_cyl(style_ornament_root, 0.006, 0.044, 0.14, Vector3(0.0, 0.41, -0.22), _hair_mat)
+		var tuft := _add_taper_cyl(style_ornament_root, 0.005, 0.042, 0.145, Vector3(0.0, 0.405, -0.22), _hair_mat)
 		tuft.rotation_degrees = Vector3(-56.0, 0.0, 0.0)
-	else:
-		# Sharp dark spiky nape locks for Challenger/AI Enemy (fits cleanly below straw hats too!)
-		for si in [-1.0, 0.0, 1.0]:
-			var tuft := _add_taper_cyl(style_ornament_root, 0.005, 0.040, 0.125, Vector3(si * 0.10, 0.31, -0.21), _hair_mat)
-			tuft.rotation_degrees = Vector3(-58.0, si * 18.0, -si * 16.0)
 
 
 func _apply_style_uniforms_only(style_id: CharacterStyleData.StyleId, style_cfg: Dictionary) -> void:
@@ -1089,7 +1152,138 @@ func _apply_style_uniforms_only(style_id: CharacterStyleData.StyleId, style_cfg:
 			_iris_mat.albedo_color = Color(1.0, 0.72, 0.20)
 			_iris_mat.emission = Color(0.90, 0.52, 0.10)
 
+	var ov: Dictionary = _get_accessory_palette_override(_active_acc_id)
+	if not ov.is_empty():
+		if ov.has("skin"):
+			_skin_mat.set_shader_parameter("albedo_color", ov["skin"])
+		if ov.has("hair"):
+			_hair_mat.set_shader_parameter("albedo_color", ov["hair"])
+		if ov.has("primary"):
+			_primary_mat.set_shader_parameter("albedo_color", ov["primary"])
+		if ov.has("secondary"):
+			_secondary_mat.set_shader_parameter("albedo_color", ov["secondary"])
+		if ov.has("rim"):
+			_primary_mat.set_shader_parameter("rim_color", ov["rim"])
+		if ov.has("pants"):
+			_pants_mat.set_shader_parameter("albedo_color", ov["pants"])
+		if ov.has("glove"):
+			_glove_mat.set_shader_parameter("albedo_color", ov["glove"])
+		if ov.has("shoe"):
+			_shoe_mat.set_shader_parameter("albedo_color", ov["shoe"])
+		forearm_skin = float(ov.get("forearm_skin", forearm_skin))
+		trim_col = ov.get("trim", trim_col) as Color
+
 	_sync_glb_region_uniforms(forearm_skin, trim_col)
+
+static func _get_accessory_palette_override(acc_id: int) -> Dictionary:
+	match acc_id:
+		CharacterStyleData.AccessoryId.WIND_KATANA:
+			return {
+				"skin": Color(0.89, 0.67, 0.51),
+				"hair": Color(0.14, 0.56, 0.24),
+				"primary": Color(0.09, 0.30, 0.16),
+				"secondary": Color(0.14, 0.44, 0.22),
+				"rim": Color(0.32, 0.92, 0.48),
+				"pants": Color(0.10, 0.12, 0.15),
+				"glove": Color(0.24, 0.18, 0.15),
+				"shoe": Color(0.09, 0.09, 0.12),
+				"forearm_skin": 0.72,
+				"trim": Color(0.12, 0.52, 0.26),
+			}
+		CharacterStyleData.AccessoryId.LOL_LEESIN:
+			return {
+				"skin": Color(0.87, 0.62, 0.44),
+				"hair": Color(0.09, 0.08, 0.10),
+				"primary": Color(0.85, 0.60, 0.42),
+				"secondary": Color(0.76, 0.16, 0.18),
+				"rim": Color(1.0, 0.55, 0.24),
+				"pants": Color(0.68, 0.13, 0.16),
+				"glove": Color(0.88, 0.84, 0.75),
+				"shoe": Color(0.16, 0.13, 0.14),
+				"forearm_skin": 1.0,
+				"trim": Color(0.88, 0.68, 0.22),
+			}
+		CharacterStyleData.AccessoryId.RASENGAN_SCROLL:
+			return {
+				"skin": Color(0.95, 0.75, 0.58),
+				"hair": Color(0.98, 0.80, 0.18),
+				"primary": Color(0.96, 0.44, 0.08),
+				"secondary": Color(0.11, 0.11, 0.14),
+				"rim": Color(1.0, 0.68, 0.22),
+				"pants": Color(0.92, 0.40, 0.07),
+				"glove": Color(0.95, 0.75, 0.58),
+				"shoe": Color(0.11, 0.13, 0.19),
+				"forearm_skin": 0.0,
+				"trim": Color(0.13, 0.13, 0.17),
+			}
+		CharacterStyleData.AccessoryId.RUBBER_FIST:
+			return {
+				"skin": Color(0.94, 0.72, 0.55),
+				"hair": Color(0.07, 0.07, 0.10),
+				"primary": Color(0.86, 0.14, 0.14),
+				"secondary": Color(0.92, 0.70, 0.53),
+				"rim": Color(1.0, 0.78, 0.32),
+				"pants": Color(0.15, 0.34, 0.68),
+				"glove": Color(0.94, 0.72, 0.55),
+				"shoe": Color(0.68, 0.48, 0.28),
+				"forearm_skin": 1.0,
+				"trim": Color(0.96, 0.78, 0.16),
+			}
+		CharacterStyleData.AccessoryId.NARUTO_ITACHI:
+			return {
+				"skin": Color(0.93, 0.78, 0.70),
+				"hair": Color(0.07, 0.07, 0.11),
+				"primary": Color(0.07, 0.07, 0.10),
+				"secondary": Color(0.74, 0.10, 0.14),
+				"rim": Color(0.95, 0.20, 0.24),
+				"pants": Color(0.10, 0.11, 0.16),
+				"glove": Color(0.88, 0.74, 0.66),
+				"shoe": Color(0.11, 0.11, 0.16),
+				"forearm_skin": 0.0,
+				"trim": Color(0.80, 0.10, 0.14),
+			}
+		CharacterStyleData.AccessoryId.OP_KAIDO:
+			return {
+				"skin": Color(0.84, 0.62, 0.48),
+				"hair": Color(0.06, 0.06, 0.09),
+				"primary": Color(0.24, 0.12, 0.34),
+				"secondary": Color(0.11, 0.10, 0.15),
+				"rim": Color(0.82, 0.44, 1.0),
+				"pants": Color(0.13, 0.10, 0.14),
+				"glove": Color(0.78, 0.58, 0.44),
+				"shoe": Color(0.10, 0.09, 0.12),
+				"forearm_skin": 1.0,
+				"trim": Color(0.84, 0.62, 0.18),
+			}
+		_:
+			return {}
+
+static func _get_face_tex_path_for_accessory(acc_id: int) -> String:
+	match acc_id:
+		CharacterStyleData.AccessoryId.WIND_KATANA:
+			return "res://assets/textures/char/face_zoro.png"
+		CharacterStyleData.AccessoryId.LOL_LEESIN:
+			return "res://assets/textures/char/face_leesin.png"
+		CharacterStyleData.AccessoryId.RASENGAN_SCROLL:
+			return "res://assets/textures/char/face_naruto.png"
+		CharacterStyleData.AccessoryId.RUBBER_FIST:
+			return "res://assets/textures/char/face_luffy.png"
+		CharacterStyleData.AccessoryId.NARUTO_ITACHI:
+			return "res://assets/textures/char/face_itachi.png"
+		CharacterStyleData.AccessoryId.OP_KAIDO:
+			return "res://assets/textures/char/face_kaido.png"
+		_:
+			return "res://assets/textures/char/face_default_hero.png"
+
+func _apply_fabric_normal_to_mat(mat: ShaderMaterial) -> void:
+	if mat == null:
+		return
+	var norm_tex := RIG_BUILDER.load_cached_texture(RIG_BUILDER.FABRIC_WEAVE_NORMAL_PATH)
+	if norm_tex != null:
+		mat.set_shader_parameter("detail_normal_tex", norm_tex)
+		mat.set_shader_parameter("use_detail_normal", 1.0)
+		mat.set_shader_parameter("detail_normal_scale", 0.55)
+		mat.set_shader_parameter("detail_normal_uv_scale", 8.0)
 
 func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictionary) -> void:
 	build()
@@ -1533,8 +1727,8 @@ func _update_glb_pose(
 						blend = 0.08
 						speed = 2.0
 						restart = true
-					elif _current_anim == "Jump_Start" and _anim_player != null and _anim_player.is_playing():
-						clip_name = "Jump_Start"
+					elif (_current_anim == "Jump_Start" or _current_anim == "ual2/NinjaJump_Start") and _anim_player != null and _anim_player.is_playing():
+						clip_name = _current_anim
 						blend = 0.08
 						speed = 2.0
 					else:
@@ -1612,6 +1806,31 @@ func _update_glb_pose(
 				blend = 0.12
 				speed = 1.0
 
+	if clip_name.begins_with("ual2/"):
+		match clip_name:
+			"ual2/Sword_Heavy_Combo":
+				speed = 3.15
+			"ual2/Sword_Regular_C":
+				speed = 2.45
+			"ual2/Sword_Dash":
+				speed = 2.35
+			"ual2/OverhandThrow":
+				speed = 2.25
+			"ual2/LayToIdle":
+				speed = 2.65
+			"ual2/NinjaJump_Land":
+				speed = 2.10
+			"ual2/NinjaJump_Start":
+				speed = 1.95
+			"ual2/Sword_Regular_A", "ual2/Sword_Regular_B":
+				speed = 1.55
+			"ual2/Melee_Hook":
+				speed = 1.65
+			"ual2/Hit_Knockback":
+				speed = 1.45
+			"ual2/Sword_Block":
+				speed = 1.25
+
 	_play_glb_clip(clip_name, blend, speed, restart)
 	if _anim_player != null:
 		_anim_player.advance(maxf(delta, 0.0))
@@ -1622,6 +1841,7 @@ func _update_glb_pose(
 	var body_blend: float = clampf(delta * 18.0, 0.0, 1.0)
 
 	if _choreographer != null:
+		_choreographer.limb_weight_mult = 0.44 if (state == 4 and _current_anim.begins_with("ual2/")) else 1.0
 		_choreographer.evaluate(
 			delta,
 			_anim_time,
@@ -2269,6 +2489,8 @@ func get_awakening_rig_scale() -> float:
 func _set_human_body_visible(vis: bool) -> void:
 	if _glb_root:
 		_glb_root.visible = vis
+	if _face_patch_mesh_inst:
+		_face_patch_mesh_inst.visible = vis
 	if head_pivot:
 		head_pivot.visible = vis
 	if style_ornament_root:
@@ -2302,6 +2524,11 @@ func _set_human_body_visible(vis: bool) -> void:
 
 func apply_accessory_visuals(acc_id: int, acc_col: Color, held_item_visual: Node3D = null) -> bool:
 	build()
+	_active_acc_id = acc_id
+	if _face_patch_mesh_inst != null:
+		_face_patch_mesh_inst.material_override = RIG_BUILDER.get_cached_face_mat(_get_face_tex_path_for_accessory(acc_id))
+	if _awakening_form == "" and not _saved_style_cfg.is_empty():
+		_apply_style_uniforms_only(_saved_style_id, _saved_style_cfg)
 	var sockets: Dictionary = {
 		"left_hand": left_hand_attach,
 		"right_hand": right_hand_attach,

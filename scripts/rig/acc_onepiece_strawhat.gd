@@ -198,26 +198,41 @@ static func _build_luffy(color: Color, left_hand: Node3D, right_hand: Node3D, he
 	var coat_red_mat: ShaderMaterial = MB.make_toon_mat(Color(0.80, 0.10, 0.13), Color(1.0, 0.42, 0.36), 0.36, 0.016)
 	var gold_mat: StandardMaterial3D = MB.make_metal_mat(Color(0.96, 0.78, 0.22), 0.88, 0.20, Color(-1.0, 0.0, 0.0), 0.0, 0.012)
 
-	# --- HEAD: Iconic Straw Hat (conical brim + smooth straw dome + crimson cloth band) ---
+	# --- HEAD: Sculpted GLB Straw Hat + Jagged Black Anime Hair Spikes (child_count >= 3 preserved) ---
 	if head != null:
 		var hat_root := Node3D.new()
 		hat_root.name = "LuffyStrawHat"
-		hat_root.position = Vector3(0.0, 0.505, -0.025)
+		hat_root.position = Vector3(0.0, 0.480, -0.025)
 		hat_root.rotation_degrees = Vector3(-9.0, 0.0, 0.0)
 		head.add_child(hat_root)
 
-		var brim_mesh: ArrayMesh = _build_sculpted_brim_mesh(0.285, 0.63, 0.028, -0.072, -0.072, 30)
-		MB.add_mesh(hat_root, brim_mesh, straw_mat)
+		var hat_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/straw_hat_hero.glb", false)
+		if hat_glb != null:
+			hat_glb.name = "StrawHatGLB"
+			hat_glb.scale = Vector3.ONE * 1.92
+			hat_root.add_child(hat_glb)
+		else:
+			var brim_mesh: ArrayMesh = _build_sculpted_brim_mesh(0.285, 0.63, 0.028, -0.072, -0.072, 30)
+			MB.add_mesh(hat_root, brim_mesh, straw_mat)
+			var dome_mesh: ArrayMesh = _build_hat_dome_mesh(0.328, 0.335, 0.255, 24, 9, 0.03)
+			MB.add_mesh(hat_root, dome_mesh, straw_mat, Vector3(0.0, 0.005, 0.0))
+			var ribbon_mesh: ArrayMesh = MB.build_band_ring(0.314, 0.320, 0.088, 0.020, 26)
+			MB.add_mesh(hat_root, ribbon_mesh, red_cloth_mat, Vector3(0.0, 0.048, 0.0))
 
-		var dome_mesh: ArrayMesh = _build_hat_dome_mesh(0.328, 0.335, 0.255, 24, 9, 0.03)
-		MB.add_mesh(hat_root, dome_mesh, straw_mat, Vector3(0.0, 0.005, 0.0))
-
-		# Fitted crimson ribbon band around the crown base
-		var ribbon_mesh: ArrayMesh = MB.build_band_ring(0.314, 0.320, 0.088, 0.020, 26)
-		MB.add_mesh(hat_root, ribbon_mesh, red_cloth_mat, Vector3(0.0, 0.048, 0.0))
-		# Subtle darker straw weave ring at brim junction
-		var trim_ring: ArrayMesh = MB.build_band_ring(0.328, 0.334, 0.018, 0.014, 24)
-		MB.add_mesh(hat_root, trim_ring, straw_trim_mat, Vector3(0.0, 0.004, 0.0))
+		# Jagged raven-black spiky hair peeking neatly under the straw hat brim (above brow line, zero eye occlusion)
+		var luffy_hair_mat: ShaderMaterial = MB.make_toon_mat(Color(0.06, 0.06, 0.09), Color(0.24, 0.28, 0.42), 0.32, 0.013)
+		var luffy_hair_specs: Array = [
+			{"pos": Vector3(-0.115, -0.058, 0.165), "rot": Vector3(114.0, -18.0, -24.0), "len": 0.105, "r": 0.032, "cx": -0.02, "cz": 0.01},
+			{"pos": Vector3(-0.042, -0.054, 0.190), "rot": Vector3(112.0, -8.0, -12.0), "len": 0.098, "r": 0.030, "cx": -0.01, "cz": 0.01},
+			{"pos": Vector3(0.042, -0.054, 0.190), "rot": Vector3(112.0, 8.0, 12.0), "len": 0.098, "r": 0.030, "cx": 0.01, "cz": 0.01},
+			{"pos": Vector3(0.115, -0.058, 0.165), "rot": Vector3(114.0, 18.0, 24.0), "len": 0.105, "r": 0.032, "cx": 0.02, "cz": 0.01},
+			{"pos": Vector3(-0.155, -0.075, 0.055), "rot": Vector3(132.0, -42.0, -22.0), "len": 0.125, "r": 0.034, "cx": -0.02, "cz": 0.01},
+			{"pos": Vector3(0.155, -0.075, 0.055), "rot": Vector3(132.0, 42.0, 22.0), "len": 0.125, "r": 0.034, "cx": 0.02, "cz": 0.01},
+			{"pos": Vector3(0.0, -0.135, -0.185), "rot": Vector3(-136.0, 0.0, 0.0), "len": 0.180, "r": 0.046, "cx": 0.0, "cz": -0.04},
+		]
+		for sp: Dictionary in luffy_hair_specs:
+			var sm: ArrayMesh = MB.build_curved_horn(float(sp["len"]), float(sp["r"]), 0.006, float(sp["cx"]), float(sp["cz"]), 6, 8)
+			MB.add_mesh(hat_root, sm, luffy_hair_mat, sp["pos"] as Vector3, sp["rot"] as Vector3)
 
 	# --- HANDS: Glossy Busoshoku Haki obsidian-crimson armored fists + flared red wrist bands ---
 	var haki_obsidian_mat: StandardMaterial3D = MB.make_metal_mat(
@@ -326,109 +341,100 @@ static func _build_zoro(color: Color, left_hand: Node3D, right_hand: Node3D, hea
 		Color(0.94, 0.96, 0.99), 0.94, 0.12, Color(0.72, 0.88, 1.0), 0.16, 0.011
 	)
 
-	# --- RIGHT HAND: Enma (lilac-purple wrapped hilt, gold trefoil guard, emerald-violet gleam) ---
+	# --- RIGHT HAND: Sculpted GLB Enma (katana_hamon_albedo on Surface 0 + subtle violet Haki edge) ---
 	if right_hand != null:
 		var enma := Node3D.new()
 		enma.name = "ZoroEnma"
 		right_hand.add_child(enma)
 
-		MB.add_mesh(enma, MB.build_blade_mesh(1.62, 0.085, 0.024, 0.09, 12, false), enma_blade_mat, Vector3(0.0, 0.0, 0.065))
-		MB.add_mesh(enma, MB.build_blade_mesh(1.56, 0.096, 0.012, 0.09, 10, false), enma_aura_mat, Vector3(0.0, 0.0, 0.075))
-		# Brass habaki collar
-		MB.add_cyl(enma, 0.032, 0.036, 0.048, Vector3(0.0, 0.0, 0.088), gold_mat, Vector3(90.0, 0.0, 0.0), 10)
-		# Iconic gold trefoil guard (3 overlapping circular petals)
-		for p in 3:
-			var ang: float = (float(p) / 3.0) * TAU + PI * 0.5
-			MB.add_cyl(
-				enma, 0.052, 0.052, 0.022,
-				Vector3(cos(ang) * 0.042, sin(ang) * 0.042, 0.058),
-				gold_mat, Vector3(90.0, 0.0, 0.0), 14
-			)
-		# Lilac-purple wrapped hilt + gold wrap accents + pommel
-		MB.add_cyl(enma, 0.030, 0.028, 0.275, Vector3(0.0, 0.0, -0.082), lilac_mat, Vector3(90.0, 0.0, 0.0), 12)
-		for w in 4:
-			var wz: float = lerpf(-0.18, 0.01, float(w) / 3.0)
-			MB.add_mesh(enma, MB.build_band_ring(0.029, 0.029, 0.018, 0.008, 12), gold_mat, Vector3(0.0, 0.0, wz), Vector3(90.0, 0.0, 0.0))
-		MB.add_cyl(enma, 0.032, 0.030, 0.034, Vector3(0.0, 0.0, -0.228), gold_mat, Vector3(90.0, 0.0, 0.0), 12)
+		var enma_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/katana_enma.glb", true, Color(0.95, 0.90, 1.0))
+		if enma_glb != null:
+			enma_glb.rotation_degrees = Vector3(90.0, -8.0, 0.0)
+			enma.add_child(enma_glb)
+		else:
+			MB.add_mesh(enma, MB.build_blade_mesh(1.62, 0.085, 0.024, 0.09, 12, false), enma_blade_mat, Vector3(0.0, 0.0, 0.065))
+		MB.add_mesh(enma, MB.build_blade_mesh(1.06, 0.048, 0.008, 0.05, 8, false), enma_aura_mat, Vector3(0.0, 0.0, 0.145))
 
-	# --- LEFT HAND: Sandai Kitetsu (crimson hilt, dark steel guard) ---
+	# --- LEFT HAND: Sculpted GLB Sandai Kitetsu (katana_hamon_albedo on Surface 0) ---
 	if left_hand != null:
 		var kitetsu := Node3D.new()
 		kitetsu.name = "ZoroSandaiKitetsu"
 		left_hand.add_child(kitetsu)
 
-		MB.add_mesh(kitetsu, MB.build_blade_mesh(1.62, 0.085, 0.024, 0.09, 12, false), kitetsu_blade_mat, Vector3(0.0, 0.0, 0.065))
-		MB.add_cyl(kitetsu, 0.032, 0.036, 0.046, Vector3(0.0, 0.0, 0.088), gold_mat, Vector3(90.0, 0.0, 0.0), 10)
-		# Dark steel rounded-cross tsuba
-		MB.add_cyl(kitetsu, 0.072, 0.072, 0.022, Vector3(0.0, 0.0, 0.058), dark_steel_mat, Vector3(90.0, 0.0, 0.0), 16)
-		for c in 4:
-			var ang: float = (float(c) / 4.0) * TAU
-			MB.add_cyl(
-				kitetsu, 0.034, 0.034, 0.025,
-				Vector3(cos(ang) * 0.056, sin(ang) * 0.056, 0.058),
-				dark_steel_mat, Vector3(90.0, 0.0, 0.0), 10
-			)
-		# Crimson wrapped hilt + dark steel wrap accents + gold pommel
-		MB.add_cyl(kitetsu, 0.030, 0.028, 0.275, Vector3(0.0, 0.0, -0.082), kitetsu_red_mat, Vector3(90.0, 0.0, 0.0), 12)
-		for w in 4:
-			var wz: float = lerpf(-0.18, 0.01, float(w) / 3.0)
-			MB.add_mesh(kitetsu, MB.build_band_ring(0.029, 0.029, 0.018, 0.008, 12), ink_wrap_mat, Vector3(0.0, 0.0, wz), Vector3(90.0, 0.0, 0.0))
-		MB.add_cyl(kitetsu, 0.032, 0.030, 0.034, Vector3(0.0, 0.0, -0.228), gold_mat, Vector3(90.0, 0.0, 0.0), 12)
+		var kitetsu_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/katana_kitetsu.glb", true, Color(1.0, 0.92, 0.90))
+		if kitetsu_glb != null:
+			kitetsu_glb.rotation_degrees = Vector3(90.0, 14.0, 0.0)
+			kitetsu.add_child(kitetsu_glb)
+		else:
+			MB.add_mesh(kitetsu, MB.build_blade_mesh(1.62, 0.085, 0.024, 0.09, 12, false), kitetsu_blade_mat, Vector3(0.0, 0.0, 0.065))
 
-	# --- HEAD: Fitted dark-green bandana + flowing knot tails + 3rd Katana Wado Ichimonji across mouth ---
+	# --- HEAD: Multi-layered Spiky Emerald Anime Hair + Snug Bandana Ribbon + GLB Wado Ichimonji in Mouth ---
 	if head != null:
-		var band_root := Node3D.new()
-		band_root.name = "ZoroBandana"
-		head.add_child(band_root)
+		var hair_root := Node3D.new()
+		hair_root.name = "ZoroBandana"
+		head.add_child(hair_root)
 
-		# Fitted forehead band + smooth top bandana cap covering the crown
-		MB.add_mesh(
-			band_root,
-			MB.build_band_ring(0.288, 0.296, 0.115, 0.022, 26),
-			bandana_mat,
-			Vector3(0.0, 0.455, -0.018),
-			Vector3(-6.0, 0.0, 0.0)
+		var zoro_hair_mat: ShaderMaterial = MB.make_toon_mat(
+			Color(0.14, 0.56, 0.24), Color(0.40, 0.92, 0.50), 0.44, 0.015
 		)
+		# Multi-layered radial emerald spiky hair tufts hugging skull cleanly above bandana
+		var zoro_spikes: Array = [
+			{"pos": Vector3(0.0, 0.520, 0.010), "rot": Vector3(8.0, 0.0, 0.0), "len": 0.28, "r": 0.068, "cx": 0.0, "cz": -0.05},
+			{"pos": Vector3(-0.085, 0.505, 0.050), "rot": Vector3(20.0, -14.0, 24.0), "len": 0.26, "r": 0.060, "cx": -0.04, "cz": -0.03},
+			{"pos": Vector3(0.085, 0.505, 0.050), "rot": Vector3(20.0, 14.0, -24.0), "len": 0.26, "r": 0.060, "cx": 0.04, "cz": -0.03},
+			{"pos": Vector3(-0.142, 0.468, 0.005), "rot": Vector3(6.0, -26.0, 44.0), "len": 0.25, "r": 0.054, "cx": -0.05, "cz": -0.03},
+			{"pos": Vector3(0.142, 0.468, 0.005), "rot": Vector3(6.0, 26.0, -44.0), "len": 0.25, "r": 0.054, "cx": 0.05, "cz": -0.03},
+			{"pos": Vector3(-0.075, 0.468, 0.148), "rot": Vector3(92.0, -12.0, 12.0), "len": 0.15, "r": 0.040, "cx": -0.02, "cz": 0.02},
+			{"pos": Vector3(0.005, 0.476, 0.158), "rot": Vector3(95.0, 2.0, -3.0), "len": 0.16, "r": 0.042, "cx": 0.01, "cz": 0.02},
+			{"pos": Vector3(0.080, 0.468, 0.146), "rot": Vector3(92.0, 14.0, -14.0), "len": 0.15, "r": 0.040, "cx": 0.02, "cz": 0.02},
+			{"pos": Vector3(0.0, 0.490, -0.125), "rot": Vector3(-40.0, 0.0, 0.0), "len": 0.28, "r": 0.062, "cx": 0.0, "cz": -0.08},
+			{"pos": Vector3(-0.105, 0.455, -0.135), "rot": Vector3(-46.0, -22.0, 28.0), "len": 0.25, "r": 0.054, "cx": -0.04, "cz": -0.07},
+			{"pos": Vector3(0.105, 0.455, -0.135), "rot": Vector3(-46.0, 22.0, -28.0), "len": 0.25, "r": 0.054, "cx": 0.04, "cz": -0.07},
+			{"pos": Vector3(-0.065, 0.340, -0.200), "rot": Vector3(-94.0, -16.0, 14.0), "len": 0.21, "r": 0.044, "cx": -0.02, "cz": -0.04},
+			{"pos": Vector3(0.065, 0.340, -0.200), "rot": Vector3(-94.0, 16.0, -14.0), "len": 0.21, "r": 0.044, "cx": 0.02, "cz": -0.04},
+			{"pos": Vector3(0.0, 0.320, -0.215), "rot": Vector3(-104.0, 0.0, 0.0), "len": 0.23, "r": 0.048, "cx": 0.0, "cz": -0.05},
+		]
+		for zsp: Dictionary in zoro_spikes:
+			var zm: ArrayMesh = MB.build_curved_horn(float(zsp["len"]), float(zsp["r"]), 0.007, float(zsp["cx"]), float(zsp["cz"]), 7, 9)
+			MB.add_mesh(hair_root, zm, zoro_hair_mat, zsp["pos"] as Vector3, zsp["rot"] as Vector3)
+
+		# Sleek dark-green rolled bandana hugging forehead snugly (elliptical match to skull rx=0.188, rz=0.228!)
 		MB.add_mesh(
-			band_root,
-			_build_hat_dome_mesh(0.306, 0.314, 0.205, 22, 8, 0.02),
+			hair_root,
+			MB.build_band_ring(0.204, 0.198, 0.054, 0.014, 24),
 			bandana_mat,
-			Vector3(0.0, 0.470, -0.022),
-			Vector3(-6.0, 0.0, 0.0)
+			Vector3(0.0, 0.418, -0.008),
+			Vector3(-8.0, 0.0, 0.0),
+			Vector3(0.92, 1.0, 1.12)
 		)
-		# Knot + flowing cloth tails at back via lofted tube
-		MB.add_sphere(band_root, 0.044, Vector3(0.0, 0.44, -0.325), bandana_mat)
+		MB.add_sphere(hair_root, 0.036, Vector3(0.0, 0.422, -0.236), bandana_mat)
 		for side in [-1.0, 1.0]:
 			var tail_pts := PackedVector3Array([
-				Vector3(side * 0.015, 0.435, -0.33),
-				Vector3(side * 0.085, 0.40, -0.44),
-				Vector3(side * 0.155, 0.34, -0.57),
-				Vector3(side * 0.205, 0.27, -0.68),
+				Vector3(side * 0.014, 0.416, -0.240),
+				Vector3(side * 0.078, 0.380, -0.355),
+				Vector3(side * 0.145, 0.315, -0.475),
+				Vector3(side * 0.195, 0.245, -0.585),
 			])
-			var tail_rads := PackedFloat32Array([0.030, 0.044, 0.036, 0.010])
+			var tail_rads := PackedFloat32Array([0.026, 0.038, 0.030, 0.009])
 			MB.add_mesh(
-				band_root,
+				hair_root,
 				MB.build_lofted_tube(tail_pts, tail_rads, 8, true, true, Vector2(1.45, 0.42)),
 				bandana_mat
 			)
 
-		# 3rd Katana: Wado Ichimonji gripped cleanly across the mouth (y=0.19, z=0.27)
+		# 3rd Katana: Sculpted GLB Wado Ichimonji gripped cleanly horizontally across mouth
 		var wado := Node3D.new()
 		wado.name = "ZoroWadoIchimonji"
-		wado.position = Vector3(0.0, 0.19, 0.27)
-		wado.rotation_degrees = Vector3(0.0, -82.0, 6.0)
+		wado.position = Vector3(0.0, 0.195, 0.260)
+		wado.rotation_degrees = Vector3(0.0, 0.0, -90.0)
+		wado.scale = Vector3.ONE * 1.923
 		head.add_child(wado)
 
-		# White wrapped hilt centered in mouth (z_local = -0.15..+0.13)
-		MB.add_cyl(wado, 0.031, 0.029, 0.28, Vector3(0.0, 0.0, -0.01), white_wrap_mat, Vector3(90.0, 0.0, 0.0), 12)
-		for w in 4:
-			var wz: float = lerpf(-0.11, 0.08, float(w) / 3.0)
-			MB.add_mesh(wado, MB.build_band_ring(0.030, 0.030, 0.016, 0.007, 12), ink_wrap_mat, Vector3(0.0, 0.0, wz), Vector3(90.0, 0.0, 0.0))
-		MB.add_cyl(wado, 0.032, 0.030, 0.030, Vector3(0.0, 0.0, -0.158), gold_mat, Vector3(90.0, 0.0, 0.0), 12)
-		# Round white/gold Wado tsuba + curved silver blade extending to the side
-		MB.add_cyl(wado, 0.072, 0.072, 0.022, Vector3(0.0, 0.0, 0.138), gold_mat, Vector3(90.0, 0.0, 0.0), 16)
-		MB.add_cyl(wado, 0.056, 0.056, 0.025, Vector3(0.0, 0.0, 0.138), white_wrap_mat, Vector3(90.0, 0.0, 0.0), 14)
-		MB.add_mesh(wado, MB.build_blade_mesh(1.75, 0.085, 0.024, 0.095, 12, false), wado_blade_mat, Vector3(0.0, 0.0, 0.148))
+		var wado_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/katana_wado.glb", true, Color(1.0, 1.0, 1.0))
+		if wado_glb != null:
+			wado.add_child(wado_glb)
+		else:
+			MB.add_mesh(wado, MB.build_blade_mesh(1.75, 0.085, 0.024, 0.095, 12, false), wado_blade_mat, Vector3(0.0, 0.0, 0.148))
 
 	# --- TORSO: Green haramaki waist sash + 3 angled scabbards (white, red, lilac) at left hip ---
 	if torso != null:

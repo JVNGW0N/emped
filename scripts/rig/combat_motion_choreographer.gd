@@ -32,12 +32,18 @@ const HIT_KINDS: PackedStringArray = [
 
 const SWORD_ARCHETYPES: PackedStringArray = ["sword", "dual_sword", "heavy"]
 const _CLIPS_HIT_LIGHT: PackedStringArray = ["Hit_Head", "Hit_Chest"]
-const _CLIPS_HIT_HEAVY: PackedStringArray = ["Hit_Chest", "Hit_Head"]
-const _CLIPS_JUMP_HIT: PackedStringArray = ["Jump", "Hit_Head"]
-const _CLIPS_IDLE_HIT: PackedStringArray = ["Idle", "Hit_Chest"]
-const _CLIPS_PUNCH_JAB: PackedStringArray = ["Punch_Jab", "Idle"]
-const _CLIPS_PUNCH_CROSS: PackedStringArray = ["Punch_Cross", "Idle"]
-const _CLIPS_JUMP_IDLE: PackedStringArray = ["Jump", "Idle"]
+const _CLIPS_HIT_HEAVY: PackedStringArray = ["ual2/Hit_Knockback", "Hit_Chest", "Hit_Head"]
+const _CLIPS_JUMP_HIT: PackedStringArray = ["ual2/Hit_Knockback", "Jump", "Hit_Head"]
+const _CLIPS_IDLE_HIT: PackedStringArray = ["ual2/Hit_Knockback", "Idle", "Hit_Chest"]
+const _CLIPS_PUNCH_JAB: PackedStringArray = ["Punch_Jab", "ual2/Melee_Hook", "Idle"]
+const _CLIPS_PUNCH_CROSS: PackedStringArray = ["ual2/Melee_Hook", "Punch_Cross", "Idle"]
+const _CLIPS_UNARMED_THROW: PackedStringArray = ["ual2/OverhandThrow", "Spell_Simple_Shoot", "Punch_Cross"]
+const _CLIPS_JUMP_IDLE: PackedStringArray = ["ual2/NinjaJump_Idle", "Jump", "Idle"]
+const _CLIPS_SWORD_A: PackedStringArray = ["ual2/Sword_Regular_A", "Sword_Attack", "Sword_Idle"]
+const _CLIPS_SWORD_B: PackedStringArray = ["ual2/Sword_Regular_B", "Sword_Attack", "Sword_Idle"]
+const _CLIPS_SWORD_C: PackedStringArray = ["ual2/Sword_Regular_C", "Sword_Attack", "Sword_Idle"]
+const _CLIPS_SWORD_HEAVY: PackedStringArray = ["ual2/Sword_Heavy_Combo", "ual2/Sword_Regular_C", "Sword_Attack"]
+const _CLIPS_SWORD_DASH: PackedStringArray = ["ual2/Sword_Dash", "ual2/Sword_Regular_C", "Sword_Attack"]
 const _CLIPS_SWORD_IDLE: PackedStringArray = ["Sword_Idle", "Idle"]
 const _CLIPS_IDLE_ONLY: PackedStringArray = ["Idle"]
 
@@ -158,6 +164,7 @@ var _tw_leg_r: float = 0.0
 
 var _was_active_spin: bool = false
 var _last_attack_id: String = ""
+var limb_weight_mult: float = 1.0
 var _last_attack_style: String = ""
 var _last_phase: String = ""
 var _hit_snap_pending: bool = false
@@ -341,17 +348,35 @@ func pick_base_clip_candidates(
 				return _CLIPS_IDLE_HIT
 	var is_wep: bool = (weapon_archetype == "sword" or weapon_archetype == "dual_sword" or weapon_archetype == "heavy")
 	if state == 4:
+		if is_wep:
+			match motion_style:
+				"jab_left":
+					return _CLIPS_SWORD_A
+				"cross_right", "rapid_flurry":
+					return _CLIPS_SWORD_B
+				"uppercut_launch", "overhead_slam":
+					return _CLIPS_SWORD_HEAVY
+				"dash_shoulder_ram":
+					return _CLIPS_SWORD_DASH
+				"spin_slash_360", "iaido_draw_slash":
+					return _CLIPS_SWORD_C
+				"roundhouse_kick":
+					return _CLIPS_JUMP_IDLE
+				_:
+					return _CLIPS_SWORD_IDLE if attack_phase == "recovery" else _CLIPS_SWORD_A
 		match motion_style:
 			"jab_left":
 				return _CLIPS_PUNCH_JAB
-			"cross_right":
+			"cross_right", "uppercut_launch", "overhead_slam", "dash_shoulder_ram", "rapid_flurry":
 				return _CLIPS_PUNCH_CROSS
-			"air_dive_kick":
+			"kunai_throw", "beam_cast":
+				return _CLIPS_UNARMED_THROW
+			"air_dive_kick", "roundhouse_kick":
 				return _CLIPS_JUMP_IDLE
 			"spin_slash_360", "iaido_draw_slash":
-				return _CLIPS_SWORD_IDLE if is_wep else _CLIPS_IDLE_ONLY
+				return _CLIPS_PUNCH_CROSS
 			_:
-				return _CLIPS_SWORD_IDLE if (attack_phase == "recovery" and is_wep) else _CLIPS_IDLE_ONLY
+				return _CLIPS_IDLE_ONLY
 	return _CLIPS_IDLE_ONLY
 
 func evaluate(
@@ -1538,33 +1563,38 @@ func _apply_bones_to_skeleton() -> void:
 		_apply_rest_target(BoneSlot.NECK, _cur_head * 0.35, _w_head)
 		_apply_rest_target(BoneSlot.HEAD, _cur_head * 0.65, _w_head)
 
-	if _w_arm_l > 0.002:
+	var limb_m: float = clampf(limb_weight_mult, 0.25, 1.0)
+	if _w_arm_l * limb_m > 0.002:
+		var al_w: float = _w_arm_l * limb_m
 		if not _cur_sh_l.is_zero_approx():
-			_apply_rest_target(BoneSlot.SHOULDER_L, _cur_sh_l, _w_arm_l * 0.85)
-		_apply_rest_target(BoneSlot.UARM_L, _cur_ua_l, _w_arm_l)
-		_apply_rest_target(BoneSlot.FARM_L, _cur_fa_l, _w_arm_l)
+			_apply_rest_target(BoneSlot.SHOULDER_L, _cur_sh_l, al_w * 0.85)
+		_apply_rest_target(BoneSlot.UARM_L, _cur_ua_l, al_w)
+		_apply_rest_target(BoneSlot.FARM_L, _cur_fa_l, al_w)
 		if not _cur_hand_l.is_zero_approx():
-			_apply_rest_target(BoneSlot.HAND_L, _cur_hand_l, _w_arm_l * 0.85)
+			_apply_rest_target(BoneSlot.HAND_L, _cur_hand_l, al_w * 0.85)
 
-	if _w_arm_r > 0.002:
+	if _w_arm_r * limb_m > 0.002:
+		var ar_w: float = _w_arm_r * limb_m
 		if not _cur_sh_r.is_zero_approx():
-			_apply_rest_target(BoneSlot.SHOULDER_R, _cur_sh_r, _w_arm_r * 0.85)
-		_apply_rest_target(BoneSlot.UARM_R, _cur_ua_r, _w_arm_r)
-		_apply_rest_target(BoneSlot.FARM_R, _cur_fa_r, _w_arm_r)
+			_apply_rest_target(BoneSlot.SHOULDER_R, _cur_sh_r, ar_w * 0.85)
+		_apply_rest_target(BoneSlot.UARM_R, _cur_ua_r, ar_w)
+		_apply_rest_target(BoneSlot.FARM_R, _cur_fa_r, ar_w)
 		if not _cur_hand_r.is_zero_approx():
-			_apply_rest_target(BoneSlot.HAND_R, _cur_hand_r, _w_arm_r * 0.85)
+			_apply_rest_target(BoneSlot.HAND_R, _cur_hand_r, ar_w * 0.85)
 
-	if _w_leg_l > 0.002:
-		_apply_rest_target(BoneSlot.THIGH_L, _cur_th_l, _w_leg_l)
-		_apply_rest_target(BoneSlot.SHIN_L, _cur_sn_l, _w_leg_l)
+	if _w_leg_l * limb_m > 0.002:
+		var ll_w: float = _w_leg_l * limb_m
+		_apply_rest_target(BoneSlot.THIGH_L, _cur_th_l, ll_w)
+		_apply_rest_target(BoneSlot.SHIN_L, _cur_sn_l, ll_w)
 		if not _cur_ft_l.is_zero_approx():
-			_apply_rest_target(BoneSlot.FOOT_L, _cur_ft_l, _w_leg_l * 0.85)
+			_apply_rest_target(BoneSlot.FOOT_L, _cur_ft_l, ll_w * 0.85)
 
-	if _w_leg_r > 0.002:
-		_apply_rest_target(BoneSlot.THIGH_R, _cur_th_r, _w_leg_r)
-		_apply_rest_target(BoneSlot.SHIN_R, _cur_sn_r, _w_leg_r)
+	if _w_leg_r * limb_m > 0.002:
+		var lr_w: float = _w_leg_r * limb_m
+		_apply_rest_target(BoneSlot.THIGH_R, _cur_th_r, lr_w)
+		_apply_rest_target(BoneSlot.SHIN_R, _cur_sn_r, lr_w)
 		if not _cur_ft_r.is_zero_approx():
-			_apply_rest_target(BoneSlot.FOOT_R, _cur_ft_r, _w_leg_r * 0.85)
+			_apply_rest_target(BoneSlot.FOOT_R, _cur_ft_r, lr_w * 0.85)
 
 func _apply_rest_target(slot: int, euler_model: Vector3, weight: float) -> void:
 	var bi: int = _bone_idx[slot]

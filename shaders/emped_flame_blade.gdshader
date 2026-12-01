@@ -16,6 +16,8 @@ uniform vec2 scroll_speed = vec2(0.12, -1.65);
 uniform float core_width : hint_range(0.05, 0.5) = 0.20;
 uniform float edge_dissolve : hint_range(0.0, 1.0) = 0.35;
 uniform float base_alpha : hint_range(0.1, 1.0) = 0.92;
+uniform sampler2D noise_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform float use_noise_tex : hint_range(0.0, 1.0) = 0.0;
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(234.34, 435.345));
@@ -44,7 +46,14 @@ void vertex() {
 void fragment() {
 	vec2 uv1 = UV * vec2(2.6, 2.2) + TIME * scroll_speed;
 	vec2 uv2 = UV * vec2(5.2, 4.4) + TIME * scroll_speed * 1.55 + vec2(2.3, 5.1);
-	float n = mix(vnoise(uv1), vnoise(uv2), 0.45);
+	float n;
+	if (use_noise_tex > 0.5) {
+		vec3 fn1 = texture(noise_tex, UV * vec2(1.4, 1.2) + TIME * scroll_speed * 0.45).rgb;
+		vec3 fn2 = texture(noise_tex, UV * vec2(2.8, 2.4) + TIME * scroll_speed * 0.8 + vec2(fn1.b * 0.16, 0.0)).rgb;
+		n = mix(fn1.r, fn2.g, 0.45);
+	} else {
+		n = mix(vnoise(uv1), vnoise(uv2), 0.45);
+	}
 
 	float center_dist = abs(UV.x - 0.5) * 2.0; // 0 at spine, 1 at edge
 	float one_m_nv = 1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);

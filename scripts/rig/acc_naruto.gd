@@ -166,17 +166,17 @@ static func _add_shinobi_headband(
 		0.0
 	)
 
-	var band_y: float = 0.425
+	var band_y: float = 0.432
 
-	# 1. Snug curved headband cloth ring wrapping the anime skull cleanly
-	var band_mesh: ArrayMesh = MB.build_band_ring(0.262, 0.256, 0.095, 0.022, 24)
-	MB.add_mesh(head_root, band_mesh, cloth_mat, Vector3(0.0, band_y, 0.0))
+	# 1. Snug elliptical headband cloth ring wrapping the anime skull cleanly (no floating side gaps!)
+	var band_mesh: ArrayMesh = MB.build_band_ring(0.208, 0.202, 0.082, 0.018, 24)
+	MB.add_mesh(head_root, band_mesh, cloth_mat, Vector3(0.0, band_y, -0.008), Vector3.ZERO, Vector3(0.92, 1.0, 1.14))
 
 	# 2. Curved metallic forehead protector plate conforming to the front +Z arc
-	var plate_rx: float = 0.280
-	var plate_rz: float = 0.274
+	var plate_rx: float = 0.204
+	var plate_rz: float = 0.236
 	var plate_thick: float = 0.015
-	var plate_mesh: ArrayMesh = _build_arc_plate(plate_rx, plate_rz, 0.45, 0.074, plate_thick, 10)
+	var plate_mesh: ArrayMesh = _build_arc_plate(plate_rx, plate_rz, 0.45, 0.070, plate_thick, 10)
 	MB.add_mesh(head_root, plate_mesh, steel_mat, Vector3(0.0, band_y, 0.0))
 
 	var surf_rx: float = plate_rx + plate_thick + 0.0025
@@ -248,25 +248,25 @@ static func _add_shinobi_headband(
 		slash_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# 6. Back knot + two flowing cloth ribbon tails trailing from the back of the headband
-	MB.add_sphere(head_root, 0.042, Vector3(0.0, band_y - 0.006, -0.280), cloth_mat, Vector3(1.25, 0.92, 0.85))
+	MB.add_sphere(head_root, 0.036, Vector3(0.0, band_y - 0.006, -0.242), cloth_mat, Vector3(1.25, 0.92, 0.85))
 
 	var tail_left_pts := PackedVector3Array([
-		Vector3(-0.022, band_y - 0.010, -0.282),
-		Vector3(-0.075, band_y - 0.055, -0.350),
-		Vector3(-0.135, band_y - 0.145, -0.435),
-		Vector3(-0.170, band_y - 0.255, -0.500),
-		Vector3(-0.215, band_y - 0.350, -0.565),
+		Vector3(-0.020, band_y - 0.010, -0.244),
+		Vector3(-0.070, band_y - 0.055, -0.312),
+		Vector3(-0.125, band_y - 0.145, -0.398),
+		Vector3(-0.160, band_y - 0.255, -0.465),
+		Vector3(-0.205, band_y - 0.350, -0.530),
 	])
 	var tail_left_rads := PackedFloat32Array([0.020, 0.023, 0.026, 0.022, 0.007])
 	var tail_left_mesh: ArrayMesh = MB.build_lofted_tube(tail_left_pts, tail_left_rads, 8, true, true, Vector2(1.85, 0.38))
 	MB.add_mesh(head_root, tail_left_mesh, cloth_mat)
 
 	var tail_right_pts := PackedVector3Array([
-		Vector3(0.022, band_y - 0.010, -0.282),
-		Vector3(0.080, band_y - 0.045, -0.365),
-		Vector3(0.145, band_y - 0.120, -0.475),
-		Vector3(0.195, band_y - 0.220, -0.565),
-		Vector3(0.245, band_y - 0.315, -0.650),
+		Vector3(0.020, band_y - 0.010, -0.244),
+		Vector3(0.075, band_y - 0.045, -0.325),
+		Vector3(0.135, band_y - 0.120, -0.435),
+		Vector3(0.185, band_y - 0.220, -0.525),
+		Vector3(0.235, band_y - 0.315, -0.610),
 	])
 	var tail_right_rads := PackedFloat32Array([0.020, 0.024, 0.028, 0.024, 0.008])
 	var tail_right_mesh: ArrayMesh = MB.build_lofted_tube(tail_right_pts, tail_right_rads, 8, true, true, Vector2(1.85, 0.38))
@@ -410,13 +410,14 @@ static func _add_akatsuki_cloak(back_root: Node3D, torso_root: Node3D) -> void:
 				c_seed
 			)
 
-	# 2. Iconic Tall Standing Wrap-Around Akatsuki Collar + Front Coat Trim on torso_root
+	# 2. Iconic Tall Open-Front Wrap-Around Akatsuki Collar + Front Coat Trim on torso_root
+	# Open 95-deg V-front keeps chin, lower jaw, and face_itachi/face_pain cleanly framed!
 	if torso_root != null:
-		var outer_collar: ArrayMesh = MB.build_band_ring(0.23, 0.22, 0.24, 0.030, 20)
-		MB.add_mesh(torso_root, outer_collar, cloak_black_mat, Vector3(0.0, 0.50, -0.01))
+		var outer_collar: ArrayMesh = MB.build_curved_plate(0.192, 0.200, 265.0, 0.165, 0.024, 14, 3, 0.024)
+		MB.add_mesh(torso_root, outer_collar, cloak_black_mat, Vector3(0.0, 0.465, -0.015), Vector3(0.0, 180.0, 0.0))
 
-		var inner_collar: ArrayMesh = MB.build_band_ring(0.214, 0.204, 0.228, 0.014, 20)
-		MB.add_mesh(torso_root, inner_collar, crimson_mat, Vector3(0.0, 0.504, -0.01))
+		var inner_collar: ArrayMesh = MB.build_curved_plate(0.184, 0.192, 258.0, 0.158, 0.010, 14, 3, 0.022)
+		MB.add_mesh(torso_root, inner_collar, crimson_mat, Vector3(0.0, 0.468, -0.012), Vector3(0.0, 180.0, 0.0))
 
 		# Front coat center zipper seam + twin black shoulder drape lapels
 		var seam_pts := PackedVector3Array([
@@ -430,12 +431,12 @@ static func _add_akatsuki_cloak(back_root: Node3D, torso_root: Node3D) -> void:
 		for side in [-1.0, 1.0]:
 			var s_f: float = float(side)
 			var lapel_pts := PackedVector3Array([
-				Vector3(s_f * 0.14, 0.46, 0.165),
-				Vector3(s_f * 0.22, 0.34, 0.160),
-				Vector3(s_f * 0.20, 0.14, 0.168),
-				Vector3(s_f * 0.16, 0.00, 0.172),
+				Vector3(s_f * 0.115, 0.45, 0.145),
+				Vector3(s_f * 0.165, 0.34, 0.145),
+				Vector3(s_f * 0.155, 0.16, 0.148),
+				Vector3(s_f * 0.125, 0.02, 0.150),
 			])
-			var lapel_rads := PackedFloat32Array([0.044, 0.052, 0.048, 0.042])
+			var lapel_rads := PackedFloat32Array([0.022, 0.026, 0.024, 0.020])
 			var lapel_mesh: ArrayMesh = MB.build_lofted_tube(lapel_pts, lapel_rads, 8, true, true, Vector2(1.45, 0.50))
 			MB.add_mesh(torso_root, lapel_mesh, cloak_black_mat)
 
@@ -709,9 +710,9 @@ static func _build_naruto(
 		_add_shinobi_headband(head_root, Color(0.09, 0.10, 0.14), false, "konoha")
 
 		# Crisp Naruto-orange trim piping along top and bottom rim of the black headband
-		var trim_ring: ArrayMesh = MB.build_band_ring(0.264, 0.258, 0.015, 0.024, 24)
-		MB.add_mesh(head_root, trim_ring, naruto_orange_mat, Vector3(0.0, 0.474, 0.0))
-		MB.add_mesh(head_root, trim_ring, naruto_orange_mat, Vector3(0.0, 0.376, 0.0))
+		var trim_ring: ArrayMesh = MB.build_band_ring(0.210, 0.204, 0.014, 0.020, 24)
+		MB.add_mesh(head_root, trim_ring, naruto_orange_mat, Vector3(0.0, 0.474, -0.008), Vector3.ZERO, Vector3(0.92, 1.0, 1.14))
+		MB.add_mesh(head_root, trim_ring, naruto_orange_mat, Vector3(0.0, 0.390, -0.008), Vector3.ZERO, Vector3(0.92, 1.0, 1.14))
 
 		var blonde_mat: ShaderMaterial = MB.make_toon_mat(
 			Color(0.98, 0.80, 0.16),
@@ -719,16 +720,21 @@ static func _build_naruto(
 			0.46,
 			0.016
 		)
-		# 8 energetic spiky golden-blonde crown & sunburst hair tufts
+		# 13 energetic radial golden-blonde anime hair spikes fanning across crown, sides & forehead
 		var spike_specs: Array = [
-			{"pos": Vector3(0.0, 0.54, 0.04), "rot": Vector3(16.0, 0.0, 0.0), "len": 0.34, "r": 0.068, "cx": 0.0, "cz": -0.06},
-			{"pos": Vector3(-0.13, 0.51, 0.05), "rot": Vector3(12.0, -10.0, 32.0), "len": 0.32, "r": 0.062, "cx": -0.08, "cz": -0.05},
-			{"pos": Vector3(0.13, 0.51, 0.05), "rot": Vector3(12.0, 10.0, -32.0), "len": 0.32, "r": 0.062, "cx": 0.08, "cz": -0.05},
-			{"pos": Vector3(-0.21, 0.46, -0.04), "rot": Vector3(-12.0, -18.0, 56.0), "len": 0.29, "r": 0.056, "cx": -0.08, "cz": -0.08},
-			{"pos": Vector3(0.21, 0.46, -0.04), "rot": Vector3(-12.0, 18.0, -56.0), "len": 0.29, "r": 0.056, "cx": 0.08, "cz": -0.08},
-			{"pos": Vector3(0.0, 0.50, -0.14), "rot": Vector3(-42.0, 0.0, 0.0), "len": 0.31, "r": 0.064, "cx": 0.0, "cz": -0.10},
-			{"pos": Vector3(-0.12, 0.46, -0.16), "rot": Vector3(-48.0, -20.0, 28.0), "len": 0.28, "r": 0.056, "cx": -0.06, "cz": -0.09},
-			{"pos": Vector3(0.12, 0.46, -0.16), "rot": Vector3(-48.0, 20.0, -28.0), "len": 0.28, "r": 0.056, "cx": 0.06, "cz": -0.09},
+			{"pos": Vector3(0.0, 0.54, 0.04), "rot": Vector3(16.0, 0.0, 0.0), "len": 0.36, "r": 0.070, "cx": 0.0, "cz": -0.06},
+			{"pos": Vector3(-0.13, 0.51, 0.05), "rot": Vector3(12.0, -10.0, 32.0), "len": 0.34, "r": 0.064, "cx": -0.08, "cz": -0.05},
+			{"pos": Vector3(0.13, 0.51, 0.05), "rot": Vector3(12.0, 10.0, -32.0), "len": 0.34, "r": 0.064, "cx": 0.08, "cz": -0.05},
+			{"pos": Vector3(-0.21, 0.46, -0.04), "rot": Vector3(-12.0, -18.0, 56.0), "len": 0.31, "r": 0.058, "cx": -0.08, "cz": -0.08},
+			{"pos": Vector3(0.21, 0.46, -0.04), "rot": Vector3(-12.0, 18.0, -56.0), "len": 0.31, "r": 0.058, "cx": 0.08, "cz": -0.08},
+			{"pos": Vector3(0.0, 0.50, -0.14), "rot": Vector3(-42.0, 0.0, 0.0), "len": 0.33, "r": 0.066, "cx": 0.0, "cz": -0.10},
+			{"pos": Vector3(-0.12, 0.46, -0.16), "rot": Vector3(-48.0, -20.0, 28.0), "len": 0.30, "r": 0.058, "cx": -0.06, "cz": -0.09},
+			{"pos": Vector3(0.12, 0.46, -0.16), "rot": Vector3(-48.0, 20.0, -28.0), "len": 0.30, "r": 0.058, "cx": 0.06, "cz": -0.09},
+			{"pos": Vector3(-0.075, 0.470, 0.150), "rot": Vector3(96.0, -14.0, 16.0), "len": 0.17, "r": 0.040, "cx": -0.02, "cz": 0.02},
+			{"pos": Vector3(0.0, 0.480, 0.160), "rot": Vector3(100.0, 0.0, 0.0), "len": 0.18, "r": 0.042, "cx": 0.0, "cz": 0.02},
+			{"pos": Vector3(0.075, 0.470, 0.150), "rot": Vector3(96.0, 14.0, -16.0), "len": 0.17, "r": 0.040, "cx": 0.02, "cz": 0.02},
+			{"pos": Vector3(-0.15, 0.36, -0.17), "rot": Vector3(-86.0, -24.0, 32.0), "len": 0.22, "r": 0.046, "cx": -0.04, "cz": -0.05},
+			{"pos": Vector3(0.15, 0.36, -0.17), "rot": Vector3(-86.0, 24.0, -32.0), "len": 0.22, "r": 0.046, "cx": 0.04, "cz": -0.05},
 		]
 		for s_idx in spike_specs.size():
 			var sp: Dictionary = spike_specs[s_idx]
@@ -743,44 +749,17 @@ static func _build_naruto(
 			)
 			MB.add_mesh(head_root, sp_mesh, blonde_mat, sp["pos"] as Vector3, sp["rot"] as Vector3)
 
-		# Cheek-framing golden whisker-side bangs
+		# Cheek-framing golden bangs (whiskers & eyes are crisply painted via face_naruto.png!)
 		for side in [-1.0, 1.0]:
 			var s_f: float = float(side)
-			var frame_mesh: ArrayMesh = MB.build_curved_horn(0.24, 0.042, 0.007, -s_f * 0.04, 0.04, 6, 8)
+			var frame_mesh: ArrayMesh = MB.build_curved_horn(0.20, 0.036, 0.006, -s_f * 0.03, 0.03, 6, 8)
 			MB.add_mesh(
 				head_root,
 				frame_mesh,
 				blonde_mat,
-				Vector3(s_f * 0.195, 0.38, 0.16),
-				Vector3(162.0, 0.0, s_f * 18.0)
+				Vector3(s_f * 0.148, 0.39, 0.14),
+				Vector3(162.0, 0.0, s_f * 16.0)
 			)
-
-		# Subtle Sage Mode crimson-orange eye-shadow arcs + 3 iconic whisker marks per cheek
-		var sage_pigment: ShaderMaterial = MB.make_toon_mat(Color(0.92, 0.26, 0.06), Color(1.0, 0.56, 0.22), 0.35, 0.0)
-		var whisker_mat: ShaderMaterial = MB.make_toon_mat(Color(0.14, 0.09, 0.07), Color(0.22, 0.16, 0.12), 0.10, 0.0)
-		for side in [-1.0, 1.0]:
-			var s_f: float = float(side)
-			# Sage eye pigment crescent at outer eye corner
-			var pig_pts := PackedVector3Array([
-				Vector3(s_f * 0.118, 0.320, 0.244),
-				Vector3(s_f * 0.138, 0.305, 0.236),
-				Vector3(s_f * 0.120, 0.288, 0.244),
-			])
-			var pig_rads := PackedFloat32Array([0.007, 0.011, 0.006])
-			var pig_mi: MeshInstance3D = MB.add_mesh(head_root, MB.build_lofted_tube(pig_pts, pig_rads, 6, true, true), sage_pigment)
-			pig_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-			# 3 crisp fox whisker lines per cheek
-			for w_idx in 3:
-				var wy: float = 0.272 - float(w_idx) * 0.022
-				var w_pts := PackedVector3Array([
-					Vector3(s_f * 0.112, wy + 0.004, 0.232),
-					Vector3(s_f * 0.156, wy, 0.210),
-					Vector3(s_f * 0.192, wy - 0.005, 0.178),
-				])
-				var w_rads := PackedFloat32Array([0.0032, 0.0036, 0.0024])
-				var w_mi: MeshInstance3D = MB.add_mesh(head_root, MB.build_lofted_tube(w_pts, w_rads, 5, true, true), whisker_mat)
-				w_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# --- RIGHT HAND: Swirling Layered Rasengan (Core + 3 Intersecting Tilted Spiral Ribbons) ---
 	if r_hand != null:
@@ -914,6 +893,26 @@ static func _build_naruto(
 			MB.add_cyl(scroll_root, 0.068, 0.068, 0.036, Vector3(0.0, es * 0.565, 0.0), gold_mat, Vector3.ZERO, 14)
 			MB.add_sphere(scroll_root, 0.060, Vector3(0.0, es * 0.595, 0.0), gold_mat, Vector3(1.0, 0.85, 1.0))
 
+		# Standing Shippuden shinobi jacket collar rising behind/beside the neck
+		var collar_pts := PackedVector3Array([
+			Vector3(-0.135, 0.15, 0.145),
+			Vector3(-0.165, 0.17, 0.055),
+			Vector3(0.0, 0.20, -0.025),
+			Vector3(0.165, 0.17, 0.055),
+			Vector3(0.135, 0.15, 0.145),
+		])
+		var collar_rads := PackedFloat32Array([0.026, 0.036, 0.044, 0.036, 0.026])
+		MB.add_mesh(back_root, MB.build_lofted_tube(collar_pts, collar_rads, 8, true, true, Vector2(0.85, 1.35)), black_cloth_mat)
+		var trim_collar := PackedVector3Array([
+			Vector3(-0.138, 0.18, 0.145),
+			Vector3(-0.168, 0.205, 0.055),
+			Vector3(0.0, 0.238, -0.025),
+			Vector3(0.168, 0.205, 0.055),
+			Vector3(0.138, 0.18, 0.145),
+		])
+		var trim_rads := PackedFloat32Array([0.012, 0.014, 0.016, 0.014, 0.012])
+		MB.add_mesh(back_root, MB.build_lofted_tube(trim_collar, trim_rads, 6, true, true), naruto_orange_mat)
+
 	# --- TORSO: Braided White-Gold Diagonal Shoulder Strap ---
 	if torso_root != null:
 		var strap_white_mat: ShaderMaterial = MB.make_toon_mat(
@@ -964,44 +963,9 @@ static func _build_itachi(
 	l_hand: Node3D,
 	r_hand: Node3D
 ) -> void:
-	# --- HEAD: Rogue Konoha Headband + Mangekyo Sharingan + Swept Raven Ponytail ---
+	# --- HEAD: Rogue Konoha Headband + Swept Raven Ponytail (Sharingan & tear lines rendered via face_itachi.png) ---
 	if head_root != null:
 		_add_shinobi_headband(head_root, Color(0.08, 0.09, 0.14), true, "konoha")
-
-		# Glowing crimson Mangekyo Sharingan eye accents at (±0.092, 0.302, 0.256)
-		var ms_red_mat: StandardMaterial3D = MB.make_glow_mat(Color(0.96, 0.07, 0.09), 2.5, 0.96)
-		var ms_ring_mat: StandardMaterial3D = MB.make_glow_mat(Color(1.0, 0.16, 0.14), 2.8, 0.92)
-		var ms_black_mat: ShaderMaterial = MB.make_toon_mat(Color(0.02, 0.02, 0.03), Color(0.18, 0.04, 0.06), 0.15, 0.0)
-
-		for side in [-1.0, 1.0]:
-			var sx: float = float(side) * 0.092
-			var eye_root := Node3D.new()
-			eye_root.position = Vector3(sx, 0.302, 0.256)
-			head_root.add_child(eye_root)
-
-			var iris_mi: MeshInstance3D = MB.add_sphere(eye_root, 0.030, Vector3.ZERO, ms_red_mat, Vector3(1.0, 1.0, 0.20))
-			iris_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-			var ring_mi: MeshInstance3D = MB.add_torus(eye_root, 0.024, 0.032, Vector3(0.0, 0.0, 0.002), ms_ring_mat, Vector3(90.0, 0.0, 0.0))
-			ring_mi.scale = Vector3(1.0, 0.25, 1.0)
-			ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-			var pupil_mi: MeshInstance3D = MB.add_sphere(eye_root, 0.009, Vector3(0.0, 0.0, 0.005), ms_black_mat, Vector3(1.0, 1.0, 0.35))
-			pupil_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-			# 3 iconic curved Mangekyo pinwheel spoke blades radiating around each pupil
-			for k in 3:
-				var a0: float = float(k) * (TAU / 3.0)
-				var a1: float = a0 + 0.55
-				var a2: float = a0 + 1.05
-				var sp_pts := PackedVector3Array([
-					Vector3(cos(a0) * 0.008, sin(a0) * 0.008, 0.006),
-					Vector3(cos(a1) * 0.019, sin(a1) * 0.019, 0.006),
-					Vector3(cos(a2) * 0.025, sin(a2) * 0.025, 0.005),
-				])
-				var sp_rads := PackedFloat32Array([0.0035, 0.0042, 0.0018])
-				var spoke_mi: MeshInstance3D = MB.add_mesh(eye_root, MB.build_lofted_tube(sp_pts, sp_rads, 5, true, true), ms_black_mat)
-				spoke_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 		# Swept raven-black hair: long iconic cheek-framing locks + low-tied ponytail
 		var raven_mat: ShaderMaterial = MB.make_toon_mat(
@@ -1109,12 +1073,12 @@ static func _build_itachi(
 			0.58,
 			0.012
 		)
-		# 2 primary dark obsidian crow feathers hovering subtly behind the collar + 2 delicate echo feathers
+		# 2 primary dark obsidian crow feathers trailing from the cloak shoulders + 2 delicate echo feathers
 		var feather_specs: Array = [
-			{"pos": Vector3(-0.26, 0.34, -0.14), "rot": Vector3(-52.0, -34.0, 28.0), "len": 0.42, "w": 0.11},
-			{"pos": Vector3(0.26, 0.34, -0.14), "rot": Vector3(-52.0, 34.0, -28.0), "len": 0.42, "w": 0.11},
-			{"pos": Vector3(-0.40, 0.20, -0.22), "rot": Vector3(-38.0, -48.0, 44.0), "len": 0.28, "w": 0.075},
-			{"pos": Vector3(0.40, 0.20, -0.22), "rot": Vector3(-38.0, 48.0, -44.0), "len": 0.28, "w": 0.075},
+			{"pos": Vector3(-0.20, 0.14, -0.14), "rot": Vector3(-38.0, -24.0, 22.0), "len": 0.32, "w": 0.088},
+			{"pos": Vector3(0.20, 0.14, -0.14), "rot": Vector3(-38.0, 24.0, -22.0), "len": 0.32, "w": 0.088},
+			{"pos": Vector3(-0.30, 0.02, -0.20), "rot": Vector3(-32.0, -36.0, 34.0), "len": 0.23, "w": 0.064},
+			{"pos": Vector3(0.30, 0.02, -0.20), "rot": Vector3(-32.0, 36.0, -34.0), "len": 0.23, "w": 0.064},
 		]
 		for cf_idx in feather_specs.size():
 			var cf: Dictionary = feather_specs[cf_idx]

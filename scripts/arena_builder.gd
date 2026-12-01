@@ -42,46 +42,50 @@ static func build_arena(parent: Node3D, stage: StageId = StageId.SKY_ARENA) -> v
 		_build_sky_colosseum(parent)
 
 static func _build_environment(parent: Node3D, sunset: bool) -> void:
+	var is_web := OS.has_feature("web")
 	# Primary key sun light (keep exact node name "SunLight" & SHADOW_ORTHOGONAL for perf/test contracts)
 	var sun := DirectionalLight3D.new()
 	sun.name = "SunLight"
 	sun.rotation_degrees = Vector3(-28.0, 44.0, 0.0) if sunset else Vector3(-42.0, 34.0, 0.0)
-	sun.light_energy = 1.16 if sunset else 1.12
-	sun.light_color = Color(1.0, 0.68, 0.44) if sunset else Color(1.0, 0.93, 0.78)
+	sun.light_energy = 1.12 if sunset else 1.06
+	sun.light_color = Color(1.0, 0.68, 0.44) if sunset else Color(1.0, 0.92, 0.78)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 44.0
+	sun.shadow_bias = 0.03
+	sun.shadow_normal_bias = 1.2
+	sun.shadow_blur = 1.0
 	parent.add_child(sun)
 
-	# Crisp anime silhouette rim backlight (zero shadow cost, separates characters from stone/sky!)
+	# Crisp anime silhouette rim backlight (zero shadow cost, aligns with directional cel rim!)
 	var rim := DirectionalLight3D.new()
 	rim.name = "RimLight"
 	rim.rotation_degrees = Vector3(-22.0, -142.0, 0.0) if sunset else Vector3(-24.0, -146.0, 0.0)
-	rim.light_energy = 0.28 if sunset else 0.24
-	rim.light_color = Color(0.28, 0.80, 1.0) if sunset else Color(0.46, 0.78, 1.0)
+	rim.light_energy = 0.38 if sunset else 0.32
+	rim.light_color = Color(0.26, 0.84, 1.0) if sunset else Color(0.48, 0.80, 1.0)
 	rim.shadow_enabled = false
 	parent.add_child(rim)
 
-	var env_key := 1 if sunset else 0
+	var env_key := (1 if sunset else 0) + (2 if is_web else 0)
 	var env: Environment = _env_cache.get(env_key, null)
 	if env == null:
 		var sky_mat := ProceduralSkyMaterial.new()
 		if sunset:
-			sky_mat.sky_top_color = Color(0.05, 0.04, 0.16)
-			sky_mat.sky_horizon_color = Color(0.90, 0.31, 0.32)
-			sky_mat.sky_curve = 0.22
-			sky_mat.ground_bottom_color = Color(0.09, 0.06, 0.18)
-			sky_mat.ground_horizon_color = Color(0.48, 0.20, 0.34)
+			sky_mat.sky_top_color = Color(0.04, 0.03, 0.14)
+			sky_mat.sky_horizon_color = Color(0.88, 0.30, 0.36)
+			sky_mat.sky_curve = 0.20
+			sky_mat.ground_bottom_color = Color(0.07, 0.05, 0.16)
+			sky_mat.ground_horizon_color = Color(0.46, 0.18, 0.34)
 			sky_mat.sun_angle_max = 22.0
 			sky_mat.sun_curve = 0.16
 		else:
-			# Heroic anime golden-hour azure sky gradient (Skypiea / Dragon Ball vibe)
-			sky_mat.sky_top_color = Color(0.07, 0.23, 0.58)
-			sky_mat.sky_horizon_color = Color(0.58, 0.82, 0.98)
-			sky_mat.sky_curve = 0.19
-			sky_mat.ground_bottom_color = Color(0.32, 0.56, 0.84)
-			sky_mat.ground_horizon_color = Color(0.68, 0.85, 0.98)
-			sky_mat.sun_angle_max = 26.0
+			# Granblue / Ghibli cobalt zenith -> sunlit golden-azure horizon gradient
+			sky_mat.sky_top_color = Color(0.04, 0.19, 0.56)
+			sky_mat.sky_horizon_color = Color(0.68, 0.84, 0.96)
+			sky_mat.sky_curve = 0.16
+			sky_mat.ground_bottom_color = Color(0.24, 0.48, 0.80)
+			sky_mat.ground_horizon_color = Color(0.74, 0.86, 0.96)
+			sky_mat.sun_angle_max = 28.0
 			sky_mat.sun_curve = 0.14
 
 		var sky := Sky.new()
@@ -91,18 +95,36 @@ static func _build_environment(parent: Node3D, sunset: bool) -> void:
 		env.background_mode = Environment.BG_SKY
 		env.sky = sky
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-		env.ambient_light_energy = 0.44 if sunset else 0.46
+		env.ambient_light_energy = 0.40 if sunset else 0.42
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
-		env.tonemap_exposure = 0.92
-		env.glow_enabled = not OS.has_feature("web")
-		env.glow_intensity = 0.14
-		env.glow_bloom = 0.015
-		env.glow_hdr_threshold = 1.65
-		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+		env.tonemap_exposure = 0.92 if is_web else 0.94
 		env.fog_enabled = true
-		env.fog_light_color = Color(0.34, 0.17, 0.32) if sunset else Color(0.56, 0.77, 0.95)
-		env.fog_density = 0.0044 if sunset else 0.0032
-		env.fog_aerial_perspective = 0.48
+		env.fog_light_color = Color(0.34, 0.16, 0.32) if sunset else Color(0.56, 0.78, 0.96)
+		env.fog_density = 0.0040 if sunset else 0.0028
+		env.fog_aerial_perspective = 0.52
+		env.fog_sky_affect = 0.32
+
+		if not is_web:
+			# PC Forward+ (D3D12/Vulkan): unlock SSAO, selective HDR cinematic bloom, and filmic contrast
+			env.ssao_enabled = true
+			env.ssao_radius = 1.0
+			env.ssao_intensity = 1.35
+			env.ssao_power = 1.5
+			env.ssao_detail = 0.5
+			env.glow_enabled = true
+			env.glow_hdr_threshold = 1.24
+			env.glow_intensity = 0.26
+			env.glow_bloom = 0.05
+			env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+			env.adjustment_enabled = true
+			env.adjustment_contrast = 1.07
+			env.adjustment_saturation = 1.12
+			env.adjustment_brightness = 1.0
+		else:
+			# WebGL2 (gl_compatibility): crisp tonemapped contrast with fast frame budget
+			env.ssao_enabled = false
+			env.glow_enabled = false
+			env.adjustment_enabled = false
 		_env_cache[env_key] = env
 
 	var world_env := WorldEnvironment.new()
@@ -112,23 +134,24 @@ static func _build_environment(parent: Node3D, sunset: bool) -> void:
 
 static func _build_sky_colosseum(parent: Node3D) -> void:
 	var build_decor := not _merged_decor_cache.has("sky")
-	# Shared procedural anime materials (cached for instant rebuilds)
-	var floor_mat := _get_floor_shader_mat(0.0, ARENA_HALF_X, ARENA_HALF_Z)
-	var wall_stone_mat := _get_pillar_shader_mat("col_wall", 0.0, 12.0, 0.75, 0.38, Color(0.81, 0.75, 0.65), Color(0.55, 0.49, 0.40))
-	var col_fluted_mat := _get_pillar_shader_mat("col_fluted", 0.82, 14.0, 0.88, 0.32, Color(0.84, 0.79, 0.69), Color(0.58, 0.52, 0.43))
-	var arch_stone_mat := _get_pillar_shader_mat("col_arch", 0.22, 10.0, 0.92, 0.28, Color(0.82, 0.76, 0.65), Color(0.56, 0.50, 0.41))
-	var dais_stone_mat := _get_pillar_shader_mat("col_dais", 0.10, 10.0, 0.95, 0.24, Color(0.80, 0.74, 0.63), Color(0.52, 0.46, 0.39))
-	var ruin_stone_mat := _get_pillar_shader_mat("col_ruin", 0.65, 12.0, 0.55, 0.52, Color(0.76, 0.71, 0.61), Color(0.50, 0.45, 0.38))
-	var gold_mat := _get_cached_metal_mat("col_gold", Color(0.88, 0.69, 0.24), 0.78, 0.26, Color(0.84, 0.65, 0.20), 0.10)
-	var bronze_mat := _get_cached_metal_mat("col_bronze", Color(0.64, 0.46, 0.22), 0.70, 0.36, Color(-1.0, 0.0, 0.0), 0.0)
-	var banner_crimson_mat := _get_cached_toon_mat("banner_crimson", Color(0.74, 0.13, 0.16), Color(0.95, 0.50, 0.35), 0.16)
-	var crystal_mat := _get_cached_glow_mat("sky_crystal", Color(0.24, 0.78, 0.96), 1.04)
+	# Shared procedural anime materials (mid-value travertine so fighters & VFX pop cleanly)
+	var floor_mat := _get_floor_shader_mat(0.0, ARENA_HALF_X, ARENA_HALF_Z, 0.0)
+	var wall_stone_mat := _get_pillar_shader_mat("col_wall", 0.0, 12.0, 0.75, 0.38, Color(0.66, 0.59, 0.49), Color(0.44, 0.39, 0.32))
+	var col_fluted_mat := _get_pillar_shader_mat("col_fluted", 0.82, 14.0, 0.88, 0.32, Color(0.70, 0.64, 0.54), Color(0.47, 0.42, 0.35))
+	var arch_stone_mat := _get_pillar_shader_mat("col_arch", 0.22, 10.0, 0.92, 0.28, Color(0.68, 0.62, 0.52), Color(0.46, 0.41, 0.34))
+	var dais_stone_mat := _get_pillar_shader_mat("col_dais", 0.10, 10.0, 0.95, 0.24, Color(0.66, 0.59, 0.49), Color(0.43, 0.38, 0.32))
+	var ruin_stone_mat := _get_pillar_shader_mat("col_ruin", 0.65, 12.0, 0.55, 0.52, Color(0.62, 0.56, 0.47), Color(0.41, 0.37, 0.31))
+	var gold_mat := _get_cached_metal_mat("col_gold", Color(0.84, 0.64, 0.22), 0.78, 0.26, Color(0.80, 0.60, 0.18), 0.08)
+	var bronze_mat := _get_cached_metal_mat("col_bronze", Color(0.58, 0.41, 0.20), 0.70, 0.36, Color(-1.0, 0.0, 0.0), 0.0)
+	var banner_crimson_mat := _get_cached_toon_mat("banner_crimson", Color(0.62, 0.10, 0.13), Color(0.84, 0.36, 0.28), 0.10)
+	banner_crimson_mat.set_shader_parameter("specular_strength", 0.04)
+	var crystal_mat := _get_cached_glow_mat("sky_crystal", Color(0.24, 0.78, 0.96), 1.08)
 	var crystal_aura_mat := _get_cached_aura_mat("sky_crystal_aura", Color(0.18, 0.76, 0.96), Color(0.76, 0.94, 1.0), 0.40, 1.05, 1.4, 2.8)
 	var waterfall_mat := _get_cached_aura_mat("sky_waterfall", Color(0.42, 0.80, 0.96), Color(0.88, 0.96, 1.0), 0.52, 1.02, -2.4, 1.8)
-	var grass_mat := _get_cached_toon_mat("island_grass", Color(0.25, 0.58, 0.32), Color(0.62, 0.84, 0.48), 0.16)
-	var rock_mat := _get_cached_toon_mat("island_rock", Color(0.54, 0.47, 0.40), Color(0.74, 0.68, 0.59), 0.12)
-	var rock_dark_mat := _get_cached_toon_mat("island_rock_dark", Color(0.38, 0.34, 0.32), Color(0.56, 0.53, 0.50), 0.10)
-	var cloud_puff_mat := _get_cached_toon_mat("cloud_puff_3d", Color(0.88, 0.90, 0.94), Color(0.95, 0.91, 0.82), 0.18)
+	var grass_mat := _get_cached_toon_mat("island_grass", Color(0.24, 0.54, 0.30), Color(0.58, 0.80, 0.46), 0.16)
+	var rock_mat := _get_cached_toon_mat("island_rock", Color(0.48, 0.42, 0.36), Color(0.68, 0.62, 0.54), 0.12)
+	var rock_dark_mat := _get_cached_toon_mat("island_rock_dark", Color(0.34, 0.30, 0.29), Color(0.50, 0.48, 0.46), 0.10)
+	var cloud_puff_mat := _get_cached_toon_mat("cloud_puff_3d", Color(0.84, 0.88, 0.95), Color(0.96, 0.90, 0.78), 0.18)
 
 	# 1) Massive sculpted travertine stone colosseum deck (33m x 25m, exact collision bounds!)
 	var floor_body := _create_static_box_mat(
@@ -153,10 +176,10 @@ static func _build_sky_colosseum(parent: Node3D) -> void:
 		var core_shard := _get_cached_shard("main_core_shard", 4.2, 1.85, 6, 0.32)
 		MB.add_mesh(floor_body, core_shard, crystal_mat, Vector3(0.0, -2.6, 0.0), Vector3(180.0, 0.0, 0.0))
 
-	# Central Circular Battle Medallion (flattened flush onto MainFloor + zero shadow casting!)
+	# Central Circular Battle Medallion (sculpted travertine-bronze radial stonework; zero white glare!)
 	# CONTRACT: CenterRingInner MUST be CylinderMesh with global top_y < 0.025 (0.006 + 0.003 = 0.009)
-	var outer_med_mat := _get_cached_toon_mat("center_med_outer", Color(0.76, 0.69, 0.57), Color(0.90, 0.83, 0.68), 0.08)
-	var inner_med_mat := _get_cached_toon_mat("center_med_inner", Color(0.69, 0.62, 0.50), Color(0.86, 0.79, 0.64), 0.06)
+	var outer_med_mat := _get_floor_shader_mat(0.0, ARENA_HALF_X, ARENA_HALF_Z, 1.0)
+	var inner_med_mat := _get_floor_shader_mat(0.0, ARENA_HALF_X, ARENA_HALF_Z, 2.0)
 	var cro := _create_visual_cylinder_mat(floor_body, "CenterRingOuter", Vector3(0.0, 0.753, 0.0), 7.52, 7.52, 0.006, outer_med_mat, 32)
 	cro.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var cri := _create_visual_cylinder_mat(floor_body, "CenterRingInner", Vector3(0.0, 0.756, 0.0), 5.15, 5.15, 0.006, inner_med_mat, 32)
@@ -330,22 +353,22 @@ static func _build_sky_colosseum(parent: Node3D) -> void:
 			if bool(sr["crystal"]):
 				MB.add_mesh(parent, mini_shard, crystal_mat, sp + Vector3(-r * 0.32, 0.25, r * 0.18), Vector3(14.0, float(i * 47), -18.0))
 
-	# 5) Breathtaking Stylized Anime Sky Cloud-Sea (2 parallax scrolling layers + 3D cumulus puffs!)
+	# 5) Breathtaking Stylized Anime Sky Cloud-Sea (Granblue / Ghibli backlit cumulus billows!)
 	var cloud_upper_mat := _get_cloud_shader_mat(
 		"sky_cloud_upper",
-		Color(0.92, 0.89, 0.81),
-		Color(0.78, 0.87, 0.96),
-		Color(0.42, 0.64, 0.88),
-		Color(0.54, 0.76, 0.94),
-		0.042, 4.4, 0.54, 0.82, 138.0, Vector2(1.0, 0.32)
+		Color(1.0, 0.96, 0.84),
+		Color(0.76, 0.88, 0.98),
+		Color(0.32, 0.55, 0.84),
+		Color(0.54, 0.78, 0.96),
+		0.042, 4.4, 0.56, 0.84, 142.0, Vector2(1.0, 0.32)
 	)
 	var cloud_lower_mat := _get_cloud_shader_mat(
 		"sky_cloud_lower",
-		Color(0.88, 0.88, 0.86),
-		Color(0.68, 0.80, 0.94),
-		Color(0.30, 0.50, 0.80),
+		Color(0.92, 0.90, 0.86),
+		Color(0.62, 0.78, 0.94),
+		Color(0.22, 0.42, 0.74),
 		Color(0.46, 0.68, 0.90),
-		0.024, 3.1, 0.78, 0.90, 175.0, Vector2(-0.65, 0.75)
+		0.024, 3.1, 0.78, 0.92, 178.0, Vector2(-0.65, 0.75)
 	)
 	_create_visual_plane(parent, "CloudSeaUpper", Vector3(0.0, -12.6, 6.0), Vector2(280.0, 280.0), cloud_upper_mat)
 	_create_visual_plane(parent, "CloudSeaLower", Vector3(0.0, -21.0, 8.0), Vector2(360.0, 360.0), cloud_lower_mat)
@@ -797,16 +820,43 @@ static func _build_distant_ruin_column(
 # CACHED SHADER & MESH HELPERS
 # ==============================================================================
 
-static func _get_floor_shader_mat(stage_mode: float, half_x: float, half_z: float) -> ShaderMaterial:
-	var key := "floor_sh_%.1f_%.1f_%.1f" % [stage_mode, half_x, half_z]
+static func _load_optional_tex(path: String) -> Texture2D:
+	var cache_key := "opt_tex:" + path
+	if _tex_cache.has(cache_key):
+		return _tex_cache[cache_key] as Texture2D
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path):
+		var res := ResourceLoader.load(path)
+		if res is Texture2D:
+			tex = res as Texture2D
+	_tex_cache[cache_key] = tex
+	return tex
+
+static func _get_floor_shader_mat(stage_mode: float, half_x: float, half_z: float, medallion_tier: float = 0.0) -> ShaderMaterial:
+	var key := "floor_sh_%.1f_%.1f_%.1f_%.1f" % [stage_mode, half_x, half_z, medallion_tier]
 	var cached: ShaderMaterial = _mat_cache.get(key, null)
 	if cached != null:
 		return cached
 	var m := ShaderMaterial.new()
 	m.shader = FLOOR_SHADER
 	m.set_shader_parameter("stage_mode", stage_mode)
+	m.set_shader_parameter("medallion_tier", medallion_tier)
 	m.set_shader_parameter("half_x", half_x)
 	m.set_shader_parameter("half_z", half_z)
+	if stage_mode < 0.5:
+		var stone_alb := _load_optional_tex("res://assets/textures/arena/colosseum_stone_albedo.png")
+		if stone_alb != null:
+			m.set_shader_parameter("stone_albedo_tex", stone_alb)
+			m.set_shader_parameter("use_stone_albedo_tex", 1.0)
+		var stone_nrm := _load_optional_tex("res://assets/textures/arena/colosseum_stone_normal.png")
+		if stone_nrm != null:
+			m.set_shader_parameter("stone_normal_tex", stone_nrm)
+			m.set_shader_parameter("use_stone_normal_tex", 1.0)
+	else:
+		var roof_alb := _load_optional_tex("res://assets/textures/arena/rooftop_neon_concrete_albedo.png")
+		if roof_alb != null:
+			m.set_shader_parameter("roof_albedo_tex", roof_alb)
+			m.set_shader_parameter("use_roof_albedo_tex", 1.0)
 	_mat_cache[key] = m
 	return m
 
@@ -830,6 +880,14 @@ static func _get_pillar_shader_mat(
 	m.set_shader_parameter("fluting_count", flute_cnt)
 	m.set_shader_parameter("rune_band_strength", rune_str)
 	m.set_shader_parameter("moss_amount", moss_amt)
+	var pil_alb := _load_optional_tex("res://assets/textures/arena/pillar_marble_albedo.png")
+	if pil_alb != null:
+		m.set_shader_parameter("pillar_albedo_tex", pil_alb)
+		m.set_shader_parameter("use_pillar_albedo_tex", 1.0)
+	var pil_nrm := _load_optional_tex("res://assets/textures/arena/colosseum_stone_normal.png")
+	if pil_nrm != null:
+		m.set_shader_parameter("stone_normal_tex", pil_nrm)
+		m.set_shader_parameter("use_stone_normal_tex", 1.0)
 	_mat_cache[key] = m
 	return m
 

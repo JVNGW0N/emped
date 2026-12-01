@@ -24,7 +24,108 @@ static var _prim_mesh_cache: Dictionary = {}
 static var _proc_mesh_cache: Dictionary = {}
 static var _immutable_mat_cache: Dictionary = {}
 static var _mat_template_cache: Dictionary = {}
+static var _tex_cache: Dictionary = {}
+static var _glb_scene_cache: Dictionary = {}
+static var _weapon_mat_cache: Dictionary = {}
 static var _shared_mat_mode: bool = false
+
+const FABRIC_WEAVE_NORMAL_PATH := "res://assets/textures/char/fabric_weave_normal.png"
+const KATANA_HAMON_ALBEDO_PATH := "res://assets/textures/char/katana_hamon_albedo.png"
+const FLAME_WISPS_NOISE_PATH := "res://assets/textures/vfx/flame_wisps_noise.png"
+
+## Loads and statically caches a texture resource from res://.
+static func load_cached_texture(path: String) -> Texture2D:
+	if path == "":
+		return null
+	if _tex_cache.has(path):
+		return _tex_cache[path] as Texture2D
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path):
+		var res := load(path)
+		if res is Texture2D:
+			tex = res as Texture2D
+	_tex_cache[path] = tex
+	return tex
+
+## Loads and statically caches a PackedScene (.glb) resource.
+static func load_cached_glb_scene(path: String) -> PackedScene:
+	if path == "":
+		return null
+	if _glb_scene_cache.has(path):
+		return _glb_scene_cache[path] as PackedScene
+	var ps: PackedScene = null
+	if ResourceLoader.exists(path):
+		var res := load(path)
+		if res is PackedScene:
+			ps = res as PackedScene
+	_glb_scene_cache[path] = ps
+	return ps
+
+## Returns a statically cached toon-compatible alpha material for anime face decal overlays.
+static func get_cached_face_mat(face_tex_path: String) -> StandardMaterial3D:
+	var key := "face:%s" % face_tex_path
+	if _immutable_mat_cache.has(key):
+		return _immutable_mat_cache[key] as StandardMaterial3D
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	mat.roughness = 1.0
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	mat.render_priority = 2
+	mat.albedo_color = Color(0.92, 0.92, 0.92, 1.0)
+	mat.albedo_texture = load_cached_texture(face_tex_path)
+	_immutable_mat_cache[key] = mat
+	return mat
+
+static func _get_katana_hamon_mat(base_mat: Material, blade_tint: Color) -> StandardMaterial3D:
+	var key := "hamon:%s" % blade_tint.to_html()
+	if _weapon_mat_cache.has(key):
+		return _weapon_mat_cache[key] as StandardMaterial3D
+	var m: StandardMaterial3D = null
+	if base_mat is StandardMaterial3D:
+		m = (base_mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+	else:
+		m = StandardMaterial3D.new()
+	m.albedo_color = blade_tint
+	var hamon_tex := load_cached_texture(KATANA_HAMON_ALBEDO_PATH)
+	if hamon_tex != null:
+		m.albedo_texture = hamon_tex
+	m.metallic = maxf(m.metallic, 0.84)
+	m.roughness = minf(m.roughness, 0.26)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_weapon_mat_cache[key] = m
+	return m
+
+static func _prep_weapon_glb_recursive(node: Node, apply_hamon_surf0: bool, blade_tint: Color) -> void:
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if apply_hamon_surf0 and node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			var orig_m := mi.mesh.surface_get_material(0)
+			mi.set_surface_override_material(0, _get_katana_hamon_mat(orig_m, blade_tint))
+	for ch in node.get_children():
+		_prep_weapon_glb_recursive(ch, apply_hamon_surf0, blade_tint)
+
+## Instantiates a weapon/prop GLB using cached scene/materials, disabling shadows and optionally applying katana hamon on Surface 0.
+static func instantiate_weapon_glb(
+	glb_path: String,
+	apply_hamon_surf0: bool = false,
+	blade_tint: Color = Color(1.0, 1.0, 1.0, 1.0)
+) -> Node3D:
+	var ps := load_cached_glb_scene(glb_path)
+	if ps == null:
+		return null
+	var inst := ps.instantiate()
+	if not (inst is Node3D):
+		if inst != null:
+			inst.queue_free()
+		return null
+	var n3 := inst as Node3D
+	_prep_weapon_glb_recursive(n3, apply_hamon_surf0, blade_tint)
+	return n3
 
 static func _v3_f32_key(prefix: String, pts: PackedVector3Array, vals: PackedFloat32Array, extra: String) -> String:
 	var n := pts.size()
@@ -678,6 +779,10 @@ static func make_flame_blade_mat(
 		m.set_shader_parameter("edge_dissolve", dissolve)
 		m.set_shader_parameter("base_alpha", alpha)
 		m.set_shader_parameter("scroll_speed", scroll)
+		var fb_noise := load_cached_texture(FLAME_WISPS_NOISE_PATH)
+		if fb_noise != null:
+			m.set_shader_parameter("noise_tex", fb_noise)
+			m.set_shader_parameter("use_noise_tex", 1.0)
 		_mat_template_cache[key] = m
 	return m if _shared_mat_mode else (m.duplicate(false) as ShaderMaterial)
 
@@ -791,6 +896,10 @@ static func make_kurama_mat(
 		m.set_shader_parameter("body_fill", body_fill)
 		m.set_shader_parameter("tail_sway_amp", sway_amp)
 		m.set_shader_parameter("tail_phase", tail_phase)
+		var ftex := load_cached_texture(FLAME_WISPS_NOISE_PATH)
+		if ftex != null:
+			m.set_shader_parameter("noise_tex", ftex)
+			m.set_shader_parameter("use_noise_tex", 1.0)
 		_mat_template_cache[key] = m
 	return m if _shared_mat_mode else (m.duplicate(false) as ShaderMaterial)
 
@@ -1137,6 +1246,74 @@ static func build_kanabo_club(
 			sp_mi.rotate_object_local(Vector3.RIGHT, deg_to_rad(90.0))
 
 	return club
+
+
+## Builds and caches a conformal curved facial patch mesh calibrated to DEF-head (+Z front).
+static func build_curved_face_patch_mesh(
+	y_bot: float = 0.012,
+	y_top: float = 0.200,
+	rx: float = 0.088,
+	rz: float = 0.112,
+	normal_offset: float = 0.0055,
+	max_lon: float = 1.24,
+	segs_x: int = 12,
+	segs_y: int = 12
+) -> ArrayMesh:
+	var key := "face_patch:%.4f:%.4f:%.4f:%.4f:%.4f:%.3f:%d:%d" % [y_bot, y_top, rx, rz, normal_offset, max_lon, segs_x, segs_y]
+	if _proc_mesh_cache.has(key):
+		return _proc_mesh_cache[key] as ArrayMesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows := segs_y + 1
+	var cols := segs_x + 1
+	var pts := PackedVector3Array()
+	var nrms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	pts.resize(rows * cols)
+	nrms.resize(rows * cols)
+	uvs.resize(rows * cols)
+
+	for iy in rows:
+		var v: float = float(iy) / float(segs_y) # 0 top -> 1 bottom
+		var y: float = lerpf(y_top, y_bot, v)
+		var cos_y: float
+		if y >= 0.106:
+			var t_up: float = clampf((y - 0.106) / 0.098, 0.0, 1.0)
+			cos_y = sqrt(maxf(0.25, 1.0 - 0.31 * t_up * t_up))
+		else:
+			var t_dn: float = clampf((0.106 - y) / 0.095, 0.0, 1.0)
+			cos_y = sqrt(maxf(0.25, 1.0 - 0.17 * t_dn * t_dn))
+		var z_rad: float = rz * cos_y
+		var ny: float = clampf((y - 0.106) / 0.098, -1.0, 1.0)
+		for ix in cols:
+			var u: float = float(ix) / float(segs_x) # 0 left (-X) -> 1 right (+X)
+			var lon: float = lerpf(-max_lon, max_lon, u)
+			var s_lon: float = sin(lon)
+			var c_lon: float = cos(lon)
+			var surf_p := Vector3(rx * cos_y * s_lon, y, z_rad * c_lon)
+			var surf_n := Vector3(s_lon * cos_y, ny * 0.22, c_lon * cos_y).normalized()
+			var idx: int = iy * cols + ix
+			pts[idx] = surf_p + surf_n * normal_offset
+			nrms[idx] = surf_n
+			uvs[idx] = Vector2(u, v)
+
+	for iy in segs_y:
+		for ix in segs_x:
+			var i00: int = iy * cols + ix
+			var i10: int = i00 + 1
+			var i01: int = i00 + cols
+			var i11: int = i01 + 1
+			# Godot front-face CW winding facing +Z (matches build_curved_cape / build_curved_plate)
+			st.set_normal(nrms[i00]); st.set_uv(uvs[i00]); st.add_vertex(pts[i00])
+			st.set_normal(nrms[i10]); st.set_uv(uvs[i10]); st.add_vertex(pts[i10])
+			st.set_normal(nrms[i11]); st.set_uv(uvs[i11]); st.add_vertex(pts[i11])
+			st.set_normal(nrms[i00]); st.set_uv(uvs[i00]); st.add_vertex(pts[i00])
+			st.set_normal(nrms[i11]); st.set_uv(uvs[i11]); st.add_vertex(pts[i11])
+			st.set_normal(nrms[i01]); st.set_uv(uvs[i01]); st.add_vertex(pts[i01])
+
+	var mesh_res := st.commit()
+	_proc_mesh_cache[key] = mesh_res
+	return mesh_res
 
 
 static func get_all_rig_shaders() -> Array[Shader]:

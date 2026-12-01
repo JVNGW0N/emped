@@ -58,54 +58,51 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 	var orbiters: Array = []
 	var anim_parts: Dictionary = {"form": "kurama_9tails"}
 
-	var col_core := Color.html("#471E05")
-	var col_amber := Color.html("#B85A0B")
-	var col_gold := Color.html("#F5AD1B")
-	var col_rim := Color.html("#FFF5B8")
-	var col_seal := Color.html("#140907")
-	var col_seal_edge := Color.html("#6E180B")
+	var col_core := Color(0.88, 0.34, 0.04)
+	var col_amber := Color(0.98, 0.56, 0.08)
+	var col_gold := Color(1.00, 0.74, 0.14)
+	var col_rim := Color(1.00, 0.96, 0.74)
+	var col_seal := Color.html("#1C0A05")
+	var col_seal_edge := Color.html("#9E280E")
 	var col_tso := Color.html("#0B0C10")
 	var col_tso_rim := Color.html("#C8D0DC")
 
 	var body_chakra: ShaderMaterial = MB.make_kurama_mat(
-		Color(col_core.r, col_core.g, col_core.b, 0.88),
-		Color(col_gold.r, col_gold.g, col_gold.b, 0.94),
+		Color(col_core.r, col_core.g, col_core.b, 0.56),
+		Color(col_gold.r, col_gold.g, col_gold.b, 0.80),
 		col_rim,
-		2.2,
-		2.7,
-		0.52,
-		0.45,
+		1.9,
+		2.4,
+		0.20,
+		0.56,
 		0.0,
 		0.0
 	)
 	var limb_chakra: ShaderMaterial = MB.make_kurama_mat(
-		Color(col_core.r, col_core.g, col_core.b, 0.88),
-		Color(col_amber.r * 1.15, col_amber.g * 1.15, col_amber.b * 1.15, 0.92),
+		Color(col_amber.r, col_amber.g, col_amber.b, 0.58),
+		Color(col_gold.r, col_gold.g, col_gold.b, 0.78),
 		col_rim,
-		2.1,
-		2.6,
-		0.56,
-		0.38,
+		1.8,
+		2.3,
+		0.18,
+		0.58,
 		0.0,
 		0.0
 	)
+	var skel_bone_mat: StandardMaterial3D = MB.make_glow_mat(
+		Color(1.00, 0.84, 0.38), 1.35, 1.0, 0.0
+	)
 	var seal_mat: ShaderMaterial = MB.make_cel_mat(
 		col_seal,
-		Color(0.03, 0.01, 0.01),
+		Color(0.06, 0.02, 0.01),
 		col_seal_edge,
-		0.75,
-		0.006,
+		0.65,
+		0.005,
 		col_seal_edge,
-		0.02
+		0.06
 	)
-	var mouth_mat: ShaderMaterial = MB.make_cel_mat(
-		Color.html("#3A0A0C"),
-		Color.html("#160304"),
-		Color.html("#9E1C14"),
-		0.45,
-		0.0,
-		Color.BLACK,
-		0.12
+	var mouth_glow_mat: StandardMaterial3D = MB.make_glow_mat(
+		Color(1.0, 0.34, 0.08), 2.8, 1.0, 0.0
 	)
 	var fang_mat: ShaderMaterial = MB.make_cel_mat(
 		Color.html("#FFFBE6"),
@@ -116,19 +113,33 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 		col_seal,
 		0.28
 	)
-	var eye_glow: StandardMaterial3D = MB.make_glow_mat(col_rim, 3.6, 1.0)
+	var eye_crimson_glow: StandardMaterial3D = MB.make_glow_mat(
+		Color(1.0, 0.14, 0.06), 3.6, 1.0, 0.0
+	)
+	var eye_slit_mat: StandardMaterial3D = MB.make_glow_mat(
+		Color(0.04, 0.01, 0.01), 0.1, 1.0, 0.0
+	)
+	var eye_shadow_mat: ShaderMaterial = MB.make_cel_mat(
+		Color(0.06, 0.02, 0.02),
+		Color(0.02, 0.01, 0.01),
+		Color(0.75, 0.12, 0.05),
+		0.55,
+		0.0,
+		Color.BLACK,
+		0.04
+	)
 	var flame_fin_mat: ShaderMaterial = MB.make_flame_blade_mat(
-		Color(col_gold.r, col_gold.g, col_gold.b, 0.86),
+		Color(1.0, 0.52, 0.08, 0.90),
 		col_rim,
-		2.6,
-		0.035,
-		7.5,
+		2.7,
+		0.045,
+		8.2,
 		0.0,
 		col_core,
-		0.20,
-		0.48,
-		0.84,
-		Vector2(0.06, -1.4)
+		0.22,
+		0.44,
+		0.86,
+		Vector2(0.08, -1.65)
 	)
 	var tso_mat: ShaderMaterial = MB.make_cel_mat(
 		col_tso,
@@ -169,6 +180,7 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 	spine_center.position = Vector3(0.0, -0.22, 0.02)
 	fox_root.add_child(spine_center)
 	MB.add_sphere(spine_center, 0.172, Vector3.ZERO, body_chakra, Vector3(0.95, 1.02, 1.15))
+	MB.add_sphere(spine_center, 0.088, Vector3.ZERO, skel_bone_mat, Vector3(0.95, 0.95, 1.12))
 
 	var spine_front := Node3D.new()
 	spine_front.name = "KuramaSpineFront"
@@ -184,13 +196,39 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 	var front_rads := PackedFloat32Array([0.176, 0.212, 0.268, 0.198])
 	MB.add_mesh(spine_front, MB.build_lofted_tube(front_pts, front_rads, 14, true, true, Vector2(0.95, 1.05)), body_chakra)
 
-	# Bold Black/Crimson V-Seal on Chest & Front Back-Seal Bands
+	# Glowing Internal Chakra Skeleton inside Chest: Sternum, Spine Vertebrae & 5 Curved Rib Pairs!
+	var inner_spine_f := PackedVector3Array([
+		Vector3(0.0, 0.04, -0.02),
+		Vector3(0.0, 0.10, 0.14),
+		Vector3(0.0, 0.15, 0.30),
+		Vector3(0.0, 0.20, 0.43),
+	])
+	MB.add_mesh(spine_front, MB.build_lofted_tube(inner_spine_f, PackedFloat32Array([0.036, 0.042, 0.044, 0.036]), 8, true, true), skel_bone_mat)
+	for v_idx in 4:
+		var vz: float = 0.04 + float(v_idx) * 0.11
+		var vy: float = 0.08 + float(v_idx) * 0.034
+		MB.add_sphere(spine_front, 0.046, Vector3(0.0, vy + 0.065, vz), skel_bone_mat, Vector3(0.65, 1.4, 0.85))
+	for rib_i in 5:
+		var rz: float = 0.04 + float(rib_i) * 0.088
+		var ry: float = 0.04 + float(rib_i) * 0.024
+		var rw: float = lerpf(0.145, 0.195, sin(float(rib_i) / 4.0 * PI * 0.85))
+		for side_val in [-1.0, 1.0]:
+			var sd: float = float(side_val)
+			var rib_pts := PackedVector3Array([
+				Vector3(sd * 0.02, ry + 0.11, rz - 0.01),
+				Vector3(sd * rw, ry + 0.03, rz + 0.02),
+				Vector3(sd * rw * 0.82, ry - 0.09, rz + 0.05),
+				Vector3(0.0, ry - 0.12, rz + 0.07),
+			])
+			MB.add_mesh(spine_front, MB.build_lofted_tube(rib_pts, PackedFloat32Array([0.018, 0.022, 0.019, 0.016]), 6, true, true), skel_bone_mat)
+
+	# Bold Black/Crimson V-Seal on Chest & Dorsal Crest Markings
 	var chest_v_pts := PackedVector3Array([
 		Vector3(0.0, -0.04, 0.48),
 		Vector3(0.0, 0.12, 0.46),
 		Vector3(0.0, 0.22, 0.40),
 	])
-	MB.add_mesh(spine_front, MB.build_lofted_tube(chest_v_pts, PackedFloat32Array([0.040, 0.056, 0.038]), 8, true, true, Vector2(1.4, 0.5)), seal_mat)
+	MB.add_mesh(spine_front, MB.build_lofted_tube(chest_v_pts, PackedFloat32Array([0.032, 0.044, 0.030]), 8, true, true, Vector2(1.4, 0.5)), seal_mat)
 	for side_val in [-1.0, 1.0]:
 		var side: float = float(side_val)
 		var v_branch_pts := PackedVector3Array([
@@ -198,11 +236,11 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 			Vector3(side * 0.10, 0.16, 0.43),
 			Vector3(side * 0.16, 0.24, 0.36),
 		])
-		MB.add_mesh(spine_front, MB.build_lofted_tube(v_branch_pts, PackedFloat32Array([0.026, 0.032, 0.020]), 7, true, true, Vector2(1.2, 0.55)), seal_mat)
+		MB.add_mesh(spine_front, MB.build_lofted_tube(v_branch_pts, PackedFloat32Array([0.022, 0.026, 0.016]), 7, true, true, Vector2(1.2, 0.55)), seal_mat)
 	for fbi in 2:
 		var fbz: float = 0.08 + float(fbi) * 0.15
 		var fby: float = 0.18 + float(fbi) * 0.04
-		var front_band := MB.build_curved_plate(0.18, 0.18, 120.0, 0.052, 0.014, 8, 2, 0.0)
+		var front_band := MB.build_curved_plate(0.16, 0.16, 110.0, 0.042, 0.012, 8, 2, 0.0)
 		MB.add_mesh(spine_front, front_band, seal_mat, Vector3(0.0, fby, fbz), Vector3(-90.0, 0.0, 0.0))
 
 	var spine_rear := Node3D.new()
@@ -219,13 +257,24 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 	var rear_rads := PackedFloat32Array([0.176, 0.195, 0.215, 0.165])
 	MB.add_mesh(spine_rear, MB.build_lofted_tube(rear_pts, rear_rads, 14, true, true, Vector2(0.95, 1.05)), body_chakra)
 
+	# Glowing Internal Lumbar Vertebrae & Pelvis Core
+	var inner_spine_r := PackedVector3Array([
+		Vector3(0.0, 0.02, 0.02),
+		Vector3(0.0, 0.045, -0.16),
+		Vector3(0.0, 0.04, -0.34),
+		Vector3(0.0, 0.0, -0.46),
+	])
+	MB.add_mesh(spine_rear, MB.build_lofted_tube(inner_spine_r, PackedFloat32Array([0.036, 0.040, 0.038, 0.030]), 8, true, true), skel_bone_mat)
+	for rvi in 3:
+		MB.add_sphere(spine_rear, 0.042, Vector3(0.0, 0.095, -0.10 - float(rvi) * 0.13), skel_bone_mat, Vector3(0.65, 1.35, 0.85))
+
 	# Rear Back-Seal Bands along Loins
 	for rbi in 2:
 		var rbz: float = -0.10 - float(rbi) * 0.16
-		var rear_band := MB.build_curved_plate(0.18, 0.18, 120.0, 0.055, 0.015, 8, 2, 0.0)
+		var rear_band := MB.build_curved_plate(0.16, 0.16, 110.0, 0.044, 0.012, 8, 2, 0.0)
 		MB.add_mesh(spine_rear, rear_band, seal_mat, Vector3(0.0, 0.15, rbz), Vector3(-90.0, 0.0, 0.0))
 
-	# --- B) Sculpted Articulated Fox Neck, Skull/Snout, Opening Jaw, Fangs & Bijuu-dama Orb ---
+	# --- B) Sculpted Sharp Vulpine Neck, Head/Snout, Cheek Mane, Crimson Slit Eyes, Glowing Maw & Bijuu-Orb ---
 	var neck_piv := Node3D.new()
 	neck_piv.name = "KuramaNeck"
 	neck_piv.position = Vector3(0.0, 0.14, 0.40)
@@ -238,32 +287,39 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 	])
 	var neck_rads := PackedFloat32Array([0.182, 0.168, 0.156])
 	MB.add_mesh(neck_piv, MB.build_lofted_tube(neck_pts, neck_rads, 14, true, true, Vector2(1.02, 0.96)), body_chakra)
+	MB.add_mesh(neck_piv, MB.build_lofted_tube(neck_pts, PackedFloat32Array([0.042, 0.038, 0.034]), 8, true, true), skel_bone_mat)
+	for nm_s in [-1.0, 1.0]:
+		var n_mane := MB.build_curved_horn(0.26, 0.046, 0.006, nm_s * 0.05, -0.08, 6, 7)
+		MB.add_mesh(neck_piv, n_mane, body_chakra, Vector3(nm_s * 0.13, 0.06, 0.02), Vector3(-42.0, 0.0, -nm_s * 42.0))
 
 	var head_piv := Node3D.new()
 	head_piv.name = "KuramaHead"
 	head_piv.position = Vector3(0.0, 0.10, 0.16)
 	neck_piv.add_child(head_piv)
 
-	# Upper fox skull -> elongated fox snout (slightly flattened ventral palate for clean open jaw!)
+	# Sharp angular vulpine cranium & tapering fox muzzle bridge
 	var head_pts := PackedVector3Array([
 		Vector3(0.0, 0.02, -0.02),
 		Vector3(0.0, 0.11, 0.12),
-		Vector3(0.0, 0.14, 0.26),
-		Vector3(0.0, 0.105, 0.42),
-		Vector3(0.0, 0.082, 0.54),
+		Vector3(0.0, 0.14, 0.27),
+		Vector3(0.0, 0.105, 0.43),
+		Vector3(0.0, 0.082, 0.56),
 	])
-	var head_rads := PackedFloat32Array([0.156, 0.175, 0.135, 0.072, 0.036])
-	MB.add_mesh(head_piv, MB.build_lofted_tube(head_pts, head_rads, 14, true, true, Vector2(1.06, 0.78)), body_chakra)
-	# Dark upper mouth palate + black fox nose tip
-	var palate_pts := PackedVector3Array([
-		Vector3(0.0, 0.062, 0.22),
-		Vector3(0.0, 0.065, 0.36),
-		Vector3(0.0, 0.068, 0.48),
-	])
-	MB.add_mesh(head_piv, MB.build_lofted_tube(palate_pts, PackedFloat32Array([0.076, 0.056, 0.032]), 8, true, true, Vector2(1.08, 0.36)), mouth_mat)
-	MB.add_sphere(head_piv, 0.026, Vector3(0.0, 0.090, 0.555), seal_mat)
+	var head_rads := PackedFloat32Array([0.162, 0.182, 0.132, 0.062, 0.024])
+	MB.add_mesh(head_piv, MB.build_lofted_tube(head_pts, head_rads, 14, true, true, Vector2(1.10, 0.72)), body_chakra)
+	# Internal glowing skull core showing through translucent chakra face
+	MB.add_sphere(head_piv, 0.072, Vector3(0.0, 0.11, 0.14), skel_bone_mat, Vector3(1.02, 0.78, 1.24))
 
-	# Articulated Lower Jaw + Lower Fangs (Positive rotation.x drops +Z downward to open wide!)
+	# Glowing magma-orange upper mouth palate + sharp contoured black fox nose tip (NO round ball nose!)
+	var palate_pts := PackedVector3Array([
+		Vector3(0.0, 0.058, 0.21),
+		Vector3(0.0, 0.062, 0.36),
+		Vector3(0.0, 0.066, 0.49),
+	])
+	MB.add_mesh(head_piv, MB.build_lofted_tube(palate_pts, PackedFloat32Array([0.072, 0.052, 0.026]), 8, true, true, Vector2(1.06, 0.30)), mouth_glow_mat)
+	MB.add_mesh(head_piv, MB.build_curved_horn(0.036, 0.016, 0.004, 0.0, -0.006, 4, 6), seal_mat, Vector3(0.0, 0.094, 0.548), Vector3(108.0, 0.0, 0.0))
+
+	# Articulated Lower Jaw + Glowing Throat Interior + Fangs (jaw contract 100% preserved!)
 	var jaw_piv := Node3D.new()
 	jaw_piv.name = "KuramaJaw"
 	jaw_piv.position = Vector3(0.0, 0.05, 0.18)
@@ -272,17 +328,17 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 	var jaw_pts := PackedVector3Array([
 		Vector3(0.0, 0.0, -0.02),
 		Vector3(0.0, -0.012, 0.10),
-		Vector3(0.0, -0.020, 0.22),
-		Vector3(0.0, -0.015, 0.33),
+		Vector3(0.0, -0.018, 0.22),
+		Vector3(0.0, -0.014, 0.34),
 	])
-	var jaw_rads := PackedFloat32Array([0.088, 0.072, 0.050, 0.026])
-	MB.add_mesh(jaw_piv, MB.build_lofted_tube(jaw_pts, jaw_rads, 10, true, true, Vector2(1.12, 0.52)), limb_chakra)
+	var jaw_rads := PackedFloat32Array([0.088, 0.070, 0.046, 0.020])
+	MB.add_mesh(jaw_piv, MB.build_lofted_tube(jaw_pts, jaw_rads, 10, true, true, Vector2(1.10, 0.48)), limb_chakra)
 	var tongue_pts := PackedVector3Array([
 		Vector3(0.0, 0.008, 0.04),
 		Vector3(0.0, -0.002, 0.16),
 		Vector3(0.0, -0.005, 0.26),
 	])
-	MB.add_mesh(jaw_piv, MB.build_lofted_tube(tongue_pts, PackedFloat32Array([0.050, 0.040, 0.020]), 8, true, true, Vector2(1.10, 0.34)), mouth_mat)
+	MB.add_mesh(jaw_piv, MB.build_lofted_tube(tongue_pts, PackedFloat32Array([0.048, 0.038, 0.018]), 8, true, true, Vector2(1.08, 0.32)), mouth_glow_mat)
 
 	# Bijuu-dama / Breath Charge Orb inside Mouth/Snout Front
 	var bijuu_orb := Node3D.new()
@@ -295,10 +351,10 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 	MB.add_sphere(bijuu_orb, 0.096, Vector3.ZERO, bijuu_aura_mat)
 	MB.add_torus(bijuu_orb, 0.104, 0.120, Vector3.ZERO, bijuu_aura_mat, Vector3(72.0, 18.0, 0.0))
 
-	# Fierce eyes, 3 cheek whisker-stripes, upper & lower fangs, and tall swept-back Fox Ears
+	# Swept-back cheek fur manes, Dark Chakra eye-shadow markings, Crimson Slit Glowing Eyes, Fangs, & Tall Pointed Fox Ears
 	var fox_ears: Array = []
-	var upper_fang_mesh: ArrayMesh = MB.build_curved_horn(0.046, 0.010, 0.002, 0.0, -0.008, 5, 6)
-	var lower_fang_mesh: ArrayMesh = MB.build_curved_horn(0.040, 0.009, 0.002, 0.0, -0.006, 5, 6)
+	var upper_fang_mesh: ArrayMesh = MB.build_curved_horn(0.048, 0.010, 0.002, 0.0, -0.008, 5, 6)
+	var lower_fang_mesh: ArrayMesh = MB.build_curved_horn(0.042, 0.009, 0.002, 0.0, -0.006, 5, 6)
 	for side_val in [-1.0, 1.0]:
 		var side: float = float(side_val)
 		# Upper & lower canine fangs
@@ -307,41 +363,50 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 		MB.add_mesh(jaw_piv, lower_fang_mesh, fang_mat, Vector3(side * 0.026, -0.002, 0.27), Vector3(-10.0, 0.0, -side * 8.0))
 		MB.add_mesh(jaw_piv, lower_fang_mesh, fang_mat, Vector3(side * 0.038, -0.004, 0.18), Vector3(-8.0, 0.0, -side * 10.0), Vector3(0.85, 0.78, 0.85))
 
-		# Cheek fur ruff spikes
-		for ci in 2:
-			var ruff := MB.build_curved_horn(0.18 - float(ci) * 0.03, 0.036, 0.005, side * 0.06, -0.04, 5, 7)
-			MB.add_mesh(head_piv, ruff, body_chakra, Vector3(side * 0.14, 0.08 - float(ci) * 0.04, 0.20), Vector3(-24.0, 0.0, -side * (62.0 + float(ci) * 18.0)))
+		# Multi-tiered fierce swept cheek fur mane tufts framing fox head
+		for ci in 3:
+			var ruff := MB.build_curved_horn(0.24 - float(ci) * 0.035, 0.044 - float(ci) * 0.005, 0.005, side * 0.06, -0.06, 6, 8)
+			MB.add_mesh(head_piv, ruff, body_chakra, Vector3(side * 0.155, 0.12 - float(ci) * 0.045, 0.18 - float(ci) * 0.02), Vector3(-32.0 - float(ci) * 10.0, side * 14.0, -side * (56.0 + float(ci) * 16.0)))
 
-		# Slanted blazing platinum-gold predator eyes
-		var eye_pts := PackedVector3Array([
-			Vector3(side * 0.045, 0.155, 0.34),
-			Vector3(side * 0.082, 0.172, 0.32),
-			Vector3(side * 0.115, 0.192, 0.27),
+		# Dark chakra beast eye-shadow wing beneath/behind crimson slit eyes
+		var mark_pts := PackedVector3Array([
+			Vector3(side * 0.042, 0.146, 0.352),
+			Vector3(side * 0.088, 0.168, 0.325),
+			Vector3(side * 0.138, 0.202, 0.258),
 		])
-		MB.add_mesh(head_piv, MB.build_lofted_tube(eye_pts, PackedFloat32Array([0.009, 0.019, 0.006]), 6, true, true), eye_glow)
+		MB.add_mesh(head_piv, MB.build_lofted_tube(mark_pts, PackedFloat32Array([0.016, 0.028, 0.010]), 6, true, true, Vector2(1.0, 0.55)), eye_shadow_mat)
 
-		# 3 bold black cheek whisker-stripes (exact ref_kurama.png look!)
+		# Piercing Torn Crimson Glowing Eyes + Vertical Slit Beast Pupil!
+		var eye_pts := PackedVector3Array([
+			Vector3(side * 0.046, 0.156, 0.350),
+			Vector3(side * 0.085, 0.174, 0.332),
+			Vector3(side * 0.122, 0.194, 0.278),
+		])
+		MB.add_mesh(head_piv, MB.build_lofted_tube(eye_pts, PackedFloat32Array([0.008, 0.018, 0.005]), 6, true, true), eye_crimson_glow)
+		MB.add_cyl(head_piv, 0.002, 0.0045, 0.026, Vector3(side * 0.084, 0.174, 0.344), eye_slit_mat, Vector3(0.0, side * 18.0, -side * 12.0), 6)
+
+		# 3 bold black cheek whisker-stripes
 		for wi in 3:
-			var wy: float = 0.140 - float(wi) * 0.024
+			var wy: float = 0.132 - float(wi) * 0.023
 			var w_pts := PackedVector3Array([
-				Vector3(side * 0.085, wy, 0.33 - float(wi) * 0.015),
-				Vector3(side * 0.148, wy + 0.012, 0.26 - float(wi) * 0.015),
-				Vector3(side * 0.165, wy + 0.022, 0.18 - float(wi) * 0.015),
+				Vector3(side * 0.088, wy, 0.325 - float(wi) * 0.015),
+				Vector3(side * 0.152, wy + 0.014, 0.252 - float(wi) * 0.015),
+				Vector3(side * 0.172, wy + 0.025, 0.165 - float(wi) * 0.015),
 			])
-			MB.add_mesh(head_piv, MB.build_lofted_tube(w_pts, PackedFloat32Array([0.008, 0.012, 0.005]), 6, true, true), seal_mat)
+			MB.add_mesh(head_piv, MB.build_lofted_tube(w_pts, PackedFloat32Array([0.006, 0.010, 0.004]), 6, true, true), seal_mat)
 
-		# Tall Pointed Fox Ear (length ~ 0.44m) + dark inner cavity!
+		# Taller Pointed Fox Ear (0.54m) with glowing inner rim!
 		var ear_piv := Node3D.new()
 		ear_piv.name = "KuramaEarL" if side < 0.0 else "KuramaEarR"
-		ear_piv.position = Vector3(side * 0.11, 0.22, 0.16)
+		ear_piv.position = Vector3(side * 0.115, 0.22, 0.15)
 		var base_ear_rot := Vector3(deg_to_rad(-28.0), deg_to_rad(side * 14.0), deg_to_rad(-side * 18.0))
 		ear_piv.rotation = base_ear_rot
 		head_piv.add_child(ear_piv)
-		MB.add_mesh(ear_piv, MB.build_curved_horn(0.46, 0.072, 0.008, side * 0.02, -0.06, 8, 9), body_chakra)
-		MB.add_mesh(ear_piv, MB.build_curved_horn(0.34, 0.036, 0.005, side * 0.01, -0.02, 6, 7), seal_mat, Vector3(0.0, 0.02, 0.036))
+		MB.add_mesh(ear_piv, MB.build_curved_horn(0.54, 0.076, 0.007, side * 0.02, -0.07, 8, 9), body_chakra)
+		MB.add_mesh(ear_piv, MB.build_curved_horn(0.38, 0.036, 0.004, side * 0.01, -0.03, 6, 7), seal_mat, Vector3(0.0, 0.02, 0.038))
 		fox_ears.append({"node": ear_piv, "base_rot": base_ear_rot, "side": side})
 
-	# --- C) 4 Articulated Muscular Fox Legs (3 joints each, paws grounded at world y = -0.90!) ---
+	# --- C) 4 Articulated Translucent Flame Fox Legs with Glowing Internal Bones (3 joints each, paws grounded at world y = -0.90!) ---
 	var f_claw_mesh: ArrayMesh = MB.build_curved_horn(0.055, 0.011, 0.002, 0.0, 0.012, 4, 5)
 	var h_claw_mesh: ArrayMesh = MB.build_curved_horn(0.048, 0.010, 0.002, 0.0, 0.010, 4, 5)
 	for side_val in [-1.0, 1.0]:
@@ -361,10 +426,10 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 			Vector3(side * 0.05, -0.30, 0.04),
 		])
 		MB.add_mesh(f_upper, MB.build_lofted_tube(f_up_pts, PackedFloat32Array([0.138, 0.116, 0.094]), 12, true, true, Vector2(0.92, 1.08)), limb_chakra)
-		# Bold circular shoulder seal ring hugged right onto upper shoulder!
-		MB.add_torus(f_upper, 0.064, 0.088, Vector3(side * 0.07, 0.0, 0.03), seal_mat, Vector3(0.0, 0.0, 90.0))
-		# Elbow fluff projecting off elbow point
-		var elbow_fluff := MB.build_curved_horn(0.18, 0.036, 0.005, side * 0.03, -0.08, 6, 7)
+		# Glowing internal humerus bone + clean chakra shoulder node (replaces dark grey joint toruses!)
+		MB.add_mesh(f_upper, MB.build_lofted_tube(f_up_pts, PackedFloat32Array([0.036, 0.024, 0.032]), 8, true, true), skel_bone_mat)
+		MB.add_torus(f_upper, 0.062, 0.078, Vector3(side * 0.06, 0.0, 0.03), skel_bone_mat, Vector3(0.0, 0.0, 90.0))
+		var elbow_fluff := MB.build_curved_horn(0.20, 0.038, 0.005, side * 0.03, -0.09, 6, 7)
 		MB.add_mesh(f_upper, elbow_fluff, limb_chakra, Vector3(side * 0.05, -0.29, 0.01), Vector3(-68.0, 0.0, -side * 16.0))
 
 		var f_lower := Node3D.new()
@@ -372,6 +437,7 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 		f_lower.position = Vector3(side * 0.05, -0.30, 0.04)
 		f_upper.add_child(f_lower)
 		MB.add_sphere(f_lower, 0.086, Vector3.ZERO, limb_chakra, Vector3(0.92, 1.0, 1.04))
+		MB.add_sphere(f_lower, 0.034, Vector3.ZERO, skel_bone_mat)
 
 		var f_lo_pts := PackedVector3Array([
 			Vector3(0.0, 0.02, -0.01),
@@ -379,10 +445,7 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 			Vector3(-side * 0.02, -0.37, 0.14),
 		])
 		MB.add_mesh(f_lower, MB.build_lofted_tube(f_lo_pts, PackedFloat32Array([0.092, 0.072, 0.058]), 10, true, true, Vector2(0.92, 1.06)), limb_chakra)
-		for fi in 2:
-			var fy: float = -0.14 - float(fi) * 0.10
-			var fz: float = 0.05 + float(fi) * 0.04
-			MB.add_torus(f_lower, 0.054, 0.069, Vector3(-side * 0.012, fy, fz), seal_mat, Vector3(22.0, 0.0, side * 6.0))
+		MB.add_mesh(f_lower, MB.build_lofted_tube(f_lo_pts, PackedFloat32Array([0.026, 0.018, 0.024]), 7, true, true), skel_bone_mat)
 
 		var f_paw := Node3D.new()
 		f_paw.name = "Kurama%sPaw" % f_prefix.to_upper()
@@ -393,7 +456,7 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 		MB.add_sphere(f_paw, 0.072, Vector3(0.0, -0.0254, 0.04), body_chakra, Vector3(1.18, 0.48, 1.45))
 		for ci in 4:
 			var cx: float = (float(ci) - 1.5) * 0.030
-			MB.add_mesh(f_paw, f_claw_mesh, seal_mat, Vector3(cx, -0.038, 0.115), Vector3(95.0, 0.0, 0.0))
+			MB.add_mesh(f_paw, f_claw_mesh, skel_bone_mat, Vector3(cx, -0.038, 0.115), Vector3(95.0, 0.0, 0.0))
 
 		anim_parts[f_prefix + "_upper"] = f_upper
 		anim_parts[f_prefix + "_lower"] = f_lower
@@ -411,12 +474,14 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 			Vector3(side * 0.08, -0.32, -0.18),
 		])
 		MB.add_mesh(h_upper, MB.build_lofted_tube(h_up_pts, PackedFloat32Array([0.148, 0.118, 0.078]), 12, true, true, Vector2(0.90, 1.12)), limb_chakra)
+		MB.add_mesh(h_upper, MB.build_lofted_tube(h_up_pts, PackedFloat32Array([0.038, 0.024, 0.028]), 8, true, true), skel_bone_mat)
 
 		var h_lower := Node3D.new()
 		h_lower.name = "Kurama%sLower" % r_prefix.to_upper()
 		h_lower.position = Vector3(side * 0.08, -0.32, -0.18)
 		h_upper.add_child(h_lower)
 		MB.add_sphere(h_lower, 0.074, Vector3.ZERO, limb_chakra, Vector3(0.92, 1.0, 1.06))
+		MB.add_sphere(h_lower, 0.028, Vector3.ZERO, skel_bone_mat)
 
 		var h_lo_pts := PackedVector3Array([
 			Vector3(0.0, 0.02, -0.01),
@@ -424,6 +489,7 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 			Vector3(0.0, -0.33, 0.20),
 		])
 		MB.add_mesh(h_lower, MB.build_lofted_tube(h_lo_pts, PackedFloat32Array([0.076, 0.062, 0.056]), 10, true, true, Vector2(0.92, 1.08)), limb_chakra)
+		MB.add_mesh(h_lower, MB.build_lofted_tube(h_lo_pts, PackedFloat32Array([0.022, 0.016, 0.020]), 7, true, true), skel_bone_mat)
 
 		var h_paw := Node3D.new()
 		h_paw.name = "Kurama%sPaw" % r_prefix.to_upper()
@@ -434,13 +500,13 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 		MB.add_sphere(h_paw, 0.068, Vector3(0.0, -0.0287, 0.03), body_chakra, Vector3(1.12, 0.46, 1.38))
 		for ci in 4:
 			var cx: float = (float(ci) - 1.5) * 0.026
-			MB.add_mesh(h_paw, h_claw_mesh, seal_mat, Vector3(cx, -0.040, 0.095), Vector3(94.0, 0.0, 0.0))
+			MB.add_mesh(h_paw, h_claw_mesh, skel_bone_mat, Vector3(cx, -0.040, 0.095), Vector3(94.0, 0.0, 0.0))
 
 		anim_parts[r_prefix + "_upper"] = h_upper
 		anim_parts[r_prefix + "_lower"] = h_lower
 		anim_parts[r_prefix + "_paw"] = h_paw
 
-	# --- D) 9 Multi-Joint S-Curved Tapered Flame Tails (j0 base + j1 mid/tip, chains = []!) ---
+	# --- D) 9 Multi-Joint S-Curved Tapered Flame Tails + Fluttering Cross-Plane Flame Tip Ribbons ---
 	var tail_fan_piv := Node3D.new()
 	tail_fan_piv.name = "KuramaTailFan"
 	tail_fan_piv.position = Vector3(0.0, 0.06, -0.46)
@@ -453,13 +519,13 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 		var is_outer: bool = (absf(t_norm) > 0.45)
 
 		var t_mat: ShaderMaterial = MB.make_kurama_mat(
-			Color(col_core.r, col_core.g, col_core.b, 0.88),
-			Color(col_gold.r, col_gold.g, col_gold.b, 0.94),
+			Color(col_core.r, col_core.g, col_core.b, 0.44),
+			Color(col_gold.r, col_gold.g, col_gold.b, 0.74),
 			col_rim,
-			2.1,
-			2.8,
-			0.45,
-			0.42,
+			1.9,
+			2.6,
+			0.20,
+			0.48,
 			0.055,
 			float(ti) * 0.78
 		)
@@ -495,7 +561,7 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 			base_rads.append(t_rads[k])
 		MB.add_mesh(j0, MB.build_lofted_tube(base_pts, base_rads, 10, true, true, Vector2(1.06, 0.96)), t_mat)
 
-		# Mid/tip joint j1 (stations 4..9 relative to t_pts[4]) + flame-tongue fin blade
+		# Mid/tip joint j1 (stations 4..9 relative to t_pts[4]) + twin crossed flame ribbons
 		var j1 := Node3D.new()
 		j1.name = "KuramaTailTip_%d" % ti
 		j1.position = t_pts[4]
@@ -509,8 +575,9 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 			tip_rads.append(t_rads[k])
 		MB.add_mesh(j1, MB.build_lofted_tube(tip_pts, tip_rads, 10, true, true, Vector2(1.06, 0.96)), t_mat)
 
-		var fin_sheet: ArrayMesh = MB.build_flame_blade_sheet(tail_len * 0.62, 0.26, 0.16, 10)
+		var fin_sheet: ArrayMesh = MB.build_flame_blade_sheet(tail_len * 0.70, 0.30, 0.18, 10)
 		MB.add_mesh(j1, fin_sheet, flame_fin_mat, Vector3.ZERO, Vector3(-62.0, 0.0, 0.0))
+		MB.add_mesh(j1, fin_sheet, flame_fin_mat, tip_pts[tip_pts.size() - 1] * 0.55, Vector3(-56.0, 0.0, 72.0))
 
 		tail_roots.append({
 			"j0": j0,
