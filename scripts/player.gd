@@ -172,8 +172,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				_queue_net_act("x_charge")
 		elif event.is_action_released("attack_strong"):
 			_queue_net_act("x_rel")
+		elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_Q:
+			_queue_net_act("awaken")
 		return
 
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_Q:
+		try_activate_awakening()
+		return
 	if event.is_action_pressed("style_brawler"):
 		try_tag_style(CharacterStyleData.StyleId.BRAWLER)
 	elif event.is_action_pressed("style_spy"):

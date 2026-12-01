@@ -301,5 +301,105 @@ func _run_all() -> void:
 		"ok=%s lux_snare=%s leesin_kb=%s rem_acc=%s %s" % [str(crossover_all_ok), str(lux_snare_ok), str(leesin_kb_ok), str(remote_acc_ok), crossover_detail]
 	)
 
+	# 27) OP_KAIDO 19th accessory & all 5 signature moves
+	player.reset_for_match(Vector3(-1.5, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(1.5, 0.05, 0.0), Vector3.LEFT)
+	enemy._ai_attack_cooldown = 99.0
+	player.equip_accessory(CharacterStyleData.AccessoryId.OP_KAIDO)
+	await _step(3)
+	player.mp = 100.0
+	player.try_aim_weak()
+	var k_c: String = str(player._active_move.get("id", ""))
+	await _step(18)
+	player.reset_for_match(Vector3(-1.5, 0.05, 0.0), Vector3.RIGHT)
+	await _step(3)
+	player.mp = 100.0
+	player.try_aim_strong()
+	var k_x: String = str(player._active_move.get("id", ""))
+	await _step(20)
+	player.reset_for_match(Vector3(-1.5, 0.05, 0.0), Vector3.RIGHT)
+	await _step(3)
+	player.mp = 100.0
+	player.try_special_skill()
+	var k_xc: String = str(player._active_move.get("id", ""))
+	await _step(24)
+	player.reset_for_match(Vector3(-1.5, 0.05, 0.0), Vector3.RIGHT)
+	await _step(3)
+	player.mp = 100.0
+	player.state = FighterBase.State.DASH
+	player.try_special_skill()
+	var k_dxc: String = str(player._active_move.get("id", ""))
+	await _step(24)
+	player.reset_for_match(Vector3(-1.5, 0.05, 0.0), Vector3.RIGHT)
+	await _step(3)
+	player.mp = 100.0
+	player.try_jump()
+	await _step(3)
+	player.try_special_skill()
+	var k_vxc: String = str(player._active_move.get("id", ""))
+	await _step(18)
+	_assert(
+		k_c == "a_s_kaido_bolo" and k_x == "a_b_kaido_gust" and k_xc == "z_kaido_flaming_dragon" and k_dxc == "d_z_kaido_ragnaraku" and k_vxc == "j_z_kaido_twister",
+		"kaido_accessory_and_5_moves",
+		"c=%s x=%s xc=%s dxc=%s vxc=%s" % [k_c, k_x, k_xc, k_dxc, k_vxc]
+	)
+
+	# 28) Awakening Kurama 9-Tails & Kaido Dragon form transformations
+	player.reset_for_match(Vector3(-1.5, 0.05, 0.0), Vector3.RIGHT)
+	player.equip_accessory(CharacterStyleData.AccessoryId.RASENGAN_SCROLL)
+	await _step(4)
+	player.awakening_gauge = 100.0
+	player.mp = 100.0
+	var aw_ok: bool = player.try_activate_awakening()
+	var kurama_children: int = player.sd_rig.awakening_rig_root.get_child_count()
+	player.try_special_skill()
+	var bijuu_id: String = str(player._active_move.get("id", ""))
+	await _step(20)
+	player.reset_for_match(Vector3(-1.5, 0.05, 0.0), Vector3.RIGHT)
+	player.equip_accessory(CharacterStyleData.AccessoryId.OP_KAIDO)
+	await _step(4)
+	player.awakening_gauge = 100.0
+	var kaido_aw_ok: bool = player.try_activate_awakening()
+	var dragon_children: int = player.sd_rig.awakening_rig_root.get_child_count()
+	await _step(4)
+	_assert(
+		aw_ok and kurama_children > 0 and bijuu_id == "z_bijuu_beam" and kaido_aw_ok and dragon_children > 0,
+		"awakening_kurama_and_kaido_forms",
+		"aw=%s kc=%d bijuu=%s kaw=%s dc=%d" % [str(aw_ok), kurama_children, bijuu_id, str(kaido_aw_ok), dragon_children]
+	)
+
+	# 29) Accessory-matched basic C1 attacks differ per equipped accessory
+	player.reset_for_match(Vector3(-1.5, 0.05, 0.0), Vector3.RIGHT)
+	player.equip_accessory(CharacterStyleData.AccessoryId.OP_KAIDO)
+	player.try_weak_attack()
+	var kaido_c1_tag: String = str(player._active_move.get("acc_vfx_tag", ""))
+	await _step(18)
+	player.reset_for_match(Vector3(-1.5, 0.05, 0.0), Vector3.RIGHT)
+	player.equip_accessory(CharacterStyleData.AccessoryId.CYBER_BLADE)
+	player.try_weak_attack()
+	var cyber_c1_tag: String = str(player._active_move.get("acc_vfx_tag", ""))
+	await _step(18)
+	_assert(
+		kaido_c1_tag == "kaido_bagua" and cyber_c1_tag == "cyber_slash" and kaido_c1_tag != cyber_c1_tag,
+		"accessory_matched_basic_attacks",
+		"kaido=%s cyber=%s" % [kaido_c1_tag, cyber_c1_tag]
+	)
+
+	# 30) Sticky knockback on basic C1 while Dragon's Rage keeps full ring-out velocity
+	player.reset_for_match(Vector3(-1.0, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.4, 0.05, 0.0), Vector3.LEFT)
+	enemy._ai_attack_cooldown = 99.0
+	enemy.receive_hit(player, 4.0, Vector3.RIGHT, 1.5, 0.0, 0.25, Color.WHITE)
+	var sticky_kb: float = enemy.knockback_vel.length()
+	enemy.reset_for_match(Vector3(0.4, 0.05, 0.0), Vector3.LEFT)
+	enemy._ai_attack_cooldown = 99.0
+	enemy.receive_hit(player, 25.0, Vector3.RIGHT, 27.0, 7.5, 1.0, Color(1.0, 0.5, 0.1), true, true)
+	var leesin_kb: float = enemy.knockback_vel.length()
+	_assert(
+		sticky_kb < 2.5 and leesin_kb >= 25.0,
+		"sticky_knockback_combo_range",
+		"sticky=%.2f leesin=%.2f" % [sticky_kb, leesin_kb]
+	)
+
 	print("=== VERIFY SUMMARY: %d passed, %d failed ===" % [_passed, _failures.size()])
 	quit(0 if _failures.is_empty() else 1)

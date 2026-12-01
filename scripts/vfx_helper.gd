@@ -1613,3 +1613,347 @@ static func spawn_punch_thrust(
 		tw.tween_property(rings[j], "position:z", (-0.75 - float(j) * 0.52) * scale_mult, duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 		tw.tween_property(ring_mats[j], "albedo_color:a", 0.0, duration * 0.6).set_delay(duration * 0.4)
 	tw.chain().tween_callback(root.queue_free)
+
+# ==============================================================================
+# BESPOKE CROSSOVER SIGNATURE 3D VFX LIBRARY (8 UNIQUE EFFECT SYSTEMS)
+# ==============================================================================
+
+static func spawn_energy_beam(
+	parent: Node,
+	origin: Vector3,
+	dir: Vector3,
+	length: float = 12.0,
+	radius: float = 0.68,
+	core_col: Color = Color(1.0, 0.96, 0.72),
+	outer_col: Color = Color(1.0, 0.32, 0.06),
+	duration: float = 0.42
+) -> void:
+	if parent == null:
+		return
+	var d_n := dir.normalized() if dir.length_squared() > 0.001 else Vector3.RIGHT
+	var root := Node3D.new()
+	parent.add_child(root)
+	root.global_position = origin
+	root.look_at(origin + d_n, Vector3.UP)
+
+	var omat := StandardMaterial3D.new()
+	omat.albedo_color = Color(outer_col.r, outer_col.g, outer_col.b, 0.78)
+	omat.emission_enabled = true
+	omat.emission = outer_col
+	omat.emission_energy_multiplier = 2.6
+	omat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	omat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	omat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	var outer_beam := MeshInstance3D.new()
+	var ocm := CylinderMesh.new()
+	ocm.top_radius = radius * 1.12
+	ocm.bottom_radius = radius * 0.85
+	ocm.height = length
+	ocm.radial_segments = 16
+	outer_beam.mesh = ocm
+	outer_beam.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	outer_beam.position = Vector3(0.0, 0.0, -length * 0.5)
+	outer_beam.material_override = omat
+	root.add_child(outer_beam)
+
+	var cmat := StandardMaterial3D.new()
+	cmat.albedo_color = Color(core_col.r, core_col.g, core_col.b, 0.96)
+	cmat.emission_enabled = true
+	cmat.emission = core_col
+	cmat.emission_energy_multiplier = 3.8
+	cmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var core_beam := MeshInstance3D.new()
+	var ccm := CylinderMesh.new()
+	ccm.top_radius = radius * 0.48
+	ccm.bottom_radius = radius * 0.42
+	ccm.height = length
+	core_beam.mesh = ccm
+	core_beam.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	core_beam.position = Vector3(0.0, 0.0, -length * 0.5)
+	core_beam.material_override = cmat
+	root.add_child(core_beam)
+
+	var r_mats: Array[StandardMaterial3D] = []
+	var rings: Array[MeshInstance3D] = []
+	for i in 4:
+		var rm := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = radius * 1.15
+		tm.outer_radius = radius * 1.42
+		rm.mesh = tm
+		rm.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		rm.position = Vector3(0.0, 0.0, -(0.8 + float(i) * (length * 0.24)))
+		var rmat := _make_add_mat(outer_col, 0.92, 2.8)
+		rm.material_override = rmat
+		root.add_child(rm)
+		rings.append(rm)
+		r_mats.append(rmat)
+
+	for s_step in 3:
+		var gp := origin + d_n * (2.2 + float(s_step) * (length * 0.28))
+		spawn_floor_decal(parent, Vector3(gp.x, 0.05, gp.z), radius * 2.2, "burn", 1.2)
+
+	if DisplayServer.get_name() != "headless":
+		spawn_gpu_particles(parent, origin + d_n * 1.8, outer_col, 16, 8.5, duration)
+
+	root.scale = Vector3(0.45, 0.45, 0.15)
+	var tw := root.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(root, "scale", Vector3(1.15, 1.15, 1.0), duration * 0.28).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(omat, "albedo_color:a", 0.0, duration * 0.45).set_delay(duration * 0.55)
+	tw.tween_property(cmat, "albedo_color:a", 0.0, duration * 0.4).set_delay(duration * 0.55)
+	for j in rings.size():
+		tw.tween_property(rings[j], "scale", Vector3(1.8, 1.0, 1.8), duration * 0.8)
+		tw.tween_property(r_mats[j], "albedo_color:a", 0.0, duration * 0.6).set_delay(duration * 0.35)
+	tw.chain().tween_callback(root.queue_free)
+
+static func spawn_rasengan_vortex(
+	parent: Node,
+	world_pos: Vector3,
+	radius: float = 1.6,
+	core_col: Color = Color(0.88, 0.98, 1.0),
+	outer_col: Color = Color(0.24, 0.80, 1.0),
+	duration: float = 0.46
+) -> void:
+	if parent == null:
+		return
+	var root := Node3D.new()
+	parent.add_child(root)
+	root.global_position = world_pos
+
+	var c_mat := _make_add_mat(core_col, 0.96, 3.6)
+	var core := MeshInstance3D.new()
+	var sp := SphereMesh.new()
+	sp.radius = radius * 0.42
+	sp.height = radius * 0.84
+	core.mesh = sp
+	core.material_override = c_mat
+	root.add_child(core)
+
+	var o_mat := _make_add_mat(outer_col, 0.68, 2.5)
+	var shell := MeshInstance3D.new()
+	var ssp := SphereMesh.new()
+	ssp.radius = radius * 0.72
+	ssp.height = radius * 1.44
+	shell.mesh = ssp
+	shell.material_override = o_mat
+	root.add_child(shell)
+
+	var t_mats: Array[StandardMaterial3D] = []
+	var rings: Array[MeshInstance3D] = []
+	var tilts := [Vector3(24.0, 0.0, 32.0), Vector3(-52.0, 18.0, -28.0), Vector3(76.0, -20.0, 14.0)]
+	for i in 3:
+		var rm := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = radius * (0.68 + float(i) * 0.14)
+		tm.outer_radius = radius * (0.82 + float(i) * 0.16)
+		rm.mesh = tm
+		rm.rotation_degrees = tilts[i]
+		var rmat := _make_add_mat(core_col if i == 0 else outer_col, 0.90, 2.8)
+		rm.material_override = rmat
+		root.add_child(rm)
+		rings.append(rm)
+		t_mats.append(rmat)
+
+	if DisplayServer.get_name() != "headless":
+		spawn_gpu_particles(parent, world_pos, outer_col, 18, 9.0, duration)
+
+	root.scale = Vector3.ONE * 0.35
+	var tw := root.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(root, "scale", Vector3.ONE * 1.45, duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	for j in rings.size():
+		tw.tween_property(rings[j], "rotation_degrees:y", rings[j].rotation_degrees.y + (420.0 if j % 2 == 0 else -420.0), duration)
+		tw.tween_property(t_mats[j], "albedo_color:a", 0.0, duration * 0.5).set_delay(duration * 0.48)
+	tw.tween_property(c_mat, "albedo_color:a", 0.0, duration * 0.45).set_delay(duration * 0.52)
+	tw.tween_property(o_mat, "albedo_color:a", 0.0, duration * 0.5).set_delay(duration * 0.45)
+	tw.chain().tween_callback(root.queue_free)
+
+static func spawn_crow_swarm(
+	parent: Node,
+	origin: Vector3,
+	dir: Vector3,
+	count: int = 12,
+	duration: float = 0.55
+) -> void:
+	if parent == null:
+		return
+	var d_n := dir.normalized() if dir.length_squared() > 0.001 else Vector3.RIGHT
+	spawn_shockwave_ring(parent, origin + Vector3(0.0, 0.9, 0.0), Color(0.95, 0.12, 0.22), 0.3, 3.2, 0.26)
+	var cmat := StandardMaterial3D.new()
+	cmat.albedo_color = Color(0.04, 0.04, 0.08)
+	cmat.emission_enabled = true
+	cmat.emission = Color(0.65, 0.06, 0.14)
+	cmat.emission_energy_multiplier = 0.8
+
+	for i in count:
+		var crow := Node3D.new()
+		parent.add_child(crow)
+		var spread := d_n.rotated(Vector3.UP, randf_range(-0.95, 0.95))
+		crow.global_position = origin + Vector3(randf_range(-0.6, 0.6), randf_range(0.5, 1.5), randf_range(-0.6, 0.6))
+		for side in [-1.0, 1.0]:
+			var wing := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.26, 0.03, 0.11)
+			wing.mesh = bm
+			wing.position = Vector3(side * 0.13, 0.0, 0.0)
+			wing.rotation_degrees = Vector3(0.0, side * 14.0, side * 24.0)
+			wing.material_override = cmat
+			crow.add_child(wing)
+		var dest := crow.global_position + spread * randf_range(3.2, 6.2) + Vector3(0.0, randf_range(0.6, 2.2), 0.0)
+		var tw := crow.create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(crow, "global_position", dest, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(crow, "rotation_degrees:y", randf_range(-360.0, 360.0), duration)
+		tw.tween_property(crow, "scale", Vector3.ONE * 0.12, duration * 0.35).set_delay(duration * 0.65)
+		tw.chain().tween_callback(crow.queue_free)
+
+static func spawn_amaterasu_flames(
+	parent: Node,
+	center: Vector3,
+	radius: float = 2.6,
+	duration: float = 0.95
+) -> void:
+	if parent == null:
+		return
+	var root := Node3D.new()
+	parent.add_child(root)
+	root.global_position = Vector3(center.x, 0.05, center.z)
+	spawn_floor_decal(parent, root.global_position, radius * 1.9, "shadow", duration)
+
+	var fmat := StandardMaterial3D.new()
+	fmat.albedo_color = Color(0.03, 0.02, 0.05, 0.94)
+	fmat.emission_enabled = true
+	fmat.emission = Color(0.65, 0.08, 0.85)
+	fmat.emission_energy_multiplier = 1.65
+	fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
+	for i in 10:
+		var ang := float(i) * TAU / 10.0 + randf_range(-0.2, 0.2)
+		var dist := radius * (0.2 if i < 2 else randf_range(0.35, 0.85))
+		var h := randf_range(0.9, 1.85)
+		var sp := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.02
+		cm.bottom_radius = randf_range(0.24, 0.38)
+		cm.height = h
+		cm.radial_segments = 7
+		sp.mesh = cm
+		sp.position = Vector3(cos(ang) * dist, h * 0.45, sin(ang) * dist)
+		sp.rotation_degrees = Vector3(randf_range(-10.0, 10.0), 0.0, randf_range(-10.0, 10.0))
+		sp.material_override = fmat
+		root.add_child(sp)
+
+	if DisplayServer.get_name() != "headless":
+		spawn_gpu_particles(parent, center + Vector3(0.0, 0.7, 0.0), Color(0.55, 0.12, 0.92), 16, 4.5, duration)
+
+	root.scale = Vector3(1.0, 0.15, 1.0)
+	var tw := root.create_tween()
+	tw.tween_property(root, "scale", Vector3.ONE, duration * 0.18).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(fmat, "albedo_color:a", 0.0, duration * 0.35).set_delay(duration * 0.45)
+	tw.tween_callback(root.queue_free)
+
+static func spawn_dragon_twister(
+	parent: Node,
+	center: Vector3,
+	radius: float = 2.8,
+	height: float = 4.6,
+	color: Color = Color(0.18, 0.88, 0.96),
+	duration: float = 0.65
+) -> void:
+	if parent == null:
+		return
+	var root := Node3D.new()
+	parent.add_child(root)
+	root.global_position = Vector3(center.x, 0.1, center.z)
+	spawn_tornado_vortex(parent, root.global_position, Vector3.RIGHT, radius, color, duration)
+
+	var b_mats: Array[StandardMaterial3D] = []
+	var tiers: Array[MeshInstance3D] = []
+	for ti in 5:
+		var frac := float(ti) / 4.0
+		var rm := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		var r_here := radius * (0.45 + frac * 0.75)
+		tm.inner_radius = r_here * 0.78
+		tm.outer_radius = r_here
+		rm.mesh = tm
+		rm.position = Vector3(0.0, 0.35 + frac * height, 0.0)
+		rm.rotation_degrees = Vector3(randf_range(-14.0, 14.0), float(ti) * 45.0, randf_range(-14.0, 14.0))
+		var rmat := _make_add_mat(color, 0.88, 2.8)
+		rm.material_override = rmat
+		root.add_child(rm)
+		tiers.append(rm)
+		b_mats.append(rmat)
+
+	var tw := root.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(root, "rotation_degrees:y", 720.0, duration)
+	for j in tiers.size():
+		tw.tween_property(tiers[j], "scale", Vector3(1.35, 1.0, 1.35), duration)
+		tw.tween_property(b_mats[j], "albedo_color:a", 0.0, duration * 0.45).set_delay(duration * 0.5)
+	tw.chain().tween_callback(root.queue_free)
+
+static func spawn_shadow_clone_strike(
+	parent: Node,
+	origin: Vector3,
+	dir: Vector3,
+	color: Color = Color(0.28, 0.82, 1.0),
+	duration: float = 0.36
+) -> void:
+	if parent == null:
+		return
+	var d_n := dir.normalized() if dir.length_squared() > 0.001 else Vector3.RIGHT
+	spawn_dust(parent, origin, 5)
+	var yaw := atan2(d_n.x, d_n.z)
+	for step in 3:
+		var pos := origin + Vector3(0.0, 0.9, 0.0) + d_n * (0.7 + float(step) * 1.15)
+		spawn_afterimage(parent, pos, 0.34, 1.68, color, yaw, duration * 0.85)
+	spawn_punch_thrust(parent, origin + Vector3(0.0, 1.0, 0.0) + d_n * 1.4, d_n, color, 1.35, duration)
+
+static func spawn_glacier_spikes(
+	parent: Node,
+	origin: Vector3,
+	dir: Vector3,
+	count: int = 5,
+	duration: float = 0.72
+) -> void:
+	if parent == null:
+		return
+	var d_n := dir.normalized() if dir.length_squared() > 0.001 else Vector3.RIGHT
+	var icemat := StandardMaterial3D.new()
+	icemat.albedo_color = Color(0.62, 0.95, 1.0, 0.86)
+	icemat.emission_enabled = true
+	icemat.emission = Color(0.32, 0.86, 1.0)
+	icemat.emission_energy_multiplier = 2.1
+	icemat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	icemat.roughness = 0.15
+
+	for i in count:
+		var dist := 1.1 + float(i) * 1.05
+		var lat := (float(i % 2) * 2.0 - 1.0) * 0.35
+		var perp := d_n.cross(Vector3.UP).normalized()
+		var pos := Vector3(origin.x, 0.0, origin.z) + d_n * dist + perp * lat
+		var h := 1.45 + float(i) * 0.25
+		var sp := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.03
+		cm.bottom_radius = 0.32 + float(i) * 0.03
+		cm.height = h
+		cm.radial_segments = 6
+		sp.mesh = cm
+		parent.add_child(sp)
+		sp.global_position = pos + Vector3(0.0, h * 0.42, 0.0)
+		sp.look_at(sp.global_position + d_n + Vector3(0.0, 0.6, 0.0), Vector3.UP)
+		sp.rotate_object_local(Vector3.RIGHT, deg_to_rad(52.0))
+		sp.material_override = icemat
+
+		sp.scale = Vector3(1.0, 0.08, 1.0)
+		var delay := float(i) * 0.035
+		var tw := sp.create_tween()
+		tw.tween_property(sp, "scale", Vector3.ONE, 0.14).set_delay(delay).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		tw.tween_property(sp, "scale", Vector3(0.2, 0.05, 0.2), duration * 0.35).set_delay(duration * 0.45)
+		tw.tween_callback(sp.queue_free)
+

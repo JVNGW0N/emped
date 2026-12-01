@@ -64,6 +64,11 @@ func _ready() -> void:
 	start_mode(GameMode.HQ_TRAINING)
 
 func _physics_process(delta: float) -> void:
+	if current_mode == GameMode.CHALLENGE and challenge_wave == 3 and is_instance_valid(enemy_ai) and not enemy_ai.is_dead_or_respawning:
+		if enemy_ai.accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO and not enemy_ai.is_awakened and enemy_ai.hp <= enemy_ai.max_hp * 0.60:
+			enemy_ai.awakening_gauge = 100.0
+			enemy_ai.try_activate_awakening()
+			hud.show_event_banner("🔥 백수 카이도우 · 청룡 각성!", 1.8, Color(0.45, 0.72, 1.0))
 	if is_online_match and net.is_host():
 		_snap_accum += delta
 		if _snap_accum >= 0.033:
@@ -554,18 +559,18 @@ func _setup_challenge_wave(wave_num: int) -> void:
 		b2.stocks = 1
 		wave_bots.append(b2)
 	else:
-		wave_title = "FINAL BOSS · 사황 샹크스 & 아카이누!"
-		enemy_ai.apply_style(CharacterStyleData.StyleId.WIND_SAMURAI, true)
-		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.OP_SHANKS)
-		enemy_ai.fighter_name = "[BOSS] 사황 샹크스"
+		wave_title = "FINAL BOSS · 백수 카이도우 & 사황 샹크스!"
+		enemy_ai.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.OP_KAIDO)
+		enemy_ai.fighter_name = "[BOSS] 백수 카이도우"
 		enemy_ai.reset_for_match(Vector3(7.0, 2.5, 0.0), Vector3.LEFT)
-		enemy_ai.scale = Vector3(1.32, 1.32, 1.32)
-		enemy_ai.max_hp = 200.0
-		enemy_ai.hp = 200.0
+		enemy_ai.scale = Vector3(1.35, 1.35, 1.35)
+		enemy_ai.max_hp = 230.0
+		enemy_ai.hp = 230.0
 		enemy_ai.mp = 100.0
 		enemy_ai.stocks = 1
 
-		var guard_bot := _spawn_bot("[호위] 해군대장 아카이누", CharacterStyleData.StyleId.BRAWLER, CharacterStyleData.AccessoryId.ADMIRAL_MAGMA, 1)
+		var guard_bot := _spawn_bot("[호위] 사황 샹크스", CharacterStyleData.StyleId.WIND_SAMURAI, CharacterStyleData.AccessoryId.OP_SHANKS, 1)
 		guard_bot.reset_for_match(Vector3(5.0, 2.5, -4.0), Vector3.LEFT)
 		guard_bot.max_hp = 105.0
 		guard_bot.hp = 105.0

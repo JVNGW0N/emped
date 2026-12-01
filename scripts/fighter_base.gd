@@ -72,12 +72,21 @@ var accessory_id: CharacterStyleData.AccessoryId = CharacterStyleData.AccessoryI
 var accessory_cfg: Dictionary = {}
 
 var max_hp: float = 100.0
+const AWAKENING_DURATION := 14.0
+const GLOBAL_KB_HORIZ_SCALE := 0.58
+const GLOBAL_KB_VERT_SCALE := 0.80
+
 var hp: float = 100.0
 var max_mp: float = 100.0
 var mp: float = 50.0
 var max_guard_hp: float = MAX_GUARD_HP
 var guard_hp: float = MAX_GUARD_HP
 var stocks: int = 3
+
+var awakening_gauge: float = 0.0
+var max_awakening_gauge: float = 100.0
+var is_awakened: bool = false
+var awakening_timer: float = 0.0
 
 var state: State = State.IDLE
 var facing_dir: Vector3 = Vector3.FORWARD
@@ -180,7 +189,16 @@ func get_effective_stats() -> Dictionary:
 
 func get_str_mult() -> float:
 	var st: int = int(get_effective_stats()["str"])
-	return 0.65 + 0.07 * float(st)
+	var m := 0.65 + 0.07 * float(st)
+	if is_awakened:
+		m *= 1.25
+	return m
+
+func get_speed_mult() -> float:
+	var spd_m := float(style_cfg.get("speed_mult", 1.0))
+	if is_awakened:
+		spd_m *= 1.18
+	return spd_m
 
 func get_def_mult() -> float:
 	var df: int = int(get_effective_stats()["def"])
@@ -407,6 +425,8 @@ func apply_style(new_style: CharacterStyleData.StyleId, reset_resources: bool = 
 	stats_changed.emit()
 
 func equip_accessory(new_acc: CharacterStyleData.AccessoryId) -> void:
+	if is_awakened:
+		_end_awakening()
 	accessory_id = new_acc
 	accessory_cfg = CharacterStyleData.get_accessory_config(accessory_id)
 	_rebuild_accessory_visuals()
@@ -1080,6 +1100,34 @@ func _rebuild_accessory_visuals() -> void:
 		if back_root:
 			var lux_ring := _add_acc_torus(back_root, 0.38, 0.43, Vector3(0.0, 0.08, -0.12), Color(1.0, 0.92, 0.38), true)
 			lux_ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	elif accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO:
+		# One Piece Emperor Kaido: Massive Spiked Kanabo (Hassaikai) + Curved Bull Horns + Dark Feathered Cloak + Flame Cloud!
+		var kanabo_root := Node3D.new()
+		var shaft := _add_acc_cylinder(kanabo_root, 0.075, 0.052, 1.55, Vector3(0.0, 0.02, 0.72), Color(0.14, 0.12, 0.18))
+		shaft.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		var club := _add_acc_cylinder(kanabo_root, 0.145, 0.085, 1.05, Vector3(0.0, 0.02, 1.12), Color(0.10, 0.08, 0.16))
+		club.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		var haki_band := _add_acc_torus(kanabo_root, 0.12, 0.165, Vector3(0.0, 0.02, 1.18), Color(0.68, 0.22, 1.0), true)
+		for sp_i in 6:
+			var ang := float(sp_i) * TAU / 6.0
+			_add_acc_box(kanabo_root, Vector3(0.06, 0.06, 0.11), Vector3(cos(ang) * 0.14, 0.02 + sin(ang) * 0.14, 1.08 + float(sp_i % 2) * 0.26), Color(0.86, 0.88, 0.96), true, 1.6)
+		right_hand_attach.add_child(kanabo_root)
+
+		var l_bracer := _add_acc_cylinder(left_hand_attach, 0.105, 0.095, 0.16, Vector3(0.0, 0.05, 0.0), Color(0.16, 0.12, 0.22))
+		l_bracer.rotation_degrees = Vector3(0.0, 0.0, 0.0)
+		if head_root:
+			for side in [-1.0, 1.0]:
+				var h_base := _add_acc_cylinder(head_root, 0.032, 0.082, 0.34, Vector3(side * 0.26, 0.56, 0.02), Color(0.86, 0.82, 0.72))
+				h_base.rotation_degrees = Vector3(-8.0, 0.0, -side * 42.0)
+				var h_tip := _add_acc_cylinder(head_root, 0.012, 0.032, 0.24, Vector3(side * 0.38, 0.72, 0.06), Color(0.18, 0.16, 0.22))
+				h_tip.rotation_degrees = Vector3(10.0, 0.0, -side * 14.0)
+		if back_root:
+			var cape := _add_acc_box(back_root, Vector3(0.92, 1.02, 0.10), Vector3(0.0, -0.14, -0.08), Color(0.16, 0.10, 0.24), false)
+			cape.rotation_degrees = Vector3(14.0, 0.0, 0.0)
+			for side in [-1.0, 1.0]:
+				_add_acc_sphere(back_root, 0.15, Vector3(side * 0.34, 0.24, -0.02), Color(0.12, 0.08, 0.18), false)
+			var k_ring := _add_acc_torus(back_root, 0.42, 0.48, Vector3(0.0, 0.08, -0.18), Color(0.68, 0.22, 1.0), true)
+			k_ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 
 func _add_akatsuki_cloak(back_root: Node3D) -> void:
 	# Iconic High-Collared Black Akatsuki Cloak with Crimson Cloud Trim!
@@ -1241,6 +1289,9 @@ func reset_for_match(spawn_pos: Vector3, face_dir: Vector3) -> void:
 	hp = max_hp
 	mp = max_mp * 0.5
 	guard_hp = max_guard_hp
+	if is_awakened:
+		_end_awakening()
+	awakening_gauge = 100.0 if training_infinite_mp else 0.0
 	held_item_type = -1
 	held_item_durability = 0
 	_rebuild_held_item_visual()
@@ -1361,6 +1412,8 @@ func to_net_snapshot() -> Dictionary:
 		"dd": is_dead_or_respawning,
 		"iv": snappedf(invincible_timer, 0.05),
 		"fr": 1 if freeze_timer > 0.0 else 0,
+		"aw": 1 if is_awakened else 0,
+		"ag": int(awakening_gauge),
 	}
 
 func apply_net_snapshot(d: Dictionary) -> void:
@@ -1405,6 +1458,17 @@ func apply_net_snapshot(d: Dictionary) -> void:
 	invincible_timer = float(d.get("iv", 0.0))
 	if sd_rig:
 		sd_rig.set_frozen(int(d.get("fr", 0)) == 1)
+	var snap_aw := int(d.get("aw", 0)) == 1
+	awakening_gauge = float(d.get("ag", awakening_gauge))
+	if snap_aw != is_awakened:
+		if snap_aw:
+			is_awakened = true
+			var info := CharacterStyleData.get_awakening_info(accessory_id)
+			if sd_rig:
+				sd_rig.set_awakening_form(str(info["form"]), info["color"])
+				sd_rig.scale = Vector3.ONE * (1.24 if str(info["form"]) == "kaido_dragon" else 1.06)
+		else:
+			_end_awakening()
 
 	if hp < prev_hp - 0.5:
 		var dmg := prev_hp - hp
@@ -1426,7 +1490,7 @@ func get_weapon_archetype() -> String:
 			return "dual_sword"
 		CharacterStyleData.AccessoryId.CYBER_BLADE, CharacterStyleData.AccessoryId.ADMIRAL_LIGHT, CharacterStyleData.AccessoryId.OP_LAW, CharacterStyleData.AccessoryId.OP_SHANKS, CharacterStyleData.AccessoryId.LOL_YASUO:
 			return "sword"
-		CharacterStyleData.AccessoryId.GRAVITY_HAMMER, CharacterStyleData.AccessoryId.LOL_LUX:
+		CharacterStyleData.AccessoryId.GRAVITY_HAMMER, CharacterStyleData.AccessoryId.LOL_LUX, CharacterStyleData.AccessoryId.OP_KAIDO:
 			return "heavy"
 	if style_id == CharacterStyleData.StyleId.WIND_SAMURAI:
 		return "sword"
@@ -1459,9 +1523,19 @@ func _physics_process(delta: float) -> void:
 		return
 
 	# Invincibility blink
-	if training_infinite_mp and mp < max_mp:
-		mp = minf(max_mp, mp + 45.0 * delta)
+	if training_infinite_mp:
+		if mp < max_mp:
+			mp = minf(max_mp, mp + 45.0 * delta)
+		if not is_awakened:
+			awakening_gauge = 100.0
 		stats_changed.emit()
+
+	if is_awakened:
+		awakening_timer -= delta
+		awakening_gauge = clampf((awakening_timer / AWAKENING_DURATION) * 100.0, 0.0, 100.0)
+		stats_changed.emit()
+		if awakening_timer <= 0.0:
+			_end_awakening()
 
 	if invincible_timer > 0.0:
 		invincible_timer = maxf(0.0, invincible_timer - delta)
@@ -1568,6 +1642,50 @@ func _physics_process(delta: float) -> void:
 				phase_prog = clampf((_attack_elapsed - wind_t - act_t) / maxf(rec_t, 0.01), 0.0, 1.0)
 		sd_rig.update_pose(delta, int(state), is_on_floor(), spd_ratio, _attack_phase, _active_move.get("id", ""), atk_prog, get_weapon_archetype(), phase_prog)
 
+func try_activate_awakening() -> bool:
+	if is_dead_or_respawning or is_awakened:
+		return false
+	if awakening_gauge < 100.0 and not training_infinite_mp:
+		return false
+	if not (state in [State.IDLE, State.MOVE, State.AIMING, State.DASH, State.BRAKE, State.GUARD]):
+		return false
+
+	var info := CharacterStyleData.get_awakening_info(accessory_id)
+	var form_id: String = str(info.get("form", "haki_emperor"))
+	var a_title: String = str(info.get("title", "각성 변신!!"))
+	var a_col: Color = info.get("color", accessory_cfg.get("color", Color.GOLD))
+
+	is_awakened = true
+	awakening_timer = AWAKENING_DURATION
+	awakening_gauge = 100.0
+	invincible_timer = maxf(invincible_timer, 0.65)
+	hp = minf(max_hp, hp + max_hp * 0.15)
+	mp = minf(max_mp, mp + 40.0)
+
+	if sd_rig:
+		sd_rig.set_awakening_form(form_id, a_col)
+		sd_rig.scale = Vector3.ONE * (1.24 if form_id == "kaido_dragon" else 1.06)
+
+	VfxHelper.spawn_flame_pillar(vfx_parent, global_position, 6.2, 1.8, a_col, 0.55)
+	VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.2, 0.0), a_col, 0.5, 5.8, 0.36)
+	VfxHelper.spawn_haki_lightning(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), 4.2, 8, 0.45)
+	VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.35, 0.0), "⚡ " + a_title, a_col, 1.35)
+	SfxHelper.play(vfx_parent, "ko", -3.0, 1.15)
+	if camera_rig:
+		camera_rig.add_shake(0.68)
+		camera_rig.add_fov_punch(5.5)
+		camera_rig.trigger_impact_frame(2, a_col, 0.22)
+	stats_changed.emit()
+	return true
+
+func _end_awakening() -> void:
+	is_awakened = false
+	awakening_timer = 0.0
+	if sd_rig:
+		sd_rig.scale = Vector3.ONE
+		sd_rig.set_awakening_form("")
+	stats_changed.emit()
+
 func _apply_soft_body_separation(delta: float) -> void:
 	# Tactile solid fighter spacing (skipped during chase/grab/dash-through specials)
 	if state in [State.CHASE_DASH, State.GRAB_HOLD, State.DOWNED, State.DEAD]:
@@ -1608,7 +1726,7 @@ func _process_state(delta: float) -> void:
 			if _is_dash_held() and is_on_floor() and move_vec.length_squared() > 0.01:
 				start_dash()
 				return
-			var move_speed: float = BASE_SPEED * style_cfg["speed_mult"] * (_air_dash_momentum if not is_on_floor() else 1.0)
+			var move_speed: float = BASE_SPEED * get_speed_mult() * (_air_dash_momentum if not is_on_floor() else 1.0)
 			velocity.x = move_vec.x * move_speed + knockback_vel.x
 			velocity.z = move_vec.z * move_speed + knockback_vel.z
 			if move_vec.length_squared() > 0.01:
@@ -1638,7 +1756,7 @@ func _process_state(delta: float) -> void:
 				VfxHelper.spawn_dust(vfx_parent, global_position, 3)
 				return
 			facing_dir = facing_dir.lerp(move_vec.normalized(), clampf(delta * 14.0, 0.0, 1.0)).normalized()
-			var dash_speed: float = BASE_SPEED * style_cfg["speed_mult"] * DASH_SPEED_MULT
+			var dash_speed: float = BASE_SPEED * get_speed_mult() * DASH_SPEED_MULT
 			velocity.x = facing_dir.x * dash_speed + knockback_vel.x
 			velocity.z = facing_dir.z * dash_speed + knockback_vel.z
 			move_and_slide()
@@ -2006,7 +2124,8 @@ func try_weak_attack() -> void:
 	if _combo_kind != "c" or _combo_reset_timer <= 0.0:
 		_combo_step = 0
 	_combo_kind = "c"
-	var move: Dictionary = c_list[_combo_step]
+	var step_idx := _combo_step
+	var move: Dictionary = _get_accessory_basic_move(c_list[step_idx], "c", step_idx)
 	_combo_step = (_combo_step + 1) % c_list.size()
 	_combo_reset_timer = 0.72
 	_start_move(move, "ground_c")
@@ -2045,10 +2164,111 @@ func try_strong_attack() -> void:
 	if _combo_kind != "x" or _combo_reset_timer <= 0.0:
 		_combo_step = 0
 	_combo_kind = "x"
-	var move: Dictionary = x_list[_combo_step]
+	var step_idx := _combo_step
+	var move: Dictionary = _get_accessory_basic_move(x_list[step_idx], "x", step_idx)
 	_combo_step = (_combo_step + 1) % x_list.size()
 	_combo_reset_timer = 0.78
 	_start_move(move, "ground_x")
+
+func _get_accessory_basic_move(base_move: Dictionary, kind: String, step: int) -> Dictionary:
+	var mv := base_move.duplicate()
+	var acc_col: Color = accessory_cfg.get("color", mv.get("fx_color", Color.WHITE))
+	mv["fx_color"] = acc_col
+	if kind == "x":
+		mv["damage"] = float(mv["damage"]) + (1.5 if is_awakened else 0.0)
+	match accessory_id:
+		CharacterStyleData.AccessoryId.RASENGAN_SCROLL:
+			if is_awakened:
+				var kn := ["구미 차크라 발톱 1타", "구미 연격 2타", "구미 꼬리 후려치기!", "미수 충격 어퍼컷!"]
+				mv["label"] = kn[mini(step if kind == "c" else 3, 3)]
+				mv["fx_color"] = Color(1.0, 0.42, 0.08)
+				mv["radius"] = float(mv["radius"]) + 0.32
+				mv["acc_vfx_tag"] = "kurama_claw"
+			else:
+				var nn := ["나루토 분신 권격 1타", "체술 연속 돌려차기", "분신 합동 밀치기!", "나선 어퍼컷 띄우기!"]
+				mv["label"] = nn[mini(step if kind == "c" else 3, 3)]
+				mv["acc_vfx_tag"] = "naruto_clone"
+		CharacterStyleData.AccessoryId.OP_KAIDO:
+			var kaido_n := ["팔재계 철봉 1타", "뇌명 팔재계 2타", "분쇄 내려치기!", "대위덕 어퍼 띄우기!"]
+			mv["label"] = kaido_n[mini(step if kind == "c" else 3, 3)]
+			mv["radius"] = float(mv["radius"]) + 0.35
+			mv["damage"] = float(mv["damage"]) + 2.0
+			mv["acc_vfx_tag"] = "kaido_bagua"
+		CharacterStyleData.AccessoryId.RUBBER_FIST:
+			if is_awakened:
+				var g5n := ["기어5 고무 펀치", "하얀 도넛 연속 펀치", "태양신 백발 바주카!", "니카 자이언트 어퍼!"]
+				mv["label"] = g5n[mini(step if kind == "c" else 3, 3)]
+				mv["fx_color"] = Color(0.98, 0.99, 1.0)
+			else:
+				var ln := ["고무 펀치 1타", "고무 채찍 연타", "고무 스탬프 밀치기!", "기어2 제트 어퍼!"]
+				mv["label"] = ln[mini(step if kind == "c" else 3, 3)]
+			mv["radius"] = float(mv["radius"]) + 0.28
+			mv["acc_vfx_tag"] = "rubber_stretch"
+		CharacterStyleData.AccessoryId.WIND_KATANA:
+			var zn := ["삼도류 · 귀참 1타", "삼도류 · 이도 베기", "삼도류 · 호랑이 3타!", "회오리 용권 올려베기!"]
+			mv["label"] = zn[mini(step if kind == "c" else 3, 3)]
+			mv["acc_vfx_tag"] = "zoro_triple"
+		CharacterStyleData.AccessoryId.LOL_YASUO:
+			var yn := ["강철 찌르기 Q1", "질풍 가로베기 Q2", "강철 폭풍 회오리 베기!", "풍신 올려베기!"]
+			mv["label"] = yn[mini(step if kind == "c" else 3, 3)]
+			mv["acc_vfx_tag"] = "yasuo_wind"
+		CharacterStyleData.AccessoryId.NARUTO_ITACHI:
+			var itn := ["만화경 환술 연타", "까마귀 분신 2타", "흑염 폭풍 베기!", "츠쿠요미 올려치기!"]
+			mv["label"] = itn[mini(step if kind == "c" else 3, 3)]
+			mv["acc_vfx_tag"] = "itachi_crow"
+		CharacterStyleData.AccessoryId.LOL_ZED:
+			var zedn := ["그림자 단검 1타", "쌍표창 회전 베기", "그림자 교차 참격!", "암살 어퍼컷!"]
+			mv["label"] = zedn[mini(step if kind == "c" else 3, 3)]
+			mv["acc_vfx_tag"] = "zed_shadow"
+		CharacterStyleData.AccessoryId.OP_LAW:
+			var lawn := ["키코쿠 절단 1타", "ROOM 외과 베기", "심장 압박 메스!", "ROOM 전방위 찌르기!"]
+			mv["label"] = lawn[mini(step if kind == "c" else 3, 3)]
+			mv["acc_vfx_tag"] = "law_room"
+		CharacterStyleData.AccessoryId.OP_SHANKS:
+			var shn := ["패기 검격 1타", "적패 연속 참격", "패왕색 진격 베기!", "패기 올려베기!"]
+			mv["label"] = shn[mini(step if kind == "c" else 3, 3)]
+			mv["acc_vfx_tag"] = "shanks_haki"
+		CharacterStyleData.AccessoryId.ADMIRAL_MAGMA:
+			var mgn := ["용암 철권 1타", "마그마 연타", "화산 분출 강타!", "유성 어퍼컷!"]
+			mv["label"] = mgn[mini(step if kind == "c" else 3, 3)]
+			mv["acc_vfx_tag"] = "magma_fist"
+		CharacterStyleData.AccessoryId.ADMIRAL_ICE:
+			var icn := ["빙결 철권 1타", "아이스 사벨 베기", "빙하 파쇄 강타!", "프로스트 올려치기!"]
+			mv["label"] = icn[mini(step if kind == "c" else 3, 3)]
+			mv["acc_vfx_tag"] = "ice_shard"
+		CharacterStyleData.AccessoryId.ADMIRAL_LIGHT:
+			var lgn := ["광속 킥 1타", "천총운검 2타", "빛의 섬광 발차기!", "레이저 어퍼컷!"]
+			mv["label"] = lgn[mini(step if kind == "c" else 3, 3)]
+			mv["acc_vfx_tag"] = "light_kick"
+		CharacterStyleData.AccessoryId.LOL_LUX:
+			var lxn := ["별빛 마탄 1타", "프리즘 지팡이 2타", "빛의 폭발 강타!", "광휘 올려치기!"]
+			mv["label"] = lxn[mini(step if kind == "c" else 3, 3)]
+			mv["acc_vfx_tag"] = "lux_bolt"
+		CharacterStyleData.AccessoryId.LOL_LEESIN:
+			var lsn := ["질풍권 1타", "방호 연타 2타", "무쇠 선풍각!", "승룡각 띄우기!"]
+			mv["label"] = lsn[mini(step if kind == "c" else 3, 3)]
+			mv["acc_vfx_tag"] = "leesin_strike"
+		CharacterStyleData.AccessoryId.LIGHTNING_CLAW:
+			var cln := ["뇌전 수갑 1타", "치도리 연격", "뇌둔 섬광 찌르기!", "뇌룡 어퍼컷!"]
+			mv["label"] = cln[mini(step if kind == "c" else 3, 3)]
+			mv["acc_vfx_tag"] = "chidori_spark"
+		CharacterStyleData.AccessoryId.NARUTO_PAIN:
+			var pnn := ["흑봉 찌르기 1타", "윤회안 콤보 2타", "척력 파동 강타!", "만상 올려치기!"]
+			mv["label"] = pnn[mini(step if kind == "c" else 3, 3)]
+			mv["acc_vfx_tag"] = "pain_rod"
+		CharacterStyleData.AccessoryId.GRAVITY_HAMMER:
+			var ghn := ["중력 철퇴 1타", "중력 스윙 2타", "중력 압박 강타!", "지축 올려치기!"]
+			mv["label"] = ghn[mini(step if kind == "c" else 3, 3)]
+			mv["acc_vfx_tag"] = "gravity_smash"
+		CharacterStyleData.AccessoryId.CYBER_BLADE:
+			var cbn := ["사이버 빔 1타", "플라즈마 베기", "오버클럭 참격!", "레이저 어퍼컷!"]
+			mv["label"] = cbn[mini(step if kind == "c" else 3, 3)]
+			mv["acc_vfx_tag"] = "cyber_slash"
+		_:
+			var fgn := ["화권 1타", "불꽃 훅 2타", "이글 블로우!", "화염 어퍼컷!"]
+			mv["label"] = fgn[mini(step if kind == "c" else 3, 3)]
+			mv["acc_vfx_tag"] = "flame_punch"
+	return mv
 
 func _start_guard_counter() -> void:
 	mp -= GUARD_COUNTER_MP_COST
@@ -2298,6 +2518,9 @@ func try_aim_weak() -> void:
 	elif accessory_id == CharacterStyleData.AccessoryId.LOL_LUX:
 		_special_mode = "aim_lux_q"
 		_active_move = {"id": "a_s_lux_q", "label": "빛의 속박!", "damage": 13.0, "windup": 0.09, "active": 0.18, "recovery": 0.24, "kb_horiz": 3.0, "kb_vert": 1.2, "hitstun": 1.30, "radius": 2.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "fx_color": Color(1.0, 0.92, 0.35)}
+	elif accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO:
+		_special_mode = "kaido_bolo_breath"
+		_active_move = {"id": "a_s_kaido_bolo", "label": "열식 보로 브레스!", "damage": 18.0, "windup": 0.12, "active": 0.22, "recovery": 0.28, "kb_horiz": 14.5, "kb_vert": 4.2, "hitstun": 0.72, "radius": 2.8, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(1.0, 0.36, 0.08)}
 	else:
 		_special_mode = "aim_gravity_pull"
 		_active_move = {"id": "a_s_pull", "label": "중력장 끌어당기기!", "damage": 10.0, "windup": 0.12, "active": 0.18, "recovery": 0.26, "kb_horiz": 11.0, "kb_vert": 3.2, "hitstun": 0.62, "radius": 6.5, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "fx_color": Color(0.75, 0.3, 1.0)}
@@ -2371,6 +2594,9 @@ func try_aim_strong() -> void:
 	elif accessory_id == CharacterStyleData.AccessoryId.LOL_LUX:
 		_special_mode = "aim_lux_e"
 		_active_move = {"id": "a_b_lux_e", "label": "광휘의 특이점!", "damage": 20.0, "windup": 0.15, "active": 0.20, "recovery": 0.28, "kb_horiz": 16.0, "kb_vert": 6.4, "hitstun": 0.88, "radius": 4.0, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.94, 0.42)}
+	elif accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO:
+		_special_mode = "kaido_demolition_gust"
+		_active_move = {"id": "a_b_kaido_gust", "label": "괴풍 (Demolition Gust)!", "damage": 21.0, "windup": 0.12, "active": 0.22, "recovery": 0.28, "kb_horiz": 16.5, "kb_vert": 5.5, "hitstun": 0.85, "radius": 3.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.28, 0.94, 0.98)}
 	else:
 		_special_mode = "aim_gravity_smash"
 		_active_move = {"id": "a_b_smash", "label": "그라비티 스매시!", "damage": 22.0, "windup": 0.18, "active": 0.20, "recovery": 0.34, "kb_horiz": 17.5, "kb_vert": 6.2, "hitstun": 0.88, "radius": 3.8, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.8, 0.25, 1.0)}
@@ -2480,19 +2706,22 @@ func try_special_skill() -> void:
 		_begin_attack_state()
 	elif accessory_id == CharacterStyleData.AccessoryId.LIGHTNING_CLAW:
 		if is_air:
-			_special_mode = "flame_meteor"
-			_active_move = {"id": "j_z_thunder", "label": "천뢰 강하!", "damage": 24.0, "windup": 0.10, "active": 0.65, "recovery": 0.32, "kb_horiz": 18.0, "kb_vert": 6.5, "hitstun": 0.90, "radius": 4.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.28, 0.78, 1.0)}
+			_special_mode = "sasuke_chidori_dive"
+			_active_move = {"id": "j_z_thunder", "label": "천뢰 · 기린 낙하!", "damage": 24.0, "windup": 0.10, "active": 0.65, "recovery": 0.32, "kb_horiz": 16.5, "kb_vert": 6.5, "hitstun": 0.90, "radius": 4.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.28, 0.78, 1.0)}
 		elif was_dashing:
-			_special_mode = "cyber_phantom"
-			_active_move = {"id": "d_z_lightning", "label": "뇌전 섬광 돌진!", "damage": 22.0, "windup": 0.07, "active": 0.18, "recovery": 0.28, "kb_horiz": 17.5, "kb_vert": 5.5, "hitstun": 0.88, "radius": 3.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.28, 0.78, 1.0)}
+			_special_mode = "sasuke_lightning_dash"
+			_active_move = {"id": "d_z_lightning", "label": "뇌전 섬광 돌진!", "damage": 22.0, "windup": 0.07, "active": 0.20, "recovery": 0.28, "kb_horiz": 16.5, "kb_vert": 5.5, "hitstun": 0.88, "radius": 3.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.28, 0.78, 1.0)}
 		else:
 			_special_mode = "lightning_kirin"
 			_active_move = {"id": "z_kirin", "label": "기린 낙뢰!", "damage": 26.0, "windup": 0.16, "active": 0.22, "recovery": 0.34, "kb_horiz": 17.0, "kb_vert": 8.0, "hitstun": 0.95, "radius": 3.6, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.35, 0.82, 1.0)}
 		_begin_attack_state()
 	elif accessory_id == CharacterStyleData.AccessoryId.WIND_KATANA:
 		if is_air:
-			_special_mode = "flame_meteor"
-			_active_move = {"id": "j_z_wind", "label": "삼도류 · 호랑이 사냥!", "damage": 23.0, "windup": 0.10, "active": 0.65, "recovery": 0.30, "kb_horiz": 18.0, "kb_vert": 6.5, "hitstun": 0.88, "radius": 4.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.22, 0.94, 0.62)}
+			_special_mode = "zoro_tiger_hunt"
+			_active_move = {"id": "j_z_wind", "label": "삼도류 · 호랑이 사냥!", "damage": 23.0, "windup": 0.10, "active": 0.65, "recovery": 0.30, "kb_horiz": 17.0, "kb_vert": 6.5, "hitstun": 0.88, "radius": 4.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.22, 0.94, 0.62)}
+		elif was_dashing:
+			_special_mode = "zoro_asura_dash"
+			_active_move = {"id": "d_z_asura", "label": "아수라 · 일무은!", "damage": 23.0, "windup": 0.07, "active": 0.20, "recovery": 0.28, "kb_horiz": 17.5, "kb_vert": 5.8, "hitstun": 0.90, "radius": 3.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.22, 0.96, 0.62)}
 		else:
 			# Zoro's Signature Santoryu Ogi: Sanzen Sekai!
 			_special_mode = "zoro_sanzen_sekai"
@@ -2500,38 +2729,58 @@ func try_special_skill() -> void:
 		_begin_attack_state()
 	elif accessory_id == CharacterStyleData.AccessoryId.RUBBER_FIST:
 		if is_air:
-			_special_mode = "flame_meteor"
-			_active_move = {"id": "j_z_axe", "label": "고무고무 거인 도끼!", "damage": 25.0, "windup": 0.10, "active": 0.65, "recovery": 0.34, "kb_horiz": 19.5, "kb_vert": 7.0, "hitstun": 0.92, "radius": 4.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.95, 0.18, 0.24)}
+			_special_mode = "luffy_gigant_axe"
+			_active_move = {"id": "j_z_axe", "label": "고무고무 거인 도끼!", "damage": 25.0, "windup": 0.10, "active": 0.65, "recovery": 0.34, "kb_horiz": 18.0, "kb_vert": 7.0, "hitstun": 0.92, "radius": 4.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.95, 0.18, 0.24)}
 		elif was_dashing:
-			_special_mode = "cyber_phantom"
-			_active_move = {"id": "d_z_jet", "label": "기어2 제트 블릿!", "damage": 22.0, "windup": 0.06, "active": 0.18, "recovery": 0.28, "kb_horiz": 19.0, "kb_vert": 5.8, "hitstun": 0.88, "radius": 3.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.95, 0.18, 0.24)}
+			_special_mode = "luffy_jet_rifle"
+			_active_move = {"id": "d_z_jet", "label": "기어2 제트 블릿!", "damage": 22.0, "windup": 0.06, "active": 0.20, "recovery": 0.28, "kb_horiz": 17.5, "kb_vert": 5.8, "hitstun": 0.88, "radius": 3.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.95, 0.18, 0.24)}
 		else:
 			_special_mode = "rubber_gatling"
-			_active_move = {"id": "z_gatling", "label": "고무고무 제트 개틀링!", "damage": 7.5, "windup": 0.09, "active": 0.44, "recovery": 0.26, "kb_horiz": 19.5, "kb_vert": 6.4, "hitstun": 0.86, "radius": 3.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.96, 0.18, 0.24)}
+			_active_move = {"id": "z_gatling", "label": "고무고무 제트 개틀링!", "damage": 7.5, "windup": 0.09, "active": 0.44, "recovery": 0.26, "kb_horiz": 18.5, "kb_vert": 6.4, "hitstun": 0.86, "radius": 3.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.96, 0.18, 0.24)}
 		_begin_attack_state()
 	elif accessory_id == CharacterStyleData.AccessoryId.RASENGAN_SCROLL:
 		if is_air:
-			_special_mode = "flame_meteor"
-			_active_move = {"id": "j_z_oodama", "label": "대옥 나선환 강하!", "damage": 25.0, "windup": 0.10, "active": 0.65, "recovery": 0.34, "kb_horiz": 19.0, "kb_vert": 7.2, "hitstun": 0.92, "radius": 4.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.28, 0.84, 1.0)}
+			_special_mode = "naruto_oodama_drop"
+			_active_move = {"id": "j_z_oodama", "label": "대옥 나선환 강하!", "damage": 25.0, "windup": 0.10, "active": 0.65, "recovery": 0.34, "kb_horiz": 18.0, "kb_vert": 7.2, "hitstun": 0.92, "radius": 4.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.28, 0.84, 1.0)}
 		elif was_dashing:
-			_special_mode = "aim_rasengan"
-			_active_move = {"id": "d_z_rasengan", "label": "선법 · 대옥 나선환!", "damage": 24.0, "windup": 0.09, "active": 0.24, "recovery": 0.28, "kb_horiz": 21.0, "kb_vert": 6.8, "hitstun": 0.95, "radius": 3.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.28, 0.84, 1.0)}
+			_special_mode = "naruto_twin_rasen"
+			_active_move = {"id": "d_z_rasengan", "label": "선법 · 대옥 나선환!", "damage": 24.0, "windup": 0.09, "active": 0.24, "recovery": 0.28, "kb_horiz": 19.0, "kb_vert": 6.8, "hitstun": 0.95, "radius": 3.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.28, 0.84, 1.0)}
+		elif is_awakened:
+			_special_mode = "naruto_bijuu_beam"
+			_active_move = {"id": "z_bijuu_beam", "label": "구미 · 미수옥 (尾獸玉) 브레스!", "damage": 31.0, "windup": 0.18, "active": 0.26, "recovery": 0.36, "kb_horiz": 21.5, "kb_vert": 8.2, "hitstun": 1.05, "radius": 4.8, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.42, 0.08)}
 		else:
 			_special_mode = "rasenshuriken"
 			_active_move = {"id": "z_rasenshuriken", "label": "풍둔 · 나선수리검!", "damage": 27.0, "windup": 0.18, "active": 0.24, "recovery": 0.34, "kb_horiz": 18.5, "kb_vert": 8.0, "hitstun": 1.0, "radius": 4.6, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.32, 0.90, 1.0)}
 		_begin_attack_state()
+	elif accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO:
+		if is_air:
+			_special_mode = "kaido_dragon_twister"
+			_active_move = {"id": "j_z_kaido_twister", "label": "괴풍 (壊風) · 용권!", "damage": 25.0, "windup": 0.10, "active": 0.65, "recovery": 0.34, "kb_horiz": 18.0, "kb_vert": 7.6, "hitstun": 0.94, "radius": 4.6, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.45, 0.65, 1.0)}
+		elif was_dashing:
+			_special_mode = "kaido_ragnaraku"
+			_active_move = {"id": "d_z_kaido_ragnaraku", "label": "인수형 · 고우세이 라그나라쿠!", "damage": 27.0, "windup": 0.09, "active": 0.24, "recovery": 0.32, "kb_horiz": 20.5, "kb_vert": 7.4, "hitstun": 0.98, "radius": 4.0, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.68, 0.22, 1.0)}
+		else:
+			_special_mode = "kaido_flaming_dragon"
+			_active_move = {"id": "z_kaido_flaming_dragon", "label": "화룡대거 (火龍大炬) · 승룡화염!", "damage": 30.0, "windup": 0.18, "active": 0.26, "recovery": 0.36, "kb_horiz": 21.0, "kb_vert": 8.4, "hitstun": 1.05, "radius": 5.0, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.34, 0.08)}
+		_begin_attack_state()
 	elif accessory_id == CharacterStyleData.AccessoryId.ADMIRAL_MAGMA:
 		if is_air:
-			_special_mode = "flame_meteor"
-			_active_move = {"id": "j_z_magma", "label": "용암 유성 강하!", "damage": 27.0, "windup": 0.10, "active": 0.65, "recovery": 0.34, "kb_horiz": 20.0, "kb_vert": 7.5, "hitstun": 0.94, "radius": 4.6, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.22, 0.03)}
+			_special_mode = "magma_crimson_drop"
+			_active_move = {"id": "j_z_magma", "label": "용암 유성 강하!", "damage": 27.0, "windup": 0.10, "active": 0.65, "recovery": 0.34, "kb_horiz": 19.0, "kb_vert": 7.5, "hitstun": 0.94, "radius": 4.6, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.22, 0.03)}
+		elif was_dashing:
+			_special_mode = "magma_hound_dash"
+			_active_move = {"id": "d_z_hound", "label": "명구 (冥狗) · 용암 쇄도!", "damage": 24.0, "windup": 0.08, "active": 0.22, "recovery": 0.30, "kb_horiz": 18.5, "kb_vert": 6.2, "hitstun": 0.92, "radius": 3.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.24, 0.04)}
 		else:
 			_special_mode = "magma_meteor_rain"
 			_active_move = {"id": "z_ryusei", "label": "유성화산 (流星火山)!", "damage": 9.0, "windup": 0.14, "active": 0.56, "recovery": 0.32, "kb_horiz": 16.5, "kb_vert": 6.8, "hitstun": 0.92, "radius": 4.5, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.24, 0.03)}
 		_begin_attack_state()
 	elif accessory_id == CharacterStyleData.AccessoryId.ADMIRAL_ICE:
 		if is_air:
-			_special_mode = "flame_meteor"
-			_active_move = {"id": "j_z_ice", "label": "빙하 강하!", "damage": 23.0, "windup": 0.10, "active": 0.65, "recovery": 0.32, "kb_horiz": 15.0, "kb_vert": 6.0, "hitstun": 0.90, "radius": 4.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.55, 0.96, 1.0)}
+			_special_mode = "ice_glacier_drop"
+			_active_move = {"id": "j_z_ice", "label": "빙하 강하!", "damage": 23.0, "windup": 0.10, "active": 0.65, "recovery": 0.32, "kb_horiz": 14.0, "kb_vert": 6.0, "hitstun": 0.95, "radius": 4.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": false, "fx_color": Color(0.55, 0.96, 1.0)}
+		elif was_dashing:
+			_special_mode = "ice_capsule_dash"
+			_active_move = {"id": "d_z_ice_capsule", "label": "아이스 타임 캡슐 쇄도!", "damage": 20.0, "windup": 0.08, "active": 0.22, "recovery": 0.28, "kb_horiz": 9.0, "kb_vert": 4.0, "hitstun": 1.45, "radius": 3.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": false, "fx_color": Color(0.55, 0.96, 1.0)}
 		else:
 			_special_mode = "ice_age"
 			_active_move = {"id": "z_iceage", "label": "아이스 에이지 (氷河時代)!", "damage": 22.0, "windup": 0.16, "active": 0.24, "recovery": 0.32, "kb_horiz": 4.5, "kb_vert": 2.0, "hitstun": 1.65, "radius": 5.0, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": false, "fx_color": Color(0.52, 0.96, 1.0)}
@@ -2540,53 +2789,112 @@ func try_special_skill() -> void:
 		if is_air:
 			_special_mode = "light_yasakani"
 			_active_move = {"id": "j_z_yasakani", "label": "팔척경 곡옥 폭격!", "damage": 7.5, "windup": 0.10, "active": 0.52, "recovery": 0.28, "kb_horiz": 16.0, "kb_vert": 5.5, "hitstun": 0.85, "radius": 4.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.90, 0.18)}
+		elif was_dashing:
+			_special_mode = "light_kick_beam"
+			_active_move = {"id": "d_z_light_kick", "label": "빛의 속도로 차여본 적 있나?", "damage": 22.0, "windup": 0.06, "active": 0.20, "recovery": 0.28, "kb_horiz": 18.5, "kb_vert": 6.0, "hitstun": 0.90, "radius": 3.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.92, 0.22)}
 		else:
 			_special_mode = "light_yasakani"
 			_active_move = {"id": "z_yasakani", "label": "야사카니의 곡옥!", "damage": 7.5, "windup": 0.14, "active": 0.54, "recovery": 0.30, "kb_horiz": 16.5, "kb_vert": 6.0, "hitstun": 0.88, "radius": 4.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.90, 0.18)}
 		_begin_attack_state()
 	elif accessory_id == CharacterStyleData.AccessoryId.OP_LAW:
-		_special_mode = "law_gamma_knife"
-		_active_move = {"id": "z_gamma", "label": "ROOM · 감마 나이프!", "damage": 27.0, "windup": 0.16, "active": 0.24, "recovery": 0.34, "kb_horiz": 18.5, "kb_vert": 7.4, "hitstun": 0.98, "radius": 5.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.20, 1.0, 0.70)}
+		if is_air:
+			_special_mode = "law_takt_air"
+			_active_move = {"id": "j_z_takt", "label": "ROOM · 택트 (TAKT) 낙하!", "damage": 24.0, "windup": 0.10, "active": 0.65, "recovery": 0.32, "kb_horiz": 15.0, "kb_vert": 9.0, "hitstun": 0.92, "radius": 4.6, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.20, 1.0, 0.72)}
+		elif was_dashing:
+			_special_mode = "law_takt_surge"
+			_active_move = {"id": "d_z_injection", "label": "인젝션 샷 (Injection Shot)!", "damage": 23.0, "windup": 0.08, "active": 0.20, "recovery": 0.28, "kb_horiz": 17.5, "kb_vert": 5.8, "hitstun": 0.90, "radius": 3.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.22, 0.96, 0.80)}
+		else:
+			_special_mode = "law_gamma_knife"
+			_active_move = {"id": "z_gamma", "label": "ROOM · 감마 나이프!", "damage": 27.0, "windup": 0.16, "active": 0.24, "recovery": 0.34, "kb_horiz": 18.5, "kb_vert": 7.4, "hitstun": 0.98, "radius": 5.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.20, 1.0, 0.70)}
 		_begin_attack_state()
 	elif accessory_id == CharacterStyleData.AccessoryId.OP_SHANKS:
-		_special_mode = "shanks_kamusari"
-		_active_move = {"id": "z_kamusari", "label": "신피 (神避 · 카무사리)!", "damage": 28.0, "windup": 0.12, "active": 0.22, "recovery": 0.34, "kb_horiz": 24.5, "kb_vert": 7.2, "hitstun": 1.0, "radius": 3.8, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.12, 0.25)}
+		if is_air:
+			_special_mode = "shanks_divine_dive"
+			_active_move = {"id": "j_z_haki_dive", "label": "패왕의 천격!", "damage": 25.0, "windup": 0.10, "active": 0.65, "recovery": 0.32, "kb_horiz": 18.5, "kb_vert": 7.0, "hitstun": 0.94, "radius": 4.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.12, 0.25)}
+		elif was_dashing:
+			_special_mode = "shanks_charge"
+			_active_move = {"id": "d_z_gryphon", "label": "그리폰 패기 일섬!", "damage": 24.0, "windup": 0.07, "active": 0.20, "recovery": 0.28, "kb_horiz": 19.5, "kb_vert": 6.4, "hitstun": 0.92, "radius": 3.5, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.98, 0.12, 0.24)}
+		else:
+			_special_mode = "shanks_kamusari"
+			_active_move = {"id": "z_kamusari", "label": "신피 (神避 · 카무사리)!", "damage": 28.0, "windup": 0.12, "active": 0.22, "recovery": 0.34, "kb_horiz": 24.5, "kb_vert": 7.2, "hitstun": 1.0, "radius": 3.8, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.12, 0.25)}
 		_begin_attack_state()
 	elif accessory_id == CharacterStyleData.AccessoryId.NARUTO_ITACHI:
-		_special_mode = "itachi_susanoo"
-		_active_move = {"id": "z_susanoo", "label": "스사노오 · 토츠카의 검!", "damage": 28.0, "windup": 0.16, "active": 0.24, "recovery": 0.34, "kb_horiz": 21.0, "kb_vert": 8.0, "hitstun": 1.0, "radius": 4.6, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.42, 0.08)}
+		if is_air:
+			_special_mode = "itachi_crow_storm"
+			_active_move = {"id": "j_z_crows", "label": "카라스 분신 · 아마테라스!", "damage": 24.0, "windup": 0.10, "active": 0.65, "recovery": 0.32, "kb_horiz": 16.5, "kb_vert": 6.8, "hitstun": 0.94, "radius": 4.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.95, 0.16, 0.18)}
+		elif was_dashing:
+			_special_mode = "itachi_crow_dash"
+			_active_move = {"id": "d_z_crow_dash", "label": "환술 · 까마귀 섬광 베기!", "damage": 23.0, "windup": 0.08, "active": 0.20, "recovery": 0.28, "kb_horiz": 17.5, "kb_vert": 6.0, "hitstun": 0.92, "radius": 3.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.28, 0.10)}
+		else:
+			_special_mode = "itachi_susanoo"
+			_active_move = {"id": "z_susanoo", "label": "스사노오 · 토츠카의 검!", "damage": 28.0, "windup": 0.16, "active": 0.24, "recovery": 0.34, "kb_horiz": 21.0, "kb_vert": 8.0, "hitstun": 1.0, "radius": 4.6, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.42, 0.08)}
 		_begin_attack_state()
 	elif accessory_id == CharacterStyleData.AccessoryId.NARUTO_PAIN:
-		_special_mode = "pain_chibaku"
-		_active_move = {"id": "z_chibaku", "label": "지폭천성 (地爆天星)!", "damage": 28.0, "windup": 0.20, "active": 0.24, "recovery": 0.36, "kb_horiz": 19.5, "kb_vert": 8.5, "hitstun": 1.0, "radius": 4.8, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.68, 0.35, 1.0)}
+		if is_air:
+			_special_mode = "pain_almighty_drop"
+			_active_move = {"id": "j_z_shinra", "label": "천도 · 신라천정 강하!", "damage": 25.0, "windup": 0.10, "active": 0.65, "recovery": 0.34, "kb_horiz": 19.0, "kb_vert": 7.5, "hitstun": 0.95, "radius": 4.8, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.72, 0.42, 1.0)}
+		elif was_dashing:
+			_special_mode = "pain_asura_rush"
+			_active_move = {"id": "d_z_asura", "label": "수라도 · 로켓 돌진!", "damage": 23.0, "windup": 0.08, "active": 0.22, "recovery": 0.30, "kb_horiz": 18.0, "kb_vert": 6.4, "hitstun": 0.90, "radius": 3.5, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.68, 0.38, 1.0)}
+		else:
+			_special_mode = "pain_chibaku"
+			_active_move = {"id": "z_chibaku", "label": "지폭천성 (地爆天星)!", "damage": 28.0, "windup": 0.20, "active": 0.24, "recovery": 0.36, "kb_horiz": 19.5, "kb_vert": 8.5, "hitstun": 1.0, "radius": 4.8, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.68, 0.35, 1.0)}
 		_begin_attack_state()
 	elif accessory_id == CharacterStyleData.AccessoryId.LOL_YASUO:
-		_special_mode = "yasuo_last_breath"
-		_active_move = {"id": "z_last_breath", "label": "최후의 숨결 (Last Breath)!", "damage": 9.0, "windup": 0.09, "active": 0.42, "recovery": 0.30, "kb_horiz": 17.5, "kb_vert": -6.0, "hitstun": 1.0, "radius": 3.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.25, 0.92, 1.0)}
+		if is_air:
+			_special_mode = "yasuo_airblade"
+			_active_move = {"id": "j_z_windwall", "label": "질풍검 · 에어블레이드!", "damage": 23.0, "windup": 0.10, "active": 0.65, "recovery": 0.30, "kb_horiz": 15.0, "kb_vert": 8.8, "hitstun": 0.92, "radius": 4.2, "is_strong_mp": false, "opens_chase": true, "spawns_projectile": false, "causes_knockdown": false, "fx_color": Color(0.25, 0.92, 1.0)}
+		elif was_dashing:
+			_special_mode = "yasuo_gale_dash"
+			_active_move = {"id": "d_z_gale", "label": "질풍 돌진 베기!", "damage": 22.0, "windup": 0.07, "active": 0.20, "recovery": 0.28, "kb_horiz": 16.5, "kb_vert": 6.2, "hitstun": 0.90, "radius": 3.3, "is_strong_mp": false, "opens_chase": true, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.25, 0.92, 1.0)}
+		else:
+			_special_mode = "yasuo_last_breath"
+			_active_move = {"id": "z_last_breath", "label": "최후의 숨결 (Last Breath)!", "damage": 9.0, "windup": 0.09, "active": 0.42, "recovery": 0.30, "kb_horiz": 17.5, "kb_vert": -6.0, "hitstun": 1.0, "radius": 3.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.25, 0.92, 1.0)}
 		_begin_attack_state()
 	elif accessory_id == CharacterStyleData.AccessoryId.LOL_LEESIN:
-		_special_mode = "leesin_dragon_kick"
-		_active_move = {"id": "z_dragon_kick", "label": "용의 분노 (Dragon's Rage)!", "damage": 25.0, "windup": 0.12, "active": 0.20, "recovery": 0.34, "kb_horiz": 27.0, "kb_vert": 7.5, "hitstun": 1.0, "radius": 3.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.50, 0.10)}
+		if is_air:
+			_special_mode = "leesin_resonating_drop"
+			_active_move = {"id": "j_z_tempest", "label": "공명의 일격 · 강하!", "damage": 24.0, "windup": 0.10, "active": 0.65, "recovery": 0.32, "kb_horiz": 17.5, "kb_vert": 6.8, "hitstun": 0.92, "radius": 4.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.56, 0.14)}
+		elif was_dashing:
+			_special_mode = "leesin_iron_rush"
+			_active_move = {"id": "d_z_safeguard", "label": "방호 · 폭풍 연격!", "damage": 23.0, "windup": 0.07, "active": 0.20, "recovery": 0.28, "kb_horiz": 18.5, "kb_vert": 6.0, "hitstun": 0.90, "radius": 3.3, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.52, 0.12)}
+		else:
+			_special_mode = "leesin_dragon_kick"
+			_active_move = {"id": "z_dragon_kick", "label": "용의 분노 (Dragon's Rage)!", "damage": 25.0, "windup": 0.12, "active": 0.20, "recovery": 0.34, "kb_horiz": 27.0, "kb_vert": 7.5, "hitstun": 1.0, "radius": 3.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.50, 0.10)}
 		_begin_attack_state()
 	elif accessory_id == CharacterStyleData.AccessoryId.LOL_ZED:
-		_special_mode = "zed_death_mark"
-		_active_move = {"id": "z_death_mark", "label": "죽음의 표식 (Death Mark)!", "damage": 28.0, "windup": 0.12, "active": 0.24, "recovery": 0.32, "kb_horiz": 19.5, "kb_vert": 7.0, "hitstun": 1.0, "radius": 4.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.92, 0.14, 0.50)}
+		if is_air:
+			_special_mode = "zed_shadow_drop"
+			_active_move = {"id": "j_z_shadow", "label": "그림자 분신 급습!", "damage": 24.0, "windup": 0.10, "active": 0.65, "recovery": 0.32, "kb_horiz": 17.0, "kb_vert": 6.4, "hitstun": 0.92, "radius": 4.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.92, 0.14, 0.50)}
+		elif was_dashing:
+			_special_mode = "zed_shadow_dash"
+			_active_move = {"id": "d_z_zed_dash", "label": "살아있는 그림자 일섬!", "damage": 23.0, "windup": 0.07, "active": 0.20, "recovery": 0.28, "kb_horiz": 17.5, "kb_vert": 5.8, "hitstun": 0.90, "radius": 3.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.92, 0.14, 0.50)}
+		else:
+			_special_mode = "zed_death_mark"
+			_active_move = {"id": "z_death_mark", "label": "죽음의 표식 (Death Mark)!", "damage": 28.0, "windup": 0.12, "active": 0.24, "recovery": 0.32, "kb_horiz": 19.5, "kb_vert": 7.0, "hitstun": 1.0, "radius": 4.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.92, 0.14, 0.50)}
 		_begin_attack_state()
 	elif accessory_id == CharacterStyleData.AccessoryId.LOL_LUX:
-		_special_mode = "lux_final_spark"
-		_active_move = {"id": "z_final_spark", "label": "최후의 섬광 (Final Spark)!", "damage": 29.0, "windup": 0.18, "active": 0.24, "recovery": 0.36, "kb_horiz": 22.0, "kb_vert": 7.4, "hitstun": 1.0, "radius": 3.0, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.95, 0.45)}
+		if is_air:
+			_special_mode = "lux_prismatic_drop"
+			_active_move = {"id": "j_z_prism", "label": "광휘의 폭발 강하!", "damage": 24.0, "windup": 0.10, "active": 0.65, "recovery": 0.32, "kb_horiz": 17.5, "kb_vert": 6.8, "hitstun": 0.92, "radius": 4.5, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.94, 0.42)}
+		elif was_dashing:
+			_special_mode = "lux_prism_dash"
+			_active_move = {"id": "d_z_spark", "label": "광채 섬광 돌진!", "damage": 22.0, "windup": 0.08, "active": 0.20, "recovery": 0.28, "kb_horiz": 18.0, "kb_vert": 6.0, "hitstun": 0.90, "radius": 3.3, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.95, 0.45)}
+		else:
+			_special_mode = "lux_final_spark"
+			_active_move = {"id": "z_final_spark", "label": "최후의 섬광 (Final Spark)!", "damage": 29.0, "windup": 0.18, "active": 0.24, "recovery": 0.36, "kb_horiz": 22.0, "kb_vert": 7.4, "hitstun": 1.0, "radius": 3.0, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.95, 0.45)}
 		_begin_attack_state()
 	else:
 		# Gravity Hammer 3 Specials!
 		if is_air:
-			_special_mode = "flame_meteor"
-			_active_move = {"id": "j_z_hammer", "label": "메테오 해머!", "damage": 26.0, "windup": 0.12, "active": 0.65, "recovery": 0.36, "kb_horiz": 19.5, "kb_vert": 7.5, "hitstun": 0.92, "radius": 4.5, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.75, 0.25, 1.0)}
+			_special_mode = "gravity_meteor_slam"
+			_active_move = {"id": "j_z_hammer", "label": "메테오 해머!", "damage": 26.0, "windup": 0.12, "active": 0.65, "recovery": 0.36, "kb_horiz": 18.5, "kb_vert": 7.5, "hitstun": 0.92, "radius": 4.5, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.75, 0.25, 1.0)}
 		elif was_dashing:
 			_special_mode = "hammer_cyclone"
-			_active_move = {"id": "d_z_cyclone", "label": "해머 사이클론!", "damage": 8.0, "windup": 0.08, "active": 0.42, "recovery": 0.28, "kb_horiz": 18.0, "kb_vert": 6.0, "hitstun": 0.82, "radius": 3.0, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.78, 0.32, 1.0)}
+			_active_move = {"id": "d_z_cyclone", "label": "해머 사이클론!", "damage": 8.0, "windup": 0.08, "active": 0.42, "recovery": 0.28, "kb_horiz": 17.5, "kb_vert": 6.0, "hitstun": 0.82, "radius": 3.0, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.78, 0.32, 1.0)}
 		else:
 			_special_mode = "aim_gravity_smash"
-			_active_move = {"id": "z_hammer", "label": "그라비티 크러시!", "damage": 25.0, "windup": 0.16, "active": 0.22, "recovery": 0.34, "kb_horiz": 19.0, "kb_vert": 7.2, "hitstun": 0.92, "radius": 4.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.82, 0.28, 1.0)}
+			_active_move = {"id": "z_hammer", "label": "그라비티 크러시!", "damage": 25.0, "windup": 0.16, "active": 0.22, "recovery": 0.34, "kb_horiz": 18.5, "kb_vert": 7.2, "hitstun": 0.92, "radius": 4.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.82, 0.28, 1.0)}
 		_begin_attack_state()
 
 func _start_bat_swing() -> void:
@@ -2638,10 +2946,11 @@ func _begin_attack_state() -> void:
 
 	# LoL Polar-UV Ground Telegraph during windup for AoE specials!
 	if _special_mode in [
-		"flame_emperor", "rasenshuriken", "lightning_kirin", "magma_meteor_rain",
-		"ice_age", "light_yasakani", "aim_flame_storm", "aim_zoro_tatsumaki",
-		"aim_gravity_smash", "law_gamma_knife", "aim_itachi_amaterasu",
-		"pain_chibaku", "aim_lux_e"
+		"flame_emperor", "rasenshuriken", "naruto_bijuu_beam", "lightning_kirin",
+		"magma_meteor_rain", "ice_age", "light_yasakani", "aim_flame_storm",
+		"aim_zoro_tatsumaki", "aim_gravity_smash", "law_gamma_knife",
+		"aim_itachi_amaterasu", "pain_chibaku", "aim_lux_e",
+		"kaido_flaming_dragon", "kaido_ragnaraku"
 	]:
 		var tele_pos := global_position
 		var tele_rad := float(_active_move.get("radius", 3.8))
@@ -2652,6 +2961,9 @@ func _begin_attack_state() -> void:
 			"rasenshuriken":
 				tele_pos = get_aim_point(6.0)
 				tele_rad = 4.6
+			"naruto_bijuu_beam":
+				tele_pos = global_position + facing_dir * 4.5
+				tele_rad = 4.8
 			"lightning_kirin":
 				tele_pos = get_aim_point(5.5)
 				tele_rad = 3.8
@@ -2683,6 +2995,12 @@ func _begin_attack_state() -> void:
 				tele_rad = 4.8
 			"aim_lux_e":
 				tele_pos = get_aim_point(6.0)
+				tele_rad = 4.0
+			"kaido_flaming_dragon":
+				tele_pos = global_position + facing_dir * 3.8
+				tele_rad = 5.0
+			"kaido_ragnaraku":
+				tele_pos = global_position + facing_dir * 2.8
 				tele_rad = 4.0
 		var spd_m: float = maxf(float(style_cfg.get("atk_speed_mult", 1.0)), 0.1)
 		var tele_dur: float = maxf(0.16, float(_active_move.get("windup", 0.16)) / spd_m + 0.08)
@@ -2786,15 +3104,26 @@ func _process_attack(delta: float) -> void:
 		else:
 			velocity.x = knockback_vel.x
 			velocity.z = knockback_vel.z
-	elif _special_mode in ["cyber_phantom", "aim_chidori", "zoro_sanzen_sekai", "aim_rasengan", "aim_ice_time", "aim_light_sword", "aim_law_radio", "shanks_kamusari", "aim_yasuo_e", "aim_leesin_q"]:
+	elif _special_mode in [
+		"cyber_phantom", "aim_chidori", "zoro_sanzen_sekai", "aim_rasengan",
+		"aim_ice_time", "aim_light_sword", "aim_law_radio", "shanks_kamusari",
+		"aim_yasuo_e", "aim_leesin_q",
+		"naruto_twin_rasen", "kaido_ragnaraku", "kaido_flaming_dragon",
+		"itachi_crow_dash", "pain_asura_rush", "zed_shadow_dash", "lux_prism_dash",
+		"leesin_iron_rush", "luffy_jet_rifle", "sasuke_lightning_dash",
+		"magma_hound_dash", "ice_capsule_dash", "light_kick_beam",
+		"law_takt_surge", "shanks_charge", "yasuo_gale_dash", "zoro_asura_dash"
+	]:
 		if _attack_elapsed >= windup and _attack_elapsed < windup + active:
-			var rush_v := 23.0
-			if _special_mode == "shanks_kamusari":
-				rush_v = 32.0
-			elif _special_mode in ["aim_chidori", "zoro_sanzen_sekai", "aim_light_sword", "aim_yasuo_e"]:
-				rush_v = 29.0
-			elif _special_mode in ["aim_law_radio", "aim_leesin_q"]:
+			var rush_v := 24.0
+			if _special_mode in ["shanks_kamusari", "light_kick_beam", "sasuke_lightning_dash"]:
+				rush_v = 31.0
+			elif _special_mode in ["aim_chidori", "zoro_sanzen_sekai", "aim_light_sword", "aim_yasuo_e", "zoro_asura_dash", "zed_shadow_dash", "shanks_charge", "luffy_jet_rifle"]:
 				rush_v = 28.0
+			elif _special_mode in ["aim_law_radio", "aim_leesin_q", "law_takt_surge", "kaido_ragnaraku"]:
+				rush_v = 26.0
+			elif _special_mode == "kaido_flaming_dragon":
+				rush_v = 18.0
 			velocity.x = facing_dir.x * rush_v
 			velocity.z = facing_dir.z * rush_v
 		else:
@@ -2803,10 +3132,17 @@ func _process_attack(delta: float) -> void:
 	elif _special_mode == "yasuo_last_breath":
 		velocity.x = move_toward(velocity.x, 0.0, 50.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 50.0 * delta)
-	elif _special_mode == "flame_meteor":
+	elif _special_mode in [
+		"flame_meteor", "sasuke_chidori_dive", "zoro_tiger_hunt", "luffy_gigant_axe",
+		"naruto_oodama_drop", "kaido_dragon_twister", "magma_crimson_drop",
+		"ice_glacier_drop", "law_takt_air", "shanks_divine_dive",
+		"itachi_crow_storm", "pain_almighty_drop", "yasuo_airblade",
+		"leesin_resonating_drop", "zed_shadow_drop", "lux_prismatic_drop",
+		"gravity_meteor_slam"
+	]:
 		if _attack_elapsed >= windup:
-			velocity.x = facing_dir.x * 4.5
-			velocity.z = facing_dir.z * 4.5
+			velocity.x = facing_dir.x * 5.0
+			velocity.z = facing_dir.z * 5.0
 			velocity.y = -24.0
 	elif _special_mode == "dash_attack":
 		if _attack_elapsed < windup + active:
@@ -2920,6 +3256,139 @@ func _handle_active_frames(windup: float, active: float) -> void:
 			SfxHelper.play(vfx_parent, "ko", -5.0, 1.15)
 			_perform_aoe_at(center, _active_move["radius"], _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], false, _active_move["fx_color"], true, true)
 			_attack_elapsed = windup + active
+		return
+
+	if _special_mode in [
+		"sasuke_chidori_dive", "zoro_tiger_hunt", "luffy_gigant_axe",
+		"naruto_oodama_drop", "kaido_dragon_twister", "magma_crimson_drop",
+		"ice_glacier_drop", "law_takt_air", "shanks_divine_dive",
+		"itachi_crow_storm", "pain_almighty_drop", "yasuo_airblade",
+		"leesin_resonating_drop", "zed_shadow_drop", "lux_prismatic_drop",
+		"gravity_meteor_slam"
+	]:
+		if not _attack_hit_done and is_on_floor():
+			_attack_hit_done = true
+			var center := global_position
+			var col: Color = _active_move.get("fx_color", Color.WHITE)
+			match _special_mode:
+				"sasuke_chidori_dive":
+					VfxHelper.spawn_lightning_bolt(vfx_parent, center + Vector3(0.0, 10.0, 0.0), center + Vector3(0.0, 0.2, 0.0), col, 8, 0.34)
+					VfxHelper.spawn_haki_lightning(vfx_parent, center + Vector3(0.0, 0.9, 0.0), 3.6, 8, 0.36)
+				"zoro_tiger_hunt", "yasuo_airblade":
+					VfxHelper.spawn_dragon_twister(vfx_parent, center, 2.8, 4.4, col, 0.56)
+					VfxHelper.spawn_slash_arc(vfx_parent, center + Vector3(0.0, 1.0, 0.0), facing_dir, col, Vector3(4.0, 0.28, 1.5), 0.26, 36.0)
+				"luffy_gigant_axe":
+					VfxHelper.spawn_haki_lightning(vfx_parent, center + Vector3(0.0, 0.8, 0.0), 4.0, 9, 0.42)
+					VfxHelper.spawn_floor_decal(vfx_parent, center, 3.8, "magma", 2.2)
+				"naruto_oodama_drop":
+					VfxHelper.spawn_rasengan_vortex(vfx_parent, center + Vector3(0.0, 1.1, 0.0), 2.4, Color(0.90, 0.99, 1.0), col, 0.50)
+				"kaido_dragon_twister":
+					VfxHelper.spawn_dragon_twister(vfx_parent, center, 3.4, 5.4, Color(0.42, 0.68, 1.0), 0.65)
+					VfxHelper.spawn_haki_lightning(vfx_parent, center + Vector3(0.0, 1.0, 0.0), 4.4, 10, 0.45)
+				"magma_crimson_drop":
+					VfxHelper.spawn_magma_fist(vfx_parent, center + Vector3(0.0, 5.5, 0.0), Vector3.DOWN, 5.5, 0.95, 0.42)
+					VfxHelper.spawn_floor_decal(vfx_parent, center, 4.2, "magma", 3.0)
+				"ice_glacier_drop":
+					VfxHelper.spawn_glacier_spikes(vfx_parent, center, facing_dir, 6, 0.72)
+					VfxHelper.spawn_floor_decal(vfx_parent, center, 4.2, "ice", 3.0)
+				"law_takt_air":
+					VfxHelper.spawn_room_dome(vfx_parent, center, 4.6, 0.65)
+					VfxHelper.spawn_floor_decal(vfx_parent, center, 4.2, "room", 2.6)
+				"shanks_divine_dive":
+					VfxHelper.spawn_haki_lightning(vfx_parent, center + Vector3(0.0, 1.0, 0.0), 4.6, 12, 0.48)
+					VfxHelper.spawn_slash_arc(vfx_parent, center + Vector3(0.0, 1.0, 0.0), facing_dir, col, Vector3(4.4, 0.30, 1.6), 0.28, -22.0)
+				"itachi_crow_storm":
+					VfxHelper.spawn_crow_swarm(vfx_parent, center + Vector3(0.0, 1.2, 0.0), facing_dir, 14, 0.58)
+					VfxHelper.spawn_amaterasu_flames(vfx_parent, center, 2.8, 0.95)
+				"pain_almighty_drop":
+					VfxHelper.spawn_double_shell_orb(vfx_parent, center + Vector3(0.0, 1.0, 0.0), 4.2, Color.WHITE, col, 0.48)
+				"leesin_resonating_drop":
+					VfxHelper.spawn_floor_decal(vfx_parent, center, 3.8, "magma", 1.8)
+					VfxHelper.spawn_haki_lightning(vfx_parent, center + Vector3(0.0, 0.8, 0.0), 3.6, 7, 0.36)
+				"zed_shadow_drop":
+					VfxHelper.spawn_shadow_clone_strike(vfx_parent, center + Vector3(0.0, 1.0, 0.0), facing_dir, col, 0.38)
+					VfxHelper.spawn_slash_arc(vfx_parent, center + Vector3(0.0, 1.0, 0.0), facing_dir, col, Vector3(4.2, 0.28, 1.5), 0.26, 40.0)
+				"lux_prismatic_drop":
+					VfxHelper.spawn_double_shell_orb(vfx_parent, center + Vector3(0.0, 1.0, 0.0), 4.0, Color.WHITE, col, 0.46)
+					VfxHelper.spawn_floor_decal(vfx_parent, center, 4.0, "light", 2.4)
+				"gravity_meteor_slam":
+					VfxHelper.spawn_double_shell_orb(vfx_parent, center + Vector3(0.0, 0.9, 0.0), 3.8, Color(0.95, 0.85, 1.0), col, 0.45)
+			VfxHelper.spawn_shockwave_ring(vfx_parent, center + Vector3(0.0, 0.16, 0.0), col, 0.6, 5.8, 0.32)
+			VfxHelper.spawn_dust(vfx_parent, center, 5)
+			if camera_rig:
+				camera_rig.add_shake(0.68)
+				camera_rig.add_fov_punch(5.0)
+			SfxHelper.play(vfx_parent, "ko", -5.0, 1.1)
+			var freeze_t := 1.4 if _special_mode == "ice_glacier_drop" else 0.0
+			_perform_aoe_at(center, _active_move["radius"], _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], false, col, _active_move.get("breaks_guard", false), _active_move.get("causes_knockdown", true), freeze_t)
+			_attack_elapsed = windup + active
+		return
+
+	if _special_mode in [
+		"naruto_twin_rasen", "kaido_ragnaraku", "kaido_flaming_dragon",
+		"itachi_crow_dash", "pain_asura_rush", "zed_shadow_dash", "lux_prism_dash",
+		"leesin_iron_rush", "luffy_jet_rifle", "sasuke_lightning_dash",
+		"magma_hound_dash", "ice_capsule_dash", "light_kick_beam",
+		"law_takt_surge", "shanks_charge", "yasuo_gale_dash", "zoro_asura_dash"
+	]:
+		var yaw := atan2(facing_dir.x, facing_dir.z)
+		var col: Color = _active_move.get("fx_color", Color.WHITE)
+		if _multi_hit_stage < 3 and active_progress >= float(_multi_hit_stage) / 3.0:
+			_multi_hit_stage += 1
+			VfxHelper.spawn_afterimage(vfx_parent, global_position + Vector3(0.0, 0.85, 0.0), 0.36, 1.65, col, yaw, 0.45)
+			if _special_mode == "itachi_crow_dash":
+				VfxHelper.spawn_crow_swarm(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), facing_dir, 6, 0.40)
+			elif _special_mode == "zed_shadow_dash":
+				VfxHelper.spawn_shadow_clone_strike(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), facing_dir, col, 0.30)
+		if not _attack_hit_done and (active_progress >= 0.45 or _special_mode == "kaido_flaming_dragon"):
+			var hit := _perform_melee_check(float(_active_move.get("radius", 3.4)), float(_active_move["damage"]), float(_active_move["kb_horiz"]), float(_active_move["kb_vert"]), float(_active_move["hitstun"]), false, _active_move.get("opens_chase", false), col, _active_move.get("breaks_guard", false), _active_move.get("causes_knockdown", true), 1.4 if _special_mode == "ice_capsule_dash" else 0.0)
+			if hit or active_progress >= 0.72:
+				_attack_hit_done = true
+				var cx := global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 1.1
+				match _special_mode:
+					"naruto_twin_rasen":
+						VfxHelper.spawn_rasengan_vortex(vfx_parent, cx, 2.2, Color.WHITE, col, 0.48)
+					"kaido_ragnaraku":
+						VfxHelper.spawn_haki_lightning(vfx_parent, cx, 4.4, 10, 0.44)
+						VfxHelper.spawn_floor_decal(vfx_parent, global_position + facing_dir * 1.4, 3.8, "magma", 2.4)
+					"kaido_flaming_dragon":
+						VfxHelper.spawn_energy_beam(vfx_parent, global_position + Vector3(0.0, 1.1, 0.0), facing_dir, 10.5, 0.92, Color(1.0, 0.75, 0.25), Color(1.0, 0.24, 0.04), 0.48)
+						VfxHelper.spawn_dragon_twister(vfx_parent, cx, 3.6, 5.6, Color(1.0, 0.36, 0.06), 0.65)
+						VfxHelper.spawn_haki_lightning(vfx_parent, cx, 4.8, 12, 0.48)
+						_perform_aoe_at(global_position + facing_dir * 3.0, 4.4, 12.0, 18.0, 7.2, 0.90, false, col, true, true)
+					"itachi_crow_dash":
+						VfxHelper.spawn_amaterasu_flames(vfx_parent, cx, 2.4, 0.85)
+					"pain_asura_rush":
+						VfxHelper.spawn_energy_beam(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), facing_dir, 8.0, 0.56, Color.WHITE, col, 0.36)
+					"zed_shadow_dash":
+						VfxHelper.spawn_slash_arc(vfx_parent, cx, facing_dir, col, Vector3(4.0, 0.26, 1.4), 0.24, 38.0)
+					"lux_prism_dash":
+						VfxHelper.spawn_energy_beam(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), facing_dir, 9.5, 0.58, Color.WHITE, col, 0.40)
+					"leesin_iron_rush", "luffy_jet_rifle":
+						VfxHelper.spawn_burst(vfx_parent, cx, col, 0.65, 4.2, 0.28)
+					"sasuke_lightning_dash":
+						VfxHelper.spawn_haki_lightning(vfx_parent, cx, 3.6, 8, 0.36)
+					"magma_hound_dash":
+						VfxHelper.spawn_magma_fist(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), facing_dir, 7.2, 0.85, 0.40)
+					"ice_capsule_dash":
+						VfxHelper.spawn_glacier_spikes(vfx_parent, global_position + facing_dir * 0.8, facing_dir, 5, 0.68)
+					"light_kick_beam":
+						VfxHelper.spawn_energy_beam(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), facing_dir, 10.0, 0.55, Color.WHITE, col, 0.38)
+					"law_takt_surge":
+						VfxHelper.spawn_room_dome(vfx_parent, cx, 3.4, 0.52)
+					"shanks_charge":
+						VfxHelper.spawn_slash_arc(vfx_parent, cx, facing_dir, col, Vector3(4.2, 0.28, 1.5), 0.26, -20.0)
+						VfxHelper.spawn_haki_lightning(vfx_parent, cx, 3.8, 8, 0.38)
+					"yasuo_gale_dash":
+						VfxHelper.spawn_dragon_twister(vfx_parent, cx, 2.4, 4.0, col, 0.48)
+					"zoro_asura_dash":
+						VfxHelper.spawn_slash_arc(vfx_parent, cx, facing_dir, col, Vector3(4.4, 0.28, 1.5), 0.26, 30.0)
+						VfxHelper.spawn_slash_arc(vfx_parent, cx, facing_dir, Color(0.85, 1.0, 0.92), Vector3(4.2, 0.28, 1.5), 0.26, -30.0)
+				VfxHelper.spawn_shockwave_ring(vfx_parent, cx, col, 0.5, 5.2, 0.28)
+				SfxHelper.play(vfx_parent, "hit_heavy", -4.0, 1.08)
+				if camera_rig:
+					camera_rig.add_shake(0.58)
+					camera_rig.add_fov_punch(4.8)
 		return
 
 	if _special_mode == "cyber_phantom":
@@ -3237,6 +3706,46 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		return
 	_attack_hit_done = true
 
+	if _special_mode == "kaido_bolo_breath":
+		var bo := global_position + Vector3(0.0, 1.15, 0.0)
+		VfxHelper.spawn_energy_beam(vfx_parent, bo, facing_dir, 11.0, 0.82, Color(1.0, 0.88, 0.35), Color(1.0, 0.28, 0.04), 0.46)
+		VfxHelper.spawn_floor_decal(vfx_parent, global_position + facing_dir * 4.5, 3.6, "magma", 2.4)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, bo + facing_dir * 1.4, Color(1.0, 0.42, 0.08), 0.5, 4.6, 0.28)
+		SfxHelper.play(vfx_parent, "hit_heavy", -4.0, 0.74)
+		if camera_rig:
+			camera_rig.add_shake(0.55)
+			camera_rig.add_fov_punch(4.5)
+		_perform_line_pierce(10.8, 2.0, 18.0, 16.0, 4.5, 0.72, Color(1.0, 0.36, 0.06), false, true)
+		return
+
+	if _special_mode == "kaido_demolition_gust":
+		var gp := get_aim_point(5.2)
+		VfxHelper.spawn_dragon_twister(vfx_parent, gp, 3.2, 5.2, Color(0.52, 0.30, 1.0), 0.62)
+		VfxHelper.spawn_slash_arc(vfx_parent, gp + Vector3(0.0, 1.1, 0.0), facing_dir, Color(0.72, 0.28, 1.0), Vector3(4.6, 0.30, 1.6), 0.28, 24.0)
+		VfxHelper.spawn_slash_arc(vfx_parent, gp + Vector3(0.0, 1.3, 0.0), -facing_dir, Color(0.45, 0.75, 1.0), Vector3(4.4, 0.28, 1.5), 0.28, -24.0)
+		VfxHelper.spawn_haki_lightning(vfx_parent, gp + Vector3(0.0, 1.0, 0.0), 4.2, 9, 0.42)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, gp + Vector3(0.0, 0.2, 0.0), Color(0.68, 0.24, 1.0), 0.6, 5.8, 0.32)
+		SfxHelper.play(vfx_parent, "guard_break", -3.0, 0.78)
+		if camera_rig:
+			camera_rig.add_shake(0.72)
+			camera_rig.add_fov_punch(5.2)
+		_perform_aoe_at(gp, 4.2, 24.0, 19.0, 7.6, 0.96, false, Color(0.68, 0.24, 1.0), true, true)
+		return
+
+	if _special_mode == "naruto_bijuu_beam":
+		var origin := global_position + Vector3(0.0, 1.15, 0.0)
+		VfxHelper.spawn_double_shell_orb(vfx_parent, origin + facing_dir * 1.1, 2.2, Color(0.14, 0.02, 0.10), Color(1.0, 0.42, 0.08), 0.50)
+		VfxHelper.spawn_energy_beam(vfx_parent, origin + facing_dir * 0.8, facing_dir, 12.5, 0.96, Color(1.0, 0.86, 0.32), Color(0.95, 0.16, 0.08), 0.52)
+		VfxHelper.spawn_dragon_twister(vfx_parent, origin + facing_dir * 3.5, 3.0, 4.8, Color(1.0, 0.48, 0.08), 0.56)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, origin + facing_dir * 1.4, Color(1.0, 0.42, 0.08), 0.7, 6.4, 0.34)
+		SfxHelper.play(vfx_parent, "ko", -3.0, 0.85)
+		if camera_rig:
+			camera_rig.add_shake(0.90)
+			camera_rig.add_fov_punch(6.6)
+			camera_rig.trigger_impact_frame(2, Color(1.0, 0.42, 0.08), 0.28)
+		_perform_line_pierce(12.5, 2.5, 31.0, 21.5, 8.2, 1.05, Color(1.0, 0.42, 0.08), true, true)
+		return
+
 	if _special_mode == "aim_law_shambles":
 		# Law ROOM Shambles: cyan ROOM dome + teleports behind aimed target + surgical slash!
 		var aim_t := _aim_locked_target if is_instance_valid(_aim_locked_target) and not _aim_locked_target.is_dead_or_respawning else _find_nearest_enemy(get_aim_range())
@@ -3314,6 +3823,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		# Itachi Amaterasu: instant targeted black flames at aim point + floor decal + Guard Break!
 		var target_p := get_aim_point(5.5)
 		VfxHelper.spawn_black_flames(vfx_parent, target_p, 3.4, 1.10)
+		VfxHelper.spawn_amaterasu_flames(vfx_parent, target_p, 3.2, 1.05)
 		VfxHelper.spawn_floor_decal(vfx_parent, target_p, 3.4, "amaterasu", 3.5)
 		VfxHelper.spawn_shockwave_ring(vfx_parent, target_p + Vector3(0.0, 0.16, 0.0), Color(0.95, 0.12, 0.16), 0.5, 4.8, 0.28)
 		SfxHelper.play(vfx_parent, "guard_break", -4.0, 0.90)
@@ -3538,9 +4048,10 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		return
 
 	if _special_mode == "ice_age":
-		# Aokiji Ice Age: Erupts 14 jagged shader ice crystals + FREEZES every enemy in range!
+		# Aokiji Ice Age: Erupts 14 jagged shader ice crystals + glacier spikes + FREEZES every enemy in range!
 		var target_p := get_aim_point(3.6) if _aim_was_active else global_position
 		VfxHelper.spawn_ice_spikes(vfx_parent, target_p, 14, 4.8, 0.78)
+		VfxHelper.spawn_glacier_spikes(vfx_parent, target_p, facing_dir, 6, 0.78)
 		VfxHelper.spawn_floor_decal(vfx_parent, target_p, 4.8, "ice", 3.5)
 		SfxHelper.play(vfx_parent, "guard_break", -4.0, 1.45)
 		if camera_rig:
@@ -3677,6 +4188,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		# Naruto Wind Style: Rasenshuriken massive expanding wind dome on aimed cursor!
 		var target_p := get_aim_point(6.0)
 		VfxHelper.spawn_lightning_bolt(vfx_parent, global_position + Vector3(0.0, 1.1, 0.0), target_p + Vector3(0.0, 1.1, 0.0), Color(0.45, 0.95, 1.0), 5, 0.22)
+		VfxHelper.spawn_rasengan_vortex(vfx_parent, target_p + Vector3(0.0, 1.2, 0.0), 3.0, Color(0.92, 0.99, 1.0), Color(0.28, 0.88, 1.0), 0.56)
 		VfxHelper.spawn_energy_dome(vfx_parent, target_p + Vector3(0.0, 1.2, 0.0), 4.6, Color(0.32, 0.90, 1.0), 0.65)
 		VfxHelper.spawn_double_shell_orb(vfx_parent, target_p + Vector3(0.0, 1.2, 0.0), 4.6, Color(0.92, 0.99, 1.0), Color(0.28, 0.88, 1.0), 0.65)
 		VfxHelper.spawn_shockwave_ring(vfx_parent, target_p + Vector3(0.0, 0.18, 0.0), Color(0.65, 0.98, 1.0), 0.7, 6.6, 0.36)
@@ -3810,6 +4322,29 @@ func _spawn_attack_vfx() -> void:
 	var acc_col: Color = accessory_cfg.get("color", base_col)
 	var col: Color = base_col.lerp(acc_col, 0.55)
 	var arch := get_weapon_archetype()
+	var vtag: String = str(_active_move.get("acc_vfx_tag", ""))
+
+	if vtag != "":
+		var fx_origin := global_position + Vector3(0.0, 1.0, 0.0)
+		match vtag:
+			"kurama_claw":
+				VfxHelper.spawn_slash_arc(vfx_parent, fx_origin + facing_dir * 0.6, facing_dir, Color(1.0, 0.45, 0.08), Vector3(2.4, 0.26, 1.0), 0.22, 18.0)
+				VfxHelper.spawn_haki_lightning(vfx_parent, fx_origin + facing_dir * 0.9, 1.8, 3, 0.18)
+			"kaido_bagua":
+				VfxHelper.spawn_haki_lightning(vfx_parent, fx_origin + facing_dir * 1.1, 2.2, 4, 0.22)
+				VfxHelper.spawn_shockwave_ring(vfx_parent, fx_origin + facing_dir * 1.1, Color(0.58, 0.16, 0.96), 0.25, 2.4, 0.20)
+			"rubber_stretch":
+				VfxHelper.spawn_rubber_arm(vfx_parent, fx_origin, facing_dir, 2.4, 0.34, 0.18)
+			"itachi_crow":
+				VfxHelper.spawn_crow_swarm(vfx_parent, global_position, facing_dir, 4, 0.28)
+			"shanks_haki":
+				VfxHelper.spawn_haki_lightning(vfx_parent, fx_origin + facing_dir * 0.9, 2.0, 4, 0.20)
+			"law_room":
+				VfxHelper.spawn_shockwave_ring(vfx_parent, fx_origin + facing_dir * 0.9, Color(0.24, 0.92, 1.0), 0.22, 2.2, 0.18)
+			"ice_shard":
+				VfxHelper.spawn_glacier_spikes(vfx_parent, global_position, facing_dir, 2, 0.28)
+			"light_kick", "lux_bolt":
+				VfxHelper.spawn_light_beam(vfx_parent, fx_origin, fx_origin + facing_dir * 2.4, 0.12, 0.18)
 
 	if arch == "fist":
 		var fist_pos := global_position + Vector3(0.0, 1.05, 0.0) + facing_dir * 0.55
@@ -4031,6 +4566,8 @@ func _spawn_move_projectile() -> void:
 func on_attack_landed(is_strong_mp: bool, target: FighterBase, opens_chase: bool) -> void:
 	var gain := 6.0 if is_strong_mp else 3.0
 	mp = minf(max_mp, mp + gain)
+	if not is_awakened:
+		awakening_gauge = minf(100.0, awakening_gauge + (12.0 if is_strong_mp else 8.0))
 
 	# Open Lost Saga-style Hit-Cancel Tag window!
 	_tag_cancel_timer = TAG_CANCEL_WINDOW
@@ -4125,8 +4662,14 @@ func receive_hit(
 	var final_dmg := damage * dmg_mult * (1.0 if is_guarding else stat_scale)
 	var final_kbh := kb_horiz * (0.15 if is_guarding else (0.65 if is_down_hit else 1.0))
 	var final_kbv := kb_vert * (0.1 if is_guarding else 1.0)
+	if not is_guard_broken and kb_horiz < 25.0:
+		final_kbh *= GLOBAL_KB_HORIZ_SCALE
+		final_kbv *= GLOBAL_KB_VERT_SCALE
 	if is_down_hit:
 		final_kbv = maxf(final_kbv, 5.8)
+
+	if not is_awakened:
+		awakening_gauge = minf(100.0, awakening_gauge + (4.0 if is_guarding else 10.0))
 
 	if is_guarding:
 		hp = maxf(1.0, hp - final_dmg)

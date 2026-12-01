@@ -28,6 +28,7 @@ enum AccessoryId {
 	LOL_LEESIN,
 	LOL_ZED,
 	LOL_LUX,
+	OP_KAIDO,
 }
 
 static func get_all_accessory_ids() -> Array[AccessoryId]:
@@ -50,6 +51,7 @@ static func get_all_accessory_ids() -> Array[AccessoryId]:
 		AccessoryId.LOL_LEESIN,
 		AccessoryId.LOL_ZED,
 		AccessoryId.LOL_LUX,
+		AccessoryId.OP_KAIDO,
 	]
 
 static func get_accessories_by_universe(univ: String) -> Array[AccessoryId]:
@@ -60,10 +62,10 @@ static func get_accessories_by_universe(univ: String) -> Array[AccessoryId]:
 			res.append(a_id)
 	return res
 
-const KNOCKBACK_FRICTION := 24.0
+const KNOCKBACK_FRICTION := 36.0
 const STANDARD_PUSH_DIST_3M := 3.0
-const STANDARD_PUSH_KB := 12.0
-const STANDARD_FINISHER_KB := 16.0
+const STANDARD_PUSH_KB := 7.0
+const STANDARD_FINISHER_KB := 10.2
 
 static func get_effective_stats(style_id: StyleId, acc_id: AccessoryId) -> Dictionary:
 	var s := get_style_config(style_id)
@@ -100,21 +102,21 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 				"reach_mult": 1.0,
 				"chase_speed": 30.0,
 				"c_combo": [
-					_make_move("c1", "정권 지르기", 8.0, 0.10, 0.16, 0.24, 2.2, 0.0, 0.34, 1.9, false, false, false, Color(0.35, 0.7, 1.0)),
-					_make_move("c2", "연속 훅", 9.0, 0.10, 0.16, 0.24, 2.5, 0.0, 0.36, 2.0, false, false, false, Color(0.35, 0.7, 1.0)),
-					_make_move("c3", "강타 밀치기", 13.0, 0.12, 0.20, 0.32, STANDARD_PUSH_KB, 1.8, 0.58, 2.2, false, true, false, Color(0.25, 0.85, 1.0)),
+					_make_move("c1", "정권 지르기", 8.0, 0.10, 0.16, 0.24, 1.0, 0.0, 0.34, 1.9, false, false, false, Color(0.35, 0.7, 1.0)),
+					_make_move("c2", "연속 훅", 9.0, 0.10, 0.16, 0.24, 1.2, 0.0, 0.36, 2.0, false, false, false, Color(0.35, 0.7, 1.0)),
+					_make_move("c3", "강타 밀치기", 13.0, 0.12, 0.20, 0.32, STANDARD_PUSH_KB, 1.4, 0.58, 2.2, false, true, false, Color(0.25, 0.85, 1.0)),
 				],
-				"c_chase": _make_move("c_chase", "추격 피니시", 18.0, 0.08, 0.20, 0.34, STANDARD_FINISHER_KB, 4.4, 0.68, 2.3, true, false, false, Color(1.0, 0.75, 0.2)),
+				"c_chase": _make_move("c_chase", "추격 피니시", 18.0, 0.08, 0.20, 0.34, STANDARD_FINISHER_KB, 3.8, 0.68, 2.3, true, false, false, Color(1.0, 0.75, 0.2)),
 				"x_combo": [
-					_make_move("x1", "어퍼컷 띄우기", 14.0, 0.14, 0.22, 0.34, 2.6, 11.4, 0.88, 2.1, true, true, false, Color(0.4, 0.9, 1.0)),
+					_make_move("x1", "어퍼컷 띄우기", 14.0, 0.14, 0.22, 0.34, 1.5, 9.2, 0.88, 2.1, true, true, false, Color(0.4, 0.9, 1.0)),
 				],
 				"x_chase": [
-					_make_move("x_chase", "공중 도약 스매시", 18.0, 0.08, 0.22, 0.34, 16.5, -2.5, 0.65, 2.3, true, false, false, Color(1.0, 0.6, 0.15)),
+					_make_move("x_chase", "공중 도약 스매시", 18.0, 0.08, 0.22, 0.34, 10.5, -2.5, 0.65, 2.3, true, false, false, Color(1.0, 0.6, 0.15)),
 				],
-				"air_c": _make_move("air_c", "공중 2연속 돌려차기", 8.0, 0.08, 0.28, 0.36, 10.5, 2.8, 0.48, 2.2, false, false, false, Color(0.45, 0.8, 1.0)),
-				"air_x": _make_move("air_x", "공중 급강하 내려찍기", 16.0, 0.10, 0.45, 0.36, 13.5, 4.2, 0.60, 2.7, true, false, false, Color(1.0, 0.55, 0.2)),
-				"d_c": _make_move("d_c", "대시 숄더 태클", 10.0, 0.08, 0.18, 0.24, 10.5, 2.2, 0.46, 2.1, false, false, false, Color(0.3, 0.85, 1.0)),
-				"d_x": _make_move("d_x", "폭풍 슬라이딩 킥", 15.0, 0.10, 0.22, 0.32, 16.5, 4.6, 0.68, 2.3, true, true, false, Color(1.0, 0.68, 0.2)),
+				"air_c": _make_move("air_c", "공중 2연속 돌려차기", 8.0, 0.08, 0.28, 0.36, 5.8, 2.4, 0.48, 2.2, false, false, false, Color(0.45, 0.8, 1.0)),
+				"air_x": _make_move("air_x", "공중 급강하 내려찍기", 16.0, 0.10, 0.45, 0.36, 8.5, 3.6, 0.60, 2.7, true, false, false, Color(1.0, 0.55, 0.2)),
+				"d_c": _make_move("d_c", "대시 숄더 태클", 10.0, 0.08, 0.18, 0.24, 6.2, 1.8, 0.46, 2.1, false, false, false, Color(0.3, 0.85, 1.0)),
+				"d_x": _make_move("d_x", "폭풍 슬라이딩 킥", 15.0, 0.10, 0.22, 0.32, 9.5, 4.2, 0.68, 2.3, true, true, false, Color(1.0, 0.68, 0.2)),
 			}
 
 		StyleId.SPY:
@@ -137,24 +139,24 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 				"reach_mult": 1.0,
 				"chase_speed": 46.0,
 				"c_combo": [
-					_make_move("c1", "고속 단검 1타", 6.0, 0.08, 0.12, 0.18, 1.8, 0.0, 0.30, 1.85, false, false, false, Color(0.9, 0.2, 0.35)),
-					_make_move("c2", "고속 단검 2타", 6.0, 0.08, 0.12, 0.18, 2.0, 0.0, 0.30, 1.85, false, false, false, Color(0.9, 0.2, 0.35)),
-					_make_move("c3", "회전 베기 3타", 8.0, 0.08, 0.14, 0.20, 2.4, 0.0, 0.32, 1.95, false, false, false, Color(0.95, 0.25, 0.4)),
-					_make_move("c4", "섬광 밀치기 4타", 11.0, 0.10, 0.18, 0.28, STANDARD_PUSH_KB, 2.0, 0.58, 2.1, false, true, false, Color(1.0, 0.3, 0.45)),
+					_make_move("c1", "고속 단검 1타", 6.0, 0.08, 0.12, 0.18, 0.9, 0.0, 0.30, 1.85, false, false, false, Color(0.9, 0.2, 0.35)),
+					_make_move("c2", "고속 단검 2타", 6.0, 0.08, 0.12, 0.18, 1.0, 0.0, 0.30, 1.85, false, false, false, Color(0.9, 0.2, 0.35)),
+					_make_move("c3", "회전 베기 3타", 8.0, 0.08, 0.14, 0.20, 1.3, 0.0, 0.32, 1.95, false, false, false, Color(0.95, 0.25, 0.4)),
+					_make_move("c4", "섬광 밀치기 4타", 11.0, 0.10, 0.18, 0.28, STANDARD_PUSH_KB, 1.6, 0.58, 2.1, false, true, false, Color(1.0, 0.3, 0.45)),
 				],
-				"c_chase": _make_move("c_chase", "순간이동급 추격 베기", 17.0, 0.06, 0.18, 0.30, STANDARD_FINISHER_KB, 3.8, 0.65, 2.2, true, false, false, Color(1.0, 0.15, 0.45)),
+				"c_chase": _make_move("c_chase", "순간이동급 추격 베기", 17.0, 0.06, 0.18, 0.30, STANDARD_FINISHER_KB, 3.2, 0.65, 2.2, true, false, false, Color(1.0, 0.15, 0.45)),
 				"x_combo": [
-					_make_move("x1", "연속 발차기 1타", 9.0, 0.10, 0.16, 0.24, 2.0, 7.6, 0.58, 2.0, true, false, false, Color(1.0, 0.35, 0.35)),
-					_make_move("x2", "연속 발차기 띄우기", 11.0, 0.10, 0.18, 0.30, 2.4, 11.2, 0.88, 2.1, true, true, false, Color(1.0, 0.2, 0.4)),
+					_make_move("x1", "연속 발차기 1타", 9.0, 0.10, 0.16, 0.24, 1.2, 7.0, 0.58, 2.0, true, false, false, Color(1.0, 0.35, 0.35)),
+					_make_move("x2", "연속 발차기 띄우기", 11.0, 0.10, 0.18, 0.30, 1.5, 9.0, 0.88, 2.1, true, true, false, Color(1.0, 0.2, 0.4)),
 				],
 				"x_chase": [
-					_make_move("x_chase_1", "공중 난무 1타", 9.0, 0.05, 0.16, 0.24, 1.5, 5.2, 0.60, 2.1, false, true, false, Color(1.0, 0.3, 0.5)),
-					_make_move("x_chase_2", "공중 난무 피니시", 14.0, 0.06, 0.18, 0.30, 16.5, 3.0, 0.65, 2.3, true, false, false, Color(1.0, 0.1, 0.35)),
+					_make_move("x_chase_1", "공중 난무 1타", 9.0, 0.05, 0.16, 0.24, 1.2, 4.8, 0.60, 2.1, false, true, false, Color(1.0, 0.3, 0.5)),
+					_make_move("x_chase_2", "공중 난무 피니시", 14.0, 0.06, 0.18, 0.30, 10.5, 2.5, 0.65, 2.3, true, false, false, Color(1.0, 0.1, 0.35)),
 				],
-				"air_c": _make_move("air_c", "공중 암기 투척/베기", 11.0, 0.07, 0.18, 0.24, 8.5, 2.0, 0.42, 2.0, false, false, true, Color(0.9, 0.25, 0.4)),
-				"air_x": _make_move("air_x", "대각선 급강하 드릴 킥", 16.0, 0.08, 0.45, 0.30, 14.8, 2.6, 0.58, 2.3, true, false, false, Color(1.0, 0.2, 0.2)),
-				"d_c": _make_move("d_c", "질풍 단검 돌진", 9.0, 0.06, 0.16, 0.20, 8.8, 1.8, 0.40, 2.0, false, false, false, Color(1.0, 0.28, 0.45)),
-				"d_x": _make_move("d_x", "그림자 관통 킥", 14.0, 0.08, 0.20, 0.28, 15.5, 5.2, 0.66, 2.2, true, true, false, Color(1.0, 0.15, 0.35)),
+				"air_c": _make_move("air_c", "공중 암기 투척/베기", 11.0, 0.07, 0.18, 0.24, 5.8, 1.8, 0.42, 2.0, false, false, true, Color(0.9, 0.25, 0.4)),
+				"air_x": _make_move("air_x", "대각선 급강하 드릴 킥", 16.0, 0.08, 0.45, 0.30, 8.5, 2.4, 0.58, 2.3, true, false, false, Color(1.0, 0.2, 0.2)),
+				"d_c": _make_move("d_c", "질풍 단검 돌진", 9.0, 0.06, 0.16, 0.20, 6.2, 1.6, 0.40, 2.0, false, false, false, Color(1.0, 0.28, 0.45)),
+				"d_x": _make_move("d_x", "그림자 관통 킥", 14.0, 0.08, 0.20, 0.28, 9.5, 4.4, 0.66, 2.2, true, true, false, Color(1.0, 0.15, 0.35)),
 			}
 
 		StyleId.ESPER:
@@ -177,18 +179,18 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 				"reach_mult": 1.40,
 				"chase_speed": 28.0,
 				"c_combo": [
-					_make_move("c1", "염동 파동 1타", 9.0, 0.11, 0.18, 0.24, 2.4, 0.0, 0.36, 2.6, false, false, false, Color(0.75, 0.4, 1.0)),
-					_make_move("c2", "초염동 밀치기 2타", 13.0, 0.12, 0.20, 0.30, STANDARD_FINISHER_KB * 1.1, 2.2, 0.62, 2.8, false, true, false, Color(0.85, 0.35, 1.0)),
+					_make_move("c1", "염동 파동 1타", 9.0, 0.11, 0.18, 0.24, 1.2, 0.0, 0.36, 2.6, false, false, false, Color(0.75, 0.4, 1.0)),
+					_make_move("c2", "초염동 밀치기 2타", 13.0, 0.12, 0.20, 0.30, STANDARD_FINISHER_KB, 1.8, 0.62, 2.8, false, true, false, Color(0.85, 0.35, 1.0)),
 				],
-				"c_chase": _make_move("c_chase", "원거리 염동 충격파", 16.0, 0.10, 0.20, 0.32, 16.0, 3.6, 0.62, 2.2, true, false, true, Color(0.9, 0.45, 1.0)),
+				"c_chase": _make_move("c_chase", "원거리 염동 충격파", 16.0, 0.10, 0.20, 0.32, 10.5, 3.2, 0.62, 2.2, true, false, true, Color(0.9, 0.45, 1.0)),
 				"x_combo": [
-					_make_move("x1", "초대형 염동 폭발", 18.0, 0.18, 0.24, 0.42, 22.5, 5.2, 0.75, 3.2, true, false, false, Color(0.85, 0.25, 1.0)),
+					_make_move("x1", "초대형 염동 폭발", 18.0, 0.18, 0.24, 0.42, 12.5, 4.6, 0.75, 3.2, true, false, false, Color(0.85, 0.25, 1.0)),
 				],
 				"x_chase": [],
-				"air_c": _make_move("air_c", "공중 부유 염동 충격파", 13.0, 0.10, 0.22, 0.28, 13.0, 2.4, 0.48, 2.2, false, false, true, Color(0.8, 0.45, 1.0)),
-				"air_x": _make_move("air_x", "지면 염동 폭발 투하", 18.0, 0.12, 0.28, 0.38, 17.5, 5.0, 0.68, 3.8, true, false, false, Color(0.95, 0.3, 1.0)),
-				"d_c": _make_move("d_c", "염동 충격 돌진", 10.0, 0.09, 0.18, 0.24, 12.5, 2.2, 0.48, 2.4, false, false, false, Color(0.82, 0.42, 1.0)),
-				"d_x": _make_move("d_x", "사이코 웨이브 태클", 15.0, 0.12, 0.22, 0.34, 18.5, 4.2, 0.70, 2.6, true, false, false, Color(0.92, 0.3, 1.0)),
+				"air_c": _make_move("air_c", "공중 부유 염동 충격파", 13.0, 0.10, 0.22, 0.28, 6.8, 2.0, 0.48, 2.2, false, false, true, Color(0.8, 0.45, 1.0)),
+				"air_x": _make_move("air_x", "지면 염동 폭발 투하", 18.0, 0.12, 0.28, 0.38, 9.5, 4.2, 0.68, 3.8, true, false, false, Color(0.95, 0.3, 1.0)),
+				"d_c": _make_move("d_c", "염동 충격 돌진", 10.0, 0.09, 0.18, 0.24, 6.8, 1.8, 0.48, 2.4, false, false, false, Color(0.82, 0.42, 1.0)),
+				"d_x": _make_move("d_x", "사이코 웨이브 태클", 15.0, 0.12, 0.22, 0.34, 10.5, 3.8, 0.70, 2.6, true, false, false, Color(0.92, 0.3, 1.0)),
 			}
 
 		StyleId.WIND_SAMURAI:
@@ -211,22 +213,22 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 				"reach_mult": 1.18,
 				"chase_speed": 42.0,
 				"c_combo": [
-					_make_move("c1", "강철 찌르기 1타", 7.0, 0.08, 0.14, 0.20, 2.0, 0.0, 0.32, 2.2, false, false, false, Color(0.45, 0.92, 1.0)),
-					_make_move("c2", "질풍 베기 2타", 8.0, 0.08, 0.15, 0.22, 2.6, 0.0, 0.36, 2.3, false, false, false, Color(0.35, 0.88, 1.0)),
-					_make_move("c3", "회오리 올려베기", 12.0, 0.10, 0.18, 0.28, 4.0, 11.6, 0.88, 2.5, false, true, false, Color(0.55, 0.98, 1.0)),
+					_make_move("c1", "강철 찌르기 1타", 7.0, 0.08, 0.14, 0.20, 1.0, 0.0, 0.32, 2.2, false, false, false, Color(0.45, 0.92, 1.0)),
+					_make_move("c2", "질풍 베기 2타", 8.0, 0.08, 0.15, 0.22, 1.3, 0.0, 0.36, 2.3, false, false, false, Color(0.35, 0.88, 1.0)),
+					_make_move("c3", "회오리 올려베기", 12.0, 0.10, 0.18, 0.28, 2.0, 9.2, 0.88, 2.5, false, true, false, Color(0.55, 0.98, 1.0)),
 				],
-				"c_chase": _make_move("c_chase", "최후의 질풍 참격!", 20.0, 0.06, 0.22, 0.34, 17.5, -3.0, 0.78, 2.6, true, false, false, Color(0.30, 0.96, 1.0)),
+				"c_chase": _make_move("c_chase", "최후의 질풍 참격!", 20.0, 0.06, 0.22, 0.34, 10.5, -2.5, 0.78, 2.6, true, false, false, Color(0.30, 0.96, 1.0)),
 				"x_combo": [
-					_make_move("x1", "회오리 폭풍 베기", 14.0, 0.12, 0.20, 0.32, 3.2, 12.0, 0.92, 2.5, true, true, false, Color(0.50, 0.95, 1.0)),
+					_make_move("x1", "회오리 폭풍 베기", 14.0, 0.12, 0.20, 0.32, 1.8, 9.2, 0.92, 2.5, true, true, false, Color(0.50, 0.95, 1.0)),
 				],
 				"x_chase": [
-					_make_move("x_chase_1", "공중 일섬 1타", 10.0, 0.05, 0.16, 0.22, 1.5, 5.0, 0.62, 2.3, false, true, false, Color(0.45, 0.95, 1.0)),
-					_make_move("x_chase_2", "최후의 숨결 피니시", 16.0, 0.06, 0.20, 0.30, 17.5, -3.5, 0.72, 2.6, true, false, false, Color(0.20, 0.98, 1.0)),
+					_make_move("x_chase_1", "공중 일섬 1타", 10.0, 0.05, 0.16, 0.22, 1.2, 4.6, 0.62, 2.3, false, true, false, Color(0.45, 0.95, 1.0)),
+					_make_move("x_chase_2", "최후의 숨결 피니시", 16.0, 0.06, 0.20, 0.30, 10.5, -3.0, 0.72, 2.6, true, false, false, Color(0.20, 0.98, 1.0)),
 				],
-				"air_c": _make_move("air_c", "공중 초승달 베기", 10.0, 0.07, 0.20, 0.26, 9.5, 2.4, 0.45, 2.3, false, false, false, Color(0.45, 0.92, 1.0)),
-				"air_x": _make_move("air_x", "질풍 급강하 찌르기", 16.0, 0.09, 0.42, 0.32, 14.5, 3.8, 0.62, 2.6, true, false, false, Color(0.30, 0.95, 1.0)),
-				"d_c": _make_move("d_c", "질풍검 돌진", 10.0, 0.06, 0.16, 0.22, 9.5, 2.0, 0.44, 2.3, false, false, false, Color(0.40, 0.94, 1.0)),
-				"d_x": _make_move("d_x", "회전 폭풍 베기", 15.0, 0.09, 0.20, 0.30, 16.0, 6.2, 0.74, 2.5, true, true, false, Color(0.35, 0.98, 1.0)),
+				"air_c": _make_move("air_c", "공중 초승달 베기", 10.0, 0.07, 0.20, 0.26, 5.8, 2.0, 0.45, 2.3, false, false, false, Color(0.45, 0.92, 1.0)),
+				"air_x": _make_move("air_x", "질풍 급강하 찌르기", 16.0, 0.09, 0.42, 0.32, 8.5, 3.2, 0.62, 2.6, true, false, false, Color(0.30, 0.95, 1.0)),
+				"d_c": _make_move("d_c", "질풍검 돌진", 10.0, 0.06, 0.16, 0.22, 6.2, 1.6, 0.44, 2.3, false, false, false, Color(0.40, 0.94, 1.0)),
+				"d_x": _make_move("d_x", "회전 폭풍 베기", 15.0, 0.09, 0.20, 0.30, 9.5, 5.2, 0.74, 2.5, true, true, false, Color(0.35, 0.98, 1.0)),
 			}
 
 		_: # AI_ENEMY
@@ -248,19 +250,19 @@ static func get_style_config(style_id: StyleId) -> Dictionary:
 				"reach_mult": 1.0,
 				"chase_speed": 26.0,
 				"c_combo": [
-					_make_move("c1", "AI 약공격 1", 7.0, 0.12, 0.16, 0.24, 2.0, 0.0, 0.32, 1.9, false, false, false, Color(1.0, 0.35, 0.3)),
-					_make_move("c2", "AI 약공격 2", 8.0, 0.12, 0.16, 0.24, 2.4, 0.0, 0.34, 2.0, false, false, false, Color(1.0, 0.35, 0.3)),
-					_make_move("c3", "AI 약공격 3", 11.0, 0.14, 0.18, 0.34, STANDARD_PUSH_KB, 2.0, 0.52, 2.1, false, false, false, Color(1.0, 0.5, 0.2)),
+					_make_move("c1", "AI 약공격 1", 7.0, 0.12, 0.16, 0.24, 1.0, 0.0, 0.32, 1.9, false, false, false, Color(1.0, 0.35, 0.3)),
+					_make_move("c2", "AI 약공격 2", 8.0, 0.12, 0.16, 0.24, 1.2, 0.0, 0.34, 2.0, false, false, false, Color(1.0, 0.35, 0.3)),
+					_make_move("c3", "AI 약공격 3", 11.0, 0.14, 0.18, 0.34, STANDARD_PUSH_KB, 1.6, 0.52, 2.1, false, false, false, Color(1.0, 0.5, 0.2)),
 				],
 				"c_chase": {},
 				"x_combo": [
-					_make_move("x1", "AI 강공격", 14.0, 0.20, 0.20, 0.40, 14.5, 5.8, 0.68, 2.2, true, false, false, Color(1.0, 0.2, 0.15)),
+					_make_move("x1", "AI 강공격", 14.0, 0.20, 0.20, 0.40, 1.8, 5.2, 0.68, 2.2, true, false, false, Color(1.0, 0.2, 0.15)),
 				],
 				"x_chase": [],
-				"air_c": _make_move("air_c", "AI 공중 킥", 10.0, 0.10, 0.20, 0.30, 9.0, 2.0, 0.42, 2.0, false, false, false, Color(1.0, 0.4, 0.3)),
-				"air_x": _make_move("air_x", "AI 공중 찍기", 14.0, 0.12, 0.40, 0.35, 12.0, 3.5, 0.55, 2.4, true, false, false, Color(1.0, 0.3, 0.2)),
-				"d_c": _make_move("d_c", "AI 대시 태클", 9.0, 0.10, 0.18, 0.26, 10.0, 2.0, 0.42, 2.0, false, false, false, Color(1.0, 0.45, 0.25)),
-				"d_x": _make_move("d_x", "AI 대시 강킥", 13.0, 0.12, 0.20, 0.32, 14.5, 4.0, 0.60, 2.2, true, false, false, Color(1.0, 0.25, 0.18)),
+				"air_c": _make_move("air_c", "AI 공중 킥", 10.0, 0.10, 0.20, 0.30, 5.8, 1.8, 0.42, 2.0, false, false, false, Color(1.0, 0.4, 0.3)),
+				"air_x": _make_move("air_x", "AI 공중 찍기", 14.0, 0.12, 0.40, 0.35, 8.5, 3.0, 0.55, 2.4, true, false, false, Color(1.0, 0.3, 0.2)),
+				"d_c": _make_move("d_c", "AI 대시 태클", 9.0, 0.10, 0.18, 0.26, 6.2, 1.6, 0.42, 2.0, false, false, false, Color(1.0, 0.45, 0.25)),
+				"d_x": _make_move("d_x", "AI 대시 강킥", 13.0, 0.12, 0.20, 0.32, 9.5, 3.4, 0.60, 2.2, true, false, false, Color(1.0, 0.25, 0.18)),
 			}
 
 static func get_accessory_config(acc_id: AccessoryId) -> Dictionary:
@@ -499,7 +501,61 @@ static func get_accessory_config(acc_id: AccessoryId) -> Dictionary:
 				"stat_mod": {"str": 0, "tec": 4, "spd": 0, "jmp": 1, "def": -1},
 				"desc": "[롤·럭스] 황금 티아라+별빛 지팡이! Z+C 빛의 속박(고정!) / Z+X 광휘의 특이점 / Z+XC 최후의 섬광(14m 관통 레이저)!",
 			}
+		AccessoryId.OP_KAIDO:
+			return {
+				"id": AccessoryId.OP_KAIDO,
+				"universe": "원피스",
+				"category": "원피스·사황",
+				"name": "백수 카이도우 (팔재계)",
+				"short": "카이도우",
+				"hotkey": "OP",
+				"mp_cost": 25.0,
+				"color": Color(0.58, 0.16, 0.96),
+				"stat_mod": {"str": 4, "tec": 1, "spd": -1, "jmp": 0, "def": 3},
+				"desc": "[원피스·사황 카이도우] 팔재계+용뿔! Z+C 보로브레스 / Z+X 괴풍 / D+XC 라그나로크 / V+XC 용권괴풍 / Z+XC 화룡대거 / Q 청룡각성!",
+			}
 	return {}
+
+static func get_awakening_info(acc_id: AccessoryId) -> Dictionary:
+	match acc_id:
+		AccessoryId.RASENGAN_SCROLL:
+			return {"form": "kurama_9tails", "title": "구미 차크라 모드 각성!!", "color": Color(1.0, 0.56, 0.08)}
+		AccessoryId.OP_KAIDO:
+			return {"form": "kaido_dragon", "title": "청룡 인수형 각성!!", "color": Color(0.12, 0.78, 0.92)}
+		AccessoryId.RUBBER_FIST:
+			return {"form": "gear5_nika", "title": "기어 5 · 태양신 니카 각성!!", "color": Color(0.98, 0.99, 1.0)}
+		AccessoryId.NARUTO_ITACHI:
+			return {"form": "susanoo", "title": "만화경 · 스사노오 각성!!", "color": Color(1.0, 0.36, 0.08)}
+		AccessoryId.ADMIRAL_MAGMA:
+			return {"form": "admiral_logia", "title": "마그마 대분화 각성!!", "color": Color(1.0, 0.24, 0.03)}
+		AccessoryId.ADMIRAL_ICE:
+			return {"form": "admiral_logia", "title": "절대영도 빙하 각성!!", "color": Color(0.45, 0.94, 1.0)}
+		AccessoryId.ADMIRAL_LIGHT:
+			return {"form": "admiral_logia", "title": "팔척경 광속 각성!!", "color": Color(1.0, 0.90, 0.18)}
+		AccessoryId.LOL_YASUO:
+			return {"form": "lol_ascended", "title": "질풍의 화신 각성!!", "color": Color(0.22, 0.90, 1.0)}
+		AccessoryId.LOL_LEESIN:
+			return {"form": "lol_ascended", "title": "용의 영혼 각성!!", "color": Color(1.0, 0.48, 0.10)}
+		AccessoryId.LOL_ZED:
+			return {"form": "lol_ascended", "title": "그림자 군주 각성!!", "color": Color(0.92, 0.14, 0.48)}
+		AccessoryId.LOL_LUX:
+			return {"form": "lol_ascended", "title": "프리즘 대마법사 각성!!", "color": Color(1.0, 0.94, 0.38)}
+		AccessoryId.FLAME_GAUNTLET:
+			return {"form": "haki_emperor", "title": "대염제 각성!!", "color": Color(1.0, 0.34, 0.06)}
+		AccessoryId.WIND_KATANA:
+			return {"form": "haki_emperor", "title": "아수라 삼도류 각성!!", "color": Color(0.22, 0.96, 0.58)}
+		AccessoryId.OP_SHANKS:
+			return {"form": "haki_emperor", "title": "패왕색 각성!!", "color": Color(0.96, 0.12, 0.24)}
+		AccessoryId.OP_LAW:
+			return {"form": "haki_emperor", "title": "K-ROOM 각성!!", "color": Color(0.22, 0.94, 1.0)}
+		AccessoryId.NARUTO_PAIN:
+			return {"form": "haki_emperor", "title": "윤회안 육도 각성!!", "color": Color(0.72, 0.38, 1.0)}
+		AccessoryId.LIGHTNING_CLAW:
+			return {"form": "haki_emperor", "title": "주인 2단계 각성!!", "color": Color(0.32, 0.80, 1.0)}
+		AccessoryId.GRAVITY_HAMMER:
+			return {"form": "haki_emperor", "title": "패왕 중력 각성!!", "color": Color(0.76, 0.28, 1.0)}
+		_:
+			return {"form": "haki_emperor", "title": "오버드라이브 각성!!", "color": Color(0.20, 0.90, 1.0)}
 
 static func _make_move(
 	id: String,

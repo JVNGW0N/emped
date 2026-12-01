@@ -46,17 +46,20 @@ func _run() -> void:
 		if pill_txt.contains("3D 연습장") or pill_txt.contains("3D 본부"):
 			failed += 1
 			printerr("[HUD 3D WORDING] %s -> %s" % [str(sz), pill_txt])
+		if main.hud._p_awk_bar == null:
+			failed += 1
+			printerr("[HUD AWK BAR] Missing _p_awk_bar at %s" % str(sz))
 		failed += _check_visible_controls(main.hud, screen, "HUD@%s" % str(sz))
 		checked += 1
 
-		# 2) Check Main Lobby (Normal Game tab + Inline My Info 18 accessories + persistent chat focus)
+		# 2) Check Main Lobby (Normal Game tab + Inline My Info 19 accessories + persistent chat focus)
 		main.hud.show_lobby()
 		main.hud.set_lobby_main_tab("normal")
 		await process_frame
 		await process_frame
-		if main.hud._lobby_acc_btns.size() != 18:
+		if main.hud._lobby_acc_btns.size() != 19:
 			failed += 1
-			printerr("[LOBBY INLINE ACC COUNT] Expected 18 accessories in My Info, got %d" % main.hud._lobby_acc_btns.size())
+			printerr("[LOBBY INLINE ACC COUNT] Expected 19 accessories in My Info, got %d" % main.hud._lobby_acc_btns.size())
 		main.hud._lobby_chat_edit.grab_focus()
 		main.hud._lobby_chat_edit.text = "테스트 채팅"
 		main.hud._on_lobby_chat_submitted("테스트 채팅")

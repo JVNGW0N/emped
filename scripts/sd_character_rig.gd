@@ -24,6 +24,7 @@ var right_hand_attach: Node3D
 var accessory_head_attach: Node3D
 var accessory_back_attach: Node3D
 var style_ornament_root: Node3D
+var awakening_rig_root: Node3D
 
 var _primary_mat: ShaderMaterial
 var _secondary_mat: ShaderMaterial
@@ -42,6 +43,11 @@ var _anim_time: float = 0.0
 var _hit_flash_timer: float = 0.0
 var _prev_attack_phase: String = ""
 var _prev_state: int = 0
+var _awakening_form: String = ""
+var _awakening_chains: Array = []
+var _awakening_orbiters: Array = []
+var _saved_style_id: CharacterStyleData.StyleId = CharacterStyleData.StyleId.BRAWLER
+var _saved_style_cfg: Dictionary = {}
 
 func _init() -> void:
 	name = "SDCharacterRig"
@@ -82,65 +88,65 @@ func build() -> void:
 	body_pivot.name = "BodyPivot"
 	add_child(body_pivot)
 
-	# Layered Athletic Anime SD Torso (Clean Jacket + Raised Front Shirt V-Panel + Collar + Belt + Hips)
+	# Layered Heroic Shonen Torso (3.7-head proportion, athletic V-taper)
 	torso_pivot = Node3D.new()
 	torso_pivot.name = "TorsoPivot"
-	torso_pivot.position = Vector3(0.0, 0.62, 0.0)
+	torso_pivot.position = Vector3(0.0, 0.78, 0.0)
 	body_pivot.add_child(torso_pivot)
 
-	var jacket_core := _add_taper_cyl(torso_pivot, 0.275, 0.205, 0.50, Vector3(0.0, 0.26, 0.0), _primary_mat)
-	jacket_core.scale = Vector3(1.06, 1.0, 0.88)
-	var shirt_v := _add_taper_cyl(torso_pivot, 0.11, 0.055, 0.42, Vector3(0.0, 0.27, 0.165), _inner_mat) # Clean front undershirt V
+	var jacket_core := _add_taper_cyl(torso_pivot, 0.245, 0.165, 0.48, Vector3(0.0, 0.25, 0.0), _primary_mat)
+	jacket_core.scale = Vector3(1.06, 1.0, 0.84)
+	var shirt_v := _add_taper_cyl(torso_pivot, 0.095, 0.048, 0.40, Vector3(0.0, 0.26, 0.145), _inner_mat)
 	shirt_v.scale = Vector3(1.1, 1.0, 0.45)
 	for side in [-1.0, 1.0]:
-		var lapel := _add_capsule(torso_pivot, 0.036, 0.38, Vector3(side * 0.095, 0.28, 0.195), _secondary_mat)
+		var lapel := _add_capsule(torso_pivot, 0.032, 0.36, Vector3(side * 0.088, 0.27, 0.175), _secondary_mat)
 		lapel.rotation_degrees = Vector3(0.0, 0.0, side * 11.0)
-	_add_taper_cyl(torso_pivot, 0.195, 0.225, 0.13, Vector3(0.0, 0.51, -0.02), _secondary_mat) # High collar
-	_add_taper_cyl(torso_pivot, 0.23, 0.24, 0.11, Vector3(0.0, 0.02, 0.0), _secondary_mat) # Waist belt
-	_add_box(torso_pivot, Vector3(0.14, 0.09, 0.05), Vector3(0.0, 0.02, 0.225), _visor_mat) # Belt buckle
-	_add_taper_cyl(torso_pivot, 0.22, 0.25, 0.14, Vector3(0.0, -0.04, 0.0), _pants_mat) # Pelvis/hips
+	_add_taper_cyl(torso_pivot, 0.175, 0.205, 0.12, Vector3(0.0, 0.49, -0.015), _secondary_mat)
+	_add_taper_cyl(torso_pivot, 0.195, 0.205, 0.10, Vector3(0.0, 0.02, 0.0), _secondary_mat)
+	_add_box(torso_pivot, Vector3(0.12, 0.08, 0.05), Vector3(0.0, 0.02, 0.19), _visor_mat)
+	_add_taper_cyl(torso_pivot, 0.195, 0.22, 0.13, Vector3(0.0, -0.05, 0.0), _pants_mat)
 	for side in [-1.0, 1.0]:
-		var hem := _add_capsule(torso_pivot, 0.075, 0.18, Vector3(side * 0.21, 0.01, -0.02), _secondary_mat)
+		var hem := _add_capsule(torso_pivot, 0.065, 0.16, Vector3(side * 0.185, 0.01, -0.02), _secondary_mat)
 		hem.rotation_degrees = Vector3(0.0, 0.0, -side * 16.0)
 
-	# Expressive Sculpted Anime SD Head (Neck + Smooth Oval Face + Ears + Sleek Almond Eyes + Layered Hair)
+	# Sleek Heroic Anime Head (3.7-head proportion + scaled head sockets)
 	head_pivot = Node3D.new()
 	head_pivot.name = "HeadPivot"
-	head_pivot.position = Vector3(0.0, 0.57, 0.0)
+	head_pivot.position = Vector3(0.0, 0.51, 0.0)
 	torso_pivot.add_child(head_pivot)
 
-	_add_taper_cyl(head_pivot, 0.095, 0.105, 0.12, Vector3(0.0, 0.04, 0.0), _skin_mat)
-	var head_sphere := _add_sphere(head_pivot, 0.285, Vector3(0.0, 0.275, 0.0), _skin_mat)
-	head_sphere.scale = Vector3(0.96, 1.00, 0.94)
+	_add_taper_cyl(head_pivot, 0.075, 0.085, 0.11, Vector3(0.0, 0.035, 0.0), _skin_mat)
+	var head_sphere := _add_sphere(head_pivot, 0.215, Vector3(0.0, 0.22, 0.0), _skin_mat)
+	head_sphere.scale = Vector3(0.94, 1.02, 0.92)
 	for side in [-1.0, 1.0]:
-		var ear := _add_sphere(head_pivot, 0.046, Vector3(side * 0.265, 0.25, -0.02), _skin_mat)
+		var ear := _add_sphere(head_pivot, 0.036, Vector3(side * 0.20, 0.20, -0.015), _skin_mat)
 		ear.scale = Vector3(0.65, 1.05, 0.82)
 
-	# Layered Anime Hair Dome + Clean Forehead Bangs + Sideburns + Dynamic Crown Spikes
-	var hair_cap := _add_sphere(head_pivot, 0.30, Vector3(0.0, 0.34, -0.045), _hair_mat)
+	# Multi-Layered Swept Anime Hair + Bangs + Sideburns + Spikes
+	var hair_cap := _add_sphere(head_pivot, 0.228, Vector3(0.0, 0.275, -0.035), _hair_mat)
 	hair_cap.scale = Vector3(1.06, 0.92, 1.08)
 	for bang_def in [
-		[Vector3(-0.14, 0.445, 0.215), Vector3(122.0, 0.0, -18.0), 0.072, 0.17],
-		[Vector3(-0.05, 0.465, 0.228), Vector3(124.0, 0.0, -6.0), 0.080, 0.18],
-		[Vector3(0.06, 0.465, 0.228), Vector3(124.0, 0.0, 8.0), 0.078, 0.17],
-		[Vector3(0.15, 0.440, 0.210), Vector3(120.0, 0.0, 20.0), 0.070, 0.16],
-		[Vector3(0.0, 0.475, 0.205), Vector3(114.0, 0.0, 0.0), 0.090, 0.17],
+		[Vector3(-0.105, 0.345, 0.165), Vector3(122.0, 0.0, -18.0), 0.056, 0.13],
+		[Vector3(-0.038, 0.360, 0.174), Vector3(124.0, 0.0, -6.0), 0.062, 0.14],
+		[Vector3(0.045, 0.360, 0.174), Vector3(124.0, 0.0, 8.0), 0.060, 0.135],
+		[Vector3(0.112, 0.342, 0.160), Vector3(120.0, 0.0, 20.0), 0.054, 0.125],
+		[Vector3(0.0, 0.370, 0.158), Vector3(114.0, 0.0, 0.0), 0.070, 0.135],
 	]:
-		var bang := _add_taper_cyl(head_pivot, 0.008, bang_def[2], bang_def[3], bang_def[0], _hair_mat)
+		var bang := _add_taper_cyl(head_pivot, 0.006, bang_def[2], bang_def[3], bang_def[0], _hair_mat)
 		bang.rotation_degrees = bang_def[1]
 	for side in [-1.0, 1.0]:
-		var sb := _add_taper_cyl(head_pivot, 0.054, 0.012, 0.19, Vector3(side * 0.238, 0.22, 0.09), _hair_mat)
+		var sb := _add_taper_cyl(head_pivot, 0.042, 0.009, 0.145, Vector3(side * 0.180, 0.175, 0.07), _hair_mat)
 		sb.rotation_degrees = Vector3(12.0, 0.0, -side * 10.0)
 	for sp_def in [
-		[Vector3(-0.19, 0.52, 0.06), Vector3(18.0, 0.0, 34.0)],
-		[Vector3(0.0, 0.56, 0.04), Vector3(24.0, 0.0, 0.0)],
-		[Vector3(0.19, 0.52, 0.06), Vector3(18.0, 0.0, -34.0)],
-		[Vector3(0.0, 0.46, -0.26), Vector3(-46.0, 0.0, 0.0)],
+		[Vector3(-0.145, 0.40, 0.045), Vector3(18.0, 0.0, 34.0)],
+		[Vector3(0.0, 0.435, 0.03), Vector3(24.0, 0.0, 0.0)],
+		[Vector3(0.145, 0.40, 0.045), Vector3(18.0, 0.0, -34.0)],
+		[Vector3(0.0, 0.355, -0.20), Vector3(-46.0, 0.0, 0.0)],
 	]:
-		var tuft := _add_taper_cyl(head_pivot, 0.01, 0.10, 0.24, sp_def[0], _hair_mat)
+		var tuft := _add_taper_cyl(head_pivot, 0.008, 0.078, 0.185, sp_def[0], _hair_mat)
 		tuft.rotation_degrees = sp_def[1]
 
-	# Sleek Almond Anime Eyes (Sclera + Colored Iris + Dark Pupil + Catchlight + Determined Lash/Brow)
+	# Sharp Shonen Almond Eyes + Determined Lash/Brow + Smirk
 	var sclera_mat := StandardMaterial3D.new()
 	sclera_mat.albedo_color = Color(0.98, 0.99, 1.0)
 	sclera_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -156,117 +162,127 @@ func build() -> void:
 	brow_mat.albedo_color = Color(0.07, 0.08, 0.12)
 	brow_mat.roughness = 0.8
 
-	for sx in [-0.095, 0.095]:
+	for sx in [-0.072, 0.072]:
 		var side := signf(sx)
-		var sclera := _add_sphere(head_pivot, 0.050, Vector3(sx, 0.255, 0.256), sclera_mat)
-		sclera.scale = Vector3(1.12, 0.76, 0.28)
-		var iris := _add_sphere(head_pivot, 0.036, Vector3(sx * 0.96, 0.252, 0.264), _iris_mat)
+		var sclera := _add_sphere(head_pivot, 0.038, Vector3(sx, 0.205, 0.194), sclera_mat)
+		sclera.scale = Vector3(1.18, 0.68, 0.28)
+		var iris := _add_sphere(head_pivot, 0.027, Vector3(sx * 0.96, 0.203, 0.201), _iris_mat)
 		iris.scale = Vector3(0.95, 1.00, 0.30)
-		var pupil := _add_sphere(head_pivot, 0.020, Vector3(sx * 0.96, 0.250, 0.270), pupil_mat)
+		var pupil := _add_sphere(head_pivot, 0.015, Vector3(sx * 0.96, 0.202, 0.206), pupil_mat)
 		pupil.scale = Vector3(0.95, 1.00, 0.32)
-		var catch_dot := _add_sphere(head_pivot, 0.011, Vector3(sx + 0.015, 0.265, 0.275), catch_mat)
+		var catch_dot := _add_sphere(head_pivot, 0.008, Vector3(sx + 0.011, 0.214, 0.210), catch_mat)
 		catch_dot.scale = Vector3(1.0, 1.0, 0.5)
-		var brow := _add_capsule(head_pivot, 0.017, 0.118, Vector3(sx, 0.305, 0.260), brow_mat)
+		var brow := _add_capsule(head_pivot, 0.013, 0.092, Vector3(sx, 0.242, 0.198), brow_mat)
 		brow.rotation_degrees = Vector3(0.0, 0.0, 90.0 - side * 14.0)
 
-	var smirk := _add_capsule(head_pivot, 0.008, 0.056, Vector3(0.006, 0.155, 0.264), brow_mat)
+	var smirk := _add_capsule(head_pivot, 0.006, 0.044, Vector3(0.005, 0.125, 0.198), brow_mat)
 	smirk.rotation_degrees = Vector3(0.0, 0.0, 84.0)
 
 	style_ornament_root = Node3D.new()
 	style_ornament_root.name = "StyleOrnaments"
+	style_ornament_root.scale = Vector3.ONE * 0.78
 	head_pivot.add_child(style_ornament_root)
 
 	accessory_head_attach = Node3D.new()
 	accessory_head_attach.name = "AccessoryHeadAttach"
+	accessory_head_attach.position = Vector3(0.0, -0.04, 0.0)
+	accessory_head_attach.scale = Vector3.ONE * 0.80
 	head_pivot.add_child(accessory_head_attach)
 
 	accessory_back_attach = Node3D.new()
 	accessory_back_attach.name = "AccessoryBackAttach"
-	accessory_back_attach.position = Vector3(0.0, 0.30, -0.23)
+	accessory_back_attach.position = Vector3(0.0, 0.28, -0.19)
 	torso_pivot.add_child(accessory_back_attach)
 
-	# Articulated 2-Bone Arms (Sleeved Upper Arm -> Elbow Pivot -> Forearm + Gauntlet Cuff + Chunky Fighting Glove)
+	awakening_rig_root = Node3D.new()
+	awakening_rig_root.name = "AwakeningRigRoot"
+	awakening_rig_root.position = Vector3(0.0, 0.12, 0.0)
+	torso_pivot.add_child(awakening_rig_root)
+
+	# Longer Articulated 2-Bone Martial-Arts Arms
 	left_arm_pivot = Node3D.new()
 	left_arm_pivot.name = "LeftArmPivot"
-	left_arm_pivot.position = Vector3(-0.34, 0.45, 0.0)
+	left_arm_pivot.position = Vector3(-0.295, 0.42, 0.0)
 	torso_pivot.add_child(left_arm_pivot)
-	_add_sphere(left_arm_pivot, 0.13, Vector3(0.0, 0.02, 0.0), _primary_mat)
-	_add_taper_cyl(left_arm_pivot, 0.105, 0.088, 0.18, Vector3(0.0, -0.07, 0.0), _secondary_mat)
-	_add_capsule(left_arm_pivot, 0.072, 0.23, Vector3(0.0, -0.12, 0.0), _skin_mat)
+	_add_sphere(left_arm_pivot, 0.105, Vector3(0.0, 0.02, 0.0), _primary_mat)
+	_add_taper_cyl(left_arm_pivot, 0.088, 0.074, 0.18, Vector3(0.0, -0.07, 0.0), _secondary_mat)
+	_add_capsule(left_arm_pivot, 0.062, 0.25, Vector3(0.0, -0.13, 0.0), _skin_mat)
 	left_elbow_pivot = Node3D.new()
 	left_elbow_pivot.name = "LeftElbowPivot"
-	left_elbow_pivot.position = Vector3(0.0, -0.22, 0.0)
+	left_elbow_pivot.position = Vector3(0.0, -0.25, 0.0)
 	left_arm_pivot.add_child(left_elbow_pivot)
-	_add_capsule(left_elbow_pivot, 0.068, 0.20, Vector3(0.0, -0.09, 0.0), _skin_mat)
-	_add_taper_cyl(left_elbow_pivot, 0.088, 0.076, 0.09, Vector3(0.0, -0.15, 0.0), _secondary_mat)
-	var l_glove := _add_sphere(left_elbow_pivot, 0.112, Vector3(0.0, -0.23, 0.02), _glove_mat)
+	_add_capsule(left_elbow_pivot, 0.058, 0.23, Vector3(0.0, -0.105, 0.0), _skin_mat)
+	_add_taper_cyl(left_elbow_pivot, 0.076, 0.066, 0.09, Vector3(0.0, -0.16, 0.0), _secondary_mat)
+	var l_glove := _add_sphere(left_elbow_pivot, 0.095, Vector3(0.0, -0.25, 0.02), _glove_mat)
 	l_glove.scale = Vector3(1.12, 0.96, 1.18)
-	_add_capsule(left_elbow_pivot, 0.032, 0.12, Vector3(0.0, -0.23, 0.09), _inner_mat).rotation_degrees = Vector3(0.0, 0.0, 90.0)
-	_add_sphere(left_elbow_pivot, 0.045, Vector3(0.085, -0.21, 0.04), _glove_mat)
+	_add_capsule(left_elbow_pivot, 0.028, 0.105, Vector3(0.0, -0.25, 0.08), _inner_mat).rotation_degrees = Vector3(0.0, 0.0, 90.0)
+	_add_sphere(left_elbow_pivot, 0.038, Vector3(0.074, -0.23, 0.04), _glove_mat)
 	left_hand_attach = Node3D.new()
 	left_hand_attach.name = "LeftHandAttach"
-	left_hand_attach.position = Vector3(0.0, -0.23, 0.04)
+	left_hand_attach.position = Vector3(0.0, -0.25, 0.04)
 	left_elbow_pivot.add_child(left_hand_attach)
 
 	right_arm_pivot = Node3D.new()
 	right_arm_pivot.name = "RightArmPivot"
-	right_arm_pivot.position = Vector3(0.34, 0.45, 0.0)
+	right_arm_pivot.position = Vector3(0.295, 0.42, 0.0)
 	torso_pivot.add_child(right_arm_pivot)
-	_add_sphere(right_arm_pivot, 0.13, Vector3(0.0, 0.02, 0.0), _primary_mat)
-	_add_taper_cyl(right_arm_pivot, 0.105, 0.088, 0.18, Vector3(0.0, -0.07, 0.0), _secondary_mat)
-	_add_capsule(right_arm_pivot, 0.072, 0.23, Vector3(0.0, -0.12, 0.0), _skin_mat)
+	_add_sphere(right_arm_pivot, 0.105, Vector3(0.0, 0.02, 0.0), _primary_mat)
+	_add_taper_cyl(right_arm_pivot, 0.088, 0.074, 0.18, Vector3(0.0, -0.07, 0.0), _secondary_mat)
+	_add_capsule(right_arm_pivot, 0.062, 0.25, Vector3(0.0, -0.13, 0.0), _skin_mat)
 	right_elbow_pivot = Node3D.new()
 	right_elbow_pivot.name = "RightElbowPivot"
-	right_elbow_pivot.position = Vector3(0.0, -0.22, 0.0)
+	right_elbow_pivot.position = Vector3(0.0, -0.25, 0.0)
 	right_arm_pivot.add_child(right_elbow_pivot)
-	_add_capsule(right_elbow_pivot, 0.068, 0.20, Vector3(0.0, -0.09, 0.0), _skin_mat)
-	_add_taper_cyl(right_elbow_pivot, 0.088, 0.076, 0.09, Vector3(0.0, -0.15, 0.0), _secondary_mat)
-	var r_glove := _add_sphere(right_elbow_pivot, 0.112, Vector3(0.0, -0.23, 0.02), _glove_mat)
+	_add_capsule(right_elbow_pivot, 0.058, 0.23, Vector3(0.0, -0.105, 0.0), _skin_mat)
+	_add_taper_cyl(right_elbow_pivot, 0.076, 0.066, 0.09, Vector3(0.0, -0.16, 0.0), _secondary_mat)
+	var r_glove := _add_sphere(right_elbow_pivot, 0.095, Vector3(0.0, -0.25, 0.02), _glove_mat)
 	r_glove.scale = Vector3(1.12, 0.96, 1.18)
-	_add_capsule(right_elbow_pivot, 0.032, 0.12, Vector3(0.0, -0.23, 0.09), _inner_mat).rotation_degrees = Vector3(0.0, 0.0, 90.0)
-	_add_sphere(right_elbow_pivot, 0.045, Vector3(-0.085, -0.21, 0.04), _glove_mat)
+	_add_capsule(right_elbow_pivot, 0.028, 0.105, Vector3(0.0, -0.25, 0.08), _inner_mat).rotation_degrees = Vector3(0.0, 0.0, 90.0)
+	_add_sphere(right_elbow_pivot, 0.038, Vector3(-0.074, -0.23, 0.04), _glove_mat)
 	right_hand_attach = Node3D.new()
 	right_hand_attach.name = "RightHandAttach"
-	right_hand_attach.position = Vector3(0.0, -0.23, 0.04)
+	right_hand_attach.position = Vector3(0.0, -0.25, 0.04)
 	right_elbow_pivot.add_child(right_hand_attach)
 
-	# Articulated 2-Bone Legs (Athletic Trousers + Knee Pad + Shin Wrap + Stylized Sneakers with White Soles)
+	# Longer Articulated 2-Bone Martial-Arts Legs (3.7-head proportion -> ~0.78m hip height)
 	left_leg_pivot = Node3D.new()
 	left_leg_pivot.name = "LeftLegPivot"
-	left_leg_pivot.position = Vector3(-0.145, 0.58, 0.0)
+	left_leg_pivot.position = Vector3(-0.13, 0.74, 0.0)
 	body_pivot.add_child(left_leg_pivot)
-	_add_taper_cyl(left_leg_pivot, 0.125, 0.095, 0.27, Vector3(0.0, -0.12, 0.0), _pants_mat)
+	_add_taper_cyl(left_leg_pivot, 0.115, 0.085, 0.36, Vector3(0.0, -0.17, 0.0), _pants_mat)
 	left_knee_pivot = Node3D.new()
 	left_knee_pivot.name = "LeftKneePivot"
-	left_knee_pivot.position = Vector3(0.0, -0.24, 0.0)
+	left_knee_pivot.position = Vector3(0.0, -0.35, 0.0)
 	left_leg_pivot.add_child(left_knee_pivot)
-	_add_sphere(left_knee_pivot, 0.068, Vector3(0.0, -0.02, 0.068), _secondary_mat) # Knee pad
-	_add_taper_cyl(left_knee_pivot, 0.092, 0.074, 0.23, Vector3(0.0, -0.12, 0.0), _pants_mat)
-	_add_taper_cyl(left_knee_pivot, 0.082, 0.082, 0.06, Vector3(0.0, -0.22, 0.0), _inner_mat)
-	var lb := _add_capsule(left_knee_pivot, 0.092, 0.26, Vector3(0.0, -0.265, 0.055), _shoe_mat)
+	_add_sphere(left_knee_pivot, 0.056, Vector3(0.0, -0.01, 0.062), _secondary_mat)
+	_add_taper_cyl(left_knee_pivot, 0.082, 0.065, 0.33, Vector3(0.0, -0.165, 0.0), _pants_mat)
+	_add_taper_cyl(left_knee_pivot, 0.074, 0.074, 0.06, Vector3(0.0, -0.30, 0.0), _inner_mat)
+	var lb := _add_capsule(left_knee_pivot, 0.084, 0.25, Vector3(0.0, -0.34, 0.055), _shoe_mat)
 	lb.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	_add_box(left_knee_pivot, Vector3(0.18, 0.042, 0.30), Vector3(0.0, -0.315, 0.055), _inner_mat) # White sneaker sole
-	_add_sphere(left_knee_pivot, 0.072, Vector3(0.0, -0.27, 0.16), _inner_mat).scale = Vector3(1.05, 0.78, 0.75)
+	_add_box(left_knee_pivot, Vector3(0.165, 0.040, 0.29), Vector3(0.0, -0.382, 0.055), _inner_mat)
+	_add_sphere(left_knee_pivot, 0.066, Vector3(0.0, -0.345, 0.15), _inner_mat).scale = Vector3(1.05, 0.78, 0.75)
 
 	right_leg_pivot = Node3D.new()
 	right_leg_pivot.name = "RightLegPivot"
-	right_leg_pivot.position = Vector3(0.145, 0.58, 0.0)
+	right_leg_pivot.position = Vector3(0.13, 0.74, 0.0)
 	body_pivot.add_child(right_leg_pivot)
-	_add_taper_cyl(right_leg_pivot, 0.125, 0.095, 0.27, Vector3(0.0, -0.12, 0.0), _pants_mat)
+	_add_taper_cyl(right_leg_pivot, 0.115, 0.085, 0.36, Vector3(0.0, -0.17, 0.0), _pants_mat)
 	right_knee_pivot = Node3D.new()
 	right_knee_pivot.name = "RightKneePivot"
-	right_knee_pivot.position = Vector3(0.0, -0.24, 0.0)
+	right_knee_pivot.position = Vector3(0.0, -0.35, 0.0)
 	right_leg_pivot.add_child(right_knee_pivot)
-	_add_sphere(right_knee_pivot, 0.068, Vector3(0.0, -0.02, 0.068), _secondary_mat) # Knee pad
-	_add_taper_cyl(right_knee_pivot, 0.092, 0.074, 0.23, Vector3(0.0, -0.12, 0.0), _pants_mat)
-	_add_taper_cyl(right_knee_pivot, 0.082, 0.082, 0.06, Vector3(0.0, -0.22, 0.0), _inner_mat)
-	var rb := _add_capsule(right_knee_pivot, 0.092, 0.26, Vector3(0.0, -0.265, 0.055), _shoe_mat)
+	_add_sphere(right_knee_pivot, 0.056, Vector3(0.0, -0.01, 0.062), _secondary_mat)
+	_add_taper_cyl(right_knee_pivot, 0.082, 0.065, 0.33, Vector3(0.0, -0.165, 0.0), _pants_mat)
+	_add_taper_cyl(right_knee_pivot, 0.074, 0.074, 0.06, Vector3(0.0, -0.30, 0.0), _inner_mat)
+	var rb := _add_capsule(right_knee_pivot, 0.084, 0.25, Vector3(0.0, -0.34, 0.055), _shoe_mat)
 	rb.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	_add_box(right_knee_pivot, Vector3(0.18, 0.042, 0.30), Vector3(0.0, -0.315, 0.055), _inner_mat) # White sneaker sole
-	_add_sphere(right_knee_pivot, 0.072, Vector3(0.0, -0.27, 0.16), _inner_mat).scale = Vector3(1.05, 0.78, 0.75)
+	_add_box(right_knee_pivot, Vector3(0.165, 0.040, 0.29), Vector3(0.0, -0.382, 0.055), _inner_mat)
+	_add_sphere(right_knee_pivot, 0.066, Vector3(0.0, -0.345, 0.15), _inner_mat).scale = Vector3(1.05, 0.78, 0.75)
 
 func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictionary) -> void:
 	build()
+	_saved_style_id = style_id
+	_saved_style_cfg = style_cfg.duplicate()
 	var main_col: Color = style_cfg.get("color", Color(0.2, 0.48, 0.96))
 	var visor_col: Color = style_cfg.get("visor_color", Color(0.85, 0.94, 1.0))
 
@@ -725,7 +741,7 @@ func update_pose(
 					r_elbow = Vector3(-0.05, 0.0, 0.0)
 					l_arm = Vector3(0.35, 0.25, 0.20)
 					l_elbow = Vector3(-1.55, 0.0, 0.0)
-					if attack_id in ["a_b_bazooka", "z_final_spark"]:
+					if attack_id in ["a_b_bazooka", "z_final_spark", "a_s_kaido_bolo"]:
 						target_torso_rot.y = 0.0
 						l_arm = Vector3(-1.58, -0.12, 0.02)
 						l_elbow = Vector3(-0.05, 0.0, 0.0)
@@ -817,6 +833,232 @@ func update_pose(
 
 	_prev_attack_phase = attack_phase
 	_prev_state = state
+
+	# Animate articulated Awakening transformation limbs/chains & orbiting aura parts
+	for ch in _awakening_chains:
+		var nodes: Array = ch["nodes"]
+		var base_rots: Array = ch["base_rots"]
+		var ph: float = float(ch["phase"])
+		var amp: float = float(ch["amp"])
+		var spd: float = float(ch["speed"])
+		for si in nodes.size():
+			var seg := nodes[si] as Node3D
+			if is_instance_valid(seg):
+				var br: Vector3 = base_rots[si]
+				var sway := sin(_anim_time * spd + ph - float(si) * 0.85) * amp
+				seg.rotation = Vector3(br.x + sway * 0.45, br.y + sway, br.z + sway * 0.25)
+	for orb_idx in _awakening_orbiters.size():
+		var orb := _awakening_orbiters[orb_idx] as Node3D
+		if is_instance_valid(orb):
+			if orb.has_meta("orbit_spin"):
+				orb.rotation.z += delta * float(orb.get_meta("orbit_spin"))
+			if orb.has_meta("hover_y"):
+				var by := float(orb.get_meta("hover_y"))
+				orb.position.y = by + sin(_anim_time * 4.2 + float(orb_idx) * 1.1) * 0.045
+
+func _make_emissive_awakening_mat(col: Color, alpha: float = 0.88, energy: float = 2.4) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(col.r, col.g, col.b, alpha)
+	m.emission_enabled = true
+	m.emission = col
+	m.emission_energy_multiplier = energy
+	if alpha < 0.99:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return m
+
+func set_awakening_form(form_id: String, accent_col: Color = Color(1.0, 0.55, 0.1)) -> void:
+	build()
+	_awakening_form = form_id
+	_awakening_chains.clear()
+	_awakening_orbiters.clear()
+	if awakening_rig_root:
+		for c in awakening_rig_root.get_children():
+			c.queue_free()
+
+	if form_id == "":
+		if not _saved_style_cfg.is_empty():
+			apply_style_visuals(_saved_style_id, _saved_style_cfg)
+		return
+
+	if form_id == "kurama_9tails":
+		var k_gold := Color(1.0, 0.58, 0.10)
+		var k_rim := Color(1.0, 0.90, 0.28)
+		_primary_mat.set_shader_parameter("albedo_color", k_gold)
+		_primary_mat.set_shader_parameter("rim_color", k_rim)
+		_hair_mat.set_shader_parameter("albedo_color", Color(1.0, 0.72, 0.18))
+		_iris_mat.albedo_color = Color(1.0, 0.18, 0.12)
+		_iris_mat.emission = Color(1.0, 0.28, 0.12)
+
+		var tail_mat := _make_emissive_awakening_mat(Color(1.0, 0.56, 0.08), 0.76, 2.7)
+		var tip_mat := _make_emissive_awakening_mat(Color(1.0, 0.92, 0.42), 0.82, 3.2)
+		for ti in 9:
+			var t_norm := (float(ti) / 8.0) * 2.0 - 1.0 # -1.0 .. +1.0
+			var root_p := Node3D.new()
+			root_p.position = Vector3(t_norm * 0.18, -0.04, -0.14)
+			var base_r0 := Vector3(deg_to_rad(-28.0 - absf(t_norm) * 18.0), deg_to_rad(-t_norm * 68.0), 0.0)
+			root_p.rotation = base_r0
+			awakening_rig_root.add_child(root_p)
+
+			var seg0 := _add_taper_cyl(root_p, 0.065, 0.048, 0.34, Vector3(0.0, 0.0, -0.17), tail_mat)
+			seg0.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+
+			var p1 := Node3D.new()
+			p1.position = Vector3(0.0, 0.0, -0.32)
+			var base_r1 := Vector3(deg_to_rad(14.0), deg_to_rad(-t_norm * 12.0), 0.0)
+			p1.rotation = base_r1
+			root_p.add_child(p1)
+			var seg1 := _add_taper_cyl(p1, 0.056, 0.065, 0.34, Vector3(0.0, 0.0, -0.17), tail_mat)
+			seg1.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+
+			var p2 := Node3D.new()
+			p2.position = Vector3(0.0, 0.0, -0.32)
+			var base_r2 := Vector3(deg_to_rad(18.0), 0.0, 0.0)
+			p2.rotation = base_r2
+			p1.add_child(p2)
+			var seg2 := _add_taper_cyl(p2, 0.012, 0.056, 0.34, Vector3(0.0, 0.0, -0.17), tip_mat)
+			seg2.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+
+			_awakening_chains.append({
+				"nodes": [root_p, p1, p2],
+				"base_rots": [base_r0, base_r1, base_r2],
+				"phase": float(ti) * 0.72,
+				"amp": 0.22,
+				"speed": 5.4,
+			})
+
+		for ri in 2:
+			var ring := _add_taper_cyl(awakening_rig_root, 0.55 + float(ri) * 0.14, 0.55 + float(ri) * 0.14, 0.03, Vector3(0.0, 0.10 + float(ri) * 0.18, 0.0), _make_emissive_awakening_mat(k_rim, 0.72, 2.8))
+			ring.set_meta("orbit_spin", 2.2 if ri == 0 else -2.6)
+			ring.set_meta("hover_y", ring.position.y)
+			_awakening_orbiters.append(ring)
+
+	elif form_id == "kaido_dragon":
+		var scale_teal := Color(0.08, 0.62, 0.78)
+		var haki_purp := Color(0.75, 0.24, 1.0)
+		_primary_mat.set_shader_parameter("albedo_color", scale_teal)
+		_primary_mat.set_shader_parameter("rim_color", haki_purp)
+		_secondary_mat.set_shader_parameter("albedo_color", Color(0.10, 0.22, 0.36))
+
+		var tail_mat := _make_emissive_awakening_mat(scale_teal, 0.94, 1.35)
+		var fin_mat := _make_emissive_awakening_mat(Color(0.24, 0.92, 0.98), 0.92, 2.2)
+		var t_nodes: Array = []
+		var t_rots: Array = []
+		var parent_node: Node3D = awakening_rig_root
+		for si in 4:
+			var jp := Node3D.new()
+			jp.position = Vector3(0.0, -0.06, -0.16) if si == 0 else Vector3(0.0, 0.0, -0.34)
+			var br := Vector3(deg_to_rad(-16.0 + float(si) * 8.0), 0.0, 0.0)
+			jp.rotation = br
+			parent_node.add_child(jp)
+			var r_b := 0.13 - float(si) * 0.025
+			var seg := _add_taper_cyl(jp, r_b - 0.022, r_b, 0.36, Vector3(0.0, 0.0, -0.18), tail_mat)
+			seg.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+			_add_taper_cyl(jp, 0.008, 0.042, 0.14, Vector3(0.0, r_b + 0.04, -0.18), fin_mat)
+			t_nodes.append(jp)
+			t_rots.append(br)
+			parent_node = jp
+		_awakening_chains.append({"nodes": t_nodes, "base_rots": t_rots, "phase": 0.0, "amp": 0.28, "speed": 4.5})
+
+		# 6 Orbiting Flame Clouds (Homuragumo)
+		var cloud_mat := _make_emissive_awakening_mat(Color(1.0, 0.38, 0.12), 0.86, 2.4)
+		for ci in 6:
+			var ang := float(ci) * TAU / 6.0
+			var cpos := Vector3(cos(ang) * 0.58, 0.18 + sin(ang * 2.0) * 0.12, sin(ang) * 0.42 - 0.12)
+			var cl := _add_sphere(awakening_rig_root, 0.14, cpos, cloud_mat)
+			cl.scale = Vector3(1.25, 0.85, 1.1)
+			cl.set_meta("hover_y", cpos.y)
+			_awakening_orbiters.append(cl)
+
+		# Glowing Azure Dragon Horns
+		for side in [-1.0, 1.0]:
+			var horn := _add_taper_cyl(awakening_rig_root, 0.014, 0.058, 0.46, Vector3(side * 0.18, 0.72, 0.02), fin_mat)
+			horn.rotation_degrees = Vector3(-12.0, 0.0, -side * 34.0)
+
+	elif form_id == "gear5_nika":
+		var nika_white := Color(0.98, 0.99, 1.0)
+		_hair_mat.set_shader_parameter("albedo_color", nika_white)
+		_primary_mat.set_shader_parameter("albedo_color", nika_white)
+		_primary_mat.set_shader_parameter("rim_color", Color(1.0, 0.78, 0.25))
+		_secondary_mat.set_shader_parameter("albedo_color", Color(0.82, 0.86, 0.96))
+		_pants_mat.set_shader_parameter("albedo_color", nika_white)
+		_iris_mat.albedo_color = Color(1.0, 0.22, 0.28)
+		_iris_mat.emission = Color(1.0, 0.32, 0.35)
+
+		var cloud_mat := _make_emissive_awakening_mat(Color(0.98, 0.98, 1.0), 0.90, 1.9)
+		for ci in 10:
+			var u := (float(ci) / 9.0) * PI
+			var cpos := Vector3(cos(u) * 0.56, 0.22 + sin(u) * 0.42, -0.22)
+			var cl := _add_sphere(awakening_rig_root, 0.135, cpos, cloud_mat)
+			cl.set_meta("hover_y", cpos.y)
+			_awakening_orbiters.append(cl)
+
+	elif form_id == "susanoo":
+		var rib_mat := _make_emissive_awakening_mat(Color(1.0, 0.34, 0.06), 0.48, 2.8)
+		var spine := _add_taper_cyl(awakening_rig_root, 0.09, 0.09, 1.05, Vector3(0.0, 0.20, -0.45), rib_mat)
+		_awakening_orbiters.append(spine)
+		for ri in 3:
+			var y_r := 0.02 + float(ri) * 0.24
+			for side in [-1.0, 1.0]:
+				var rib := _add_capsule(awakening_rig_root, 0.055, 0.72, Vector3(side * 0.48, y_r, -0.06), rib_mat)
+				rib.rotation_degrees = Vector3(88.0, -side * 28.0, 0.0)
+				_awakening_orbiters.append(rib)
+		for side in [-1.0, 1.0]:
+			var s_arm := _add_taper_cyl(awakening_rig_root, 0.12, 0.09, 0.62, Vector3(side * 0.78, 0.25, 0.14), rib_mat)
+			s_arm.rotation_degrees = Vector3(68.0, 0.0, -side * 16.0)
+			s_arm.set_meta("hover_y", 0.25)
+			_awakening_orbiters.append(s_arm)
+			var s_fist := _add_sphere(awakening_rig_root, 0.20, Vector3(side * 0.84, 0.16, 0.46), rib_mat)
+			s_fist.set_meta("hover_y", 0.16)
+			_awakening_orbiters.append(s_fist)
+
+	elif form_id == "admiral_logia":
+		var e_mat := _make_emissive_awakening_mat(accent_col, 0.78, 2.8)
+		for wi in 6:
+			var ang := float(wi) * TAU / 6.0
+			var shard := _add_taper_cyl(awakening_rig_root, 0.01, 0.075, 0.44, Vector3(cos(ang) * 0.56, 0.24, sin(ang) * 0.36 - 0.12), e_mat)
+			shard.rotation_degrees = Vector3(0.0, 0.0, -rad_to_deg(ang) * 0.35)
+			shard.set_meta("hover_y", 0.24)
+			_awakening_orbiters.append(shard)
+
+	else: # "lol_ascended" / "haki_emperor"
+		var a_mat := _make_emissive_awakening_mat(accent_col, 0.78, 2.8)
+		_primary_mat.set_shader_parameter("rim_color", accent_col.lightened(0.35))
+		for side in [-1.0, 1.0]:
+			var c0 := Node3D.new()
+			c0.position = Vector3(side * 0.22, 0.32, -0.18)
+			var r0 := Vector3(deg_to_rad(-18.0), deg_to_rad(-side * 28.0), 0.0)
+			c0.rotation = r0
+			awakening_rig_root.add_child(c0)
+			_add_box(c0, Vector3(0.14, 0.025, 0.38), Vector3(0.0, 0.0, -0.19), a_mat)
+
+			var c1 := Node3D.new()
+			c1.position = Vector3(0.0, 0.0, -0.36)
+			var r1 := Vector3(deg_to_rad(12.0), 0.0, 0.0)
+			c1.rotation = r1
+			c0.add_child(c1)
+			_add_box(c1, Vector3(0.11, 0.02, 0.38), Vector3(0.0, 0.0, -0.19), a_mat)
+
+			var c2 := Node3D.new()
+			c2.position = Vector3(0.0, 0.0, -0.36)
+			var r2 := Vector3(deg_to_rad(14.0), 0.0, 0.0)
+			c2.rotation = r2
+			c1.add_child(c2)
+			_add_box(c2, Vector3(0.06, 0.018, 0.34), Vector3(0.0, 0.0, -0.17), a_mat)
+
+			_awakening_chains.append({"nodes": [c0, c1, c2], "base_rots": [r0, r1, r2], "phase": side * 1.4, "amp": 0.25, "speed": 5.8})
+
+		var h_ring := MeshInstance3D.new()
+		var htor := TorusMesh.new()
+		htor.inner_radius = 0.56
+		htor.outer_radius = 0.62
+		h_ring.mesh = htor
+		h_ring.position = Vector3(0.0, 0.16, 0.0)
+		h_ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		h_ring.material_override = a_mat
+		h_ring.set_meta("orbit_spin", 2.4)
+		h_ring.set_meta("hover_y", 0.16)
+		awakening_rig_root.add_child(h_ring)
+		_awakening_orbiters.append(h_ring)
 
 func _apply_flash_state(active: bool) -> void:
 	for m in _toon_mats:

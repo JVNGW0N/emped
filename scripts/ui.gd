@@ -96,6 +96,10 @@ var _p_mp_val_lbl: Label
 var _p_gd_bar: ProgressBar
 var _p_gd_fill: StyleBoxFlat
 var _p_gd_val_lbl: Label
+var _p_awk_bar: ProgressBar
+var _p_awk_fill: StyleBoxFlat
+var _p_awk_val_lbl: Label
+var _p_awk_btn: Button
 var _p_item_chip: PanelContainer
 var _p_item_lbl: Label
 
@@ -603,6 +607,23 @@ func _refresh_hud() -> void:
 		_p_gd_val_lbl.text = "%d%%" % int(round(p_gd_ratio * 100.0))
 		_p_gd_fill.bg_color = _guard_color(p_gd_ratio)
 
+		if _p_awk_bar:
+			_p_awk_bar.max_value = _player.max_awakening_gauge
+			if _player.is_awakened:
+				_p_awk_bar.value = clampf((_player.awakening_timer / maxf(FighterBase.AWAKENING_DURATION, 0.01)) * _player.max_awakening_gauge, 0.0, _player.max_awakening_gauge)
+				_p_awk_val_lbl.text = "각성 %.1fs" % maxf(_player.awakening_timer, 0.0)
+				_p_awk_fill.bg_color = Color(1.0, 0.78, 0.18)
+			elif _player.awakening_gauge >= _player.max_awakening_gauge:
+				_p_awk_bar.value = _player.max_awakening_gauge
+				_p_awk_val_lbl.text = "[Q] READY!"
+				_p_awk_fill.bg_color = Color(1.0, 0.56, 0.14)
+			else:
+				_p_awk_bar.value = _player.awakening_gauge
+				_p_awk_val_lbl.text = "%d%%" % int(floor(_player.awakening_gauge))
+				_p_awk_fill.bg_color = Color(0.86, 0.42, 0.14)
+		if _p_awk_btn:
+			_p_awk_btn.visible = (not _player.is_awakened and _player.awakening_gauge >= _player.max_awakening_gauge)
+
 		var is_hq := (_main != null and _main.current_mode == MainGame.GameMode.HQ_TRAINING)
 		_p_stocks_lbl.text = "∞" if is_hq else _format_stocks(_player.stocks, _main.match_stocks if _main else 3)
 
@@ -793,6 +814,22 @@ func _build_in_match_hud(parent: Control) -> void:
 	_p_gd_fill = gd_row["fill"]
 	_p_gd_val_lbl = gd_row["val"]
 	lv.add_child(gd_row["container"])
+
+	var awk_row := _make_slim_bar_row("AWK", Color(1.0, 0.56, 0.14), 8, true, 28, true)
+	_p_awk_bar = awk_row["bar"]
+	_p_awk_fill = awk_row["fill"]
+	_p_awk_val_lbl = awk_row["val"]
+	lv.add_child(awk_row["container"])
+
+	_p_awk_btn = _make_compact_pill_btn("🔥 [Q] 각성 발동!", Color(0.95, 0.42, 0.10))
+	_p_awk_btn.custom_minimum_size = Vector2(0, 22)
+	_p_awk_btn.add_theme_font_size_override("font_size", 11)
+	_p_awk_btn.visible = false
+	_p_awk_btn.pressed.connect(func() -> void:
+		if is_instance_valid(_player):
+			_player.try_activate_awakening()
+	)
+	lv.add_child(_p_awk_btn)
 
 	_p_item_chip = PanelContainer.new()
 	_p_item_chip.visible = false
@@ -1081,7 +1118,7 @@ func _build_in_match_hud(parent: Control) -> void:
 	bottom_wrap.add_child(key_bar)
 
 	var help_lbl := Label.new()
-	help_lbl.text = "[방향×2] 대시 • [V] 점프/낙법 • [C] 약 • [X(꾹)] 강/브레이크 • [X+C] 가드 • [Z] 정지록온(+C/+X/+XC) • [F] 잡기 • [1~0] 장비"
+	help_lbl.text = "[방향×2] 대시 • [V] 점프/낙법 • [C] 약 • [X(꾹)] 강/브레이크 • [X+C] 가드 • [Z] 정지록온 • [Q] 각성 • [F] 잡기 • [1~0] 장비"
 	help_lbl.add_theme_font_size_override("font_size", 11)
 	help_lbl.add_theme_color_override("font_color", Color(0.84, 0.90, 0.98))
 	key_bar.add_child(help_lbl)
@@ -1301,6 +1338,11 @@ func _sync_preview_rig(stage: Dictionary) -> void:
 		_clone_socket_meshes(_player.sd_rig.right_hand_attach, rig.right_hand_attach)
 		_clone_socket_meshes(_player.sd_rig.accessory_head_attach, rig.accessory_head_attach)
 		_clone_socket_meshes(_player.sd_rig.accessory_back_attach, rig.accessory_back_attach)
+	if _player.is_awakened:
+		var aw := CharacterStyleData.get_awakening_info(_player.accessory_id)
+		rig.set_awakening_form(str(aw.get("form", "")), aw.get("color", acc_col))
+	else:
+		rig.set_awakening_form("", acc_col)
 
 func _clone_socket_meshes(src: Node3D, dst: Node3D) -> void:
 	if src == null or dst == null:
@@ -1705,7 +1747,7 @@ func _build_lobby_screen(parent: Control) -> void:
 	chal_vbox.add_child(_make_challenge_card(
 		"연습장  (자유 훈련 모드)",
 		"[연습모드 · 무한 MP]",
-		"무한 MP · 연습 샌드백(대기/가드/반격 전환) · [내 정보]에서 고른 18종 액세서리 & 콤보 자유 테스트!",
+		"무한 MP · 연습 샌드백(대기/가드/반격 전환) · [내 정보]에서 고른 19종 액세서리 & Q각성 자유 테스트!",
 		COL_GREEN,
 		"연습장 입장",
 		func() -> void:
@@ -1725,7 +1767,7 @@ func _build_lobby_screen(parent: Control) -> void:
 	chal_vbox.add_child(_make_challenge_card(
 		"챌린지 : 3-WAVE 보스 러시",
 		"[3-WAVE BOSS]",
-		"WAVE 1 수련생 → WAVE 2 뇌전 암부×밀짚 해적 → FINAL BOSS 질풍의 대검호 (HP 200) 연속 토벌!",
+		"WAVE 1 수련생 → WAVE 2 뇌전 암부×밀짚 해적 → FINAL BOSS 백수 카이도우 (HP 230 · 청룡 각성) 연속 토벌!",
 		COL_GOLD,
 		"챌린지 시작",
 		func() -> void:
@@ -1804,7 +1846,7 @@ func _build_lobby_screen(parent: Control) -> void:
 	chat_in_row.add_child(send_btn)
 
 	_append_chat_line(_lobby_chat_vbox, _lobby_chat_scroll, "[시스템]", "EMPED ALL-STAR ARENA 로비에 오신 것을 환영합니다!", COL_GOLD)
-	_append_chat_line(_lobby_chat_vbox, _lobby_chat_scroll, "[안내]", "왼쪽 [내 정보]에서 클래스·18종 액세서리를 바로 교체하고, [챌린지 · 연습장] 탭에서 연습장/보스전에 입장하세요!", COL_CYAN)
+	_append_chat_line(_lobby_chat_vbox, _lobby_chat_scroll, "[안내]", "왼쪽 [내 정보]에서 클래스·19종 액세서리를 바로 교체하고, [챌린지 · 연습장] 탭에서 연습장/보스전에 입장하세요!", COL_CYAN)
 	_append_chat_line(_lobby_chat_vbox, _lobby_chat_scroll, "[에이스]", "4인 올스타 난투 하실 분 [002] 방 클릭해서 바로 입장하세요!", COL_TEXT)
 
 	# Arcade Action Buttons Column
@@ -2094,8 +2136,10 @@ func _refresh_lobby_loadout_display() -> void:
 	var a_name := str(_player.accessory_cfg.get("name", "이글 화염 주먹"))
 	var a_univ := str(_player.accessory_cfg.get("universe", "원피스"))
 	var a_col: Color = _player.accessory_cfg.get("color", COL_GOLD)
+	var awk_info := CharacterStyleData.get_awakening_info(_player.accessory_id)
+	var awk_title := str(awk_info.get("title", "각성"))
 	_lobby_loadout_lbl.text = "%s  +  %s" % [s_name, a_name]
-	_lobby_univ_lbl.text = "★ [%s] Z+C / Z+X / Z+XC" % a_univ
+	_lobby_univ_lbl.text = "★ [%s] Q각성: %s" % [a_univ, awk_title]
 	_lobby_univ_lbl.add_theme_color_override("font_color", a_col.lightened(0.28))
 	if _lobby_player_tag_lbl:
 		_lobby_player_tag_lbl.text = "1P · %s" % _get_player_nickname()
@@ -2775,7 +2819,7 @@ func _get_local_slot_preview(mode: MainGame.GameMode, nick: String, st: String, 
 			return [
 				p1,
 				{"tag": "DUMMY", "name": "연습 샌드백 AI", "loadout": "대기 / 가드 / 반격 모드 전환 가능", "status": "TRAINING", "active": true, "accent": COL_GREEN},
-				{"tag": "3P", "name": "(연습장 미사용 슬롯)", "loadout": "무한 MP로 18종 필살기 자유 테스트", "status": "LOCKED", "active": false, "accent": COL_BORDER},
+				{"tag": "3P", "name": "(연습장 미사용 슬롯)", "loadout": "무한 MP로 19종 필살기 자유 테스트", "status": "LOCKED", "active": false, "accent": COL_BORDER},
 				{"tag": "4P", "name": "(연습장 미사용 슬롯)", "loadout": "로비 [내 정보]에서 실시간 장비 변경 가능", "status": "LOCKED", "active": false, "accent": COL_BORDER},
 			]
 		_:
@@ -2823,7 +2867,7 @@ func _build_myroom_screen(parent: Control) -> void:
 	hdr_h.add_child(back_lobby)
 
 	var title := Label.new()
-	title.text = "장비 보관함  (18종 액세서리)"
+	title.text = "장비 보관함  (19종 액세서리)"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.clip_text = true
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -2934,7 +2978,7 @@ func _build_myroom_screen(parent: Control) -> void:
 		st_row.add_child(btn)
 		_myroom_style_btns[s_id] = btn
 
-	rv.add_child(_make_section_label("2. 세계관 필터 · 올스타 액세서리 (18종 즉시 장착)"))
+	rv.add_child(_make_section_label("2. 세계관 필터 · 올스타 액세서리 (19종 즉시 장착)"))
 	var univ_row := HBoxContainer.new()
 	univ_row.add_theme_constant_override("separation", 6)
 	rv.add_child(univ_row)

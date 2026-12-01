@@ -116,6 +116,11 @@ func apply_remote_input(pkt: Dictionary) -> void:
 			"acc_17":
 				if can_swap_loadout():
 					equip_accessory(CharacterStyleData.AccessoryId.LOL_LUX)
+			"acc_18":
+				if can_swap_loadout():
+					equip_accessory(CharacterStyleData.AccessoryId.OP_KAIDO)
+			"awaken":
+				try_activate_awakening()
 
 func _physics_process(delta: float) -> void:
 	if not net_client_puppet and not is_dead_or_respawning:
