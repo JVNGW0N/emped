@@ -9,7 +9,7 @@
 ![Windows x64](https://img.shields.io/badge/Windows-x64%20Release-0078D6?logo=windows&logoColor=white)
 ![Multiplayer](https://img.shields.io/badge/Multiplayer-4P%20WebSocket%20Relay-F97316)
 
-🎮 **[웹에서 바로 플레이 (Live Mirror)](https://ljh-9809.github.io/emped-play/)** &nbsp;|&nbsp; 🌐 **[공식 GitHub Pages (`gh-pages` 활성화 시)](https://jvngw0n.github.io/emped/)** &nbsp;|&nbsp; 💻 **[Windows x64 최신 빌드 다운로드](https://github.com/JVNGW0N/emped/releases/latest)** &nbsp;|&nbsp; 📚 **[전투·캐릭터 위키](./docs/wiki/INDEX.md)**
+🌐 **[공식 웹 플레이 (GitHub Pages)](https://emped-team.github.io/emped/)** &nbsp;|&nbsp; 🎮 **[미러 웹 플레이](https://ljh-9809.github.io/emped-play/)** &nbsp;|&nbsp; 💻 **[Windows x64 최신 빌드 다운로드](https://github.com/emped-team/emped/releases/latest)** &nbsp;|&nbsp; 📚 **[전투·캐릭터 위키](./docs/wiki/INDEX.md)**
 
 </div>
 
