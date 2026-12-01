@@ -431,18 +431,31 @@ func _rebuild_accessory_visuals() -> void:
 
 	var color: Color = accessory_cfg.get("color", Color.RED)
 	if accessory_id == CharacterStyleData.AccessoryId.FLAME_GAUNTLET:
-		# One Piece Flame-Flame Fruit style: fiery gauntlets + orange cowboy hat + flame halo!
+		# One Piece Flame-Flame Fruit style: sleek flame energy gauntlets + orange cowboy hat + flame halo!
 		for hand in [left_hand_attach, right_hand_attach]:
+			var cuff := MeshInstance3D.new()
+			var cmesh := CylinderMesh.new()
+			cmesh.top_radius = 0.115
+			cmesh.bottom_radius = 0.105
+			cmesh.height = 0.12
+			cuff.mesh = cmesh
+			cuff.position = Vector3(0.0, 0.05, 0.0)
+			var cmat := StandardMaterial3D.new()
+			cmat.albedo_color = Color(0.18, 0.12, 0.10)
+			cuff.material_override = cmat
+			hand.add_child(cuff)
+
 			var orb := MeshInstance3D.new()
 			var sp := SphereMesh.new()
-			sp.radius = 0.22
-			sp.height = 0.44
+			sp.radius = 0.165
+			sp.height = 0.34
 			orb.mesh = sp
 			var mat := StandardMaterial3D.new()
-			mat.albedo_color = color
+			mat.albedo_color = Color(color.r, color.g, color.b, 0.68)
 			mat.emission_enabled = true
 			mat.emission = color
-			mat.emission_energy_multiplier = 2.0
+			mat.emission_energy_multiplier = 2.2
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			orb.material_override = mat
 			hand.add_child(orb)
 		if head_root:
@@ -670,10 +683,12 @@ func _rebuild_accessory_visuals() -> void:
 	elif accessory_id == CharacterStyleData.AccessoryId.RUBBER_FIST:
 		# One Piece Straw-Hat Pirate style: Iconic Straw Hat with red band + Haki crimson-black fists + Gear steam halo!
 		for hand in [left_hand_attach, right_hand_attach]:
+			var wrist := _add_acc_torus(hand, 0.09, 0.125, Vector3(0.0, 0.04, 0.0), Color(0.88, 0.18, 0.22), true)
+			wrist.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 			var fist := MeshInstance3D.new()
 			var sp := SphereMesh.new()
-			sp.radius = 0.28
-			sp.height = 0.56
+			sp.radius = 0.195
+			sp.height = 0.40
 			fist.mesh = sp
 			var mat := StandardMaterial3D.new()
 			mat.albedo_color = Color(0.14, 0.06, 0.08)
@@ -707,10 +722,22 @@ func _rebuild_accessory_visuals() -> void:
 		# One Piece Marine Admiral Akainu: Justice Coat + Marine Cap + Molten Magma Shader Fists!
 		var magma_mat := VfxHelper._make_element_mat(Color(1.0, 0.24, 0.03), Color(0.09, 0.03, 0.03), 4.0, 0.08, 4.2, 0.98)
 		for hand in [left_hand_attach, right_hand_attach]:
+			var bracer := MeshInstance3D.new()
+			var bcm := CylinderMesh.new()
+			bcm.top_radius = 0.115
+			bcm.bottom_radius = 0.105
+			bcm.height = 0.14
+			bracer.mesh = bcm
+			bracer.position = Vector3(0.0, 0.05, 0.0)
+			var brm := StandardMaterial3D.new()
+			brm.albedo_color = Color(0.14, 0.06, 0.05)
+			bracer.material_override = brm
+			hand.add_child(bracer)
+
 			var fist := MeshInstance3D.new()
 			var sp := SphereMesh.new()
-			sp.radius = 0.27
-			sp.height = 0.54
+			sp.radius = 0.195
+			sp.height = 0.40
 			fist.mesh = sp
 			fist.material_override = magma_mat
 			hand.add_child(fist)
@@ -1301,6 +1328,8 @@ func apply_freeze(duration: float = 1.8) -> void:
 	freeze_timer = maxf(freeze_timer, duration)
 	state = State.STUNNED
 	_hitstun_timer = maxf(_hitstun_timer, duration)
+	_pending_knockdown = false
+	_is_guard_crushed = false
 	velocity = Vector3.ZERO
 	knockback_vel = Vector3.ZERO
 	_active_move = {}

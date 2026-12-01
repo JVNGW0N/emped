@@ -28,8 +28,13 @@ var style_ornament_root: Node3D
 var _primary_mat: ShaderMaterial
 var _secondary_mat: ShaderMaterial
 var _skin_mat: ShaderMaterial
+var _hair_mat: ShaderMaterial
+var _inner_mat: ShaderMaterial
+var _pants_mat: ShaderMaterial
+var _glove_mat: ShaderMaterial
 var _shoe_mat: ShaderMaterial
 var _visor_mat: StandardMaterial3D
+var _iris_mat: StandardMaterial3D
 var _outline_mat: ShaderMaterial
 var _toon_mats: Array[ShaderMaterial] = []
 
@@ -48,12 +53,18 @@ func build() -> void:
 	_outline_mat = ShaderMaterial.new()
 	_outline_mat.shader = OUTLINE_SHADER
 	_outline_mat.set_shader_parameter("outline_color", Color(0.03, 0.04, 0.08, 1.0))
-	_outline_mat.set_shader_parameter("outline_width", 0.022)
+	_outline_mat.set_shader_parameter("outline_width", 0.018)
 
 	_primary_mat = _make_toon_mat(Color(0.18, 0.48, 0.96), Color(0.55, 0.85, 1.0))
 	_secondary_mat = _make_toon_mat(Color(0.14, 0.16, 0.24), Color(0.45, 0.55, 0.78))
-	_skin_mat = _make_toon_mat(Color(0.99, 0.82, 0.70), Color(1.0, 0.90, 0.80))
-	_shoe_mat = _make_toon_mat(Color(0.18, 0.20, 0.28), Color(0.55, 0.65, 0.85))
+	_skin_mat = _make_toon_mat(Color(0.92, 0.69, 0.54), Color(0.92, 0.62, 0.48))
+	_skin_mat.set_shader_parameter("rim_strength", 0.12)
+	_hair_mat = _make_toon_mat(Color(0.11, 0.13, 0.20), Color(0.45, 0.58, 0.85))
+	_inner_mat = _make_toon_mat(Color(0.94, 0.96, 1.0), Color(0.85, 0.92, 1.0))
+	_inner_mat.set_shader_parameter("rim_strength", 0.20)
+	_pants_mat = _make_toon_mat(Color(0.15, 0.18, 0.26), Color(0.42, 0.52, 0.72))
+	_glove_mat = _make_toon_mat(Color(0.20, 0.22, 0.30), Color(0.55, 0.65, 0.85))
+	_shoe_mat = _make_toon_mat(Color(0.20, 0.24, 0.34), Color(0.55, 0.65, 0.85))
 
 	_visor_mat = StandardMaterial3D.new()
 	_visor_mat.albedo_color = Color(0.85, 0.96, 1.0)
@@ -61,47 +72,105 @@ func build() -> void:
 	_visor_mat.emission = Color(0.45, 0.88, 1.0)
 	_visor_mat.emission_energy_multiplier = 2.0
 
+	_iris_mat = StandardMaterial3D.new()
+	_iris_mat.albedo_color = Color(0.16, 0.58, 0.98)
+	_iris_mat.emission_enabled = true
+	_iris_mat.emission = Color(0.12, 0.45, 0.88)
+	_iris_mat.emission_energy_multiplier = 0.65
+
 	body_pivot = Node3D.new()
 	body_pivot.name = "BodyPivot"
 	add_child(body_pivot)
 
-	# Athletic tapered SD Torso + Jacket Collar + Belt
+	# Layered Athletic Anime SD Torso (Clean Jacket + Raised Front Shirt V-Panel + Collar + Belt + Hips)
 	torso_pivot = Node3D.new()
 	torso_pivot.name = "TorsoPivot"
 	torso_pivot.position = Vector3(0.0, 0.62, 0.0)
 	body_pivot.add_child(torso_pivot)
 
-	_add_taper_cyl(torso_pivot, 0.28, 0.21, 0.54, Vector3(0.0, 0.26, 0.0), _primary_mat) # V-taper chest
-	_add_taper_cyl(torso_pivot, 0.23, 0.24, 0.12, Vector3(0.0, 0.02, 0.0), _secondary_mat) # Belt
-	_add_box(torso_pivot, Vector3(0.15, 0.10, 0.06), Vector3(0.0, 0.02, 0.22), _visor_mat) # Belt buckle
-	_add_taper_cyl(torso_pivot, 0.17, 0.20, 0.12, Vector3(0.0, 0.53, 0.0), _secondary_mat) # Collar
+	var jacket_core := _add_taper_cyl(torso_pivot, 0.275, 0.205, 0.50, Vector3(0.0, 0.26, 0.0), _primary_mat)
+	jacket_core.scale = Vector3(1.06, 1.0, 0.88)
+	var shirt_v := _add_taper_cyl(torso_pivot, 0.11, 0.055, 0.42, Vector3(0.0, 0.27, 0.165), _inner_mat) # Clean front undershirt V
+	shirt_v.scale = Vector3(1.1, 1.0, 0.45)
+	for side in [-1.0, 1.0]:
+		var lapel := _add_capsule(torso_pivot, 0.036, 0.38, Vector3(side * 0.095, 0.28, 0.195), _secondary_mat)
+		lapel.rotation_degrees = Vector3(0.0, 0.0, side * 11.0)
+	_add_taper_cyl(torso_pivot, 0.195, 0.225, 0.13, Vector3(0.0, 0.51, -0.02), _secondary_mat) # High collar
+	_add_taper_cyl(torso_pivot, 0.23, 0.24, 0.11, Vector3(0.0, 0.02, 0.0), _secondary_mat) # Waist belt
+	_add_box(torso_pivot, Vector3(0.14, 0.09, 0.05), Vector3(0.0, 0.02, 0.225), _visor_mat) # Belt buckle
+	_add_taper_cyl(torso_pivot, 0.22, 0.25, 0.14, Vector3(0.0, -0.04, 0.0), _pants_mat) # Pelvis/hips
+	for side in [-1.0, 1.0]:
+		var hem := _add_capsule(torso_pivot, 0.075, 0.18, Vector3(side * 0.21, 0.01, -0.02), _secondary_mat)
+		hem.rotation_degrees = Vector3(0.0, 0.0, -side * 16.0)
 
-	# Expressive Rounded Anime SD Head (NOT a Roblox cube!)
+	# Expressive Sculpted Anime SD Head (Neck + Smooth Oval Face + Ears + Sleek Almond Eyes + Layered Hair)
 	head_pivot = Node3D.new()
 	head_pivot.name = "HeadPivot"
-	head_pivot.position = Vector3(0.0, 0.56, 0.0)
+	head_pivot.position = Vector3(0.0, 0.57, 0.0)
 	torso_pivot.add_child(head_pivot)
 
-	var head_sphere := _add_sphere(head_pivot, 0.30, Vector3(0.0, 0.28, 0.0), _skin_mat)
-	head_sphere.scale = Vector3(1.02, 0.96, 0.98)
+	_add_taper_cyl(head_pivot, 0.095, 0.105, 0.12, Vector3(0.0, 0.04, 0.0), _skin_mat)
+	var head_sphere := _add_sphere(head_pivot, 0.285, Vector3(0.0, 0.275, 0.0), _skin_mat)
+	head_sphere.scale = Vector3(0.96, 1.00, 0.94)
+	for side in [-1.0, 1.0]:
+		var ear := _add_sphere(head_pivot, 0.046, Vector3(side * 0.265, 0.25, -0.02), _skin_mat)
+		ear.scale = Vector3(0.65, 1.05, 0.82)
 
-	# Stylized Anime Hair Dome + Spiky Hair Tufts
-	var hair_cap := _add_sphere(head_pivot, 0.315, Vector3(0.0, 0.33, -0.04), _secondary_mat)
-	hair_cap.scale = Vector3(1.04, 0.88, 1.05)
-	for sp_def in [
-		[Vector3(-0.18, 0.52, 0.12), Vector3(28.0, 0.0, 26.0)],
-		[Vector3(0.0, 0.56, 0.14), Vector3(36.0, 0.0, 0.0)],
-		[Vector3(0.18, 0.52, 0.12), Vector3(28.0, 0.0, -26.0)],
-		[Vector3(0.0, 0.48, -0.26), Vector3(-42.0, 0.0, 0.0)],
+	# Layered Anime Hair Dome + Clean Forehead Bangs + Sideburns + Dynamic Crown Spikes
+	var hair_cap := _add_sphere(head_pivot, 0.30, Vector3(0.0, 0.34, -0.045), _hair_mat)
+	hair_cap.scale = Vector3(1.06, 0.92, 1.08)
+	for bang_def in [
+		[Vector3(-0.14, 0.445, 0.215), Vector3(122.0, 0.0, -18.0), 0.072, 0.17],
+		[Vector3(-0.05, 0.465, 0.228), Vector3(124.0, 0.0, -6.0), 0.080, 0.18],
+		[Vector3(0.06, 0.465, 0.228), Vector3(124.0, 0.0, 8.0), 0.078, 0.17],
+		[Vector3(0.15, 0.440, 0.210), Vector3(120.0, 0.0, 20.0), 0.070, 0.16],
+		[Vector3(0.0, 0.475, 0.205), Vector3(114.0, 0.0, 0.0), 0.090, 0.17],
 	]:
-		var tuft := _add_taper_cyl(head_pivot, 0.01, 0.10, 0.24, sp_def[0], _secondary_mat)
+		var bang := _add_taper_cyl(head_pivot, 0.008, bang_def[2], bang_def[3], bang_def[0], _hair_mat)
+		bang.rotation_degrees = bang_def[1]
+	for side in [-1.0, 1.0]:
+		var sb := _add_taper_cyl(head_pivot, 0.054, 0.012, 0.19, Vector3(side * 0.238, 0.22, 0.09), _hair_mat)
+		sb.rotation_degrees = Vector3(12.0, 0.0, -side * 10.0)
+	for sp_def in [
+		[Vector3(-0.19, 0.52, 0.06), Vector3(18.0, 0.0, 34.0)],
+		[Vector3(0.0, 0.56, 0.04), Vector3(24.0, 0.0, 0.0)],
+		[Vector3(0.19, 0.52, 0.06), Vector3(18.0, 0.0, -34.0)],
+		[Vector3(0.0, 0.46, -0.26), Vector3(-46.0, 0.0, 0.0)],
+	]:
+		var tuft := _add_taper_cyl(head_pivot, 0.01, 0.10, 0.24, sp_def[0], _hair_mat)
 		tuft.rotation_degrees = sp_def[1]
 
-	# Sharp Anime Eyes (Left & Right glowing pupils + dark brow)
-	var eye_dark := _make_toon_mat(Color(0.05, 0.06, 0.10), Color(0.2, 0.2, 0.3))
-	for sx in [-0.11, 0.11]:
-		_add_box(head_pivot, Vector3(0.09, 0.09, 0.04), Vector3(sx, 0.26, 0.275), eye_dark)
-		_add_box(head_pivot, Vector3(0.055, 0.06, 0.045), Vector3(sx, 0.26, 0.282), _visor_mat)
+	# Sleek Almond Anime Eyes (Sclera + Colored Iris + Dark Pupil + Catchlight + Determined Lash/Brow)
+	var sclera_mat := StandardMaterial3D.new()
+	sclera_mat.albedo_color = Color(0.98, 0.99, 1.0)
+	sclera_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var pupil_mat := StandardMaterial3D.new()
+	pupil_mat.albedo_color = Color(0.04, 0.05, 0.09)
+	pupil_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var catch_mat := StandardMaterial3D.new()
+	catch_mat.albedo_color = Color.WHITE
+	catch_mat.emission_enabled = true
+	catch_mat.emission = Color.WHITE
+	catch_mat.emission_energy_multiplier = 1.6
+	var brow_mat := StandardMaterial3D.new()
+	brow_mat.albedo_color = Color(0.07, 0.08, 0.12)
+	brow_mat.roughness = 0.8
+
+	for sx in [-0.095, 0.095]:
+		var side := signf(sx)
+		var sclera := _add_sphere(head_pivot, 0.050, Vector3(sx, 0.255, 0.256), sclera_mat)
+		sclera.scale = Vector3(1.12, 0.76, 0.28)
+		var iris := _add_sphere(head_pivot, 0.036, Vector3(sx * 0.96, 0.252, 0.264), _iris_mat)
+		iris.scale = Vector3(0.95, 1.00, 0.30)
+		var pupil := _add_sphere(head_pivot, 0.020, Vector3(sx * 0.96, 0.250, 0.270), pupil_mat)
+		pupil.scale = Vector3(0.95, 1.00, 0.32)
+		var catch_dot := _add_sphere(head_pivot, 0.011, Vector3(sx + 0.015, 0.265, 0.275), catch_mat)
+		catch_dot.scale = Vector3(1.0, 1.0, 0.5)
+		var brow := _add_capsule(head_pivot, 0.017, 0.118, Vector3(sx, 0.305, 0.260), brow_mat)
+		brow.rotation_degrees = Vector3(0.0, 0.0, 90.0 - side * 14.0)
+
+	var smirk := _add_capsule(head_pivot, 0.008, 0.056, Vector3(0.006, 0.155, 0.264), brow_mat)
+	smirk.rotation_degrees = Vector3(0.0, 0.0, 84.0)
 
 	style_ornament_root = Node3D.new()
 	style_ornament_root.name = "StyleOrnaments"
@@ -116,19 +185,24 @@ func build() -> void:
 	accessory_back_attach.position = Vector3(0.0, 0.30, -0.23)
 	torso_pivot.add_child(accessory_back_attach)
 
-	# Articulated 2-Bone Arms (Upper Arm -> Elbow Pivot -> Forearm + Fist + Hand Attach)
+	# Articulated 2-Bone Arms (Sleeved Upper Arm -> Elbow Pivot -> Forearm + Gauntlet Cuff + Chunky Fighting Glove)
 	left_arm_pivot = Node3D.new()
 	left_arm_pivot.name = "LeftArmPivot"
 	left_arm_pivot.position = Vector3(-0.34, 0.45, 0.0)
 	torso_pivot.add_child(left_arm_pivot)
-	_add_sphere(left_arm_pivot, 0.125, Vector3(0.0, 0.02, 0.0), _secondary_mat)
-	_add_capsule(left_arm_pivot, 0.080, 0.25, Vector3(0.0, -0.11, 0.0), _primary_mat)
+	_add_sphere(left_arm_pivot, 0.13, Vector3(0.0, 0.02, 0.0), _primary_mat)
+	_add_taper_cyl(left_arm_pivot, 0.105, 0.088, 0.18, Vector3(0.0, -0.07, 0.0), _secondary_mat)
+	_add_capsule(left_arm_pivot, 0.072, 0.23, Vector3(0.0, -0.12, 0.0), _skin_mat)
 	left_elbow_pivot = Node3D.new()
 	left_elbow_pivot.name = "LeftElbowPivot"
 	left_elbow_pivot.position = Vector3(0.0, -0.22, 0.0)
 	left_arm_pivot.add_child(left_elbow_pivot)
-	_add_capsule(left_elbow_pivot, 0.072, 0.25, Vector3(0.0, -0.11, 0.0), _primary_mat)
-	_add_sphere(left_elbow_pivot, 0.108, Vector3(0.0, -0.23, 0.02), _skin_mat)
+	_add_capsule(left_elbow_pivot, 0.068, 0.20, Vector3(0.0, -0.09, 0.0), _skin_mat)
+	_add_taper_cyl(left_elbow_pivot, 0.088, 0.076, 0.09, Vector3(0.0, -0.15, 0.0), _secondary_mat)
+	var l_glove := _add_sphere(left_elbow_pivot, 0.112, Vector3(0.0, -0.23, 0.02), _glove_mat)
+	l_glove.scale = Vector3(1.12, 0.96, 1.18)
+	_add_capsule(left_elbow_pivot, 0.032, 0.12, Vector3(0.0, -0.23, 0.09), _inner_mat).rotation_degrees = Vector3(0.0, 0.0, 90.0)
+	_add_sphere(left_elbow_pivot, 0.045, Vector3(0.085, -0.21, 0.04), _glove_mat)
 	left_hand_attach = Node3D.new()
 	left_hand_attach.name = "LeftHandAttach"
 	left_hand_attach.position = Vector3(0.0, -0.23, 0.04)
@@ -138,45 +212,58 @@ func build() -> void:
 	right_arm_pivot.name = "RightArmPivot"
 	right_arm_pivot.position = Vector3(0.34, 0.45, 0.0)
 	torso_pivot.add_child(right_arm_pivot)
-	_add_sphere(right_arm_pivot, 0.125, Vector3(0.0, 0.02, 0.0), _secondary_mat)
-	_add_capsule(right_arm_pivot, 0.080, 0.25, Vector3(0.0, -0.11, 0.0), _primary_mat)
+	_add_sphere(right_arm_pivot, 0.13, Vector3(0.0, 0.02, 0.0), _primary_mat)
+	_add_taper_cyl(right_arm_pivot, 0.105, 0.088, 0.18, Vector3(0.0, -0.07, 0.0), _secondary_mat)
+	_add_capsule(right_arm_pivot, 0.072, 0.23, Vector3(0.0, -0.12, 0.0), _skin_mat)
 	right_elbow_pivot = Node3D.new()
 	right_elbow_pivot.name = "RightElbowPivot"
 	right_elbow_pivot.position = Vector3(0.0, -0.22, 0.0)
 	right_arm_pivot.add_child(right_elbow_pivot)
-	_add_capsule(right_elbow_pivot, 0.072, 0.25, Vector3(0.0, -0.11, 0.0), _primary_mat)
-	_add_sphere(right_elbow_pivot, 0.108, Vector3(0.0, -0.23, 0.02), _skin_mat)
+	_add_capsule(right_elbow_pivot, 0.068, 0.20, Vector3(0.0, -0.09, 0.0), _skin_mat)
+	_add_taper_cyl(right_elbow_pivot, 0.088, 0.076, 0.09, Vector3(0.0, -0.15, 0.0), _secondary_mat)
+	var r_glove := _add_sphere(right_elbow_pivot, 0.112, Vector3(0.0, -0.23, 0.02), _glove_mat)
+	r_glove.scale = Vector3(1.12, 0.96, 1.18)
+	_add_capsule(right_elbow_pivot, 0.032, 0.12, Vector3(0.0, -0.23, 0.09), _inner_mat).rotation_degrees = Vector3(0.0, 0.0, 90.0)
+	_add_sphere(right_elbow_pivot, 0.045, Vector3(-0.085, -0.21, 0.04), _glove_mat)
 	right_hand_attach = Node3D.new()
 	right_hand_attach.name = "RightHandAttach"
 	right_hand_attach.position = Vector3(0.0, -0.23, 0.04)
 	right_elbow_pivot.add_child(right_hand_attach)
 
-	# Articulated 2-Bone Legs (Thigh -> Knee Pivot -> Shin + Stylized Boot)
+	# Articulated 2-Bone Legs (Athletic Trousers + Knee Pad + Shin Wrap + Stylized Sneakers with White Soles)
 	left_leg_pivot = Node3D.new()
 	left_leg_pivot.name = "LeftLegPivot"
 	left_leg_pivot.position = Vector3(-0.145, 0.58, 0.0)
 	body_pivot.add_child(left_leg_pivot)
-	_add_capsule(left_leg_pivot, 0.090, 0.26, Vector3(0.0, -0.12, 0.0), _secondary_mat)
+	_add_taper_cyl(left_leg_pivot, 0.125, 0.095, 0.27, Vector3(0.0, -0.12, 0.0), _pants_mat)
 	left_knee_pivot = Node3D.new()
 	left_knee_pivot.name = "LeftKneePivot"
 	left_knee_pivot.position = Vector3(0.0, -0.24, 0.0)
 	left_leg_pivot.add_child(left_knee_pivot)
-	_add_capsule(left_knee_pivot, 0.078, 0.26, Vector3(0.0, -0.13, 0.0), _secondary_mat)
-	var lb := _add_capsule(left_knee_pivot, 0.098, 0.26, Vector3(0.0, -0.27, 0.06), _shoe_mat)
+	_add_sphere(left_knee_pivot, 0.068, Vector3(0.0, -0.02, 0.068), _secondary_mat) # Knee pad
+	_add_taper_cyl(left_knee_pivot, 0.092, 0.074, 0.23, Vector3(0.0, -0.12, 0.0), _pants_mat)
+	_add_taper_cyl(left_knee_pivot, 0.082, 0.082, 0.06, Vector3(0.0, -0.22, 0.0), _inner_mat)
+	var lb := _add_capsule(left_knee_pivot, 0.092, 0.26, Vector3(0.0, -0.265, 0.055), _shoe_mat)
 	lb.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	_add_box(left_knee_pivot, Vector3(0.18, 0.042, 0.30), Vector3(0.0, -0.315, 0.055), _inner_mat) # White sneaker sole
+	_add_sphere(left_knee_pivot, 0.072, Vector3(0.0, -0.27, 0.16), _inner_mat).scale = Vector3(1.05, 0.78, 0.75)
 
 	right_leg_pivot = Node3D.new()
 	right_leg_pivot.name = "RightLegPivot"
 	right_leg_pivot.position = Vector3(0.145, 0.58, 0.0)
 	body_pivot.add_child(right_leg_pivot)
-	_add_capsule(right_leg_pivot, 0.090, 0.26, Vector3(0.0, -0.12, 0.0), _secondary_mat)
+	_add_taper_cyl(right_leg_pivot, 0.125, 0.095, 0.27, Vector3(0.0, -0.12, 0.0), _pants_mat)
 	right_knee_pivot = Node3D.new()
 	right_knee_pivot.name = "RightKneePivot"
 	right_knee_pivot.position = Vector3(0.0, -0.24, 0.0)
 	right_leg_pivot.add_child(right_knee_pivot)
-	_add_capsule(right_knee_pivot, 0.078, 0.26, Vector3(0.0, -0.13, 0.0), _secondary_mat)
-	var rb := _add_capsule(right_knee_pivot, 0.098, 0.26, Vector3(0.0, -0.27, 0.06), _shoe_mat)
+	_add_sphere(right_knee_pivot, 0.068, Vector3(0.0, -0.02, 0.068), _secondary_mat) # Knee pad
+	_add_taper_cyl(right_knee_pivot, 0.092, 0.074, 0.23, Vector3(0.0, -0.12, 0.0), _pants_mat)
+	_add_taper_cyl(right_knee_pivot, 0.082, 0.082, 0.06, Vector3(0.0, -0.22, 0.0), _inner_mat)
+	var rb := _add_capsule(right_knee_pivot, 0.092, 0.26, Vector3(0.0, -0.265, 0.055), _shoe_mat)
 	rb.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	_add_box(right_knee_pivot, Vector3(0.18, 0.042, 0.30), Vector3(0.0, -0.315, 0.055), _inner_mat) # White sneaker sole
+	_add_sphere(right_knee_pivot, 0.072, Vector3(0.0, -0.27, 0.16), _inner_mat).scale = Vector3(1.05, 0.78, 0.75)
 
 func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictionary) -> void:
 	build()
@@ -185,27 +272,48 @@ func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictio
 
 	_primary_mat.set_shader_parameter("albedo_color", main_col)
 	_primary_mat.set_shader_parameter("rim_color", visor_col)
-	_secondary_mat.set_shader_parameter("albedo_color", main_col.darkened(0.55))
-	_shoe_mat.set_shader_parameter("albedo_color", main_col.darkened(0.38))
+	_secondary_mat.set_shader_parameter("albedo_color", main_col.darkened(0.50))
+	_inner_mat.set_shader_parameter("albedo_color", Color(0.95, 0.97, 1.0))
 	_visor_mat.albedo_color = visor_col
 	_visor_mat.emission = visor_col
+	_iris_mat.albedo_color = visor_col
+	_iris_mat.emission = visor_col * 0.75
 
 	for c in style_ornament_root.get_children():
 		c.queue_free()
 
 	match style_id:
 		CharacterStyleData.StyleId.BRAWLER:
-			var band_mat := _make_ephemeral_toon(Color(0.95, 0.24, 0.22))
-			var band := _add_taper_cyl(style_ornament_root, 0.31, 0.31, 0.08, Vector3(0.0, 0.40, 0.0), band_mat)
+			_hair_mat.set_shader_parameter("albedo_color", Color(0.10, 0.12, 0.19))
+			_pants_mat.set_shader_parameter("albedo_color", Color(0.14, 0.18, 0.28))
+			_glove_mat.set_shader_parameter("albedo_color", Color(0.90, 0.22, 0.20))
+			_shoe_mat.set_shader_parameter("albedo_color", Color(0.86, 0.20, 0.22))
+			var band_mat := _make_ephemeral_toon(Color(0.95, 0.22, 0.20))
+			var band := _add_taper_cyl(style_ornament_root, 0.295, 0.295, 0.075, Vector3(0.0, 0.39, 0.0), band_mat)
 			band.scale = Vector3(1.02, 1.0, 1.02)
+			for side in [-1.0, 1.0]:
+				var tail := _add_taper_cyl(style_ornament_root, 0.045, 0.015, 0.34, Vector3(side * 0.09, 0.29, -0.34), band_mat)
+				tail.rotation_degrees = Vector3(-52.0, side * 14.0, side * 18.0)
 		CharacterStyleData.StyleId.SPY:
+			_hair_mat.set_shader_parameter("albedo_color", Color(0.62, 0.72, 0.88))
+			_pants_mat.set_shader_parameter("albedo_color", Color(0.10, 0.12, 0.17))
+			_glove_mat.set_shader_parameter("albedo_color", Color(0.16, 0.18, 0.24))
+			_shoe_mat.set_shader_parameter("albedo_color", Color(0.75, 0.16, 0.26))
 			var scarf_mat := _make_ephemeral_toon(Color(0.92, 0.16, 0.30))
-			_add_taper_cyl(style_ornament_root, 0.24, 0.27, 0.11, Vector3(0.0, 0.02, 0.0), scarf_mat)
+			_add_taper_cyl(style_ornament_root, 0.22, 0.25, 0.10, Vector3(0.0, 0.03, 0.0), scarf_mat)
+			var s_tail := _add_taper_cyl(style_ornament_root, 0.07, 0.025, 0.44, Vector3(0.06, -0.06, -0.28), scarf_mat)
+			s_tail.rotation_degrees = Vector3(-58.0, 0.0, -12.0)
+			var goggle := _add_capsule(style_ornament_root, 0.028, 0.22, Vector3(0.08, 0.255, 0.278), _visor_mat)
+			goggle.rotation_degrees = Vector3(0.0, 0.0, 90.0)
 		CharacterStyleData.StyleId.ESPER:
+			_hair_mat.set_shader_parameter("albedo_color", Color(0.78, 0.68, 0.98))
+			_pants_mat.set_shader_parameter("albedo_color", Color(0.16, 0.14, 0.28))
+			_glove_mat.set_shader_parameter("albedo_color", Color(0.28, 0.20, 0.48))
+			_shoe_mat.set_shader_parameter("albedo_color", Color(0.45, 0.24, 0.82))
 			var halo := MeshInstance3D.new()
 			var torus := TorusMesh.new()
 			torus.inner_radius = 0.22
-			torus.outer_radius = 0.28
+			torus.outer_radius = 0.27
 			halo.mesh = torus
 			halo.position = Vector3(0.0, 0.72, 0.0)
 			var hmat := StandardMaterial3D.new()
@@ -215,13 +323,26 @@ func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictio
 			hmat.emission_energy_multiplier = 2.4
 			halo.material_override = hmat
 			style_ornament_root.add_child(halo)
+			for side in [-1.0, 1.0]:
+				var crys := _add_taper_cyl(style_ornament_root, 0.005, 0.045, 0.18, Vector3(side * 0.36, 0.42, -0.06), hmat)
+				crys.rotation_degrees = Vector3(0.0, 0.0, -side * 16.0)
 		CharacterStyleData.StyleId.WIND_SAMURAI:
-			var hair_mat := _make_ephemeral_toon(Color(0.14, 0.18, 0.26))
-			var pony := _add_capsule(style_ornament_root, 0.08, 0.42, Vector3(0.0, 0.34, -0.32), hair_mat)
-			pony.rotation_degrees = Vector3(45.0, 0.0, 0.0)
+			_hair_mat.set_shader_parameter("albedo_color", Color(0.10, 0.14, 0.22))
+			_pants_mat.set_shader_parameter("albedo_color", Color(0.10, 0.16, 0.22))
+			_glove_mat.set_shader_parameter("albedo_color", Color(0.14, 0.28, 0.36))
+			_shoe_mat.set_shader_parameter("albedo_color", Color(0.16, 0.48, 0.60))
+			var hair_mat := _make_ephemeral_toon(Color(0.12, 0.16, 0.24))
+			var pony := _add_taper_cyl(style_ornament_root, 0.015, 0.072, 0.34, Vector3(0.0, 0.30, -0.34), hair_mat)
+			pony.rotation_degrees = Vector3(-118.0, 0.0, 0.0)
+			var obi_mat := _make_ephemeral_toon(Color(0.95, 0.78, 0.22))
+			_add_taper_cyl(style_ornament_root, 0.23, 0.23, 0.06, Vector3(0.0, 0.39, 0.0), obi_mat)
 		_:
+			_hair_mat.set_shader_parameter("albedo_color", Color(0.16, 0.08, 0.12))
+			_pants_mat.set_shader_parameter("albedo_color", Color(0.16, 0.12, 0.16))
+			_glove_mat.set_shader_parameter("albedo_color", Color(0.75, 0.18, 0.20))
+			_shoe_mat.set_shader_parameter("albedo_color", Color(0.82, 0.22, 0.22))
 			var crest_mat := _make_ephemeral_toon(Color(1.0, 0.80, 0.20))
-			_add_box(style_ornament_root, Vector3(0.09, 0.22, 0.38), Vector3(0.0, 0.62, 0.02), crest_mat)
+			_add_taper_cyl(style_ornament_root, 0.295, 0.295, 0.07, Vector3(0.0, 0.39, 0.0), crest_mat)
 
 func trigger_hit_flash(duration: float = 0.09) -> void:
 	_hit_flash_timer = duration

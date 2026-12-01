@@ -77,7 +77,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif not is_online_match:
 			start_mode(current_mode)
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		hud.toggle_waiting_room()
+		if not hud.handle_escape():
+			hud.toggle_waiting_room()
 
 func set_menu_open(is_open: bool) -> void:
 	player.input_blocked = is_open

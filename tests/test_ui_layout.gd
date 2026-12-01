@@ -1,8 +1,8 @@
 extends SceneTree
 
-# Multi-resolution headless UI layout verification (based on godot-ui-control skill!)
-# Checks ALL 4 UI states (In-Match HUD, Full-Screen Main Lobby, Full-Screen Waiting Room,
-# Full-Screen 3D My Room) across 16:9 (1280x720), Ultrawide (1600x720), and 4:3 (1152x864) = 12 screens!
+# Multi-resolution headless UI layout & behavior verification (based on godot-ui-control skill!)
+# Checks ALL 4 UI states (In-Match HUD, Lobby Normal + Inline My Info, Lobby Challenge/Training,
+# Full-Screen Waiting Room) across 16:9 (1280x720), Ultrawide (1600x720), and 4:3 (1152x864) = 12 screens!
 
 const SIZES: Array[Vector2i] = [
 	Vector2i(1280, 720),
@@ -34,7 +34,7 @@ func _run() -> void:
 		main.player.apply_style(CharacterStyleData.StyleId.SPY, false)
 		await process_frame
 
-		# 1) Check In-Match HUD
+		# 1) Check In-Match HUD + no "3D 연습장" / "3D 본부" wording
 		main.hud.close_all_modals()
 		await process_frame
 		await process_frame
@@ -42,31 +42,47 @@ func _run() -> void:
 		if p_name_txt == "스파이 · 스파이" or p_name_txt.contains("스파이 · 스파이"):
 			failed += 1
 			printerr("[HUD DUP NAME] %s -> %s" % [str(sz), p_name_txt])
+		var pill_txt: String = main.hud._mode_pill_lbl.text
+		if pill_txt.contains("3D 연습장") or pill_txt.contains("3D 본부"):
+			failed += 1
+			printerr("[HUD 3D WORDING] %s -> %s" % [str(sz), pill_txt])
 		failed += _check_visible_controls(main.hud, screen, "HUD@%s" % str(sz))
 		checked += 1
 
-		# 2) Check Full-Screen Main Lobby
+		# 2) Check Main Lobby (Normal Game tab + Inline My Info 18 accessories + persistent chat focus)
 		main.hud.show_lobby()
+		main.hud.set_lobby_main_tab("normal")
 		await process_frame
 		await process_frame
-		failed += _check_visible_controls(main.hud, screen, "Lobby@%s" % str(sz))
+		if main.hud._lobby_acc_btns.size() != 18:
+			failed += 1
+			printerr("[LOBBY INLINE ACC COUNT] Expected 18 accessories in My Info, got %d" % main.hud._lobby_acc_btns.size())
+		main.hud._lobby_chat_edit.grab_focus()
+		main.hud._lobby_chat_edit.text = "테스트 채팅"
+		main.hud._on_lobby_chat_submitted("테스트 채팅")
+		await process_frame
+		await process_frame
+		if not main.hud._lobby_chat_edit.keep_editing_on_text_submit or vp.gui_get_focus_owner() != main.hud._lobby_chat_edit:
+			failed += 1
+			printerr("[LOBBY CHAT FOCUS] Expected focus retained on _lobby_chat_edit at %s, got %s" % [str(sz), str(vp.gui_get_focus_owner())])
+		failed += _check_visible_controls(main.hud, screen, "LobbyNormal@%s" % str(sz))
 		checked += 1
 
-		# 3) Check Full-Screen Waiting Room
+		# 3) Check Main Lobby (Challenge & Training tab)
+		main.hud.set_lobby_main_tab("challenge")
+		await process_frame
+		await process_frame
+		if not main.hud._lobby_challenge_container.visible:
+			failed += 1
+			printerr("[LOBBY CHALLENGE TAB] Expected _lobby_challenge_container visible at %s" % str(sz))
+		failed += _check_visible_controls(main.hud, screen, "LobbyChallenge@%s" % str(sz))
+		checked += 1
+
+		# 4) Check Full-Screen Waiting Room
 		main.hud.toggle_waiting_room()
 		await process_frame
 		await process_frame
 		failed += _check_visible_controls(main.hud, screen, "WaitingRoom@%s" % str(sz))
-		checked += 1
-
-		# 4) Check Full-Screen 3D My Room (and verify all 18 accessories exist)
-		main.hud.toggle_myroom()
-		await process_frame
-		await process_frame
-		if main.hud._myroom_acc_btns.size() != 18:
-			failed += 1
-			printerr("[MYROOM ACC COUNT] Expected 18 accessories, got %d" % main.hud._myroom_acc_btns.size())
-		failed += _check_visible_controls(main.hud, screen, "MyRoom@%s" % str(sz))
 		checked += 1
 
 		vp.queue_free()
