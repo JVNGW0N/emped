@@ -1,6 +1,7 @@
 class_name NetManager
 extends Node
 
+# Core signals (100% backward-compatible with main.gd & ui.gd)
 signal status_changed(text: String)
 signal room_created(code: String, peers: Array)
 signal room_joined(code: String, peer_id: int, peers: Array)
@@ -8,19 +9,54 @@ signal peers_updated(peers: Array)
 signal room_closed(reason: String)
 signal game_packet(from_peer: int, data: Dictionary)
 
+# Extended lobby / RTT / host-migration / connection-state signals
+signal room_list_updated(rooms: Array)
+signal ping_updated(ping_ms: int)
+signal chat_received(peer_id: int, sender_name: String, text: String, timestamp: int)
+signal peer_state_updated(peer_id: int, change: String, peers: Array)
+signal room_info_updated(room_info: Dictionary)
+signal host_migrated(new_host_id: int, new_host_name: String, am_i_host: bool)
+signal connection_state_changed(state: String)
+
 const LOCAL_RELAY_URL := "ws://127.0.0.1:8765"
 const PUBLIC_RELAY_URL := "wss://emped-relay.onrender.com"
 const DEFAULT_RELAY_URL := PUBLIC_RELAY_URL
-const WEB_GAME_URL := "https://ljh-9809.github.io/emped-play/"
+const WEB_GAME_URL := "https://emped-team.github.io/emped/"
+
+const PING_INTERVAL_SEC := 2.0
+const PUBLIC_CONNECT_TIMEOUT_SEC := 14.0
+const LOCAL_CONNECT_TIMEOUT_SEC := 5.0
+const PUBLIC_MAX_RETRIES := 3
+const WARMUP_COOLDOWN_MS := 60000
 
 var ws: WebSocketPeer = null
 var relay_url: String = DEFAULT_RELAY_URL
 var room_code: String = ""
 var my_peer_id: int = 0
+var host_peer_id: int = 0
 var peers: Array = []
+var current_room_info: Dictionary = {}
+var public_rooms: Array = []
+
+var current_ping_ms: int = -1
+var last_ping_ms: int = -1
+var my_ready: bool = false
+var my_team: String = "NONE"
+var my_style: int = 0
+var my_acc: int = 0
+var connection_state: String = "offline"
 
 var _pending_action: Dictionary = {}
 var _was_open: bool = false
+var _connect_elapsed: float = 0.0
+var _waking_notified: bool = false
+var _retry_count: int = 0
+var _retry_delay_timer: float = 0.0
+var _ping_accum: float = 0.0
+var _ping_seq: int = 0
+var _last_warmup_ms: int = -WARMUP_COOLDOWN_MS
+var _warmup_http: HTTPRequest = null
+var _rooms_http: HTTPRequest = null
 
 static func get_web_query_param(key: String) -> String:
 	if not OS.has_feature("web"):
@@ -43,11 +79,20 @@ static func build_share_url(code: String, current_relay: String) -> String:
 		url += "&relay=%s" % clean_relay.uri_encode()
 	return url
 
+func is_socket_open() -> bool:
+	return ws != null and ws.get_ready_state() == WebSocketPeer.STATE_OPEN
+
 func is_online() -> bool:
-	return ws != null and ws.get_ready_state() == WebSocketPeer.STATE_OPEN and my_peer_id > 0 and room_code != ""
+	return is_socket_open() and my_peer_id > 0 and room_code != ""
 
 func is_host() -> bool:
-	return is_online() and my_peer_id == 1
+	return is_online() and host_peer_id > 0 and my_peer_id == host_peer_id
+
+func _set_connection_state(next_state: String) -> void:
+	if connection_state == next_state:
+		return
+	connection_state = next_state
+	connection_state_changed.emit(next_state)
 
 func _normalize_url(raw: String) -> String:
 	var u := raw.strip_edges()
@@ -61,37 +106,240 @@ func _normalize_url(raw: String) -> String:
 		u = "ws://" + u
 	return u
 
-func create_room(url: String, player_name: String) -> void:
+func _is_local_url(u: String) -> bool:
+	var low := u.to_lower()
+	return low.contains("127.0.0.1") or low.contains("localhost") or low.contains("[::1]")
+
+func get_http_base_url(url: String = "") -> String:
+	var norm := _normalize_url(url if url.strip_edges() != "" else relay_url)
+	var http_url := norm
+	if http_url.begins_with("wss://"):
+		http_url = "https://" + http_url.substr(6)
+	elif http_url.begins_with("ws://"):
+		http_url = "http://" + http_url.substr(5)
+	while http_url.ends_with("/"):
+		http_url = http_url.substr(0, http_url.length() - 1)
+	return http_url
+
+func get_rooms_http_url(url: String = "", mode_filter: String = "") -> String:
+	var endpoint := get_http_base_url(url) + "/rooms"
+	var clean_mode := mode_filter.strip_edges()
+	if clean_mode != "" and clean_mode.to_upper() != "ALL":
+		endpoint += "?mode=" + clean_mode.uri_encode()
+	return endpoint
+
+# Non-blocking Render free-tier warmup ping (WebGL2 fetch-compatible via HTTPRequest)
+func wakeup_relay(url: String = "") -> void:
+	var target := _normalize_url(url if url.strip_edges() != "" else relay_url)
+	if _is_local_url(target):
+		return
+	var now_ms := Time.get_ticks_msec()
+	if now_ms - _last_warmup_ms < WARMUP_COOLDOWN_MS:
+		return
+	_last_warmup_ms = now_ms
+	if not is_inside_tree():
+		return
+	if _warmup_http == null:
+		_warmup_http = HTTPRequest.new()
+		_warmup_http.name = "RelayWarmupHTTP"
+		_warmup_http.timeout = 20.0
+		add_child(_warmup_http)
+		_warmup_http.request_completed.connect(_on_warmup_completed)
+	if _warmup_http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+		return
+	var health_url := get_http_base_url(target) + "/health"
+	_warmup_http.request(health_url)
+
+func _on_warmup_completed(_result: int, response_code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
+	if response_code == 200 and connection_state == "waking":
+		status_changed.emit("중계 서버 준비 완료! 연결 마무리 중...")
+
+# Request live public room list via WebSocket (or HTTP fallback if currently in another room)
+func request_room_list(url: String = "", mode_filter: String = "") -> void:
+	var norm := _normalize_url(url if url.strip_edges() != "" else relay_url)
+	if is_socket_open() and norm == relay_url:
+		_send_raw({"t": "list_rooms", "mode": mode_filter})
+		return
+	if room_code != "":
+		_http_fetch_room_list(norm, mode_filter)
+		return
+	_cancel_retry()
+	relay_url = norm
+	_pending_action = {"t": "list_rooms", "mode": mode_filter}
+	_retry_count = 0
+	_connect_ws()
+
+func _http_fetch_room_list(norm_url: String, mode_filter: String = "") -> void:
+	if not is_inside_tree():
+		return
+	if _rooms_http == null:
+		_rooms_http = HTTPRequest.new()
+		_rooms_http.name = "RoomListHTTP"
+		_rooms_http.timeout = 12.0
+		add_child(_rooms_http)
+		_rooms_http.request_completed.connect(_on_http_rooms_completed)
+	if _rooms_http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+		_rooms_http.cancel_request()
+	_rooms_http.request(get_rooms_http_url(norm_url, mode_filter))
+
+func _on_http_rooms_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
+		return
+	var parsed = JSON.parse_string(body.get_string_from_utf8())
+	if parsed is Dictionary:
+		var list = parsed.get("rooms", [])
+		if list is Array:
+			public_rooms = list
+			room_list_updated.emit(public_rooms)
+
+func create_room(
+	url: String,
+	player_name: String,
+	title: String = "",
+	mode: String = "1v1",
+	max_players: int = 4,
+	is_public: bool = true
+) -> void:
+	var norm := _normalize_url(url)
+	var payload := {
+		"t": "create",
+		"name": player_name,
+		"title": title,
+		"mode": mode,
+		"max_players": clampi(max_players, 2, 4),
+		"is_public": is_public,
+		"style": my_style,
+		"acc": my_acc,
+	}
+	if is_socket_open() and norm == relay_url and room_code == "":
+		_pending_action = {}
+		_send_raw(payload)
+		return
 	disconnect_room(false)
-	relay_url = _normalize_url(url)
-	_pending_action = {"t": "create", "name": player_name}
+	relay_url = norm
+	_pending_action = payload
+	_retry_count = 0
 	_connect_ws()
 
 func join_room(url: String, code: String, player_name: String) -> void:
-	disconnect_room(false)
-	relay_url = _normalize_url(url)
+	var norm := _normalize_url(url)
 	var clean_code := code.strip_edges().to_upper()
 	if clean_code.length() < 4:
 		status_changed.emit("4자리 방 코드를 입력하세요.")
 		return
-	_pending_action = {"t": "join", "code": clean_code, "name": player_name}
+	var payload := {
+		"t": "join",
+		"code": clean_code,
+		"name": player_name,
+		"style": my_style,
+		"acc": my_acc,
+	}
+	if is_socket_open() and norm == relay_url and room_code == "":
+		_pending_action = {}
+		_send_raw(payload)
+		return
+	disconnect_room(false)
+	relay_url = norm
+	_pending_action = payload
+	_retry_count = 0
 	_connect_ws()
 
 func disconnect_room(emit_signal: bool = true) -> void:
+	_cancel_retry()
 	if ws != null:
-		if ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		if ws.get_ready_state() == WebSocketPeer.STATE_OPEN and room_code != "":
 			_send_raw({"t": "leave"})
 		ws.close()
 	ws = null
 	_was_open = false
+	_connect_elapsed = 0.0
+	_waking_notified = false
 	_pending_action = {}
+	_ping_accum = 0.0
+	current_ping_ms = -1
+	last_ping_ms = -1
 	var had_room := (room_code != "")
 	room_code = ""
 	my_peer_id = 0
+	host_peer_id = 0
 	peers = []
+	current_room_info = {}
+	my_ready = false
+	my_team = "NONE"
+	_set_connection_state("offline")
 	if emit_signal and had_room:
 		room_closed.emit("연결을 종료했습니다.")
 	status_changed.emit("오프라인 (솔로/AI 모드)")
+
+# Waiting-room lobby APIs
+func send_chat(text: String) -> void:
+	if not is_online():
+		return
+	var clean := text.strip_edges()
+	if clean == "":
+		return
+	_send_raw({"t": "chat", "text": clean.substr(0, 200)})
+
+func toggle_ready() -> void:
+	if not is_online():
+		return
+	my_ready = not my_ready
+	_send_raw({"t": "ready", "ready": my_ready})
+
+func set_ready(is_ready: bool) -> void:
+	my_ready = is_ready
+	if not is_online():
+		return
+	_send_raw({"t": "ready", "ready": my_ready})
+
+func set_team(team: String) -> void:
+	var norm := team.strip_edges().to_upper()
+	if norm == "0":
+		norm = "BLUE"
+	elif norm == "1":
+		norm = "RED"
+	elif norm != "RED" and norm != "BLUE":
+		norm = "NONE"
+	my_team = norm
+	if not is_online():
+		return
+	_send_raw({"t": "team", "team": my_team})
+
+func set_loadout(style_id: int, acc_id: int) -> void:
+	my_style = maxi(0, style_id)
+	my_acc = maxi(0, acc_id)
+	if not is_online():
+		return
+	_send_raw({"t": "loadout", "style": my_style, "acc": my_acc})
+
+func update_room_settings(
+	title: String = "",
+	mode: String = "",
+	max_players: int = 0,
+	stage: int = -1,
+	in_game_val: int = -1
+) -> void:
+	if not is_host():
+		return
+	var payload := {"t": "room_update"}
+	if title.strip_edges() != "":
+		payload["title"] = title.strip_edges()
+	if mode.strip_edges() != "":
+		payload["mode"] = mode.strip_edges()
+	if max_players >= 2:
+		payload["max_players"] = clampi(max_players, 2, 4)
+	if stage >= 0:
+		payload["stage"] = stage
+	if in_game_val >= 0:
+		payload["in_game"] = (in_game_val != 0)
+	_send_raw(payload)
+
+func send_ping() -> void:
+	if not is_socket_open():
+		return
+	_ping_seq += 1
+	_ping_accum = 0.0
+	_send_raw({"t": "ping", "ts": Time.get_ticks_msec(), "seq": _ping_seq})
 
 func send_to_all(data: Dictionary) -> void:
 	if not is_online():
@@ -101,54 +349,153 @@ func send_to_all(data: Dictionary) -> void:
 func send_to_host(data: Dictionary) -> void:
 	if not is_online() or is_host():
 		return
-	_send_raw({"t": "relay", "to": 1, "data": data})
+	var target: Variant = host_peer_id if host_peer_id > 0 else "host"
+	_send_raw({"t": "relay", "to": target, "data": data})
 
 func send_to_peer(target_id: int, data: Dictionary) -> void:
 	if not is_online():
 		return
 	_send_raw({"t": "relay", "to": target_id, "data": data})
 
+func _cancel_retry() -> void:
+	_retry_delay_timer = 0.0
+	_retry_count = 0
+
 func _connect_ws() -> void:
+	if not _is_local_url(relay_url):
+		wakeup_relay(relay_url)
 	ws = WebSocketPeer.new()
-	ws.outbound_buffer_size = 262144
-	ws.inbound_buffer_size = 262144
+	if not OS.has_feature("web"):
+		ws.outbound_buffer_size = 262144
+		ws.inbound_buffer_size = 262144
 	var err := ws.connect_to_url(relay_url)
 	if err != OK:
 		ws = null
+		_set_connection_state("error")
 		status_changed.emit("중계 서버 연결 실패 (%s)" % relay_url)
 		return
 	_was_open = false
-	status_changed.emit("중계 서버 접속 중... (%s)" % relay_url)
+	_connect_elapsed = 0.0
+	_waking_notified = false
+	_set_connection_state("connecting")
+	if _retry_count > 0:
+		status_changed.emit("중계 서버 재접속 중... (%d/%d)" % [_retry_count, PUBLIC_MAX_RETRIES])
+	else:
+		status_changed.emit("중계 서버 접속 중... (%s)" % relay_url)
 
 func _send_raw(obj: Dictionary) -> void:
 	if ws == null or ws.get_ready_state() != WebSocketPeer.STATE_OPEN:
 		return
 	ws.send_text(JSON.stringify(obj))
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _retry_delay_timer > 0.0:
+		_retry_delay_timer -= delta
+		if _retry_delay_timer <= 0.0:
+			_retry_delay_timer = 0.0
+			_connect_ws()
+		return
+
 	if ws == null:
 		return
+
 	ws.poll()
 	var st := ws.get_ready_state()
+	if st == WebSocketPeer.STATE_CONNECTING:
+		_connect_elapsed += delta
+		var is_local := _is_local_url(relay_url)
+		if not is_local and not _waking_notified and _connect_elapsed >= 3.0:
+			_waking_notified = true
+			_set_connection_state("waking")
+			status_changed.emit("온라인 중계 서버 깨우는 중... (최초 접속 시 10~30초 소요)")
+		var timeout := LOCAL_CONNECT_TIMEOUT_SEC if is_local else PUBLIC_CONNECT_TIMEOUT_SEC
+		if _connect_elapsed >= timeout:
+			ws.close()
+			_handle_socket_closed()
+		return
+
 	if st == WebSocketPeer.STATE_OPEN:
 		if not _was_open:
 			_was_open = true
+			_retry_count = 0
+			_connect_elapsed = 0.0
+			_waking_notified = false
+			_set_connection_state("connected")
 			if not _pending_action.is_empty():
 				_send_raw(_pending_action)
 				_pending_action = {}
-		while ws.get_available_packet_count() > 0:
+			send_ping()
+		_ping_accum += delta
+		if _ping_accum >= PING_INTERVAL_SEC:
+			send_ping()
+		while ws != null and ws.get_available_packet_count() > 0:
 			var pkt := ws.get_packet().get_string_from_utf8()
 			_handle_packet(pkt)
 	elif st == WebSocketPeer.STATE_CLOSED:
-		var had_open := _was_open
-		ws = null
-		_was_open = false
-		room_code = ""
-		my_peer_id = 0
-		peers = []
-		var msg := "중계 서버와 연결이 끊겼습니다." if had_open else "중계 서버에 접속할 수 없습니다 (relay_server가 켜져 있는지 확인하세요)."
-		status_changed.emit(msg)
+		_handle_socket_closed()
+
+func _handle_socket_closed() -> void:
+	var had_open := _was_open
+	var had_room := (room_code != "")
+	var pending_t := str(_pending_action.get("t", ""))
+	ws = null
+	_was_open = false
+	_connect_elapsed = 0.0
+	_waking_notified = false
+	_ping_accum = 0.0
+	current_ping_ms = -1
+	last_ping_ms = -1
+
+	# Auto-retry cold-starting Render public relay before reporting failure
+	var can_retry := (
+		not had_open
+		and not _is_local_url(relay_url)
+		and not _pending_action.is_empty()
+		and _retry_count < PUBLIC_MAX_RETRIES
+	)
+	if can_retry:
+		_retry_count += 1
+		_retry_delay_timer = 1.5 * float(_retry_count)
+		_set_connection_state("reconnecting")
+		status_changed.emit("Render 서버 응답 대기 중 · 재시도 (%d/%d)..." % [_retry_count, PUBLIC_MAX_RETRIES])
+		return
+
+	_pending_action = {}
+	_retry_count = 0
+	room_code = ""
+	my_peer_id = 0
+	host_peer_id = 0
+	peers = []
+	current_room_info = {}
+	my_ready = false
+	my_team = "NONE"
+	_set_connection_state("error")
+
+	var msg: String
+	if had_open:
+		msg = "중계 서버와 연결이 끊겼습니다."
+	elif _is_local_url(relay_url):
+		msg = "로컬 중계 서버에 접속할 수 없습니다 (node relay_server/server.mjs 실행 확인)."
+	else:
+		msg = "온라인 중계 서버에 접속할 수 없습니다. 잠시 후 다시 시도해 주세요."
+
+	status_changed.emit(msg)
+	if had_room or pending_t in ["create", "join"]:
 		room_closed.emit(msg)
+
+func _sync_my_peer_fields_from_peers() -> void:
+	for entry in peers:
+		if entry is Dictionary and int(entry.get("peer_id", 0)) == my_peer_id:
+			my_ready = bool(entry.get("ready", my_ready))
+			my_team = str(entry.get("team", my_team))
+			my_style = int(entry.get("style", my_style))
+			my_acc = int(entry.get("acc", my_acc))
+			if bool(entry.get("is_host", false)):
+				host_peer_id = my_peer_id
+			break
+
+func _max_players_display() -> int:
+	return maxi(2, int(current_room_info.get("max_players", 4)))
 
 func _handle_packet(raw: String) -> void:
 	var parsed = JSON.parse_string(raw)
@@ -157,31 +504,115 @@ func _handle_packet(raw: String) -> void:
 	var d: Dictionary = parsed
 	var t: String = str(d.get("t", ""))
 	match t:
+		"pong":
+			var sent_ts := int(d.get("ts", 0))
+			if sent_ts > 0:
+				var rtt := maxi(0, Time.get_ticks_msec() - sent_ts)
+				last_ping_ms = rtt
+				current_ping_ms = rtt if current_ping_ms < 0 else int(round(float(current_ping_ms) * 0.35 + float(rtt) * 0.65))
+				ping_updated.emit(current_ping_ms)
+		"room_list":
+			var list = d.get("rooms", [])
+			public_rooms = list if list is Array else []
+			room_list_updated.emit(public_rooms)
 		"created":
 			room_code = str(d.get("code", ""))
 			my_peer_id = int(d.get("peer_id", 1))
+			host_peer_id = int(d.get("host_id", my_peer_id))
 			peers = d.get("peers", [])
-			status_changed.emit("방 생성 완료! 코드: %s (참가자 %d/4)" % [room_code, peers.size()])
+			var info = d.get("room", {})
+			current_room_info = info if info is Dictionary else {}
+			_sync_my_peer_fields_from_peers()
+			status_changed.emit("방 생성 완료! 코드: %s (참가자 %d/%d)" % [room_code, peers.size(), _max_players_display()])
 			room_created.emit(room_code, peers)
+			if not current_room_info.is_empty():
+				room_info_updated.emit(current_room_info)
 		"joined":
 			room_code = str(d.get("code", ""))
 			my_peer_id = int(d.get("peer_id", 2))
+			host_peer_id = int(d.get("host_id", 1))
 			peers = d.get("peers", [])
+			var info = d.get("room", {})
+			current_room_info = info if info is Dictionary else {}
+			_sync_my_peer_fields_from_peers()
 			status_changed.emit("방 '%s' 참가 완료! 방장 시작 대기 중..." % room_code)
 			room_joined.emit(room_code, my_peer_id, peers)
+			if not current_room_info.is_empty():
+				room_info_updated.emit(current_room_info)
 		"peer_joined":
 			peers = d.get("peers", [])
-			status_changed.emit("방 '%s' — %s 님 입장! (%d/4)" % [room_code, str(d.get("name", "")), peers.size()])
+			if d.has("host_id"):
+				host_peer_id = int(d.get("host_id", host_peer_id))
+			var info = d.get("room", {})
+			if info is Dictionary and not info.is_empty():
+				current_room_info = info
+				room_info_updated.emit(current_room_info)
+			status_changed.emit("방 '%s' — %s 님 입장! (%d/%d)" % [room_code, str(d.get("name", "")), peers.size(), _max_players_display()])
 			peers_updated.emit(peers)
 		"peer_left":
 			peers = d.get("peers", [])
+			var info = d.get("room", {})
+			if info is Dictionary and not info.is_empty():
+				current_room_info = info
+				room_info_updated.emit(current_room_info)
 			if bool(d.get("host_closed", false)):
 				room_code = ""
 				my_peer_id = 0
+				host_peer_id = 0
+				current_room_info = {}
 				status_changed.emit("방장이 방을 종료했습니다.")
 				room_closed.emit("방장이 방을 종료했습니다.")
 			else:
-				status_changed.emit("방 '%s' — 참가자 퇴장 (%d/4)" % [room_code, peers.size()])
+				if d.has("host_id"):
+					host_peer_id = int(d.get("host_id", host_peer_id))
+				if bool(d.get("host_migrated", false)):
+					host_peer_id = int(d.get("new_host_id", host_peer_id))
+					_sync_my_peer_fields_from_peers()
+					var new_name := str(d.get("new_host_name", ""))
+					if is_host():
+						status_changed.emit("방장이 퇴장하여 내가 새 방장이 되었습니다! (%d/%d)" % [peers.size(), _max_players_display()])
+					else:
+						status_changed.emit("방장 위임: %s 님이 새 방장이 되었습니다 (%d/%d)" % [new_name, peers.size(), _max_players_display()])
+				else:
+					status_changed.emit("방 '%s' — 참가자 퇴장 (%d/%d)" % [room_code, peers.size(), _max_players_display()])
+				peers_updated.emit(peers)
+		"host_migrated":
+			host_peer_id = int(d.get("new_host_id", host_peer_id))
+			var p_list = d.get("peers", [])
+			if p_list is Array and not p_list.is_empty():
+				peers = p_list
+			var info = d.get("room", {})
+			if info is Dictionary and not info.is_empty():
+				current_room_info = info
+				room_info_updated.emit(current_room_info)
+			_sync_my_peer_fields_from_peers()
+			host_migrated.emit(host_peer_id, str(d.get("new_host_name", "")), is_host())
+		"chat":
+			chat_received.emit(
+				int(d.get("peer_id", 0)),
+				str(d.get("name", "")),
+				str(d.get("text", "")),
+				int(d.get("ts", 0))
+			)
+		"peer_state":
+			var p_list = d.get("peers", [])
+			if p_list is Array:
+				peers = p_list
+			var info = d.get("room", {})
+			if info is Dictionary and not info.is_empty():
+				current_room_info = info
+				room_info_updated.emit(current_room_info)
+			_sync_my_peer_fields_from_peers()
+			peer_state_updated.emit(int(d.get("peer_id", 0)), str(d.get("change", "")), peers)
+			peers_updated.emit(peers)
+		"room_updated":
+			var info = d.get("room", {})
+			if info is Dictionary and not info.is_empty():
+				current_room_info = info
+				room_info_updated.emit(current_room_info)
+			var p_list = d.get("peers", [])
+			if p_list is Array and not p_list.is_empty():
+				peers = p_list
 				peers_updated.emit(peers)
 		"error":
 			var err_msg := str(d.get("message", "알 수 없는 오류"))

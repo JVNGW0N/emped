@@ -623,8 +623,8 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 
 	return {
 		"hide_human_body": true,
-		"rig_scale": 1.16,
-		"hover_y": 0.56,
+		"rig_scale": 1.72,
+		"hover_y": 0.72,
 		"chains": chains,
 		"orbiters": orbiters,
 		"anim_parts": anim_parts,

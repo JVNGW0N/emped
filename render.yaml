@@ -9,3 +9,8 @@ services:
     startCommand: node server.mjs
     healthCheckPath: /health
     autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MAX_ROOM_SIZE
+        value: "4"

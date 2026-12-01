@@ -49,8 +49,37 @@ func _run() -> void:
 		if main.hud._p_awk_bar == null:
 			failed += 1
 			printerr("[HUD AWK BAR] Missing _p_awk_bar at %s" % str(sz))
+		# Verify collapsible command mini cheat-sheet (expanded + collapsed toggle)
+		main.hud.set_command_sheet_open(true)
+		await process_frame
+		if not main.hud._cmd_sheet_panel.visible or main.hud._cmd_sheet_rows_cache.size() != 6:
+			failed += 1
+			printerr("[HUD CMD SHEET] Expected visible 6-row cheat sheet at %s" % str(sz))
 		failed += _check_visible_controls(main.hud, screen, "HUD@%s" % str(sz))
 		checked += 1
+
+		# 1B) Check In-Match Battle Effects: Awakening Cut-In, KO Stamp, 20-Hit Combo Grade, Collapsed Sheet
+		main.hud.toggle_command_sheet()
+		if main.hud._cmd_sheet_panel.visible:
+			failed += 1
+			printerr("[HUD CMD SHEET TOGGLE] Expected collapsed after toggle at %s" % str(sz))
+		main.hud.show_awakening_cutin("구미 차크라 모드 각성!!", Color(1.0, 0.56, 0.08), "나루토")
+		main.hud.show_ko_stamp("K.O.!!", Color(0.92, 0.16, 0.22), "ROUND FINISH")
+		main.hud._on_player_combo_updated(10, "풍둔 나선수리검!")
+		main.hud._on_player_combo_updated(20, "미수옥 브레스!")
+		await process_frame
+		await process_frame
+		if not main.hud._cutin_root.visible or not main.hud._ko_root.visible:
+			failed += 1
+			printerr("[HUD BATTLE FX] Cut-in or KO stamp did not become visible at %s" % str(sz))
+		if main.hud._combo_rank_lbl.text != "UNBELIEVABLE!!" or not main.hud._combo_milestone_lbl.text.contains("20 HIT"):
+			failed += 1
+			printerr("[HUD COMBO GRADE] Expected UNBELIEVABLE!! + 20 HIT at %s, got %s / %s" % [str(sz), main.hud._combo_rank_lbl.text, main.hud._combo_milestone_lbl.text])
+		failed += _check_visible_controls(main.hud, screen, "HUDBattleFX@%s" % str(sz))
+		checked += 1
+		main.hud.reset_banners()
+		main.hud._on_player_combo_updated(0, "")
+		main.hud.set_command_sheet_open(true)
 
 		# 2) Check Main Lobby (Normal Game tab + Inline My Info 19 accessories + persistent chat focus)
 		main.hud.show_lobby()

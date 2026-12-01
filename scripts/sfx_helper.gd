@@ -4,21 +4,44 @@ extends RefCounted
 const SAMPLE_RATE := 22050
 const POOL_SIZE := 12
 const DEBOUNCE_MS := 30
+
+# CC0 .ogg 전투 SFX 9종 우선 매핑 (없으면 아래 프로시저럴 신스 폴백)
+const EXTERNAL_SFX_PATHS: Dictionary = {
+	"hit_light": "res://assets/audio/sfx/hit_light.ogg",
+	"hit_light_alt": "res://assets/audio/sfx/hit_light_alt.ogg",
+	"hit_heavy": "res://assets/audio/sfx/hit_heavy.ogg",
+	"hit_critical": "res://assets/audio/sfx/hit_heavy.ogg",
+	"guard": "res://assets/audio/sfx/guard.ogg",
+	"guard_break": "res://assets/audio/sfx/guard_break.ogg",
+	"slash": "res://assets/audio/sfx/slash.ogg",
+	"dash": "res://assets/audio/sfx/slash.ogg",
+	"awakening": "res://assets/audio/sfx/awakening.ogg",
+	"awakening_stage2": "res://assets/audio/sfx/awakening.ogg",
+	"special": "res://assets/audio/sfx/awakening.ogg",
+	"ko": "res://assets/audio/sfx/ko.ogg",
+	"ko_gong": "res://assets/audio/sfx/ko_gong.ogg",
+}
+
 static var _cache: Dictionary = {}
+static var _ext_cache: Dictionary = {}
 static var _pool: Array[AudioStreamPlayer] = []
 static var _pool_idx: int = 0
 static var _last_play_ms: Dictionary = {}
+static var _light_alt_toggle: bool = false
 
 static func prewarm() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	for sfx_key in [
-		"hit_light", "hit_heavy", "hit_critical", "hit_counter",
+		"hit_light", "hit_light_alt", "hit_heavy", "hit_critical", "hit_counter",
 		"guard", "guard_break", "awakening", "awakening_stage2",
 		"ground_bounce", "wall_bounce", "cancel_flash",
-		"dash", "jump", "special", "grab", "ukemi", "tag", "charge", "ko"
+		"slash", "dash", "jump", "special", "grab", "ukemi", "tag", "charge", "ko", "ko_gong"
 	]:
-		_get_stream(sfx_key)
+		_resolve_play_stream(sfx_key)
+
+static func is_using_external_sfx(sfx_name: String) -> bool:
+	return _get_external_stream(sfx_name) != null
 
 static func play(parent: Node, sfx_name: String, volume_db: float = -8.0, pitch_scale: float = 1.0) -> void:
 	if parent == null or not is_instance_valid(parent):
@@ -29,7 +52,14 @@ static func play(parent: Node, sfx_name: String, volume_db: float = -8.0, pitch_
 	if _last_play_ms.has(sfx_name) and (now_ms - int(_last_play_ms[sfx_name])) < DEBOUNCE_MS:
 		return
 	_last_play_ms[sfx_name] = now_ms
-	var stream := _get_stream(sfx_name)
+
+	var resolved_key := sfx_name
+	if sfx_name == "hit_light" and _get_external_stream("hit_light_alt") != null:
+		_light_alt_toggle = not _light_alt_toggle
+		if _light_alt_toggle:
+			resolved_key = "hit_light_alt"
+
+	var stream: AudioStream = _resolve_play_stream(resolved_key)
 	if stream == null:
 		return
 	var tree := parent.get_tree()
@@ -48,6 +78,44 @@ static func play(parent: Node, sfx_name: String, volume_db: float = -8.0, pitch_
 	player.pitch_scale = pitch_scale
 	player.play()
 
+static func _get_external_stream(sfx_name: String) -> AudioStream:
+	if _ext_cache.has(sfx_name):
+		var cached = _ext_cache[sfx_name]
+		return cached as AudioStream if cached is AudioStream else null
+	var candidates: Array[String] = []
+	if EXTERNAL_SFX_PATHS.has(sfx_name):
+		candidates.append(str(EXTERNAL_SFX_PATHS[sfx_name]))
+	var direct := "res://assets/audio/sfx/%s.ogg" % sfx_name
+	if not (direct in candidates):
+		candidates.append(direct)
+
+	var found: AudioStream = null
+	for path in candidates:
+		var stream: AudioStream = null
+		if ResourceLoader.exists(path):
+			var res := ResourceLoader.load(path)
+			if res is AudioStream:
+				stream = res as AudioStream
+		elif not OS.has_feature("web") and FileAccess.file_exists(path) and path.ends_with(".ogg"):
+			stream = AudioStreamOggVorbis.load_from_file(path)
+		if stream != null:
+			if stream is AudioStreamOggVorbis:
+				(stream as AudioStreamOggVorbis).loop = false
+			elif stream is AudioStreamWAV:
+				(stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_DISABLED
+			elif "loop" in stream:
+				stream.set("loop", false)
+			found = stream
+			break
+	_ext_cache[sfx_name] = found
+	return found
+
+static func _resolve_play_stream(sfx_name: String) -> AudioStream:
+	var ext := _get_external_stream(sfx_name)
+	if ext != null:
+		return ext
+	return _get_stream(sfx_name)
+
 static func _get_stream(sfx_name: String) -> AudioStreamWAV:
 	if _cache.has(sfx_name):
 		return _cache[sfx_name]
@@ -55,6 +123,8 @@ static func _get_stream(sfx_name: String) -> AudioStreamWAV:
 	match sfx_name:
 		"hit_light":
 			wav = _synth_punch_impact(0.105, 340.0, 95.0, 1750.0, 0.42, 1.50, 0.005, 0.0)
+		"hit_light_alt":
+			wav = _synth_punch_impact(0.115, 380.0, 105.0, 1950.0, 0.44, 1.55, 0.006, 0.05)
 		"hit_heavy":
 			wav = _synth_punch_impact(0.21, 155.0, 38.0, 2350.0, 0.56, 1.95, 0.010, 0.30)
 		"hit_critical":
@@ -63,7 +133,7 @@ static func _get_stream(sfx_name: String) -> AudioStreamWAV:
 			wav = _synth_tone_burst(0.22, 520.0, 1080.0, 0.45)
 		"guard":
 			wav = _synth_metallic_guard(0.14)
-		"dash":
+		"dash", "slash":
 			wav = _synth_whoosh(0.14, 0.42)
 		"jump":
 			wav = _synth_tone_burst(0.11, 240.0, 560.0, 0.1)
@@ -89,7 +159,7 @@ static func _get_stream(sfx_name: String) -> AudioStreamWAV:
 			wav = _synth_tone_burst(0.16, 360.0, 880.0, 0.15)
 		"charge":
 			wav = _synth_tone_burst(0.18, 220.0, 520.0, 0.18)
-		"ko":
+		"ko", "ko_gong":
 			wav = _synth_punch_impact(0.38, 145.0, 30.0, 2100.0, 0.62, 2.20, 0.012, 0.35)
 		_:
 			wav = _synth_impact(0.08, 220.0, 80.0, 0.4)

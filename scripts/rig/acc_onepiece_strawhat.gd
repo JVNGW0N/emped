@@ -234,12 +234,15 @@ static func _build_luffy(color: Color, left_hand: Node3D, right_hand: Node3D, he
 			continue
 		var side_sign: float = -1.0 if idx == 0 else 1.0
 
-		# Oversized glossy obsidian Haki fist shell + sculpted knuckle plates + armored thumb
-		MB.add_sphere(hand, 0.140, Vector3(0.0, -0.008, 0.004), haki_obsidian_mat, Vector3(1.14, 1.02, 1.22))
+		# Sculpted angular Busoshoku Haki obsidian-crimson fist gauntlet (NO bulky ball!)
+		var h_palm := BoxMesh.new()
+		h_palm.size = Vector3(0.118, 0.104, 0.088)
+		MB.add_mesh(hand, h_palm, haki_obsidian_mat, Vector3(0.0, 0.0, 0.006))
 		for k in 4:
-			var kx: float = lerpf(-0.085, 0.085, float(k) / 3.0)
-			MB.add_sphere(hand, 0.036, Vector3(kx, 0.008, 0.138), haki_obsidian_mat, Vector3(0.92, 1.08, 0.72))
-		MB.add_sphere(hand, 0.050, Vector3(-side_sign * 0.115, 0.012, 0.055), haki_obsidian_mat, Vector3(0.95, 1.05, 1.15))
+			var kx: float = lerpf(-0.042, 0.042, float(k) / 3.0)
+			MB.add_capsule(hand, 0.016, 0.064, Vector3(kx, -0.052, 0.022), haki_obsidian_mat, Vector3(72.0, 0.0, 0.0))
+			MB.add_sphere(hand, 0.019, Vector3(kx, -0.028, 0.048), haki_obsidian_mat)
+		MB.add_capsule(hand, 0.019, 0.068, Vector3(-side_sign * 0.052, -0.036, 0.044), haki_obsidian_mat, Vector3(16.0, 0.0, -side_sign * 72.0))
 
 		# Glossy obsidian forearm armor + flared crimson wrist cuff + gold accent band
 		MB.add_cyl(hand, 0.102, 0.114, 0.145, Vector3(0.0, 0.115, -0.030), haki_obsidian_mat, Vector3.ZERO, 16)

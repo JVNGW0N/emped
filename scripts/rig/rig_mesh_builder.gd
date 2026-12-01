@@ -190,26 +190,26 @@ static func build_lofted_tube(
 			var c := r1[j + 1]
 			var d := r1[j]
 			st.set_uv(Vector2(u0, v0)); st.add_vertex(a)
-			st.set_uv(Vector2(u1, v1)); st.add_vertex(c)
 			st.set_uv(Vector2(u1, v0)); st.add_vertex(b)
-			st.set_uv(Vector2(u0, v0)); st.add_vertex(a)
-			st.set_uv(Vector2(u0, v1)); st.add_vertex(d)
 			st.set_uv(Vector2(u1, v1)); st.add_vertex(c)
+			st.set_uv(Vector2(u0, v0)); st.add_vertex(a)
+			st.set_uv(Vector2(u1, v1)); st.add_vertex(c)
+			st.set_uv(Vector2(u0, v1)); st.add_vertex(d)
 
 	if cap_start:
 		var center0 := points[0]
 		var r0: PackedVector3Array = rings[0]
 		for j in radial_segs:
 			st.set_uv(Vector2(0.5, 0.0)); st.add_vertex(center0)
-			st.set_uv(Vector2(float(j) / float(radial_segs), 0.0)); st.add_vertex(r0[j])
 			st.set_uv(Vector2(float(j + 1) / float(radial_segs), 0.0)); st.add_vertex(r0[j + 1])
+			st.set_uv(Vector2(float(j) / float(radial_segs), 0.0)); st.add_vertex(r0[j])
 	if cap_end:
 		var center1 := points[n - 1]
 		var r1: PackedVector3Array = rings[n - 1]
 		for j in radial_segs:
 			st.set_uv(Vector2(0.5, 1.0)); st.add_vertex(center1)
-			st.set_uv(Vector2(float(j + 1) / float(radial_segs), 1.0)); st.add_vertex(r1[j + 1])
 			st.set_uv(Vector2(float(j) / float(radial_segs), 1.0)); st.add_vertex(r1[j])
+			st.set_uv(Vector2(float(j + 1) / float(radial_segs), 1.0)); st.add_vertex(r1[j + 1])
 
 	st.generate_normals()
 	return st.commit()

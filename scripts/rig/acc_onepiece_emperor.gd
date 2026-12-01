@@ -301,9 +301,16 @@ static func _add_magma_gauntlet(hand_root: Node3D, side: float) -> void:
 		Color(0.10, 0.08, 0.09), Color(1.0, 0.36, 0.06), 0.56, 0.016, Color(0.02, 0.02, 0.04, 1.0)
 	)
 
-	# Molten lava inner core + billowing magma aura shell
-	MB.add_sphere(hand_root, 0.148, Vector3(0.0, 0.0, 0.04), lava_core_mat, Vector3(1.16, 1.08, 1.32))
-	MB.add_sphere(hand_root, 0.195, Vector3(0.0, 0.01, 0.06), lava_aura, Vector3(1.22, 1.16, 1.44))
+	# Sculpted angular volcanic obsidian-magma fist gauntlet (NO bulky ball!)
+	var m_palm := BoxMesh.new()
+	m_palm.size = Vector3(0.125, 0.110, 0.105)
+	MB.add_mesh(hand_root, m_palm, lava_core_mat, Vector3(0.0, 0.0, 0.012))
+	var m_aura := BoxMesh.new()
+	m_aura.size = Vector3(0.155, 0.136, 0.138)
+	MB.add_mesh(hand_root, m_aura, lava_aura, Vector3(0.0, 0.004, 0.018))
+	for k: int in 4:
+		var kx: float = lerpf(-0.044, 0.044, float(k) / 3.0)
+		MB.add_capsule(hand_root, 0.017, 0.068, Vector3(kx, -0.054, 0.032), basalt_mat, Vector3(72.0, 0.0, 0.0))
 
 	# Layered jagged obsidian basalt crust plates ringing the fist & wrist
 	var plate_mesh: ArrayMesh = MB.build_faceted_shard(0.24, 0.064, 5, 0.34)

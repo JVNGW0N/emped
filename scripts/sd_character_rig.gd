@@ -1,13 +1,14 @@
 class_name SDCharacterRig
 extends Node3D
 
-# Stylized Anime/GetAmped 3D SD Fighter Rig with Cel-Shading + Ink Outline Shaders!
-# Replaces boxy Roblox-style primitives with rounded athletic SD proportions, dynamic step-in combat poses,
-# and dedicated head/back/hand attachment sockets for One Piece / Naruto / Admiral accessories.
+# Stylized Anime/GetAmped 3D Fighter Rig powered by base_fighter.glb (53-bone Skeleton3D + 46-clip AnimationPlayer)
+# with Cel-Shading + Ink Outline shader overrides, universal VRoid/Mixamo/Tripo3D bone alias socket mapping,
+# and automatic fallback to procedural primitives if the .glb asset is missing.
 
 const TOON_SHADER := preload("res://shaders/toon_character.gdshader")
 const OUTLINE_SHADER := preload("res://shaders/toon_outline.gdshader")
 const RIG_DISPATCHER := preload("res://scripts/rig/rig_dispatcher.gd")
+const BASE_MODEL_PATH := "res://assets/models/base_fighter.glb"
 
 var body_pivot: Node3D
 var torso_pivot: Node3D
@@ -29,11 +30,33 @@ var style_ornament_root: Node3D
 var awakening_rig_root: Node3D
 
 const ATTACK_C3_IDS := ["c4", "c5", "c_chase"]
-const ATTACK_UPPER_IDS := ["x1", "x2", "charge_break"]
+const ATTACK_UPPER_IDS := ["x2", "cx_branch", "charge_break"]
+const ATTACK_HEAVY_SWEEP_IDS := ["x1"]
+const ATTACK_HEAVY_SLAM_IDS := ["x3"]
 const ATTACK_KICK_IDS := ["c4", "d_x", "air_c", "air_x", "a_s_yata", "z_dragon_kick", "a_s_leesin_q"]
 const ATTACK_KICK_SPECIAL_IDS := ["a_s_yata", "z_dragon_kick"]
 const ATTACK_THRUST_IDS := ["a_s_fireball", "a_s_pistol", "a_b_bazooka", "a_s_meigo", "a_b_eruption", "a_b_rasengan", "a_b_chidori", "z_final_spark", "a_b_laser", "a_s_kaido_bolo"]
 const SWORD_ARCHETYPES := ["sword", "dual_sword", "heavy"]
+
+# Universal bone alias candidates (Quaternius / Godot Humanoid / VRoid / Mixamo / Tripo3D drop-in ready)
+const HEAD_BONE_CANDIDATES: PackedStringArray = [
+	"DEF-head", "Head", "J_Bip_C_Head", "mixamorig:Head", "head",
+]
+const CHEST_BONE_CANDIDATES: PackedStringArray = [
+	"DEF-spine.003", "UpperChest", "Chest", "J_Bip_C_UpperChest", "J_Bip_C_Chest", "mixamorig:Spine2", "spine.003",
+]
+const HIPS_BONE_CANDIDATES: PackedStringArray = [
+	"DEF-hips", "Hips", "J_Bip_C_Hips", "mixamorig:Hips", "hips",
+]
+const RIGHT_HAND_BONE_CANDIDATES: PackedStringArray = [
+	"DEF-hand.R", "RightHand", "J_Bip_R_Hand", "mixamorig:RightHand", "hand.R",
+]
+const LEFT_HAND_BONE_CANDIDATES: PackedStringArray = [
+	"DEF-hand.L", "LeftHand", "J_Bip_L_Hand", "mixamorig:LeftHand", "hand.L",
+]
+const LOOPING_CLIP_NAMES: PackedStringArray = [
+	"Idle", "Sword_Idle", "Jog_Fwd", "Walk", "Sprint", "Jump", "Crouch_Idle", "Spell_Simple_Idle", "Pistol_Idle",
+]
 
 var _primary_mat: ShaderMaterial
 var _secondary_mat: ShaderMaterial
@@ -47,6 +70,19 @@ var _visor_mat: StandardMaterial3D
 var _iris_mat: StandardMaterial3D
 var _outline_mat: ShaderMaterial
 var _toon_mats: Array[ShaderMaterial] = []
+
+var _use_glb_model: bool = false
+var _glb_root: Node3D = null
+var _skeleton: Skeleton3D = null
+var _anim_player: AnimationPlayer = null
+var _head_bone_attach: BoneAttachment3D = null
+var _chest_bone_attach: BoneAttachment3D = null
+var _hips_bone_attach: BoneAttachment3D = null
+var _right_hand_bone_attach: BoneAttachment3D = null
+var _left_hand_bone_attach: BoneAttachment3D = null
+var _current_anim: String = ""
+var _prev_attack_id: String = ""
+var _was_airborne: bool = false
 
 var _anim_time: float = 0.0
 var _hit_flash_timer: float = 0.0
@@ -65,6 +101,15 @@ var _saved_style_cfg: Dictionary = {}
 
 func _init() -> void:
 	name = "SDCharacterRig"
+
+func is_using_glb() -> bool:
+	return _use_glb_model
+
+func get_skeleton() -> Skeleton3D:
+	return _skeleton
+
+func get_animation_player() -> AnimationPlayer:
+	return _anim_player
 
 func build() -> void:
 	if body_pivot != null:
@@ -102,6 +147,318 @@ func build() -> void:
 	body_pivot.name = "BodyPivot"
 	add_child(body_pivot)
 
+	var glb_instance: Node3D = _load_base_model()
+	if glb_instance != null:
+		var found_skel: Skeleton3D = _find_skeleton(glb_instance)
+		if found_skel != null:
+			_build_glb_rig(glb_instance, found_skel)
+			return
+		glb_instance.queue_free()
+
+	_build_primitive_fallback()
+
+func _load_base_model() -> Node3D:
+	if ResourceLoader.exists(BASE_MODEL_PATH):
+		var loaded_res: Resource = load(BASE_MODEL_PATH)
+		if loaded_res is PackedScene:
+			var inst: Node = (loaded_res as PackedScene).instantiate()
+			if inst is Node3D:
+				return inst as Node3D
+			if inst != null:
+				inst.queue_free()
+
+	if FileAccess.file_exists(BASE_MODEL_PATH):
+		var gltf_doc := GLTFDocument.new()
+		var gltf_state := GLTFState.new()
+		var abs_path: String = ProjectSettings.globalize_path(BASE_MODEL_PATH)
+		var err: Error = gltf_doc.append_from_file(abs_path, gltf_state)
+		if err == OK:
+			var gen_node: Node = gltf_doc.generate_scene(gltf_state)
+			if gen_node is Node3D:
+				return gen_node as Node3D
+			if gen_node != null:
+				gen_node.queue_free()
+
+	return null
+
+func _find_skeleton(node: Node) -> Skeleton3D:
+	if node is Skeleton3D:
+		return node as Skeleton3D
+	for ch in node.get_children():
+		var found: Skeleton3D = _find_skeleton(ch)
+		if found != null:
+			return found
+	return null
+
+func _find_animation_player(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node as AnimationPlayer
+	for ch in node.get_children():
+		var found: AnimationPlayer = _find_animation_player(ch)
+		if found != null:
+			return found
+	return null
+
+func _find_bone_name(skel: Skeleton3D, candidates: PackedStringArray) -> String:
+	if skel == null:
+		return ""
+	for cand in candidates:
+		if skel.find_bone(cand) >= 0:
+			return cand
+	var bone_count: int = skel.get_bone_count()
+	for cand in candidates:
+		var cand_l: String = cand.to_lower()
+		for bi in bone_count:
+			var bn: String = skel.get_bone_name(bi)
+			if bn.to_lower() == cand_l:
+				return bn
+	for cand in candidates:
+		var cand_l: String = cand.to_lower()
+		for bi in bone_count:
+			var bn: String = skel.get_bone_name(bi)
+			if bn.to_lower().find(cand_l) != -1:
+				return bn
+	return ""
+
+func _create_bone_attachment(skel: Skeleton3D, attach_name: String, candidates: PackedStringArray) -> BoneAttachment3D:
+	var bone_name: String = _find_bone_name(skel, candidates)
+	if bone_name == "":
+		return null
+	var ba := BoneAttachment3D.new()
+	ba.name = attach_name
+	ba.bone_name = bone_name
+	skel.add_child(ba)
+	return ba
+
+func _build_glb_rig(glb_instance: Node3D, skel: Skeleton3D) -> void:
+	_use_glb_model = true
+	_glb_root = glb_instance
+	_glb_root.name = "BaseFighterGLB"
+	_glb_root.position = Vector3.ZERO
+	_glb_root.rotation = Vector3.ZERO
+	_glb_root.scale = Vector3.ONE
+	body_pivot.add_child(_glb_root)
+
+	_skeleton = skel
+	_anim_player = _find_animation_player(_glb_root)
+	_apply_glb_toon_materials(_glb_root)
+	_configure_animation_player()
+
+	# Compatibility dummy pivots (guaranteed non-null for tests/callers; head_pivot.visible synced in _set_human_body_visible)
+	torso_pivot = Node3D.new()
+	torso_pivot.name = "TorsoPivot"
+	torso_pivot.position = Vector3(0.0, 0.78, 0.0)
+	body_pivot.add_child(torso_pivot)
+
+	head_pivot = Node3D.new()
+	head_pivot.name = "HeadPivot"
+	head_pivot.position = Vector3(0.0, 0.51, 0.0)
+	torso_pivot.add_child(head_pivot)
+
+	left_arm_pivot = Node3D.new()
+	left_arm_pivot.name = "LeftArmPivot"
+	left_arm_pivot.position = Vector3(0.19, 0.66, -0.06)
+	torso_pivot.add_child(left_arm_pivot)
+
+	left_elbow_pivot = Node3D.new()
+	left_elbow_pivot.name = "LeftElbowPivot"
+	left_elbow_pivot.position = Vector3(0.0, -0.27, 0.0)
+	left_arm_pivot.add_child(left_elbow_pivot)
+
+	right_arm_pivot = Node3D.new()
+	right_arm_pivot.name = "RightArmPivot"
+	right_arm_pivot.position = Vector3(-0.19, 0.66, -0.06)
+	torso_pivot.add_child(right_arm_pivot)
+
+	right_elbow_pivot = Node3D.new()
+	right_elbow_pivot.name = "RightElbowPivot"
+	right_elbow_pivot.position = Vector3(0.0, -0.27, 0.0)
+	right_arm_pivot.add_child(right_elbow_pivot)
+
+	left_leg_pivot = Node3D.new()
+	left_leg_pivot.name = "LeftLegPivot"
+	left_leg_pivot.position = Vector3(0.11, 0.88, 0.0)
+	body_pivot.add_child(left_leg_pivot)
+
+	left_knee_pivot = Node3D.new()
+	left_knee_pivot.name = "LeftKneePivot"
+	left_knee_pivot.position = Vector3(0.0, -0.40, 0.0)
+	left_leg_pivot.add_child(left_knee_pivot)
+
+	right_leg_pivot = Node3D.new()
+	right_leg_pivot.name = "RightLegPivot"
+	right_leg_pivot.position = Vector3(-0.11, 0.88, 0.0)
+	body_pivot.add_child(right_leg_pivot)
+
+	right_knee_pivot = Node3D.new()
+	right_knee_pivot.name = "RightKneePivot"
+	right_knee_pivot.position = Vector3(0.0, -0.40, 0.0)
+	right_leg_pivot.add_child(right_knee_pivot)
+
+	# Awakening rig root mounted directly under body_pivot at y=0.90 (exact match to old 0.78+0.12)
+	# so Susanoo (feet at y_local=-0.90 -> y=0.0), Kaido Dragon/Hybrid, Kurama, LoL & One Piece awakenings
+	# stay visible and grounded even when _glb_root is hidden!
+	awakening_rig_root = Node3D.new()
+	awakening_rig_root.name = "AwakeningRigRoot"
+	awakening_rig_root.position = Vector3(0.0, 0.90, 0.0)
+	body_pivot.add_child(awakening_rig_root)
+
+	# Universal BoneAttachment3D sockets
+	_head_bone_attach = _create_bone_attachment(_skeleton, "HeadBoneAttach", HEAD_BONE_CANDIDATES)
+	_chest_bone_attach = _create_bone_attachment(_skeleton, "ChestBoneAttach", CHEST_BONE_CANDIDATES)
+	_hips_bone_attach = _create_bone_attachment(_skeleton, "HipsBoneAttach", HIPS_BONE_CANDIDATES)
+	_right_hand_bone_attach = _create_bone_attachment(_skeleton, "RightHandBoneAttach", RIGHT_HAND_BONE_CANDIDATES)
+	_left_hand_bone_attach = _create_bone_attachment(_skeleton, "LeftHandBoneAttach", LEFT_HAND_BONE_CANDIDATES)
+
+	# Calibrated Head Sockets (DEF-head rest y=1.569, crown y=1.829, center +0.128, forehead +0.195)
+	var head_socket_parent: Node3D = _head_bone_attach if _head_bone_attach != null else head_pivot
+	style_ornament_root = Node3D.new()
+	style_ornament_root.name = "StyleOrnaments"
+	style_ornament_root.position = Vector3(0.0, 0.015, 0.0)
+	style_ornament_root.scale = Vector3.ONE * 0.48
+	head_socket_parent.add_child(style_ornament_root)
+
+	accessory_head_attach = Node3D.new()
+	accessory_head_attach.name = "AccessoryHeadAttach"
+	accessory_head_attach.position = Vector3(0.0, -0.035, 0.0)
+	accessory_head_attach.scale = Vector3.ONE * 0.52
+	head_socket_parent.add_child(accessory_head_attach)
+
+	# Calibrated Back & Torso Sockets (DEF-spine.003 rest y=1.315, shoulders +0.145, back z=-0.164, waist -0.265)
+	var chest_socket_parent: Node3D = _chest_bone_attach if _chest_bone_attach != null else torso_pivot
+	accessory_back_attach = Node3D.new()
+	accessory_back_attach.name = "AccessoryBackAttach"
+	accessory_back_attach.position = Vector3(0.0, 0.04, -0.17)
+	accessory_back_attach.scale = Vector3(0.92, 0.94, 0.92)
+	chest_socket_parent.add_child(accessory_back_attach)
+
+	accessory_torso_attach = Node3D.new()
+	accessory_torso_attach.name = "AccessoryTorsoAttach"
+	accessory_torso_attach.position = Vector3(0.0, -0.27, 0.0)
+	accessory_torso_attach.scale = Vector3(0.90, 0.92, 0.88)
+	chest_socket_parent.add_child(accessory_torso_attach)
+
+	# Calibrated Hand Sockets (DEF-hand.R / DEF-hand.L: +Y points wrist->knuckles, +Z points out thumb/weapon axis!)
+	var r_hand_parent: Node3D = _right_hand_bone_attach if _right_hand_bone_attach != null else right_elbow_pivot
+	right_hand_attach = Node3D.new()
+	right_hand_attach.name = "RightHandAttach"
+	right_hand_attach.position = Vector3(0.0, 0.075, 0.015)
+	right_hand_attach.rotation = Vector3.ZERO
+	r_hand_parent.add_child(right_hand_attach)
+
+	var l_hand_parent: Node3D = _left_hand_bone_attach if _left_hand_bone_attach != null else left_elbow_pivot
+	left_hand_attach = Node3D.new()
+	left_hand_attach.name = "LeftHandAttach"
+	left_hand_attach.position = Vector3(0.0, 0.075, 0.015)
+	left_hand_attach.rotation = Vector3.ZERO
+	l_hand_parent.add_child(left_hand_attach)
+
+	# Start in Idle immediately so frame 0 is never a T-pose
+	var idle_clip: String = _pick_anim(PackedStringArray(["Idle", "Sword_Idle"]))
+	if idle_clip != "" and _anim_player != null:
+		_anim_player.play(idle_clip)
+		_current_anim = idle_clip
+
+func _apply_glb_toon_materials(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			var surf_count: int = mi.mesh.get_surface_count()
+			for s in surf_count:
+				var surf_name: String = mi.mesh.surface_get_name(s)
+				var base_mat: Material = mi.mesh.surface_get_material(s)
+				var mat_name: String = base_mat.resource_name if base_mat != null else ""
+				var key: String = (surf_name + " " + mat_name).to_lower()
+				var chosen: Material = _resolve_glb_surface_material(s, key, base_mat)
+				mi.set_surface_override_material(s, chosen)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	for ch in node.get_children():
+		_apply_glb_toon_materials(ch)
+
+func _resolve_glb_surface_material(surf_idx: int, key: String, base_mat: Material) -> Material:
+	if key.contains("m_main"):
+		return _primary_mat
+	if key.contains("m_joints") or key.contains("joint") or key.contains("inner") or key.contains("under"):
+		return _secondary_mat
+	if key.contains("eye") or key.contains("iris"):
+		return _iris_mat
+	if key.contains("skin") or key.contains("face"):
+		return _skin_mat
+	if key.contains("hair"):
+		return _hair_mat
+	if key.contains("pants") or key.contains("bottom") or key.contains("trouser") or key.contains("shorts"):
+		return _pants_mat
+	if key.contains("glove") or key.contains("gauntlet"):
+		return _glove_mat
+	if key.contains("shoe") or key.contains("boot") or key.contains("foot"):
+		return _shoe_mat
+	if key.contains("main") or key.contains("jacket") or key.contains("shirt") or key.contains("cloth") or key.contains("armor"):
+		return _primary_mat
+	if surf_idx == 0 and key.strip_edges() == "":
+		return _primary_mat
+	if surf_idx == 1 and key.strip_edges() == "":
+		return _secondary_mat
+
+	# Unknown surface on a future swapped VRoid/Tripo3D .glb: wrap in cel-shaded toon + ink outline
+	# and register in _toon_mats so hit-flash / freeze / invincibility alpha work automatically!
+	var col := Color(0.74, 0.78, 0.86)
+	if base_mat is BaseMaterial3D:
+		col = (base_mat as BaseMaterial3D).albedo_color
+	return _make_toon_mat(col, col.lightened(0.35))
+
+func _configure_animation_player() -> void:
+	if _anim_player == null:
+		return
+	for cname in LOOPING_CLIP_NAMES:
+		if _anim_player.has_animation(cname):
+			var anim: Animation = _anim_player.get_animation(cname)
+			if anim != null:
+				anim.loop_mode = Animation.LOOP_LINEAR
+
+func _pick_anim(candidates: PackedStringArray) -> String:
+	if _anim_player == null:
+		return ""
+	for cand in candidates:
+		if cand.ends_with("_RM"):
+			continue
+		if _anim_player.has_animation(cand):
+			return cand
+	var all_anims: PackedStringArray = _anim_player.get_animation_list()
+	for cand in candidates:
+		if cand.ends_with("_RM"):
+			continue
+		var cand_l: String = cand.to_lower()
+		for aname in all_anims:
+			if aname.ends_with("_RM"):
+				continue
+			if aname.to_lower() == cand_l:
+				return aname
+	return ""
+
+func _is_looping_clip(clip_name: String) -> bool:
+	if _anim_player == null or not _anim_player.has_animation(clip_name):
+		return false
+	var anim: Animation = _anim_player.get_animation(clip_name)
+	return anim != null and anim.loop_mode != Animation.LOOP_NONE
+
+func _play_glb_clip(clip_name: String, blend: float, speed: float, restart: bool = false) -> void:
+	if _anim_player == null or clip_name == "":
+		return
+	var should_start: bool = restart or _current_anim != clip_name
+	if not should_start and not _anim_player.is_playing() and _is_looping_clip(clip_name):
+		should_start = true
+	if should_start:
+		_anim_player.speed_scale = speed
+		_anim_player.play(clip_name, blend, 1.0)
+		if restart:
+			_anim_player.seek(0.0, true)
+		_current_anim = clip_name
+	else:
+		_anim_player.speed_scale = speed
+
+func _build_primitive_fallback() -> void:
+	_use_glb_model = false
+
 	# Layered Heroic Shonen Torso (3.7-head proportion, athletic V-taper)
 	torso_pivot = Node3D.new()
 	torso_pivot.name = "TorsoPivot"
@@ -112,14 +469,14 @@ func build() -> void:
 	jacket_core.scale = Vector3(1.06, 1.0, 0.84)
 	var shirt_v := _add_taper_cyl(torso_pivot, 0.095, 0.048, 0.40, Vector3(0.0, 0.26, 0.145), _inner_mat)
 	shirt_v.scale = Vector3(1.1, 1.0, 0.45)
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		var lapel := _add_capsule(torso_pivot, 0.032, 0.36, Vector3(side * 0.088, 0.27, 0.175), _secondary_mat)
 		lapel.rotation_degrees = Vector3(0.0, 0.0, side * 11.0)
 	_add_taper_cyl(torso_pivot, 0.175, 0.205, 0.12, Vector3(0.0, 0.49, -0.015), _secondary_mat)
 	_add_taper_cyl(torso_pivot, 0.195, 0.205, 0.10, Vector3(0.0, 0.02, 0.0), _secondary_mat)
 	_add_box(torso_pivot, Vector3(0.12, 0.08, 0.05), Vector3(0.0, 0.02, 0.19), _visor_mat)
 	_add_taper_cyl(torso_pivot, 0.195, 0.22, 0.13, Vector3(0.0, -0.05, 0.0), _pants_mat)
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		var hem := _add_capsule(torso_pivot, 0.065, 0.16, Vector3(side * 0.185, 0.01, -0.02), _secondary_mat)
 		hem.rotation_degrees = Vector3(0.0, 0.0, -side * 16.0)
 
@@ -132,35 +489,41 @@ func build() -> void:
 	_add_taper_cyl(head_pivot, 0.075, 0.085, 0.11, Vector3(0.0, 0.035, 0.0), _skin_mat)
 	var head_sphere := _add_sphere(head_pivot, 0.215, Vector3(0.0, 0.22, 0.0), _skin_mat)
 	head_sphere.scale = Vector3(0.94, 1.02, 0.92)
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		var ear := _add_sphere(head_pivot, 0.036, Vector3(side * 0.20, 0.20, -0.015), _skin_mat)
 		ear.scale = Vector3(0.65, 1.05, 0.82)
 
-	# Multi-Layered Swept Anime Hair + Bangs + Sideburns + Spikes
 	var hair_cap := _add_sphere(head_pivot, 0.228, Vector3(0.0, 0.275, -0.035), _hair_mat)
 	hair_cap.scale = Vector3(1.06, 0.92, 1.08)
-	for bang_def in [
+	var bang_defs: Array = [
 		[Vector3(-0.105, 0.345, 0.165), Vector3(122.0, 0.0, -18.0), 0.056, 0.13],
 		[Vector3(-0.038, 0.360, 0.174), Vector3(124.0, 0.0, -6.0), 0.062, 0.14],
 		[Vector3(0.045, 0.360, 0.174), Vector3(124.0, 0.0, 8.0), 0.060, 0.135],
 		[Vector3(0.112, 0.342, 0.160), Vector3(120.0, 0.0, 20.0), 0.054, 0.125],
 		[Vector3(0.0, 0.370, 0.158), Vector3(114.0, 0.0, 0.0), 0.070, 0.135],
-	]:
-		var bang := _add_taper_cyl(head_pivot, 0.006, bang_def[2], bang_def[3], bang_def[0], _hair_mat)
-		bang.rotation_degrees = bang_def[1]
-	for side in [-1.0, 1.0]:
+	]
+	for bang_def: Array in bang_defs:
+		var b_pos: Vector3 = bang_def[0]
+		var b_rot: Vector3 = bang_def[1]
+		var b_rad: float = float(bang_def[2])
+		var b_len: float = float(bang_def[3])
+		var bang := _add_taper_cyl(head_pivot, 0.006, b_rad, b_len, b_pos, _hair_mat)
+		bang.rotation_degrees = b_rot
+	for side: float in [-1.0, 1.0]:
 		var sb := _add_taper_cyl(head_pivot, 0.042, 0.009, 0.145, Vector3(side * 0.180, 0.175, 0.07), _hair_mat)
 		sb.rotation_degrees = Vector3(12.0, 0.0, -side * 10.0)
-	for sp_def in [
+	var sp_defs: Array = [
 		[Vector3(-0.145, 0.40, 0.045), Vector3(18.0, 0.0, 34.0)],
 		[Vector3(0.0, 0.435, 0.03), Vector3(24.0, 0.0, 0.0)],
 		[Vector3(0.145, 0.40, 0.045), Vector3(18.0, 0.0, -34.0)],
 		[Vector3(0.0, 0.355, -0.20), Vector3(-46.0, 0.0, 0.0)],
-	]:
-		var tuft := _add_taper_cyl(head_pivot, 0.008, 0.078, 0.185, sp_def[0], _hair_mat)
-		tuft.rotation_degrees = sp_def[1]
+	]
+	for sp_def: Array in sp_defs:
+		var s_pos: Vector3 = sp_def[0]
+		var s_rot: Vector3 = sp_def[1]
+		var tuft := _add_taper_cyl(head_pivot, 0.008, 0.078, 0.185, s_pos, _hair_mat)
+		tuft.rotation_degrees = s_rot
 
-	# Sharp Shonen Almond Eyes + Determined Lash/Brow + Smirk
 	var sclera_mat := StandardMaterial3D.new()
 	sclera_mat.albedo_color = Color(0.98, 0.99, 1.0)
 	sclera_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -176,8 +539,8 @@ func build() -> void:
 	brow_mat.albedo_color = Color(0.07, 0.08, 0.12)
 	brow_mat.roughness = 0.8
 
-	for sx in [-0.072, 0.072]:
-		var side := signf(sx)
+	for sx: float in [-0.072, 0.072]:
+		var side: float = signf(sx)
 		var sclera := _add_sphere(head_pivot, 0.038, Vector3(sx, 0.205, 0.194), sclera_mat)
 		sclera.scale = Vector3(1.18, 0.68, 0.28)
 		sclera.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -221,10 +584,9 @@ func build() -> void:
 
 	awakening_rig_root = Node3D.new()
 	awakening_rig_root.name = "AwakeningRigRoot"
-	awakening_rig_root.position = Vector3(0.0, 0.12, 0.0)
-	torso_pivot.add_child(awakening_rig_root)
+	awakening_rig_root.position = Vector3(0.0, 0.90, 0.0)
+	body_pivot.add_child(awakening_rig_root)
 
-	# Longer Articulated 2-Bone Martial-Arts Arms (extended reach + bold gloves for clear unarmed visibility)
 	left_arm_pivot = Node3D.new()
 	left_arm_pivot.name = "LeftArmPivot"
 	left_arm_pivot.position = Vector3(-0.31, 0.42, 0.0)
@@ -236,12 +598,9 @@ func build() -> void:
 	left_elbow_pivot.name = "LeftElbowPivot"
 	left_elbow_pivot.position = Vector3(0.0, -0.27, 0.0)
 	left_arm_pivot.add_child(left_elbow_pivot)
-	_add_capsule(left_elbow_pivot, 0.060, 0.26, Vector3(0.0, -0.115, 0.0), _skin_mat)
-	_add_taper_cyl(left_elbow_pivot, 0.078, 0.068, 0.10, Vector3(0.0, -0.17, 0.0), _secondary_mat)
-	var l_glove := _add_sphere(left_elbow_pivot, 0.112, Vector3(0.0, -0.27, 0.02), _glove_mat)
-	l_glove.scale = Vector3(1.16, 1.00, 1.24)
-	_add_capsule(left_elbow_pivot, 0.030, 0.115, Vector3(0.0, -0.27, 0.09), _inner_mat).rotation_degrees = Vector3(0.0, 0.0, 90.0)
-	_add_sphere(left_elbow_pivot, 0.042, Vector3(0.080, -0.25, 0.04), _glove_mat)
+	_add_capsule(left_elbow_pivot, 0.056, 0.25, Vector3(0.0, -0.115, 0.0), _skin_mat)
+	_add_taper_cyl(left_elbow_pivot, 0.068, 0.062, 0.09, Vector3(0.0, -0.185, 0.0), _secondary_mat)
+	_build_sculpted_fist(left_elbow_pivot, false)
 	left_hand_attach = Node3D.new()
 	left_hand_attach.name = "LeftHandAttach"
 	left_hand_attach.position = Vector3(0.0, -0.27, 0.04)
@@ -258,18 +617,14 @@ func build() -> void:
 	right_elbow_pivot.name = "RightElbowPivot"
 	right_elbow_pivot.position = Vector3(0.0, -0.27, 0.0)
 	right_arm_pivot.add_child(right_elbow_pivot)
-	_add_capsule(right_elbow_pivot, 0.060, 0.26, Vector3(0.0, -0.115, 0.0), _skin_mat)
-	_add_taper_cyl(right_elbow_pivot, 0.078, 0.068, 0.10, Vector3(0.0, -0.17, 0.0), _secondary_mat)
-	var r_glove := _add_sphere(right_elbow_pivot, 0.112, Vector3(0.0, -0.27, 0.02), _glove_mat)
-	r_glove.scale = Vector3(1.16, 1.00, 1.24)
-	_add_capsule(right_elbow_pivot, 0.030, 0.115, Vector3(0.0, -0.27, 0.09), _inner_mat).rotation_degrees = Vector3(0.0, 0.0, 90.0)
-	_add_sphere(right_elbow_pivot, 0.042, Vector3(-0.080, -0.25, 0.04), _glove_mat)
+	_add_capsule(right_elbow_pivot, 0.056, 0.25, Vector3(0.0, -0.115, 0.0), _skin_mat)
+	_add_taper_cyl(right_elbow_pivot, 0.068, 0.062, 0.09, Vector3(0.0, -0.185, 0.0), _secondary_mat)
+	_build_sculpted_fist(right_elbow_pivot, true)
 	right_hand_attach = Node3D.new()
 	right_hand_attach.name = "RightHandAttach"
 	right_hand_attach.position = Vector3(0.0, -0.27, 0.04)
 	right_elbow_pivot.add_child(right_hand_attach)
 
-	# Longer Articulated 2-Bone Martial-Arts Legs (3.7-head proportion -> ~0.78m hip height)
 	left_leg_pivot = Node3D.new()
 	left_leg_pivot.name = "LeftLegPivot"
 	left_leg_pivot.position = Vector3(-0.13, 0.74, 0.0)
@@ -314,6 +669,7 @@ func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictio
 	_primary_mat.set_shader_parameter("albedo_color", main_col)
 	_primary_mat.set_shader_parameter("rim_color", visor_col)
 	_secondary_mat.set_shader_parameter("albedo_color", main_col.darkened(0.50))
+	_secondary_mat.set_shader_parameter("rim_color", visor_col.lerp(main_col, 0.35))
 	_inner_mat.set_shader_parameter("albedo_color", Color(0.95, 0.97, 1.0))
 	_visor_mat.albedo_color = visor_col
 	_visor_mat.emission = visor_col
@@ -332,7 +688,7 @@ func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictio
 			var band_mat := _make_ephemeral_toon(Color(0.95, 0.22, 0.20))
 			var band := _add_taper_cyl(style_ornament_root, 0.295, 0.295, 0.075, Vector3(0.0, 0.39, 0.0), band_mat)
 			band.scale = Vector3(1.02, 1.0, 1.02)
-			for side in [-1.0, 1.0]:
+			for side: float in [-1.0, 1.0]:
 				var tail := _add_taper_cyl(style_ornament_root, 0.045, 0.015, 0.34, Vector3(side * 0.09, 0.29, -0.34), band_mat)
 				tail.rotation_degrees = Vector3(-52.0, side * 14.0, side * 18.0)
 		CharacterStyleData.StyleId.SPY:
@@ -364,7 +720,7 @@ func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictio
 			hmat.emission_energy_multiplier = 2.4
 			halo.material_override = hmat
 			style_ornament_root.add_child(halo)
-			for side in [-1.0, 1.0]:
+			for side: float in [-1.0, 1.0]:
 				var crys := _add_taper_cyl(style_ornament_root, 0.005, 0.045, 0.18, Vector3(side * 0.36, 0.42, -0.06), hmat)
 				crys.rotation_degrees = Vector3(0.0, 0.0, -side * 16.0)
 		CharacterStyleData.StyleId.WIND_SAMURAI:
@@ -372,8 +728,8 @@ func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictio
 			_pants_mat.set_shader_parameter("albedo_color", Color(0.10, 0.16, 0.22))
 			_glove_mat.set_shader_parameter("albedo_color", Color(0.14, 0.28, 0.36))
 			_shoe_mat.set_shader_parameter("albedo_color", Color(0.16, 0.48, 0.60))
-			var hair_mat := _make_ephemeral_toon(Color(0.12, 0.16, 0.24))
-			var pony := _add_taper_cyl(style_ornament_root, 0.015, 0.072, 0.34, Vector3(0.0, 0.30, -0.34), hair_mat)
+			var pony_mat := _make_ephemeral_toon(Color(0.12, 0.16, 0.24))
+			var pony := _add_taper_cyl(style_ornament_root, 0.015, 0.072, 0.34, Vector3(0.0, 0.30, -0.34), pony_mat)
 			pony.rotation_degrees = Vector3(-118.0, 0.0, 0.0)
 			var obi_mat := _make_ephemeral_toon(Color(0.95, 0.78, 0.22))
 			_add_taper_cyl(style_ornament_root, 0.23, 0.23, 0.06, Vector3(0.0, 0.39, 0.0), obi_mat)
@@ -418,6 +774,174 @@ func update_pose(
 		if _hit_flash_timer <= 0.0:
 			_apply_flash_state(false)
 
+	if _use_glb_model:
+		_update_glb_pose(delta, state, is_on_floor, move_speed_ratio, attack_id, weapon_archetype)
+	else:
+		_update_primitive_pose(
+			delta, state, is_on_floor, move_speed_ratio, attack_phase, attack_id, attack_progress, weapon_archetype, phase_progress
+		)
+
+	_prev_attack_phase = attack_phase
+	_prev_attack_id = attack_id
+	_prev_state = state
+	_was_airborne = not is_on_floor
+
+	_update_awakening_animations(delta, state, attack_phase, attack_id)
+
+func _update_glb_pose(
+	delta: float,
+	state: int,
+	is_on_floor: bool,
+	move_speed_ratio: float,
+	attack_id: String,
+	weapon_archetype: String
+) -> void:
+	var clip_name: String = ""
+	var blend: float = 0.10
+	var speed: float = 1.0
+	var restart: bool = false
+	var is_sword_wep: bool = weapon_archetype in SWORD_ARCHETYPES
+
+	match state:
+		0: # IDLE
+			if not is_on_floor:
+				clip_name = _pick_anim(PackedStringArray(["Jump", "Idle"]))
+				blend = 0.10
+				speed = 1.0
+			elif is_sword_wep:
+				clip_name = _pick_anim(PackedStringArray(["Sword_Idle", "Idle"]))
+				blend = 0.12
+				speed = 1.0
+			else:
+				clip_name = _pick_anim(PackedStringArray(["Idle"]))
+				blend = 0.12
+				speed = 1.0
+		1: # MOVE
+			if not is_on_floor:
+				if not _was_airborne:
+					clip_name = _pick_anim(PackedStringArray(["Jump_Start", "Jump"]))
+					blend = 0.08
+					speed = 2.0
+					restart = true
+				elif _current_anim == "Jump_Start" and _anim_player != null and _anim_player.is_playing():
+					clip_name = "Jump_Start"
+					blend = 0.08
+					speed = 2.0
+				else:
+					clip_name = _pick_anim(PackedStringArray(["Jump", "Idle"]))
+					blend = 0.12
+					speed = 1.0
+			else:
+				clip_name = _pick_anim(PackedStringArray(["Jog_Fwd", "Walk", "Sprint"]))
+				blend = 0.10
+				speed = clampf(move_speed_ratio * 1.25, 0.9, 1.55)
+		2, 5: # DASH / CHASE_DASH
+			if not is_on_floor:
+				clip_name = _pick_anim(PackedStringArray(["Jump", "Sprint"]))
+				blend = 0.08
+				speed = 1.15
+			else:
+				clip_name = _pick_anim(PackedStringArray(["Sprint", "Jog_Fwd"]))
+				blend = 0.08
+				speed = 1.30
+		3: # BRAKE
+			clip_name = _pick_anim(PackedStringArray(["Jump_Land", "Crouch_Idle", "Idle"]))
+			blend = 0.08
+			speed = 1.40
+			restart = (_prev_state != 3)
+		8: # GUARD
+			clip_name = _pick_anim(PackedStringArray(["Crouch_Idle", "Spell_Simple_Enter", "Idle"]))
+			blend = 0.08
+			speed = 1.0
+		9: # STUNNED
+			clip_name = _pick_anim(PackedStringArray(["Hit_Head", "Hit_Chest"]))
+			blend = 0.05
+			speed = 1.25
+			restart = (_prev_state != 9)
+		10: # DOWNED
+			clip_name = _pick_anim(PackedStringArray(["Death01", "Hit_Head"]))
+			blend = 0.08
+			speed = 1.60
+			restart = (_prev_state != 10)
+		11: # CHARGING
+			clip_name = _pick_anim(PackedStringArray(["Spell_Simple_Enter", "Crouch_Idle", "Idle"]))
+			blend = 0.08
+			speed = 1.15
+			restart = (_prev_state != 11)
+		12: # GRAB_HOLD
+			clip_name = _pick_anim(PackedStringArray(["PickUp_Table", "Punch_Cross", "Idle"]))
+			blend = 0.08
+			speed = 1.50
+			restart = (_prev_state != 12)
+		6, 7: # THROW_WINDUP / THROW_RECOVERY
+			clip_name = _pick_anim(PackedStringArray(["Punch_Cross", "PickUp_Table", "Punch_Jab"]))
+			blend = 0.06
+			speed = 2.00
+			restart = (_prev_state != state)
+		14: # WAKEUP_ROLL (NEVER Roll_RM!)
+			clip_name = _pick_anim(PackedStringArray(["Roll", "Crouch_Fwd"]))
+			blend = 0.06
+			speed = 2.20
+			restart = (_prev_state != 14)
+		15: # AIMING
+			clip_name = _pick_anim(PackedStringArray(["Spell_Simple_Idle", "Pistol_Aim_Neutral", "Idle"]))
+			blend = 0.10
+			speed = 1.0
+		4: # ATTACK (NEVER Sword_Attack_RM!)
+			var is_thrust: bool = (
+				(attack_id in ATTACK_THRUST_IDS)
+				or attack_id.begins_with("a_s_")
+				or attack_id.begins_with("a_b_")
+			)
+			var is_jab: bool = (attack_id == "c1" or attack_id == "d_c" or attack_id == "air_c")
+			if is_thrust:
+				clip_name = _pick_anim(PackedStringArray(["Spell_Simple_Shoot", "Punch_Cross"]))
+				speed = 2.20
+			elif is_sword_wep:
+				clip_name = _pick_anim(PackedStringArray(["Sword_Attack", "Punch_Cross"]))
+				speed = 2.60
+			elif is_jab:
+				clip_name = _pick_anim(PackedStringArray(["Punch_Jab", "Punch_Cross"]))
+				speed = 2.50
+			else:
+				clip_name = _pick_anim(PackedStringArray(["Punch_Cross", "Punch_Jab"]))
+				speed = 2.50
+			blend = 0.05
+			restart = (_prev_state != 4 or _prev_attack_id != attack_id)
+		_:
+			clip_name = _pick_anim(PackedStringArray(["Idle"]))
+			blend = 0.12
+			speed = 1.0
+
+	_play_glb_clip(clip_name, blend, speed, restart)
+
+	# Keep feet grounded in normal combat; apply hover/pitch cleanly for hovering awakenings (e.g. Kaido Dragon)
+	var target_body_pos := Vector3.ZERO
+	var target_body_rot := Vector3.ZERO
+	if _awakening_hover_y > 0.001:
+		target_body_pos.y = _awakening_hover_y + sin(_anim_time * 3.4) * 0.07
+		if _awakening_form == "kaido_dragon" and state == 4:
+			target_body_rot.x = 0.16
+	if _awakening_form == "susanoo":
+		target_body_pos = Vector3.ZERO
+		target_body_rot = Vector3.ZERO
+
+	var body_blend: float = clampf(delta * 18.0, 0.0, 1.0)
+	body_pivot.position = body_pivot.position.lerp(target_body_pos, body_blend)
+	body_pivot.rotation = body_pivot.rotation.lerp(target_body_rot, body_blend)
+	body_pivot.scale = body_pivot.scale.lerp(Vector3.ONE, body_blend)
+
+func _update_primitive_pose(
+	delta: float,
+	state: int,
+	is_on_floor: bool,
+	move_speed_ratio: float,
+	attack_phase: String,
+	attack_id: String,
+	attack_progress: float,
+	weapon_archetype: String,
+	phase_progress: float
+) -> void:
 	var target_body_pos := Vector3.ZERO
 	var target_body_rot := Vector3.ZERO
 	var target_body_scale := Vector3.ONE
@@ -439,7 +963,7 @@ func update_pose(
 	var instant_snap := false
 
 	match state:
-		0: # IDLE (athletic lowered stance + real guard/weapon pose!)
+		0: # IDLE
 			var bob := sin(_anim_time * 5.6)
 			target_body_pos.y = -0.05 + bob * 0.025
 			l_leg = Vector3(-0.24, 0.0, 0.12)
@@ -469,11 +993,11 @@ func update_pose(
 				l_arm = Vector3(-0.85, 0.45, 0.25)
 				l_elbow = Vector3(-1.45, 0.0, 0.0)
 			else:
-				target_torso_rot.y = 0.36 + sin(_anim_time * 2.8) * 0.05
-				l_arm = Vector3(-0.78 + bob * 0.05, 0.32, 0.18)
-				l_elbow = Vector3(-1.58, 0.0, 0.0)
-				r_arm = Vector3(-0.68 - bob * 0.05, -0.28, -0.16)
-				r_elbow = Vector3(-1.72, 0.0, 0.0)
+				target_torso_rot.y = 0.34 + sin(_anim_time * 2.8) * 0.05
+				l_arm = Vector3(-0.66 + bob * 0.04, 0.08, 0.24)
+				l_elbow = Vector3(-1.22, 0.0, 0.0)
+				r_arm = Vector3(-0.56 - bob * 0.04, -0.08, -0.24)
+				r_elbow = Vector3(-1.42, 0.0, 0.0)
 		1: # MOVE
 			if not is_on_floor:
 				target_body_rot.x = 0.14
@@ -509,7 +1033,7 @@ func update_pose(
 				r_leg = Vector3(-s * 0.90, 0.0, 0.0)
 				l_knee = Vector3(clampf(0.35 + maxf(0.0, s) * 1.15, 0.20, 1.45), 0.0, 0.0)
 				r_knee = Vector3(clampf(0.35 + maxf(0.0, -s) * 1.15, 0.20, 1.45), 0.0, 0.0)
-		2, 5: # DASH or CHASE_DASH (Anime Naruto sprint lean!)
+		2, 5: # DASH or CHASE_DASH
 			var ds := sin(_anim_time * 24.0)
 			target_body_pos.y = 0.03 + absf(ds) * 0.07
 			target_body_rot.x = 0.52
@@ -535,7 +1059,7 @@ func update_pose(
 			r_leg = Vector3(0.45, 0.0, 0.0)
 			l_knee = Vector3(0.65, 0.0, 0.0)
 			r_knee = Vector3(0.45, 0.0, 0.0)
-		8: # GUARD (crossed-forearm tight X-block)
+		8: # GUARD
 			target_body_pos.y = -0.12
 			target_body_rot.x = -0.08
 			l_arm = Vector3(-1.10, 0.65, 0.18)
@@ -623,27 +1147,46 @@ func update_pose(
 			r_leg = Vector3(0.32, 0.0, -0.14)
 			l_knee = Vector3(0.52, 0.0, 0.0)
 			r_knee = Vector3(0.52, 0.0, 0.0)
-		4: # ATTACK — Real Fighting-Game Anticipation -> 1-Frame Ballistic Snap -> Apex Pose Hold -> Crisp Recovery!
+		4: # ATTACK
 			blend_spd = 42.0
-			var is_c1 := (attack_id == "c1" or attack_id == "d_c")
 			var is_c2 := (attack_id == "c2" or attack_id.ends_with("2"))
 			var is_flurry := (attack_id == "c3")
 			var is_c3 := (attack_id in ATTACK_C3_IDS)
 			var is_upper := (attack_id in ATTACK_UPPER_IDS)
+			var is_heavy_sweep := (attack_id in ATTACK_HEAVY_SWEEP_IDS)
+			var is_heavy_slam := (attack_id in ATTACK_HEAVY_SLAM_IDS)
 			var is_kick := (weapon_archetype == "fist" and (attack_id in ATTACK_KICK_IDS)) or attack_id in ATTACK_KICK_SPECIAL_IDS
 			var is_thrust := attack_id in ATTACK_THRUST_IDS
 			var is_sword_move := (weapon_archetype in SWORD_ARCHETYPES) and not is_kick and not is_thrust
 			var is_counter := attack_id == "guard_counter"
 
 			if attack_phase == "windup":
-				# Tight Coiled Martial-Arts Anticipation (NO bird wings!)
 				target_body_pos.y = -0.14
 				target_body_scale = Vector3(1.08, 0.90, 1.06)
 				l_knee = Vector3(0.58, 0.0, 0.0)
 				r_knee = Vector3(0.58, 0.0, 0.0)
 				l_leg = Vector3(-0.35, 0.0, 0.10)
 				r_leg = Vector3(0.35, 0.0, -0.10)
-				if is_upper:
+				if is_heavy_slam:
+					target_body_pos.y = 0.22
+					target_body_rot.x = -0.26
+					target_torso_rot.y = -0.35
+					r_arm = Vector3(-2.92, -0.12, -0.22)
+					l_arm = Vector3(-2.65, 0.18, 0.22)
+					r_elbow = Vector3(-0.32, 0.0, 0.0)
+					l_elbow = Vector3(-0.48, 0.0, 0.0)
+					if is_sword_move:
+						r_hand_rot = Vector3(0.65, 0.0, 0.0)
+				elif is_heavy_sweep:
+					target_body_pos.y = -0.18
+					target_torso_rot.y = -1.12
+					r_arm = Vector3(-1.32, -1.18, -0.18)
+					r_elbow = Vector3(-0.45, 0.0, 0.0)
+					l_arm = Vector3(-0.88, 0.55, 0.24)
+					l_elbow = Vector3(-1.45, 0.0, 0.0)
+					if is_sword_move:
+						r_hand_rot = Vector3(1.30, 0.0, 0.0)
+				elif is_upper:
 					target_body_pos.y = -0.22
 					l_knee = Vector3(0.92, 0.0, 0.0)
 					r_knee = Vector3(0.92, 0.0, 0.0)
@@ -686,14 +1229,13 @@ func update_pose(
 					r_elbow = Vector3(-1.78, 0.0, 0.0)
 					l_arm = Vector3(-0.95, 0.30, 0.12)
 					l_elbow = Vector3(-1.35, 0.0, 0.0)
-				else: # c1 left jab prep
+				else:
 					target_torso_rot.y = 0.58
 					l_arm = Vector3(-0.35, 0.22, 0.16)
 					l_elbow = Vector3(-1.78, 0.0, 0.0)
 					r_arm = Vector3(-0.85, -0.28, -0.14)
 					r_elbow = Vector3(-1.68, 0.0, 0.0)
 			elif attack_phase == "active":
-				# 1-Frame Ballistic Snap + Locked Apex Impact Pose Hold!
 				if _prev_attack_phase != "active" or phase_progress < 0.22:
 					instant_snap = true
 				blend_spd = 30.0
@@ -705,6 +1247,40 @@ func update_pose(
 					r_elbow = Vector3(-0.15, 0.0, 0.0)
 					l_knee = Vector3(0.45, 0.0, 0.0)
 					r_knee = Vector3(0.45, 0.0, 0.0)
+				elif is_heavy_slam:
+					target_body_pos = Vector3(0.0, -0.18, 0.34)
+					target_body_rot.x = 0.44
+					target_torso_rot.y = 0.52
+					target_body_scale = Vector3(1.12, 0.88, 1.14)
+					r_arm = Vector3(-0.92, 0.35, -0.10)
+					l_arm = Vector3(-0.92, -0.25, 0.14)
+					r_elbow = Vector3(-0.18, 0.0, 0.0)
+					l_elbow = Vector3(-0.28, 0.0, 0.0)
+					if is_sword_move:
+						r_hand_rot = Vector3(1.58, 0.0, 0.0)
+					if phase_progress < 0.45:
+						r_arm_scale = Vector3(0.95, 1.38, 0.95)
+					l_leg = Vector3(-0.58, 0.0, 0.10)
+					l_knee = Vector3(0.75, 0.0, 0.0)
+					r_leg = Vector3(0.54, 0.0, -0.10)
+					r_knee = Vector3(0.48, 0.0, 0.0)
+				elif is_heavy_sweep:
+					target_body_pos = Vector3(0.0, -0.08, 0.28)
+					target_body_rot.x = 0.28
+					target_torso_rot.y = 1.05
+					target_body_scale = Vector3(1.06, 0.96, 1.12)
+					r_arm = Vector3(-1.55, 0.82, -0.06)
+					r_elbow = Vector3(-0.08, 0.0, 0.0)
+					if is_sword_move:
+						r_hand_rot = Vector3(1.38, 0.0, 0.0)
+					if phase_progress < 0.45:
+						r_arm_scale = Vector3(0.94, 1.34, 0.94)
+					l_arm = Vector3(0.42, 0.38, 0.26)
+					l_elbow = Vector3(-1.35, 0.0, 0.0)
+					l_leg = Vector3(-0.52, 0.0, 0.10)
+					l_knee = Vector3(0.55, 0.0, 0.0)
+					r_leg = Vector3(0.48, 0.0, -0.10)
+					r_knee = Vector3(0.32, 0.0, 0.0)
 				elif is_upper:
 					target_body_pos.y = 0.26
 					target_body_rot.x = -0.20
@@ -736,7 +1312,6 @@ func update_pose(
 					r_arm = Vector3(-0.45, -0.35, -0.25)
 					r_elbow = Vector3(-1.60, 0.0, 0.0)
 				elif is_sword_move:
-					# Real Horizontal / Reverse Blade Cleave IN FRONT OF CHARACTER!
 					target_body_pos = Vector3(0.0, -0.06, 0.18)
 					target_body_rot.x = 0.22
 					l_leg = Vector3(-0.45, 0.0, 0.08)
@@ -777,7 +1352,6 @@ func update_pose(
 					r_leg = Vector3(0.45, 0.0, -0.08)
 					r_knee = Vector3(0.25, 0.0, 0.0)
 				elif is_flurry and not is_sword_move:
-					# High-speed alternating dual-fist flurry pose!
 					var fl := sin(_anim_time * 52.0)
 					target_body_pos = Vector3(0.0, -0.04, 0.24)
 					target_body_rot.x = 0.28
@@ -789,7 +1363,6 @@ func update_pose(
 					l_arm_scale = Vector3(0.95, 1.44 if fl > 0.0 else 1.0, 0.95)
 					r_arm_scale = Vector3(0.95, 1.44 if fl <= 0.0 else 1.0, 0.95)
 				elif is_c2:
-					# Snapped Right Cross / Finisher Blow!
 					target_body_pos = Vector3(0.0, -0.06, 0.24)
 					target_body_rot.x = 0.28
 					target_torso_rot.y = -0.92
@@ -805,7 +1378,6 @@ func update_pose(
 					r_leg = Vector3(0.45, 0.0, -0.08)
 					r_knee = Vector3(0.25, 0.0, 0.0)
 				else:
-					# Snapped Left Jab / Haymaker Punch (c1 / c5 / default fist)!
 					target_body_pos = Vector3(0.0, -0.05, 0.22)
 					target_body_rot.x = 0.26
 					target_torso_rot.y = 0.86
@@ -887,11 +1459,9 @@ func update_pose(
 	if right_hand_attach:
 		right_hand_attach.rotation = right_hand_attach.rotation.lerp(r_hand_rot, blend)
 
-	_prev_attack_phase = attack_phase
-	_prev_state = state
-
-	# Animate articulated Awakening transformation limbs/chains & orbiting aura parts
-	for ch in _awakening_chains:
+func _update_awakening_animations(delta: float, state: int, attack_phase: String, attack_id: String) -> void:
+	for ch_val in _awakening_chains:
+		var ch: Dictionary = ch_val as Dictionary
 		var nodes: Array = ch["nodes"]
 		var base_rots: Array = ch["base_rots"]
 		var ph: float = float(ch["phase"])
@@ -902,7 +1472,7 @@ func update_pose(
 			var seg := nodes[si] as Node3D
 			if is_instance_valid(seg):
 				var br: Vector3 = base_rots[si]
-				var sway := sin(_anim_time * spd + ph - float(si) * 0.85) * amp
+				var sway: float = sin(_anim_time * spd + ph - float(si) * 0.85) * amp
 				if axis_mode == "yaw":
 					seg.rotation = Vector3(br.x, br.y + sway, br.z + sway * 0.18)
 				elif axis_mode == "pitch":
@@ -922,7 +1492,7 @@ func update_pose(
 				else:
 					orb.rotation.z += spin_v
 			if orb.has_meta("hover_y"):
-				var by := float(orb.get_meta("hover_y"))
+				var by: float = float(orb.get_meta("hover_y"))
 				var h_amp: float = float(orb.get_meta("hover_amp")) if orb.has_meta("hover_amp") else 0.045
 				orb.position.y = by + sin(_anim_time * 4.2 + float(orb_idx) * 1.1) * h_amp
 	if _awakening_custom_animate.is_valid():
@@ -942,8 +1512,22 @@ func get_awakening_rig_scale() -> float:
 	return _awakening_rig_scale
 
 func _set_human_body_visible(vis: bool) -> void:
+	if _glb_root:
+		_glb_root.visible = vis
 	if head_pivot:
 		head_pivot.visible = vis
+	if style_ornament_root:
+		style_ornament_root.visible = vis
+	if accessory_head_attach:
+		accessory_head_attach.visible = vis
+	if accessory_back_attach:
+		accessory_back_attach.visible = vis
+	if accessory_torso_attach:
+		accessory_torso_attach.visible = vis
+	if left_hand_attach:
+		left_hand_attach.visible = vis
+	if right_hand_attach:
+		right_hand_attach.visible = vis
 	if left_arm_pivot:
 		left_arm_pivot.visible = vis
 	if right_arm_pivot:
@@ -952,10 +1536,6 @@ func _set_human_body_visible(vis: bool) -> void:
 		left_leg_pivot.visible = vis
 	if right_leg_pivot:
 		right_leg_pivot.visible = vis
-	if accessory_back_attach:
-		accessory_back_attach.visible = vis
-	if accessory_torso_attach:
-		accessory_torso_attach.visible = vis
 	if torso_pivot:
 		for ch in torso_pivot.get_children():
 			if ch is MeshInstance3D:
@@ -1086,6 +1666,27 @@ func _make_ephemeral_toon(col: Color) -> ShaderMaterial:
 	m.set_shader_parameter("rim_color", col.lightened(0.4))
 	m.next_pass = _outline_mat
 	return m
+
+func _build_sculpted_fist(elbow_piv: Node3D, is_right: bool) -> void:
+	var side_in: float = -1.0 if is_right else 1.0
+	var fist_root := Node3D.new()
+	fist_root.name = "RightFist" if is_right else "LeftFist"
+	fist_root.position = Vector3(0.0, -0.265, 0.015)
+	elbow_piv.add_child(fist_root)
+
+	var palm := _add_box(fist_root, Vector3(0.096, 0.086, 0.068), Vector3(0.0, 0.008, 0.0), _glove_mat)
+	palm.rotation_degrees = Vector3(6.0, 0.0, 0.0)
+	_add_box(fist_root, Vector3(0.100, 0.024, 0.024), Vector3(0.0, -0.024, 0.032), _inner_mat)
+	for fi in 4:
+		var fx: float = (float(fi) - 1.5) * 0.024
+		var f_len: float = 0.058 if (fi == 1 or fi == 2) else 0.050
+		var finger := _add_capsule(fist_root, 0.0135, f_len, Vector3(fx, -0.044, 0.014), _skin_mat)
+		finger.rotation_degrees = Vector3(72.0, 0.0, 0.0)
+		_add_sphere(fist_root, 0.014, Vector3(fx, -0.026, 0.038), _glove_mat)
+	var thumb_base := _add_capsule(fist_root, 0.016, 0.056, Vector3(side_in * 0.050, -0.008, 0.022), _glove_mat)
+	thumb_base.rotation_degrees = Vector3(38.0, 0.0, -side_in * 34.0)
+	var thumb_tip := _add_capsule(fist_root, 0.0145, 0.054, Vector3(side_in * 0.026, -0.040, 0.042), _skin_mat)
+	thumb_tip.rotation_degrees = Vector3(12.0, 0.0, side_in * 78.0)
 
 func _add_box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()

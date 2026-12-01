@@ -66,10 +66,14 @@ func _run() -> void:
 		p.sd_rig.update_pose(0.016, 2, true, 1.0, "", "", 0.0, p.get_weapon_archetype(), 0.0)
 		p.sd_rig.update_pose(0.016, 4, true, 0.0, "active", "a_s_kaido_bolo" if acc_id == CharacterStyleData.AccessoryId.OP_KAIDO else "c1", 0.5, p.get_weapon_archetype(), 0.5)
 
+		if acc_id == CharacterStyleData.AccessoryId.NARUTO_ITACHI:
+			assert(p.sd_rig.scale.x >= 2.35, "Perfect Susanoo must be colossal (scale >= 2.35), got %.2f" % p.sd_rig.scale.x)
+
 		if acc_id == CharacterStyleData.AccessoryId.OP_KAIDO:
-			# Stage 1 Kaido MUST hide human body (Full Azure Dragon)
+			# Stage 1 Kaido MUST hide human body (Colossal Full Azure Dragon)
 			assert(p.sd_rig.head_pivot.visible == false, "Kaido Stage 1 Full Dragon must hide human head")
 			assert(p.sd_rig.awakening_rig_root.visible == true, "Kaido Stage 1 Dragon rig root must stay visible")
+			assert(p.sd_rig.scale.x >= 1.65, "Kaido Stage 1 Full Dragon should be colossal (scale >= 1.65)")
 
 			# Stage 2 Kaido: Azure Dragon Hybrid via second [Q]
 			p._awakening_stage_lock = 0.0
@@ -82,6 +86,17 @@ func _run() -> void:
 			assert(p.sd_rig.scale.x >= 1.28, "Kaido Stage 2 Hybrid scale should be >= 1.28")
 			p.sd_rig.update_pose(0.016, 4, true, 0.0, "active", "x1", 0.5, p.get_weapon_archetype(), 0.5)
 			total_awk_meshes += awk2_meshes
+
+		# Verify GetAmped Epic 3-hit X combo chain (X1 stagger -> X2 launch -> X3 finisher) + C->X branch!
+		var x_chain: Array = ACC_BASIC_MOVES.get_x_combo_chain(p.style_cfg["x_combo"], int(acc_id), p.is_awakened, p.awakening_stage, p.accessory_cfg.get("color", Color.WHITE))
+		assert(x_chain.size() == 3, "Expected 3-hit X chain for acc %d" % int(acc_id))
+		assert(str(x_chain[0]["id"]) == "x1" and str(x_chain[1]["id"]) == "x2" and str(x_chain[2]["id"]) == "x3", "Invalid X chain IDs")
+		assert(bool(x_chain[1]["opens_chase"]) and float(x_chain[1]["kb_vert"]) >= 9.0, "X2 must launch & open chase")
+		var cx_mv: Dictionary = ACC_BASIC_MOVES.get_cx_branch_move(p.style_cfg["x_combo"][0], int(acc_id), 2, p.is_awakened, p.awakening_stage, p.accessory_cfg.get("color", Color.WHITE))
+		assert(str(cx_mv["id"]) == "cx_branch" and bool(cx_mv["opens_chase"]), "C->X branch must open chase")
+		for x_id in ["x1", "x2", "x3", "cx_branch"]:
+			p.sd_rig.update_pose(0.016, 4, true, 0.0, "windup", x_id, 0.2, p.get_weapon_archetype(), 0.5)
+			p.sd_rig.update_pose(0.016, 4, true, 0.0, "active", x_id, 0.6, p.get_weapon_archetype(), 0.5)
 
 		# Verify all 6 basic slots customized + VFX spawn cleanly
 		var style_cfg: Dictionary = p.style_cfg

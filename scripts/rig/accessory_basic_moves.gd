@@ -1351,12 +1351,13 @@ static func spawn_basic_vfx(
 			return true
 
 		"susanoo_blade":
-			VFX.spawn_slash_arc(vfx_parent, front + dir * 0.25, dir, Color(1.0, 0.36, 0.08), Vector3(3.05 * sc, 0.34, 1.30), 0.23, tilt)
+			VFX.spawn_slash_arc(vfx_parent, front + dir * 0.65 + Vector3(0.0, 0.85, 0.0), dir, Color(1.0, 0.36, 0.08), Vector3(4.8 * sc, 0.52, 1.95), 0.26, tilt)
 			if is_heavy:
-				VFX.spawn_flame_pillar(vfx_parent, Vector3(tip.x, ground_pos.y, tip.z), 3.2 * sc, 1.0 * sc, Color(1.0, 0.38, 0.08), 0.28)
+				VFX.spawn_flame_pillar(vfx_parent, Vector3(tip.x, ground_pos.y, tip.z), 5.2 * sc, 1.65 * sc, Color(1.0, 0.38, 0.08), 0.34)
+				VFX.spawn_shockwave_ring(vfx_parent, g_ring + dir * 1.4, Color(1.0, 0.48, 0.12), 0.5, 4.8 * sc, 0.26)
 			else:
-				VFX.spawn_burst(vfx_parent, tip, Color(1.0, 0.42, 0.10), 0.28, 2.5 * sc, 0.20)
-			SFX.play(vfx_parent, "hit_heavy" if is_heavy else "special", -9.0, 0.88)
+				VFX.spawn_burst(vfx_parent, tip + Vector3(0.0, 0.8, 0.0), Color(1.0, 0.42, 0.10), 0.42, 3.6 * sc, 0.24)
+			SFX.play(vfx_parent, "hit_heavy" if is_heavy else "special", -8.0, 0.78)
 			return true
 
 		"pain_rod":
@@ -1391,3 +1392,272 @@ static func spawn_basic_vfx(
 
 		_:
 			return false
+
+
+# ==============================================================================
+# GETAMPED EPIC ACCESSORY 3-HIT X-COMBO CHAIN (X1 Stagger -> X2 Launch -> X3 Epic Finisher)
+# + C -> X DERIVATIVE BRANCH (C-C-X / C-X)
+# ==============================================================================
+static func _epic_x3_profile(acc_id: int, is_awakened: bool, awakening_stage: int) -> Dictionary:
+	match acc_id:
+		CSD.AccessoryId.OP_KAIDO:
+			if is_awakened and awakening_stage >= 2:
+				return {
+					"x1": "인수형 팔재계 횡파쇄!",
+					"x2": "승룡화염 어퍼!",
+					"x3": "강삼제 뇌명 내려찍기!",
+					"cx": "패왕색 뇌명 올려치기!",
+					"x3_break": true, "x3_proj": false, "x3_hits": 2, "x3_kbh": 11.5, "x3_kbv": 4.2, "x3_rad": 3.4,
+				}
+			elif is_awakened:
+				return {
+					"x1": "청룡 쌍발톱 할퀴기!",
+					"x2": "청룡 용꼬리 올려치기!",
+					"x3": "열식 화염 포효 강타!",
+					"cx": "염운 회전 꼬리치기!",
+					"x3_break": true, "x3_proj": true, "x3_hits": 1, "x3_kbh": 11.0, "x3_kbv": 5.0, "x3_rad": 3.5,
+				}
+			return {
+				"x1": "팔재계 횡강타!",
+				"x2": "대위덕 어퍼 띄우기!",
+				"x3": "뇌명 철봉 내려찍기!",
+				"cx": "팔재계 쇄도 올려치기!",
+				"x3_break": true, "x3_proj": false, "x3_hits": 1, "x3_kbh": 10.5, "x3_kbv": 3.8, "x3_rad": 3.0,
+			}
+		CSD.AccessoryId.NARUTO_ITACHI:
+			if is_awakened:
+				return {
+					"x1": "스사노오 토츠카 횡참!",
+					"x2": "거인 토츠카 올려베기!",
+					"x3": "스사노오 일도양단 내려찍기!",
+					"cx": "야타의 거울 화염 반격타!",
+					"x3_break": true, "x3_proj": false, "x3_hits": 1, "x3_kbh": 12.0, "x3_kbv": 5.0, "x3_rad": 4.2,
+				}
+			return {
+				"x1": "만화경 환술 강참!",
+				"x2": "아마테라스 흑염 띄우기!",
+				"x3": "까마귀 군단 폭파 베기!",
+				"cx": "환술 배후 올려베기!",
+				"x3_break": false, "x3_proj": true, "x3_hits": 2, "x3_kbh": 9.8, "x3_kbv": 4.5, "x3_rad": 2.8,
+			}
+		CSD.AccessoryId.WIND_KATANA:
+			return {
+				"x1": "아수라 이도 X참!" if is_awakened else "삼도류 귀참 횡베기!",
+				"x2": "아수라 용권 올려베기!" if is_awakened else "삼도류 용권 띄우기!",
+				"x3": "아수라 마구라 발도 일섬!" if is_awakened else "일도류 사자의 노래!",
+				"cx": "삼도류 도깨비 파생참!",
+				"x3_break": is_awakened, "x3_proj": false, "x3_hits": 3 if is_awakened else 2, "x3_kbh": 10.4, "x3_kbv": 4.2, "x3_rad": 3.0,
+			}
+		CSD.AccessoryId.RUBBER_FIST:
+			return {
+				"x1": "기어5 자이언트 횡펀치!" if is_awakened else "고무고무 채찍 횡타!",
+				"x2": "니카 도넛 어퍼 띄우기!" if is_awakened else "고무고무 라이플 올려치기!",
+				"x3": "태양신 자이언트 스탬프!" if is_awakened else "고무고무 쌍팔 바주카!",
+				"cx": "고무고무 도끼 내려찍기!",
+				"x3_break": true, "x3_proj": false, "x3_hits": 1, "x3_kbh": 11.4, "x3_kbv": 4.6, "x3_rad": 3.2,
+			}
+		CSD.AccessoryId.LOL_LEESIN:
+			return {
+				"x1": "폭풍용 뇌전 장타!" if is_awakened else "방호 무쇠 장타!",
+				"x2": "폭풍 뇌룡 승룡각!" if is_awakened else "용의 승룡각 띄우기!",
+				"x3": "폭풍용 낙뢰 찍기!" if is_awakened else "용의 발꿈치 바운스 킥!",
+				"cx": "폭풍 돌려차기 파생!" if is_awakened else "선풍각 올려차기!",
+				"x3_break": is_awakened, "x3_proj": false, "x3_hits": 2 if is_awakened else 1, "x3_kbh": 11.8, "x3_kbv": 4.8, "x3_rad": 2.8,
+			}
+		CSD.AccessoryId.LOL_YASUO:
+			return {
+				"x1": "어둠의 강철 찌르기!" if is_awakened else "강철 찌르기 강타!",
+				"x2": "흑염 용권 올려베기!" if is_awakened else "풍신 회오리 올려베기!",
+				"x3": "어둠의 인도자 흑염 회오리!" if is_awakened else "강철 폭풍 회오리 발사!",
+				"cx": "질풍 역베기 파생!",
+				"x3_break": is_awakened, "x3_proj": true, "x3_hits": 1, "x3_kbh": 9.8, "x3_kbv": 6.2, "x3_rad": 3.0,
+			}
+		CSD.AccessoryId.LOL_ZED:
+			return {
+				"x1": "코스믹 쌍단검 교차베기!" if is_awakened else "그림자 교차 베기!",
+				"x2": "성운 올려베기!" if is_awakened else "그림자 올려베기!",
+				"x3": "은하계 학살자 표식 폭발!" if is_awakened else "그림자 3연 표창 파쇄!",
+				"cx": "그림자 분신 협공 베기!",
+				"x3_break": false, "x3_proj": true, "x3_hits": 2, "x3_kbh": 10.2, "x3_kbv": 4.2, "x3_rad": 2.9,
+			}
+		CSD.AccessoryId.LOL_LUX:
+			return {
+				"x1": "성운 빛의 창!" if is_awakened else "빛의 지팡이 강타!",
+				"x2": "천체 프리즘 폭발 띄우기!" if is_awakened else "광휘 폭발 올려치기!",
+				"x3": "우주 성광 관통 빔!" if is_awakened else "프리즘 미니 레이저!",
+				"cx": "별빛 구속탄 파생!",
+				"x3_break": false, "x3_proj": true, "x3_hits": 1, "x3_kbh": 10.0, "x3_kbv": 4.6, "x3_rad": 2.9,
+			}
+		CSD.AccessoryId.RASENGAN_SCROLL:
+			return {
+				"x1": "구미 차크라 횡할퀴기!" if is_awakened else "분신 2연 합동 강타!",
+				"x2": "미수 꼬리 올려치기!" if is_awakened else "나선 어퍼컷 띄우기!",
+				"x3": "구미 차크라 파동 강타!" if is_awakened else "미니 대옥 나선환 돌진!",
+				"cx": "그림자 분신 올려차기!",
+				"x3_break": is_awakened, "x3_proj": is_awakened, "x3_hits": 2, "x3_kbh": 10.8, "x3_kbv": 4.5, "x3_rad": 3.0,
+			}
+		CSD.AccessoryId.LIGHTNING_CLAW:
+			return {
+				"x1": "주인 흑뇌전 찌르기!" if is_awakened else "치도리 뇌전 관통!",
+				"x2": "흑뇌룡 어퍼컷!" if is_awakened else "뇌둔 올려베기!",
+				"x3": "주인 낙뢰 내려찍기!" if is_awakened else "치도리 예창 횡섬!",
+				"cx": "뇌둔 섬광 파생각!",
+				"x3_break": is_awakened, "x3_proj": false, "x3_hits": 2, "x3_kbh": 10.4, "x3_kbv": 4.4, "x3_rad": 2.8,
+			}
+		CSD.AccessoryId.NARUTO_PAIN:
+			return {
+				"x1": "구도옥 흑봉 강타!" if is_awakened else "흑봉 급소 찌르기!",
+				"x2": "만상천인 끌어올리기!",
+				"x3": "미니 신라천정 척력 폭발!",
+				"cx": "윤회안 척력 띄우기!",
+				"x3_break": true, "x3_proj": false, "x3_hits": 1, "x3_kbh": 11.6, "x3_kbv": 5.0, "x3_rad": 3.2,
+			}
+		CSD.AccessoryId.OP_SHANKS:
+			return {
+				"x1": "그리폰 패기 횡참!",
+				"x2": "적패 올려베기!",
+				"x3": "패왕색 일섬 파쇄!",
+				"cx": "패기 발도 올려베기!",
+				"x3_break": true, "x3_proj": true, "x3_hits": 1, "x3_kbh": 11.4, "x3_kbv": 4.6, "x3_rad": 3.1,
+			}
+		CSD.AccessoryId.OP_LAW:
+			return {
+				"x1": "키코쿠 장거리 횡절단!",
+				"x2": "ROOM 텍트 지반 융기!",
+				"x3": "K-ROOM 외과 충격 찌르기!" if is_awakened else "ROOM 라디오 절단!",
+				"cx": "ROOM 절단 올려베기!",
+				"x3_break": false, "x3_proj": false, "x3_hits": 2, "x3_kbh": 10.2, "x3_kbv": 5.4, "x3_rad": 3.3,
+			}
+		CSD.AccessoryId.ADMIRAL_MAGMA:
+			return {
+				"x1": "마그마 철권 강타!",
+				"x2": "용암 분출 어퍼컷!",
+				"x3": "화산 분화 내려찍기!",
+				"cx": "명구 화염 올려치기!",
+				"x3_break": true, "x3_proj": false, "x3_hits": 1, "x3_kbh": 11.2, "x3_kbv": 4.6, "x3_rad": 3.0,
+			}
+		CSD.AccessoryId.ADMIRAL_ICE:
+			return {
+				"x1": "아이스 사벨 횡베기!",
+				"x2": "빙하 스파이크 띄우기!",
+				"x3": "절대영도 빙결 강타!",
+				"cx": "프로스트 빙창 올려베기!",
+				"x3_break": false, "x3_proj": true, "x3_hits": 2, "x3_kbh": 9.8, "x3_kbv": 5.0, "x3_rad": 2.9,
+			}
+		CSD.AccessoryId.ADMIRAL_LIGHT:
+			return {
+				"x1": "천총운검 광속 횡참!",
+				"x2": "광속 섬광 올려차기!",
+				"x3": "팔척경 광선 폭격!",
+				"cx": "광속 회전 발차기!",
+				"x3_break": false, "x3_proj": true, "x3_hits": 2, "x3_kbh": 10.8, "x3_kbv": 4.4, "x3_rad": 2.9,
+			}
+		CSD.AccessoryId.GRAVITY_HAMMER:
+			return {
+				"x1": "중력 철퇴 횡강타!",
+				"x2": "지축 붕괴 올려치기!",
+				"x3": "중력 압살 내려찍기!",
+				"cx": "중력 회전 올려치기!",
+				"x3_break": true, "x3_proj": false, "x3_hits": 1, "x3_kbh": 11.8, "x3_kbv": 4.8, "x3_rad": 3.2,
+			}
+		CSD.AccessoryId.CYBER_BLADE:
+			return {
+				"x1": "플라즈마 횡참!",
+				"x2": "사이버 레이저 올려베기!",
+				"x3": "오버드라이브 검기 방출!",
+				"cx": "부스터 회전 파생참!",
+				"x3_break": false, "x3_proj": true, "x3_hits": 2, "x3_kbh": 10.2, "x3_kbv": 4.5, "x3_rad": 2.9,
+			}
+		_: # FLAME_GAUNTLET (Ace)
+			return {
+				"x1": "화권 횡블로우!",
+				"x2": "불기둥 화염 어퍼컷!",
+				"x3": "대염제 불새 화염파!" if is_awakened else "화권 폭염 발사!",
+				"cx": "이글 화염 돌려차기!",
+				"x3_break": is_awakened, "x3_proj": true, "x3_hits": 1, "x3_kbh": 10.6, "x3_kbv": 4.8, "x3_rad": 2.9,
+			}
+
+
+static func get_x_combo_chain(
+	base_x_list: Array,
+	acc_id: int,
+	is_awakened: bool,
+	awakening_stage: int,
+	acc_col: Color
+) -> Array:
+	var tmpl: Dictionary = base_x_list[0] if not base_x_list.is_empty() else {}
+	var prof: Dictionary = _epic_x3_profile(acc_id, is_awakened, awakening_stage)
+
+	# X1: Heavy Stagger Starter (keeps opponent grounded & staggered for X2 / Z-skill confirm!)
+	var x1: Dictionary = customize_move(tmpl, acc_id, "x", 0, is_awakened, awakening_stage, acc_col)
+	x1["id"] = "x1"
+	x1["label"] = str(prof["x1"])
+	x1["damage"] = maxf(10.5, float(x1.get("damage", 12.0)) * 0.85)
+	x1["windup"] = clampf(float(x1.get("windup", 0.13)), 0.09, 0.16)
+	x1["active"] = 0.16
+	x1["recovery"] = 0.24
+	x1["kb_horiz"] = 1.9
+	x1["kb_vert"] = 2.0
+	x1["hitstun"] = 0.82
+	x1["opens_chase"] = false
+	x1["spawns_projectile"] = false
+
+	# X2: Epic Launcher (high vertical launch + opens_chase for air combo / X3 bounce!)
+	var x2_base: Dictionary = base_x_list[1] if base_x_list.size() >= 2 else tmpl
+	var x2: Dictionary = customize_move(x2_base, acc_id, "x", 1, is_awakened, awakening_stage, acc_col)
+	x2["id"] = "x2"
+	x2["label"] = str(prof["x2"])
+	x2["damage"] = maxf(13.0, float(x2.get("damage", 14.0)))
+	x2["windup"] = clampf(float(x2.get("windup", 0.12)), 0.09, 0.16)
+	x2["active"] = 0.20
+	x2["recovery"] = 0.28
+	x2["kb_horiz"] = 1.6
+	x2["kb_vert"] = maxf(9.6, float(x2.get("kb_vert", 9.6)))
+	x2["hitstun"] = maxf(0.98, float(x2.get("hitstun", 0.98)))
+	x2["opens_chase"] = true
+
+	# X3: Epic Character-Signature Finisher (bounce slam / projectile wave / multi-hit cleave!)
+	var x3: Dictionary = customize_move(tmpl, acc_id, "x", 2, is_awakened, awakening_stage, acc_col)
+	x3["id"] = "x3"
+	x3["label"] = str(prof["x3"])
+	var x3_hits: int = int(prof.get("x3_hits", 1))
+	x3["hits"] = x3_hits
+	x3["damage"] = snappedf((17.5 + (3.0 if is_awakened else 0.0)) / float(x3_hits), 0.1)
+	x3["windup"] = 0.14
+	x3["active"] = 0.24 if x3_hits > 1 else 0.20
+	x3["recovery"] = 0.34
+	x3["kb_horiz"] = float(prof.get("x3_kbh", 10.6))
+	x3["kb_vert"] = float(prof.get("x3_kbv", 4.4))
+	x3["hitstun"] = 0.78
+	x3["radius"] = maxf(float(x3.get("radius", 2.6)), float(prof.get("x3_rad", 2.9)))
+	x3["opens_chase"] = false
+	x3["causes_knockdown"] = true
+	x3["breaks_guard"] = bool(prof.get("x3_break", false))
+	x3["spawns_projectile"] = bool(prof.get("x3_proj", false))
+
+	return [x1, x2, x3]
+
+
+static func get_cx_branch_move(
+	base_x: Dictionary,
+	acc_id: int,
+	c_step: int,
+	is_awakened: bool,
+	awakening_stage: int,
+	acc_col: Color
+) -> Dictionary:
+	var prof: Dictionary = _epic_x3_profile(acc_id, is_awakened, awakening_stage)
+	var mv: Dictionary = customize_move(base_x, acc_id, "x", 1, is_awakened, awakening_stage, acc_col)
+	mv["id"] = "cx_branch"
+	mv["label"] = str(prof["cx"])
+	mv["acc_slot_kind"] = "x"
+	mv["acc_step"] = c_step
+	mv["damage"] = maxf(12.5, float(mv.get("damage", 13.0)))
+	mv["windup"] = 0.09
+	mv["active"] = 0.18
+	mv["recovery"] = 0.26
+	mv["kb_horiz"] = 2.2
+	mv["kb_vert"] = 9.2
+	mv["hitstun"] = 0.94
+	mv["opens_chase"] = true
+	return mv

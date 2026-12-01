@@ -7,6 +7,9 @@ enum AIState {
 	ATTACK,
 	GUARD,
 	STUNNED,
+	SPACING,
+	AMBUSH,
+	CHARGE_BREAK,
 }
 
 enum BrainMode {
@@ -16,24 +19,72 @@ enum BrainMode {
 	DUMMY_ATTACK,
 }
 
+enum Difficulty {
+	EASY,
+	NORMAL,
+	HARD,
+	BOSS,
+}
+
 const DASH_CHASE_DIST := 4.0
 const LOW_GUARD_THRESHOLD := 30.0
+const AMBUSH_MIN_DIST := 3.8
+const AMBUSH_MAX_DIST := 11.0
+const ZONER_PREF_MIN := 4.6
+const ZONER_PREF_MAX := 7.8
+
+@export var difficulty: Difficulty = Difficulty.NORMAL
+@export_range(0.4, 2.0, 0.05) var reaction_speed_scale: float = 1.0
 
 var ai_state: AIState = AIState.IDLE
 var brain_mode: BrainMode = BrainMode.FIGHT
 var custom_display_name: String = ""
 var strip_accessory_visuals: bool = false
+var boss_wave: int = 0 # 0 = auto-detect/standard, 1 = Wave 1, 2 = Wave 2, 3 = Wave 3 Boss
 
+var _difficulty_explicit: bool = false
 var _ai_move_dir: Vector3 = Vector3.ZERO
 var _ai_dash_want: bool = false
+var _ai_aim_hold_active: bool = false
 var _ai_guard_timer: float = 0.0
 var _ai_attack_cooldown: float = 0.6
 var _ai_combo_remaining: int = 0
 var _ai_combo_step_timer: float = 0.0
+var _ai_combo_finish_strong: bool = false
 var _ai_react_cooldown: float = 0.0
 var _ai_evade_timer: float = 0.0
 var _ai_evade_dir: Vector3 = Vector3.ZERO
 var _dummy_heal_timer: float = 0.0
+
+# Smart Defense (Delayed Guard, Guard Counter, Ukemi)
+var _ai_pending_guard_timer: float = 0.0
+var _ai_pending_guard_dur: float = 0.55
+var _ai_pending_guard_face: Vector3 = Vector3.FORWARD
+var _ai_counter_rolled: bool = false
+var _ai_pending_counter_timer: float = 0.0
+var _ai_ukemi_rolled: bool = false
+var _ai_ukemi_will_tech: bool = false
+var _ai_ukemi_delay_timer: float = 0.0
+
+# Tactical Movement & Offense (Spacing, Dash Ambush, Charge Break, Air Special)
+var _ai_spacing_timer: float = 0.0
+var _ai_spacing_cd: float = 0.0
+var _ai_strafe_sign: float = 1.0
+var _ai_strafe_flip_timer: float = 0.0
+var _ai_ambush_timer: float = 0.0
+var _ai_ambush_cd: float = 0.0
+var _ai_ambush_flank_angle: float = 0.0
+var _ai_charge_release_target: float = 0.36
+var _ai_air_special_pending: bool = false
+var _ai_air_special_timer: float = 0.0
+var _ai_air_special_was_airborne: bool = false
+
+# Awakening & 3-Wave Boss Pattern State
+var _ai_stage1_awakened_this_stock: bool = false
+var _ai_stage2_awakened_this_stock: bool = false
+var _ai_boss_pattern_idx: int = 0
+var _ai_boss_recovery_timer: float = 0.0
+
 
 func _ready() -> void:
 	if style_cfg.is_empty():
@@ -48,17 +99,275 @@ func _ready() -> void:
 		for child in right_hand_attach.get_children():
 			if child != held_item_visual:
 				child.queue_free()
+	_ai_strafe_sign = -1.0 if randf() < 0.5 else 1.0
+
+
+func reset_for_match(spawn_pos: Vector3, face_dir: Vector3) -> void:
+	super.reset_for_match(spawn_pos, face_dir)
+	_reset_ai_runtime_state(true)
+
+
+func respawn_at_center(spawn_pos: Vector3) -> void:
+	super.respawn_at_center(spawn_pos)
+	_reset_ai_runtime_state(true)
+
+
+func _reset_ai_runtime_state(reset_awakening_flags: bool) -> void:
+	_ai_move_dir = Vector3.ZERO
+	_ai_dash_want = false
+	_ai_aim_hold_active = false
+	_ai_guard_timer = 0.0
+	_ai_attack_cooldown = 0.70
+	_ai_combo_remaining = 0
+	_ai_combo_step_timer = 0.0
+	_ai_combo_finish_strong = false
+	_ai_react_cooldown = 0.0
+	_ai_evade_timer = 0.0
+	_ai_evade_dir = Vector3.ZERO
+	_ai_pending_guard_timer = 0.0
+	_ai_counter_rolled = false
+	_ai_pending_counter_timer = 0.0
+	_ai_ukemi_rolled = false
+	_ai_ukemi_will_tech = false
+	_ai_ukemi_delay_timer = 0.0
+	_ai_spacing_timer = 0.0
+	_ai_spacing_cd = 0.0
+	_ai_ambush_timer = 0.0
+	_ai_ambush_cd = 0.0
+	_ai_air_special_pending = false
+	_ai_air_special_timer = 0.0
+	_ai_air_special_was_airborne = false
+	_ai_boss_pattern_idx = 0
+	_ai_boss_recovery_timer = 0.0
+	if reset_awakening_flags:
+		_ai_stage1_awakened_this_stock = false
+		_ai_stage2_awakened_this_stock = false
+	if brain_mode == BrainMode.DUMMY_GUARD:
+		ai_state = AIState.GUARD
+	else:
+		ai_state = AIState.IDLE
+
 
 func set_brain_mode(mode: BrainMode) -> void:
 	brain_mode = mode
 	_ai_combo_remaining = 0
 	_ai_move_dir = Vector3.ZERO
+	_ai_dash_want = false
+	_ai_aim_hold_active = false
+	_ai_pending_guard_timer = 0.0
+	_ai_pending_counter_timer = 0.0
+	_ai_air_special_pending = false
+	_ai_ambush_timer = 0.0
+	_ai_spacing_timer = 0.0
 	if mode == BrainMode.DUMMY_GUARD:
 		ai_state = AIState.GUARD
 		try_guard(true)
 	else:
 		ai_state = AIState.IDLE
 		try_guard(false)
+
+
+func set_difficulty(diff: Difficulty) -> void:
+	difficulty = diff
+	_difficulty_explicit = true
+
+
+func set_reaction_speed(scale: float) -> void:
+	reaction_speed_scale = clampf(scale, 0.4, 2.0)
+
+
+func set_boss_wave(wave: int) -> void:
+	boss_wave = clampi(wave, 0, 3)
+	_ai_boss_pattern_idx = 0
+	_ai_boss_recovery_timer = 0.0
+
+
+func get_effective_boss_wave() -> int:
+	if boss_wave > 0:
+		return clampi(boss_wave, 1, 3)
+	var parent_node := get_parent()
+	if is_instance_valid(parent_node):
+		var p_mode: Variant = parent_node.get("current_mode")
+		var p_wave: Variant = parent_node.get("challenge_wave")
+		# MainGame.GameMode.CHALLENGE == 4
+		if p_mode != null and int(p_mode) == 4 and p_wave != null:
+			return clampi(int(p_wave), 1, 3)
+	if fighter_name.begins_with("[BOSS]") or fighter_name.begins_with("[호위]"):
+		return 3
+	if accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO and max_hp >= 180.0:
+		return 3
+	if "그림자" in fighter_name or "만화경" in fighter_name:
+		return 2
+	if "수련" in fighter_name:
+		return 1
+	return 0
+
+
+func is_boss_unit() -> bool:
+	if fighter_name.begins_with("[BOSS]"):
+		return true
+	if fighter_name.begins_with("[호위]"):
+		return false
+	return get_effective_boss_wave() == 3 and (accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO or max_hp >= 160.0)
+
+
+func is_escort_unit() -> bool:
+	if fighter_name.begins_with("[호위]"):
+		return true
+	return get_effective_boss_wave() == 3 and not is_boss_unit() and _find_allied_boss() != null
+
+
+func get_boss_phase() -> int:
+	var hp_ratio := hp / maxf(max_hp, 1.0)
+	if hp_ratio <= 0.30 or (is_awakened and awakening_stage >= 2):
+		return 3
+	if hp_ratio <= 0.50 or is_awakened:
+		return 2
+	return 1
+
+
+func _resolve_effective_difficulty(eff_wave: int) -> Difficulty:
+	if _difficulty_explicit or difficulty != Difficulty.NORMAL:
+		return difficulty
+	if eff_wave == 1:
+		return Difficulty.EASY
+	if eff_wave == 2:
+		return Difficulty.HARD
+	if eff_wave == 3:
+		return Difficulty.BOSS if is_boss_unit() else Difficulty.HARD
+	return difficulty
+
+
+func get_difficulty_profile() -> Dictionary:
+	var eff_wave := get_effective_boss_wave()
+	var eff_diff := _resolve_effective_difficulty(eff_wave)
+	var spd := clampf(reaction_speed_scale, 0.4, 2.0)
+
+	var base: Dictionary
+	match eff_diff:
+		Difficulty.EASY:
+			base = {
+				"reaction_delay": 0.21,
+				"ukemi_delay": 0.17,
+				"decision_cd_mult": 1.35,
+				"guard_prob": 0.22,
+				"proj_guard_prob": 0.28,
+				"guard_counter_prob": 0.15,
+				"ukemi_prob": 0.25,
+				"dash_ambush_prob": 0.22,
+				"special_aggression": 0.14,
+				"aim_skill_prob": 0.16,
+				"charge_break_prob": 0.12,
+				"combo_extend_rate": 0.40,
+				"spacing_prob": 0.22,
+				"chase_followup_prob": 0.18,
+				"allow_hp50_awaken": false,
+			}
+		Difficulty.HARD:
+			base = {
+				"reaction_delay": 0.075,
+				"ukemi_delay": 0.07,
+				"decision_cd_mult": 0.78,
+				"guard_prob": 0.62,
+				"proj_guard_prob": 0.74,
+				"guard_counter_prob": 0.62,
+				"ukemi_prob": 0.72,
+				"dash_ambush_prob": 0.68,
+				"special_aggression": 0.52,
+				"aim_skill_prob": 0.56,
+				"charge_break_prob": 0.55,
+				"combo_extend_rate": 0.84,
+				"spacing_prob": 0.56,
+				"chase_followup_prob": 0.70,
+				"allow_hp50_awaken": true,
+			}
+		Difficulty.BOSS:
+			base = {
+				"reaction_delay": 0.05,
+				"ukemi_delay": 0.05,
+				"decision_cd_mult": 0.66,
+				"guard_prob": 0.70,
+				"proj_guard_prob": 0.80,
+				"guard_counter_prob": 0.76,
+				"ukemi_prob": 0.82,
+				"dash_ambush_prob": 0.74,
+				"special_aggression": 0.68,
+				"aim_skill_prob": 0.64,
+				"charge_break_prob": 0.72,
+				"combo_extend_rate": 0.90,
+				"spacing_prob": 0.44,
+				"chase_followup_prob": 0.80,
+				"allow_hp50_awaken": true,
+			}
+		_:
+			# NORMAL
+			base = {
+				"reaction_delay": 0.13,
+				"ukemi_delay": 0.11,
+				"decision_cd_mult": 1.0,
+				"guard_prob": 0.42,
+				"proj_guard_prob": 0.55,
+				"guard_counter_prob": 0.40,
+				"ukemi_prob": 0.52,
+				"dash_ambush_prob": 0.48,
+				"special_aggression": 0.34,
+				"aim_skill_prob": 0.38,
+				"charge_break_prob": 0.35,
+				"combo_extend_rate": 0.68,
+				"spacing_prob": 0.40,
+				"chase_followup_prob": 0.48,
+				"allow_hp50_awaken": true,
+			}
+
+	var prob_bias := (spd - 1.0) * 0.12
+	var prof := {
+		"difficulty": eff_diff,
+		"wave": eff_wave,
+		"reaction_delay": clampf(float(base["reaction_delay"]) / spd, 0.02, 0.50),
+		"ukemi_delay": clampf(float(base["ukemi_delay"]) / spd, 0.02, 0.35),
+		"decision_cd_mult": clampf(float(base["decision_cd_mult"]) / sqrt(spd), 0.38, 2.2),
+		"guard_prob": clampf(float(base["guard_prob"]) + prob_bias, 0.05, 0.94),
+		"proj_guard_prob": clampf(float(base["proj_guard_prob"]) + prob_bias, 0.05, 0.96),
+		"guard_counter_prob": clampf(float(base["guard_counter_prob"]) + prob_bias, 0.05, 0.95),
+		"ukemi_prob": clampf(float(base["ukemi_prob"]) + prob_bias, 0.05, 0.95),
+		"dash_ambush_prob": clampf(float(base["dash_ambush_prob"]) + prob_bias * 0.8, 0.05, 0.95),
+		"special_aggression": clampf(float(base["special_aggression"]) + prob_bias * 0.7, 0.05, 0.95),
+		"aim_skill_prob": clampf(float(base["aim_skill_prob"]) + prob_bias * 0.7, 0.05, 0.92),
+		"charge_break_prob": clampf(float(base["charge_break_prob"]) + prob_bias * 0.7, 0.05, 0.92),
+		"combo_extend_rate": clampf(float(base["combo_extend_rate"]) + prob_bias * 0.6, 0.10, 0.96),
+		"spacing_prob": clampf(float(base["spacing_prob"]), 0.10, 0.88),
+		"chase_followup_prob": clampf(float(base["chase_followup_prob"]) + prob_bias * 0.7, 0.05, 0.95),
+		"allow_hp50_awaken": bool(base["allow_hp50_awaken"]),
+	}
+
+	# Wave / Boss Phase fine-tuning
+	if eff_wave == 3 and is_boss_unit():
+		var phase := get_boss_phase()
+		if phase >= 3:
+			prof["guard_counter_prob"] = clampf(float(prof["guard_counter_prob"]) + 0.14, 0.05, 0.95)
+			prof["ukemi_prob"] = clampf(float(prof["ukemi_prob"]) + 0.08, 0.05, 0.95)
+			prof["special_aggression"] = clampf(float(prof["special_aggression"]) + 0.18, 0.05, 0.95)
+			prof["decision_cd_mult"] = clampf(float(prof["decision_cd_mult"]) * 0.85, 0.35, 2.0)
+		elif phase == 2:
+			prof["special_aggression"] = clampf(float(prof["special_aggression"]) + 0.10, 0.05, 0.95)
+	elif eff_wave == 3 and is_escort_unit():
+		prof["dash_ambush_prob"] = clampf(float(prof["dash_ambush_prob"]) + 0.12, 0.05, 0.95)
+
+	return prof
+
+
+func _is_zoner_archetype() -> bool:
+	if style_id == CharacterStyleData.StyleId.ESPER:
+		return true
+	if accessory_id in [
+		CharacterStyleData.AccessoryId.NARUTO_ITACHI,
+		CharacterStyleData.AccessoryId.LOL_LUX,
+		CharacterStyleData.AccessoryId.ADMIRAL_ICE,
+		CharacterStyleData.AccessoryId.ADMIRAL_LIGHT,
+	]:
+		return true
+	return false
+
 
 func _physics_process(delta: float) -> void:
 	if net_client_puppet:
@@ -67,14 +376,20 @@ func _physics_process(delta: float) -> void:
 	_update_ai_brain(delta)
 	super._physics_process(delta)
 
+
 func _update_ai_brain(delta: float) -> void:
+	# Always reset momentary aim flag so AI never gets trapped in State.AIMING
+	_ai_aim_hold_active = false
+
 	if is_dead_or_respawning or state == State.DEAD:
 		ai_state = AIState.IDLE
 		_ai_move_dir = Vector3.ZERO
 		_ai_dash_want = false
+		_ai_pending_guard_timer = 0.0
+		_ai_air_special_pending = false
 		return
 
-	# HQ Training Dummy modes: auto-heal after 2.2s out of stun
+	# HQ Training Dummy modes: keep exact original dummy behavior
 	if brain_mode != BrainMode.FIGHT:
 		_ai_dash_want = false
 		if state in [State.STUNNED, State.DOWNED, State.WAKEUP_ROLL]:
@@ -118,42 +433,215 @@ func _update_ai_brain(delta: float) -> void:
 				try_weak_attack()
 			return
 
+	var prof := get_difficulty_profile()
+	var eff_wave: int = int(prof["wave"])
+	var cd_mult: float = float(prof["decision_cd_mult"])
+	var is_test_pacified := _ai_attack_cooldown > 20.0
+
+	# Modest Boss MP sustain during Phase 2 / 3 so multi-pattern cycles stay active
+	if eff_wave == 3 and is_boss_unit():
+		var b_phase := get_boss_phase()
+		if b_phase >= 2 and mp < max_mp:
+			var regen_rate := 5.5 if b_phase >= 3 else 3.5
+			mp = minf(max_mp, mp + regen_rate * delta)
+
+	# 1) STUNNED / DOWNED / WAKEUP_ROLL: Smart Ukemi (낙법) + Safe Wake-up Roll
 	if state in [State.STUNNED, State.DOWNED, State.WAKEUP_ROLL]:
 		ai_state = AIState.STUNNED
 		_ai_combo_remaining = 0
 		_ai_dash_want = false
-		if state == State.DOWNED and _hitstun_timer <= 0.14:
-			# Pick a safe Wake-up Roll direction (~65% chance) right as AI stands up
-			if _ai_move_dir.length_squared() <= 0.01 and randf() < 0.65:
+		_ai_pending_guard_timer = 0.0
+		_ai_air_special_pending = false
+		_ai_ambush_timer = 0.0
+
+		var ukemi_window_open := (
+			(state == State.DOWNED and _ukemi_timer > 0.0)
+			or (state == State.STUNNED and _pending_knockdown and global_position.y < 1.2 and velocity.y < 0.0)
+		)
+		if ukemi_window_open and not is_test_pacified:
+			if not _ai_ukemi_rolled:
+				_ai_ukemi_rolled = true
+				_ai_ukemi_will_tech = randf() < float(prof["ukemi_prob"])
+				_ai_ukemi_delay_timer = float(prof["ukemi_delay"])
+			if _ai_ukemi_will_tech:
+				_ai_ukemi_delay_timer -= delta
+				if _ai_ukemi_delay_timer <= 0.0:
+					_ai_ukemi_will_tech = false
+					var tech_dir := _compute_safe_evade_dir()
+					_ai_move_dir = tech_dir
+					if tech_dir.length_squared() > 0.01:
+						facing_dir = tech_dir.normalized()
+					try_jump()
+					_ai_evade_dir = tech_dir
+					_ai_evade_timer = 0.24
+					return
+
+		if state == State.DOWNED and _hitstun_timer <= 0.14 and not is_test_pacified:
+			if _ai_move_dir.length_squared() <= 0.01 and randf() < maxf(0.65, float(prof["ukemi_prob"])):
 				_ai_move_dir = _compute_safe_evade_dir()
 		else:
 			_ai_move_dir = Vector3.ZERO
 		return
 
-	if _ai_attack_cooldown > 0.0:
-		_ai_attack_cooldown -= delta
-	if _ai_react_cooldown > 0.0:
-		_ai_react_cooldown -= delta
+	_ai_ukemi_rolled = false
+	_ai_ukemi_will_tech = false
 
-	# Edge / Ring-Out avoidance takes highest priority when near open cliff!
+	# Tick timers
+	if _ai_attack_cooldown > 0.0:
+		_ai_attack_cooldown = maxf(0.0, _ai_attack_cooldown - delta)
+	if _ai_react_cooldown > 0.0:
+		_ai_react_cooldown = maxf(0.0, _ai_react_cooldown - delta)
+	if _ai_spacing_cd > 0.0:
+		_ai_spacing_cd = maxf(0.0, _ai_spacing_cd - delta)
+	if _ai_ambush_cd > 0.0:
+		_ai_ambush_cd = maxf(0.0, _ai_ambush_cd - delta)
+	if _ai_boss_recovery_timer > 0.0:
+		_ai_boss_recovery_timer = maxf(0.0, _ai_boss_recovery_timer - delta)
+	_ai_strafe_flip_timer -= delta
+	if _ai_strafe_flip_timer <= 0.0:
+		_ai_strafe_flip_timer = randf_range(0.85, 1.85)
+		_ai_strafe_sign = -_ai_strafe_sign
+
+	# 2) Edge / Ring-Out avoidance takes highest priority when near open cliff!
 	if ArenaBuilder.is_position_near_open_edge(global_position, 2.0):
 		ai_state = AIState.CHASE
 		_ai_dash_want = false
+		_ai_pending_guard_timer = 0.0
+		_ai_air_special_pending = false
+		_ai_ambush_timer = 0.0
+		_ai_spacing_timer = 0.0
+		if state == State.CHARGING:
+			release_charge_strong()
 		try_guard(false)
 		var to_center := Vector3(-global_position.x, 0.0, -global_position.z)
 		if to_center.length_squared() > 0.01:
 			_ai_move_dir = to_center.normalized()
-		if not is_on_floor() and global_position.y < 0.2:
+		if not is_on_floor() and global_position.y < 0.25:
 			try_jump()
 		return
 
-	# Guard timer & low-guard evasion check
+	# Multi-fighter FFA / Team target selection: pick nearest hostile fighter!
+	var active_target := _find_nearest_enemy(35.0)
+	if not is_instance_valid(active_target):
+		ai_state = AIState.IDLE
+		_ai_move_dir = Vector3.ZERO
+		_ai_dash_want = false
+		_ai_pending_guard_timer = 0.0
+		_ai_air_special_pending = false
+		try_guard(false)
+		return
+	opponent = active_target
+
+	var to_target := active_target.global_position - global_position
+	var flat_to_target := Vector3(to_target.x, 0.0, to_target.z)
+	var flat_dist := flat_to_target.length()
+	var dir_to_target := flat_to_target / flat_dist if flat_dist > 0.001 else facing_dir
+
+	# While holding a grabbed opponent, aim throw toward the nearest open cliff!
+	if state == State.GRAB_HOLD:
+		ai_state = AIState.ATTACK
+		_ai_dash_want = false
+		_ai_move_dir = _compute_cliff_throw_dir()
+		return
+
+	# 3) Guard Counter Execution (highest defensive-to-offensive priority inside GUARD_COUNTER_WINDOW!)
+	if _guard_counter_timer > 0.0 and mp >= GUARD_COUNTER_MP_COST and state in [State.GUARD, State.IDLE, State.MOVE]:
+		if not _ai_counter_rolled:
+			_ai_counter_rolled = true
+			if randf() < float(prof["guard_counter_prob"]):
+				_ai_pending_counter_timer = clampf(float(prof["reaction_delay"]) * 0.55, 0.02, 0.14)
+			else:
+				_ai_pending_counter_timer = -1.0
+		if _ai_pending_counter_timer >= 0.0:
+			_ai_pending_counter_timer -= delta
+			if _ai_pending_counter_timer <= 0.0:
+				_ai_pending_counter_timer = -1.0
+				facing_dir = dir_to_target
+				_update_visual_facing()
+				ai_state = AIState.ATTACK
+				_ai_move_dir = Vector3.ZERO
+				_ai_dash_want = false
+				_ai_guard_timer = 0.0
+				if randf() < 0.65:
+					try_strong_attack()
+				else:
+					try_weak_attack()
+				_ai_attack_cooldown = 0.70 * cd_mult
+				return
+	else:
+		_ai_counter_rolled = false
+		_ai_pending_counter_timer = -1.0
+
+	# 4) HP <= 50% Stage 1 [Q] Awakening & HP <= 30% Stage 2 [Q] Ultimate Awakening
+	if not is_test_pacified and _try_ai_awakening(prof, eff_wave):
+		_ai_move_dir = Vector3.ZERO
+		_ai_dash_want = false
+		_ai_pending_guard_timer = 0.0
+		return
+
+	# 5) Pending Air Special Execution (Jump -> Apex -> Air Special!)
+	if _ai_air_special_pending:
+		_ai_air_special_timer -= delta
+		if not is_on_floor():
+			_ai_air_special_was_airborne = true
+			_ai_move_dir = _make_cliff_safe_dir(dir_to_target, 1.4, 1.3)
+			facing_dir = dir_to_target
+			var near_apex := velocity.y <= 3.5 and global_position.y >= 0.75
+			if (near_apex or _ai_air_special_timer <= 0.0) and mp >= float(accessory_cfg.get("mp_cost", 25.0)):
+				_ai_air_special_pending = false
+				ai_state = AIState.ATTACK
+				_ai_move_dir = Vector3.ZERO
+				_ai_dash_want = false
+				try_special_skill()
+				_ai_attack_cooldown = 1.15 * cd_mult
+				return
+		elif _ai_air_special_was_airborne or _ai_air_special_timer <= 0.0:
+			_ai_air_special_pending = false
+
+	# 6) Ongoing Charge Guard-Break Hold & Release
+	if state == State.CHARGING:
+		ai_state = AIState.CHARGE_BREAK
+		_ai_dash_want = false
+		_ai_move_dir = dir_to_target
+		var should_release := _charge_elapsed >= _ai_charge_release_target
+		var enemy_about_to_hit := flat_dist <= 2.6 and active_target.state == State.ATTACK and _charge_elapsed >= CHARGE_BREAK_TIME
+		var target_escaped := flat_dist > 5.2 and _charge_elapsed >= 0.18
+		if should_release or enemy_about_to_hit or target_escaped:
+			facing_dir = dir_to_target
+			_update_visual_facing()
+			release_charge_strong()
+			ai_state = AIState.ATTACK
+			_ai_attack_cooldown = 1.05 * cd_mult
+			if eff_wave == 3 and is_boss_unit():
+				_ai_boss_recovery_timer = 0.42 if get_boss_phase() >= 3 else 0.58
+		return
+	elif ai_state == AIState.CHARGE_BREAK:
+		ai_state = AIState.IDLE
+
+	# 7) Active Guard Maintenance + Anti-Charge Escape
 	if ai_state == AIState.GUARD:
-		if guard_hp <= LOW_GUARD_THRESHOLD:
+		# Never keep guarding into a Guard-Break Charge attack!
+		if active_target.state == State.CHARGING and flat_dist <= 4.6:
+			ai_state = AIState.IDLE
+			try_guard(false)
+			if flat_dist <= 2.5 and _ai_attack_cooldown <= 0.0 and randf() < 0.55:
+				facing_dir = dir_to_target
+				try_weak_attack()
+				_ai_attack_cooldown = 0.75 * cd_mult
+			else:
+				_start_low_guard_evasion()
+			return
+
+		if guard_hp <= LOW_GUARD_THRESHOLD or _is_guard_crushed:
 			ai_state = AIState.IDLE
 			try_guard(false)
 			_start_low_guard_evasion()
 			return
+
+		# Gentle facing adjustment while guarding (keeps front guard reliable without snapping instantly on flanks)
+		if flat_dist <= 6.5 and dir_to_target.length_squared() > 0.01:
+			facing_dir = facing_dir.lerp(dir_to_target, clampf(delta * 4.5, 0.0, 1.0)).normalized()
+
 		_ai_guard_timer -= delta
 		_ai_move_dir = Vector3.ZERO
 		_ai_dash_want = false
@@ -164,118 +652,757 @@ func _update_ai_brain(delta: float) -> void:
 			try_guard(true)
 		return
 
-	# Multi-fighter FFA / Team target selection: pick nearest hostile fighter!
-	var active_target := _find_nearest_enemy(35.0)
-	if not is_instance_valid(active_target):
-		ai_state = AIState.IDLE
-		_ai_move_dir = Vector3.ZERO
-		_ai_dash_want = false
-		return
-	opponent = active_target
+	# 8) Pending Delayed Guard Reaction Countdown (respects difficulty reaction_delay!)
+	if _ai_pending_guard_timer > 0.0:
+		_ai_pending_guard_timer -= delta
+		if _ai_pending_guard_timer <= 0.0:
+			if is_on_floor() and state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE] and guard_hp > LOW_GUARD_THRESHOLD and not _is_guard_crushed:
+				var proj_check := _find_incoming_projectile_threat()
+				var melee_still_active := flat_dist <= 4.4 and active_target.state in [State.ATTACK, State.CHASE_DASH]
+				if melee_still_active or not proj_check.is_empty():
+					if active_target.state != State.CHARGING:
+						if _ai_pending_guard_face.length_squared() > 0.01:
+							facing_dir = _ai_pending_guard_face.normalized()
+							_update_visual_facing()
+						ai_state = AIState.GUARD
+						_ai_guard_timer = _ai_pending_guard_dur
+						_ai_combo_remaining = 0
+						_ai_move_dir = Vector3.ZERO
+						_ai_dash_want = false
+						_ai_ambush_timer = 0.0
+						try_guard(true)
+						return
 
-	var to_target := active_target.global_position - global_position
-	var flat_to_target := Vector3(to_target.x, 0.0, to_target.z)
-	var flat_dist := flat_to_target.length()
-
-	# Ongoing evasive movement after dropping low guard
+	# 9) Ongoing Evasive Movement (after low guard / anti-charge escape / ukemi)
 	if _ai_evade_timer > 0.0:
 		_ai_evade_timer -= delta
-		ai_state = AIState.CHASE
+		ai_state = AIState.SPACING
 		_ai_dash_want = false
-		if ArenaBuilder.is_position_near_open_edge(global_position + _ai_evade_dir * 1.4, 1.3):
-			_ai_evade_dir = Vector3(-global_position.x, 0.0, -global_position.z).normalized()
+		_ai_evade_dir = _make_cliff_safe_dir(_ai_evade_dir, 1.5, 1.4)
 		_ai_move_dir = _ai_evade_dir
 		return
 
-	# 30% chance to guard when opponent attacks close by (only if guard_hp > 30)
-	if _ai_react_cooldown <= 0.0 and flat_dist <= 3.3 and active_target.state in [State.ATTACK, State.CHASE_DASH]:
-		_ai_react_cooldown = 0.85
-		if randf() < 0.30 and is_on_floor() and state in [State.IDLE, State.MOVE, State.DASH]:
-			if guard_hp > LOW_GUARD_THRESHOLD and not _is_guard_crushed:
-				ai_state = AIState.GUARD
-				_ai_guard_timer = randf_range(0.55, 0.85)
-				_ai_combo_remaining = 0
+	# 10) Threat Reaction: Opponent CHARGING, Incoming Projectiles, or Nearby Attack/Chase
+	if not is_test_pacified and _ai_react_cooldown <= 0.0 and state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE]:
+		# 10a) Opponent CHARGING (guard-break threat!) -> Interrupt, Grab, or Evade (NEVER guard!)
+		if active_target.state == State.CHARGING and flat_dist <= 4.6:
+			_ai_react_cooldown = 0.65 * cd_mult
+			if flat_dist <= 2.2 and is_on_floor() and randf() < 0.45:
+				facing_dir = dir_to_target
+				if try_grab():
+					ai_state = AIState.ATTACK
+					_ai_attack_cooldown = 1.0 * cd_mult
+					return
+			if flat_dist <= 2.6 and _ai_attack_cooldown <= 0.0 and randf() < 0.55:
+				facing_dir = dir_to_target
+				ai_state = AIState.ATTACK
 				_ai_move_dir = Vector3.ZERO
 				_ai_dash_want = false
-				try_guard(true)
+				try_weak_attack()
+				_ai_attack_cooldown = 0.70 * cd_mult
 				return
-			else:
-				_start_low_guard_evasion()
-				return
+			_start_low_guard_evasion()
+			return
 
-	# Execute ongoing 3-hit weak combo
+		# 10b) Incoming Enemy Projectile Threat
+		var proj_threat := _find_incoming_projectile_threat()
+		if not proj_threat.is_empty():
+			_ai_react_cooldown = 0.55 * cd_mult
+			var p_breaks := bool(proj_threat.get("breaks_guard", false))
+			var p_face: Vector3 = proj_threat.get("face_dir", dir_to_target)
+			if p_breaks or guard_hp <= LOW_GUARD_THRESHOLD or _is_guard_crushed:
+				if randf() < float(prof["proj_guard_prob"]):
+					_start_low_guard_evasion()
+					return
+			elif randf() < float(prof["proj_guard_prob"]) and is_on_floor():
+				_arm_delayed_guard(float(prof["reaction_delay"]), randf_range(0.35, 0.58), p_face)
+
+		# 10c) Nearby Melee / Chase Dash Attack Threat
+		elif flat_dist <= (4.6 if active_target.state == State.CHASE_DASH else 3.5) and absf(to_target.y) <= 2.2 and active_target.state in [State.ATTACK, State.CHASE_DASH]:
+			_ai_react_cooldown = 0.72 * cd_mult
+			var atk_breaks_guard := bool(active_target._active_move.get("breaks_guard", false))
+			if atk_breaks_guard and (prof["difficulty"] == Difficulty.HARD or prof["difficulty"] == Difficulty.BOSS):
+				if randf() < float(prof["guard_prob"]):
+					_start_low_guard_evasion()
+					return
+			if randf() < float(prof["guard_prob"]) and is_on_floor():
+				if guard_hp > LOW_GUARD_THRESHOLD and not _is_guard_crushed:
+					_arm_delayed_guard(float(prof["reaction_delay"]), randf_range(0.45, 0.75), dir_to_target)
+				else:
+					_start_low_guard_evasion()
+					return
+
+	# 11) Chase Follow-Up (air chase dash after launching opponent!)
+	if _chase_window_timer > 0.0 and is_instance_valid(_chase_target) and not _chase_target.is_dead_or_respawning:
+		if state in [State.IDLE, State.MOVE] and _ai_attack_cooldown <= 0.35 and randf() < float(prof["chase_followup_prob"]):
+			facing_dir = dir_to_target
+			ai_state = AIState.ATTACK
+			_ai_move_dir = Vector3.ZERO
+			_ai_dash_want = false
+			try_weak_attack()
+			_ai_attack_cooldown = 0.85 * cd_mult
+			return
+
+	# 12) Execute Ongoing Combo Chain (C -> C -> C or C -> C -> X launcher!)
 	if _ai_combo_remaining > 0:
-		ai_state = AIState.ATTACK
-		_ai_move_dir = Vector3.ZERO
-		_ai_dash_want = false
-		_ai_combo_step_timer -= delta
-		if _ai_combo_step_timer <= 0.0:
-			_ai_combo_remaining -= 1
-			_ai_combo_step_timer = 0.25
-			try_weak_attack()
-		return
-
-	# While dashing toward opponent, occasionally attempt Dash X or Dash C!
-	if state == State.DASH and flat_dist <= 3.4 and flat_dist >= 1.5 and absf(to_target.y) <= 1.8 and _ai_attack_cooldown <= 0.0 and active_target.state != State.DOWNED and not active_target.is_invincible():
-		var break_chance := 0.65 if active_target.state == State.GUARD else 0.30
-		if randf() < break_chance:
-			ai_state = AIState.ATTACK
-			_ai_move_dir = Vector3.ZERO
-			if flat_to_target.length_squared() > 0.001:
-				facing_dir = flat_to_target.normalized()
-			try_strong_attack()
-			_ai_dash_want = false
-			_ai_attack_cooldown = 1.35
-			return
-		elif randf() < 0.45:
-			ai_state = AIState.ATTACK
-			_ai_move_dir = Vector3.ZERO
-			if flat_to_target.length_squared() > 0.001:
-				facing_dir = flat_to_target.normalized()
-			try_weak_attack()
-			_ai_dash_want = false
-			_ai_attack_cooldown = 1.05
-			return
-
-	# Within attack range (do not waste swings on downed/invincible opponent)
-	if flat_dist <= 2.2 and absf(to_target.y) <= 1.8 and _ai_attack_cooldown <= 0.0 and state in [State.IDLE, State.MOVE, State.DASH] and active_target.state != State.DOWNED and not active_target.is_invincible():
-		ai_state = AIState.ATTACK
-		_ai_move_dir = Vector3.ZERO
-		_ai_dash_want = false
-		if flat_to_target.length_squared() > 0.001:
-			facing_dir = flat_to_target.normalized()
-		var roll := randf()
-		if roll < 0.18 and mp >= 25.0:
-			try_special_skill()
-			_ai_attack_cooldown = 1.6
-		elif roll < 0.72:
-			_ai_combo_remaining = 2
-			_ai_combo_step_timer = 0.25
-			try_weak_attack()
-			_ai_attack_cooldown = 1.15
+		if flat_dist > 3.2 or active_target.state == State.DOWNED or active_target.is_invincible():
+			_ai_combo_remaining = 0
 		else:
-			try_strong_attack()
-			_ai_attack_cooldown = 1.25
+			ai_state = AIState.ATTACK
+			_ai_move_dir = Vector3.ZERO
+			_ai_dash_want = false
+			facing_dir = dir_to_target
+			_ai_combo_step_timer -= delta
+			if _ai_combo_step_timer <= 0.0:
+				_ai_combo_remaining -= 1
+				_ai_combo_step_timer = clampf(0.24 * cd_mult, 0.14, 0.30)
+				if _ai_combo_remaining == 0 and _ai_combo_finish_strong:
+					try_strong_attack()
+					_ai_combo_finish_strong = false
+				else:
+					try_weak_attack()
+				if _ai_combo_remaining == 0 and randf() < float(prof["spacing_prob"]) * 0.65 and _ai_spacing_cd <= 0.0:
+					_enter_spacing(randf_range(0.35, 0.60))
+			return
+
+	# 13) Wave 3 Boss Fair Recovery Window (brief readable punish window after big boss patterns)
+	if _ai_boss_recovery_timer > 0.0:
+		ai_state = AIState.SPACING
+		_ai_dash_want = false
+		var strafe_v := Vector3(-dir_to_target.z, 0.0, dir_to_target.x) * _ai_strafe_sign
+		_ai_move_dir = _make_cliff_safe_dir((strafe_v * 0.8 + dir_to_target * 0.2).normalized(), 1.5, 1.4)
 		return
 
-	# Otherwise CHASE target (using Dash when >= 4.0m away!) while avoiding open edges
-	if flat_dist > 1.65:
-		ai_state = AIState.CHASE
-		var desired := flat_to_target.normalized()
-		var probe := global_position + desired * 1.5
-		if ArenaBuilder.is_position_near_open_edge(probe, 1.3):
-			desired = Vector3(-global_position.x, 0.0, -global_position.z).normalized()
+	# 14) Respect Downed / Invincible Opponent (Spacing instead of whiffing!)
+	if active_target.state == State.DOWNED or active_target.is_invincible():
+		if flat_dist < 4.4:
+			ai_state = AIState.SPACING
 			_ai_dash_want = false
-		elif flat_dist >= DASH_CHASE_DIST and is_on_floor():
+			var away_dir := -dir_to_target
+			var side_dir := Vector3(-dir_to_target.z, 0.0, dir_to_target.x) * _ai_strafe_sign
+			_ai_move_dir = _make_cliff_safe_dir((away_dir * 0.65 + side_dir * 0.75).normalized(), 1.6, 1.4)
+			return
+		elif flat_dist <= 6.2:
+			ai_state = AIState.SPACING
+			_ai_dash_want = false
+			var side_only := Vector3(-dir_to_target.z, 0.0, dir_to_target.x) * _ai_strafe_sign
+			_ai_move_dir = _make_cliff_safe_dir(side_only, 1.6, 1.4)
+			return
+
+	# 15) Ongoing Dash Ambush (대시 기습) Execution
+	if ai_state == AIState.AMBUSH and _ai_ambush_timer > 0.0:
+		_ai_ambush_timer -= delta
+		if _process_dash_ambush(active_target, to_target, dir_to_target, flat_dist, prof, eff_wave, cd_mult):
+			return
+		if _ai_ambush_timer <= 0.0:
+			ai_state = AIState.IDLE
+			_ai_dash_want = false
+
+	# 16) Opportunistic Dash Strike (if already in State.DASH from chasing)
+	if state == State.DASH and flat_dist <= 3.6 and flat_dist >= 1.5 and absf(to_target.y) <= 1.8 and _ai_attack_cooldown <= 0.0:
+		if _execute_dash_strike(active_target, dir_to_target, flat_dist, prof, eff_wave, cd_mult):
+			return
+
+	# 17) Ongoing Spacing / Footsies (거리 벌리기 & Zoner Kiting)
+	if ai_state == AIState.SPACING and _ai_spacing_timer > 0.0:
+		_ai_spacing_timer -= delta
+		if _process_spacing_state(active_target, dir_to_target, flat_dist, to_target.y, prof, cd_mult):
+			return
+		if _ai_spacing_timer <= 0.0:
+			ai_state = AIState.IDLE
+
+	# 18) Wave 3 Final Boss Dedicated Multi-Pattern Cycle (Phase 1 / 2 / 3)
+	if eff_wave == 3 and is_boss_unit() and _ai_attack_cooldown <= 0.0 and state in [State.IDLE, State.MOVE, State.DASH]:
+		if _try_boss_wave3_pattern(active_target, to_target, dir_to_target, flat_dist, prof, cd_mult):
+			return
+
+	# 19) Mid-Range Aimed Skills & Ranged Pressure (4.2m - aim_range)
+	var max_aim_r := minf(get_aim_range(), 11.5)
+	if flat_dist >= 3.2 and flat_dist <= max_aim_r and absf(to_target.y) <= 2.6 and _ai_attack_cooldown <= 0.0 and state in [State.IDLE, State.MOVE, State.DASH]:
+		var zoner_bonus := 0.25 if _is_zoner_archetype() else 0.0
+		var enraged_bonus := 0.16 if (is_awakened or hp <= max_hp * 0.50) else 0.0
+		var aim_chance := clampf(float(prof["aim_skill_prob"]) + zoner_bonus + enraged_bonus, 0.08, 0.90)
+		if mp >= 16.0 and randf() < aim_chance:
+			if _execute_midrange_skill(active_target, dir_to_target, flat_dist, prof, cd_mult):
+				return
+
+	# 20) Close-Range Combat Decisions (<= 2.6m)
+	if flat_dist <= 2.6 and absf(to_target.y) <= 1.8 and _ai_attack_cooldown <= 0.0 and state in [State.IDLE, State.MOVE, State.DASH]:
+		if _execute_close_range_offense(active_target, dir_to_target, flat_dist, prof, eff_wave, cd_mult):
+			return
+
+	# 21) Trigger Spacing / Zoner Kiting when appropriate
+	if _ai_spacing_cd <= 0.0 and is_on_floor() and state in [State.IDLE, State.MOVE]:
+		var low_guard := guard_hp <= LOW_GUARD_THRESHOLD + 12.0
+		var zoner_too_close := _is_zoner_archetype() and flat_dist < ZONER_PREF_MIN
+		var low_mp_kite := mp < 20.0 and flat_dist < 4.2 and (_is_zoner_archetype() or eff_wave == 2)
+		if low_guard or (zoner_too_close and randf() < float(prof["spacing_prob"]) + 0.18) or (low_mp_kite and randf() < float(prof["spacing_prob"])):
+			_enter_spacing(randf_range(0.55, 1.05))
+			return
+
+	# 22) Trigger Deliberate Dash Ambush (대시 기습) from mid-to-long range!
+	if _ai_ambush_cd <= 0.0 and flat_dist >= AMBUSH_MIN_DIST and flat_dist <= AMBUSH_MAX_DIST and absf(to_target.y) <= 2.2 and is_on_floor() and state in [State.IDLE, State.MOVE]:
+		var ambush_chance := float(prof["dash_ambush_prob"])
+		if _is_zoner_archetype():
+			ambush_chance *= 0.45
+		if randf() < ambush_chance:
+			var flank_sign := -1.0 if randf() < 0.5 else 1.0
+			var desired_ambush := dir_to_target.rotated(Vector3.UP, flank_sign * 0.34)
+			if not ArenaBuilder.is_position_near_open_edge(global_position + desired_ambush * 2.2, 1.6):
+				ai_state = AIState.AMBUSH
+				_ai_ambush_timer = randf_range(0.65, 1.20)
+				_ai_ambush_cd = randf_range(1.6, 2.8) * cd_mult
+				_ai_ambush_flank_angle = flank_sign * randf_range(0.20, 0.42)
+				_ai_move_dir = _make_cliff_safe_dir(desired_ambush, 1.8, 1.5)
+				_ai_dash_want = true
+				start_dash()
+				return
+
+	# 23) Default Movement: Flank-aware Chase (for Escort) or Standard Chase (with cliff avoidance)
+	var move_goal_dir := dir_to_target
+	if eff_wave == 3 and is_escort_unit() and flat_dist > 2.3:
+		move_goal_dir = _compute_escort_flank_dir(active_target, dir_to_target, flat_dist)
+
+	var desired_stop := ZONER_PREF_MIN if _is_zoner_archetype() else 1.65
+	if flat_dist > desired_stop:
+		ai_state = AIState.CHASE
+		var safe_desired := _make_cliff_safe_dir(move_goal_dir, 1.6, 1.4)
+		var near_edge_ahead := ArenaBuilder.is_position_near_open_edge(global_position + move_goal_dir * 1.8, 1.5)
+		if not near_edge_ahead and flat_dist >= DASH_CHASE_DIST and is_on_floor():
 			_ai_dash_want = true
-		_ai_move_dir = desired
+		else:
+			_ai_dash_want = false
+		_ai_move_dir = safe_desired
 
 		if to_target.y > 1.2 and flat_dist < 5.5 and is_on_floor():
 			try_jump()
 	else:
-		ai_state = AIState.IDLE
-		_ai_move_dir = Vector3.ZERO
+		if not is_test_pacified and _ai_attack_cooldown > 0.25 and _ai_spacing_cd <= 0.0 and randf() < float(prof["spacing_prob"]) * 0.25:
+			_enter_spacing(randf_range(0.32, 0.55))
+		else:
+			ai_state = AIState.IDLE
+			_ai_move_dir = Vector3.ZERO
+			_ai_dash_want = false
+
+
+# --- Awakening Helper (HP <= 50% Stage 1 & HP <= 30% Stage 2) ---
+
+func _try_ai_awakening(prof: Dictionary, eff_wave: int) -> bool:
+	if not (state in [State.IDLE, State.MOVE, State.AIMING, State.DASH, State.BRAKE, State.GUARD]):
+		return false
+
+	# Stage 2 [Q] Ultimate Awakening (e.g., Kaido Azure Dragon -> Azure Dragon Hybrid at HP <= 30%!)
+	if is_awakened and awakening_stage == 1 and _awakening_stage_lock <= 0.0 and not _ai_stage2_awakened_this_stock:
+		if hp <= max_hp * 0.30 and not RIG_DISPATCHER.get_stage2_awakening_info(int(accessory_id)).is_empty():
+			if try_activate_awakening():
+				_ai_stage2_awakened_this_stock = true
+				_ai_attack_cooldown = 0.25
+				return true
+
+	# Stage 1 [Q] Awakening
+	if not is_awakened:
+		var organic_ready := awakening_gauge >= 100.0
+		var hp50_trigger := bool(prof["allow_hp50_awaken"]) and hp <= max_hp * 0.50 and not _ai_stage1_awakened_this_stock
+		# If Stage 1 expired before Stage 2 triggered on a Stage-2-capable Boss, allow re-entering Stage 1 at <= 30% HP
+		var boss_stage2_reentry := (
+			eff_wave == 3
+			and is_boss_unit()
+			and hp <= max_hp * 0.30
+			and not _ai_stage2_awakened_this_stock
+			and not RIG_DISPATCHER.get_stage2_awakening_info(int(accessory_id)).is_empty()
+		)
+		if organic_ready or hp50_trigger or boss_stage2_reentry:
+			awakening_gauge = 100.0
+			if try_activate_awakening():
+				_ai_stage1_awakened_this_stock = true
+				_ai_attack_cooldown = 0.28
+				return true
+
+	return false
+
+
+# --- Defensive Helpers ---
+
+func _arm_delayed_guard(delay: float, duration: float, face_dir: Vector3) -> void:
+	_ai_pending_guard_timer = maxf(0.015, delay)
+	_ai_pending_guard_dur = duration
+	_ai_pending_guard_face = face_dir
+
+
+func _find_incoming_projectile_threat() -> Dictionary:
+	if not is_instance_valid(projectiles_parent):
+		return {}
+	var my_center := global_position + Vector3(0.0, 0.9, 0.0)
+	var best_threat: Dictionary = {}
+	var best_tti := 0.48
+
+	for child in projectiles_parent.get_children():
+		if not (child is CombatProjectile):
+			continue
+		var proj := child as CombatProjectile
+		if proj.owner_fighter == self or is_allied_with(proj.owner_fighter):
+			continue
+		var to_me := my_center - proj.global_position
+		var dist := to_me.length()
+		if dist > 10.0:
+			continue
+		var vel_len := proj.velocity.length()
+		if vel_len < 0.8:
+			continue
+		var heading_dot := (proj.velocity / vel_len).dot(to_me / maxf(dist, 0.001))
+		var is_bomb_near := proj.explode_radius > 0.0 and dist <= proj.explode_radius + 2.4
+		if heading_dot < 0.72 and not is_bomb_near:
+			continue
+		var tti := dist / vel_len
+		if tti < best_tti or is_bomb_near:
+			best_tti = minf(tti, best_tti)
+			# FighterBase front guard checks facing_dir against attacker.global_position!
+			var face_target := proj.global_position
+			if is_instance_valid(proj.owner_fighter):
+				face_target = proj.owner_fighter.global_position
+			var f_vec := face_target - global_position
+			f_vec.y = 0.0
+			best_threat = {
+				"tti": tti,
+				"breaks_guard": proj.breaks_guard or proj.explode_radius > 0.0,
+				"face_dir": f_vec.normalized() if f_vec.length_squared() > 0.001 else facing_dir,
+			}
+	return best_threat
+
+
+# --- Spacing, Dash Ambush & Boss Wave 3 Patterns ---
+
+func _enter_spacing(duration: float) -> void:
+	ai_state = AIState.SPACING
+	_ai_spacing_timer = duration
+	_ai_spacing_cd = duration + randf_range(0.9, 1.7)
+	_ai_dash_want = false
+
+
+func _process_spacing_state(
+	active_target: FighterBase,
+	dir_to_target: Vector3,
+	flat_dist: float,
+	dy: float,
+	prof: Dictionary,
+	cd_mult: float
+) -> bool:
+	_ai_dash_want = false
+	var is_zoner := _is_zoner_archetype()
+	var pref_min := ZONER_PREF_MIN if is_zoner else 3.2
+	var pref_max := ZONER_PREF_MAX if is_zoner else 5.8
+
+	# While spacing at optimal distance, weave aimed ranged attacks!
+	if _ai_attack_cooldown <= 0.0 and flat_dist >= 3.2 and flat_dist <= minf(get_aim_range(), 11.0) and absf(dy) <= 2.5 and mp >= 16.0:
+		if active_target.state != State.DOWNED and not active_target.is_invincible():
+			var poke_prob := float(prof["aim_skill_prob"]) + (0.20 if is_zoner else 0.0)
+			if randf() < poke_prob:
+				if _execute_midrange_skill(active_target, dir_to_target, flat_dist, prof, cd_mult):
+					_ai_spacing_timer = 0.0
+					return true
+
+	var side := Vector3(-dir_to_target.z, 0.0, dir_to_target.x) * _ai_strafe_sign
+	var move_raw: Vector3
+	if flat_dist < pref_min:
+		move_raw = (-dir_to_target * 0.72 + side * 0.68).normalized()
+	elif flat_dist > pref_max:
+		move_raw = (dir_to_target * 0.65 + side * 0.75).normalized()
+	else:
+		move_raw = side.normalized()
+
+	_ai_move_dir = _make_cliff_safe_dir(move_raw, 1.6, 1.45)
+	return true
+
+
+func _process_dash_ambush(
+	active_target: FighterBase,
+	to_target: Vector3,
+	dir_to_target: Vector3,
+	flat_dist: float,
+	prof: Dictionary,
+	eff_wave: int,
+	cd_mult: float
+) -> bool:
+	if flat_dist <= 3.6 and absf(to_target.y) <= 1.8 and _ai_attack_cooldown <= 0.0:
+		if _execute_dash_strike(active_target, dir_to_target, flat_dist, prof, eff_wave, cd_mult):
+			_ai_ambush_timer = 0.0
+			return true
+
+	# Curve approach on flank angle when far, tighten straight onto target as distance closes
+	var curve_weight := clampf((flat_dist - 2.6) / 4.5, 0.0, 1.0)
+	var angled := dir_to_target.rotated(Vector3.UP, _ai_ambush_flank_angle * curve_weight)
+	if ArenaBuilder.is_position_near_open_edge(global_position + angled * 1.9, 1.5):
 		_ai_dash_want = false
+		_ai_ambush_timer = 0.0
+		ai_state = AIState.CHASE
+		_ai_move_dir = _make_cliff_safe_dir(dir_to_target, 1.6, 1.4)
+		return true
+
+	_ai_move_dir = angled.normalized()
+	_ai_dash_want = true
+	if is_on_floor() and state in [State.IDLE, State.MOVE, State.BRAKE]:
+		start_dash()
+	return true
+
+
+func _execute_dash_strike(
+	active_target: FighterBase,
+	dir_to_target: Vector3,
+	flat_dist: float,
+	prof: Dictionary,
+	eff_wave: int,
+	cd_mult: float
+) -> bool:
+	if active_target.state == State.DOWNED or active_target.is_invincible():
+		return false
+
+	facing_dir = dir_to_target
+	_update_visual_facing()
+	var sp_cost: float = float(accessory_cfg.get("mp_cost", 25.0))
+
+	# Against turtle-guarding opponent up close, grab directly to punish!
+	if active_target.state == State.GUARD and flat_dist <= GRAB_RADIUS and is_on_floor() and randf() < 0.45:
+		_ai_dash_want = false
+		_ai_move_dir = Vector3.ZERO
+		if try_grab():
+			ai_state = AIState.ATTACK
+			_ai_attack_cooldown = 1.05 * cd_mult
+			return true
+
+	# Dash Special (State.DASH -> try_special_skill())
+	var dash_sp_prob := float(prof["special_aggression"]) * (0.95 if (is_awakened or eff_wave == 3) else 0.65)
+	if state == State.DASH and mp >= sp_cost and randf() < dash_sp_prob:
+		ai_state = AIState.ATTACK
+		_ai_move_dir = Vector3.ZERO
+		try_special_skill()
+		_ai_dash_want = false
+		_ai_attack_cooldown = 1.20 * cd_mult
+		return true
+
+	# Dash Strong (high chance vs guarding opponent to break/pressure guard)
+	var strong_chance := 0.72 if active_target.state == State.GUARD else 0.48
+	if randf() < strong_chance:
+		ai_state = AIState.ATTACK
+		_ai_move_dir = Vector3.ZERO
+		try_strong_attack()
+		_ai_dash_want = false
+		_ai_attack_cooldown = 1.05 * cd_mult
+		return true
+
+	# Dash Weak (fast gap-close starter)
+	ai_state = AIState.ATTACK
+	_ai_move_dir = Vector3.ZERO
+	try_weak_attack()
+	_ai_dash_want = false
+	_ai_attack_cooldown = 0.82 * cd_mult
+	return true
+
+
+func _try_boss_wave3_pattern(
+	active_target: FighterBase,
+	to_target: Vector3,
+	dir_to_target: Vector3,
+	flat_dist: float,
+	prof: Dictionary,
+	cd_mult: float
+) -> bool:
+	var phase := get_boss_phase()
+	var sp_cost: float = float(accessory_cfg.get("mp_cost", 25.0))
+	var pat := _ai_boss_pattern_idx % 4
+
+	# Phase 1 (HP > 50%): Heavy Bruiser + Charge Guard-Break + Mid-range Bolo Breath
+	if phase == 1:
+		if active_target.state == State.GUARD and flat_dist <= 3.3 and can_start_charge_strong():
+			_begin_charge_break(dir_to_target)
+			_ai_boss_pattern_idx += 1
+			return true
+		if pat == 1 and flat_dist >= 3.8 and flat_dist <= 9.5 and mp >= 16.0:
+			_ai_boss_pattern_idx += 1
+			_execute_aimed_attack(active_target, "aim_weak" if randf() < 0.6 else "aim_strong")
+			_ai_attack_cooldown = 1.10 * cd_mult
+			_ai_boss_recovery_timer = 0.50
+			return true
+		if pat == 3 and flat_dist <= 3.1 and can_start_charge_strong() and randf() < float(prof["charge_break_prob"]):
+			_ai_boss_pattern_idx += 1
+			_begin_charge_break(dir_to_target)
+			return true
+		_ai_boss_pattern_idx += 1
+		return false
+
+	# Phase 2 (HP <= 50%, Stage 1 Awakened) & Phase 3 (HP <= 30%, Stage 2 Ultimate Awakened):
+	# Structured multi-pattern boss cycle with short fair recovery windows!
+	var fair_rec := 0.36 if phase >= 3 else 0.54
+	if pat == 0:
+		_ai_boss_pattern_idx += 1
+		if flat_dist >= 3.4 and flat_dist <= 10.5 and is_on_floor():
+			# Pattern 0: Dash Special Rush (Ragnaraku / Gryphon / Dash Strong)
+			ai_state = AIState.AMBUSH
+			_ai_ambush_timer = 0.95
+			_ai_ambush_flank_angle = (-1.0 if randf() < 0.5 else 1.0) * 0.18
+			_ai_move_dir = _make_cliff_safe_dir(dir_to_target, 1.8, 1.5)
+			_ai_dash_want = true
+			start_dash()
+			return true
+	elif pat == 1:
+		_ai_boss_pattern_idx += 1
+		if flat_dist >= 2.6 and flat_dist <= 11.0 and mp >= 16.0:
+			# Pattern 1: Aimed Breath / Demolition Gust
+			_execute_aimed_attack(active_target, "aim_strong" if phase >= 3 else ("aim_weak" if randf() < 0.55 else "aim_strong"))
+			_ai_attack_cooldown = 0.95 * cd_mult
+			_ai_boss_recovery_timer = fair_rec
+			return true
+	elif pat == 2:
+		_ai_boss_pattern_idx += 1
+		if flat_dist <= 5.8 and is_on_floor() and mp >= sp_cost:
+			# Pattern 2: Air Special Twister Dive (Jump -> Apex -> try_special_skill())
+			facing_dir = dir_to_target
+			_update_visual_facing()
+			_ai_air_special_pending = true
+			_ai_air_special_was_airborne = false
+			_ai_air_special_timer = 0.55
+			_ai_move_dir = _make_cliff_safe_dir(dir_to_target, 1.5, 1.4)
+			_ai_dash_want = false
+			try_jump()
+			_ai_attack_cooldown = 1.05 * cd_mult
+			_ai_boss_recovery_timer = fair_rec
+			return true
+	elif pat == 3:
+		_ai_boss_pattern_idx += 1
+		if flat_dist <= 4.4 and absf(to_target.y) <= 2.2:
+			# Pattern 3: Ground Ultimate Special (Flaming Dragon) or Charge Guard-Break
+			if active_target.state == State.GUARD and flat_dist <= 3.2 and can_start_charge_strong() and randf() < float(prof["charge_break_prob"]) * 0.65:
+				_begin_charge_break(dir_to_target)
+				return true
+			if mp >= sp_cost:
+				ai_state = AIState.ATTACK
+				_ai_move_dir = Vector3.ZERO
+				_ai_dash_want = false
+				facing_dir = dir_to_target
+				_update_visual_facing()
+				try_special_skill()
+				_ai_attack_cooldown = 1.15 * cd_mult
+				_ai_boss_recovery_timer = fair_rec + 0.12
+				return true
+
+	return false
+
+
+func _execute_midrange_skill(
+	active_target: FighterBase,
+	dir_to_target: Vector3,
+	flat_dist: float,
+	prof: Dictionary,
+	cd_mult: float
+) -> bool:
+	var sp_cost: float = float(accessory_cfg.get("mp_cost", 25.0))
+	var roll := randf()
+
+	# Awakened / HP <= 50% unlocks Aimed Special (Z+XC) and Air Special patterns!
+	var unlocked_ult := is_awakened or hp <= max_hp * 0.50
+	if unlocked_ult and mp >= sp_cost and roll < float(prof["special_aggression"]) * 0.45:
+		if flat_dist <= 5.6 and is_on_floor() and randf() < 0.45:
+			# Jump -> Air Special dive!
+			facing_dir = dir_to_target
+			_update_visual_facing()
+			_ai_air_special_pending = true
+			_ai_air_special_was_airborne = false
+			_ai_air_special_timer = 0.55
+			_ai_move_dir = _make_cliff_safe_dir(dir_to_target, 1.5, 1.4)
+			_ai_dash_want = false
+			try_jump()
+			_ai_attack_cooldown = 1.25 * cd_mult
+			return true
+		else:
+			_execute_aimed_attack(active_target, "aim_special")
+			_ai_attack_cooldown = 1.35 * cd_mult
+			return true
+
+	if mp >= 16.0 and (active_target.state == State.GUARD or roll < 0.48):
+		_execute_aimed_attack(active_target, "aim_strong")
+		_ai_attack_cooldown = 1.15 * cd_mult
+		return true
+	elif mp >= 12.0:
+		_execute_aimed_attack(active_target, "aim_weak")
+		_ai_attack_cooldown = 0.95 * cd_mult
+		return true
+
+	return false
+
+
+func _execute_close_range_offense(
+	active_target: FighterBase,
+	dir_to_target: Vector3,
+	flat_dist: float,
+	prof: Dictionary,
+	eff_wave: int,
+	cd_mult: float
+) -> bool:
+	facing_dir = dir_to_target
+	_update_visual_facing()
+	_ai_move_dir = Vector3.ZERO
+	_ai_dash_want = false
+	var sp_cost: float = float(accessory_cfg.get("mp_cost", 25.0))
+
+	# Anti-Guard Tactics: Grab or Charge Guard-Break!
+	if active_target.state == State.GUARD:
+		if flat_dist <= GRAB_RADIUS and is_on_floor() and randf() < 0.48:
+			if try_grab():
+				ai_state = AIState.ATTACK
+				_ai_attack_cooldown = 1.10 * cd_mult
+				return true
+		if can_start_charge_strong() and randf() < float(prof["charge_break_prob"]):
+			_begin_charge_break(dir_to_target)
+			return true
+
+	# Ground Special / Ultimate
+	var sp_chance := float(prof["special_aggression"]) * (0.62 if (is_awakened or hp <= max_hp * 0.50) else 0.42)
+	if mp >= sp_cost and randf() < sp_chance:
+		ai_state = AIState.ATTACK
+		try_special_skill()
+		_ai_attack_cooldown = 1.35 * cd_mult
+		return true
+
+	# Occasional Charge Guard-Break mixup on HARD / BOSS
+	if can_start_charge_strong() and randf() < float(prof["charge_break_prob"]) * 0.28:
+		_begin_charge_break(dir_to_target)
+		return true
+
+	# Melee Combo (scaled by combo_extend_rate & Wave)
+	ai_state = AIState.ATTACK
+	var roll := randf()
+	if roll < 0.68:
+		var extra_hits := 0
+		if eff_wave == 1:
+			extra_hits = 1 if randf() < float(prof["combo_extend_rate"]) else 0
+		else:
+			if randf() < float(prof["combo_extend_rate"]):
+				extra_hits = 2 if randf() < float(prof["combo_extend_rate"]) else 1
+		_ai_combo_remaining = extra_hits
+		_ai_combo_finish_strong = extra_hits >= 1 and randf() < float(prof["combo_extend_rate"]) * 0.65
+		_ai_combo_step_timer = clampf(0.24 * cd_mult, 0.14, 0.30)
+		try_weak_attack()
+		_ai_attack_cooldown = (0.95 if eff_wave != 1 else 1.30) * cd_mult
+	else:
+		try_strong_attack()
+		_ai_attack_cooldown = (1.05 if eff_wave != 1 else 1.40) * cd_mult
+	return true
+
+
+func _begin_charge_break(dir_to_target: Vector3) -> void:
+	facing_dir = dir_to_target
+	_update_visual_facing()
+	ai_state = AIState.CHARGE_BREAK
+	_ai_move_dir = dir_to_target
+	_ai_dash_want = false
+	_ai_combo_remaining = 0
+	_ai_charge_release_target = CHARGE_BREAK_TIME + randf_range(0.04, 0.14)
+	start_charge_strong()
+
+
+func _execute_aimed_attack(target: FighterBase, kind: String) -> void:
+	if not is_instance_valid(target):
+		return
+	var to_t := target.global_position - global_position
+	to_t.y = 0.0
+	if to_t.length_squared() > 0.001:
+		facing_dir = to_t.normalized()
+		_update_visual_facing()
+
+	# Lock target & cursor cleanly; hold _ai_aim_hold_active ONLY for the synchronous cast call
+	_aim_locked_target = target
+	aim_cursor_pos = target.global_position
+	_aim_was_active = true
+	ai_state = AIState.ATTACK
+	_ai_move_dir = Vector3.ZERO
+	_ai_dash_want = false
+
+	_ai_aim_hold_active = true
+	if kind == "aim_special":
+		try_special_skill()
+	elif kind == "aim_strong":
+		try_aim_strong()
+	else:
+		try_aim_weak()
+	_ai_aim_hold_active = false
+
+
+# --- Spatial / Cliff / Escort Helpers ---
+
+func _find_allied_boss() -> EnemyAIFighter:
+	if team_id < 0:
+		return null
+	for node in get_tree().get_nodes_in_group("fighters"):
+		if node == self or not is_instance_valid(node):
+			continue
+		if node is EnemyAIFighter:
+			var ally := node as EnemyAIFighter
+			if ally.team_id == team_id and not ally.is_dead_or_respawning and ally.is_boss_unit():
+				return ally
+	return null
+
+
+func _compute_escort_flank_dir(target: FighterBase, dir_to_target: Vector3, flat_dist: float) -> Vector3:
+	var boss := _find_allied_boss()
+	if not is_instance_valid(boss):
+		return dir_to_target
+	var boss_to_tgt := target.global_position - boss.global_position
+	boss_to_tgt.y = 0.0
+	if boss_to_tgt.length_squared() < 0.01:
+		return dir_to_target
+	var boss_dir := boss_to_tgt.normalized()
+	# Choose flank side perpendicular to the Boss->Player line
+	var perp := Vector3(-boss_dir.z, 0.0, boss_dir.x) * _ai_strafe_sign
+	var flank_pos := target.global_position + perp * 2.8 + boss_dir * 1.4
+	if ArenaBuilder.is_position_near_open_edge(flank_pos, 1.8):
+		flank_pos = target.global_position - perp * 2.8
+	if ArenaBuilder.is_position_near_open_edge(flank_pos, 1.8):
+		return dir_to_target
+	var to_flank := flank_pos - global_position
+	to_flank.y = 0.0
+	if to_flank.length() < 0.8 or flat_dist < 2.6:
+		return dir_to_target
+	return to_flank.normalized()
+
+
+func _compute_cliff_throw_dir() -> Vector3:
+	# Aim grab throw toward the nearest open ring-out edge!
+	var half_x: float = ArenaBuilder.ROOFTOP_HALF_X if ArenaBuilder.current_stage == ArenaBuilder.StageId.ROOFTOP_RING else ArenaBuilder.ARENA_HALF_X
+	var half_z: float = ArenaBuilder.ROOFTOP_HALF_Z if ArenaBuilder.current_stage == ArenaBuilder.StageId.ROOFTOP_RING else ArenaBuilder.ARENA_HALF_Z
+	var candidates: Array[Vector3] = [
+		Vector3(half_x, 0.0, global_position.z),
+		Vector3(-half_x, 0.0, global_position.z),
+		Vector3(clampf(global_position.x, -6.5, 6.5), 0.0, half_z),
+	]
+	if ArenaBuilder.current_stage == ArenaBuilder.StageId.ROOFTOP_RING:
+		candidates.append(Vector3(global_position.x, 0.0, -half_z))
+
+	var best_dir := facing_dir
+	var best_d := 999.0
+	for edge_pt in candidates:
+		var delta_v := edge_pt - Vector3(global_position.x, 0.0, global_position.z)
+		var d := delta_v.length()
+		if d < best_d and d > 0.05:
+			best_d = d
+			best_dir = delta_v / d
+	return best_dir
+
+
+func _make_cliff_safe_dir(desired: Vector3, probe_dist: float = 1.6, margin: float = 1.4) -> Vector3:
+	var flat := Vector3(desired.x, 0.0, desired.z)
+	if flat.length_squared() < 0.0001:
+		return Vector3.ZERO
+	flat = flat.normalized()
+	if not ArenaBuilder.is_position_near_open_edge(global_position + flat * probe_dist, margin):
+		return flat
+	for deg in [50.0, -50.0, 100.0, -100.0, 145.0, -145.0]:
+		var cand := flat.rotated(Vector3.UP, deg_to_rad(deg))
+		if not ArenaBuilder.is_position_near_open_edge(global_position + cand * probe_dist, margin):
+			return cand
+	var to_center := Vector3(-global_position.x, 0.0, -global_position.z)
+	if to_center.length_squared() > 0.001:
+		return to_center.normalized()
+	return Vector3.ZERO
+
 
 func _compute_safe_evade_dir() -> Vector3:
 	var away := Vector3.BACK
@@ -285,24 +1412,33 @@ func _compute_safe_evade_dir() -> Vector3:
 		if delta_vec.length_squared() > 0.001:
 			var side := Vector3(-delta_vec.z, 0.0, delta_vec.x).normalized() * (-1.0 if randf() < 0.5 else 1.0)
 			away = (delta_vec.normalized() * 0.7 + side * 0.7).normalized()
-	if ArenaBuilder.is_position_near_open_edge(global_position + away * 1.6, 1.4):
-		away = Vector3(-global_position.x, 0.0, -global_position.z).normalized()
-	return away
+	return _make_cliff_safe_dir(away, 1.6, 1.4)
+
 
 func _start_low_guard_evasion() -> void:
-	_ai_evade_timer = 0.55
+	_ai_evade_timer = 0.50
 	_ai_dash_want = false
+	_ai_pending_guard_timer = 0.0
 	var away := _compute_safe_evade_dir()
 	_ai_evade_dir = away
 	_ai_move_dir = away
 	if randf() < 0.50 and is_on_floor():
 		try_jump()
 
+
+# --- FighterBase Virtual Overrides ---
+
 func _get_desired_move_vector() -> Vector3:
 	return _ai_move_dir
 
+
+func _is_aiming() -> bool:
+	return _ai_aim_hold_active
+
+
 func _is_dash_held() -> bool:
 	return _ai_dash_want
+
 
 func _is_guard_held() -> bool:
 	return ai_state == AIState.GUARD

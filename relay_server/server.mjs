@@ -1,15 +1,16 @@
 // EMPED Zero-Dependency WebSocket Room-Code Relay Server (Node.js 18+)
 // Run locally:  node relay_server/server.mjs
-// Internet URL: cloudflared tunnel --url http://localhost:8765  (or deploy to Render / Fly.io)
+// Internet URL: Render.com Blueprint (render.yaml) or cloudflared tunnel --url http://localhost:8765
 
 import http from "node:http";
 import crypto from "node:crypto";
 
 const PORT = Number(process.env.PORT || 8765);
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I ambiguity
-const MAX_ROOM_SIZE = 4;
+const MAX_ROOM_SIZE = Math.max(2, Math.min(8, Number(process.env.MAX_ROOM_SIZE || 4)));
+const MAX_FRAME_BYTES = 512 * 1024; // 512 KB safety cap per WebSocket frame
 
-const rooms = new Map(); // code -> { hostId, nextPeerId, peers: Map<id, Peer> }
+const rooms = new Map(); // code -> Room
 
 function genRoomCode() {
   for (let attempt = 0; attempt < 50; attempt++) {
@@ -22,7 +23,41 @@ function genRoomCode() {
   return String(crypto.randomInt(1000, 9999));
 }
 
-// Minimal RFC 6455 WebSocket frame encoder (server -> client, unmasked text frame)
+function normalizeMode(raw) {
+  const s = String(raw ?? "").trim().toUpperCase();
+  if (s === "2V2" || s === "TEAM" || s === "TEAM_2V2" || s === "3") return "2v2";
+  if (s === "FFA" || s === "FFA_4P" || s === "4P" || s === "2") return "FFA";
+  if (s === "1V1" || s === "DUEL" || s === "DUEL_1V1" || s === "1") return "1v1";
+  return "1v1";
+}
+
+function normalizeTeam(raw) {
+  if (raw === 0 || raw === "0") return { team: "BLUE", teamId: 0 };
+  if (raw === 1 || raw === "1") return { team: "RED", teamId: 1 };
+  const s = String(raw ?? "").trim().toUpperCase();
+  if (s === "BLUE" || s === "B") return { team: "BLUE", teamId: 0 };
+  if (s === "RED" || s === "R") return { team: "RED", teamId: 1 };
+  return { team: "NONE", teamId: -1 };
+}
+
+function clampNonNegInt(raw, fallback = 0, max = 999) {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(0, Math.min(max, Math.trunc(n)));
+}
+
+function autoAssignTeamForRoom(room) {
+  if (room.mode !== "2v2") return { team: "NONE", teamId: -1 };
+  let blue = 0;
+  let red = 0;
+  for (const p of room.peers.values()) {
+    if (p.team === "BLUE") blue++;
+    else if (p.team === "RED") red++;
+  }
+  return blue <= red ? { team: "BLUE", teamId: 0 } : { team: "RED", teamId: 1 };
+}
+
+// Minimal RFC 6455 WebSocket frame encoders (server -> client, unmasked)
 function encodeWsText(str) {
   const payload = Buffer.from(str, "utf8");
   const len = payload.length;
@@ -64,11 +99,69 @@ function sendJson(peer, obj) {
   }
 }
 
+function broadcastRoom(room, obj, excludePeerId = 0) {
+  const frame = encodeWsText(JSON.stringify(obj));
+  for (const p of room.peers.values()) {
+    if (excludePeerId && p.id === excludePeerId) continue;
+    if (p.closed || p.socket.destroyed) continue;
+    try {
+      p.socket.write(frame);
+    } catch {
+      // ignore broken pipe
+    }
+  }
+}
+
 function peerListForRoom(room) {
   const list = [];
   for (const p of room.peers.values()) {
-    list.push({ peer_id: p.id, name: p.name, is_host: p.id === room.hostId });
+    list.push({
+      peer_id: p.id,
+      name: p.name,
+      is_host: p.id === room.hostId,
+      ready: p.ready,
+      team: p.team,
+      team_id: p.teamId,
+      style: p.style,
+      acc: p.acc,
+    });
   }
+  return list;
+}
+
+function roomSummary(room) {
+  const hostPeer = room.peers.get(room.hostId);
+  return {
+    code: room.code,
+    title: room.title,
+    mode: room.mode,
+    players: room.peers.size,
+    max_players: room.maxPlayers,
+    count_text: `${room.peers.size}/${room.maxPlayers}`,
+    host_id: room.hostId,
+    host_name: hostPeer ? hostPeer.name : "",
+    is_public: room.isPublic,
+    in_game: room.inGame,
+    stage: room.stage,
+    created_at: room.createdAt,
+  };
+}
+
+function listPublicRooms(modeFilter = "") {
+  const cleanFilter = String(modeFilter ?? "").trim();
+  const hasFilter = cleanFilter !== "" && cleanFilter.toUpperCase() !== "ALL";
+  const wantMode = hasFilter ? normalizeMode(cleanFilter) : "";
+
+  const list = [];
+  for (const room of rooms.values()) {
+    if (!room.isPublic || room.peers.size === 0) continue;
+    if (hasFilter && room.mode !== wantMode) continue;
+    list.push(roomSummary(room));
+  }
+  list.sort((a, b) => {
+    if (a.in_game !== b.in_game) return a.in_game ? 1 : -1;
+    return b.created_at - a.created_at;
+  });
   return list;
 }
 
@@ -80,19 +173,57 @@ function leaveRoom(peer) {
   if (!room) return;
 
   room.peers.delete(peer.id);
-  const hostClosed = peer.id === room.hostId;
-  if (hostClosed || room.peers.size === 0) {
-    for (const other of room.peers.values()) {
-      sendJson(other, { t: "peer_left", peer_id: peer.id, host_closed: true, peers: [] });
-      other.roomCode = null;
-    }
+
+  if (room.peers.size === 0) {
     rooms.delete(code);
-    console.log(`[ROOM ${code}] closed (host left or empty)`);
+    console.log(`[ROOM ${code}] closed (empty)`);
+    return;
+  }
+
+  const wasHost = peer.id === room.hostId;
+  if (wasHost) {
+    // Automatic Host Migration to the earliest remaining peer in the room
+    const nextHost = room.peers.values().next().value;
+    room.hostId = nextHost.id;
+    const peers = peerListForRoom(room);
+    const summary = roomSummary(room);
+
+    broadcastRoom(room, {
+      t: "peer_left",
+      peer_id: peer.id,
+      host_closed: false,
+      host_migrated: true,
+      old_host_id: peer.id,
+      new_host_id: nextHost.id,
+      new_host_name: nextHost.name,
+      host_id: room.hostId,
+      room: summary,
+      peers,
+    });
+    broadcastRoom(room, {
+      t: "host_migrated",
+      old_host_id: peer.id,
+      new_host_id: nextHost.id,
+      new_host_name: nextHost.name,
+      host_id: room.hostId,
+      room: summary,
+      peers,
+    });
+    console.log(
+      `[ROOM ${code}] host ${peer.id} left -> migrated host to peer ${nextHost.id} (${nextHost.name}), ${room.peers.size} remaining`
+    );
   } else {
     const peers = peerListForRoom(room);
-    for (const other of room.peers.values()) {
-      sendJson(other, { t: "peer_left", peer_id: peer.id, host_closed: false, peers });
-    }
+    const summary = roomSummary(room);
+    broadcastRoom(room, {
+      t: "peer_left",
+      peer_id: peer.id,
+      host_closed: false,
+      host_migrated: false,
+      host_id: room.hostId,
+      room: summary,
+      peers,
+    });
     console.log(`[ROOM ${code}] peer ${peer.id} left (${room.peers.size} remaining)`);
   }
 }
@@ -104,22 +235,97 @@ function handleMessage(peer, rawText) {
   } catch {
     return;
   }
+  if (!msg || typeof msg !== "object") return;
 
   const t = msg.t;
-  if (t === "create") {
-    leaveRoom(peer);
-    const code = genRoomCode();
-    const room = { hostId: 1, nextPeerId: 2, peers: new Map() };
-    peer.id = 1;
-    peer.name = String(msg.name || "방장").slice(0, 20);
-    peer.roomCode = code;
-    room.peers.set(1, peer);
-    rooms.set(code, room);
-    console.log(`[ROOM ${code}] created by ${peer.name}`);
-    sendJson(peer, { t: "created", code, peer_id: 1, peers: peerListForRoom(room) });
+
+  // 1) Real-time RTT Ping/Pong timestamp echo (works both in-lobby and in-room)
+  if (t === "ping") {
+    sendJson(peer, {
+      t: "pong",
+      ts: msg.ts ?? 0,
+      seq: Number(msg.seq || 0),
+      server_ts: Date.now(),
+    });
     return;
   }
 
+  // 2) Public Room List query (works without being in a room)
+  if (t === "list_rooms") {
+    const list = listPublicRooms(msg.mode || "");
+    sendJson(peer, {
+      t: "room_list",
+      rooms: list,
+      total: list.length,
+      ts: Date.now(),
+    });
+    return;
+  }
+
+  // 3) Create Room
+  if (t === "create") {
+    leaveRoom(peer);
+    const code = genRoomCode();
+    const hostName = String(msg.name || "방장").trim().slice(0, 20) || "방장";
+    const mode = normalizeMode(msg.mode || "1v1");
+    const defaultMax = mode === "1v1" && msg.max_players !== undefined ? 2 : MAX_ROOM_SIZE;
+    const requestedMax = Number(msg.max_players ?? defaultMax);
+    const maxPlayers = Number.isFinite(requestedMax)
+      ? Math.max(2, Math.min(MAX_ROOM_SIZE, Math.trunc(requestedMax)))
+      : MAX_ROOM_SIZE;
+    const rawTitle = String(msg.title || "").trim().slice(0, 40);
+    const title = rawTitle || `${hostName}의 대전방`;
+    const isPublic = msg.is_public === undefined ? true : Boolean(msg.is_public);
+    const stage = clampNonNegInt(msg.stage, 0, 99);
+
+    const teamInfo =
+      msg.team !== undefined
+        ? normalizeTeam(msg.team)
+        : mode === "2v2"
+          ? { team: "BLUE", teamId: 0 }
+          : { team: "NONE", teamId: -1 };
+
+    const room = {
+      code,
+      title,
+      mode,
+      maxPlayers,
+      isPublic,
+      inGame: false,
+      stage,
+      hostId: 1,
+      nextPeerId: 2,
+      createdAt: Date.now(),
+      peers: new Map(),
+    };
+
+    peer.id = 1;
+    peer.name = hostName;
+    peer.roomCode = code;
+    peer.ready = false;
+    peer.team = teamInfo.team;
+    peer.teamId = teamInfo.teamId;
+    peer.style = clampNonNegInt(msg.style, 0);
+    peer.acc = clampNonNegInt(msg.acc, 0);
+
+    room.peers.set(1, peer);
+    rooms.set(code, room);
+
+    const peers = peerListForRoom(room);
+    const summary = roomSummary(room);
+    console.log(`[ROOM ${code}] created by ${peer.name} (${mode}, max ${maxPlayers}, title="${title}")`);
+    sendJson(peer, {
+      t: "created",
+      code,
+      peer_id: 1,
+      host_id: 1,
+      room: summary,
+      peers,
+    });
+    return;
+  }
+
+  // 4) Join Room
   if (t === "join") {
     leaveRoom(peer);
     const code = String(msg.code || "").trim().toUpperCase();
@@ -128,43 +334,207 @@ function handleMessage(peer, rawText) {
       sendJson(peer, { t: "error", message: `방 코드 '${code}' 를 찾을 수 없습니다.` });
       return;
     }
-    if (room.peers.size >= MAX_ROOM_SIZE) {
-      sendJson(peer, { t: "error", message: `방 '${code}' 인원이 가득 찼습니다 (최대 ${MAX_ROOM_SIZE}명).` });
+    if (room.peers.size >= room.maxPlayers) {
+      sendJson(peer, {
+        t: "error",
+        message: `방 '${code}' 인원이 가득 찼습니다 (최대 ${room.maxPlayers}명).`,
+      });
       return;
     }
     const assignedId = room.nextPeerId++;
     peer.id = assignedId;
-    peer.name = String(msg.name || `플레이어${assignedId}`).slice(0, 20);
+    peer.name = String(msg.name || `플레이어${assignedId}`).trim().slice(0, 20) || `플레이어${assignedId}`;
     peer.roomCode = code;
+    peer.ready = false;
+    const teamInfo = msg.team !== undefined ? normalizeTeam(msg.team) : autoAssignTeamForRoom(room);
+    peer.team = teamInfo.team;
+    peer.teamId = teamInfo.teamId;
+    peer.style = clampNonNegInt(msg.style, 0);
+    peer.acc = clampNonNegInt(msg.acc, 0);
+
     room.peers.set(assignedId, peer);
     const peers = peerListForRoom(room);
-    console.log(`[ROOM ${code}] peer ${assignedId} (${peer.name}) joined (${room.peers.size}/${MAX_ROOM_SIZE})`);
-    sendJson(peer, { t: "joined", code, peer_id: assignedId, peers });
-    for (const other of room.peers.values()) {
-      if (other.id !== assignedId) {
-        sendJson(other, { t: "peer_joined", peer_id: assignedId, name: peer.name, peers });
-      }
-    }
+    const summary = roomSummary(room);
+
+    console.log(
+      `[ROOM ${code}] peer ${assignedId} (${peer.name}) joined (${room.peers.size}/${room.maxPlayers})`
+    );
+    sendJson(peer, {
+      t: "joined",
+      code,
+      peer_id: assignedId,
+      host_id: room.hostId,
+      room: summary,
+      peers,
+    });
+    broadcastRoom(
+      room,
+      {
+        t: "peer_joined",
+        peer_id: assignedId,
+        name: peer.name,
+        host_id: room.hostId,
+        room: summary,
+        peers,
+      },
+      assignedId
+    );
     return;
   }
 
-  if (t === "relay") {
-    if (!peer.roomCode) return;
-    const room = rooms.get(peer.roomCode);
-    if (!room) return;
-    const to = Number(msg.to || 0);
-    const envelope = { t: "msg", from: peer.id, data: msg.data };
-    if (to === 0) {
-      for (const other of room.peers.values()) {
-        if (other.id !== peer.id) sendJson(other, envelope);
+  // Room-scoped commands below require an active room
+  if (!peer.roomCode) {
+    if (t === "leave") return;
+    return;
+  }
+  const room = rooms.get(peer.roomCode);
+  if (!room) return;
+
+  // 5) Waiting-room Real-Time Chat
+  if (t === "chat") {
+    const text = String(msg.text ?? "").trim().slice(0, 200);
+    if (!text) return;
+    broadcastRoom(room, {
+      t: "chat",
+      peer_id: peer.id,
+      name: peer.name,
+      team: peer.team,
+      text,
+      ts: Date.now(),
+    });
+    return;
+  }
+
+  // 6) READY toggle / set
+  if (t === "ready") {
+    peer.ready = msg.ready === undefined ? !peer.ready : Boolean(msg.ready);
+    const peers = peerListForRoom(room);
+    broadcastRoom(room, {
+      t: "peer_state",
+      peer_id: peer.id,
+      change: "ready",
+      ready: peer.ready,
+      room: roomSummary(room),
+      peers,
+    });
+    return;
+  }
+
+  // 7) Team selection (RED / BLUE / NONE)
+  if (t === "team") {
+    const teamInfo = normalizeTeam(msg.team);
+    peer.team = teamInfo.team;
+    peer.teamId = teamInfo.teamId;
+    const peers = peerListForRoom(room);
+    broadcastRoom(room, {
+      t: "peer_state",
+      peer_id: peer.id,
+      change: "team",
+      team: peer.team,
+      team_id: peer.teamId,
+      room: roomSummary(room),
+      peers,
+    });
+    return;
+  }
+
+  // 8) Loadout (style & accessory) broadcast
+  if (t === "loadout") {
+    if (msg.style !== undefined) peer.style = clampNonNegInt(msg.style, peer.style);
+    if (msg.acc !== undefined) peer.acc = clampNonNegInt(msg.acc, peer.acc);
+    const peers = peerListForRoom(room);
+    broadcastRoom(room, {
+      t: "peer_state",
+      peer_id: peer.id,
+      change: "loadout",
+      style: peer.style,
+      acc: peer.acc,
+      room: roomSummary(room),
+      peers,
+    });
+    return;
+  }
+
+  // 9) Combined lobby state update (optional convenience)
+  if (t === "lobby_state") {
+    if (msg.ready !== undefined) peer.ready = Boolean(msg.ready);
+    if (msg.team !== undefined) {
+      const ti = normalizeTeam(msg.team);
+      peer.team = ti.team;
+      peer.teamId = ti.teamId;
+    }
+    if (msg.style !== undefined) peer.style = clampNonNegInt(msg.style, peer.style);
+    if (msg.acc !== undefined) peer.acc = clampNonNegInt(msg.acc, peer.acc);
+    if (msg.name !== undefined) {
+      const nextName = String(msg.name).trim().slice(0, 20);
+      if (nextName) peer.name = nextName;
+    }
+    const peers = peerListForRoom(room);
+    broadcastRoom(room, {
+      t: "peer_state",
+      peer_id: peer.id,
+      change: "lobby_state",
+      room: roomSummary(room),
+      peers,
+    });
+    return;
+  }
+
+  // 10) Host room settings update (title / mode / max_players / stage / in_game / is_public)
+  if (t === "room_update") {
+    if (peer.id !== room.hostId) {
+      sendJson(peer, { t: "error", message: "방 설정은 방장만 변경할 수 있습니다." });
+      return;
+    }
+    if (msg.title !== undefined) {
+      const nextTitle = String(msg.title).trim().slice(0, 40);
+      if (nextTitle) room.title = nextTitle;
+    }
+    if (msg.mode !== undefined) {
+      room.mode = normalizeMode(msg.mode);
+    }
+    if (msg.max_players !== undefined) {
+      const mp = Number(msg.max_players);
+      if (Number.isFinite(mp)) {
+        room.maxPlayers = Math.max(room.peers.size, Math.min(MAX_ROOM_SIZE, Math.max(2, Math.trunc(mp))));
       }
+    }
+    if (msg.is_public !== undefined) room.isPublic = Boolean(msg.is_public);
+    if (msg.in_game !== undefined) room.inGame = Boolean(msg.in_game);
+    if (msg.stage !== undefined) room.stage = clampNonNegInt(msg.stage, room.stage, 99);
+
+    broadcastRoom(room, {
+      t: "room_updated",
+      code: room.code,
+      room: roomSummary(room),
+      peers: peerListForRoom(room),
+    });
+    return;
+  }
+
+  // 11) Game packet relay (supports to=0 broadcast, to="host", or to=<peer_id>)
+  if (t === "relay") {
+    const envelope = { t: "msg", from: peer.id, data: msg.data };
+    if (msg.to === "host") {
+      const hostTarget = room.peers.get(room.hostId);
+      if (hostTarget && hostTarget.id !== peer.id) sendJson(hostTarget, envelope);
+      return;
+    }
+    const to = Number(msg.to || 0);
+    if (to === 0) {
+      broadcastRoom(room, envelope, peer.id);
     } else {
-      const target = room.peers.get(to);
+      let target = room.peers.get(to);
+      // Graceful fallback for legacy clients sending to=1 after host migration
+      if (!target && to === 1 && room.hostId !== peer.id) {
+        target = room.peers.get(room.hostId);
+      }
       if (target) sendJson(target, envelope);
     }
     return;
   }
 
+  // 12) Leave Room
   if (t === "leave") {
     leaveRoom(peer);
   }
@@ -172,13 +542,49 @@ function handleMessage(peer, rawText) {
 
 const server = http.createServer((req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  if (req.url === "/health" || req.url === "/") {
-    res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ status: "ok", service: "emped-relay", rooms: rooms.size }));
+  res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Cache-Control", "no-store");
+
+  if (req.method === "OPTIONS") {
+    res.writeHead(204);
+    res.end();
     return;
   }
-  res.writeHead(404);
-  res.end("Not Found");
+
+  const parsedUrl = new URL(req.url || "/", "http://localhost");
+  const pathname = parsedUrl.pathname.replace(/\/+$/, "") || "/";
+
+  if (pathname === "/health" || pathname === "/") {
+    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+    res.end(
+      JSON.stringify({
+        status: "ok",
+        service: "emped-relay",
+        rooms: rooms.size,
+        peers: allPeers.size,
+        uptime_sec: Math.floor(process.uptime()),
+      })
+    );
+    return;
+  }
+
+  if (pathname === "/rooms") {
+    const modeFilter = parsedUrl.searchParams.get("mode") || "";
+    const list = listPublicRooms(modeFilter);
+    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+    res.end(
+      JSON.stringify({
+        rooms: list,
+        total: list.length,
+        timestamp: Date.now(),
+      })
+    );
+    return;
+  }
+
+  res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
+  res.end(JSON.stringify({ error: "Not Found" }));
 });
 
 const allPeers = new Set();
@@ -216,7 +622,20 @@ server.on("upgrade", (req, socket) => {
   );
   socket.setNoDelay(true);
 
-  const peer = { id: 0, name: "", roomCode: null, socket, closed: false, buf: Buffer.alloc(0) };
+  const peer = {
+    id: 0,
+    name: "",
+    roomCode: null,
+    ready: false,
+    team: "NONE",
+    teamId: -1,
+    style: 0,
+    acc: 0,
+    socket,
+    closed: false,
+    buf: Buffer.alloc(0),
+    fragChunks: null,
+  };
   allPeers.add(peer);
 
   socket.on("data", (chunk) => {
@@ -224,6 +643,7 @@ server.on("upgrade", (req, socket) => {
     while (peer.buf.length >= 2) {
       const b0 = peer.buf[0];
       const b1 = peer.buf[1];
+      const fin = (b0 & 0x80) !== 0;
       const opcode = b0 & 0x0f;
       const masked = (b1 & 0x80) !== 0;
       let payloadLen = b1 & 0x7f;
@@ -237,6 +657,13 @@ server.on("upgrade", (req, socket) => {
         if (peer.buf.length < 10) return;
         payloadLen = Number(peer.buf.readBigUInt64BE(2));
         offset = 10;
+      }
+
+      if (payloadLen > MAX_FRAME_BYTES) {
+        peer.closed = true;
+        leaveRoom(peer);
+        socket.destroy();
+        return;
       }
 
       const maskLen = masked ? 4 : 0;
@@ -260,11 +687,26 @@ server.on("upgrade", (req, socket) => {
         socket.end();
         return;
       } else if (opcode === 0x09) {
-        // Ping -> Pong
+        // Control Ping -> Pong
         socket.write(encodeWsPong(payload));
+      } else if (opcode === 0x0a) {
+        // Control Pong (keepalive ack)
       } else if (opcode === 0x01) {
-        // Text frame
-        handleMessage(peer, payload.toString("utf8"));
+        // Text frame (supports fragmented frames)
+        if (fin) {
+          peer.fragChunks = null;
+          handleMessage(peer, payload.toString("utf8"));
+        } else {
+          peer.fragChunks = [payload];
+        }
+      } else if (opcode === 0x00 && peer.fragChunks) {
+        // Continuation frame
+        peer.fragChunks.push(payload);
+        if (fin) {
+          const full = Buffer.concat(peer.fragChunks);
+          peer.fragChunks = null;
+          handleMessage(peer, full.toString("utf8"));
+        }
       }
     }
   });

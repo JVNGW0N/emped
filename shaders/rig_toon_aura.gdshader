@@ -30,10 +30,12 @@ void fragment() {
 	float fres = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), rim_power);
 	vec2 uv_flow = UV * vec2(4.0, 5.0) + vec2(0.0, -TIME * scroll_speed);
 	float n = vnoise(uv_flow) * 0.65 + vnoise(uv_flow * 2.1 + vec2(3.1, -TIME * scroll_speed * 0.7)) * 0.35;
-	float pulse = 0.88 + 0.12 * sin(TIME * pulse_speed + UV.y * 6.28);
-	// Cel-stepped energy band
-	float band = smoothstep(0.28, 0.68, fres * 0.8 + n * 0.55);
-	vec3 col = mix(core_color.rgb, rim_color.rgb, band) * emission_boost * pulse;
-	ALBEDO = col;
-	ALPHA = clamp(base_alpha * (0.48 + 0.52 * band) * (0.65 + 0.35 * fres), 0.0, 0.96);
+	float pulse = 0.90 + 0.10 * sin(TIME * pulse_speed + UV.y * 6.28);
+	// Cel-stepped anime energy band that preserves rich color saturation under ACES tonemapping!
+	float rim_band = smoothstep(0.42, 0.78, fres * 0.85 + n * 0.35);
+	float flame_streak = smoothstep(0.35, 0.75, n);
+	vec3 rich_core = core_color.rgb * mix(0.78, 1.12, flame_streak);
+	vec3 edge_hi = mix(core_color.rgb, rim_color.rgb, 0.58) * (0.95 + clamp(emission_boost, 0.5, 2.6) * 0.18);
+	ALBEDO = mix(rich_core, edge_hi, rim_band) * pulse;
+	ALPHA = clamp(base_alpha * (0.58 + 0.42 * max(rim_band, flame_streak)), 0.0, 0.94);
 }
