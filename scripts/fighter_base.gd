@@ -55,8 +55,11 @@ const DOWNED_DURATION := 1.05
 const UKEMI_WINDOW := 0.28
 const TAG_CANCEL_WINDOW := 0.45
 const TAG_COOLDOWN := 1.2
-const HITSTOP_LIGHT := 0.04
-const HITSTOP_HEAVY := 0.075
+const HITSTOP_GUARD := 0.036
+const HITSTOP_LIGHT := 0.042
+const HITSTOP_HEAVY := 0.088
+const HITSTOP_FINISHER := 0.118
+const HITSTOP_ULTIMATE := 0.145
 
 var fighter_name: String = "Fighter"
 var team_id: int = -1 # -1 = FFA/solo, 0 = Blue Team, 1 = Red Team
@@ -121,6 +124,8 @@ var knockback_vel: Vector3 = Vector3.ZERO
 var _state_timer: float = 0.0
 var _hitstun_timer: float = 0.0
 var _hitstop_timer: float = 0.0
+var _hitstop_shake_amp: float = 0.0
+var _hitstop_shake_axis: Vector3 = Vector3.RIGHT
 var _dash_dust_timer: float = 0.0
 var _dash_afterimage_timer: float = 0.0
 var _guard_counter_timer: float = 0.0
@@ -130,6 +135,10 @@ var _charge_elapsed: float = 0.0
 var _charge_ready_pinged: bool = false
 var _grabbed_target: FighterBase = null
 var _pending_knockdown: bool = false
+var _pending_ground_bounce: bool = false
+var _ground_bounce_done: bool = false
+var _ground_bounce_vel_y: float = 7.8
+var _last_attacker: FighterBase = null
 var _ukemi_timer: float = 0.0
 var _down_otg_used: bool = false
 var _wall_bounce_cd: float = 0.0
@@ -141,12 +150,18 @@ var _active_move: Dictionary = {}
 var _attack_elapsed: float = 0.0
 var _attack_phase: String = "" # "windup", "active", "recovery"
 var _attack_hit_done: bool = false
+var _attack_landed_this_move: bool = false
+var _last_attack_target: FighterBase = null
+var _combo_cancel_chain: bool = false
 var _multi_hit_stage: int = 0
 var _special_mode: String = "" # "", "flame_rush", "flame_eruption", "flame_meteor", "cyber_slash", "cyber_phantom", "cyber_rain", "bat_swing", "air_dive", "esper_air_drop", "dash_attack", "guard_counter", "charge_break"
 var _combo_step: int = 0
 var _combo_kind: String = "" # "c", "x"
 var _combo_reset_timer: float = 0.0
-var _buffered_input: String = "" # "", "c", "x"
+var _buffered_input: String = "" # "", "c", "x", "aim_c", "aim_x", "special", "jump"
+var _buffer_timer: float = 0.0
+var _pending_special_aim: bool = false
+static var _acc_move_methods_cache: Dictionary = {}
 
 # Live hit-combo counter (for HUD)
 var _hit_combo_count: int = 0
@@ -1319,6 +1334,10 @@ func _clear_combat_timers() -> void:
 	_state_timer = 0.0
 	_hitstun_timer = 0.0
 	_hitstop_timer = 0.0
+	_hitstop_shake_amp = 0.0
+	_hitstop_shake_axis = Vector3.RIGHT
+	if visual_root:
+		visual_root.position = Vector3.ZERO
 	freeze_timer = 0.0
 	if sd_rig:
 		sd_rig.set_frozen(false)
@@ -1332,6 +1351,10 @@ func _clear_combat_timers() -> void:
 	_charge_ready_pinged = false
 	_grabbed_target = null
 	_pending_knockdown = false
+	_pending_ground_bounce = false
+	_ground_bounce_done = false
+	_ground_bounce_vel_y = 7.8
+	_last_attacker = null
 	_ukemi_timer = 0.0
 	_down_otg_used = false
 	_wall_bounce_cd = 0.0
@@ -1341,19 +1364,31 @@ func _clear_combat_timers() -> void:
 	_attack_elapsed = 0.0
 	_attack_phase = ""
 	_attack_hit_done = false
+	_attack_landed_this_move = false
+	_last_attack_target = null
+	_combo_cancel_chain = false
 	_special_mode = ""
 	_combo_step = 0
 	_combo_kind = ""
 	_combo_reset_timer = 0.0
 	_buffered_input = ""
+	_buffer_timer = 0.0
+	_pending_special_aim = false
 	_chase_target = null
 	_locked_proj_target = null
 	_chase_window_timer = 0.0
 	_chase_kind = ""
 	_chase_step = 0
 
-func apply_hitstop(duration: float) -> void:
+func apply_hitstop(duration: float, shake_amp: float = 0.0, shake_axis: Vector3 = Vector3.RIGHT) -> void:
 	_hitstop_timer = maxf(_hitstop_timer, duration)
+	if shake_amp > 0.0:
+		_hitstop_shake_amp = maxf(_hitstop_shake_amp, shake_amp)
+		var flat := Vector3(shake_axis.x, 0.0, shake_axis.z)
+		if flat.length_squared() > 0.001:
+			_hitstop_shake_axis = flat.normalized()
+		elif shake_axis.length_squared() > 0.001:
+			_hitstop_shake_axis = shake_axis.normalized()
 
 func apply_freeze(duration: float = 1.8) -> void:
 	if is_dead_or_respawning or is_invincible():
@@ -1498,10 +1533,25 @@ func _physics_process(delta: float) -> void:
 	if is_dead_or_respawning or state == State.DEAD:
 		return
 
-	# Hitstop freeze frames: freeze exact snapped apex silhouette solid!
+	# Hitstop freeze frames: freeze attacker solid & micro-vibrate victim along hit axis!
 	if _hitstop_timer > 0.0:
 		_hitstop_timer -= delta
+		if visual_root and _hitstop_shake_amp > 0.0:
+			var phase := sin(_hitstop_timer * 185.0)
+			var decay := clampf(_hitstop_timer / 0.09, 0.25, 1.0)
+			visual_root.position = _hitstop_shake_axis * (phase * _hitstop_shake_amp * decay)
+		if _hitstop_timer <= 0.0:
+			_hitstop_timer = 0.0
+			_hitstop_shake_amp = 0.0
+			if visual_root:
+				visual_root.position = Vector3.ZERO
 		return
+
+	if _buffer_timer > 0.0:
+		_buffer_timer -= delta
+		if _buffer_timer <= 0.0:
+			_buffer_timer = 0.0
+			_buffered_input = ""
 
 	# Ring-Out detection
 	if global_position.y < ArenaBuilder.RING_OUT_Y:
@@ -1595,8 +1645,8 @@ func _physics_process(delta: float) -> void:
 		if freeze_timer <= 0.0 and sd_rig:
 			sd_rig.set_frozen(false)
 
-	# Knockback horizontal friction
-	var kb_fric: float = CharacterStyleData.KNOCKBACK_FRICTION if is_on_floor() else 5.0
+	# Knockback horizontal friction (lighter air drag so heavy knockbacks carry cleanly into walls!)
+	var kb_fric: float = CharacterStyleData.KNOCKBACK_FRICTION if is_on_floor() else 3.6
 	knockback_vel.x = move_toward(knockback_vel.x, 0.0, kb_fric * delta)
 	knockback_vel.z = move_toward(knockback_vel.z, 0.0, kb_fric * delta)
 
@@ -1668,7 +1718,7 @@ func try_activate_awakening() -> bool:
 		VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.2, 0.0), s2_col, 0.5, 6.8, 0.40)
 		VfxHelper.spawn_haki_lightning(vfx_parent, global_position + Vector3(0.0, 1.1, 0.0), 5.0, 10, 0.52)
 		VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.55, 0.0), "⚡ " + s2_title, s2_col, 1.50)
-		SfxHelper.play(vfx_parent, "ko", -2.5, 1.05)
+		SfxHelper.play(vfx_parent, "awakening_stage2", -2.5, 1.0)
 		if camera_rig:
 			camera_rig.add_shake(0.82)
 			camera_rig.add_fov_punch(6.8)
@@ -1702,7 +1752,7 @@ func try_activate_awakening() -> bool:
 	VfxHelper.spawn_haki_lightning(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), 4.2, 8, 0.45)
 	var hint_s2 := " ([Q] 2차 변신!)" if not RIG_DISPATCHER.get_stage2_awakening_info(int(accessory_id)).is_empty() else ""
 	VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.35, 0.0), "⚡ " + a_title + hint_s2, a_col, 1.45)
-	SfxHelper.play(vfx_parent, "ko", -3.0, 1.15)
+	SfxHelper.play(vfx_parent, "awakening", -3.0, 1.0)
 	if camera_rig:
 		camera_rig.add_shake(0.68)
 		camera_rig.add_fov_punch(5.5)
@@ -1854,14 +1904,32 @@ func _process_state(delta: float) -> void:
 		State.STUNNED:
 			_hitstun_timer -= delta
 			var pre_kb := knockback_vel
+			var pre_vy := velocity.y
+			var was_airborne := not is_on_floor()
 			velocity.x = knockback_vel.x
 			velocity.z = knockback_vel.z
 			move_and_slide()
 			_check_wall_bounce(pre_kb)
 
+			# Ground Bounce (GetAmped / Naruto Storm slam rebound!) before collapsing into DOWNED
+			if _pending_ground_bounce and not _ground_bounce_done and is_on_floor() and (was_airborne or pre_vy <= -1.2):
+				_pending_ground_bounce = false
+				_ground_bounce_done = true
+				_pending_knockdown = true
+				velocity.y = clampf(_ground_bounce_vel_y, 6.2, 8.8)
+				knockback_vel *= 0.62
+				_hitstun_timer = maxf(_hitstun_timer, 0.80)
+				_airborne_chase_grace_timer = maxf(_airborne_chase_grace_timer, 0.45)
+				hp = maxf(1.0, hp - 3.0)
+				_trigger_ground_bounce_fx()
+				stats_changed.emit()
+				return
+
 			# Transition to DOWNED when slammed into floor after heavy launch/throw
 			if _pending_knockdown and is_on_floor() and velocity.y <= 0.5:
 				_pending_knockdown = false
+				_pending_ground_bounce = false
+				_ground_bounce_done = false
 				state = State.DOWNED
 				_hitstun_timer = DOWNED_DURATION
 				_ukemi_timer = UKEMI_WINDOW
@@ -1870,11 +1938,13 @@ func _process_state(delta: float) -> void:
 				VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.1, 0.0), Color(0.95, 0.88, 0.72), 0.35, 2.6, 0.22)
 				if camera_rig:
 					camera_rig.add_shake(0.24)
-				SfxHelper.play(vfx_parent, "hit_light", -9.0, 0.72)
+				SfxHelper.play(vfx_parent, "ground_bounce", -8.0, 0.88)
 				return
 
 			if _hitstun_timer <= 0.0:
 				_pending_knockdown = false
+				_pending_ground_bounce = false
+				_ground_bounce_done = false
 				_is_guard_crushed = false
 				state = State.IDLE
 
@@ -1930,11 +2000,30 @@ func _process_state(delta: float) -> void:
 		State.ATTACK:
 			_process_attack(delta)
 
+func _trigger_ground_bounce_fx() -> void:
+	VfxHelper.spawn_dust(vfx_parent, global_position, 6)
+	VfxHelper.spawn_burst(vfx_parent, global_position + Vector3(0.0, 0.2, 0.0), Color(1.0, 0.78, 0.28), 0.45, 3.2, 0.24)
+	VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.12, 0.0), Color(1.0, 0.80, 0.32), 0.4, 3.8, 0.26)
+	VfxHelper.spawn_damage_popup(vfx_parent, global_position, "BOUNCE!", Color(1.0, 0.82, 0.25))
+	SfxHelper.play(vfx_parent, "ground_bounce", -5.0, randf_range(0.95, 1.06))
+	apply_hitstop(0.048, 0.055, Vector3.UP)
+	if camera_rig:
+		camera_rig.add_shake(0.36)
+		camera_rig.add_fov_punch(2.8)
+
+func _open_wall_bounce_chase(victim: FighterBase) -> void:
+	if is_dead_or_respawning or not is_instance_valid(victim) or victim.is_dead_or_respawning:
+		return
+	_chase_target = victim
+	_chase_window_timer = maxf(_chase_window_timer, 0.85)
+	_chase_kind = "c"
+	_chase_step = 0
+
 func _check_wall_bounce(pre_kb: Vector3) -> void:
 	if _wall_bounce_cd > 0.0:
 		return
 	var flat_spd := Vector2(pre_kb.x, pre_kb.z).length()
-	if flat_spd < 9.5:
+	if flat_spd < 7.8:
 		return
 	for i in get_slide_collision_count():
 		var col := get_slide_collision(i)
@@ -1942,19 +2031,25 @@ func _check_wall_bounce(pre_kb: Vector3) -> void:
 		if absf(n.y) < 0.35:
 			_wall_bounce_cd = 0.65
 			var bounce_dir := Vector3(n.x, 0.0, n.z).normalized()
-			knockback_vel = bounce_dir * 9.5
-			velocity.y = 7.2
-			_hitstun_timer = maxf(_hitstun_timer, 0.72)
+			var rebound_h := clampf(flat_spd * 0.68, 7.2, 12.5)
+			knockback_vel = bounce_dir * rebound_h
+			velocity.y = clampf(7.6 + flat_spd * 0.12, 7.6, 9.8)
+			_hitstun_timer = maxf(_hitstun_timer, 0.92)
+			_airborne_chase_grace_timer = maxf(_airborne_chase_grace_timer, 0.50)
 			_pending_knockdown = true
-			hp = maxf(1.0, hp - 5.0)
+			hp = maxf(1.0, hp - 6.0)
 			var hit_p := global_position + Vector3(0.0, 0.95, 0.0)
-			VfxHelper.spawn_hit_sparks(vfx_parent, hit_p, Color(1.0, 0.55, 0.15), 10, 2.5)
-			VfxHelper.spawn_shockwave_ring(vfx_parent, hit_p, Color(1.0, 0.65, 0.2), 0.4, 3.6, 0.24)
-			VfxHelper.spawn_damage_popup(vfx_parent, global_position, "WALL BOUNCE! -5", Color(1.0, 0.6, 0.15))
-			SfxHelper.play(vfx_parent, "wall_bounce", -5.0)
+			VfxHelper.spawn_hit_sparks(vfx_parent, hit_p, Color(1.0, 0.55, 0.15), 14, 3.0)
+			VfxHelper.spawn_shockwave_ring(vfx_parent, hit_p, Color(1.0, 0.65, 0.2), 0.45, 4.4, 0.26)
+			VfxHelper.spawn_damage_popup(vfx_parent, global_position, "WALL BOUNCE! -6", Color(1.0, 0.6, 0.15))
+			SfxHelper.play(vfx_parent, "wall_bounce", -4.0)
+			apply_hitstop(HITSTOP_FINISHER * 0.85, 0.09, bounce_dir)
 			if camera_rig:
-				camera_rig.add_shake(0.45)
-				camera_rig.add_fov_punch(4.0)
+				camera_rig.add_shake(0.56)
+				camera_rig.add_fov_punch(4.8)
+				camera_rig.trigger_impact_frame(1, Color(1.0, 0.62, 0.18), 0.16)
+			if is_instance_valid(_last_attacker) and not _last_attacker.is_dead_or_respawning:
+				_last_attacker._open_wall_bounce_chase(self)
 			stats_changed.emit()
 			return
 
@@ -2002,6 +2097,18 @@ func try_jump() -> void:
 		VfxHelper.spawn_damage_popup(vfx_parent, global_position, "UKEMI!", Color(0.35, 0.95, 1.0))
 		SfxHelper.play(vfx_parent, "ukemi", -6.0)
 		return
+
+	if state == State.ATTACK and is_on_floor():
+		if _can_jump_cancel_now():
+			_active_move = {}
+			_special_mode = ""
+			_buffered_input = ""
+			_buffer_timer = 0.0
+			state = State.IDLE
+		else:
+			_buffered_input = "jump"
+			_buffer_timer = 0.22
+			return
 
 	if state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE, State.GUARD] and is_on_floor():
 		_air_dash_momentum = 1.32 if state == State.DASH else 1.0
@@ -2062,6 +2169,8 @@ func _release_grab_throw() -> void:
 			camera_rig.add_fov_punch(4.5)
 
 func can_start_charge_strong() -> bool:
+	if _combo_reset_timer > 0.0 and _combo_step >= 1:
+		return false
 	return not is_dead_or_respawning and is_on_floor() and held_item_type == -1 and (state in [State.IDLE, State.MOVE])
 
 func start_charge_strong() -> void:
@@ -2108,8 +2217,14 @@ func try_weak_attack() -> void:
 	if is_dead_or_respawning:
 		return
 	if state == State.ATTACK:
-		_buffered_input = "c"
-		return
+		if _can_chain_cancel_now("c"):
+			_buffered_input = ""
+			_buffer_timer = 0.0
+			state = State.IDLE
+		else:
+			_buffered_input = "c"
+			_buffer_timer = 0.26
+			return
 	if not (state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE, State.GUARD]):
 		return
 
@@ -2142,9 +2257,12 @@ func try_weak_attack() -> void:
 		_execute_chase_followup()
 		return
 
-	# 5) Dash Weak Attack (D+C)
+	# 5) Dash Weak Attack (D+C) — opens smooth C2 / X(cx_branch) / Z+XC combo route!
 	if state in [State.DASH, State.BRAKE] and is_on_floor() and style_cfg.has("d_c"):
 		_soft_lock_on()
+		_combo_kind = "c"
+		_combo_step = 1
+		_combo_reset_timer = 0.88
 		_start_move(_get_accessory_basic_move(style_cfg["d_c"], "d_c", 0), "dash_c")
 		return
 
@@ -2161,15 +2279,21 @@ func try_weak_attack() -> void:
 	var step_idx := _combo_step
 	var move: Dictionary = _get_accessory_basic_move(c_list[step_idx], "c", step_idx)
 	_combo_step = (_combo_step + 1) % c_list.size()
-	_combo_reset_timer = 0.72
+	_combo_reset_timer = 0.88
 	_start_move(move, "ground_c")
 
 func try_strong_attack() -> void:
 	if is_dead_or_respawning:
 		return
 	if state == State.ATTACK:
-		_buffered_input = "x"
-		return
+		if _can_chain_cancel_now("x"):
+			_buffered_input = ""
+			_buffer_timer = 0.0
+			state = State.IDLE
+		else:
+			_buffered_input = "x"
+			_buffer_timer = 0.26
+			return
 	if not (state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE, State.GUARD]):
 		return
 
@@ -2194,19 +2318,224 @@ func try_strong_attack() -> void:
 		_start_move(_get_accessory_basic_move(style_cfg["air_x"], "air_x", 0), "air_x")
 		return
 
-	var x_list: Array = style_cfg["x_combo"]
+	# GetAmped C -> X / C -> C -> X / C -> C -> C -> X Branch Launcher/Finisher!
+	if _combo_kind == "c" and _combo_step >= 1 and _combo_reset_timer > 0.0:
+		var c_step_used := _combo_step
+		_combo_kind = "x"
+		_combo_step = 0
+		_combo_reset_timer = 0.86
+		_start_move(_get_cx_branch_move(c_step_used), "cx_branch")
+		return
+
+	var x_chain: Array = _get_x_combo_chain()
 	if _combo_kind != "x" or _combo_reset_timer <= 0.0:
 		_combo_step = 0
 	_combo_kind = "x"
-	var step_idx := _combo_step
-	var move: Dictionary = _get_accessory_basic_move(x_list[step_idx], "x", step_idx)
-	_combo_step = (_combo_step + 1) % x_list.size()
-	_combo_reset_timer = 0.78
+	var step_idx := clampi(_combo_step, 0, maxi(0, x_chain.size() - 1))
+	var move: Dictionary = _apply_flagship_move_tuning(x_chain[step_idx], "x", step_idx)
+	_combo_step = (_combo_step + 1) % maxi(1, x_chain.size())
+	_combo_reset_timer = 0.88
 	_start_move(move, "ground_x")
+
+static func _has_acc_move_method(method_name: String) -> bool:
+	if _acc_move_methods_cache.is_empty():
+		var scr: Script = ACC_BASIC_MOVES
+		for m in scr.get_script_method_list():
+			_acc_move_methods_cache[str(m.get("name", ""))] = true
+	return _acc_move_methods_cache.has(method_name)
+
+func _get_cx_branch_move(c_step_used: int) -> Dictionary:
+	var base_x: Dictionary = style_cfg["x_combo"][0]
+	var acc_col: Color = accessory_cfg.get("color", base_x.get("fx_color", Color.WHITE))
+	var mv: Dictionary
+	if _has_acc_move_method("get_cx_branch_move"):
+		var scr: Script = ACC_BASIC_MOVES
+		mv = scr.call("get_cx_branch_move", base_x, int(accessory_id), c_step_used, is_awakened, awakening_stage, acc_col)
+	else:
+		mv = ACC_BASIC_MOVES.customize_move(base_x, int(accessory_id), "x", 1, is_awakened, awakening_stage, acc_col)
+		mv["id"] = "cx_branch"
+		var prof := CharacterStyleData.get_flagship_combo_profile(accessory_id)
+		if prof.has("cx_label"):
+			mv["label"] = str(prof["cx_label"])
+		mv["windup"] = 0.09
+		mv["active"] = 0.18
+		mv["recovery"] = 0.26
+		mv["kb_horiz"] = 2.2
+		mv["kb_vert"] = 9.2
+		mv["hitstun"] = 0.94
+		mv["opens_chase"] = true
+	return _apply_flagship_move_tuning(mv, "cx_branch", c_step_used)
+
+func _get_x_combo_chain() -> Array:
+	var base_x_list: Array = style_cfg["x_combo"]
+	var acc_col: Color = accessory_cfg.get("color", Color.WHITE)
+	if _has_acc_move_method("get_x_combo_chain"):
+		var scr: Script = ACC_BASIC_MOVES
+		return scr.call("get_x_combo_chain", base_x_list, int(accessory_id), is_awakened, awakening_stage, acc_col)
+	var out: Array = []
+	for i in base_x_list.size():
+		out.append(ACC_BASIC_MOVES.customize_move(base_x_list[i], int(accessory_id), "x", i, is_awakened, awakening_stage, acc_col))
+	return out
+
+func _apply_flagship_move_tuning(raw_mv: Dictionary, kind: String, step: int) -> Dictionary:
+	var prof := CharacterStyleData.get_flagship_combo_profile(accessory_id)
+	if prof.is_empty():
+		return raw_mv
+	var mv: Dictionary = raw_mv.duplicate()
+	match kind:
+		"c":
+			if step <= 2:
+				mv["kb_horiz"] = minf(float(mv.get("kb_horiz", 1.0)), float(prof.get("c_sticky_kbh", 1.0)))
+				mv["kb_vert"] = 0.0
+				mv["hitstun"] = maxf(float(mv.get("hitstun", 0.36)), float(prof.get("c_hitstun_min", 0.44)) + float(step) * 0.03)
+				var sp_m := float(prof.get("c_speed_mult", 0.92))
+				mv["windup"] = clampf(float(mv.get("windup", 0.08)) * sp_m, 0.048, 0.16)
+				mv["recovery"] = clampf(float(mv.get("recovery", 0.18)) * sp_m, 0.13, 0.24)
+			else:
+				mv["kb_horiz"] = maxf(float(mv.get("kb_horiz", 7.0)), float(prof.get("c_finisher_kbh", 14.0)))
+				mv["kb_vert"] = maxf(float(mv.get("kb_vert", 2.0)), float(prof.get("c_finisher_kbv", 4.8)))
+				mv["causes_knockdown"] = true
+				mv["causes_bounce"] = bool(prof.get("c_finisher_bounce", true))
+				mv["bounce_vy"] = float(prof.get("bounce_vy", 8.0))
+				mv["hitstop_bonus"] = float(prof.get("finisher_hitstop_bonus", 0.018))
+		"cx_branch":
+			mv["windup"] = float(prof.get("cx_windup", 0.085))
+			mv["active"] = 0.18
+			mv["recovery"] = float(prof.get("cx_recovery", 0.23))
+			mv["kb_horiz"] = float(prof.get("cx_kbh", 2.0))
+			mv["kb_vert"] = float(prof.get("cx_kbv", 9.8))
+			mv["hitstun"] = float(prof.get("cx_hitstun", 0.98))
+			mv["opens_chase"] = true
+			mv["causes_bounce"] = bool(prof.get("cx_bounce", false))
+			mv["bounce_vy"] = float(prof.get("bounce_vy", 8.2))
+			mv["hitstop_bonus"] = float(prof.get("heavy_hitstop_bonus", 0.014))
+			if bool(prof.get("cx_breaks_guard_awk", false)) and is_awakened:
+				mv["breaks_guard"] = true
+		"x":
+			if step == 0:
+				mv["kb_horiz"] = 1.8
+				mv["kb_vert"] = 1.6
+				mv["hitstun"] = maxf(float(mv.get("hitstun", 0.82)), 0.86)
+				mv["hitstop_bonus"] = float(prof.get("heavy_hitstop_bonus", 0.012))
+			elif step == 1:
+				mv["kb_vert"] = maxf(float(mv.get("kb_vert", 9.6)), float(prof.get("cx_kbv", 9.8)))
+				mv["hitstun"] = maxf(float(mv.get("hitstun", 0.98)), 1.00)
+				mv["opens_chase"] = true
+				mv["hitstop_bonus"] = float(prof.get("heavy_hitstop_bonus", 0.014))
+			else:
+				mv["kb_horiz"] = maxf(float(mv.get("kb_horiz", 11.0)), float(prof.get("x3_kbh", 15.5)))
+				mv["kb_vert"] = maxf(float(mv.get("kb_vert", 4.4)), float(prof.get("x3_kbv", 5.4)))
+				mv["causes_knockdown"] = true
+				mv["causes_bounce"] = true
+				mv["bounce_vy"] = float(prof.get("bounce_vy", 8.0))
+				mv["hitstop_bonus"] = float(prof.get("finisher_hitstop_bonus", 0.020))
+		"d_c":
+			mv["causes_knockdown"] = false
+			mv["kb_horiz"] = float(prof.get("dc_kbh", 3.6))
+			mv["kb_vert"] = 0.0
+			mv["hitstun"] = float(prof.get("dc_hitstun", 0.62))
+			mv["windup"] = minf(float(mv.get("windup", 0.08)), float(prof.get("dc_windup", 0.066)))
+			mv["recovery"] = minf(float(mv.get("recovery", 0.24)), 0.20)
+			mv["radius"] = maxf(float(mv.get("radius", 2.2)), 2.45)
+		"d_x":
+			mv["kb_horiz"] = maxf(float(mv.get("kb_horiz", 10.0)), float(prof.get("dx_kbh", 14.5)))
+			mv["kb_vert"] = maxf(float(mv.get("kb_vert", 4.5)), 5.4)
+			mv["causes_knockdown"] = true
+			mv["causes_bounce"] = true
+			mv["bounce_vy"] = float(prof.get("bounce_vy", 7.8))
+			mv["hitstop_bonus"] = float(prof.get("heavy_hitstop_bonus", 0.015))
+		"air_x":
+			mv["causes_knockdown"] = true
+			mv["causes_bounce"] = true
+			mv["bounce_vy"] = float(prof.get("air_x_bounce_vy", 8.3))
+			mv["kb_horiz"] = float(prof.get("air_x_kbh", 4.8))
+			mv["kb_vert"] = -5.5
+			mv["hitstun"] = float(prof.get("air_x_hitstun", 0.84))
+			mv["radius"] = maxf(float(mv.get("radius", 2.6)), 2.95)
+			mv["recovery"] = minf(float(mv.get("recovery", 0.34)), 0.28)
+			mv["hitstop_bonus"] = float(prof.get("heavy_hitstop_bonus", 0.016))
+	return mv
+
+func _is_cancelable_basic_attack() -> bool:
+	return _special_mode in ["", "dash_attack", "air_dive", "brawler_air_c", "esper_air_drop", "esper_air_c"]
+
+func _is_cancelable_for_special(is_ultimate_special: bool) -> bool:
+	if _is_cancelable_basic_attack():
+		return true
+	# Allow Z+C light aim starters (e.g., Yasuo Q3 Tornado, Luffy Pistol, Naruto Clones, Itachi Fireball, Kaido Bolo) to hit-cancel into Z+XC!
+	if is_ultimate_special and _special_mode in ["aim_yasuo_q3", "aim_rubber_pistol", "aim_shadow_clone", "aim_itachi_fireball", "kaido_bolo_breath"]:
+		return true
+	return false
+
+func _get_attack_timings() -> Vector3:
+	if _active_move.is_empty():
+		return Vector3(0.1, 0.15, 0.2)
+	var spd_mult: float = maxf(float(style_cfg.get("atk_speed_mult", 1.0)), 0.1)
+	return Vector3(
+		float(_active_move.get("windup", 0.1)) / spd_mult,
+		float(_active_move.get("active", 0.15)) / spd_mult,
+		float(_active_move.get("recovery", 0.2)) / spd_mult
+	)
+
+func _can_chain_cancel_now(_next_kind: String) -> bool:
+	if state != State.ATTACK or not _is_cancelable_basic_attack() or _active_move.is_empty():
+		return false
+	var t := _get_attack_timings()
+	var windup := t.x
+	var active := t.y
+	var recovery := t.z
+	var prof := CharacterStyleData.get_flagship_combo_profile(accessory_id)
+	var hit_ratio := float(prof.get("hit_cancel_ratio", 0.26))
+	if _special_mode == "air_dive" and is_on_floor():
+		var ax_ratio := float(prof.get("air_x_cancel_ratio", 0.28))
+		return _attack_elapsed >= windup + active + recovery * (ax_ratio if _attack_landed_this_move else 0.40)
+	if _attack_landed_this_move:
+		return _attack_elapsed >= windup + active + recovery * hit_ratio
+	return _attack_elapsed >= windup + active + recovery * 0.45
+
+func _can_special_cancel_now(is_ultimate_special: bool) -> bool:
+	if state != State.ATTACK or not _is_cancelable_for_special(is_ultimate_special) or _active_move.is_empty():
+		return false
+	if _special_mode == "air_dive" and not is_on_floor():
+		return false
+	var t := _get_attack_timings()
+	var windup := t.x
+	var active := t.y
+	var recovery := t.z
+	var prof := CharacterStyleData.get_flagship_combo_profile(accessory_id)
+	var sp_ratio := float(prof.get("special_cancel_ratio", 0.18))
+	if _attack_landed_this_move:
+		if _is_cancelable_basic_attack() and _attack_elapsed >= windup + active * 0.62:
+			return true
+		return _attack_elapsed >= windup + active + recovery * sp_ratio
+	return _attack_elapsed >= windup + active + recovery * 0.52
+
+func _can_jump_cancel_now() -> bool:
+	if state != State.ATTACK or not is_on_floor() or _active_move.is_empty():
+		return false
+	var t := _get_attack_timings()
+	var mv_id := str(_active_move.get("id", ""))
+	if _attack_landed_this_move and mv_id in ["cx_branch", "x2", "d_c", "d_x"]:
+		return _attack_elapsed >= t.x + t.y * 0.72
+	if _special_mode == "air_dive":
+		return _attack_elapsed >= t.x + t.y + t.z * 0.25
+	return false
+
+func _trigger_cancel_flash() -> void:
+	var col: Color = accessory_cfg.get("color", style_cfg.get("color", Color.WHITE))
+	VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.9, 0.0), col.lightened(0.35), 0.25, 2.6, 0.16)
+	SfxHelper.play(vfx_parent, "cancel_flash", -11.0, randf_range(0.96, 1.08))
+	if is_instance_valid(_last_attack_target) and not _last_attack_target.is_dead_or_respawning:
+		var to_t := _last_attack_target.global_position - global_position
+		to_t.y = 0.0
+		if to_t.length_squared() > 0.01:
+			facing_dir = to_t.normalized()
+			_update_visual_facing()
 
 func _get_accessory_basic_move(base_move: Dictionary, kind: String, step: int) -> Dictionary:
 	var acc_col: Color = accessory_cfg.get("color", base_move.get("fx_color", Color.WHITE))
-	return ACC_BASIC_MOVES.customize_move(base_move, int(accessory_id), kind, step, is_awakened, awakening_stage, acc_col)
+	var mv: Dictionary = ACC_BASIC_MOVES.customize_move(base_move, int(accessory_id), kind, step, is_awakened, awakening_stage, acc_col)
+	return _apply_flagship_move_tuning(mv, kind, step)
 
 func _start_guard_counter() -> void:
 	mp -= GUARD_COUNTER_MP_COST
@@ -2244,6 +2573,9 @@ func get_aim_point(default_dist: float = 4.8) -> Vector3:
 		return _aim_locked_target.global_position
 	if _aim_was_active:
 		return aim_cursor_pos
+	if is_instance_valid(_last_attack_target) and not _last_attack_target.is_dead_or_respawning:
+		if global_position.distance_to(_last_attack_target.global_position) <= get_aim_range() + 1.5:
+			return _last_attack_target.global_position
 	var near := _find_nearest_enemy(get_aim_range())
 	if is_instance_valid(near):
 		return near.global_position
@@ -2389,9 +2721,25 @@ func set_aim_visual(show_ring: bool) -> void:
 			d.visible = false
 
 func try_aim_weak() -> void:
-	if is_dead_or_respawning or not (state in [State.IDLE, State.MOVE, State.AIMING, State.DASH, State.BRAKE, State.GUARD]):
+	if is_dead_or_respawning:
 		return
 	var cost := 12.0
+	if state == State.ATTACK:
+		if mp >= cost and _is_cancelable_for_special(false):
+			if _can_special_cancel_now(false):
+				_combo_cancel_chain = true
+				_buffered_input = ""
+				_buffer_timer = 0.0
+				_trigger_cancel_flash()
+				state = State.AIMING if _is_aiming() else State.IDLE
+			else:
+				_buffered_input = "aim_c"
+				_buffer_timer = 0.28
+				return
+		else:
+			return
+	if not (state in [State.IDLE, State.MOVE, State.AIMING, State.DASH, State.BRAKE, State.GUARD]):
+		return
 	if mp < cost:
 		try_weak_attack()
 		return
@@ -2465,9 +2813,25 @@ func try_aim_weak() -> void:
 	_begin_attack_state()
 
 func try_aim_strong() -> void:
-	if is_dead_or_respawning or not (state in [State.IDLE, State.MOVE, State.AIMING, State.DASH, State.BRAKE, State.GUARD]):
+	if is_dead_or_respawning:
 		return
 	var cost := 16.0
+	if state == State.ATTACK:
+		if mp >= cost and _is_cancelable_for_special(false):
+			if _can_special_cancel_now(false):
+				_combo_cancel_chain = true
+				_buffered_input = ""
+				_buffer_timer = 0.0
+				_trigger_cancel_flash()
+				state = State.AIMING if _is_aiming() else State.IDLE
+			else:
+				_buffered_input = "aim_x"
+				_buffer_timer = 0.28
+				return
+		else:
+			return
+	if not (state in [State.IDLE, State.MOVE, State.AIMING, State.DASH, State.BRAKE, State.GUARD]):
+		return
 	if mp < cost:
 		try_strong_attack()
 		return
@@ -2543,9 +2907,23 @@ func try_aim_strong() -> void:
 func try_special_skill() -> void:
 	if is_dead_or_respawning:
 		return
+	var cost: float = accessory_cfg.get("mp_cost", 25.0)
+	if state == State.ATTACK:
+		if mp >= cost and _is_cancelable_for_special(true):
+			if _can_special_cancel_now(true):
+				_combo_cancel_chain = true
+				_buffered_input = ""
+				_buffer_timer = 0.0
+				_trigger_cancel_flash()
+				state = State.AIMING if _is_aiming() else State.IDLE
+			else:
+				_buffered_input = "special"
+				_buffer_timer = 0.28
+				return
+		else:
+			return
 	if not (state in [State.IDLE, State.MOVE, State.AIMING, State.DASH, State.BRAKE, State.GUARD]):
 		return
-	var cost: float = accessory_cfg.get("mp_cost", 25.0)
 	if mp < cost:
 		return
 	var was_aiming := (state == State.AIMING) or _is_aiming()
@@ -2863,10 +3241,10 @@ func _start_move(move: Dictionary, kind_tag: String) -> void:
 		_special_mode = "dash_attack"
 		VfxHelper.spawn_dust(vfx_parent, global_position, 4)
 		SfxHelper.play(vfx_parent, "dash", -8.0, 1.15)
-	elif kind_tag == "air_x" and (style_id == CharacterStyleData.StyleId.BRAWLER or style_id == CharacterStyleData.StyleId.SPY or style_id == CharacterStyleData.StyleId.AI_ENEMY):
-		_special_mode = "air_dive"
 	elif kind_tag == "air_x" and style_id == CharacterStyleData.StyleId.ESPER:
 		_special_mode = "esper_air_drop"
+	elif kind_tag == "air_x" and (style_id in [CharacterStyleData.StyleId.BRAWLER, CharacterStyleData.StyleId.SPY, CharacterStyleData.StyleId.WIND_SAMURAI, CharacterStyleData.StyleId.AI_ENEMY] or CharacterStyleData.is_flagship_accessory(accessory_id)):
+		_special_mode = "air_dive"
 	elif kind_tag == "air_c" and style_id == CharacterStyleData.StyleId.ESPER:
 		_special_mode = "esper_air_c"
 	elif kind_tag == "air_c" and style_id == CharacterStyleData.StyleId.BRAWLER:
@@ -2878,9 +3256,18 @@ func _begin_attack_state() -> void:
 	_attack_elapsed = 0.0
 	_attack_phase = "windup"
 	_attack_hit_done = false
+	_attack_landed_this_move = false
 	_multi_hit_stage = 0
 	_buffered_input = ""
+	_buffer_timer = 0.0
 	guard_shield.visible = false
+	if _combo_cancel_chain:
+		_combo_cancel_chain = false
+		if not _active_move.is_empty():
+			_active_move = _active_move.duplicate()
+			var prof := CharacterStyleData.get_flagship_combo_profile(accessory_id)
+			var w_mult := float(prof.get("special_cancel_windup_mult", 0.78))
+			_active_move["windup"] = clampf(float(_active_move.get("windup", 0.12)) * w_mult, 0.045, 0.16)
 
 	# LoL Polar-UV Ground Telegraph during windup for AoE specials!
 	if _special_mode in [
@@ -3084,7 +3471,8 @@ func _process_attack(delta: float) -> void:
 			velocity.y = -24.0
 	elif _special_mode == "dash_attack":
 		if _attack_elapsed < windup + active:
-			var burst := 14.5 if _active_move.get("id", "") == "d_x" else 12.2
+			var is_dc := str(_active_move.get("id", "")) == "d_c"
+			var burst := 14.5 if str(_active_move.get("id", "")) == "d_x" else (2.4 if (is_dc and _attack_landed_this_move) else 12.2)
 			velocity.x = facing_dir.x * burst + knockback_vel.x
 			velocity.z = facing_dir.z * burst + knockback_vel.z
 		else:
@@ -3130,26 +3518,51 @@ func _process_attack(delta: float) -> void:
 	elif _attack_elapsed < windup + active:
 		_attack_phase = "active"
 		_handle_active_frames(windup, active)
+		if _buffered_input != "":
+			if _buffered_input in ["special", "aim_c", "aim_x"] and _can_special_cancel_now(_buffered_input == "special"):
+				_dispatch_buffered_input(true)
+				return
+			elif _buffered_input == "jump" and _can_jump_cancel_now():
+				_dispatch_buffered_input(false)
+				return
 	elif _attack_elapsed < windup + active + recovery:
 		_attack_phase = "recovery"
-		if _buffered_input != "" and _attack_elapsed >= windup + active + recovery * 0.45:
-			var next_in := _buffered_input
-			_buffered_input = ""
-			state = State.IDLE
-			if next_in == "c":
-				try_weak_attack()
-			elif next_in == "x":
-				try_strong_attack()
-			return
+		if _buffered_input != "":
+			if _buffered_input in ["special", "aim_c", "aim_x"] and _can_special_cancel_now(_buffered_input == "special"):
+				_dispatch_buffered_input(true)
+				return
+			elif _buffered_input in ["c", "x"] and _can_chain_cancel_now(_buffered_input):
+				_dispatch_buffered_input(false)
+				return
+			elif _buffered_input == "jump" and _can_jump_cancel_now():
+				_dispatch_buffered_input(false)
+				return
 	else:
 		state = State.IDLE
 		if _buffered_input != "":
-			var next_in := _buffered_input
-			_buffered_input = ""
-			if next_in == "c":
-				try_weak_attack()
-			elif next_in == "x":
-				try_strong_attack()
+			_dispatch_buffered_input(false)
+
+func _dispatch_buffered_input(is_special_cancel: bool) -> void:
+	var next_in := _buffered_input
+	_buffered_input = ""
+	_buffer_timer = 0.0
+	if is_special_cancel:
+		_combo_cancel_chain = true
+		_trigger_cancel_flash()
+	state = State.AIMING if (next_in in ["aim_c", "aim_x", "special"] and _is_aiming()) else State.IDLE
+	match next_in:
+		"c":
+			try_weak_attack()
+		"x":
+			try_strong_attack()
+		"aim_c":
+			try_aim_weak()
+		"aim_x":
+			try_aim_strong()
+		"special":
+			try_special_skill()
+		"jump":
+			try_jump()
 
 func _handle_active_frames(windup: float, active: float) -> void:
 	var active_progress := (_attack_elapsed - windup) / maxf(active, 0.01)
@@ -3293,7 +3706,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 						VfxHelper.spawn_energy_beam(vfx_parent, global_position + Vector3(0.0, 1.1, 0.0), facing_dir, 10.5, 0.92, Color(1.0, 0.75, 0.25), Color(1.0, 0.24, 0.04), 0.48)
 						VfxHelper.spawn_dragon_twister(vfx_parent, cx, 3.6, 5.6, Color(1.0, 0.36, 0.06), 0.65)
 						VfxHelper.spawn_haki_lightning(vfx_parent, cx, 4.8, 12, 0.48)
-						_perform_aoe_at(global_position + facing_dir * 3.0, 4.4, 12.0, 18.0, 7.2, 0.90, false, col, true, true)
+						_perform_aoe_at(global_position + facing_dir * 3.0, 4.4, 12.0, 18.0, 7.2, 0.90, false, col, true, true, 0.0, true, 8.2)
 					"itachi_crow_dash":
 						VfxHelper.spawn_amaterasu_flames(vfx_parent, cx, 2.4, 0.85)
 					"pain_asura_rush":
@@ -3356,13 +3769,20 @@ func _handle_active_frames(windup: float, active: float) -> void:
 
 	if _special_mode == "air_dive":
 		if not _attack_hit_done:
-			var hit_landed := _perform_melee_check(_active_move["radius"], _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], _active_move["is_strong_mp"], false, _active_move["fx_color"], false, true)
+			var bounce_flag: bool = bool(_active_move.get("causes_bounce", false))
+			var bounce_v: float = float(_active_move.get("bounce_vy", 8.2))
+			var hit_landed := _perform_melee_check(_active_move["radius"], _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], _active_move["is_strong_mp"], false, _active_move["fx_color"], false, true, 0.0, bounce_flag, bounce_v)
 			if hit_landed or is_on_floor():
 				_attack_hit_done = true
+				_combo_kind = "c"
+				_combo_step = 0
+				_combo_reset_timer = 0.88
 				_spawn_attack_vfx()
 				VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.15, 0.0), _active_move["fx_color"], 0.4, 3.6, 0.24)
 				if is_on_floor() and not hit_landed:
-					_perform_melee_check(_active_move["radius"], _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], _active_move["is_strong_mp"], false, _active_move["fx_color"], false, true)
+					_perform_melee_check(_active_move["radius"], _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], _active_move["is_strong_mp"], false, _active_move["fx_color"], false, true, 0.0, bounce_flag, bounce_v)
+				elif not is_on_floor():
+					velocity.y = minf(velocity.y, -12.0)
 				_attack_elapsed = windup + active
 		return
 
@@ -3385,7 +3805,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		return
 
 	if _special_mode == "rubber_gatling":
-		# Luffy Gear 2 Jet Gatling: 4 waves of blazing crimson Haki fists + giant finisher!
+		# Luffy Gear 2 Jet Gatling: 4 waves of blazing crimson Haki fists (sticky hits 1-3 -> giant bounce finisher!)
 		while _multi_hit_stage < 4 and active_progress >= float(_multi_hit_stage) / 4.0:
 			var is_fin := (_multi_hit_stage == 3)
 			_multi_hit_stage += 1
@@ -3394,8 +3814,12 @@ func _handle_active_frames(windup: float, active: float) -> void:
 				VfxHelper.spawn_rubber_arm(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), facing_dir, 6.2, 0.56, 0.30)
 				VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 2.5, Color(1.0, 0.22, 0.24), 0.5, 4.8, 0.26)
 				VfxHelper.spawn_haki_lightning(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 2.4, 3.8, 8, 0.38)
-			SfxHelper.play(vfx_parent, "hit_heavy" if is_fin else "hit_light", -6.0, 1.05 + float(_multi_hit_stage) * 0.08)
-			_perform_melee_check(4.2, 11.0 if is_fin else 5.5, 19.5 if is_fin else 3.5, 6.4 if is_fin else 1.2, 0.84 if is_fin else 0.32, is_fin, false, Color(0.96, 0.18, 0.24), is_fin, is_fin)
+				if camera_rig:
+					camera_rig.add_shake(0.76)
+					camera_rig.add_fov_punch(5.5)
+					camera_rig.trigger_impact_frame(2, Color(0.96, 0.18, 0.24), 0.24)
+			SfxHelper.play(vfx_parent, "hit_critical" if is_fin else "hit_light", -4.5 if is_fin else -6.5, 1.0 if is_fin else (1.02 + float(_multi_hit_stage) * 0.08))
+			_perform_melee_check(4.4, 12.0 if is_fin else 5.5, 21.0 if is_fin else 1.6, 7.2 if is_fin else 0.8, 0.92 if is_fin else 0.38, is_fin, false, Color(0.96, 0.18, 0.24), is_fin, is_fin, 0.0, is_fin, 8.3)
 		return
 
 	if _special_mode == "aim_chidori":
@@ -3593,6 +4017,8 @@ func _handle_active_frames(windup: float, active: float) -> void:
 						var score := (20.0 if not f.is_on_floor() else 0.0) - d
 						if f == _aim_locked_target:
 							score += 8.0
+						if f == _last_attack_target:
+							score += 12.0
 						if score > best_score:
 							best_score = score
 							best_t = f
@@ -3618,8 +4044,8 @@ func _handle_active_frames(windup: float, active: float) -> void:
 					camera_rig.add_shake(0.76)
 					camera_rig.add_fov_punch(5.8)
 					camera_rig.trigger_impact_frame(2, Color(0.25, 0.92, 1.0), 0.24)
-			SfxHelper.play(vfx_parent, "hit_heavy" if is_fin else "dash", -5.0, 1.15 + float(idx) * 0.18)
-			_perform_melee_check(3.4, 12.0 if is_fin else 7.5, 17.5 if is_fin else 2.2, -6.0 if is_fin else 4.2, 1.0 if is_fin else 0.55, is_fin, false, Color(0.25, 0.92, 1.0), is_fin, is_fin)
+			SfxHelper.play(vfx_parent, "hit_critical" if is_fin else "dash", -4.5 if is_fin else -5.5, 1.08 if is_fin else (1.15 + float(idx) * 0.18))
+			_perform_melee_check(3.6, 13.0 if is_fin else 7.5, 17.5 if is_fin else 1.2, -6.5 if is_fin else 3.2, 1.0 if is_fin else 0.58, is_fin, false, Color(0.25, 0.92, 1.0), is_fin, is_fin, 0.0, is_fin, 8.4)
 		return
 
 	if _special_mode == "aim_leesin_q":
@@ -3646,7 +4072,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 			_multi_hit_stage += 1
 			_spawn_attack_vfx()
 			var reach_m: float = style_cfg["reach_mult"]
-			_perform_melee_check(
+			var m_hit := _perform_melee_check(
 				float(_active_move["radius"]) * reach_m,
 				float(_active_move["damage"]),
 				float(_active_move["kb_horiz"]) if is_last else 0.6,
@@ -3656,8 +4082,13 @@ func _handle_active_frames(windup: float, active: float) -> void:
 				bool(_active_move["opens_chase"]) if is_last else false,
 				_active_move["fx_color"],
 				bool(_active_move.get("breaks_guard", false)) if is_last else false,
-				bool(_active_move.get("causes_knockdown", false)) if is_last else false
+				bool(_active_move.get("causes_knockdown", false)) if is_last else false,
+				0.0,
+				bool(_active_move.get("causes_bounce", false)) if is_last else false,
+				float(_active_move.get("bounce_vy", 8.0))
 			)
+			if is_last and not m_hit and bool(_active_move.get("spawns_projectile", false)):
+				_spawn_move_projectile()
 		return
 
 	if _attack_hit_done:
@@ -3704,7 +4135,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 			camera_rig.add_shake(0.90)
 			camera_rig.add_fov_punch(6.6)
 			camera_rig.trigger_impact_frame(2, Color(1.0, 0.42, 0.08), 0.28)
-		_perform_line_pierce(12.5, 2.5, 31.0, 21.5, 8.2, 1.05, Color(1.0, 0.42, 0.08), true, true)
+		_perform_line_pierce(12.5, 2.5, 31.0, 21.5, 8.2, 1.05, Color(1.0, 0.42, 0.08), true, true, false, 0.0, true, 8.2)
 		return
 
 	if _special_mode == "aim_law_shambles":
@@ -3804,7 +4235,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 			camera_rig.add_shake(0.86)
 			camera_rig.add_fov_punch(6.2)
 			camera_rig.trigger_impact_frame(2, Color(1.0, 0.42, 0.08), 0.26)
-		_perform_line_pierce(9.5, 2.8, 28.0, 21.0, 8.0, 1.0, Color(1.0, 0.42, 0.08), true, true)
+		_perform_line_pierce(9.5, 2.8, 28.0, 21.0, 8.0, 1.0, Color(1.0, 0.42, 0.08), true, true, false, 0.0, true, 8.0)
 		return
 
 	if _special_mode == "aim_pain_bansho":
@@ -4155,7 +4586,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 			camera_rig.add_shake(0.85)
 			camera_rig.add_fov_punch(6.0)
 			camera_rig.trigger_impact_frame(2, Color(0.32, 0.90, 1.0), 0.24)
-		_perform_aoe_at(target_p, 4.6, 27.0, 18.5, 8.0, 1.0, false, Color(0.32, 0.90, 1.0), true, true)
+		_perform_aoe_at(target_p, 4.6, 27.0, 18.5, 8.0, 1.0, false, Color(0.32, 0.90, 1.0), true, true, 0.0, true, 8.0)
 		return
 
 	if _special_mode == "lightning_kirin":
@@ -4237,22 +4668,31 @@ func _handle_active_frames(windup: float, active: float) -> void:
 				drop_pos = res["position"]
 		VfxHelper.spawn_burst(vfx_parent, drop_pos + Vector3(0.0, 0.3, 0.0), _active_move["fx_color"], 0.65, 4.2, 0.32)
 		VfxHelper.spawn_shockwave_ring(vfx_parent, drop_pos + Vector3(0.0, 0.12, 0.0), _active_move["fx_color"], 0.55, 4.8, 0.30)
-		_perform_aoe_at(drop_pos, _active_move["radius"], _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], _active_move["is_strong_mp"], _active_move["fx_color"], false, true)
+		_perform_aoe_at(drop_pos, _active_move["radius"], _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], _active_move["is_strong_mp"], _active_move["fx_color"], false, true, 0.0, bool(_active_move.get("causes_bounce", false)), float(_active_move.get("bounce_vy", 8.0)))
 		return
 
 	_spawn_attack_vfx()
 
-	if _active_move.get("spawns_projectile", false):
-		_spawn_move_projectile()
-		if _special_mode == "cyber_slash" or (is_awakened and accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO):
-			_perform_melee_check(_active_move["radius"], _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], false, false, _active_move["fx_color"], false, false)
-		return
-
-	# Standard melee hit
 	var reach_mult: float = style_cfg["reach_mult"]
 	var rad: float = _active_move["radius"] * (reach_mult if _special_mode != "bat_swing" else 1.0)
 	var breaks_g: bool = _active_move.get("breaks_guard", false)
 	var kd: bool = _active_move.get("causes_knockdown", false) or float(_active_move["kb_horiz"]) >= 15.5
+	var c_bounce: bool = bool(_active_move.get("causes_bounce", false))
+	var b_vy: float = float(_active_move.get("bounce_vy", 8.0))
+
+	if _active_move.get("spawns_projectile", false):
+		if _special_mode == "cyber_slash" or (is_awakened and accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO):
+			_spawn_move_projectile()
+			_perform_melee_check(_active_move["radius"], _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], false, false, _active_move["fx_color"], false, false, 0.0, c_bounce, b_vy)
+		elif _special_mode == "":
+			var melee_hit := _perform_melee_check(rad, _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], _active_move["is_strong_mp"], _active_move["opens_chase"], _active_move["fx_color"], breaks_g, kd, 0.0, c_bounce, b_vy)
+			if not melee_hit:
+				_spawn_move_projectile()
+		else:
+			_spawn_move_projectile()
+		return
+
+	# Standard melee hit
 	var landed := _perform_melee_check(
 		rad,
 		_active_move["damage"],
@@ -4263,7 +4703,10 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		_active_move["opens_chase"],
 		_active_move["fx_color"],
 		breaks_g,
-		kd
+		kd,
+		0.0,
+		c_bounce,
+		b_vy
 	)
 
 	if _special_mode == "bat_swing" and landed:
@@ -4340,7 +4783,9 @@ func _perform_melee_check(
 	fx_color: Color,
 	breaks_guard: bool = false,
 	causes_knockdown: bool = false,
-	inflict_freeze: float = 0.0
+	inflict_freeze: float = 0.0,
+	causes_bounce: bool = false,
+	bounce_vy: float = 8.0
 ) -> bool:
 	var hit_origin := global_position + Vector3(0.0, 0.9, 0.0) + facing_dir * (radius * 0.55)
 	var hit_any := false
@@ -4358,7 +4803,7 @@ func _perform_melee_check(
 			if kb_dir.length_squared() < 0.001:
 				kb_dir = facing_dir
 			kb_dir = kb_dir.normalized()
-			var landed := target.receive_hit(self, damage, kb_dir, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, causes_knockdown, opens_chase)
+			var landed := target.receive_hit(self, damage, kb_dir, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, causes_knockdown, opens_chase, causes_bounce, bounce_vy)
 			if landed:
 				hit_any = true
 				if inflict_freeze > 0.0 and target.state != State.GUARD and not target.is_dead_or_respawning:
@@ -4377,7 +4822,9 @@ func _perform_line_pierce(
 	breaks_guard: bool = false,
 	causes_knockdown: bool = false,
 	opens_chase: bool = false,
-	inflict_freeze: float = 0.0
+	inflict_freeze: float = 0.0,
+	causes_bounce: bool = false,
+	bounce_vy: float = 8.0
 ) -> void:
 	for node in get_tree().get_nodes_in_group("fighters"):
 		if node == self or not is_instance_valid(node) or is_allied_with(node):
@@ -4385,7 +4832,7 @@ func _perform_line_pierce(
 		var target := node as FighterBase
 		if target == null or target.is_dead_or_respawning:
 			continue
-		if absf(target.global_position.y - global_position.y) > 2.2:
+		if absf(target.global_position.y - global_position.y) > 3.6:
 			continue
 		var rel := target.global_position - global_position
 		rel.y = 0.0
@@ -4393,7 +4840,7 @@ func _perform_line_pierce(
 		if along >= -0.3 and along <= length:
 			var perp := (rel - facing_dir * along).length()
 			if perp <= width:
-				var landed := target.receive_hit(self, damage, facing_dir, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, causes_knockdown, opens_chase)
+				var landed := target.receive_hit(self, damage, facing_dir, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, causes_knockdown, opens_chase, causes_bounce, bounce_vy)
 				if landed:
 					if inflict_freeze > 0.0 and target.state != State.GUARD and not target.is_dead_or_respawning:
 						target.apply_freeze(inflict_freeze)
@@ -4410,7 +4857,9 @@ func _perform_aoe_at(
 	fx_color: Color,
 	breaks_guard: bool = false,
 	causes_knockdown: bool = false,
-	inflict_freeze: float = 0.0
+	inflict_freeze: float = 0.0,
+	causes_bounce: bool = false,
+	bounce_vy: float = 8.0
 ) -> void:
 	for node in get_tree().get_nodes_in_group("fighters"):
 		if node == self or not is_instance_valid(node) or is_allied_with(node):
@@ -4423,7 +4872,7 @@ func _perform_aoe_at(
 			kb_dir.y = 0.0
 			if kb_dir.length_squared() < 0.001:
 				kb_dir = facing_dir
-			var landed := target.receive_hit(self, damage, kb_dir.normalized(), kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, causes_knockdown)
+			var landed := target.receive_hit(self, damage, kb_dir.normalized(), kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, causes_knockdown, false, causes_bounce, bounce_vy)
 			if landed:
 				if inflict_freeze > 0.0 and target.state != State.GUARD and not target.is_dead_or_respawning:
 					target.apply_freeze(inflict_freeze)
@@ -4500,6 +4949,9 @@ func _spawn_move_projectile() -> void:
 	})
 
 func on_attack_landed(is_strong_mp: bool, target: FighterBase, opens_chase: bool) -> void:
+	_attack_landed_this_move = true
+	if is_instance_valid(target) and not target.is_dead_or_respawning:
+		_last_attack_target = target
 	var gain := 6.0 if is_strong_mp else 3.0
 	mp = minf(max_mp, mp + gain)
 	if not is_awakened:
@@ -4538,7 +4990,9 @@ func receive_hit(
 	fx_color: Color,
 	breaks_guard: bool = false,
 	causes_knockdown: bool = false,
-	opens_chase: bool = false
+	opens_chase: bool = false,
+	causes_bounce: bool = false,
+	bounce_vy: float = 8.0
 ) -> bool:
 	if is_dead_or_respawning or is_invincible():
 		return false
@@ -4550,6 +5004,9 @@ func receive_hit(
 			return false
 		_down_otg_used = true
 		is_down_hit = true
+
+	if is_instance_valid(attacker):
+		_last_attacker = attacker
 
 	var flat_dir := Vector3(kb_dir.x, 0.0, kb_dir.z).normalized()
 	if flat_dir.length_squared() < 0.001:
@@ -4591,6 +5048,13 @@ func receive_hit(
 			sd_rig.set_frozen(false)
 		VfxHelper.spawn_gpu_particles(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), Color(0.62, 0.96, 1.0), 18, 8.5, 0.35, 0.11)
 
+	var atk_move_id: String = str(attacker._active_move.get("id", "")) if is_instance_valid(attacker) else ""
+	var atk_hitstop_bonus: float = float(attacker._active_move.get("hitstop_bonus", 0.0)) if is_instance_valid(attacker) else 0.0
+	var is_finisher_move: bool = atk_move_id in ["c5", "x3", "c_chase", "x_chase", "x_chase_2", "charge_break"] or (atk_move_id == "c4" and is_instance_valid(attacker) and attacker.style_cfg.get("c_combo", []).size() == 4)
+	var is_ultimate_move: bool = atk_move_id.begins_with("z_") or atk_move_id.begins_with("d_z_") or atk_move_id.begins_with("j_z_") or damage >= 24.0
+	var is_critical: bool = is_guard_broken or is_back_hit or was_frozen or (is_instance_valid(attacker) and attacker.is_awakened and (is_finisher_move or is_ultimate_move or damage >= 18.0))
+	var is_heavy: bool = is_guard_broken or causes_knockdown or is_finisher_move or is_ultimate_move or (damage >= 13.0 or kb_horiz >= 10.0 or kb_vert >= 5.0)
+
 	var dmg_mult := 0.2 if is_guarding else (1.15 if is_back_hit else (0.75 if is_down_hit else 1.0))
 	if was_frozen:
 		dmg_mult *= 1.25
@@ -4599,8 +5063,15 @@ func receive_hit(
 	var final_kbh := kb_horiz * (0.15 if is_guarding else (0.65 if is_down_hit else 1.0))
 	var final_kbv := kb_vert * (0.1 if is_guarding else 1.0)
 	if not is_guard_broken and kb_horiz < 25.0:
-		final_kbh *= GLOBAL_KB_HORIZ_SCALE
-		final_kbv *= GLOBAL_KB_VERT_SCALE
+		if is_ultimate_move or kb_horiz >= 20.0:
+			final_kbh *= 0.96
+			final_kbv *= 0.92
+		elif is_finisher_move or causes_knockdown or kb_horiz >= 12.0:
+			final_kbh *= 0.84
+			final_kbv *= 0.88
+		else:
+			final_kbh *= GLOBAL_KB_HORIZ_SCALE
+			final_kbv *= GLOBAL_KB_VERT_SCALE
 	if is_down_hit:
 		final_kbv = maxf(final_kbv, 5.8)
 
@@ -4634,7 +5105,6 @@ func receive_hit(
 		velocity.y = final_kbv
 
 	var hit_pos := global_position + Vector3(0.0, 1.0, 0.0)
-	var is_heavy := is_guard_broken or causes_knockdown or (damage >= 13.0 or kb_horiz >= 11.0 or kb_vert >= 5.0)
 
 	VfxHelper.spawn_burst(
 		vfx_parent,
@@ -4653,18 +5123,36 @@ func receive_hit(
 	)
 
 	if is_guarding:
-		apply_hitstop(0.032)
+		apply_hitstop(HITSTOP_GUARD, 0.025, flat_dir)
 		if is_instance_valid(attacker):
-			attacker.apply_hitstop(0.032)
+			attacker.apply_hitstop(HITSTOP_GUARD * 0.85, 0.0)
 		if camera_rig:
 			camera_rig.add_shake(0.16)
 		VfxHelper.spawn_damage_popup(vfx_parent, global_position, "GUARD!", Color(0.35, 0.88, 1.0))
-		SfxHelper.play(vfx_parent, "guard", -7.0, randf_range(0.95, 1.08))
+		SfxHelper.play(vfx_parent, "guard", -6.0, randf_range(0.95, 1.08))
 	else:
 		state = State.STUNNED
 		_hitstun_timer = maxf(hitstun * (1.35 if is_guard_broken else 1.0), GUARD_CRUSH_STUN if is_guard_broken else 0.0)
 		_pending_knockdown = causes_knockdown or is_guard_broken or is_down_hit or kb_horiz >= 15.5
 		_airborne_chase_grace_timer = AIRBORNE_CHASE_GRACE if opens_chase else 0.0
+
+		# Ground Bounce handling (instant pop on grounded downward slams, or armed for landing bounce!)
+		var triggered_instant_bounce := false
+		if not is_down_hit and not _ground_bounce_done and (causes_bounce or final_kbv <= -1.5 or (is_finisher_move and final_kbv >= 4.0) or is_ultimate_move):
+			if is_on_floor() and (causes_bounce or final_kbv <= -1.5):
+				triggered_instant_bounce = true
+				_ground_bounce_done = true
+				_pending_ground_bounce = false
+				_pending_knockdown = true
+				velocity.y = clampf(bounce_vy, 6.8, 8.8)
+				_airborne_chase_grace_timer = maxf(_airborne_chase_grace_timer, 0.45)
+				VfxHelper.spawn_dust(vfx_parent, global_position, 5)
+				VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.12, 0.0), Color(1.0, 0.80, 0.30), 0.35, 3.6, 0.24)
+				SfxHelper.play(vfx_parent, "ground_bounce", -5.5, randf_range(0.96, 1.06))
+			else:
+				_pending_ground_bounce = true
+				_ground_bounce_vel_y = clampf(bounce_vy, 6.6, 8.6)
+
 		if is_guard_broken:
 			guard_hp = 0.0
 			_is_guard_crushed = true
@@ -4680,19 +5168,37 @@ func receive_hit(
 		_grabbed_target = null
 		if sd_rig:
 			sd_rig.trigger_hit_flash(0.11 if is_guard_broken else (0.09 if is_heavy else 0.065))
-		var stop_t := 0.10 if is_guard_broken else (HITSTOP_HEAVY if is_heavy else HITSTOP_LIGHT)
-		apply_hitstop(stop_t)
+
+		# 5-tier fighting-game hitstop + victim micro-shake!
+		var stop_t: float
+		var shake_amp: float
+		if is_guard_broken or is_ultimate_move:
+			stop_t = HITSTOP_ULTIMATE + atk_hitstop_bonus * 0.5
+			shake_amp = 0.10
+		elif is_finisher_move or (is_critical and is_heavy):
+			stop_t = HITSTOP_FINISHER + atk_hitstop_bonus
+			shake_amp = 0.085
+		elif is_heavy:
+			stop_t = HITSTOP_HEAVY + atk_hitstop_bonus
+			shake_amp = 0.065
+		else:
+			stop_t = HITSTOP_LIGHT
+			shake_amp = 0.032
+		apply_hitstop(stop_t, shake_amp, flat_dir)
 		if is_instance_valid(attacker):
-			attacker.apply_hitstop(stop_t)
+			attacker.apply_hitstop(stop_t * 0.85, 0.0)
+
 		if camera_rig:
-			camera_rig.add_shake(0.68 if is_guard_broken else (0.46 if is_heavy else 0.18))
+			camera_rig.add_shake(0.68 if is_guard_broken else (0.56 if is_ultimate_move else (0.46 if is_heavy else 0.18)))
 			if is_guard_broken:
 				camera_rig.add_fov_punch(6.0)
 				camera_rig.trigger_slowmo(0.28, 0.15)
 				camera_rig.trigger_impact_frame(2, Color(1.0, 0.85, 0.15), 0.24)
-			elif damage >= 24.0:
+			elif damage >= 24.0 or is_ultimate_move:
 				camera_rig.add_fov_punch(4.8)
 				camera_rig.trigger_impact_frame(2, fx_color, 0.22)
+			elif is_finisher_move:
+				camera_rig.add_fov_punch(4.0)
 			elif is_heavy:
 				camera_rig.add_fov_punch(3.2)
 		if is_heavy:
@@ -4711,13 +5217,23 @@ func receive_hit(
 		elif is_down_hit:
 			pop_txt = "DOWN HIT! -%d" % int(round(final_dmg))
 			pop_col = Color(1.0, 0.42, 0.85)
+		elif triggered_instant_bounce:
+			pop_txt = "BOUNCE! -%d" % int(round(final_dmg))
+			pop_col = Color(1.0, 0.82, 0.22)
 		elif is_heavy:
 			pop_col = Color(1.0, 0.88, 0.22)
 		VfxHelper.spawn_damage_popup(vfx_parent, global_position, pop_txt, pop_col)
+
+		var combo_n := attacker._hit_combo_count if is_instance_valid(attacker) else 0
 		if is_guard_broken:
-			SfxHelper.play(vfx_parent, "guard_break", -4.0)
+			SfxHelper.play(vfx_parent, "guard_break", -3.5)
+		elif is_critical or is_ultimate_move or is_finisher_move:
+			SfxHelper.play(vfx_parent, "hit_critical", -4.5, randf_range(0.95, 1.06))
+		elif is_heavy:
+			SfxHelper.play(vfx_parent, "hit_heavy", -5.0, randf_range(0.93, 1.06))
 		else:
-			SfxHelper.play(vfx_parent, "hit_heavy" if is_heavy else "hit_light", -5.5 if is_heavy else -9.0, randf_range(0.92, 1.08))
+			var light_pitch := 0.96 + minf(float(combo_n), 6.0) * 0.03 + randf_range(-0.02, 0.02)
+			SfxHelper.play(vfx_parent, "hit_light", -7.5, light_pitch)
 
 		if is_instance_valid(attacker):
 			var to_atk := attacker.global_position - global_position

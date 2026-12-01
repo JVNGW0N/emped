@@ -174,6 +174,9 @@ func _run_all() -> void:
 	_assert(main.current_mode == MainGame.GameMode.CHALLENGE and main.challenge_wave == 1 and main._all_fighters.size() == 3 and has_straw_hat, "challenge_mode_and_strawhat_costume")
 
 	# 14) Authentic GetAmped Z Lock-On: holding Z enters stationary AIMING stance (feet locked!), hides range-ring/dots, & direction keys cleanly turn/switch aim!
+	for f in main._all_fighters:
+		if f is EnemyAIFighter:
+			(f as EnemyAIFighter)._ai_attack_cooldown = 99.0
 	var rem := RemotePlayerFighter.new()
 	main.add_child(rem)
 	rem.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
@@ -497,6 +500,185 @@ func _run_all() -> void:
 		"perf_optimizations_and_zero_shadow_vfx",
 		"reused=%s vfx_shad_off=%s cnt=%d bg_off=%s ortho=%s style=%s cap=%s(%d)" % [str(floor_reused), str(vfx_shadow_off), vfx_mesh_count, str(bg_shadow_off), str(sun_ortho), str(style_ok), str(cap_ok), main.effects_node.get_child_count()]
 	)
+
+	# 35) 5-tier hitstop + victim micro-shake, Ground Bounce, and Wall Bounce
+	main.selected_stage = ArenaBuilder.StageId.SKY_ARENA
+	main.start_mode(MainGame.GameMode.DUEL_1V1)
+	await _step(8)
+	player = main.get_node("Player")
+	enemy = main.get_node("EnemyAI")
+	var hs_order_ok: bool = (
+		FighterBase.HITSTOP_GUARD < FighterBase.HITSTOP_LIGHT
+		and FighterBase.HITSTOP_LIGHT < FighterBase.HITSTOP_HEAVY
+		and FighterBase.HITSTOP_HEAVY < FighterBase.HITSTOP_FINISHER
+		and FighterBase.HITSTOP_FINISHER < FighterBase.HITSTOP_ULTIMATE
+	)
+	player.reset_for_match(Vector3(-1.5, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.5, 0.05, 0.0), Vector3.LEFT)
+	enemy._ai_attack_cooldown = 99.0
+	await _step(6)
+	enemy.receive_hit(player, 16.0, Vector3.RIGHT, 12.0, -5.5, 0.85, Color.ORANGE, false, true, false, true, 8.2)
+	var shake_armed: bool = enemy._hitstop_shake_amp > 0.02 and enemy._hitstop_timer >= FighterBase.HITSTOP_HEAVY
+	var bounce_ok: bool = enemy._ground_bounce_done and enemy.velocity.y >= 6.0 and enemy._airborne_chase_grace_timer > 0.0
+	await _step(12)
+	var shake_reset_ok: bool = enemy.visual_root.position.length() < 0.001
+	# Wall Bounce against NorthRailWall (z = -12.15)
+	player.reset_for_match(Vector3(0.0, 0.05, -9.2), Vector3.FORWARD)
+	enemy.reset_for_match(Vector3(0.0, 0.05, -10.8), Vector3.BACK)
+	enemy._ai_attack_cooldown = 99.0
+	await _step(6)
+	var wb_hp_pre: float = enemy.hp
+	enemy.receive_hit(player, 18.0, Vector3.FORWARD, 18.0, 4.0, 0.90, Color.ORANGE, false, true)
+	await _step(18)
+	var wb_ok: bool = enemy._wall_bounce_cd > 0.0 and enemy.knockback_vel.z > 4.0 and enemy.velocity.y > 3.5 and enemy.hp < wb_hp_pre
+	_assert(
+		hs_order_ok and shake_armed and bounce_ok and shake_reset_ok and wb_ok,
+		"hitstop_tiers_bounce_and_wall_bounce",
+		"hs=%s shake=%s bounce=%s reset=%s wb=%s(cd=%.2f kz=%.2f vy=%.2f)" % [str(hs_order_ok), str(shake_armed), str(bounce_ok), str(shake_reset_ok), str(wb_ok), enemy._wall_bounce_cd, enemy.knockback_vel.z, enemy.velocity.y]
+	)
+
+	# 36) Flagship 5 (Kaido, Luffy, Naruto, Itachi, Yasuo): C->C->C->X, cx->Z+XC cancel, D+C->X, V+X->Z+XC
+	var flagship_cases: Array = [
+		[CharacterStyleData.AccessoryId.OP_KAIDO, "z_kaido_flaming_dragon"],
+		[CharacterStyleData.AccessoryId.RUBBER_FIST, "z_gatling"],
+		[CharacterStyleData.AccessoryId.RASENGAN_SCROLL, "z_rasenshuriken"],
+		[CharacterStyleData.AccessoryId.NARUTO_ITACHI, "z_susanoo"],
+		[CharacterStyleData.AccessoryId.LOL_YASUO, "z_last_breath"],
+	]
+	var flagship_all_ok := true
+	var flagship_detail := ""
+	var prev_brain := (enemy as EnemyAIFighter).brain_mode if enemy is EnemyAIFighter else EnemyAIFighter.BrainMode.FIGHT
+	if enemy is EnemyAIFighter:
+		(enemy as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
+	for fc in flagship_cases:
+		var acc_id: CharacterStyleData.AccessoryId = fc[0]
+		var exp_ult: String = fc[1]
+		var prof := CharacterStyleData.get_flagship_combo_profile(acc_id)
+		var prof_ok: bool = CharacterStyleData.is_flagship_accessory(acc_id) and not prof.is_empty()
+
+		# (a) C1 -> C2 -> C3 -> X (cx_branch) -> Z+XC hit-cancel!
+		player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+		enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
+		enemy._ai_attack_cooldown = 99.0
+		player.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+		player.equip_accessory(acc_id)
+		player.mp = 100.0
+		enemy.max_hp = 300.0
+		enemy.hp = 300.0
+		await _step(6)
+		player.try_weak_attack() # C1
+		var saw_c2 := false
+		var saw_c3 := false
+		var saw_cx := false
+		var saw_ult := false
+		for _f in 120:
+			await _step(1)
+			var mid: String = str(player._active_move.get("id", ""))
+			if mid == "c1" and player._attack_landed_this_move and not saw_c2:
+				player.try_weak_attack()
+			elif mid == "c2":
+				saw_c2 = true
+				if player._attack_landed_this_move and not saw_c3:
+					player.try_weak_attack()
+			elif mid == "c3":
+				saw_c3 = true
+				if player._attack_landed_this_move and not saw_cx:
+					player.try_strong_attack()
+			elif mid == "cx_branch":
+				saw_cx = true
+				if player._attack_landed_this_move and not saw_ult:
+					player.try_special_skill()
+			elif mid == exp_ult:
+				saw_ult = true
+				break
+		await _step(46)
+		var ult_end_hp: float = enemy.hp
+		var ult_dmg_ok: bool = ult_end_hp < 230.0
+
+		# (b) D+C non-knockdown starter -> X (cx_branch) cancel
+		player.reset_for_match(Vector3(-1.4, 0.05, 0.0), Vector3.RIGHT)
+		enemy.reset_for_match(Vector3(0.6, 0.05, 0.0), Vector3.LEFT)
+		enemy._ai_attack_cooldown = 99.0
+		enemy.hp = 300.0
+		await _step(6)
+		player.start_dash()
+		player.try_weak_attack() # D+C
+		var dc_no_kd := false
+		var dc_to_cx := false
+		for _f in 60:
+			await _step(1)
+			var mid: String = str(player._active_move.get("id", ""))
+			if mid == "d_c" and player._attack_landed_this_move and not dc_to_cx:
+				dc_no_kd = (enemy.state == FighterBase.State.STUNNED and not enemy._pending_knockdown)
+				player.try_strong_attack()
+			elif mid == "cx_branch":
+				dc_to_cx = true
+				break
+
+		# (c) V+X (air_dive) bounce -> Z+XC cancel
+		player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+		enemy.reset_for_match(Vector3(0.5, 0.05, 0.0), Vector3.LEFT)
+		enemy._ai_attack_cooldown = 99.0
+		player.mp = 100.0
+		enemy.hp = 300.0
+		await _step(6)
+		player.try_jump()
+		await _step(5)
+		player.try_strong_attack() # V+X
+		var vx_bounce := false
+		var vx_to_ult := false
+		for _f in 70:
+			await _step(1)
+			var mid: String = str(player._active_move.get("id", ""))
+			if enemy._ground_bounce_done:
+				vx_bounce = true
+			if mid == "air_x" and player._attack_hit_done and not vx_to_ult:
+				player.try_special_skill()
+			elif mid == exp_ult:
+				vx_to_ult = true
+				break
+
+		if not (prof_ok and saw_c2 and saw_c3 and saw_cx and saw_ult and ult_dmg_ok and dc_no_kd and dc_to_cx and vx_bounce and vx_to_ult):
+			flagship_all_ok = false
+			flagship_detail += "[acc=%d prof=%s c2=%s c3=%s cx=%s ult=%s hp=%.1f dc=%s/%s vx=%s/%s] " % [
+				int(acc_id), str(prof_ok), str(saw_c2), str(saw_c3), str(saw_cx), str(saw_ult), ult_end_hp, str(dc_no_kd), str(dc_to_cx), str(vx_bounce), str(vx_to_ult)
+			]
+
+	if enemy is EnemyAIFighter:
+		(enemy as EnemyAIFighter).set_brain_mode(prev_brain)
+	enemy.max_hp = 100.0
+	_assert(flagship_all_ok, "flagship_5_combo_chains_and_cancels", flagship_detail)
+
+	# 37) SfxHelper punchy layered waveforms for light/heavy/critical/guard/awakening/bounce
+	var sfx_keys := [
+		"hit_light", "hit_heavy", "hit_critical", "guard", "guard_break",
+		"awakening", "awakening_stage2", "ground_bounce", "wall_bounce", "cancel_flash"
+	]
+	var sfx_all_ok := true
+	var sfx_detail := ""
+	var sfx_sizes: Dictionary = {}
+	for k in sfx_keys:
+		var wav := SfxHelper._get_stream(k)
+		var peak := 0
+		if wav != null and wav.data.size() >= 4:
+			var n_samp := wav.data.size() / 2
+			for i in range(0, n_samp, 4):
+				var lo := int(wav.data[i * 2])
+				var hi := int(wav.data[i * 2 + 1])
+				var val := lo | (hi << 8)
+				if val >= 32768:
+					val -= 65536
+				peak = maxi(peak, absi(val))
+			sfx_sizes[k] = wav.data.size()
+		if wav == null or wav.format != AudioStreamWAV.FORMAT_16_BITS or wav.mix_rate != SfxHelper.SAMPLE_RATE or peak < 8000:
+			sfx_all_ok = false
+			sfx_detail += "[%s peak=%d size=%d] " % [k, peak, wav.data.size() if wav else -1]
+	var dur_order_ok: bool = (
+		int(sfx_sizes.get("hit_light", 0)) < int(sfx_sizes.get("hit_heavy", 0))
+		and int(sfx_sizes.get("hit_heavy", 0)) < int(sfx_sizes.get("hit_critical", 0))
+		and int(sfx_sizes.get("hit_critical", 0)) < int(sfx_sizes.get("awakening", 0))
+	)
+	_assert(sfx_all_ok and dur_order_ok, "sfx_helper_punchy_waveforms", "%s order=%s sizes=%s" % [sfx_detail, str(dur_order_ok), str(sfx_sizes)])
 
 	print("=== VERIFY SUMMARY: %d passed, %d failed ===" % [_passed, _failures.size()])
 	quit(0 if _failures.is_empty() else 1)

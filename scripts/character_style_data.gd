@@ -82,6 +82,192 @@ static func get_effective_stats(style_id: StyleId, acc_id: AccessoryId) -> Dicti
 
 static var _style_cache: Dictionary = {}
 static var _acc_cache: Dictionary = {}
+static var _flagship_cache: Dictionary = {}
+
+static func is_flagship_accessory(acc_id: AccessoryId) -> bool:
+	return acc_id in [
+		AccessoryId.OP_KAIDO,
+		AccessoryId.RUBBER_FIST,
+		AccessoryId.RASENGAN_SCROLL,
+		AccessoryId.NARUTO_ITACHI,
+		AccessoryId.LOL_YASUO,
+	]
+
+static func get_flagship_combo_profile(acc_id: AccessoryId) -> Dictionary:
+	if _flagship_cache.has(acc_id):
+		return _flagship_cache[acc_id]
+	var prof: Dictionary = _build_flagship_combo_profile(acc_id)
+	_flagship_cache[acc_id] = prof
+	return prof
+
+static func _build_flagship_combo_profile(acc_id: AccessoryId) -> Dictionary:
+	match acc_id:
+		AccessoryId.OP_KAIDO:
+			return {
+				"hit_cancel_ratio": 0.18,
+				"special_cancel_ratio": 0.10,
+				"air_x_cancel_ratio": 0.20,
+				"special_cancel_windup_mult": 0.72,
+				"c_sticky_kbh": 1.1,
+				"c_hitstun_min": 0.46,
+				"c_speed_mult": 0.94,
+				"c_finisher_kbh": 15.0,
+				"c_finisher_kbv": 5.2,
+				"c_finisher_bounce": true,
+				"cx_label": "팔재계 쇄도 올려치기!",
+				"cx_windup": 0.09,
+				"cx_recovery": 0.24,
+				"cx_kbh": 2.0,
+				"cx_kbv": 10.2,
+				"cx_hitstun": 1.00,
+				"cx_bounce": false,
+				"cx_breaks_guard_awk": true,
+				"x3_kbh": 16.5,
+				"x3_kbv": 5.6,
+				"dc_kbh": 3.8,
+				"dc_hitstun": 0.64,
+				"dc_windup": 0.070,
+				"dx_kbh": 15.5,
+				"air_x_kbh": 5.0,
+				"air_x_bounce_vy": 8.4,
+				"air_x_hitstun": 0.86,
+				"bounce_vy": 8.2,
+				"heavy_hitstop_bonus": 0.018,
+				"finisher_hitstop_bonus": 0.024,
+			}
+		AccessoryId.RUBBER_FIST:
+			return {
+				"hit_cancel_ratio": 0.12,
+				"special_cancel_ratio": 0.08,
+				"air_x_cancel_ratio": 0.18,
+				"special_cancel_windup_mult": 0.74,
+				"c_sticky_kbh": 1.0,
+				"c_hitstun_min": 0.44,
+				"c_speed_mult": 0.90,
+				"c_finisher_kbh": 14.5,
+				"c_finisher_kbv": 5.0,
+				"c_finisher_bounce": true,
+				"cx_label": "고무고무 도끼 올려치기!",
+				"cx_windup": 0.085,
+				"cx_recovery": 0.23,
+				"cx_kbh": 2.0,
+				"cx_kbv": 9.8,
+				"cx_hitstun": 0.98,
+				"cx_bounce": true,
+				"cx_breaks_guard_awk": true,
+				"x3_kbh": 16.0,
+				"x3_kbv": 5.4,
+				"dc_kbh": 3.6,
+				"dc_hitstun": 0.62,
+				"dc_windup": 0.065,
+				"dx_kbh": 15.0,
+				"air_x_kbh": 4.8,
+				"air_x_bounce_vy": 8.5,
+				"air_x_hitstun": 0.84,
+				"bounce_vy": 8.3,
+				"heavy_hitstop_bonus": 0.014,
+				"finisher_hitstop_bonus": 0.020,
+			}
+		AccessoryId.RASENGAN_SCROLL:
+			return {
+				"hit_cancel_ratio": 0.10,
+				"special_cancel_ratio": 0.08,
+				"air_x_cancel_ratio": 0.18,
+				"special_cancel_windup_mult": 0.70,
+				"c_sticky_kbh": 0.95,
+				"c_hitstun_min": 0.44,
+				"c_speed_mult": 0.89,
+				"c_finisher_kbh": 14.0,
+				"c_finisher_kbv": 4.8,
+				"c_finisher_bounce": true,
+				"cx_label": "그림자 분신 올려차기!",
+				"cx_windup": 0.082,
+				"cx_recovery": 0.22,
+				"cx_kbh": 1.9,
+				"cx_kbv": 9.9,
+				"cx_hitstun": 0.98,
+				"cx_bounce": false,
+				"cx_breaks_guard_awk": false,
+				"x3_kbh": 15.5,
+				"x3_kbv": 5.2,
+				"dc_kbh": 3.5,
+				"dc_hitstun": 0.62,
+				"dc_windup": 0.064,
+				"dx_kbh": 14.5,
+				"air_x_kbh": 4.6,
+				"air_x_bounce_vy": 8.3,
+				"air_x_hitstun": 0.84,
+				"bounce_vy": 8.0,
+				"heavy_hitstop_bonus": 0.012,
+				"finisher_hitstop_bonus": 0.018,
+			}
+		AccessoryId.NARUTO_ITACHI:
+			return {
+				"hit_cancel_ratio": 0.12,
+				"special_cancel_ratio": 0.08,
+				"air_x_cancel_ratio": 0.18,
+				"special_cancel_windup_mult": 0.72,
+				"c_sticky_kbh": 0.95,
+				"c_hitstun_min": 0.45,
+				"c_speed_mult": 0.90,
+				"c_finisher_kbh": 14.2,
+				"c_finisher_kbv": 5.0,
+				"c_finisher_bounce": true,
+				"cx_label": "환술 배후 올려베기!",
+				"cx_windup": 0.084,
+				"cx_recovery": 0.23,
+				"cx_kbh": 1.8,
+				"cx_kbv": 9.8,
+				"cx_hitstun": 0.98,
+				"cx_bounce": false,
+				"cx_breaks_guard_awk": true,
+				"x3_kbh": 15.8,
+				"x3_kbv": 5.4,
+				"dc_kbh": 3.6,
+				"dc_hitstun": 0.63,
+				"dc_windup": 0.064,
+				"dx_kbh": 14.8,
+				"air_x_kbh": 4.8,
+				"air_x_bounce_vy": 8.1,
+				"air_x_hitstun": 0.85,
+				"bounce_vy": 7.9,
+				"heavy_hitstop_bonus": 0.014,
+				"finisher_hitstop_bonus": 0.020,
+			}
+		AccessoryId.LOL_YASUO:
+			return {
+				"hit_cancel_ratio": 0.08,
+				"special_cancel_ratio": 0.06,
+				"air_x_cancel_ratio": 0.15,
+				"special_cancel_windup_mult": 0.68,
+				"c_sticky_kbh": 0.90,
+				"c_hitstun_min": 0.45,
+				"c_speed_mult": 0.88,
+				"c_finisher_kbh": 13.8,
+				"c_finisher_kbv": 6.2,
+				"c_finisher_bounce": true,
+				"cx_label": "질풍 역베기 파생!",
+				"cx_windup": 0.078,
+				"cx_recovery": 0.21,
+				"cx_kbh": 1.6,
+				"cx_kbv": 10.6,
+				"cx_hitstun": 1.04,
+				"cx_bounce": false,
+				"cx_breaks_guard_awk": false,
+				"x3_kbh": 14.5,
+				"x3_kbv": 6.4,
+				"dc_kbh": 3.4,
+				"dc_hitstun": 0.63,
+				"dc_windup": 0.060,
+				"dx_kbh": 14.2,
+				"air_x_kbh": 4.4,
+				"air_x_bounce_vy": 8.4,
+				"air_x_hitstun": 0.86,
+				"bounce_vy": 8.3,
+				"heavy_hitstop_bonus": 0.012,
+				"finisher_hitstop_bonus": 0.018,
+			}
+	return {}
 
 static func get_style_config(style_id: StyleId) -> Dictionary:
 	if _style_cache.has(style_id):
