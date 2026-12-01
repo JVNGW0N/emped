@@ -401,5 +401,60 @@ func _run_all() -> void:
 		"sticky=%.2f leesin=%.2f" % [sticky_kb, leesin_kb]
 	)
 
+	# 31) Reworked C multi-hit flurry & X stagger+launcher contract
+	var brawler_cfg := CharacterStyleData.get_style_config(CharacterStyleData.StyleId.BRAWLER)
+	var bc_list: Array = brawler_cfg.get("c_combo", [])
+	var bx_list: Array = brawler_cfg.get("x_combo", [])
+	var has_multihit := false
+	for mv in bc_list:
+		if int(mv.get("hits", 1)) >= 2:
+			has_multihit = true
+	var x1_mv: Dictionary = bx_list[0] if bx_list.size() >= 1 else {}
+	_assert(
+		bc_list.size() >= 4 and has_multihit and float(x1_mv.get("kb_vert", 0.0)) >= 8.5 and float(x1_mv.get("hitstun", 0.0)) >= 0.90 and bool(x1_mv.get("opens_chase", false)),
+		"c_multihit_and_x_stagger_launcher",
+		"c_cnt=%d multi=%s x1=%s" % [bc_list.size(), str(has_multihit), str(x1_mv)]
+	)
+
+	# 32) Kaido Hell Kite Full Azure Dragon Awakening + Super Armor
+	player.reset_for_match(Vector3(-1.5, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(1.5, 0.05, 0.0), Vector3.LEFT)
+	enemy._ai_attack_cooldown = 99.0
+	player.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+	player.equip_accessory(CharacterStyleData.AccessoryId.OP_KAIDO)
+	await _step(3)
+	player.awakening_gauge = 100.0
+	var kaido_aw := player.try_activate_awakening()
+	var dragon_rig_count := player.sd_rig.awakening_rig_root.get_child_count()
+	player.try_weak_attack()
+	var dragon_c1_tag: String = str(player._active_move.get("acc_vfx_tag", ""))
+	await _step(4)
+	player.invincible_timer = 0.0
+	var pre_sa_state := player.state
+	player.receive_hit(enemy, 6.0, Vector3.LEFT, 8.0, 0.0, 0.5, Color.WHITE)
+	var sa_kept_attack := (player.state == pre_sa_state and player.state != FighterBase.State.STUNNED)
+	_assert(
+		kaido_aw and dragon_rig_count >= 10 and dragon_c1_tag == "kaido_dragon_claw" and sa_kept_attack,
+		"kaido_dragon_form_hellkite_kit",
+		"aw=%s rig_cnt=%d c1=%s sa=%s state=%d" % [str(kaido_aw), dragon_rig_count, dragon_c1_tag, str(sa_kept_attack), player.state]
+	)
+
+	# 33) Floor decal renders well above flattened arena center medallion rings
+	main.selected_stage = ArenaBuilder.StageId.SKY_ARENA
+	main.start_mode(MainGame.GameMode.HQ_TRAINING)
+	await _step(4)
+	var ring_inner := main.find_child("CenterRingInner", true, false) as MeshInstance3D
+	var ring_top_y := 999.0
+	if ring_inner and ring_inner.mesh is CylinderMesh:
+		ring_top_y = ring_inner.global_position.y + float((ring_inner.mesh as CylinderMesh).height) * 0.5
+	VfxHelper.spawn_floor_decal(main.effects_node, Vector3.ZERO, 3.5, "magma", 1.2)
+	var decal_node := main.effects_node.get_node_or_null("FloorDecal") as Node3D
+	var decal_y := decal_node.global_position.y if decal_node else -1.0
+	_assert(
+		ring_top_y < 0.025 and decal_y >= 0.06 and decal_y > ring_top_y + 0.03,
+		"floor_decal_above_arena_rings",
+		"ring_top=%.4f decal_y=%.4f" % [ring_top_y, decal_y]
+	)
+
 	print("=== VERIFY SUMMARY: %d passed, %d failed ===" % [_passed, _failures.size()])
 	quit(0 if _failures.is_empty() else 1)

@@ -199,49 +199,49 @@ func build() -> void:
 	awakening_rig_root.position = Vector3(0.0, 0.12, 0.0)
 	torso_pivot.add_child(awakening_rig_root)
 
-	# Longer Articulated 2-Bone Martial-Arts Arms
+	# Longer Articulated 2-Bone Martial-Arts Arms (extended reach + bold gloves for clear unarmed visibility)
 	left_arm_pivot = Node3D.new()
 	left_arm_pivot.name = "LeftArmPivot"
-	left_arm_pivot.position = Vector3(-0.295, 0.42, 0.0)
+	left_arm_pivot.position = Vector3(-0.31, 0.42, 0.0)
 	torso_pivot.add_child(left_arm_pivot)
-	_add_sphere(left_arm_pivot, 0.105, Vector3(0.0, 0.02, 0.0), _primary_mat)
-	_add_taper_cyl(left_arm_pivot, 0.088, 0.074, 0.18, Vector3(0.0, -0.07, 0.0), _secondary_mat)
-	_add_capsule(left_arm_pivot, 0.062, 0.25, Vector3(0.0, -0.13, 0.0), _skin_mat)
+	_add_sphere(left_arm_pivot, 0.112, Vector3(0.0, 0.02, 0.0), _primary_mat)
+	_add_taper_cyl(left_arm_pivot, 0.090, 0.076, 0.20, Vector3(0.0, -0.08, 0.0), _secondary_mat)
+	_add_capsule(left_arm_pivot, 0.064, 0.28, Vector3(0.0, -0.14, 0.0), _skin_mat)
 	left_elbow_pivot = Node3D.new()
 	left_elbow_pivot.name = "LeftElbowPivot"
-	left_elbow_pivot.position = Vector3(0.0, -0.25, 0.0)
+	left_elbow_pivot.position = Vector3(0.0, -0.27, 0.0)
 	left_arm_pivot.add_child(left_elbow_pivot)
-	_add_capsule(left_elbow_pivot, 0.058, 0.23, Vector3(0.0, -0.105, 0.0), _skin_mat)
-	_add_taper_cyl(left_elbow_pivot, 0.076, 0.066, 0.09, Vector3(0.0, -0.16, 0.0), _secondary_mat)
-	var l_glove := _add_sphere(left_elbow_pivot, 0.095, Vector3(0.0, -0.25, 0.02), _glove_mat)
-	l_glove.scale = Vector3(1.12, 0.96, 1.18)
-	_add_capsule(left_elbow_pivot, 0.028, 0.105, Vector3(0.0, -0.25, 0.08), _inner_mat).rotation_degrees = Vector3(0.0, 0.0, 90.0)
-	_add_sphere(left_elbow_pivot, 0.038, Vector3(0.074, -0.23, 0.04), _glove_mat)
+	_add_capsule(left_elbow_pivot, 0.060, 0.26, Vector3(0.0, -0.115, 0.0), _skin_mat)
+	_add_taper_cyl(left_elbow_pivot, 0.078, 0.068, 0.10, Vector3(0.0, -0.17, 0.0), _secondary_mat)
+	var l_glove := _add_sphere(left_elbow_pivot, 0.112, Vector3(0.0, -0.27, 0.02), _glove_mat)
+	l_glove.scale = Vector3(1.16, 1.00, 1.24)
+	_add_capsule(left_elbow_pivot, 0.030, 0.115, Vector3(0.0, -0.27, 0.09), _inner_mat).rotation_degrees = Vector3(0.0, 0.0, 90.0)
+	_add_sphere(left_elbow_pivot, 0.042, Vector3(0.080, -0.25, 0.04), _glove_mat)
 	left_hand_attach = Node3D.new()
 	left_hand_attach.name = "LeftHandAttach"
-	left_hand_attach.position = Vector3(0.0, -0.25, 0.04)
+	left_hand_attach.position = Vector3(0.0, -0.27, 0.04)
 	left_elbow_pivot.add_child(left_hand_attach)
 
 	right_arm_pivot = Node3D.new()
 	right_arm_pivot.name = "RightArmPivot"
-	right_arm_pivot.position = Vector3(0.295, 0.42, 0.0)
+	right_arm_pivot.position = Vector3(0.31, 0.42, 0.0)
 	torso_pivot.add_child(right_arm_pivot)
-	_add_sphere(right_arm_pivot, 0.105, Vector3(0.0, 0.02, 0.0), _primary_mat)
-	_add_taper_cyl(right_arm_pivot, 0.088, 0.074, 0.18, Vector3(0.0, -0.07, 0.0), _secondary_mat)
-	_add_capsule(right_arm_pivot, 0.062, 0.25, Vector3(0.0, -0.13, 0.0), _skin_mat)
+	_add_sphere(right_arm_pivot, 0.112, Vector3(0.0, 0.02, 0.0), _primary_mat)
+	_add_taper_cyl(right_arm_pivot, 0.090, 0.076, 0.20, Vector3(0.0, -0.08, 0.0), _secondary_mat)
+	_add_capsule(right_arm_pivot, 0.064, 0.28, Vector3(0.0, -0.14, 0.0), _skin_mat)
 	right_elbow_pivot = Node3D.new()
 	right_elbow_pivot.name = "RightElbowPivot"
-	right_elbow_pivot.position = Vector3(0.0, -0.25, 0.0)
+	right_elbow_pivot.position = Vector3(0.0, -0.27, 0.0)
 	right_arm_pivot.add_child(right_elbow_pivot)
-	_add_capsule(right_elbow_pivot, 0.058, 0.23, Vector3(0.0, -0.105, 0.0), _skin_mat)
-	_add_taper_cyl(right_elbow_pivot, 0.076, 0.066, 0.09, Vector3(0.0, -0.16, 0.0), _secondary_mat)
-	var r_glove := _add_sphere(right_elbow_pivot, 0.095, Vector3(0.0, -0.25, 0.02), _glove_mat)
-	r_glove.scale = Vector3(1.12, 0.96, 1.18)
-	_add_capsule(right_elbow_pivot, 0.028, 0.105, Vector3(0.0, -0.25, 0.08), _inner_mat).rotation_degrees = Vector3(0.0, 0.0, 90.0)
-	_add_sphere(right_elbow_pivot, 0.038, Vector3(-0.074, -0.23, 0.04), _glove_mat)
+	_add_capsule(right_elbow_pivot, 0.060, 0.26, Vector3(0.0, -0.115, 0.0), _skin_mat)
+	_add_taper_cyl(right_elbow_pivot, 0.078, 0.068, 0.10, Vector3(0.0, -0.17, 0.0), _secondary_mat)
+	var r_glove := _add_sphere(right_elbow_pivot, 0.112, Vector3(0.0, -0.27, 0.02), _glove_mat)
+	r_glove.scale = Vector3(1.16, 1.00, 1.24)
+	_add_capsule(right_elbow_pivot, 0.030, 0.115, Vector3(0.0, -0.27, 0.09), _inner_mat).rotation_degrees = Vector3(0.0, 0.0, 90.0)
+	_add_sphere(right_elbow_pivot, 0.042, Vector3(-0.080, -0.25, 0.04), _glove_mat)
 	right_hand_attach = Node3D.new()
 	right_hand_attach.name = "RightHandAttach"
-	right_hand_attach.position = Vector3(0.0, -0.25, 0.04)
+	right_hand_attach.position = Vector3(0.0, -0.27, 0.04)
 	right_elbow_pivot.add_child(right_hand_attach)
 
 	# Longer Articulated 2-Bone Martial-Arts Legs (3.7-head proportion -> ~0.78m hip height)
@@ -601,10 +601,11 @@ func update_pose(
 			blend_spd = 42.0
 			var is_c1 := (attack_id == "c1" or attack_id == "d_c")
 			var is_c2 := (attack_id == "c2" or attack_id.ends_with("2"))
-			var is_c3 := (attack_id in ["c3", "c4", "c_chase"])
+			var is_flurry := (attack_id == "c3")
+			var is_c3 := (attack_id in ["c4", "c5", "c_chase"])
 			var is_upper := (attack_id in ["x1", "x2", "charge_break"])
-			var is_kick := (weapon_archetype == "fist" and (is_c3 or attack_id in ["d_x", "air_c", "air_x", "a_s_yata", "z_dragon_kick", "a_s_leesin_q"])) or attack_id in ["a_s_yata", "z_dragon_kick"]
-			var is_thrust := attack_id in ["a_s_fireball", "a_s_pistol", "a_b_bazooka", "a_s_meigo", "a_b_eruption", "a_b_rasengan", "a_b_chidori", "z_final_spark", "a_b_laser"]
+			var is_kick := (weapon_archetype == "fist" and (attack_id in ["c4", "d_x", "air_c", "air_x", "a_s_yata", "z_dragon_kick", "a_s_leesin_q"])) or attack_id in ["a_s_yata", "z_dragon_kick"]
+			var is_thrust := attack_id in ["a_s_fireball", "a_s_pistol", "a_b_bazooka", "a_s_meigo", "a_b_eruption", "a_b_rasengan", "a_b_chidori", "z_final_spark", "a_b_laser", "a_s_kaido_bolo"]
 			var is_sword_move := (weapon_archetype in ["sword", "dual_sword", "heavy"]) and not is_kick and not is_thrust
 			var is_counter := attack_id == "guard_counter"
 
@@ -749,16 +750,28 @@ func update_pose(
 					l_knee = Vector3(0.48, 0.0, 0.0)
 					r_leg = Vector3(0.45, 0.0, -0.08)
 					r_knee = Vector3(0.25, 0.0, 0.0)
+				elif is_flurry and not is_sword_move:
+					# High-speed alternating dual-fist flurry pose!
+					var fl := sin(_anim_time * 52.0)
+					target_body_pos = Vector3(0.0, -0.04, 0.24)
+					target_body_rot.x = 0.28
+					target_torso_rot.y = fl * 0.65
+					l_arm = Vector3(-1.62 + fl * 0.25, -0.12, 0.06)
+					r_arm = Vector3(-1.62 - fl * 0.25, 0.12, -0.06)
+					l_elbow = Vector3(lerpf(-1.55, -0.06, maxf(0.0, fl)), 0.0, 0.0)
+					r_elbow = Vector3(lerpf(-1.55, -0.06, maxf(0.0, -fl)), 0.0, 0.0)
+					l_arm_scale = Vector3(0.95, 1.44 if fl > 0.0 else 1.0, 0.95)
+					r_arm_scale = Vector3(0.95, 1.44 if fl <= 0.0 else 1.0, 0.95)
 				elif is_c2:
-					# Snapped Right Cross Punch!
-					target_body_pos = Vector3(0.0, -0.06, 0.20)
-					target_body_rot.x = 0.24
-					target_torso_rot.y = -0.88
-					target_body_scale = Vector3(0.95, 1.02, 1.10)
-					r_arm = Vector3(-1.60, 0.16, -0.04)
-					r_elbow = Vector3(-0.06, 0.0, 0.0)
-					if phase_progress < 0.35:
-						r_arm_scale = Vector3(0.92, 1.24, 0.92)
+					# Snapped Right Cross / Finisher Blow!
+					target_body_pos = Vector3(0.0, -0.06, 0.24)
+					target_body_rot.x = 0.28
+					target_torso_rot.y = -0.92
+					target_body_scale = Vector3(0.95, 1.02, 1.12)
+					r_arm = Vector3(-1.62, 0.16, -0.04)
+					r_elbow = Vector3(-0.04, 0.0, 0.0)
+					if phase_progress < 0.55:
+						r_arm_scale = Vector3(0.96, 1.52, 0.96)
 					l_arm = Vector3(-0.78, 0.42, 0.18)
 					l_elbow = Vector3(-1.72, 0.0, 0.0)
 					l_leg = Vector3(-0.48, 0.0, 0.08)
@@ -766,17 +779,24 @@ func update_pose(
 					r_leg = Vector3(0.45, 0.0, -0.08)
 					r_knee = Vector3(0.25, 0.0, 0.0)
 				else:
-					# Snapped Left Jab Punch (c1 / default fist)!
-					target_body_pos = Vector3(0.0, -0.05, 0.18)
-					target_body_rot.x = 0.22
-					target_torso_rot.y = 0.78
-					target_body_scale = Vector3(0.95, 1.02, 1.08)
-					l_arm = Vector3(-1.60, -0.16, 0.04)
-					l_elbow = Vector3(-0.06, 0.0, 0.0)
-					if phase_progress < 0.35:
-						l_arm_scale = Vector3(0.92, 1.22, 0.92)
+					# Snapped Left Jab / Haymaker Punch (c1 / c5 / default fist)!
+					target_body_pos = Vector3(0.0, -0.05, 0.22)
+					target_body_rot.x = 0.26
+					target_torso_rot.y = 0.86
+					target_body_scale = Vector3(0.95, 1.02, 1.10)
+					l_arm = Vector3(-1.62, -0.16, 0.04)
+					l_elbow = Vector3(-0.04, 0.0, 0.0)
+					if phase_progress < 0.55:
+						l_arm_scale = Vector3(0.96, 1.52, 0.96)
 					r_arm = Vector3(-0.78, -0.42, -0.18)
 					r_elbow = Vector3(-1.72, 0.0, 0.0)
+					if is_c3:
+						target_torso_rot.y = -0.96
+						r_arm = Vector3(-1.62, 0.14, -0.04)
+						r_elbow = Vector3(-0.04, 0.0, 0.0)
+						r_arm_scale = Vector3(0.98, 1.58, 0.98)
+						l_arm = Vector3(-0.65, 0.42, 0.20)
+						l_arm_scale = Vector3.ONE
 					l_leg = Vector3(-0.45, 0.0, 0.08)
 					l_knee = Vector3(0.46, 0.0, 0.0)
 					r_leg = Vector3(0.42, 0.0, -0.08)
@@ -805,6 +825,12 @@ func update_pose(
 					if weapon_archetype == "dual_sword":
 						l_elbow = Vector3(-1.35, 0.0, 0.0)
 						l_hand_rot = Vector3(lerpf(1.45, 1.05, rec), 0.0, 0.0)
+
+	if _awakening_form == "kaido_dragon":
+		# Hell Kite / Azure Dragon continuous Homuragumo flame-cloud hover & aggressive dragon head lunge!
+		target_body_pos.y += 0.42 + sin(_anim_time * 3.4) * 0.08
+		if state == 4:
+			target_body_rot.x += 0.18
 
 	var blend := 0.88 if instant_snap else clampf(delta * blend_spd, 0.0, 1.0)
 	body_pivot.position = body_pivot.position.lerp(target_body_pos, blend)
@@ -933,46 +959,100 @@ func set_awakening_form(form_id: String, accent_col: Color = Color(1.0, 0.55, 0.
 			_awakening_orbiters.append(ring)
 
 	elif form_id == "kaido_dragon":
-		var scale_teal := Color(0.08, 0.62, 0.78)
+		# GetAmped Hell Kite homage: Full Hovering Azure Dragon Form (Dragon Head + Antlers + Twin Claws + 7-Segment Serpentine Tail + 8 Flame Clouds!)
+		var scale_teal := Color(0.08, 0.62, 0.82)
+		var dragon_belly := Color(0.95, 0.76, 0.24)
 		var haki_purp := Color(0.75, 0.24, 1.0)
 		_primary_mat.set_shader_parameter("albedo_color", scale_teal)
-		_primary_mat.set_shader_parameter("rim_color", haki_purp)
-		_secondary_mat.set_shader_parameter("albedo_color", Color(0.10, 0.22, 0.36))
+		_primary_mat.set_shader_parameter("rim_color", Color(0.32, 0.96, 1.0))
+		_secondary_mat.set_shader_parameter("albedo_color", Color(0.10, 0.24, 0.40))
+		_iris_mat.albedo_color = Color(1.0, 0.84, 0.16)
+		_iris_mat.emission = Color(1.0, 0.78, 0.12)
 
-		var tail_mat := _make_emissive_awakening_mat(scale_teal, 0.94, 1.35)
-		var fin_mat := _make_emissive_awakening_mat(Color(0.24, 0.92, 0.98), 0.92, 2.2)
+		var body_mat := _make_emissive_awakening_mat(scale_teal, 1.0, 0.22)
+		var belly_mat := _make_emissive_awakening_mat(dragon_belly, 1.0, 0.18)
+		var fin_mat := _make_emissive_awakening_mat(Color(0.18, 0.86, 0.98), 0.96, 1.15)
+		var mane_mat := _make_emissive_awakening_mat(Color(1.0, 0.32, 0.06), 0.94, 1.35)
+		var eye_mat := _make_emissive_awakening_mat(Color(1.0, 0.86, 0.18), 1.0, 2.2)
+
+		# 1) Sculpted Azure Dragon Head towering forward (+Z = front in body space)
+		var d_head := Node3D.new()
+		d_head.name = "DragonHead"
+		d_head.position = Vector3(0.0, 0.58, 0.42)
+		awakening_rig_root.add_child(d_head)
+		_add_box(d_head, Vector3(0.42, 0.34, 0.56), Vector3(0.0, 0.04, 0.16), body_mat) # Cranium
+		_add_box(d_head, Vector3(0.32, 0.20, 0.48), Vector3(0.0, 0.02, 0.54), body_mat) # Upper Snout
+		var jaw := _add_box(d_head, Vector3(0.28, 0.12, 0.44), Vector3(0.0, -0.14, 0.46), belly_mat) # Lower Jaw
+		jaw.rotation_degrees = Vector3(14.0, 0.0, 0.0)
+		for side in [-1.0, 1.0]:
+			_add_sphere(d_head, 0.068, Vector3(side * 0.19, 0.09, 0.32), eye_mat) # Golden eyes
+			var antler := _add_taper_cyl(d_head, 0.016, 0.068, 0.72, Vector3(side * 0.20, 0.38, -0.12), fin_mat)
+			antler.rotation_degrees = Vector3(-42.0, 0.0, -side * 26.0)
+			var sub_branch := _add_taper_cyl(d_head, 0.010, 0.036, 0.32, Vector3(side * 0.28, 0.48, -0.22), fin_mat)
+			sub_branch.rotation_degrees = Vector3(-24.0, 0.0, -side * 48.0)
+			var whisker := _add_taper_cyl(d_head, 0.008, 0.030, 0.52, Vector3(side * 0.22, -0.02, 0.62), mane_mat)
+			whisker.rotation_degrees = Vector3(-35.0, side * 32.0, -side * 55.0)
+		for mi in 5:
+			var mf := float(mi) - 2.0
+			var mane := _add_taper_cyl(d_head, 0.015, 0.075, 0.36, Vector3(mf * 0.11, 0.18, -0.12), mane_mat)
+			mane.rotation_degrees = Vector3(-55.0, 0.0, mf * 16.0)
+		d_head.set_meta("hover_y", 0.58)
+		_awakening_orbiters.append(d_head)
+
+		# 2) Wing-like Dragon Forelimbs & Giant Glowing Dragon Claws!
+		for side in [-1.0, 1.0]:
+			var wing_arm := Node3D.new()
+			wing_arm.position = Vector3(side * 0.54, 0.26, 0.16)
+			wing_arm.rotation = Vector3(deg_to_rad(-18.0), deg_to_rad(-side * 16.0), deg_to_rad(-side * 12.0))
+			awakening_rig_root.add_child(wing_arm)
+			var shoulder_f := _add_taper_cyl(wing_arm, 0.095, 0.125, 0.42, Vector3(side * 0.12, -0.05, 0.12), body_mat)
+			shoulder_f.rotation_degrees = Vector3(65.0, 0.0, -side * 24.0)
+			for ci in 3:
+				var clw := _add_taper_cyl(wing_arm, 0.008, 0.040, 0.34, Vector3(side * 0.24 + (float(ci) - 1.0) * 0.09, -0.16, 0.46), fin_mat)
+				clw.rotation_degrees = Vector3(95.0, (float(ci) - 1.0) * 14.0, 0.0)
+			_awakening_chains.append({"nodes": [wing_arm], "base_rots": [wing_arm.rotation], "phase": side * 0.9, "amp": 0.16, "speed": 4.2})
+
+		# 3) 7-Segment Articulated Serpentine Azure Dragon Body & Tail!
 		var t_nodes: Array = []
 		var t_rots: Array = []
 		var parent_node: Node3D = awakening_rig_root
-		for si in 4:
+		for si in 7:
 			var jp := Node3D.new()
-			jp.position = Vector3(0.0, -0.06, -0.16) if si == 0 else Vector3(0.0, 0.0, -0.34)
-			var br := Vector3(deg_to_rad(-16.0 + float(si) * 8.0), 0.0, 0.0)
+			jp.position = Vector3(0.0, -0.02, -0.22) if si == 0 else Vector3(0.0, 0.0, -0.34)
+			var br := Vector3(deg_to_rad(-8.0 + sin(float(si) * 0.9) * 14.0), deg_to_rad(cos(float(si)) * 10.0), 0.0)
 			jp.rotation = br
 			parent_node.add_child(jp)
-			var r_b := 0.13 - float(si) * 0.025
-			var seg := _add_taper_cyl(jp, r_b - 0.022, r_b, 0.36, Vector3(0.0, 0.0, -0.18), tail_mat)
+			var r_b := maxf(0.055, 0.24 - float(si) * 0.026)
+			var seg := _add_taper_cyl(jp, r_b - 0.018, r_b, 0.38, Vector3(0.0, 0.0, -0.18), body_mat)
 			seg.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-			_add_taper_cyl(jp, 0.008, 0.042, 0.14, Vector3(0.0, r_b + 0.04, -0.18), fin_mat)
+			_add_box(jp, Vector3(r_b * 1.15, r_b * 0.45, 0.34), Vector3(0.0, -r_b * 0.72, -0.18), belly_mat)
+			_add_taper_cyl(jp, 0.008, 0.052, 0.22, Vector3(0.0, r_b + 0.08, -0.18), fin_mat)
 			t_nodes.append(jp)
 			t_rots.append(br)
 			parent_node = jp
-		_awakening_chains.append({"nodes": t_nodes, "base_rots": t_rots, "phase": 0.0, "amp": 0.28, "speed": 4.5})
+		_awakening_chains.append({"nodes": t_nodes, "base_rots": t_rots, "phase": 0.0, "amp": 0.34, "speed": 5.2})
 
-		# 6 Orbiting Flame Clouds (Homuragumo)
-		var cloud_mat := _make_emissive_awakening_mat(Color(1.0, 0.38, 0.12), 0.86, 2.4)
-		for ci in 6:
-			var ang := float(ci) * TAU / 6.0
-			var cpos := Vector3(cos(ang) * 0.58, 0.18 + sin(ang * 2.0) * 0.12, sin(ang) * 0.42 - 0.12)
-			var cl := _add_sphere(awakening_rig_root, 0.14, cpos, cloud_mat)
-			cl.scale = Vector3(1.25, 0.85, 1.1)
+		# 4) 8 Orbiting Flame Clouds (염운 / Homuragumo) + Conqueror's Haki Halo
+		var cloud_mat := _make_emissive_awakening_mat(Color(1.0, 0.38, 0.12), 0.88, 2.5)
+		for ci in 8:
+			var ang := float(ci) * TAU / 8.0
+			var cpos := Vector3(cos(ang) * 0.78, -0.08 + sin(ang * 2.0) * 0.14, sin(ang) * 0.65 - 0.35)
+			var cl := _add_sphere(awakening_rig_root, 0.18, cpos, cloud_mat)
+			cl.scale = Vector3(1.35, 0.82, 1.15)
 			cl.set_meta("hover_y", cpos.y)
 			_awakening_orbiters.append(cl)
-
-		# Glowing Azure Dragon Horns
-		for side in [-1.0, 1.0]:
-			var horn := _add_taper_cyl(awakening_rig_root, 0.014, 0.058, 0.46, Vector3(side * 0.18, 0.72, 0.02), fin_mat)
-			horn.rotation_degrees = Vector3(-12.0, 0.0, -side * 34.0)
+		var haki_tor := MeshInstance3D.new()
+		var htm := TorusMesh.new()
+		htm.inner_radius = 0.84
+		htm.outer_radius = 0.90
+		haki_tor.mesh = htm
+		haki_tor.position = Vector3(0.0, 0.14, 0.0)
+		haki_tor.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		haki_tor.material_override = _make_emissive_awakening_mat(haki_purp, 0.76, 2.8)
+		haki_tor.set_meta("orbit_spin", 2.2)
+		haki_tor.set_meta("hover_y", 0.14)
+		awakening_rig_root.add_child(haki_tor)
+		_awakening_orbiters.append(haki_tor)
 
 	elif form_id == "gear5_nika":
 		var nika_white := Color(0.98, 0.99, 1.0)

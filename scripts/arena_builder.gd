@@ -98,17 +98,19 @@ static func _build_sky_colosseum(parent: Node3D) -> void:
 	_create_visual_cylinder(floor_body, "UnderCoreBase", Vector3(0.0, -1.6, 0.0), 11.5, 5.5, 2.2, Color(0.12, 0.15, 0.22), 0.55, 0.45)
 	_create_visual_torus(floor_body, "UnderEnergyRing", Vector3(0.0, -1.35, 0.0), 8.2, 8.8, Color(0.20, 0.78, 1.0), true)
 
-	# Central Circular Battle Medallion (breaks up boxy look!)
-	_create_visual_cylinder(floor_body, "CenterRingOuter", Vector3(0.0, 0.76, 0.0), 7.6, 7.6, 0.04, Color(0.32, 0.37, 0.48), 0.3, 0.55)
-	_create_visual_cylinder(floor_body, "CenterRingInner", Vector3(0.0, 0.78, 0.0), 5.2, 5.2, 0.04, Color(0.22, 0.26, 0.35), 0.35, 0.50)
-	_create_visual_torus(floor_body, "CenterNeonRing", Vector3(0.0, 0.79, 0.0), 7.35, 7.62, Color(0.25, 0.84, 1.0), true)
-	_create_visual_torus(floor_body, "InnerGoldRing", Vector3(0.0, 0.80, 0.0), 2.35, 2.52, Color(1.0, 0.78, 0.24), true)
+	# Central Circular Battle Medallion (flattened flush onto MainFloor so floor decals render cleanly above it!)
+	_create_visual_cylinder(floor_body, "CenterRingOuter", Vector3(0.0, 0.753, 0.0), 7.6, 7.6, 0.006, Color(0.32, 0.37, 0.48), 0.3, 0.55)
+	_create_visual_cylinder(floor_body, "CenterRingInner", Vector3(0.0, 0.756, 0.0), 5.2, 5.2, 0.006, Color(0.22, 0.26, 0.35), 0.35, 0.50)
+	var center_neon := _create_visual_torus(floor_body, "CenterNeonRing", Vector3(0.0, 0.759, 0.0), 7.35, 7.62, Color(0.25, 0.84, 1.0), true)
+	center_neon.scale = Vector3(1.0, 0.14, 1.0)
+	var inner_gold := _create_visual_torus(floor_body, "InnerGoldRing", Vector3(0.0, 0.761, 0.0), 2.35, 2.52, Color(1.0, 0.78, 0.24), true)
+	inner_gold.scale = Vector3(1.0, 0.14, 1.0)
 
 	# Striped Danger Hazard Borders along open Ring-Out cliffs!
 	var haz_mat := _make_hazard_material()
-	_create_visual_box_mat(floor_body, "WestHazard", Vector3(-ARENA_HALF_X + 0.42, 0.765, 0.0), Vector3(0.75, 0.03, ARENA_HALF_Z * 2.0 - 0.8), haz_mat)
-	_create_visual_box_mat(floor_body, "EastHazard", Vector3(ARENA_HALF_X - 0.42, 0.765, 0.0), Vector3(0.75, 0.03, ARENA_HALF_Z * 2.0 - 0.8), haz_mat)
-	_create_visual_box_mat(floor_body, "SouthHazard", Vector3(0.0, 0.765, ARENA_HALF_Z - 0.42), Vector3(15.2, 0.03, 0.75), haz_mat)
+	_create_visual_box_mat(floor_body, "WestHazard", Vector3(-ARENA_HALF_X + 0.42, 0.754, 0.0), Vector3(0.75, 0.008, ARENA_HALF_Z * 2.0 - 0.8), haz_mat)
+	_create_visual_box_mat(floor_body, "EastHazard", Vector3(ARENA_HALF_X - 0.42, 0.754, 0.0), Vector3(0.75, 0.008, ARENA_HALF_Z * 2.0 - 0.8), haz_mat)
+	_create_visual_box_mat(floor_body, "SouthHazard", Vector3(0.0, 0.754, ARENA_HALF_Z - 0.42), Vector3(15.2, 0.008, 0.75), haz_mat)
 
 	# 2) North Colosseum Wall + Cylindrical Marble Columns + Glowing Lantern Orbs
 	var wall_mat := _make_tiled_material("marble_wall", Color(0.46, 0.52, 0.62), Color(0.32, 0.38, 0.48), 0.35, 0.48, 0.45)
@@ -200,19 +202,20 @@ static func _build_rooftop_stage(parent: Node3D) -> void:
 	# Deep skyscraper tower body beneath rooftop
 	_create_visual_box(floor_body, "TowerShaft", Vector3(0.0, -14.0, 0.0), Vector3(ROOFTOP_HALF_X * 1.92, 26.0, ROOFTOP_HALF_Z * 1.92), Color(0.11, 0.10, 0.16), false)
 
-	# Helipad Center Ring + Glowing "H" Emblem!
-	_create_visual_cylinder(floor_body, "HelipadDisc", Vector3(0.0, 0.76, 0.0), 6.2, 6.2, 0.03, Color(0.19, 0.18, 0.25), 0.18, 0.72)
-	_create_visual_torus(floor_body, "HelipadRing", Vector3(0.0, 0.78, 0.0), 5.65, 6.05, Color(1.0, 0.76, 0.18), true)
-	_create_visual_box(floor_body, "HeliH_L", Vector3(-1.35, 0.78, 0.0), Vector3(0.55, 0.03, 3.6), Color(1.0, 0.84, 0.35), true)
-	_create_visual_box(floor_body, "HeliH_R", Vector3(1.35, 0.78, 0.0), Vector3(0.55, 0.03, 3.6), Color(1.0, 0.84, 0.35), true)
-	_create_visual_box(floor_body, "HeliH_M", Vector3(0.0, 0.78, 0.0), Vector3(2.8, 0.03, 0.55), Color(1.0, 0.84, 0.35), true)
+	# Helipad Center Ring + Glowing "H" Emblem (flattened flush to prevent floor decal clipping)!
+	_create_visual_cylinder(floor_body, "HelipadDisc", Vector3(0.0, 0.753, 0.0), 6.2, 6.2, 0.006, Color(0.19, 0.18, 0.25), 0.18, 0.72)
+	var heli_ring := _create_visual_torus(floor_body, "HelipadRing", Vector3(0.0, 0.759, 0.0), 5.65, 6.05, Color(1.0, 0.76, 0.18), true)
+	heli_ring.scale = Vector3(1.0, 0.14, 1.0)
+	_create_visual_box(floor_body, "HeliH_L", Vector3(-1.35, 0.756, 0.0), Vector3(0.55, 0.006, 3.6), Color(1.0, 0.84, 0.35), true)
+	_create_visual_box(floor_body, "HeliH_R", Vector3(1.35, 0.756, 0.0), Vector3(0.55, 0.006, 3.6), Color(1.0, 0.84, 0.35), true)
+	_create_visual_box(floor_body, "HeliH_M", Vector3(0.0, 0.756, 0.0), Vector3(2.8, 0.006, 0.55), Color(1.0, 0.84, 0.35), true)
 
 	# Striped Hazard Perimeter
 	var haz_mat := _make_hazard_material()
-	_create_visual_box_mat(floor_body, "WHaz", Vector3(-ROOFTOP_HALF_X + 0.42, 0.77, 0.0), Vector3(0.72, 0.03, ROOFTOP_HALF_Z * 2.0 - 0.8), haz_mat)
-	_create_visual_box_mat(floor_body, "EHaz", Vector3(ROOFTOP_HALF_X - 0.42, 0.77, 0.0), Vector3(0.72, 0.03, ROOFTOP_HALF_Z * 2.0 - 0.8), haz_mat)
-	_create_visual_box_mat(floor_body, "NHaz", Vector3(0.0, 0.77, -ROOFTOP_HALF_Z + 0.42), Vector3(ROOFTOP_HALF_X * 2.0 - 0.8, 0.03, 0.72), haz_mat)
-	_create_visual_box_mat(floor_body, "SHaz", Vector3(0.0, 0.77, ROOFTOP_HALF_Z - 0.42), Vector3(ROOFTOP_HALF_X * 2.0 - 0.8, 0.03, 0.72), haz_mat)
+	_create_visual_box_mat(floor_body, "WHaz", Vector3(-ROOFTOP_HALF_X + 0.42, 0.754, 0.0), Vector3(0.72, 0.008, ROOFTOP_HALF_Z * 2.0 - 0.8), haz_mat)
+	_create_visual_box_mat(floor_body, "EHaz", Vector3(ROOFTOP_HALF_X - 0.42, 0.754, 0.0), Vector3(0.72, 0.008, ROOFTOP_HALF_Z * 2.0 - 0.8), haz_mat)
+	_create_visual_box_mat(floor_body, "NHaz", Vector3(0.0, 0.754, -ROOFTOP_HALF_Z + 0.42), Vector3(ROOFTOP_HALF_X * 2.0 - 0.8, 0.008, 0.72), haz_mat)
+	_create_visual_box_mat(floor_body, "SHaz", Vector3(0.0, 0.754, ROOFTOP_HALF_Z - 0.42), Vector3(ROOFTOP_HALF_X * 2.0 - 0.8, 0.008, 0.72), haz_mat)
 
 	# 4 Corner Neon Bumper Towers for stylish Wall Bounces!
 	var steel_mat := _make_tiled_material("steel_pillar", Color(0.32, 0.24, 0.36), Color(0.20, 0.14, 0.24), 0.60, 0.35, 0.6)

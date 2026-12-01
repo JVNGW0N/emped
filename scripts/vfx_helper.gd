@@ -1053,10 +1053,11 @@ static func spawn_ground_telegraph(parent: Node, world_pos: Vector3, radius: flo
 	mesh_inst.mesh = pm
 
 	var mat := _make_ground_decal_mat(0, color, Color(0.10, 0.03, 0.03), 2.6)
+	mat.render_priority = 3
 	mesh_inst.material_override = mat
 
 	parent.add_child(mesh_inst)
-	mesh_inst.global_position = Vector3(world_pos.x, world_pos.y + 0.045, world_pos.z)
+	mesh_inst.global_position = Vector3(world_pos.x, maxf(world_pos.y, 0.0) + 0.075, world_pos.z)
 	mesh_inst.scale = Vector3(0.92, 1.0, 0.92)
 
 	var fill_dur := maxf(0.06, duration)
@@ -1101,16 +1102,18 @@ static func spawn_floor_decal(parent: Node, world_pos: Vector3, radius: float = 
 		rand_rot = false
 
 	var mesh_inst := MeshInstance3D.new()
+	mesh_inst.name = "FloorDecal"
 	var pm := PlaneMesh.new()
 	var diam := maxf(0.5, radius * 2.0)
 	pm.size = Vector2(diam, diam)
 	mesh_inst.mesh = pm
 
 	var mat := _make_ground_decal_mat(mode, primary, secondary, intensity)
+	mat.render_priority = 2
 	mesh_inst.material_override = mat
 
 	parent.add_child(mesh_inst)
-	mesh_inst.global_position = Vector3(world_pos.x, world_pos.y + 0.04, world_pos.z)
+	mesh_inst.global_position = Vector3(world_pos.x, maxf(world_pos.y, 0.0) + 0.065, world_pos.z)
 	if rand_rot:
 		mesh_inst.rotation.y = randf() * TAU
 	mesh_inst.scale = Vector3(0.62, 1.0, 0.62)
@@ -1956,4 +1959,45 @@ static func spawn_glacier_spikes(
 		tw.tween_property(sp, "scale", Vector3.ONE, 0.14).set_delay(delay).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 		tw.tween_property(sp, "scale", Vector3(0.2, 0.05, 0.2), duration * 0.35).set_delay(duration * 0.45)
 		tw.tween_callback(sp.queue_free)
+
+static func spawn_melee_smear(
+	parent: Node,
+	origin: Vector3,
+	dir: Vector3,
+	color: Color,
+	kind: String = "jab",
+	scale_mult: float = 1.0
+) -> void:
+	if parent == null:
+		return
+	var d_n := Vector3(dir.x, 0.0, dir.z)
+	if d_n.length_squared() < 0.0001:
+		d_n = Vector3.FORWARD
+	else:
+		d_n = d_n.normalized()
+
+	var tip_pos := origin + d_n * (0.95 * scale_mult)
+	if kind == "launcher":
+		var up_d := (d_n * 0.42 + Vector3.UP).normalized()
+		spawn_punch_thrust(parent, origin + d_n * 0.3, up_d, color.lightened(0.22), 1.75 * scale_mult, 0.30)
+		spawn_slash_arc(parent, origin + Vector3(0.0, 0.25, 0.0) + d_n * 0.4, d_n, color.lightened(0.15), Vector3(2.7 * scale_mult, 0.30, 1.15), 0.28, 86.0)
+		spawn_shockwave_ring(parent, Vector3(origin.x, 0.14, origin.z), color, 0.35, 3.4 * scale_mult, 0.28)
+		spawn_shockwave_ring(parent, tip_pos + Vector3(0.0, 0.65, 0.0), color.lightened(0.35), 0.25, 2.6 * scale_mult, 0.28)
+	elif kind == "dragon_claw":
+		for ang in [-20.0, 0.0, 20.0]:
+			var arc_col := color.lightened(0.25) if ang == 0.0 else color
+			spawn_slash_arc(parent, tip_pos + Vector3(0.0, 0.08 * ang * 0.05, 0.0), d_n, arc_col, Vector3(3.1 * scale_mult, 0.28, 1.25), 0.28, ang)
+		spawn_shockwave_ring(parent, tip_pos, color, 0.30, 3.2 * scale_mult, 0.26)
+		spawn_burst(parent, tip_pos + d_n * 0.4, Color(1.0, 0.48, 0.12), 0.32, 2.6 * scale_mult, 0.24)
+	elif kind == "hook" or kind == "flurry":
+		var tilt := -22.0 if kind == "flurry" else 18.0
+		spawn_slash_arc(parent, origin + d_n * 0.45, d_n, color.lightened(0.20), Vector3(2.55 * scale_mult, 0.28, 1.10), 0.26, tilt)
+		spawn_punch_thrust(parent, origin + d_n * 0.3, d_n, color, 1.55 * scale_mult, 0.26)
+		spawn_shockwave_ring(parent, tip_pos, color.lightened(0.25), 0.22, 2.5 * scale_mult, 0.22)
+	else:
+		# Sharp jab / straight punch smear with extended cone + crisp arc so unarmed punches read cleanly
+		spawn_punch_thrust(parent, origin + d_n * 0.28, d_n, color, 1.48 * scale_mult, 0.24)
+		spawn_slash_arc(parent, origin + d_n * 0.48, d_n, color.lightened(0.22), Vector3(2.15 * scale_mult, 0.24, 0.96), 0.22, 12.0)
+		spawn_shockwave_ring(parent, tip_pos, color, 0.18, 2.05 * scale_mult, 0.20)
+
 

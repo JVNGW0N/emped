@@ -2189,11 +2189,33 @@ func _get_accessory_basic_move(base_move: Dictionary, kind: String, step: int) -
 				mv["label"] = nn[mini(step if kind == "c" else 3, 3)]
 				mv["acc_vfx_tag"] = "naruto_clone"
 		CharacterStyleData.AccessoryId.OP_KAIDO:
-			var kaido_n := ["팔재계 철봉 1타", "뇌명 팔재계 2타", "분쇄 내려치기!", "대위덕 어퍼 띄우기!"]
-			mv["label"] = kaido_n[mini(step if kind == "c" else 3, 3)]
-			mv["radius"] = float(mv["radius"]) + 0.35
-			mv["damage"] = float(mv["damage"]) + 2.0
-			mv["acc_vfx_tag"] = "kaido_bagua"
+			if is_awakened:
+				if kind == "x":
+					mv["label"] = "청룡 용꼬리 올려치기!"
+					mv["radius"] = float(mv["radius"]) + 0.70
+					mv["damage"] = float(mv["damage"]) + 3.0
+					mv["kb_vert"] = 10.2
+					mv["hitstun"] = 1.05
+					mv["opens_chase"] = true
+					mv["fx_color"] = Color(0.18, 0.92, 1.0)
+					mv["acc_vfx_tag"] = "kaido_dragon_claw"
+				else:
+					var d_labels := ["청룡 발톱 1타", "청룡 화염구 연사!", "청룡 쌍발톱 연격!", "청룡 꼬리 강타!", "청룡 포효 파쇄!"]
+					mv["label"] = d_labels[mini(step, d_labels.size() - 1)]
+					mv["radius"] = float(mv["radius"]) + 0.65
+					mv["damage"] = float(mv["damage"]) + 2.5
+					if step == 1:
+						mv["spawns_projectile"] = true
+					elif step == 2:
+						mv["hits"] = 2
+					mv["fx_color"] = Color(0.18, 0.92, 1.0)
+					mv["acc_vfx_tag"] = "kaido_dragon_claw"
+			else:
+				var kaido_n := ["팔재계 철봉 1타", "뇌명 팔재계 2타", "분쇄 연격!", "패기 꼬리 후리기!", "대위덕 어퍼 띄우기!"]
+				mv["label"] = kaido_n[mini(step if kind == "c" else 4, 4)]
+				mv["radius"] = float(mv["radius"]) + 0.35
+				mv["damage"] = float(mv["damage"]) + 2.0
+				mv["acc_vfx_tag"] = "kaido_bagua"
 		CharacterStyleData.AccessoryId.RUBBER_FIST:
 			if is_awakened:
 				var g5n := ["기어5 고무 펀치", "하얀 도넛 연속 펀치", "태양신 백발 바주카!", "니카 자이언트 어퍼!"]
@@ -3172,7 +3194,7 @@ func _process_attack(delta: float) -> void:
 			velocity.x = -facing_dir.x * 1.4 + knockback_vel.x
 			velocity.z = -facing_dir.z * 1.4 + knockback_vel.z
 		elif _attack_elapsed < windup + active * 0.68:
-			var lunge_spd := 9.2 if (move_id in ["c3", "c4", "x1", "x2", "c_chase", "x_chase"]) else 6.8
+			var lunge_spd := 9.2 if (move_id in ["c3", "c4", "c5", "x1", "x2", "c_chase", "x_chase"]) else 6.8
 			if is_instance_valid(opponent) and not opponent.is_dead_or_respawning:
 				var to_opp := opponent.global_position - global_position
 				to_opp.y = 0.0
@@ -3702,20 +3724,44 @@ func _handle_active_frames(windup: float, active: float) -> void:
 				SfxHelper.play(vfx_parent, "hit_heavy", -5.0, 1.15)
 		return
 
+	var total_hits: int = int(_active_move.get("hits", 1))
+	if _special_mode == "" and total_hits > 1:
+		while _multi_hit_stage < total_hits and active_progress >= float(_multi_hit_stage) / float(total_hits):
+			var is_last := (_multi_hit_stage == total_hits - 1)
+			_multi_hit_stage += 1
+			_spawn_attack_vfx()
+			var reach_m: float = style_cfg["reach_mult"]
+			_perform_melee_check(
+				float(_active_move["radius"]) * reach_m,
+				float(_active_move["damage"]),
+				float(_active_move["kb_horiz"]) if is_last else 0.6,
+				float(_active_move["kb_vert"]) if is_last else 0.0,
+				float(_active_move["hitstun"]),
+				bool(_active_move["is_strong_mp"]),
+				bool(_active_move["opens_chase"]) if is_last else false,
+				_active_move["fx_color"],
+				bool(_active_move.get("breaks_guard", false)) if is_last else false,
+				bool(_active_move.get("causes_knockdown", false)) if is_last else false
+			)
+		return
+
 	if _attack_hit_done:
 		return
 	_attack_hit_done = true
 
 	if _special_mode == "kaido_bolo_breath":
-		var bo := global_position + Vector3(0.0, 1.15, 0.0)
-		VfxHelper.spawn_energy_beam(vfx_parent, bo, facing_dir, 11.0, 0.82, Color(1.0, 0.88, 0.35), Color(1.0, 0.28, 0.04), 0.46)
-		VfxHelper.spawn_floor_decal(vfx_parent, global_position + facing_dir * 4.5, 3.6, "magma", 2.4)
-		VfxHelper.spawn_shockwave_ring(vfx_parent, bo + facing_dir * 1.4, Color(1.0, 0.42, 0.08), 0.5, 4.6, 0.28)
-		SfxHelper.play(vfx_parent, "hit_heavy", -4.0, 0.74)
+		var bo := global_position + Vector3(0.0, 1.25 if is_awakened else 1.15, 0.0)
+		var b_len := 14.5 if is_awakened else 11.0
+		var b_rad := 1.15 if is_awakened else 0.82
+		var b_dmg := 22.0 if is_awakened else 18.0
+		VfxHelper.spawn_energy_beam(vfx_parent, bo, facing_dir, b_len, b_rad, Color(1.0, 0.88, 0.35), Color(1.0, 0.28, 0.04), 0.50)
+		VfxHelper.spawn_floor_decal(vfx_parent, global_position + facing_dir * (b_len * 0.42), 4.0 if is_awakened else 3.6, "magma", 2.4)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, bo + facing_dir * 1.4, Color(1.0, 0.42, 0.08), 0.5, 5.4 if is_awakened else 4.6, 0.28)
+		SfxHelper.play(vfx_parent, "hit_heavy", -4.0, 0.72)
 		if camera_rig:
-			camera_rig.add_shake(0.55)
-			camera_rig.add_fov_punch(4.5)
-		_perform_line_pierce(10.8, 2.0, 18.0, 16.0, 4.5, 0.72, Color(1.0, 0.36, 0.06), false, true)
+			camera_rig.add_shake(0.65 if is_awakened else 0.55)
+			camera_rig.add_fov_punch(5.2 if is_awakened else 4.5)
+		_perform_line_pierce(b_len, 2.3 if is_awakened else 2.0, b_dmg, 16.5, 4.8, 0.76, Color(1.0, 0.36, 0.06), false, true)
 		return
 
 	if _special_mode == "kaido_demolition_gust":
@@ -4286,8 +4332,8 @@ func _handle_active_frames(windup: float, active: float) -> void:
 
 	if _active_move.get("spawns_projectile", false):
 		_spawn_move_projectile()
-		if _special_mode == "cyber_slash":
-			_perform_melee_check(_active_move["radius"], _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], false, false, _active_move["fx_color"], false, true)
+		if _special_mode == "cyber_slash" or (is_awakened and accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO):
+			_perform_melee_check(_active_move["radius"], _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], false, false, _active_move["fx_color"], false, false)
 		return
 
 	# Standard melee hit
@@ -4330,6 +4376,10 @@ func _spawn_attack_vfx() -> void:
 			"kurama_claw":
 				VfxHelper.spawn_slash_arc(vfx_parent, fx_origin + facing_dir * 0.6, facing_dir, Color(1.0, 0.45, 0.08), Vector3(2.4, 0.26, 1.0), 0.22, 18.0)
 				VfxHelper.spawn_haki_lightning(vfx_parent, fx_origin + facing_dir * 0.9, 1.8, 3, 0.18)
+			"kaido_dragon_claw":
+				VfxHelper.spawn_melee_smear(vfx_parent, fx_origin + facing_dir * 0.5, facing_dir, Color(0.18, 0.92, 1.0), "dragon_claw", 1.35)
+				SfxHelper.play(vfx_parent, "dash", -10.0, 0.88)
+				return
 			"kaido_bagua":
 				VfxHelper.spawn_haki_lightning(vfx_parent, fx_origin + facing_dir * 1.1, 2.2, 4, 0.22)
 				VfxHelper.spawn_shockwave_ring(vfx_parent, fx_origin + facing_dir * 1.1, Color(0.58, 0.16, 0.96), 0.25, 2.4, 0.20)
@@ -4347,24 +4397,19 @@ func _spawn_attack_vfx() -> void:
 				VfxHelper.spawn_light_beam(vfx_parent, fx_origin, fx_origin + facing_dir * 2.4, 0.12, 0.18)
 
 	if arch == "fist":
-		var fist_pos := global_position + Vector3(0.0, 1.05, 0.0) + facing_dir * 0.55
+		var fist_pos := global_position + Vector3(0.0, 1.05, 0.0) + facing_dir * 0.38
 		if move_id in ["x1", "x2", "charge_break"]:
-			var up_dir := (facing_dir * 0.45 + Vector3.UP).normalized()
-			VfxHelper.spawn_punch_thrust(vfx_parent, fist_pos, up_dir, col, 1.45, 0.25)
-			VfxHelper.spawn_slash_arc(vfx_parent, fist_pos + Vector3(0.0, 0.20, 0.0), facing_dir, col, Vector3(2.2 * reach_mult, 0.25, 0.95), 0.22, 82.0)
-			VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.15, 0.0), col, 0.35, 3.2, 0.22)
-			SfxHelper.play(vfx_parent, "dash", -11.0, 0.92)
-		elif move_id in ["c3", "c4", "c_chase", "d_x", "air_c", "air_x", "x_chase", "x_chase_1", "x_chase_2"]:
-			var kick_pos := global_position + Vector3(0.0, 0.98, 0.0) + facing_dir * 0.42
-			VfxHelper.spawn_slash_arc(vfx_parent, kick_pos, facing_dir, col, Vector3(1.95 * reach_mult, 0.24, 0.92), 0.22, -10.0 if move_id in ["c3", "c4", "d_x"] else 28.0)
-			VfxHelper.spawn_punch_thrust(vfx_parent, fist_pos, facing_dir, col.lightened(0.15), 1.35, 0.22)
+			VfxHelper.spawn_melee_smear(vfx_parent, fist_pos, facing_dir, col, "launcher", reach_mult)
+			SfxHelper.play(vfx_parent, "dash", -10.0, 0.92)
+		elif move_id in ["c3", "c4", "c5", "c_chase", "d_x", "air_c", "air_x", "x_chase", "x_chase_1", "x_chase_2"]:
+			var sm_kind := "flurry" if move_id in ["c3", "c4"] else "hook"
+			VfxHelper.spawn_melee_smear(vfx_parent, fist_pos, facing_dir, col, sm_kind, reach_mult * (1.15 if move_id == "c5" else 1.0))
 			VfxHelper.spawn_foot_dust(vfx_parent, global_position + Vector3(0.0, 0.14, 0.0), col)
-			SfxHelper.play(vfx_parent, "dash", -12.0, 1.18)
+			SfxHelper.play(vfx_parent, "dash", -11.0, 1.18)
 		else:
-			# Crisp straight jab / cross / shoulder thrust shock-cone!
-			var sc := 1.28 if move_id in ["c2", "d_c"] else 1.12
-			VfxHelper.spawn_punch_thrust(vfx_parent, fist_pos, facing_dir, col, sc, 0.22)
-			SfxHelper.play(vfx_parent, "dash", -14.0, 1.48 if move_id == "c2" else 1.35)
+			var sc := 1.12 if move_id in ["c2", "d_c"] else 1.0
+			VfxHelper.spawn_melee_smear(vfx_parent, fist_pos, facing_dir, col, "jab", reach_mult * sc)
+			SfxHelper.play(vfx_parent, "dash", -13.0, 1.48 if move_id == "c2" else 1.35)
 		return
 
 	# Sword / Dual Sword / Heavy Weapon slashes anchored tightly to the blade arc!
@@ -4670,6 +4715,20 @@ func receive_hit(
 
 	if not is_awakened:
 		awakening_gauge = minf(100.0, awakening_gauge + (4.0 if is_guarding else 10.0))
+
+	if not is_guarding and not is_guard_broken and not causes_knockdown and not is_down_hit and damage < 14.0:
+		if is_awakened and (accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO or state == State.ATTACK):
+			# Hell Kite / Awakening Super Armor against light hits: no stun or knockback!
+			var sa_dmg := damage * 0.75 * get_def_mult()
+			hp = maxf(0.0, hp - sa_dmg)
+			var sa_pos := global_position + Vector3(0.0, 1.0, 0.0)
+			VfxHelper.spawn_hit_sparks(vfx_parent, sa_pos, Color(0.35, 0.92, 1.0), 8, 2.0)
+			VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.15, 0.0), "SUPER ARMOR!", Color(0.35, 0.92, 1.0), 0.75)
+			SfxHelper.play(vfx_parent, "guard", -8.0, 1.25)
+			stats_changed.emit()
+			if hp <= 0.0:
+				_trigger_death("K.O.!")
+			return true
 
 	if is_guarding:
 		hp = maxf(1.0, hp - final_dmg)
