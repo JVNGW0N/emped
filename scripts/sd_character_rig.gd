@@ -95,7 +95,9 @@ var _awakening_anim_parts: Dictionary = {}
 var _awakening_custom_animate: Callable = Callable()
 var _awakening_hover_y: float = 0.0
 var _awakening_hide_human: bool = false
+var _awakening_replace_human: bool = false
 var _awakening_rig_scale: float = 1.0
+var _awakening_fx_mats: Array[ShaderMaterial] = []
 var _saved_style_id: CharacterStyleData.StyleId = CharacterStyleData.StyleId.BRAWLER
 var _saved_style_cfg: Dictionary = {}
 
@@ -747,8 +749,12 @@ func trigger_hit_flash(duration: float = 0.09) -> void:
 	_apply_flash_state(true)
 
 func set_frozen(active: bool) -> void:
+	var val: float = 1.0 if active else 0.0
 	for m in _toon_mats:
-		m.set_shader_parameter("freeze_amount", 1.0 if active else 0.0)
+		m.set_shader_parameter("freeze_amount", val)
+	for am in _awakening_fx_mats:
+		if is_instance_valid(am):
+			am.set_shader_parameter("freeze_amount", val)
 
 func set_invincible_alpha(alpha: float) -> void:
 	for m in _toon_mats:
@@ -919,11 +925,11 @@ func _update_glb_pose(
 	var target_body_pos := Vector3.ZERO
 	var target_body_rot := Vector3.ZERO
 	if _awakening_hover_y > 0.001:
-		target_body_pos.y = _awakening_hover_y + sin(_anim_time * 3.4) * 0.07
+		target_body_pos.y = _awakening_hover_y + sin(_anim_time * 3.4) * 0.05
 		if _awakening_form == "kaido_dragon" and state == 4:
 			target_body_rot.x = 0.16
-	if _awakening_form == "susanoo":
-		target_body_pos = Vector3.ZERO
+	if _awakening_form == "susanoo" or _awakening_replace_human:
+		target_body_pos = Vector3(0.0, _awakening_hover_y, 0.0)
 		target_body_rot = Vector3.ZERO
 
 	var body_blend: float = clampf(delta * 18.0, 0.0, 1.0)
@@ -1429,8 +1435,8 @@ func _update_primitive_pose(
 		if _awakening_form == "kaido_dragon" and state == 4:
 			target_body_rot.x += 0.16
 
-	if _awakening_form == "susanoo":
-		target_body_pos = Vector3.ZERO
+	if _awakening_form == "susanoo" or _awakening_replace_human:
+		target_body_pos = Vector3(0.0, _awakening_hover_y, 0.0)
 		target_body_rot = Vector3.ZERO
 		target_torso_rot = Vector3.ZERO
 
@@ -1580,9 +1586,11 @@ func set_awakening_form(form_id: String, accent_col: Color = Color(1.0, 0.55, 0.
 	_awakening_chains.clear()
 	_awakening_orbiters.clear()
 	_awakening_anim_parts.clear()
+	_awakening_fx_mats.clear()
 	_awakening_custom_animate = Callable()
 	_awakening_hover_y = 0.0
 	_awakening_hide_human = false
+	_awakening_replace_human = false
 	_awakening_rig_scale = 1.0
 	if awakening_rig_root:
 		for c in awakening_rig_root.get_children():
@@ -1605,6 +1613,7 @@ func set_awakening_form(form_id: String, accent_col: Color = Color(1.0, 0.55, 0.
 
 	var res: Dictionary = RIG_DISPATCHER.build_awakening(awakening_rig_root, self, form_id, accent_col, accessory_id)
 	_awakening_hide_human = bool(res.get("hide_human_body", false))
+	_awakening_replace_human = bool(res.get("replace_human_visual", false))
 	_awakening_rig_scale = float(res.get("rig_scale", 1.06))
 	_awakening_hover_y = float(res.get("hover_y", 0.0))
 	var ch_arr: Array = res.get("chains", [])
@@ -1635,8 +1644,28 @@ func set_awakening_form(form_id: String, accent_col: Color = Color(1.0, 0.55, 0.
 		_iris_mat.albedo_color = ic
 		_iris_mat.emission = ic
 
-	_set_human_body_visible(not _awakening_hide_human)
+	if _awakening_hide_human:
+		_set_human_body_visible(false)
+	elif _awakening_replace_human:
+		_set_human_body_visible(false)
+		if head_pivot:
+			head_pivot.visible = true
+	else:
+		_set_human_body_visible(true)
 	_disable_shadows_recursive(awakening_rig_root)
+	_collect_awakening_shader_mats(awakening_rig_root)
+
+func _collect_awakening_shader_mats(node: Node) -> void:
+	if node == null:
+		return
+	if node is MeshInstance3D:
+		var mat := (node as MeshInstance3D).material_override
+		if mat is ShaderMaterial:
+			var sm := mat as ShaderMaterial
+			if not (sm in _awakening_fx_mats):
+				_awakening_fx_mats.append(sm)
+	for ch in node.get_children():
+		_collect_awakening_shader_mats(ch)
 
 func _disable_shadows_recursive(root_node: Node) -> void:
 	if root_node == null:
@@ -1647,8 +1676,12 @@ func _disable_shadows_recursive(root_node: Node) -> void:
 		_disable_shadows_recursive(ch)
 
 func _apply_flash_state(active: bool) -> void:
+	var val: float = 1.0 if active else 0.0
 	for m in _toon_mats:
-		m.set_shader_parameter("flash_amount", 1.0 if active else 0.0)
+		m.set_shader_parameter("flash_amount", val)
+	for am in _awakening_fx_mats:
+		if is_instance_valid(am):
+			am.set_shader_parameter("flash_amount", val)
 
 func _make_toon_mat(col: Color, rim_col: Color) -> ShaderMaterial:
 	var m := ShaderMaterial.new()

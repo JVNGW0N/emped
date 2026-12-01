@@ -32,12 +32,19 @@ func _process(delta: float) -> void:
 func _spawn_random_item() -> void:
 	var item := FieldItem.new()
 	var item_type := FieldItem.ItemType.POWER_BAT if randf() < 0.5 else FieldItem.ItemType.BOMB
-	var max_x := ArenaBuilder.ROOFTOP_HALF_X - 2.6 if ArenaBuilder.current_stage == ArenaBuilder.StageId.ROOFTOP_RING else ArenaBuilder.ARENA_HALF_X - 3.0
-	var max_z := ArenaBuilder.ROOFTOP_HALF_Z - 2.6 if ArenaBuilder.current_stage == ArenaBuilder.StageId.ROOFTOP_RING else ArenaBuilder.ARENA_HALF_Z - 3.0
-	item.position = Vector3(
-		randf_range(-max_x, max_x),
-		2.5,
-		randf_range(-max_z, max_z)
-	)
+	var is_rooftop := ArenaBuilder.current_stage == ArenaBuilder.StageId.ROOFTOP_RING
+	var max_x := ArenaBuilder.ROOFTOP_HALF_X - 2.6 if is_rooftop else ArenaBuilder.ARENA_HALF_X - 3.0
+	var max_z := ArenaBuilder.ROOFTOP_HALF_Z - 2.6 if is_rooftop else ArenaBuilder.ARENA_HALF_Z - 3.0
+	var rx := 0.0
+	var rz := 0.0
+	for _attempt in range(8):
+		rx = randf_range(-max_x, max_x)
+		rz = randf_range(-max_z, max_z)
+		if is_rooftop and absf(rx) > ArenaBuilder.ROOFTOP_HALF_X - 2.6 and absf(rz) > ArenaBuilder.ROOFTOP_HALF_Z - 2.6:
+			continue
+		if not is_rooftop and rz < -ArenaBuilder.ARENA_HALF_Z + 1.8:
+			continue
+		break
+	item.position = Vector3(rx, 6.5, rz)
 	add_child(item)
 	item.setup(item_type)

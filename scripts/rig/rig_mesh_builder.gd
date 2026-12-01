@@ -9,6 +9,14 @@ const TOON_SHADER := preload("res://shaders/toon_character.gdshader")
 const OUTLINE_SHADER := preload("res://shaders/toon_outline.gdshader")
 const SCALES_SHADER := preload("res://shaders/rig_toon_scales.gdshader")
 const AURA_SHADER := preload("res://shaders/rig_toon_aura.gdshader")
+const CHAKRA_CORE_SHADER := preload("res://shaders/emped_chakra_core.gdshader")
+const FLAME_BLADE_SHADER := preload("res://shaders/emped_flame_blade.gdshader")
+const DOME_SHIELD_SHADER := preload("res://shaders/emped_dome_shield.gdshader")
+const HOMURAGUMO_SHADER := preload("res://shaders/emped_homuragumo.gdshader")
+const OBSIDIAN_LAVA_SHADER := preload("res://shaders/emped_obsidian_lava.gdshader")
+const BLACK_LIGHTNING_SHADER := preload("res://shaders/emped_black_lightning.gdshader")
+const KURAMA_CHAKRA_SHADER := preload("res://shaders/emped_kurama_chakra.gdshader")
+const CEL_HUE_SHADER := preload("res://shaders/emped_toon_cel.gdshader")
 
 static var _outline_cache: Dictionary = {}
 
@@ -526,3 +534,472 @@ static func add_torus(parent: Node3D, inner_r: float, outer_r: float, pos: Vecto
 	tm.rings = 24
 	tm.ring_segments = 12
 	return add_mesh(parent, tm, mat, pos, rot_deg)
+
+
+# ==============================================================================
+# REFERENCE-QUALITY AWAKENING SHADER MATERIAL FACTORIES (WebGL2 Safe)
+# ==============================================================================
+
+static func make_chakra_mat(
+	core_col: Color,
+	mid_col: Color,
+	rim_col: Color,
+	rim_pow: float = 2.4,
+	boost: float = 2.6,
+	smoke: float = 0.45,
+	armor_mix: float = 0.0,
+	plate_bands: float = 0.0,
+	scale_density: float = 0.0,
+	scroll: Vector2 = Vector2(0.06, -0.85)
+) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = CHAKRA_CORE_SHADER
+	m.set_shader_parameter("core_color", core_col)
+	m.set_shader_parameter("mid_color", mid_col)
+	m.set_shader_parameter("rim_color", rim_col)
+	m.set_shader_parameter("rim_power", rim_pow)
+	m.set_shader_parameter("emission_boost", boost)
+	m.set_shader_parameter("smoke_strength", smoke)
+	m.set_shader_parameter("armor_mix", armor_mix)
+	m.set_shader_parameter("plate_bands", plate_bands)
+	m.set_shader_parameter("scale_density", scale_density)
+	m.set_shader_parameter("scroll_speed", scroll)
+	return m
+
+
+static func make_flame_blade_mat(
+	outer_col: Color,
+	inner_col: Color,
+	boost: float = 3.0,
+	wave_amp: float = 0.055,
+	wave_spd: float = 8.5,
+	smoke_mix: float = 0.0,
+	dark_col: Color = Color(0.078, 0.059, 0.071, 0.85),
+	core_w: float = 0.20,
+	dissolve: float = 0.35,
+	alpha: float = 0.92,
+	scroll: Vector2 = Vector2(0.12, -1.65)
+) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = FLAME_BLADE_SHADER
+	m.set_shader_parameter("outer_color", outer_col)
+	m.set_shader_parameter("inner_color", inner_col)
+	m.set_shader_parameter("dark_smoke_color", dark_col)
+	m.set_shader_parameter("emission_boost", boost)
+	m.set_shader_parameter("wave_amp", wave_amp)
+	m.set_shader_parameter("wave_speed", wave_spd)
+	m.set_shader_parameter("smoke_core_mix", smoke_mix)
+	m.set_shader_parameter("core_width", core_w)
+	m.set_shader_parameter("edge_dissolve", dissolve)
+	m.set_shader_parameter("base_alpha", alpha)
+	m.set_shader_parameter("scroll_speed", scroll)
+	return m
+
+
+static func make_dome_shield_mat(
+	center_col: Color = Color(0.910, 0.329, 0.071, 0.22),
+	rim_col: Color = Color(1.000, 0.914, 0.600, 0.96),
+	rim_pow: float = 1.8,
+	boost: float = 2.8,
+	ripple_spd: float = 2.4
+) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = DOME_SHIELD_SHADER
+	m.set_shader_parameter("center_color", center_col)
+	m.set_shader_parameter("rim_color", rim_col)
+	m.set_shader_parameter("rim_power", rim_pow)
+	m.set_shader_parameter("emission_boost", boost)
+	m.set_shader_parameter("ripple_speed", ripple_spd)
+	return m
+
+
+static func make_homuragumo_mat(
+	soot_col: Color = Color(0.141, 0.090, 0.086, 0.92),
+	fire_col: Color = Color(1.000, 0.416, 0.102, 0.96),
+	rim_gold: Color = Color(1.000, 0.816, 0.349, 1.00),
+	rim_pow: float = 2.1,
+	boost: float = 2.6
+) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = HOMURAGUMO_SHADER
+	m.set_shader_parameter("soot_color", soot_col)
+	m.set_shader_parameter("fire_color", fire_col)
+	m.set_shader_parameter("rim_gold", rim_gold)
+	m.set_shader_parameter("rim_power", rim_pow)
+	m.set_shader_parameter("emission_boost", boost)
+	return m
+
+
+static func make_obsidian_lava_mat(
+	crack_density: float = 7.5,
+	crack_amount: float = 0.85,
+	boost: float = 3.4,
+	outline_width: float = 0.014,
+	outline_col: Color = Color(0.04, 0.03, 0.05, 1.0)
+) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = OBSIDIAN_LAVA_SHADER
+	m.set_shader_parameter("crack_density", crack_density)
+	m.set_shader_parameter("crack_amount", crack_amount)
+	m.set_shader_parameter("emission_boost", boost)
+	if outline_width > 0.0005:
+		m.next_pass = get_outline_mat(outline_width, outline_col)
+	return m
+
+
+static func make_black_lightning_mat(
+	core_col: Color = Color(0.031, 0.016, 0.027, 1.0),
+	rim_col: Color = Color(0.941, 0.118, 0.220, 1.0),
+	boost: float = 3.6,
+	seed: float = 1.0,
+	crackle_fps: float = 14.0
+) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = BLACK_LIGHTNING_SHADER
+	m.set_shader_parameter("core_color", core_col)
+	m.set_shader_parameter("rim_color", rim_col)
+	m.set_shader_parameter("emission_boost", boost)
+	m.set_shader_parameter("seed", seed)
+	m.set_shader_parameter("crackle_fps", crackle_fps)
+	return m
+
+
+static func make_kurama_mat(
+	core_col: Color = Color(0.278, 0.118, 0.020, 0.86),
+	mid_col: Color = Color(0.961, 0.678, 0.106, 0.94),
+	rim_col: Color = Color(1.000, 0.961, 0.722, 1.00),
+	rim_pow: float = 2.2,
+	boost: float = 2.8,
+	smoke: float = 0.48,
+	body_fill: float = 0.42,
+	sway_amp: float = 0.0,
+	tail_phase: float = 0.0
+) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = KURAMA_CHAKRA_SHADER
+	m.set_shader_parameter("core_color", core_col)
+	m.set_shader_parameter("mid_color", mid_col)
+	m.set_shader_parameter("rim_color", rim_col)
+	m.set_shader_parameter("rim_power", rim_pow)
+	m.set_shader_parameter("emission_boost", boost)
+	m.set_shader_parameter("smoke_strength", smoke)
+	m.set_shader_parameter("body_fill", body_fill)
+	m.set_shader_parameter("tail_sway_amp", sway_amp)
+	m.set_shader_parameter("tail_phase", tail_phase)
+	return m
+
+
+static func make_cel_mat(
+	lit_col: Color,
+	shadow_col: Color,
+	rim_col: Color = Color.WHITE,
+	rim_str: float = 0.25,
+	outline_width: float = 0.015,
+	outline_col: Color = Color(0.110, 0.090, 0.149, 1.0),
+	min_emit: float = 0.18,
+	spiral_str: float = 0.0,
+	spiral_col: Color = Color(0.545, 0.510, 0.722, 1.0)
+) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = CEL_HUE_SHADER
+	m.set_shader_parameter("lit_color", lit_col)
+	m.set_shader_parameter("shadow_color", shadow_col)
+	m.set_shader_parameter("rim_color", rim_col)
+	m.set_shader_parameter("rim_strength", rim_str)
+	m.set_shader_parameter("min_emission", min_emit)
+	m.set_shader_parameter("spiral_strength", spiral_str)
+	m.set_shader_parameter("spiral_color", spiral_col)
+	if outline_width > 0.0005:
+		m.next_pass = get_outline_mat(outline_width, outline_col)
+	return m
+
+
+# ==============================================================================
+# SCULPTED GEOMETRY BUILDERS FOR ARMOR PLATES, DOMES, RIBBONS & FLAME BLADES
+# ==============================================================================
+
+# Closed volumetric curved armor plate (Susanoo O-yoroi / sode / kusazuri, Yasuo armor)
+static func build_curved_plate(
+	rad_x: float,
+	rad_z: float,
+	arc_deg: float,
+	height: float,
+	thickness: float,
+	segs_u: int = 8,
+	segs_v: int = 4,
+	flare: float = 0.03,
+	heat_color: Color = Color(1.0, 1.0, 1.0, 1.0)
+) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half_arc: float = deg_to_rad(arc_deg * 0.5)
+	var out_grid: Array = []
+	var in_grid: Array = []
+	for iv in segs_v + 1:
+		var tv: float = float(iv) / float(segs_v)
+		var y: float = (0.5 - tv) * height
+		var f: float = tv * flare
+		var o_row := PackedVector3Array()
+		var i_row := PackedVector3Array()
+		for iu in segs_u + 1:
+			var tu: float = float(iu) / float(segs_u)
+			var a: float = lerpf(-half_arc, half_arc, tu)
+			var sx: float = sin(a)
+			var cz: float = cos(a)
+			o_row.append(Vector3(sx * (rad_x + thickness + f), y, cz * (rad_z + thickness + f)))
+			i_row.append(Vector3(sx * (rad_x + f), y, cz * (rad_z + f)))
+		out_grid.append(o_row)
+		in_grid.append(i_row)
+
+	st.set_color(heat_color)
+	for iv in segs_v:
+		var v0: float = float(iv) / float(segs_v)
+		var v1: float = float(iv + 1) / float(segs_v)
+		for iu in segs_u:
+			var u0: float = float(iu) / float(segs_u)
+			var u1: float = float(iu + 1) / float(segs_u)
+			var a: Vector3 = out_grid[iv][iu]
+			var b: Vector3 = out_grid[iv][iu + 1]
+			var c: Vector3 = out_grid[iv + 1][iu + 1]
+			var d: Vector3 = out_grid[iv + 1][iu]
+			st.set_uv(Vector2(u0, v0)); st.add_vertex(a)
+			st.set_uv(Vector2(u1, v0)); st.add_vertex(b)
+			st.set_uv(Vector2(u1, v1)); st.add_vertex(c)
+			st.set_uv(Vector2(u0, v0)); st.add_vertex(a)
+			st.set_uv(Vector2(u1, v1)); st.add_vertex(c)
+			st.set_uv(Vector2(u0, v1)); st.add_vertex(d)
+
+			var ia: Vector3 = in_grid[iv][iu]
+			var ib: Vector3 = in_grid[iv][iu + 1]
+			var ic: Vector3 = in_grid[iv + 1][iu + 1]
+			var id_: Vector3 = in_grid[iv + 1][iu]
+			st.set_uv(Vector2(u0, v0)); st.add_vertex(ia)
+			st.set_uv(Vector2(u1, v1)); st.add_vertex(ic)
+			st.set_uv(Vector2(u1, v0)); st.add_vertex(ib)
+			st.set_uv(Vector2(u0, v0)); st.add_vertex(ia)
+			st.set_uv(Vector2(u0, v1)); st.add_vertex(id_)
+			st.set_uv(Vector2(u1, v1)); st.add_vertex(ic)
+	st.generate_normals()
+	return st.commit()
+
+
+# Smooth hemispherical energy dome (Yata Mirror Shield) facing +Z with UV.y = 0 (apex) -> 1 (rim)
+static func build_hemisphere_dome(
+	radius: float = 0.50,
+	depth: float = 0.24,
+	segs_u: int = 24,
+	segs_v: int = 10
+) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings: Array = []
+	for iv in segs_v + 1:
+		var tv: float = float(iv) / float(segs_v)
+		var phi: float = tv * (PI * 0.5)
+		var rr: float = sin(phi) * radius
+		var zz: float = cos(phi) * depth
+		var row := PackedVector3Array()
+		for iu in segs_u + 1:
+			var ang: float = (float(iu) / float(segs_u)) * TAU
+			row.append(Vector3(cos(ang) * rr, sin(ang) * rr, zz))
+		rings.append(row)
+
+	for iv in segs_v:
+		var v0: float = float(iv) / float(segs_v)
+		var v1: float = float(iv + 1) / float(segs_v)
+		for iu in segs_u:
+			var u0: float = float(iu) / float(segs_u)
+			var u1: float = float(iu + 1) / float(segs_u)
+			var a: Vector3 = rings[iv][iu]
+			var b: Vector3 = rings[iv][iu + 1]
+			var c: Vector3 = rings[iv + 1][iu + 1]
+			var d: Vector3 = rings[iv + 1][iu]
+			st.set_uv(Vector2(u0, v0)); st.add_vertex(a)
+			st.set_uv(Vector2(u1, v0)); st.add_vertex(b)
+			st.set_uv(Vector2(u1, v1)); st.add_vertex(c)
+			st.set_uv(Vector2(u0, v0)); st.add_vertex(a)
+			st.set_uv(Vector2(u1, v1)); st.add_vertex(c)
+			st.set_uv(Vector2(u0, v1)); st.add_vertex(d)
+	st.generate_normals()
+	return st.commit()
+
+
+# Double-crossed 3D ribbon strip along arbitrary 3D points (never disappears edge-on!)
+# UV.x runs 0..1 along polyline length, UV.y runs 0..1 across width (for black-core lightning / flame trails)
+static func build_ribbon_strip(
+	points: PackedVector3Array,
+	widths: PackedFloat32Array,
+	crossed: bool = true,
+	uv_along_y: bool = false
+) -> ArrayMesh:
+	var n := points.size()
+	if n < 2 or widths.size() < n:
+		return ArrayMesh.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var planes: int = 2 if crossed else 1
+	var prev_up := Vector3.UP
+	var axes_a: Array[Vector3] = []
+	var axes_b: Array[Vector3] = []
+	for i in n:
+		var tang: Vector3
+		if i == 0:
+			tang = (points[1] - points[0]).normalized()
+		elif i == n - 1:
+			tang = (points[n - 1] - points[n - 2]).normalized()
+		else:
+			tang = (points[i + 1] - points[i - 1]).normalized()
+		if tang.length_squared() < 0.0001:
+			tang = Vector3.FORWARD
+		var right := tang.cross(prev_up)
+		if right.length_squared() < 0.0001:
+			right = tang.cross(Vector3.RIGHT)
+		if right.length_squared() < 0.0001:
+			right = tang.cross(Vector3.FORWARD)
+		right = right.normalized()
+		var up := right.cross(tang).normalized()
+		prev_up = up
+		axes_a.append(right)
+		axes_b.append(up)
+
+	for p_idx in planes:
+		var ortho_list: Array[Vector3] = axes_a if p_idx == 0 else axes_b
+		for i in n - 1:
+			var t0 := float(i) / float(n - 1)
+			var t1 := float(i + 1) / float(n - 1)
+			var hw0 := widths[i] * 0.5
+			var hw1 := widths[i + 1] * 0.5
+			var o0: Vector3 = ortho_list[i] * hw0
+			var o1: Vector3 = ortho_list[i + 1] * hw1
+			var a := points[i] - o0
+			var b := points[i] + o0
+			var c := points[i + 1] + o1
+			var d := points[i + 1] - o1
+			var uva := Vector2(0.0, t0) if uv_along_y else Vector2(t0, 0.0)
+			var uvb := Vector2(1.0, t0) if uv_along_y else Vector2(t0, 1.0)
+			var uvc := Vector2(1.0, t1) if uv_along_y else Vector2(t1, 1.0)
+			var uvd := Vector2(0.0, t1) if uv_along_y else Vector2(t1, 0.0)
+			st.set_uv(uva); st.add_vertex(a)
+			st.set_uv(uvb); st.add_vertex(b)
+			st.set_uv(uvc); st.add_vertex(c)
+			st.set_uv(uva); st.add_vertex(a)
+			st.set_uv(uvc); st.add_vertex(c)
+			st.set_uv(uvd); st.add_vertex(d)
+
+	st.generate_normals()
+	return st.commit()
+
+
+# Tapered curved flame-blade sheet extending along +Z (UV.y = 0 root -> 1 tip, UV.x = 0..1 across width)
+static func build_flame_blade_sheet(
+	length: float = 2.0,
+	width: float = 0.42,
+	curve_y: float = 0.14,
+	segs: int = 14
+) -> ArrayMesh:
+	var pts := PackedVector3Array()
+	var wids := PackedFloat32Array()
+	for i in segs + 1:
+		var t := float(i) / float(segs)
+		var z := t * length
+		var y := curve_y * t * t
+		pts.append(Vector3(0.0, y, z))
+		var w_env := sin(clampf(t, 0.04, 0.99) * PI * 0.88 + 0.12)
+		wids.append(maxf(0.02, width * (0.42 + 0.72 * w_env) * (1.0 - pow(t, 1.8) * 0.88)))
+	return build_ribbon_strip(pts, wids, true, true)
+
+
+# Broad curved wing feather blade lying in the XY plane extending toward -Y (so wide face points +Z!),
+# with central spine camber and tapered pointed tip for lush overlapping Tengu/Seraph wings!
+static func build_hanging_feather(
+	length: float = 1.4,
+	width: float = 0.28,
+	thickness: float = 0.022,
+	arch_x: float = 0.08,
+	camber_z: float = 0.05,
+	segs: int = 10
+) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings: Array = []
+	for i in segs + 1:
+		var t := float(i) / float(segs)
+		var y := -t * length
+		var x_off := arch_x * sin(t * PI * 0.75)
+		var z_off := camber_z * sin(t * PI)
+		var w_prof := sin(clampf(t, 0.06, 0.98) * PI * 0.85 + 0.15) * (1.0 - pow(t, 2.4) * 0.92)
+		if i == segs:
+			w_prof = 0.02
+		var hw := maxf(0.004, width * 0.5 * w_prof)
+		var ht := maxf(0.003, thickness * 0.5 * (1.0 - t * 0.6))
+		rings.append(PackedVector3Array([
+			Vector3(x_off, y, z_off + ht),      # 0: front spine (+Z)
+			Vector3(x_off + hw, y, z_off),      # 1: right barb (+X)
+			Vector3(x_off, y, z_off - ht),      # 2: back spine (-Z)
+			Vector3(x_off - hw, y, z_off),      # 3: left barb (-X)
+		]))
+
+	for i in segs:
+		var v0 := float(i) / float(segs)
+		var v1 := float(i + 1) / float(segs)
+		var r0: PackedVector3Array = rings[i]
+		var r1: PackedVector3Array = rings[i + 1]
+		for s in 4:
+			var sn := (s + 1) % 4
+			var u0 := float(s) * 0.25
+			var u1 := float(s + 1) * 0.25
+			st.set_uv(Vector2(u0, v0)); st.add_vertex(r0[s])
+			st.set_uv(Vector2(u1, v0)); st.add_vertex(r0[sn])
+			st.set_uv(Vector2(u1, v1)); st.add_vertex(r1[sn])
+			st.set_uv(Vector2(u0, v0)); st.add_vertex(r0[s])
+			st.set_uv(Vector2(u1, v1)); st.add_vertex(r1[sn])
+			st.set_uv(Vector2(u0, v1)); st.add_vertex(r1[s])
+
+	st.generate_normals()
+	return st.commit()
+
+
+# Authentic flat-shaded 8-sided (octagonal) Kanabo war club with spikes along +Y
+static func build_kanabo_club(
+	total_len: float = 2.15,
+	max_rad: float = 0.115,
+	shaft_mat: Material = null,
+	spike_mat: Material = null,
+	parent: Node3D = null
+) -> Node3D:
+	var club := Node3D.new()
+	club.name = "KanaboClub"
+	if parent != null:
+		parent.add_child(club)
+
+	# Pommel ring + handle + heavy octagonal tapered striking head (all along +Y from -0.25 to +total_len)
+	add_torus(club, 0.045, 0.068, Vector3(0.0, -0.28, 0.0), shaft_mat, Vector3(0.0, 90.0, 0.0))
+	add_cyl(club, 0.036, 0.032, 0.56, Vector3(0.0, 0.02, 0.0), shaft_mat, Vector3.ZERO, 8)
+
+	# Octagonal tapered striking barrel (flat-shaded look via 8 segments!)
+	var barrel_len: float = total_len - 0.30
+	var barrel_y: float = 0.30 + barrel_len * 0.5
+	add_cyl(club, max_rad * 0.92, 0.046, barrel_len, Vector3(0.0, barrel_y, 0.0), shaft_mat, Vector3.ZERO, 8)
+	# Rounded metal cap at top
+	add_sphere(club, max_rad * 0.90, Vector3(0.0, 0.30 + barrel_len, 0.0), shaft_mat, Vector3(1.0, 0.65, 1.0))
+	# Reinforced collar rings
+	add_torus(club, 0.044, 0.062, Vector3(0.0, 0.32, 0.0), spike_mat, Vector3(90.0, 0.0, 0.0))
+	add_torus(club, max_rad * 0.82, max_rad * 1.02, Vector3(0.0, 0.28 + barrel_len * 0.88, 0.0), spike_mat, Vector3(90.0, 0.0, 0.0))
+
+	# 5 staggered rows x 4 conical metallic studs around octagonal faces
+	var spike_mesh := build_faceted_shard(0.088, 0.024, 6, 0.16)
+	for row in 5:
+		var rt: float = float(row) / 4.0
+		var sy: float = 0.52 + rt * (barrel_len - 0.34)
+		var sr: float = lerpf(0.064, max_rad * 0.92, rt)
+		var phase_deg: float = 45.0 if (row % 2 == 1) else 0.0
+		for si in 4:
+			var ang := deg_to_rad(phase_deg + float(si) * 90.0)
+			var pos := Vector3(cos(ang) * sr, sy, sin(ang) * sr)
+			var sp_mi := add_mesh(club, spike_mesh, spike_mat, pos)
+			sp_mi.look_at_from_position(pos, pos + Vector3(cos(ang), 0.12, sin(ang)), Vector3.UP)
+			sp_mi.rotate_object_local(Vector3.RIGHT, deg_to_rad(90.0))
+
+	return club
+

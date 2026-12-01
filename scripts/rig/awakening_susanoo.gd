@@ -1,13 +1,15 @@
 extends RefCounted
 
 # Itachi Mangekyo Awakening: Colossal Perfect Susanoo — Tengu War-God Giant
-# Faithful to Naruto Shippuden / Ultimate Ninja Storm:
-# - Towering ~5.2m heroic V-tapered samurai spirit (rig_scale = 2.45, hide_human_body = true)
-# - Sculpted fierce Tengu-Oni war mask (angular brow, glowing slit eyes, long Tengu nose,
-#   fanged menpo jaw, massive Kabuto crescent horns, forehead diamond sanctum with Itachi inside!)
-# - Layered O-yoroi samurai armor + glowing inner skeletal ribcage + translucent blazing chakra aura shell
-# - Broad 4-tier curved O-sode shoulder pauldrons, thick hakama armored legs, shimenawa waist rope
-# - Arched towering 8-feather Tengu flame wings, colossal Sake-Gourd Totsuka Blade & Yata Mirror Shield!
+# Faithful to ref_susanoo.png & VISUAL_SPEC.md:
+# - 8.5-head towering samurai war-god (rig_scale = 2.45, hide_human_body = true)
+# - Deep smoky crimson chakra core (#2A0A04) + vibrant chakra-orange Yoroi plates (#E85412)
+#   + HDR incandescent Fresnel rim (#FFE999) + rising flame UV turbulence (WebGL2 safe)
+# - Long-nosed Tengu demon mask, Kabuto horns, glowing forehead diamond sanctum w/ Itachi silhouette
+# - 7-tier chest Yoroi, 4-tier O-sode pauldrons, 3-panel Kusazuri skirt over dark smoky Hakama
+# - Sweeping arched giant chakra wings (~2.0H wingspan) drooping gracefully to calf height
+# - Right hand: pinched double-bulb Sake Gourd + blazing wavy Totsuka Flame Greatsword
+# - Left hand: translucent hemispherical Yata Mirror Fresnel dome shield
 
 const MB := preload("res://scripts/rig/rig_mesh_builder.gd")
 
@@ -30,146 +32,188 @@ static func build(
 	var orbiters: Array = []
 	var anim_parts: Dictionary = {"form": "susanoo"}
 
-	var flame_red: Color = Color(0.92, 0.22, 0.04).lerp(accent_col, 0.18)
+	# --- Reference Color Palette (VISUAL_SPEC 2-1) ---
+	var col_core := Color.html("#2A0A04")
+	var col_shadow := Color.html("#7E1E08")
+	var col_main := Color.html("#E85412").lerp(accent_col, 0.12)
+	var col_tang := Color.html("#FF9A2E")
+	var col_rim := Color.html("#FFE999")
+	var col_pilot := Color.html("#1B0905")
 
-	# --- Layered Susanoo Materials (deep fiery armor + translucent blazing chakra shell!) ---
-	var armor_crimson: ShaderMaterial = MB.make_toon_mat(
-		flame_red,
-		Color(1.0, 0.68, 0.18),
-		0.85,
-		0.015,
-		Color(0.22, 0.02, 0.01, 1.0)
+	# 1) Dark smoky inner chakra body (arms/sleeves/hakama thighs) — heavy dark core, crisp bright rim
+	var body_smoke_mat: ShaderMaterial = MB.make_chakra_mat(
+		Color(col_core.r, col_core.g, col_core.b, 0.88),
+		Color(col_shadow.r * 0.85, col_shadow.g * 0.85, col_shadow.b * 0.85, 0.90),
+		col_rim,
+		2.2,
+		2.6,
+		0.72,
+		0.14,
+		0.0,
+		0.0,
+		Vector2(0.05, -0.55)
 	)
-	var armor_deep: ShaderMaterial = MB.make_toon_mat(
-		Color(0.32, 0.05, 0.03),
-		Color(1.0, 0.42, 0.08),
-		0.62,
-		0.014,
-		Color(0.12, 0.01, 0.01, 1.0)
+	# 2) Layered O-Yoroi horizontal lamellar armor (chest & kusazuri — crisp dark horizontal bands!)
+	var armor_lame_mat: ShaderMaterial = MB.make_chakra_mat(
+		Color(col_core.r, col_core.g, col_core.b, 0.92),
+		Color(col_main.r, col_main.g, col_main.b, 0.94),
+		col_rim,
+		2.3,
+		2.6,
+		0.32,
+		0.86,
+		6.0,
+		0.0,
+		Vector2(0.04, -0.45)
 	)
-	var armor_obsidian: ShaderMaterial = MB.make_toon_mat(
-		Color(0.16, 0.03, 0.04),
-		Color(0.96, 0.28, 0.06),
-		0.55,
-		0.012,
-		Color(0.08, 0.01, 0.02, 1.0)
+	# 3) Smooth sculpted chakra armor (kabuto, horns, tengu mask, greaves, gourd)
+	var armor_plate_mat: ShaderMaterial = MB.make_chakra_mat(
+		Color(col_core.r, col_core.g, col_core.b, 0.92),
+		Color(col_main.r, col_main.g, col_main.b, 0.95),
+		col_rim,
+		2.3,
+		2.7,
+		0.28,
+		0.88,
+		0.0,
+		0.0,
+		Vector2(0.04, -0.40)
 	)
-	var armor_gold: ShaderMaterial = MB.make_toon_mat(
-		Color(1.0, 0.66, 0.14),
-		Color(1.0, 0.94, 0.52),
-		0.85,
-		0.012,
-		Color(0.28, 0.06, 0.01, 1.0)
+	# 4) Deep vermilion mask / shadow armor (menpo jaw, shikoro inner flaps, shimenawa sash)
+	var armor_deep_mat: ShaderMaterial = MB.make_chakra_mat(
+		Color(col_core.r, col_core.g, col_core.b, 0.92),
+		Color(col_shadow.r, col_shadow.g, col_shadow.b, 0.94),
+		col_tang,
+		2.2,
+		2.4,
+		0.40,
+		0.76,
+		0.0,
+		0.0,
+		Vector2(0.05, -0.50)
 	)
-	var chakra_shell: ShaderMaterial = MB.make_aura_mat(
-		Color(1.0, 0.28, 0.03),
-		Color(1.0, 0.82, 0.24),
-		0.56,
-		1.55,
-		3.6,
-		5.2
-	)
-	var flame_wing_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(0.98, 0.26, 0.03),
-		Color(1.0, 0.84, 0.28),
-		0.84,
-		1.75,
-		4.0,
-		5.4
-	)
-	var totsuka_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(1.0, 0.36, 0.04),
-		Color(1.0, 0.94, 0.48),
-		0.92,
-		1.95,
-		5.4,
-		6.8
-	)
-	var yata_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(1.0, 0.30, 0.04),
-		Color(1.0, 0.90, 0.40),
-		0.82,
-		1.70,
-		3.2,
-		4.8
-	)
-	var eye_glow: StandardMaterial3D = MB.make_glow_mat(Color(1.0, 0.96, 0.72), 2.4, 1.0)
-	var rib_glow: ShaderMaterial = MB.make_aura_mat(
-		Color(1.0, 0.48, 0.08),
-		Color(1.0, 0.95, 0.56),
-		0.90,
-		1.85,
+	# 5) Translucent chakra wings (rich vermilion-orange vanes + HDR gold rim + upward flame flow)
+	var wing_feather_mat: ShaderMaterial = MB.make_chakra_mat(
+		Color(col_shadow.r * 0.85, col_shadow.g * 0.85, col_shadow.b * 0.85, 0.78),
+		Color(col_main.r, col_main.g, col_main.b, 0.88),
+		col_rim,
 		2.8,
-		4.2
+		2.3,
+		0.20,
+		0.86,
+		0.0,
+		0.0,
+		Vector2(0.08, -1.05)
 	)
+	var wing_covert_mat: ShaderMaterial = MB.make_chakra_mat(
+		Color(col_core.r, col_core.g, col_core.b, 0.84),
+		Color(col_shadow.r * 1.25, col_shadow.g * 1.25, col_shadow.b * 1.25, 0.90),
+		col_tang,
+		2.6,
+		2.2,
+		0.24,
+		0.84,
+		0.0,
+		0.0,
+		Vector2(0.06, -0.90)
+	)
+	# 6) Totsuka Flame Blade (waving jagged fire edge + fiery orange tongues around #FFE999 core)
+	var totsuka_flame_mat: ShaderMaterial = MB.make_flame_blade_mat(
+		Color(col_main.r, col_main.g, col_main.b, 0.96),
+		col_rim,
+		2.6,
+		0.065,
+		9.5,
+		0.0,
+		col_core,
+		0.14,
+		0.52,
+		0.95,
+		Vector2(0.08, -1.85)
+	)
+	# 7) Yata Mirror Translucent Dome Shield
+	var yata_dome_mat: ShaderMaterial = MB.make_dome_shield_mat(
+		Color(col_main.r, col_main.g, col_main.b, 0.16),
+		Color(col_rim.r, col_rim.g, col_rim.b, 0.95),
+		1.8,
+		2.9,
+		2.4
+	)
+	# 8) Incandescent Eye Glow & Sanctum Pilot Silhouette
+	var eye_glow: StandardMaterial3D = MB.make_glow_mat(col_rim, 3.6, 1.0)
+	var pilot_mat := StandardMaterial3D.new()
+	pilot_mat.albedo_color = col_pilot
+	pilot_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var fang_mat := MB.make_glow_mat(Color(1.0, 0.94, 0.78), 1.8, 1.0)
 
 	var susanoo_root := Node3D.new()
 	susanoo_root.name = "SusanooWarGodRoot"
 	root.add_child(susanoo_root)
 
 	# ==========================================================================
-	# 1. BROAD PELVIS, SHIMENAWA ROPE BELT & 8-PANEL O-YOROI KUSAZURI SKIRT
+	# 1. SLIM CINCHED PELVIS, SHIMENAWA SASH & 3-SPLIT KUSAZURI SKIRT
 	# ==========================================================================
 	var pelvis_piv := Node3D.new()
 	pelvis_piv.name = "SusanooPelvis"
-	pelvis_piv.position = Vector3(0.0, -0.06, 0.0)
+	pelvis_piv.position = Vector3(0.0, -0.02, 0.0)
 	susanoo_root.add_child(pelvis_piv)
 
-	MB.add_cyl(pelvis_piv, 0.23, 0.21, 0.18, Vector3(0.0, 0.02, 0.0), armor_obsidian, Vector3.ZERO, 12)
-	# Thick braided Shimenawa war-god waist rope + front knot & hanging tassels
-	var rope_pts := PackedVector3Array()
-	var rope_rads := PackedFloat32Array()
-	for ri in 17:
-		var ang: float = (float(ri) / 16.0) * TAU
-		var swell: float = 0.048 + 0.012 * sin(ang * 4.0)
-		rope_pts.append(Vector3(sin(ang) * 0.255, 0.06 + cos(ang * 2.0) * 0.012, cos(ang) * 0.235))
-		rope_rads.append(swell)
-	MB.add_mesh(pelvis_piv, MB.build_lofted_tube(rope_pts, rope_rads, 8, false, false), armor_gold)
-	MB.add_sphere(pelvis_piv, 0.072, Vector3(0.0, 0.06, 0.26), armor_gold, Vector3(1.25, 0.95, 0.85))
+	# Dark smoky chakra hip core
+	MB.add_cyl(pelvis_piv, 0.175, 0.195, 0.18, Vector3(0.0, 0.01, 0.0), body_smoke_mat, Vector3.ZERO, 14)
+
+	# Twisted chakra Obi belt & front bow knot (exact match to ref_susanoo.png waist)
+	var obi_pts := PackedVector3Array()
+	var obi_rads := PackedFloat32Array()
+	for ri in 21:
+		var ang: float = (float(ri) / 20.0) * TAU
+		var twist: float = 0.032 + 0.006 * sin(ang * 6.0)
+		obi_pts.append(Vector3(sin(ang) * 0.195, 0.065 + cos(ang * 2.0) * 0.008, cos(ang) * 0.165))
+		obi_rads.append(twist)
+	MB.add_mesh(pelvis_piv, MB.build_lofted_tube(obi_pts, obi_rads, 8, false, false), armor_plate_mat)
+	MB.add_sphere(pelvis_piv, 0.056, Vector3(0.0, 0.068, 0.178), armor_plate_mat, Vector3(1.32, 0.86, 0.78))
 	for ts in [-1.0, 1.0]:
 		var s: float = float(ts)
-		var t_pts := PackedVector3Array([
-			Vector3(s * 0.04, 0.04, 0.25),
-			Vector3(s * 0.09, -0.10, 0.27),
-			Vector3(s * 0.12, -0.26, 0.24),
+		var sash_pts := PackedVector3Array([
+			Vector3(s * 0.032, 0.065, 0.175),
+			Vector3(s * 0.115, 0.048, 0.165),
+			Vector3(s * 0.165, 0.008, 0.125),
 		])
-		MB.add_mesh(pelvis_piv, MB.build_lofted_tube(t_pts, PackedFloat32Array([0.036, 0.042, 0.014]), 7, true, true), armor_gold)
+		MB.add_mesh(pelvis_piv, MB.build_lofted_tube(sash_pts, PackedFloat32Array([0.026, 0.030, 0.014]), 7, true, true), armor_plate_mat)
 
-	# 8 Wide Layered Samurai Kusazuri Armor Skirt Panels flaring outward
-	var skirt_plate: ArrayMesh = _build_curved_plate(0.24, 0.24, 42.0, 0.44, 0.034, 6, 4, 0.06)
-	for ti in 8:
-		var tang: float = (float(ti) / 8.0) * TAU
-		var mat_t: Material = armor_crimson if (ti % 2 == 0) else armor_deep
-		MB.add_mesh(
-			pelvis_piv, skirt_plate, mat_t,
-			Vector3(0.0, -0.15, 0.0),
-			Vector3(0.0, rad_to_deg(tang), 0.0)
-		)
-	# Subtle outer chakra flame veil around hips
-	var hip_veil: ArrayMesh = MB.build_curved_cape(0.56, 0.96, 0.68, 0.22, -0.24, 8, 5, 0.02)
-	MB.add_mesh(pelvis_piv, hip_veil, chakra_shell, Vector3(0.0, -0.24, -0.06))
+	# 3-Split Samurai Kusazuri Hip Tassets (front panel + left/right hip panels, 3 tiers each!)
+	# Leaving dark smoky Hakama thighs visible between front and side tassets like ref_susanoo.png!
+	var front_tasset: ArrayMesh = MB.build_curved_plate(0.18, 0.165, 58.0, 0.34, 0.026, 6, 4, 0.045)
+	MB.add_mesh(pelvis_piv, front_tasset, armor_lame_mat, Vector3(0.0, -0.14, 0.025), Vector3(-6.0, 0.0, 0.0))
+	var back_tasset: ArrayMesh = MB.build_curved_plate(0.19, 0.17, 68.0, 0.34, 0.026, 6, 4, 0.05)
+	MB.add_mesh(pelvis_piv, back_tasset, armor_lame_mat, Vector3(0.0, -0.14, -0.02), Vector3(6.0, 180.0, 0.0))
+	var side_tasset: ArrayMesh = MB.build_curved_plate(0.185, 0.17, 68.0, 0.30, 0.026, 6, 4, 0.055)
+	for ss in [-1.0, 1.0]:
+		var s: float = float(ss)
+		MB.add_mesh(pelvis_piv, side_tasset, armor_lame_mat, Vector3(s * 0.03, -0.12, 0.0), Vector3(0.0, s * 86.0, -s * 10.0))
 
 	# ==========================================================================
-	# 2. HEAVY ARMORED SAMURAI HAKAMA LEGS & WAR BOOTS (grounded cleanly at y = -0.90)
+	# 2. ATHLETIC 8.5-HEAD HAKAMA LEGS & ARMORED GREAVES (soles at y = -0.90)
 	# ==========================================================================
+	# Pelvis is at y = -0.02; hip joint at y = -0.04 -> world_local = -0.06
+	# Upper leg len = 0.41, knee = -0.47; Lower leg + foot sole = -0.43 -> total -0.90!
 	var hakama_pts := PackedVector3Array([
-		Vector3(0.0, 0.04, 0.0),
-		Vector3(0.0, -0.16, 0.02),
-		Vector3(0.0, -0.34, 0.01),
-		Vector3(0.0, -0.40, 0.0),
+		Vector3(0.0, 0.03, 0.0),
+		Vector3(0.0, -0.16, 0.018),
+		Vector3(0.0, -0.32, 0.010),
+		Vector3(0.0, -0.41, 0.0),
 	])
-	var hakama_rads := PackedFloat32Array([0.165, 0.185, 0.155, 0.118])
-	var hakama_mesh: ArrayMesh = MB.build_lofted_tube(hakama_pts, hakama_rads, 10, true, true, Vector2(1.06, 1.08))
+	var hakama_rads := PackedFloat32Array([0.132, 0.156, 0.135, 0.088])
+	var hakama_mesh: ArrayMesh = MB.build_lofted_tube(hakama_pts, hakama_rads, 12, true, true, Vector2(1.06, 1.08))
 
 	var greave_pts := PackedVector3Array([
 		Vector3(0.0, 0.02, 0.0),
-		Vector3(0.0, -0.18, -0.01),
-		Vector3(0.0, -0.36, 0.0),
+		Vector3(0.0, -0.15, -0.008),
+		Vector3(0.0, -0.34, 0.0),
 	])
-	var greave_rads := PackedFloat32Array([0.125, 0.145, 0.108])
-	var greave_mesh: ArrayMesh = MB.build_lofted_tube(greave_pts, greave_rads, 10, true, true)
-	var knee_crest: ArrayMesh = MB.build_faceted_shard(0.22, 0.082, 5, 0.42)
-	var ankle_guard: ArrayMesh = MB.build_band_ring(0.118, 0.125, 0.085, 0.028, 12)
+	var greave_rads := PackedFloat32Array([0.086, 0.104, 0.072])
+	var greave_mesh: ArrayMesh = MB.build_lofted_tube(greave_pts, greave_rads, 12, true, true)
+	var shin_plate: ArrayMesh = MB.build_curved_plate(0.082, 0.092, 130.0, 0.30, 0.022, 6, 4, 0.005)
+	var knee_plate: ArrayMesh = MB.build_curved_plate(0.078, 0.086, 110.0, 0.11, 0.022, 6, 3, 0.015)
 
 	var leg_pivs: Array = []
 	var knee_pivs: Array = []
@@ -177,394 +221,365 @@ static func build(
 		var side: float = float(side_val)
 		var l_piv := Node3D.new()
 		l_piv.name = "SusanooLegL" if side < 0.0 else "SusanooLegR"
-		l_piv.position = Vector3(side * 0.21, -0.02, 0.0)
-		var l_base_rot := Vector3(deg_to_rad(-8.0), side * deg_to_rad(-8.0), side * deg_to_rad(8.0))
+		l_piv.position = Vector3(side * 0.145, -0.04, 0.0)
+		var l_base_rot := Vector3(deg_to_rad(-5.0), side * deg_to_rad(-10.0), side * deg_to_rad(6.0))
 		l_piv.rotation = l_base_rot
 		pelvis_piv.add_child(l_piv)
-		MB.add_mesh(l_piv, hakama_mesh, armor_obsidian)
-		# Outer thigh armor plate
-		var thigh_plate: ArrayMesh = _build_curved_plate(0.16, 0.16, 110.0, 0.28, 0.026, 6, 3, 0.02)
-		MB.add_mesh(l_piv, thigh_plate, armor_crimson, Vector3(0.0, -0.18, 0.0), Vector3(0.0, side * 70.0, 0.0))
+		# Dark smoky Hakama thigh (strong contrast against orange kusazuri & shin!)
+		MB.add_mesh(l_piv, hakama_mesh, body_smoke_mat)
 
 		var k_piv := Node3D.new()
 		k_piv.name = "SusanooKneeL" if side < 0.0 else "SusanooKneeR"
-		k_piv.position = Vector3(0.0, -0.40, 0.0)
-		var k_base_rot := Vector3(deg_to_rad(10.0), 0.0, -side * deg_to_rad(5.0))
+		k_piv.position = Vector3(0.0, -0.41, 0.0)
+		var k_base_rot := Vector3(deg_to_rad(6.0), 0.0, -side * deg_to_rad(4.0))
 		k_piv.rotation = k_base_rot
 		l_piv.add_child(k_piv)
-		MB.add_mesh(k_piv, greave_mesh, armor_deep)
-		MB.add_mesh(k_piv, knee_crest, armor_gold, Vector3(0.0, -0.01, 0.135), Vector3(16.0, 0.0, 0.0))
-		MB.add_mesh(k_piv, ankle_guard, armor_gold, Vector3(0.0, -0.32, 0.0))
+		MB.add_mesh(k_piv, greave_mesh, body_smoke_mat)
+		# Ornate front shin armor + sculpted poleyn knee guard
+		MB.add_mesh(k_piv, shin_plate, armor_plate_mat, Vector3(0.0, -0.19, 0.01))
+		MB.add_mesh(k_piv, knee_plate, armor_plate_mat, Vector3(0.0, 0.01, 0.024), Vector3(-12.0, 0.0, 0.0))
+		# Cord ties around top and bottom of greave
+		MB.add_torus(k_piv, 0.082, 0.098, Vector3(0.0, -0.06, 0.005), armor_plate_mat)
+		MB.add_torus(k_piv, 0.068, 0.084, Vector3(0.0, -0.34, 0.005), armor_plate_mat)
 
-		# Heavy Samurai Iron War Boots (soles rest cleanly at y_local = -0.90!)
-		MB.add_cyl(k_piv, 0.115, 0.145, 0.085, Vector3(0.0, -0.375, 0.04), armor_obsidian, Vector3.ZERO, 10)
-		MB.add_sphere(k_piv, 0.112, Vector3(0.0, -0.365, 0.14), armor_crimson, Vector3(1.10, 0.62, 1.48))
-		# Armored upturned toe-plate
-		var toe_horn: ArrayMesh = MB.build_curved_horn(0.14, 0.052, 0.014, 0.0, 0.05, 5, 6)
-		MB.add_mesh(k_piv, toe_horn, armor_gold, Vector3(0.0, -0.375, 0.22), Vector3(58.0, 0.0, 0.0))
+		# Sleek Samurai Armored Boots / Sandals resting cleanly at y_local = -0.90!
+		MB.add_sphere(k_piv, 0.072, Vector3(0.0, -0.39, 0.065), armor_deep_mat, Vector3(0.95, 0.56, 1.72))
+		MB.add_cyl(k_piv, 0.072, 0.082, 0.036, Vector3(0.0, -0.415, 0.065), armor_plate_mat, Vector3.ZERO, 10)
 
 		leg_pivs.append({"node": l_piv, "base": l_base_rot, "side": side})
 		knee_pivs.append({"node": k_piv, "base": k_base_rot, "side": side})
 
 	# ==========================================================================
-	# 3. HEROIC V-TAPERED SAMURAI TORSO, GLOWING RIBCAGE & CHAKRA SHELL
+	# 3. V-TAPERED HEROIC SAMURAI TORSO (7-TIER YOROI ARMOR OVER DARK CORE)
 	# ==========================================================================
 	var upper_piv := Node3D.new()
 	upper_piv.name = "SusanooUpperTorso"
-	upper_piv.position = Vector3(0.0, 0.02, 0.0)
+	upper_piv.position = Vector3(0.0, 0.04, 0.0)
 	susanoo_root.add_child(upper_piv)
 
-	# Massive V-tapered armored torso core (narrow waist 0.21 -> broad heroic chest 0.42!)
+	# Dark smoky chakra under-body core (slim in Z so 7-tier chest Yoroi always sits proudly in front!)
 	var torso_pts := PackedVector3Array([
-		Vector3(0.0, -0.04, 0.0),
-		Vector3(0.0, 0.16, 0.02),
-		Vector3(0.0, 0.38, 0.04),
-		Vector3(0.0, 0.56, 0.01),
+		Vector3(0.0, -0.03, 0.0),
+		Vector3(0.0, 0.16, 0.01),
+		Vector3(0.0, 0.40, 0.01),
+		Vector3(0.0, 0.60, 0.0),
 	])
-	var torso_rads := PackedFloat32Array([0.21, 0.27, 0.39, 0.33])
-	MB.add_mesh(upper_piv, MB.build_lofted_tube(torso_pts, torso_rads, 14, true, true, Vector2(1.24, 0.84)), armor_obsidian)
+	var torso_rads := PackedFloat32Array([0.162, 0.205, 0.285, 0.245])
+	MB.add_mesh(upper_piv, MB.build_lofted_tube(torso_pts, torso_rads, 16, true, true, Vector2(1.18, 0.66)), body_smoke_mat)
 
-	# Sculpted Layered O-yoroi Pectoral Breastplates (left & right armored chest pecs!)
-	var pec_plate: ArrayMesh = _build_curved_plate(0.24, 0.22, 68.0, 0.24, 0.042, 7, 4, 0.02)
-	for ps in [-1.0, 1.0]:
-		var s: float = float(ps)
-		MB.add_mesh(upper_piv, pec_plate, armor_crimson, Vector3(s * 0.14, 0.38, 0.07), Vector3(-12.0, s * 22.0, -s * 8.0))
-	# Abdominal layered armor plates (3-tier horizontal samurai lamellae)
-	for ai in 3:
-		var ay: float = 0.08 + float(ai) * 0.085
-		var aw: float = 0.21 + float(ai) * 0.028
-		var ab_plate: ArrayMesh = _build_curved_plate(aw, 0.20, 118.0, 0.078, 0.032, 8, 2, 0.015)
-		MB.add_mesh(upper_piv, ab_plate, armor_deep if ai == 1 else armor_crimson, Vector3(0.0, ay, 0.04))
+	# Layered Horizontal 7-Tier O-Yoroi Chest & Belly Carapace (exact match to ref_susanoo.png!)
+	var do_plate: ArrayMesh = MB.build_curved_plate(0.240, 0.215, 165.0, 0.46, 0.034, 12, 8, -0.042)
+	MB.add_mesh(upper_piv, do_plate, armor_lame_mat, Vector3(0.0, 0.25, 0.025))
+	# Back Yoroi carapace
+	var back_do: ArrayMesh = MB.build_curved_plate(0.235, 0.210, 155.0, 0.46, 0.032, 10, 6, -0.038)
+	MB.add_mesh(upper_piv, back_do, armor_lame_mat, Vector3(0.0, 0.25, -0.020), Vector3(0.0, 180.0, 0.0))
 
-	# Dramatic High Armored Samurai Collar & Clavicle Spikes
-	var collar_outer: ArrayMesh = MB.build_band_ring(0.26, 0.26, 0.15, 0.036, 16)
-	MB.add_mesh(upper_piv, collar_outer, armor_deep, Vector3(0.0, 0.57, -0.02), Vector3(-14.0, 0.0, 0.0))
-	var collar_trim: ArrayMesh = MB.build_band_ring(0.28, 0.28, 0.04, 0.024, 16)
-	MB.add_mesh(upper_piv, collar_trim, armor_gold, Vector3(0.0, 0.63, -0.04), Vector3(-14.0, 0.0, 0.0))
+	# Upper chest Munaita collar bib + shoulder straps (Watagami)
+	var bib_plate: ArrayMesh = MB.build_curved_plate(0.235, 0.205, 118.0, 0.125, 0.028, 8, 3, -0.01)
+	MB.add_mesh(upper_piv, bib_plate, armor_plate_mat, Vector3(0.0, 0.49, 0.018), Vector3(-12.0, 0.0, 0.0))
+	for ws in [-1.0, 1.0]:
+		var s: float = float(ws)
+		var strap_pts := PackedVector3Array([
+			Vector3(s * 0.13, 0.51, 0.175),
+			Vector3(s * 0.16, 0.62, 0.03),
+			Vector3(s * 0.15, 0.56, -0.15),
+		])
+		MB.add_mesh(upper_piv, MB.build_lofted_tube(strap_pts, PackedFloat32Array([0.040, 0.044, 0.038]), 7, true, true, Vector2(1.4, 0.45)), armor_plate_mat)
 
-	# 4 Pairs of Blazing Spectral Skeletal Ribs wrapping prominently around the chest!
-	var rib_ys: Array[float] = [0.10, 0.22, 0.34, 0.46]
-	var rib_ws: Array[float] = [0.30, 0.38, 0.44, 0.42]
-	for ri in 4:
-		var ry: float = rib_ys[ri]
-		var rw: float = rib_ws[ri]
-		for side_val in [-1.0, 1.0]:
-			var side: float = float(side_val)
-			var r_pts := PackedVector3Array([
-				Vector3(side * 0.05, ry + 0.03, -0.26),
-				Vector3(side * (rw * 0.78), ry + 0.05, -0.19),
-				Vector3(side * rw, ry + 0.01, 0.04),
-				Vector3(side * (rw * 0.76), ry - 0.03, 0.24),
-				Vector3(side * 0.10, ry - 0.04, 0.31),
-			])
-			var r_rads := PackedFloat32Array([0.036, 0.044, 0.048, 0.038, 0.024])
-			MB.add_mesh(upper_piv, MB.build_lofted_tube(r_pts, r_rads, 8, true, true), rib_glow)
-
-	# Glowing Sternum Spine & Blazing Translucent Chakra Torso Aura Shell
-	var spine_pts := PackedVector3Array([
-		Vector3(0.0, 0.02, -0.27),
-		Vector3(0.0, 0.28, -0.29),
-		Vector3(0.0, 0.56, -0.24),
-	])
-	MB.add_mesh(upper_piv, MB.build_lofted_tube(spine_pts, PackedFloat32Array([0.06, 0.075, 0.065]), 8, true, true), rib_glow)
-	var torso_aura_rads := PackedFloat32Array([0.25, 0.33, 0.46, 0.39])
-	MB.add_mesh(upper_piv, MB.build_lofted_tube(torso_pts, torso_aura_rads, 14, true, true, Vector2(1.26, 0.90)), chakra_shell)
+	# Standing Samurai Gorget / Collar framing the neck cleanly
+	var collar_ring: ArrayMesh = MB.build_band_ring(0.165, 0.160, 0.11, 0.026, 18)
+	MB.add_mesh(upper_piv, collar_ring, armor_deep_mat, Vector3(0.0, 0.61, -0.01), Vector3(-8.0, 0.0, 0.0))
 
 	# ==========================================================================
-	# 4. FIERCE SCULPTED TENGU-ONI WAR-GOD HEAD & KABUTO HELMET (NO POTATO HEAD!)
+	# 4. SHARP TENGU DEMON MASK + KABUTO HORNS + FOREHEAD SANCTUM + ITACHI
 	# ==========================================================================
 	var head_piv := Node3D.new()
 	head_piv.name = "SusanooHead"
-	head_piv.position = Vector3(0.0, 0.63, 0.02)
+	head_piv.position = Vector3(0.0, 0.69, 0.02)
 	upper_piv.add_child(head_piv)
 
-	# Muscular Armored Neck Column
-	MB.add_cyl(head_piv, 0.125, 0.155, 0.16, Vector3(0.0, 0.04, -0.01), armor_obsidian, Vector3(6.0, 0.0, 0.0), 10)
+	# Muscular dark smoky neck
+	MB.add_cyl(head_piv, 0.092, 0.112, 0.12, Vector3(0.0, 0.02, -0.01), body_smoke_mat, Vector3(6.0, 0.0, 0.0), 12)
 
-	# Angular Sculpted Skull & Armored Kabuto Dome (faceted samurai helmet silhouette!)
-	var dome_mesh: ArrayMesh = _build_kabuto_dome(0.215, 0.24)
-	MB.add_mesh(head_piv, dome_mesh, armor_crimson, Vector3(0.0, 0.24, -0.01))
-	# Recessed dark shadow face cavity so glowing eyes & fierce jaw pop like anime!
-	MB.add_cyl(head_piv, 0.145, 0.115, 0.19, Vector3(0.0, 0.17, 0.03), armor_obsidian, Vector3(6.0, 0.0, 0.0), 10)
+	# Sculpted Tengu Face Skull (tapered jaw, prominent cheekbones, fierce brow)
+	var face_pts := PackedVector3Array([
+		Vector3(0.0, 0.04, 0.0),
+		Vector3(0.0, 0.11, 0.025),
+		Vector3(0.0, 0.19, 0.020),
+		Vector3(0.0, 0.27, 0.0),
+	])
+	var face_rads := PackedFloat32Array([0.088, 0.116, 0.128, 0.115])
+	MB.add_mesh(head_piv, MB.build_lofted_tube(face_pts, face_rads, 14, true, true, Vector2(0.95, 1.04)), armor_deep_mat)
 
-	# Fierce V-Angled Scowling Brow Armor Ridge (gives intense angry War-God expression!)
+	# Iconic LONG SHARP TENGU DEMON NOSE (prominent in front AND 3/4 view!)
+	var nose_pts := PackedVector3Array([
+		Vector3(0.0, 0.205, 0.115),
+		Vector3(0.0, 0.188, 0.205),
+		Vector3(0.0, 0.158, 0.282),
+		Vector3(0.0, 0.128, 0.330),
+	])
+	var nose_rads := PackedFloat32Array([0.036, 0.028, 0.019, 0.008])
+	MB.add_mesh(head_piv, MB.build_lofted_tube(nose_pts, nose_rads, 10, true, true, Vector2(0.84, 1.12)), armor_plate_mat)
+
+	# Angry Scowling Brow Ridges + Piercing Blazing #FFE999 Eyes + Cheek Armor
 	for side_val in [-1.0, 1.0]:
 		var side: float = float(side_val)
 		var brow_pts := PackedVector3Array([
-			Vector3(0.0, 0.225, 0.195),
-			Vector3(side * 0.09, 0.245, 0.185),
-			Vector3(side * 0.185, 0.285, 0.125),
+			Vector3(side * 0.010, 0.205, 0.140),
+			Vector3(side * 0.068, 0.228, 0.132),
+			Vector3(side * 0.122, 0.252, 0.085),
 		])
-		MB.add_mesh(head_piv, MB.build_lofted_tube(brow_pts, PackedFloat32Array([0.028, 0.034, 0.022]), 7, true, true), armor_gold)
+		MB.add_mesh(head_piv, MB.build_lofted_tube(brow_pts, PackedFloat32Array([0.020, 0.024, 0.016]), 7, true, true), armor_plate_mat)
 
-		# Piercing Slanted Glowing Spirit Eyes tucked fiercely under the brow ridge!
+		# Piercing slanted eye flame
 		var eye_pts := PackedVector3Array([
-			Vector3(side * 0.032, 0.195, 0.178),
-			Vector3(side * 0.088, 0.214, 0.172),
-			Vector3(side * 0.132, 0.236, 0.145),
+			Vector3(side * 0.028, 0.184, 0.134),
+			Vector3(side * 0.068, 0.198, 0.128),
+			Vector3(side * 0.105, 0.214, 0.104),
 		])
-		MB.add_mesh(head_piv, MB.build_lofted_tube(eye_pts, PackedFloat32Array([0.012, 0.022, 0.008]), 6, true, true), eye_glow)
+		MB.add_mesh(head_piv, MB.build_lofted_tube(eye_pts, PackedFloat32Array([0.009, 0.016, 0.005]), 6, true, true), eye_glow)
 
-		# Sharp Angular Cheekbone Armor Plates
+		# Cheekbone armor ridges framing the snarling face
 		var cheek_pts := PackedVector3Array([
-			Vector3(side * 0.07, 0.135, 0.175),
-			Vector3(side * 0.145, 0.155, 0.145),
-			Vector3(side * 0.185, 0.205, 0.05),
+			Vector3(side * 0.052, 0.135, 0.130),
+			Vector3(side * 0.105, 0.152, 0.102),
+			Vector3(side * 0.126, 0.188, 0.032),
 		])
-		MB.add_mesh(head_piv, MB.build_lofted_tube(cheek_pts, PackedFloat32Array([0.022, 0.032, 0.024]), 6, true, true), armor_crimson)
+		MB.add_mesh(head_piv, MB.build_lofted_tube(cheek_pts, PackedFloat32Array([0.018, 0.024, 0.018]), 6, true, true), armor_plate_mat)
 
-	# Iconic Long Sharp Hooked TENGU NOSE (signature of Itachi's Susanoo!)
-	var nose_pts := PackedVector3Array([
-		Vector3(0.0, 0.22, 0.175),
-		Vector3(0.0, 0.205, 0.275),
-		Vector3(0.0, 0.165, 0.345),
-	])
-	MB.add_mesh(head_piv, MB.build_lofted_tube(nose_pts, PackedFloat32Array([0.044, 0.034, 0.010]), 8, true, true), armor_crimson)
-
-	# Fierce Armored Menpo Lower Jaw + Snarling Fangs + Goatee Flame Beard!
-	var jaw_plate: ArrayMesh = _build_curved_plate(0.145, 0.155, 130.0, 0.095, 0.032, 8, 3, 0.02)
-	MB.add_mesh(head_piv, jaw_plate, armor_deep, Vector3(0.0, 0.095, 0.045), Vector3(14.0, 0.0, 0.0))
+	# Fierce Snarling Mouth Cavity + Upper & Lower Tengu Fangs + Menpo Chin Guard
+	MB.add_sphere(head_piv, 0.048, Vector3(0.0, 0.104, 0.112), pilot_mat, Vector3(1.45, 0.56, 0.55))
 	for fs in [-1.0, 1.0]:
 		var s: float = float(fs)
-		var fang: ArrayMesh = MB.build_curved_horn(0.068, 0.016, 0.003, s * 0.01, 0.015, 5, 6)
-		MB.add_mesh(head_piv, fang, eye_glow, Vector3(s * 0.055, 0.105, 0.172), Vector3(12.0, 0.0, -s * 14.0))
-	var chin_guard: ArrayMesh = MB.build_curved_horn(0.18, 0.042, 0.008, 0.0, 0.04, 6, 7)
-	MB.add_mesh(head_piv, chin_guard, armor_gold, Vector3(0.0, 0.075, 0.165), Vector3(160.0, 0.0, 0.0))
+		var u_fang: ArrayMesh = MB.build_curved_horn(0.038, 0.009, 0.002, s * 0.004, 0.008, 4, 6)
+		MB.add_mesh(head_piv, u_fang, fang_mat, Vector3(s * 0.044, 0.118, 0.132), Vector3(168.0, 0.0, s * 10.0))
+		var l_fang: ArrayMesh = MB.build_curved_horn(0.042, 0.010, 0.002, s * 0.004, 0.008, 4, 6)
+		MB.add_mesh(head_piv, l_fang, fang_mat, Vector3(s * 0.036, 0.086, 0.134), Vector3(12.0, 0.0, -s * 10.0))
+	var chin_plate: ArrayMesh = MB.build_curved_plate(0.095, 0.115, 115.0, 0.068, 0.020, 7, 2, 0.012)
+	MB.add_mesh(head_piv, chin_plate, armor_plate_mat, Vector3(0.0, 0.068, 0.026), Vector3(16.0, 0.0, 0.0))
 
-	# Forehead Diamond Crystal Sanctum + Itachi Silhouette Standing Inside!
-	var sanctum_mat: ShaderMaterial = MB.make_aura_mat(Color(1.0, 0.62, 0.12), Color(1.0, 0.96, 0.65), 0.52, 1.6, 1.8, 3.0)
-	var sanctum_gem: ArrayMesh = MB.build_faceted_shard(0.26, 0.088, 4, 0.48)
-	MB.add_mesh(head_piv, sanctum_gem, sanctum_mat, Vector3(0.0, 0.25, 0.185), Vector3(8.0, 45.0, 0.0))
-	var itachi_sil: ShaderMaterial = MB.make_toon_mat(Color(0.04, 0.03, 0.06), Color(1.0, 0.28, 0.08), 0.35, 0.004)
-	var itachi_eye: StandardMaterial3D = MB.make_glow_mat(Color(1.0, 0.05, 0.08), 3.0, 1.0)
-	MB.add_cyl(head_piv, 0.020, 0.032, 0.088, Vector3(0.0, 0.345, 0.195), itachi_sil, Vector3.ZERO, 8)
-	MB.add_sphere(head_piv, 0.022, Vector3(0.0, 0.402, 0.198), itachi_sil)
-	for es in [-1.0, 1.0]:
-		MB.add_sphere(head_piv, 0.005, Vector3(float(es) * 0.008, 0.405, 0.216), itachi_eye)
+	# Samurai Kabuto Helmet Dome + Visor Peak + Wide Layered Shikoro Neck-Guards
+	var dome_mesh: ArrayMesh = _build_kabuto_dome(0.155, 0.165)
+	MB.add_mesh(head_piv, dome_mesh, armor_plate_mat, Vector3(0.0, 0.255, -0.01))
+	var mabizashi_visor: ArrayMesh = MB.build_curved_plate(0.145, 0.145, 130.0, 0.048, 0.022, 8, 2, 0.038)
+	MB.add_mesh(head_piv, mabizashi_visor, armor_plate_mat, Vector3(0.0, 0.238, 0.015), Vector3(-22.0, 0.0, 0.0))
+	for side_val in [-1.0, 1.0]:
+		var side: float = float(side_val)
+		# Layered flaring Kabuto Shikoro side-flaps
+		for si in 3:
+			var flap: ArrayMesh = MB.build_curved_plate(0.145 + float(si) * 0.026, 0.145 + float(si) * 0.026, 84.0, 0.064, 0.018, 6, 2, 0.026)
+			MB.add_mesh(
+				head_piv, flap, armor_plate_mat if si != 1 else armor_deep_mat,
+				Vector3(0.0, 0.205 - float(si) * 0.048, -0.02),
+				Vector3(-8.0, side * 112.0, 0.0)
+			)
 
-	# Massive Sweeping Samurai Kabuto Maedate (Twin Crescent Horns + Swept Ear Blades + Layered Shikoro)
+	# Sweeping Crescent Kabuto Maedate Horns framing Forehead Diamond Sanctum!
 	for side_val in [-1.0, 1.0]:
 		var side: float = float(side_val)
 		var horn_pts := PackedVector3Array([
-			Vector3(side * 0.06, 0.31, 0.17),
-			Vector3(side * 0.24, 0.40, 0.15),
-			Vector3(side * 0.42, 0.56, 0.09),
-			Vector3(side * 0.48, 0.78, 0.02),
+			Vector3(side * 0.045, 0.265, 0.135),
+			Vector3(side * 0.165, 0.345, 0.120),
+			Vector3(side * 0.245, 0.455, 0.085),
+			Vector3(side * 0.185, 0.565, 0.055),
 		])
-		MB.add_mesh(head_piv, MB.build_lofted_tube(horn_pts, PackedFloat32Array([0.046, 0.056, 0.038, 0.008]), 8, true, true, Vector2(1.4, 0.65)), armor_gold)
-		# Swept side-temple kabuto wing-fins (Fukigaeshi)
-		var ear_fin: ArrayMesh = MB.build_wing_feather(0.32, 0.14, 0.026, 0.08)
-		MB.add_mesh(head_piv, ear_fin, armor_crimson, Vector3(side * 0.19, 0.24, 0.02), Vector3(-24.0, side * 112.0, -side * 16.0))
-		# 2-tier neck-guard flaps (Shikoro) framing the head dramatically
-		for si in 2:
-			var flap: ArrayMesh = _build_curved_plate(0.22 + float(si) * 0.04, 0.22 + float(si) * 0.04, 95.0, 0.11, 0.026, 6, 2, 0.03)
-			MB.add_mesh(head_piv, flap, armor_deep if si == 0 else armor_crimson, Vector3(0.0, 0.18 - float(si) * 0.09, -0.02), Vector3(0.0, side * 115.0, 0.0))
+		MB.add_mesh(
+			head_piv,
+			MB.build_lofted_tube(horn_pts, PackedFloat32Array([0.030, 0.042, 0.032, 0.008]), 8, true, true, Vector2(1.45, 0.52)),
+			armor_plate_mat
+		)
 
-	# Sweeping Back Flame Mane Plumes streaming from helmet crown
-	for mi in 5:
-		var mf: float = float(mi) - 2.0
-		var plume: ArrayMesh = MB.build_wing_feather(0.56 - absf(mf) * 0.06, 0.13, 0.022, 0.12)
-		MB.add_mesh(head_piv, plume, flame_wing_mat, Vector3(mf * 0.085, 0.34 - absf(mf) * 0.03, -0.14), Vector3(-56.0, 180.0 - mf * 16.0, mf * 14.0))
+	# Forehead Diamond Crystal Sanctum (height = ~0.75 * face_height) + Itachi Silhouette Inside!
+	var sanctum_pos := Vector3(0.0, 0.355, 0.155)
+	# Crisp upright diamond frame facing +Z cleanly in front of helmet dome
+	var sanctum_rim: ArrayMesh = MB.build_band_ring(0.095, 0.095, 0.024, 0.018, 4)
+	MB.add_mesh(head_piv, sanctum_rim, armor_plate_mat, sanctum_pos, Vector3(90.0, 0.0, 0.0), Vector3(0.76, 1.0, 1.18))
+	# Glowing incandescent crystal diamond backdrop inside frame
+	var sanctum_back: ArrayMesh = MB.build_faceted_shard(0.18, 0.072, 4, 0.50)
+	MB.add_mesh(head_piv, sanctum_back, eye_glow, sanctum_pos + Vector3(0.0, -0.090, -0.006), Vector3(0.0, 45.0, 0.0), Vector3(0.92, 1.0, 0.18))
+	# Crisp dark ninja silhouette (#1B0905) standing inside forehead diamond!
+	var pilot_root := Node3D.new()
+	pilot_root.name = "ItachiPilotSilhouette"
+	pilot_root.position = sanctum_pos + Vector3(0.0, -0.056, 0.014)
+	head_piv.add_child(pilot_root)
+	MB.add_cyl(pilot_root, 0.014, 0.026, 0.072, Vector3(0.0, 0.036, 0.0), pilot_mat, Vector3.ZERO, 8)
+	MB.add_sphere(pilot_root, 0.016, Vector3(0.0, 0.082, 0.0), pilot_mat)
 
 	# ==========================================================================
-	# 5. TOWERING ARCHED PERFECT SUSANOO TENGU WINGS (8 Blazing Flame Blades/Side!)
+	# 5. COLOSSAL ARCHED TENGU CHAKRA WINGS (~2.0H span, drooping to calf height!)
 	# ==========================================================================
 	var wing_pivs: Array = []
 	for side_val in [-1.0, 1.0]:
 		var side: float = float(side_val)
 		var w_piv := Node3D.new()
 		w_piv.name = "SusanooWingL" if side < 0.0 else "SusanooWingR"
-		w_piv.position = Vector3(side * 0.28, 0.48, -0.24)
-		var w_base := Vector3(deg_to_rad(10.0), side * deg_to_rad(-18.0), -side * deg_to_rad(8.0))
+		w_piv.position = Vector3(side * 0.18, 0.56, -0.18)
+		var w_base := Vector3(deg_to_rad(4.0), side * deg_to_rad(-12.0), 0.0)
 		w_piv.rotation = w_base
 		upper_piv.add_child(w_piv)
 
-		# Arched Muscular Armored Wing-Arm Spar rising high above shoulders then sweeping wide!
-		var spar_pts := PackedVector3Array([
-			Vector3(0.0, 0.0, 0.0),
-			Vector3(side * 0.36, 0.46, -0.10),
-			Vector3(side * 0.92, 0.64, -0.18),
-			Vector3(side * 1.48, 0.42, -0.26),
-		])
-		var spar_rads := PackedFloat32Array([0.068, 0.056, 0.044, 0.016])
-		MB.add_mesh(w_piv, MB.build_lofted_tube(spar_pts, spar_rads, 8, true, true), armor_crimson)
-		# Wing elbow claw spike
-		var wing_claw: ArrayMesh = MB.build_curved_horn(0.32, 0.042, 0.007, side * 0.08, 0.06, 6, 7)
-		MB.add_mesh(w_piv, wing_claw, armor_gold, Vector3(side * 0.90, 0.64, -0.16), Vector3(12.0, 0.0, -side * 22.0))
+		# Smooth 9-point organic arched bat/tengu wing-arm spar rising above helmet horns (+0.15H) then sweeping gracefully!
+		var spar_pts := PackedVector3Array()
+		var spar_rads := PackedFloat32Array()
+		for sp_i in 9:
+			var ts: float = float(sp_i) / 8.0
+			var sx: float = side * lerpf(0.0, 1.56, pow(ts, 0.92))
+			var sy: float = sin(ts * PI * 0.84) * 0.72 + ts * 0.08
+			var sz: float = -0.14 * sin(ts * PI * 0.65)
+			spar_pts.append(Vector3(sx, sy, sz))
+			spar_rads.append(lerpf(0.054, 0.012, pow(ts, 0.85)))
+		MB.add_mesh(w_piv, MB.build_lofted_tube(spar_pts, spar_rads, 10, true, true), armor_plate_mat)
+		# Sharp upward wing-crest claw at arch apex
+		var apex_claw: ArrayMesh = MB.build_curved_horn(0.24, 0.036, 0.005, side * 0.04, -0.02, 5, 7)
+		MB.add_mesh(w_piv, apex_claw, armor_plate_mat, Vector3(side * 0.66, 0.71, -0.11), Vector3(-6.0, 0.0, -side * 10.0))
 
-		# 8 Towering Layered Flame-Blade Feathers fanning dramatically along the wing arch!
-		for fi in 8:
-			var t_f: float = float(fi) / 7.0
-			var anchor: Vector3 = spar_pts[1].lerp(spar_pts[3], t_f)
-			var f_len: float = lerpf(1.38, 1.82, sin(t_f * PI * 0.85))
-			var f_wid: float = lerpf(0.24, 0.16, t_f)
-			var f_mesh: ArrayMesh = MB.build_wing_feather(f_len, f_wid, 0.028, 0.15)
-			MB.add_mesh(
-				w_piv,
-				f_mesh,
-				flame_wing_mat if (fi % 2 == 0) else totsuka_mat,
-				anchor,
-				Vector3(18.0 - t_f * 26.0, side * (98.0 - t_f * 24.0), -side * (42.0 - t_f * 58.0))
-			)
+		# 8 Broad Overlapping Swept-Down Chakra Feather Blades anchored seamlessly into the wing spar!
+		var feather_ts: Array[float] = [0.94, 0.82, 0.70, 0.58, 0.46, 0.35, 0.24, 0.14]
+		var feather_lens: Array[float] = [0.94, 1.24, 1.50, 1.72, 1.84, 1.58, 1.30, 1.02]
+		var feather_wids: Array[float] = [0.34, 0.38, 0.40, 0.41, 0.41, 0.38, 0.35, 0.32]
+		var feather_rzs: Array[float] = [-30.0, -22.0, -15.0, -9.0, -4.0, -1.0, 3.0, 7.0]
+		for fi in feather_ts.size():
+			var ts: float = feather_ts[fi]
+			var sx: float = side * lerpf(0.0, 1.56, pow(ts, 0.92))
+			var sy: float = sin(ts * PI * 0.84) * 0.72 + ts * 0.08 + 0.02
+			var sz: float = -0.14 * sin(ts * PI * 0.65)
+			var f_pos := Vector3(sx, sy, sz)
+			var f_len: float = feather_lens[fi]
+			var f_wid: float = feather_wids[fi]
+			var f_rz: float = side * feather_rzs[fi]
+			var f_arch: float = side * lerpf(0.09, 0.02, float(fi) / 7.0)
+			var f_mesh: ArrayMesh = MB.build_hanging_feather(f_len, f_wid, 0.012, f_arch, 0.03, 10)
+			MB.add_mesh(w_piv, f_mesh, wing_feather_mat, f_pos, Vector3(4.0, -side * 6.0, f_rz))
+
+			# Upper overlapping covert feather layer tucked seamlessly across the spar!
+			var cov_mesh: ArrayMesh = MB.build_hanging_feather(f_len * 0.52, f_wid * 1.38, 0.014, f_arch * 0.6, 0.04, 8)
+			MB.add_mesh(w_piv, cov_mesh, wing_covert_mat, f_pos + Vector3(0.0, 0.035, 0.022), Vector3(6.0, -side * 8.0, f_rz - side * 4.0))
+
 		wing_pivs.append({"node": w_piv, "base": w_base, "side": side})
 
 	# ==========================================================================
-	# 6. MASSIVE BROAD-SHOULDERED SAMURAI ARMS + 4-TIER O-SODE + TOTSUKA & YATA!
+	# 6. BROAD SHOULDERS, 4-TIER O-SODE, DARK ARMS, TOTSUKA SWORD & YATA DOME
 	# ==========================================================================
 	var upper_arm_pts := PackedVector3Array([
-		Vector3(0.0, 0.02, 0.0),
-		Vector3(0.0, -0.18, 0.02),
-		Vector3(0.0, -0.36, 0.04),
+		Vector3(0.0, 0.04, 0.0),
+		Vector3(0.0, -0.17, 0.015),
+		Vector3(0.0, -0.34, 0.03),
 	])
-	var upper_arm_rads := PackedFloat32Array([0.135, 0.122, 0.102])
-	var upper_arm_mesh: ArrayMesh = MB.build_lofted_tube(upper_arm_pts, upper_arm_rads, 10, true, true)
+	var upper_arm_mesh: ArrayMesh = MB.build_lofted_tube(upper_arm_pts, PackedFloat32Array([0.132, 0.112, 0.088]), 12, true, true)
 
 	var forearm_pts := PackedVector3Array([
 		Vector3(0.0, 0.0, 0.0),
-		Vector3(0.0, -0.02, 0.18),
-		Vector3(0.0, 0.0, 0.38),
+		Vector3(0.0, -0.01, 0.16),
+		Vector3(0.0, 0.0, 0.34),
 	])
-	var forearm_rads := PackedFloat32Array([0.108, 0.132, 0.095])
-	var forearm_mesh: ArrayMesh = MB.build_lofted_tube(forearm_pts, forearm_rads, 10, true, true)
-	var sode_curved: ArrayMesh = _build_curved_plate(0.24, 0.24, 118.0, 0.145, 0.032, 7, 3, 0.03)
-	var vambrace_fin: ArrayMesh = MB.build_wing_feather(0.36, 0.12, 0.024, 0.06)
+	var forearm_mesh: ArrayMesh = MB.build_lofted_tube(forearm_pts, PackedFloat32Array([0.086, 0.105, 0.078]), 12, true, true)
+	var kote_plate: ArrayMesh = MB.build_curved_plate(0.084, 0.092, 165.0, 0.28, 0.020, 7, 4, 0.01)
+	var sode_curved: ArrayMesh = MB.build_curved_plate(0.185, 0.185, 118.0, 0.11, 0.024, 7, 3, 0.025)
 
 	var pauldrons: Array = []
 
-	# --- RIGHT ARM (+X): Proud Wide Stance wielding Colossal Sake-Gourd TOTSUKA BLADE ---
+	# --- RIGHT ARM (+X): Natural hero A-stance holding Sake Gourd + Diagonal Flame Totsuka Sword ---
 	var r_arm_piv := Node3D.new()
 	r_arm_piv.name = "SusanooRightArm"
-	r_arm_piv.position = Vector3(0.52, 0.46, 0.02)
-	var r_arm_base := Vector3(deg_to_rad(-22.0), deg_to_rad(-26.0), deg_to_rad(-30.0))
+	r_arm_piv.position = Vector3(0.36, 0.56, 0.01)
+	var r_arm_base := Vector3(deg_to_rad(-8.0), deg_to_rad(10.0), deg_to_rad(26.0))
 	r_arm_piv.rotation = r_arm_base
 	upper_piv.add_child(r_arm_piv)
-	MB.add_mesh(r_arm_piv, upper_arm_mesh, armor_obsidian)
-	MB.add_mesh(r_arm_piv, MB.build_lofted_tube(upper_arm_pts, PackedFloat32Array([0.155, 0.142, 0.122]), 10, true, true), chakra_shell)
+	MB.add_mesh(r_arm_piv, upper_arm_mesh, body_smoke_mat)
 
-	# 4-Tier Massive Curved O-Sode Shoulder Armor + Upward Oni Horn
+	# 4-Tier Layered Curved O-Sode Shoulder Armor
 	var r_sode := Node3D.new()
-	r_sode.position = Vector3(0.04, 0.10, 0.0)
-	var r_sode_base := Vector3(0.0, 0.0, deg_to_rad(-16.0))
+	r_sode.position = Vector3(0.055, 0.085, 0.015)
+	var r_sode_base := Vector3(0.0, 0.0, deg_to_rad(-18.0))
 	r_sode.rotation = r_sode_base
 	r_arm_piv.add_child(r_sode)
 	for li in 4:
 		var lf: float = float(li)
-		var smat: Material = armor_gold if li == 0 else (armor_crimson if li % 2 == 1 else armor_deep)
-		MB.add_mesh(r_sode, sode_curved, smat, Vector3(0.02 + lf * 0.025, 0.04 - lf * 0.095, 0.0), Vector3(0.0, 90.0, -(12.0 + lf * 6.0)))
-	MB.add_mesh(r_sode, MB.build_curved_horn(0.34, 0.052, 0.008, 0.12, -0.04, 6, 7), armor_gold, Vector3(0.06, 0.10, 0.0), Vector3(0.0, 0.0, -32.0))
+		MB.add_mesh(
+			r_sode, sode_curved, armor_lame_mat if li % 2 == 0 else armor_plate_mat,
+			Vector3(0.015 + lf * 0.020, 0.03 - lf * 0.072, 0.0),
+			Vector3(0.0, 82.0, -(12.0 + lf * 5.0))
+		)
 	pauldrons.append({"node": r_sode, "base": r_sode_base, "side": 1.0})
 
 	var r_elbow_piv := Node3D.new()
 	r_elbow_piv.name = "SusanooRightElbow"
-	r_elbow_piv.position = Vector3(0.0, -0.34, 0.04)
-	var r_elbow_base := Vector3(deg_to_rad(-12.0), deg_to_rad(18.0), deg_to_rad(8.0))
+	r_elbow_piv.position = Vector3(0.0, -0.34, 0.03)
+	var r_elbow_base := Vector3(deg_to_rad(28.0), deg_to_rad(14.0), deg_to_rad(-6.0))
 	r_elbow_piv.rotation = r_elbow_base
 	r_arm_piv.add_child(r_elbow_piv)
-	MB.add_mesh(r_elbow_piv, forearm_mesh, armor_crimson)
-	MB.add_mesh(r_elbow_piv, vambrace_fin, armor_gold, Vector3(0.10, 0.02, 0.12), Vector3(0.0, 14.0, -35.0))
-	MB.add_sphere(r_elbow_piv, 0.112, Vector3(0.0, 0.0, 0.40), armor_deep, Vector3(1.08, 0.96, 1.18))
+	MB.add_mesh(r_elbow_piv, forearm_mesh, body_smoke_mat)
+	MB.add_mesh(r_elbow_piv, kote_plate, armor_plate_mat, Vector3(0.0, 0.01, 0.16), Vector3(90.0, 0.0, 0.0))
+	MB.add_sphere(r_elbow_piv, 0.088, Vector3(0.0, 0.0, 0.36), armor_plate_mat, Vector3(1.04, 0.96, 1.15))
 
-	# Colossal Sake-Gourd (Hisagu) + Blazing Spiraling TOTSUKA SPIRIT BLADE (2.15m!)
+	# Sake-Gourd (Hisagu) + Blazing Wavy Flame TOTSUKA GREATSWORD (~1.15H = ~1.85m blade, diagonal flare!)
 	var totsuka_root := Node3D.new()
 	totsuka_root.name = "TotsukaBlade"
-	totsuka_root.position = Vector3(0.02, 0.04, 0.42)
-	totsuka_root.rotation_degrees = Vector3(-34.0, -18.0, 12.0)
+	totsuka_root.position = Vector3(0.04, 0.02, 0.38)
+	totsuka_root.rotation_degrees = Vector3(-76.0, 22.0, -14.0)
 	r_elbow_piv.add_child(totsuka_root)
 
+	# Double-bulb Sake Gourd in hand (pinched waist at z=0 inside fist!)
 	var gourd_pts := PackedVector3Array([
 		Vector3(0.0, 0.0, -0.34),
-		Vector3(0.0, 0.0, -0.24),
-		Vector3(0.0, 0.0, -0.14),
-		Vector3(0.0, 0.0, -0.06),
-		Vector3(0.0, 0.0, 0.06),
+		Vector3(0.0, 0.0, -0.22),
+		Vector3(0.0, 0.0, -0.10),
+		Vector3(0.0, 0.0, 0.0),
+		Vector3(0.0, 0.0, 0.11),
+		Vector3(0.0, 0.0, 0.22),
 	])
-	var gourd_rads := PackedFloat32Array([0.036, 0.128, 0.058, 0.095, 0.072])
-	MB.add_mesh(totsuka_root, MB.build_lofted_tube(gourd_pts, gourd_rads, 12, true, true), armor_gold)
-	MB.add_torus(totsuka_root, 0.052, 0.075, Vector3(0.0, 0.0, -0.14), armor_crimson, Vector3(90.0, 0.0, 0.0))
+	var gourd_rads := PackedFloat32Array([0.024, 0.115, 0.068, 0.040, 0.088, 0.048])
+	MB.add_mesh(totsuka_root, MB.build_lofted_tube(gourd_pts, gourd_rads, 14, true, true), armor_plate_mat)
+	MB.add_torus(totsuka_root, 0.042, 0.058, Vector3(0.0, 0.0, 0.0), armor_deep_mat, Vector3(90.0, 0.0, 0.0))
 
-	var totsuka_blade: ArrayMesh = MB.build_blade_mesh(2.15, 0.30, 0.068, 0.18, 14, false)
-	var totsuka_core: ArrayMesh = MB.build_blade_mesh(1.98, 0.12, 0.030, 0.15, 10, false)
-	MB.add_mesh(totsuka_root, totsuka_blade, totsuka_mat, Vector3(0.0, 0.0, 0.06))
-	MB.add_mesh(totsuka_root, totsuka_core, eye_glow, Vector3(0.0, 0.0, 0.08))
-	# Coiling fire spiral ribbon erupting out of the sake gourd along the Totsuka blade!
-	var sp_pts := PackedVector3Array()
-	var sp_rads := PackedFloat32Array()
-	for si in 14:
-		var ts: float = float(si) / 13.0
-		var ang: float = ts * TAU * 2.2
-		var sr: float = lerpf(0.12, 0.03, ts)
-		sp_pts.append(Vector3(cos(ang) * sr, sin(ang) * sr + ts * ts * 0.16, 0.08 + ts * 1.92))
-		sp_rads.append(lerpf(0.038, 0.008, ts))
-	MB.add_mesh(totsuka_root, MB.build_lofted_tube(sp_pts, sp_rads, 7, true, true), flame_wing_mat)
+	# Blazing Flame Sword emerging out of gourd mouth (curved wavy flame edge!)
+	var totsuka_core: ArrayMesh = MB.build_blade_mesh(1.48, 0.055, 0.018, 0.18, 12, true)
+	MB.add_mesh(totsuka_root, totsuka_core, eye_glow, Vector3(0.0, 0.0, 0.22))
+	var totsuka_flame_sheet: ArrayMesh = MB.build_flame_blade_sheet(1.68, 0.42, 0.20, 16)
+	MB.add_mesh(totsuka_root, totsuka_flame_sheet, totsuka_flame_mat, Vector3(0.0, 0.0, 0.20))
 
-	# --- LEFT ARM (-X): Broad Heroic Stance holding Colossal YATA MIRROR SHIELD ---
+	# --- LEFT ARM (-X): Natural hero A-stance holding Translucent Yata Mirror Dome Shield ---
 	var l_arm_piv := Node3D.new()
 	l_arm_piv.name = "SusanooLeftArm"
-	l_arm_piv.position = Vector3(-0.52, 0.46, 0.02)
-	var l_arm_base := Vector3(deg_to_rad(-16.0), deg_to_rad(24.0), deg_to_rad(32.0))
+	l_arm_piv.position = Vector3(-0.36, 0.56, 0.01)
+	var l_arm_base := Vector3(deg_to_rad(-10.0), deg_to_rad(-14.0), deg_to_rad(-24.0))
 	l_arm_piv.rotation = l_arm_base
 	upper_piv.add_child(l_arm_piv)
-	MB.add_mesh(l_arm_piv, upper_arm_mesh, armor_obsidian)
-	MB.add_mesh(l_arm_piv, MB.build_lofted_tube(upper_arm_pts, PackedFloat32Array([0.155, 0.142, 0.122]), 10, true, true), chakra_shell)
+	MB.add_mesh(l_arm_piv, upper_arm_mesh, body_smoke_mat)
 
 	var l_sode := Node3D.new()
-	l_sode.position = Vector3(-0.04, 0.10, 0.0)
-	var l_sode_base := Vector3(0.0, 0.0, deg_to_rad(16.0))
+	l_sode.position = Vector3(-0.055, 0.085, 0.015)
+	var l_sode_base := Vector3(0.0, 0.0, deg_to_rad(18.0))
 	l_sode.rotation = l_sode_base
 	l_arm_piv.add_child(l_sode)
 	for li in 4:
 		var lf: float = float(li)
-		var smat: Material = armor_gold if li == 0 else (armor_crimson if li % 2 == 1 else armor_deep)
-		MB.add_mesh(l_sode, sode_curved, smat, Vector3(-(0.02 + lf * 0.025), 0.04 - lf * 0.095, 0.0), Vector3(0.0, -90.0, 12.0 + lf * 6.0))
-	MB.add_mesh(l_sode, MB.build_curved_horn(0.34, 0.052, 0.008, -0.12, -0.04, 6, 7), armor_gold, Vector3(-0.06, 0.10, 0.0), Vector3(0.0, 0.0, 32.0))
+		MB.add_mesh(
+			l_sode, sode_curved, armor_lame_mat if li % 2 == 0 else armor_plate_mat,
+			Vector3(-(0.015 + lf * 0.020), 0.03 - lf * 0.072, 0.0),
+			Vector3(0.0, -82.0, 12.0 + lf * 5.0)
+		)
 	pauldrons.append({"node": l_sode, "base": l_sode_base, "side": -1.0})
 
 	var l_elbow_piv := Node3D.new()
 	l_elbow_piv.name = "SusanooLeftElbow"
-	l_elbow_piv.position = Vector3(0.0, -0.34, 0.04)
-	var l_elbow_base := Vector3(deg_to_rad(-18.0), deg_to_rad(-18.0), 0.0)
+	l_elbow_piv.position = Vector3(0.0, -0.34, 0.03)
+	var l_elbow_base := Vector3(deg_to_rad(12.0), deg_to_rad(-10.0), deg_to_rad(6.0))
 	l_elbow_piv.rotation = l_elbow_base
 	l_arm_piv.add_child(l_elbow_piv)
-	MB.add_mesh(l_elbow_piv, forearm_mesh, armor_crimson)
-	MB.add_mesh(l_elbow_piv, vambrace_fin, armor_gold, Vector3(-0.10, 0.02, 0.12), Vector3(0.0, -14.0, 35.0))
-	MB.add_sphere(l_elbow_piv, 0.112, Vector3(0.0, 0.0, 0.40), armor_deep, Vector3(1.08, 0.96, 1.18))
+	MB.add_mesh(l_elbow_piv, forearm_mesh, body_smoke_mat)
+	MB.add_mesh(l_elbow_piv, kote_plate, armor_plate_mat, Vector3(0.0, 0.01, 0.16), Vector3(90.0, 0.0, 0.0))
+	MB.add_sphere(l_elbow_piv, 0.088, Vector3(0.0, 0.0, 0.36), armor_plate_mat, Vector3(1.04, 0.96, 1.15))
 
+	# Yata Mirror Translucent Hemispherical Dome Shield (~0.42H diameter = ~0.41m radius!)
 	var yata_root := Node3D.new()
 	yata_root.name = "YataMirrorShield"
-	yata_root.position = Vector3(-0.14, 0.04, 0.42)
-	yata_root.rotation_degrees = Vector3(4.0, -48.0, 0.0)
+	yata_root.position = Vector3(-0.16, 0.02, 0.22)
+	yata_root.rotation_degrees = Vector3(4.0, -52.0, 0.0)
 	l_elbow_piv.add_child(yata_root)
 
-	var yata_dome: ArrayMesh = _build_hex_mirror_mesh(0.56, 0.16)
-	MB.add_mesh(yata_root, yata_dome, yata_mat)
-	var yata_rim: ArrayMesh = MB.build_band_ring(0.55, 0.55, 0.068, 0.054, 6)
-	MB.add_mesh(yata_root, yata_rim, armor_gold, Vector3(0.0, 0.0, 0.02), Vector3(90.0, 0.0, 0.0))
-	var yata_inner: ArrayMesh = MB.build_band_ring(0.28, 0.28, 0.042, 0.030, 6)
-	MB.add_mesh(yata_root, yata_inner, eye_glow, Vector3(0.0, 0.0, 0.095), Vector3(90.0, 0.0, 0.0))
-	var hex_spike: ArrayMesh = MB.build_curved_horn(0.26, 0.038, 0.005, 0.038, 0.048, 5, 6)
-	for hi in 6:
-		var hang: float = (float(hi) / 6.0) * TAU
-		MB.add_mesh(yata_root, hex_spike, totsuka_mat, Vector3(cos(hang) * 0.56, sin(hang) * 0.56, 0.015), Vector3(0.0, 0.0, rad_to_deg(hang) - 90.0))
-
-	# ==========================================================================
-	# 7. BLAZING WAR-GOD GROUND SEAL & SURGING CHAKRA FLAME PILLARS
-	# ==========================================================================
-	var floor_ring: MeshInstance3D = MB.add_torus(susanoo_root, 0.72, 0.82, Vector3(0.0, -0.86, 0.0), flame_wing_mat)
-	floor_ring.set_meta("orbit_spin", 1.3)
-	floor_ring.set_meta("orbit_axis", "y")
-	orbiters.append(floor_ring)
-
-	# 8 surging ground flame tongues around Susanoo's feet
-	var ground_flame: ArrayMesh = MB.build_curved_horn(0.58, 0.078, 0.008, 0.06, -0.06, 6, 7)
-	var flame_ring_piv := Node3D.new()
-	flame_ring_piv.position = Vector3(0.0, -0.88, 0.0)
-	susanoo_root.add_child(flame_ring_piv)
-	for fi in 8:
-		var fang: float = (float(fi) / 8.0) * TAU
-		MB.add_mesh(flame_ring_piv, ground_flame, chakra_shell, Vector3(cos(fang) * 0.76, 0.0, sin(fang) * 0.76), Vector3(0.0, -rad_to_deg(fang), 0.0))
-	flame_ring_piv.set_meta("orbit_spin", -0.85)
-	flame_ring_piv.set_meta("orbit_axis", "y")
-	orbiters.append(flame_ring_piv)
+	var yata_dome: ArrayMesh = MB.build_hemisphere_dome(0.41, 0.24, 24, 10)
+	MB.add_mesh(yata_root, yata_dome, yata_dome_mat)
 
 	anim_parts["susanoo_root"] = susanoo_root
 	anim_parts["pelvis"] = pelvis_piv
@@ -625,52 +640,52 @@ static func animate(
 	var l_ebase: Vector3 = anim_parts.get("l_elbow_base", Vector3.ZERO)
 
 	var root_rot := Vector3.ZERO
-	var upper_rot := Vector3(breath * 0.02, 0.16, 0.0)
-	var r_target: Vector3 = r_base + Vector3(breath * 0.05, 0.0, -breath * 0.03)
-	var r_etarget: Vector3 = r_ebase + Vector3(breath * 0.04, 0.0, 0.0)
-	var l_target: Vector3 = l_base + Vector3(-breath * 0.04, 0.0, breath * 0.03)
-	var l_etarget: Vector3 = l_ebase + Vector3(-breath * 0.03, 0.0, 0.0)
-	var wing_flare: float = breath * 0.07
+	var upper_rot := Vector3(breath * 0.018, 0.0, 0.0)
+	var r_target: Vector3 = r_base + Vector3(breath * 0.04, 0.0, -breath * 0.03)
+	var r_etarget: Vector3 = r_ebase + Vector3(breath * 0.03, 0.0, 0.0)
+	var l_target: Vector3 = l_base + Vector3(-breath * 0.03, 0.0, breath * 0.03)
+	var l_etarget: Vector3 = l_ebase + Vector3(-breath * 0.02, 0.0, 0.0)
+	var wing_flare: float = breath * 0.06
 	var wing_sweep: float = 0.0
 
 	if is_moving:
 		var stride: float = sin(t * 9.5)
 		root_rot.x = 0.08
 		upper_rot = Vector3(0.06, -stride * 0.12, 0.0)
-		r_target = r_base + Vector3(-stride * 0.26, 0.0, 0.0)
+		r_target = r_base + Vector3(-stride * 0.24, 0.0, 0.0)
 		l_target = l_base + Vector3(stride * 0.18, 0.0, 0.0)
 		wing_sweep = 0.14
 	elif is_dashing:
 		root_rot.x = 0.20
-		upper_rot = Vector3(0.12, 0.16, 0.0)
-		r_target = r_base + Vector3(deg_to_rad(28.0), deg_to_rad(-24.0), deg_to_rad(-16.0))
-		l_target = Vector3(deg_to_rad(-36.0), deg_to_rad(-28.0), deg_to_rad(10.0))
+		upper_rot = Vector3(0.12, 0.14, 0.0)
+		r_target = r_base + Vector3(deg_to_rad(28.0), deg_to_rad(24.0), deg_to_rad(12.0))
+		l_target = l_base + Vector3(deg_to_rad(-28.0), deg_to_rad(-22.0), deg_to_rad(-10.0))
 		wing_sweep = 0.42
 	elif is_guarding:
-		upper_rot = Vector3(-0.04, -0.36, 0.0)
-		l_target = Vector3(deg_to_rad(-52.0), deg_to_rad(-44.0), deg_to_rad(6.0))
-		l_etarget = Vector3(deg_to_rad(-14.0), deg_to_rad(-38.0), 0.0)
-		r_target = Vector3(deg_to_rad(-36.0), deg_to_rad(-24.0), deg_to_rad(-22.0))
+		upper_rot = Vector3(-0.04, 0.36, 0.0)
+		l_target = Vector3(deg_to_rad(-48.0), deg_to_rad(42.0), deg_to_rad(-6.0))
+		l_etarget = Vector3(deg_to_rad(-12.0), deg_to_rad(38.0), 0.0)
+		r_target = Vector3(deg_to_rad(-36.0), deg_to_rad(24.0), deg_to_rad(18.0))
 		wing_flare = -0.20
 	elif is_attacking:
 		var is_heavy: bool = attack_id.begins_with("x") or attack_id.begins_with("z_") or attack_id.begins_with("a_b_")
 		if attack_phase == "windup" or attack_phase == "startup":
-			upper_rot = Vector3(-0.16, -0.52, 0.0)
-			r_target = Vector3(deg_to_rad(-104.0), deg_to_rad(-38.0), deg_to_rad(-28.0))
-			r_etarget = Vector3(deg_to_rad(-36.0), deg_to_rad(16.0), 0.0)
-			l_target = Vector3(deg_to_rad(-28.0), deg_to_rad(32.0), deg_to_rad(24.0))
+			upper_rot = Vector3(-0.16, 0.46, 0.0)
+			r_target = Vector3(deg_to_rad(-96.0), deg_to_rad(36.0), deg_to_rad(24.0))
+			r_etarget = Vector3(deg_to_rad(-32.0), deg_to_rad(-14.0), 0.0)
+			l_target = Vector3(deg_to_rad(-28.0), deg_to_rad(-24.0), deg_to_rad(-20.0))
 			wing_flare = 0.28
 		elif attack_phase == "active":
-			var slash_yaw: float = 58.0 if is_heavy else 38.0
-			upper_rot = Vector3(0.20, 0.58 if is_heavy else 0.44, 0.0)
-			r_target = Vector3(deg_to_rad(-44.0), deg_to_rad(slash_yaw), deg_to_rad(12.0))
-			r_etarget = Vector3(deg_to_rad(10.0), deg_to_rad(26.0), 0.0)
-			l_target = Vector3(deg_to_rad(-44.0), deg_to_rad(-20.0), deg_to_rad(12.0))
+			var slash_yaw: float = -48.0 if is_heavy else -32.0
+			upper_rot = Vector3(0.20, -0.52 if is_heavy else -0.40, 0.0)
+			r_target = Vector3(deg_to_rad(-44.0), deg_to_rad(slash_yaw), deg_to_rad(-12.0))
+			r_etarget = Vector3(deg_to_rad(10.0), deg_to_rad(-22.0), 0.0)
+			l_target = Vector3(deg_to_rad(-44.0), deg_to_rad(18.0), deg_to_rad(-12.0))
 			wing_flare = 0.34
 			blend = clampf(dt * 24.0, 0.0, 1.0)
 		else:
-			upper_rot = Vector3(0.06, 0.22, 0.0)
-			r_target = Vector3(deg_to_rad(-26.0), deg_to_rad(16.0), deg_to_rad(-8.0))
+			upper_rot = Vector3(0.06, -0.20, 0.0)
+			r_target = Vector3(deg_to_rad(-26.0), deg_to_rad(-14.0), deg_to_rad(8.0))
 
 	if is_instance_valid(susanoo_root):
 		susanoo_root.rotation = susanoo_root.rotation.lerp(root_rot, blend)
@@ -699,14 +714,14 @@ static func animate(
 		var kt: Vector3 = kbase
 		if is_moving:
 			var ph: float = sin(t * 9.5) * side
-			lt.x = -0.06 + ph * 0.38
-			kt.x = maxf(0.08, 0.30 - ph * 0.32)
+			lt.x = -0.06 + ph * 0.36
+			kt.x = maxf(0.06, 0.28 - ph * 0.30)
 		elif is_dashing:
-			lt.x = 0.26 * side
-			kt.x = 0.42
+			lt.x = 0.24 * side
+			kt.x = 0.40
 		elif is_attacking:
-			lt.x = -0.20 if side < 0.0 else 0.22
-			kt.x = 0.30
+			lt.x = -0.18 if side < 0.0 else 0.20
+			kt.x = 0.28
 		if is_instance_valid(l_node):
 			l_node.rotation = l_node.rotation.lerp(lt, blend)
 		if is_instance_valid(k_node):
@@ -729,87 +744,25 @@ static func animate(
 		if is_instance_valid(p_node):
 			var pbase: Vector3 = pd.get("base", Vector3.ZERO)
 			var pside: float = float(pd.get("side", 1.0))
-			p_node.rotation = p_node.rotation.lerp(Vector3(pbase.x, pbase.y, pbase.z - pside * (0.16 if is_attacking else breath * 0.04)), blend)
+			p_node.rotation = p_node.rotation.lerp(Vector3(pbase.x, pbase.y, pbase.z - pside * (0.14 if is_attacking else breath * 0.04)), blend)
 
 
-static func _build_curved_plate(
-	rad_x: float,
-	rad_z: float,
-	arc_deg: float,
-	height: float,
-	thickness: float,
-	segs_u: int,
-	segs_v: int,
-	flare: float
-) -> ArrayMesh:
+static func _build_kabuto_dome(radius: float = 0.155, height: float = 0.165) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var half_arc: float = deg_to_rad(arc_deg * 0.5)
-	var out_grid: Array = []
-	var in_grid: Array = []
-	for iv in segs_v + 1:
-		var tv: float = float(iv) / float(segs_v)
-		var y: float = (0.5 - tv) * height
-		var f: float = tv * flare
-		var o_row := PackedVector3Array()
-		var i_row := PackedVector3Array()
-		for iu in segs_u + 1:
-			var tu: float = float(iu) / float(segs_u)
-			var a: float = lerpf(-half_arc, half_arc, tu)
-			var sx: float = sin(a)
-			var cz: float = cos(a)
-			o_row.append(Vector3(sx * (rad_x + thickness + f), y, cz * (rad_z + thickness + f)))
-			i_row.append(Vector3(sx * (rad_x + f), y, cz * (rad_z + f)))
-		out_grid.append(o_row)
-		in_grid.append(i_row)
-
-	for iv in segs_v:
-		var v0: float = float(iv) / float(segs_v)
-		var v1: float = float(iv + 1) / float(segs_v)
-		for iu in segs_u:
-			var u0: float = float(iu) / float(segs_u)
-			var u1: float = float(iu + 1) / float(segs_u)
-			var a: Vector3 = out_grid[iv][iu]
-			var b: Vector3 = out_grid[iv][iu + 1]
-			var c: Vector3 = out_grid[iv + 1][iu + 1]
-			var d: Vector3 = out_grid[iv + 1][iu]
-			st.set_uv(Vector2(u0, v0)); st.add_vertex(a)
-			st.set_uv(Vector2(u1, v0)); st.add_vertex(b)
-			st.set_uv(Vector2(u1, v1)); st.add_vertex(c)
-			st.set_uv(Vector2(u0, v0)); st.add_vertex(a)
-			st.set_uv(Vector2(u1, v1)); st.add_vertex(c)
-			st.set_uv(Vector2(u0, v1)); st.add_vertex(d)
-
-			var ia: Vector3 = in_grid[iv][iu]
-			var ib: Vector3 = in_grid[iv][iu + 1]
-			var ic: Vector3 = in_grid[iv + 1][iu + 1]
-			var id_: Vector3 = in_grid[iv + 1][iu]
-			st.set_uv(Vector2(u0, v0)); st.add_vertex(ia)
-			st.set_uv(Vector2(u1, v1)); st.add_vertex(ic)
-			st.set_uv(Vector2(u1, v0)); st.add_vertex(ib)
-			st.set_uv(Vector2(u0, v0)); st.add_vertex(ia)
-			st.set_uv(Vector2(u0, v1)); st.add_vertex(id_)
-			st.set_uv(Vector2(u1, v1)); st.add_vertex(ic)
-	st.generate_normals()
-	return st.commit()
-
-
-static func _build_kabuto_dome(radius: float = 0.215, height: float = 0.24) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segs: int = 12
-	var rings: int = 5
+	var segs: int = 14
+	var rings: int = 6
 	var grid: Array = []
 	for ir in rings + 1:
 		var t: float = float(ir) / float(rings)
 		var phi: float = t * PI * 0.52
 		var r: float = radius * cos(phi)
-		var y: float = height * sin(phi) - 0.04
+		var y: float = height * sin(phi) - 0.025
 		var row := PackedVector3Array()
 		for iseg in segs + 1:
 			var a: float = (float(iseg) / float(segs)) * TAU
-			var ridge: float = 1.0 + 0.05 * cos(a * 6.0)
-			row.append(Vector3(sin(a) * r * ridge * 1.04, y, cos(a) * r * ridge * 1.12))
+			var ridge: float = 1.0 + 0.04 * cos(a * 8.0)
+			row.append(Vector3(sin(a) * r * ridge * 1.02, y, cos(a) * r * ridge * 1.08))
 		grid.append(row)
 	for ir in rings:
 		for iseg in segs:
@@ -823,46 +776,5 @@ static func _build_kabuto_dome(radius: float = 0.215, height: float = 0.24) -> A
 			st.set_uv(Vector2(float(iseg) / float(segs), float(ir) / float(rings))); st.add_vertex(a)
 			st.set_uv(Vector2(float(iseg) / float(segs), float(ir + 1) / float(rings))); st.add_vertex(d)
 			st.set_uv(Vector2(float(iseg + 1) / float(segs), float(ir + 1) / float(rings))); st.add_vertex(c)
-	st.generate_normals()
-	return st.commit()
-
-
-static func _build_hex_mirror_mesh(radius: float = 0.56, depth: float = 0.16) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-
-	var center_front := Vector3(0.0, 0.0, depth)
-	var center_back := Vector3(0.0, 0.0, -0.02)
-	var mid_r: float = radius * 0.56
-	var mid_z: float = depth * 0.68
-
-	var inner_ring := PackedVector3Array()
-	var outer_ring := PackedVector3Array()
-	for i in 6:
-		var a: float = (float(i) / 6.0) * TAU
-		inner_ring.append(Vector3(cos(a) * mid_r, sin(a) * mid_r, mid_z))
-		outer_ring.append(Vector3(cos(a) * radius, sin(a) * radius, 0.0))
-
-	for i in 6:
-		var ni: int = (i + 1) % 6
-		var u0: float = float(i) / 6.0
-		var u1: float = float(i + 1) / 6.0
-
-		st.set_uv(Vector2(0.5, 0.5)); st.add_vertex(center_front)
-		st.set_uv(Vector2(u0, 0.5)); st.add_vertex(inner_ring[i])
-		st.set_uv(Vector2(u1, 0.5)); st.add_vertex(inner_ring[ni])
-
-		st.set_uv(Vector2(u0, 0.5)); st.add_vertex(inner_ring[i])
-		st.set_uv(Vector2(u0, 1.0)); st.add_vertex(outer_ring[i])
-		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(outer_ring[ni])
-
-		st.set_uv(Vector2(u0, 0.5)); st.add_vertex(inner_ring[i])
-		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(outer_ring[ni])
-		st.set_uv(Vector2(u1, 0.5)); st.add_vertex(inner_ring[ni])
-
-		st.set_uv(Vector2(0.5, 0.5)); st.add_vertex(center_back)
-		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(outer_ring[ni])
-		st.set_uv(Vector2(u0, 1.0)); st.add_vertex(outer_ring[i])
-
 	st.generate_normals()
 	return st.commit()

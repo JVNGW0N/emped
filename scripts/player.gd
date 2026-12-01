@@ -4,17 +4,20 @@ extends FighterBase
 signal net_input_packet(pkt: Dictionary)
 
 const DOUBLE_TAP_WINDOW := 0.28
-const XC_GUARD_GRACE := 0.09
-const Z_TAP_SPECIAL_MAX := 0.24
+const XC_CHORD_DEBOUNCE := 0.042
+const XC_GUARD_GRACE := 0.08
 const NET_INPUT_INTERVAL := 0.033
 
 var input_blocked: bool = false
+var _was_input_blocked: bool = false
 
 var _last_tap_action: String = ""
 var _last_tap_timer: float = 0.0
 var _double_tap_dash_active: bool = false
-var _z_hold_elapsed: float = 0.0
-var _z_used_combo: bool = false
+var _xc_pending_key: String = "" # "", "c", "x"
+var _xc_pending_timer: float = 0.0
+var _xc_pending_aim: bool = false
+var _xc_pending_strong_released: bool = false
 var _net_queued_acts: Array[String] = []
 var _net_send_accum: float = 0.0
 
@@ -48,6 +51,104 @@ func _flush_net_input() -> void:
 	_net_send_accum = 0.0
 	net_input_packet.emit(pkt)
 
+func _is_client_grounded() -> bool:
+	return _has_ground_below(0.45)
+
+func _flush_xc_pending(was_released: bool = false) -> void:
+	if _xc_pending_key == "":
+		return
+	var key := _xc_pending_key
+	var use_aim := _xc_pending_aim or _is_aim_held()
+	var strong_rel := _xc_pending_strong_released or was_released
+	_xc_pending_key = ""
+	_xc_pending_timer = 0.0
+	_xc_pending_aim = false
+	_xc_pending_strong_released = false
+	if is_dead_or_respawning or input_blocked:
+		return
+	if net_client_puppet:
+		if key == "c":
+			_queue_net_act("aim_c" if use_aim else "c")
+		elif key == "x":
+			if use_aim:
+				_queue_net_act("aim_x")
+			else:
+				_queue_net_act("x_charge")
+				if strong_rel:
+					_queue_net_act("x_rel")
+		return
+	if key == "c":
+		if use_aim and is_on_floor():
+			try_aim_weak()
+		else:
+			try_weak_attack()
+	elif key == "x":
+		if use_aim and is_on_floor():
+			try_aim_strong()
+		elif _guard_counter_timer > 0.0 and _has_enough_mp(GUARD_COUNTER_MP_COST) and state in [State.GUARD, State.IDLE, State.MOVE]:
+			try_strong_attack()
+		elif not strong_rel and can_start_charge_strong():
+			start_charge_strong()
+		else:
+			try_strong_attack()
+
+func _trigger_xc_chord() -> void:
+	_xc_pending_key = ""
+	_xc_pending_timer = 0.0
+	_xc_pending_aim = false
+	_xc_pending_strong_released = false
+	if net_client_puppet:
+		if _is_aim_held() or not _is_client_grounded() or state in [State.DASH, State.BRAKE]:
+			_queue_net_act("special")
+		else:
+			_queue_net_act("guard_on")
+		return
+	if _is_aim_held():
+		if state == State.ATTACK and _attack_elapsed <= XC_GUARD_GRACE:
+			refund_recent_skew_mp()
+			_active_move = {}
+			_special_mode = ""
+			state = State.AIMING if is_on_floor() else State.IDLE
+		try_special_skill()
+		return
+	elif not is_on_floor():
+		if state == State.ATTACK and _attack_elapsed <= XC_GUARD_GRACE:
+			refund_recent_skew_mp()
+			_active_move = {}
+			_special_mode = ""
+			_buffered_input = ""
+			state = State.MOVE
+		try_special_skill()
+		return
+	elif state in [State.DASH, State.BRAKE]:
+		try_special_skill()
+		return
+	elif state == State.ATTACK and _attack_elapsed <= XC_GUARD_GRACE and _special_mode == "dash_attack":
+		_active_move = {}
+		_special_mode = ""
+		_buffered_input = ""
+		state = State.DASH
+		try_special_skill()
+		return
+	else:
+		if state == State.CHARGING and _charge_elapsed <= XC_GUARD_GRACE:
+			state = State.IDLE
+			try_guard(true)
+			return
+		elif state == State.ATTACK and _attack_elapsed <= XC_GUARD_GRACE:
+			_active_move = {}
+			_special_mode = ""
+			_buffered_input = ""
+			if _combo_step > 0:
+				_combo_step = 0
+				_combo_kind = ""
+			state = State.IDLE
+			try_guard(true)
+			return
+		elif state in [State.IDLE, State.MOVE]:
+			try_guard(true)
+			return
+
 func _unhandled_input(event: InputEvent) -> void:
 	if is_dead_or_respawning or input_blocked:
 		return
@@ -74,72 +175,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			start_dash()
 
-	# Z Aiming press / release (Authentic GetAmped: holding Z enters stationary aiming cursor mode; releasing Z NEVER misfires MP!)
+	# Z Aiming press / release (holding Z enters stationary aiming cursor mode; Z in Counter window performs Guard Counter)
 	if event.is_action_pressed("skill_special", false):
-		_z_hold_elapsed = 0.0
-		_z_used_combo = false
-		if _is_xc_chord_held():
-			_z_used_combo = true
-			if net_client_puppet:
-				_queue_net_act("special")
+		if _is_xc_chord_held() or _xc_pending_key != "":
+			if _is_xc_chord_held():
+				_xc_pending_aim = true
+				_trigger_xc_chord()
 			else:
-				try_special_skill()
+				_xc_pending_aim = true
+		elif not net_client_puppet and state == State.GUARD and _guard_counter_timer > 0.0:
+			try_guard_counter()
 		return
 	elif event.is_action_released("skill_special"):
-		_z_hold_elapsed = 0.0
-		_z_used_combo = false
 		return
 
-	# Classic GetAmped X+C simultaneous chord:
+	# Classic GetAmped X+C simultaneous chord (catches physical simultaneous press OR 1..2 frame skew via debounce!)
 	if (event.is_action_pressed("attack_weak", false) or event.is_action_pressed("attack_strong", false)) and _is_xc_chord_held():
-		if net_client_puppet:
-			if _is_aim_held() or global_position.y > 0.35 or state in [State.DASH, State.BRAKE]:
-				_z_used_combo = true
-				_queue_net_act("special")
-			else:
-				_queue_net_act("guard_on")
-			return
-		if _is_aim_held():
-			_z_used_combo = true
-			if state == State.ATTACK and _attack_elapsed <= XC_GUARD_GRACE:
-				_active_move = {}
-				_special_mode = ""
-				state = State.IDLE
-			try_special_skill()
-			return
-		elif not is_on_floor():
-			if state == State.ATTACK and _attack_elapsed <= XC_GUARD_GRACE:
-				_active_move = {}
-				_special_mode = ""
-				_buffered_input = ""
-				state = State.MOVE
-			try_special_skill()
-			return
-		elif state in [State.DASH, State.BRAKE]:
-			try_special_skill()
-			return
-		elif state == State.ATTACK and _attack_elapsed <= XC_GUARD_GRACE and _special_mode == "dash_attack":
-			_active_move = {}
-			_special_mode = ""
-			_buffered_input = ""
-			state = State.DASH
-			try_special_skill()
-			return
-		else:
-			if state == State.CHARGING and _charge_elapsed <= XC_GUARD_GRACE:
-				state = State.IDLE
-				try_guard(true)
-				return
-			elif state == State.ATTACK and _attack_elapsed <= XC_GUARD_GRACE:
-				_active_move = {}
-				_special_mode = ""
-				_buffered_input = ""
-				state = State.IDLE
-				try_guard(true)
-				return
-			elif state in [State.IDLE, State.MOVE]:
-				try_guard(true)
-				return
+		_trigger_xc_chord()
+		return
 
 	if net_client_puppet:
 		if event.is_action_pressed("style_brawler"): _queue_net_act("tag_0")
@@ -159,19 +212,30 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.is_action_pressed("jump"): _queue_net_act("jump")
 		elif event.is_action_pressed("grab"): _queue_net_act("grab")
 		elif event.is_action_pressed("attack_weak"):
-			if _is_aim_held():
-				_z_used_combo = true
-				_queue_net_act("aim_c")
+			if _xc_pending_key == "x":
+				_trigger_xc_chord()
 			else:
-				_queue_net_act("c")
+				_xc_pending_key = "c"
+				_xc_pending_timer = XC_CHORD_DEBOUNCE
+				_xc_pending_aim = _is_aim_held()
+				_xc_pending_strong_released = false
+		elif event.is_action_released("attack_weak"):
+			if _xc_pending_key == "c":
+				_flush_xc_pending(true)
 		elif event.is_action_pressed("attack_strong"):
-			if _is_aim_held():
-				_z_used_combo = true
-				_queue_net_act("aim_x")
+			if _xc_pending_key == "c":
+				_trigger_xc_chord()
 			else:
-				_queue_net_act("x_charge")
+				_xc_pending_key = "x"
+				_xc_pending_timer = XC_CHORD_DEBOUNCE
+				_xc_pending_aim = _is_aim_held()
+				_xc_pending_strong_released = false
 		elif event.is_action_released("attack_strong"):
-			_queue_net_act("x_rel")
+			if _xc_pending_key == "x":
+				_xc_pending_strong_released = true
+				_flush_xc_pending(true)
+			else:
+				_queue_net_act("x_rel")
 		elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_Q:
 			_queue_net_act("awaken")
 		return
@@ -222,23 +286,29 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("grab"):
 		try_grab()
 	elif event.is_action_pressed("attack_weak"):
-		if _is_aim_held() and is_on_floor():
-			_z_used_combo = true
-			try_aim_weak()
+		if _xc_pending_key == "x":
+			_trigger_xc_chord()
 		else:
-			try_weak_attack()
+			_xc_pending_key = "c"
+			_xc_pending_timer = XC_CHORD_DEBOUNCE
+			_xc_pending_aim = _is_aim_held()
+			_xc_pending_strong_released = false
+	elif event.is_action_released("attack_weak"):
+		if _xc_pending_key == "c":
+			_flush_xc_pending(true)
 	elif event.is_action_pressed("attack_strong"):
-		if _is_aim_held() and is_on_floor():
-			_z_used_combo = true
-			try_aim_strong()
-		elif _guard_counter_timer > 0.0 and mp >= GUARD_COUNTER_MP_COST and state in [State.GUARD, State.IDLE, State.MOVE]:
-			try_strong_attack()
-		elif can_start_charge_strong():
-			start_charge_strong()
+		if _xc_pending_key == "c":
+			_trigger_xc_chord()
 		else:
-			try_strong_attack()
+			_xc_pending_key = "x"
+			_xc_pending_timer = XC_CHORD_DEBOUNCE
+			_xc_pending_aim = _is_aim_held()
+			_xc_pending_strong_released = false
 	elif event.is_action_released("attack_strong"):
-		if state == State.CHARGING:
+		if _xc_pending_key == "x":
+			_xc_pending_strong_released = true
+			_flush_xc_pending(true)
+		elif state == State.CHARGING:
 			release_charge_strong()
 
 func _physics_process(delta: float) -> void:
@@ -248,9 +318,15 @@ func _physics_process(delta: float) -> void:
 			_last_tap_action = ""
 
 	if not is_dead_or_respawning and not input_blocked:
+		if _xc_pending_key != "":
+			if _is_xc_chord_held():
+				_trigger_xc_chord()
+			else:
+				_xc_pending_timer -= delta
+				if _xc_pending_timer <= 0.0:
+					_flush_xc_pending(false)
 		if _is_aim_held():
-			_z_hold_elapsed += delta
-			if not net_client_puppet:
+			if not net_client_puppet and state in [State.IDLE, State.MOVE, State.AIMING]:
 				update_aim_lock_on(delta)
 		else:
 			set_aim_visual(false)
@@ -268,7 +344,14 @@ func _physics_process(delta: float) -> void:
 			elif state == State.GUARD:
 				try_guard(false)
 	else:
+		_xc_pending_key = ""
+		_xc_pending_timer = 0.0
+		_xc_pending_aim = false
+		_xc_pending_strong_released = false
+		if (is_dead_or_respawning or (input_blocked and not _was_input_blocked)) and state == State.CHARGING:
+			state = State.IDLE
 		set_aim_visual(false)
+	_was_input_blocked = input_blocked
 	super._physics_process(delta)
 
 func _get_desired_move_vector() -> Vector3:
@@ -293,4 +376,5 @@ func _is_dash_held() -> bool:
 func _is_guard_held() -> bool:
 	if input_blocked:
 		return false
-	return (is_on_floor() or net_client_puppet) and not _is_aim_held() and not (state in [State.DASH, State.BRAKE]) and _is_xc_chord_held()
+	var grounded := _is_client_grounded() if net_client_puppet else is_on_floor()
+	return grounded and not _is_aim_held() and not (state in [State.DASH, State.BRAKE]) and _is_xc_chord_held()

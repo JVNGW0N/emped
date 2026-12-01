@@ -12,37 +12,59 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 	var orbiters: Array = []
 	var anim_parts: Dictionary = {}
 
-	# --- Cel-Shaded + Ink-Outlined Dragon Materials ---
+	# --- Reference Palette (ref_kaido_dragon.png & VISUAL_SPEC 2-2) ---
+	var col_cobalt := Color.html("#0C2E6B")
+	var col_azure := Color.html("#1E6FD9")
+	var col_spec := Color.html("#5ED8FF")
+	var col_ivory := Color.html("#F2E4C6")
+	var col_ivory_sh := Color.html("#B8A27E")
+	var col_indigo := Color.html("#161B33")
+	var col_indigo_rim := Color.html("#3A4E8C")
+	var col_whisker := Color.html("#A8FFF0")
+
 	var scale_mat: ShaderMaterial = MB.make_scale_mat(
-		Color(0.06, 0.58, 0.80),
-		Color(0.02, 0.24, 0.42),
-		Color(0.32, 0.96, 1.0),
-		14.0,
-		0.022
+		col_azure,
+		col_cobalt,
+		col_spec,
+		9.0,
+		0.018,
+		Color(0.03, 0.07, 0.16, 1.0)
 	)
-	var belly_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.94, 0.78, 0.30),
-		Color(1.0, 0.94, 0.62),
-		0.32,
-		0.016
+	var belly_mat: ShaderMaterial = MB.make_cel_mat(
+		col_ivory,
+		col_ivory_sh,
+		Color(1.0, 0.98, 0.92),
+		0.22,
+		0.014,
+		Color(0.14, 0.11, 0.09, 1.0),
+		0.14
 	)
-	var mane_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.96, 0.28, 0.06),
-		Color(1.0, 0.72, 0.22),
-		0.52,
-		0.016
+	var mane_mat: ShaderMaterial = MB.make_cel_mat(
+		col_indigo,
+		Color(0.05, 0.06, 0.13),
+		col_indigo_rim,
+		0.62,
+		0.014,
+		Color(0.03, 0.03, 0.07, 1.0),
+		0.10
 	)
-	var fin_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.16, 0.86, 0.96),
-		Color(0.68, 1.0, 1.0),
-		0.48,
-		0.014
+	var fin_mat: ShaderMaterial = MB.make_cel_mat(
+		col_indigo,
+		col_cobalt,
+		col_spec,
+		0.55,
+		0.012,
+		Color(0.03, 0.05, 0.12, 1.0),
+		0.12
 	)
-	var ivory_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.92, 0.88, 0.76),
+	var ivory_mat: ShaderMaterial = MB.make_cel_mat(
+		col_ivory,
+		col_ivory_sh,
 		Color(1.0, 0.98, 0.90),
-		0.30,
-		0.015
+		0.25,
+		0.014,
+		Color(0.16, 0.12, 0.08, 1.0),
+		0.16
 	)
 	var mouth_mat: ShaderMaterial = MB.make_toon_mat(
 		Color(0.42, 0.08, 0.12),
@@ -57,18 +79,24 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 		0.0
 	)
 	var eye_mat: StandardMaterial3D = MB.make_glow_mat(
-		Color(1.0, 0.86, 0.14),
-		2.6,
+		Color(1.0, 0.86, 0.16),
+		2.8,
 		1.0,
-		0.010
+		0.008
 	)
-	var cloud_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(1.0, 0.36, 0.08),
-		Color(1.0, 0.82, 0.28),
-		0.82,
-		1.85,
-		2.2,
-		4.2
+	var whisker_mat: StandardMaterial3D = MB.make_glow_mat(
+		col_whisker,
+		2.4,
+		1.0,
+		0.0
+	)
+	# Homuragumo dark soot interior + fiery orange-gold rim!
+	var cloud_mat: ShaderMaterial = MB.make_homuragumo_mat(
+		Color.html("#241716"),
+		Color.html("#FF6A1A"),
+		Color.html("#FFD059"),
+		2.0,
+		2.8
 	)
 	var breath_mat: ShaderMaterial = MB.make_aura_mat(
 		Color(1.0, 0.55, 0.08),
@@ -283,23 +311,22 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 		var tine_2: ArrayMesh = MB.build_curved_horn(0.30, 0.026, 0.006, side * 0.08, -0.06, 7, 8)
 		MB.add_mesh(antler_root, tine_2, ivory_mat, Vector3(side * 0.15, 0.58, -0.11), Vector3(-16.0, 0.0, -side * 24.0))
 
-		# Long sinuous flowing dragon whisker (S-curve lofted tube)
+		# Smooth 16-point sinuous Eastern Dragon whisker (S-curve silk arc, 2.2x head length!)
 		var whisker_pivot := Node3D.new()
 		whisker_pivot.name = "Whisker_%s" % ("R" if side > 0.0 else "L")
-		whisker_pivot.position = Vector3(side * 0.135, 0.015, 0.475)
+		whisker_pivot.position = Vector3(side * 0.135, 0.020, 0.485)
 		head_pivot.add_child(whisker_pivot)
-		var w_pts := PackedVector3Array([
-			Vector3(0.0, 0.0, 0.0),
-			Vector3(side * 0.18, 0.02, 0.05),
-			Vector3(side * 0.38, -0.08, -0.08),
-			Vector3(side * 0.56, 0.05, -0.24),
-			Vector3(side * 0.74, -0.06, -0.44),
-			Vector3(side * 0.88, 0.09, -0.66),
-			Vector3(side * 0.96, 0.18, -0.84),
-		])
-		var w_rads := PackedFloat32Array([0.024, 0.021, 0.018, 0.015, 0.012, 0.008, 0.004])
+		var w_pts := PackedVector3Array()
+		var w_rads := PackedFloat32Array()
+		for wi in 16:
+			var wu: float = float(wi) / 15.0
+			var wx: float = side * sin(wu * PI * 0.72) * 0.92 + side * wu * 0.12
+			var wy: float = -sin(wu * PI * 1.15) * 0.16 + pow(wu, 1.8) * 0.42
+			var wz: float = sin(wu * PI * 0.45) * 0.14 - pow(wu, 1.3) * 0.96
+			w_pts.append(Vector3(wx, wy, wz))
+			w_rads.append(maxf(0.003, 0.020 * (1.0 - pow(wu, 0.85) * 0.85)))
 		var w_mesh: ArrayMesh = MB.build_lofted_tube(w_pts, w_rads, 8, true, true)
-		MB.add_mesh(whisker_pivot, w_mesh, mane_mat)
+		MB.add_mesh(whisker_pivot, w_mesh, whisker_mat)
 		whisker_pivot.set_meta("side", side)
 		whiskers.append(whisker_pivot)
 
@@ -454,24 +481,23 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 			var back_mane: ArrayMesh = MB.build_curved_horn(0.26 - float(si) * 0.04, 0.048 - float(si) * 0.008, 0.008, 0.0, -0.12, 6, 7)
 			MB.add_mesh(jp, back_mane, mane_mat, Vector3(0.0, r_mid * 0.90, -seg_len * 0.22), Vector3(-48.0, 0.0, 0.0))
 
-		# Dramatic fiery flame tail tuft at tip (si == 9)
+		# Dramatic dark indigo tail tuft at tip (si == 9)
 		if si == 9:
 			var tuft_root := Node3D.new()
 			tuft_root.name = "DragonTailFlameTuft"
 			tuft_root.position = Vector3(0.0, 0.0, -seg_len)
 			jp.add_child(tuft_root)
-			var core_tuft: ArrayMesh = MB.build_curved_horn(0.56, 0.088, 0.010, 0.0, -0.22, 8, 10)
+			var core_tuft: ArrayMesh = MB.build_curved_horn(0.66, 0.096, 0.008, 0.08, -0.24, 8, 10)
 			MB.add_mesh(tuft_root, core_tuft, mane_mat, Vector3.ZERO, Vector3(-86.0, 0.0, 0.0))
-			for fi in 6:
-				var fang: float = (float(fi) / 6.0) * TAU
-				var f_len: float = 0.44 + 0.08 * sin(float(fi) * 1.7)
-				var f_horn: ArrayMesh = MB.build_curved_horn(f_len, 0.056, 0.008, cos(fang) * 0.14, -0.16, 7, 8)
+			for fi in 7:
+				var fang: float = (float(fi) / 7.0) * TAU
+				var f_len: float = 0.52 + 0.10 * sin(float(fi) * 1.7)
+				var f_horn: ArrayMesh = MB.build_curved_horn(f_len, 0.058, 0.007, cos(fang) * 0.16, -0.18, 7, 8)
 				MB.add_mesh(
 					tuft_root, f_horn, mane_mat,
-					Vector3(cos(fang) * 0.035, sin(fang) * 0.035, -0.02),
-					Vector3(-82.0 + sin(fang) * 16.0, cos(fang) * 18.0, 0.0)
+					Vector3(cos(fang) * 0.032, sin(fang) * 0.032, -0.02),
+					Vector3(-82.0 + sin(fang) * 18.0, cos(fang) * 20.0, 0.0)
 				)
-			MB.build_cloud_puff(tuft_root, cloud_mat, Vector3(0.0, 0.02, -0.18), 0.12, 3, 1.3)
 
 		if si == 3:
 			hind_hip_parent = jp
@@ -536,11 +562,11 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 			var wf_mesh: ArrayMesh = MB.build_curved_horn(0.20, 0.034, 0.006, side * 0.05, -0.08, 6, 6)
 			MB.add_mesh(f_fore, wf_mesh, mane_mat, Vector3(side * 0.06, -0.06 + float(wfi) * 0.04, 0.22), Vector3(-68.0, 0.0, -side * 24.0))
 
-		# Palm & 4 Curved Razor Claws (3 forward talons + 1 inner dewclaw)
+		# Palm & 4 Curved Cream-Ivory Razor Claws (3 forward talons + 1 inner dewclaw)
 		var f_hand := Node3D.new()
 		f_hand.position = Vector3(side * 0.02, -0.09, 0.31)
 		f_fore.add_child(f_hand)
-		_build_dragon_claw_hand(f_hand, side, scale_mat, fin_mat, 1.0)
+		_build_dragon_claw_hand(f_hand, side, scale_mat, ivory_mat, 1.0)
 
 		anim_parts["front_arm_" + tag] = f_arm
 		anim_parts["front_fore_" + tag] = f_fore
@@ -560,7 +586,7 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 		var ht_rads := PackedFloat32Array([0.13, 0.105, 0.085, 0.068])
 		MB.add_mesh(h_leg, MB.build_lofted_tube(ht_pts, ht_rads, 10, true, true), scale_mat)
 
-		# Hock flame tuft
+		# Hock dark indigo mane tuft
 		for hfi in 2:
 			var hf_mesh: ArrayMesh = MB.build_curved_horn(0.22, 0.036, 0.006, side * 0.05, -0.09, 6, 7)
 			MB.add_mesh(h_leg, hf_mesh, mane_mat, Vector3(side * 0.15, -0.24 + float(hfi) * 0.04, -0.12), Vector3(-78.0, 0.0, -side * 18.0))
@@ -568,12 +594,12 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 		var h_foot := Node3D.new()
 		h_foot.position = Vector3(side * 0.12, -0.35, 0.08)
 		h_leg.add_child(h_foot)
-		_build_dragon_claw_hand(h_foot, side, scale_mat, fin_mat, 0.88)
+		_build_dragon_claw_hand(h_foot, side, scale_mat, ivory_mat, 0.88)
 
 		anim_parts["hind_leg_" + tag] = h_leg
 
 	# =========================================================================
-	# 6. SWIRLING HOMURAGUMO (FLAME CLOUD RIBBONS + SCULPTED PUFF CLUSTERS)
+	# 6. SWIRLING HOMURAGUMO (BILLOWING DARK-SOOT CLOUD PUFFS W/ FIRE RIMS!)
 	# =========================================================================
 	for side_val in [-1.0, 1.0]:
 		var side: float = float(side_val)
@@ -582,44 +608,19 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 		ribbon.name = "HomuragumoRibbon_%s" % tag
 		root.add_child(ribbon)
 
-		# Sweeping 11-point helical Homuragumo flame-cloud trail coiling around forelimbs & waist
-		var c_pts := PackedVector3Array()
-		var c_rads := PackedFloat32Array()
-		for k in 11:
-			var tk: float = float(k) / 10.0
-			var theta: float = tk * PI * 2.15 + (0.0 if side > 0.0 else PI)
-			var rad_xz: float = 0.62 + sin(tk * PI) * 0.24
-			var px: float = cos(theta) * rad_xz * 0.92 + side * 0.14
-			var py: float = -0.18 + sin(tk * PI * 1.6 + side * 0.5) * 0.28 + tk * 0.12
-			var pz: float = 0.52 - tk * 2.15 + sin(theta) * 0.22
-			c_pts.append(Vector3(px, py, pz))
-			var env: float = sin(tk * PI)
-			var puff_mod: float = 0.78 + 0.26 * sin(tk * PI * 5.0)
-			c_rads.append(maxf(0.018, 0.105 * env * puff_mod))
-
-		var rib_mesh: ArrayMesh = MB.build_lofted_tube(c_pts, c_rads, 10, true, true, Vector2(1.45, 0.72))
-		MB.add_mesh(ribbon, rib_mesh, cloud_mat)
-
-		# Sculpted puffy Homuragumo cloud clusters nestled along ribbon crests
-		for puff_idx in [2, 5, 8]:
-			var p_pos: Vector3 = c_pts[puff_idx]
-			var p_rad: float = 0.135 if puff_idx == 5 else 0.115
-			var puff_node: Node3D = MB.build_cloud_puff(root, cloud_mat, p_pos, p_rad, 4, float(puff_idx) * 1.1 + side)
-			puff_node.set_meta("hover_y", p_pos.y)
-			orbiters.append(puff_node)
+		# Sculpted organic curling flame-cloud clusters trailing cleanly from front shoulders & mid flanks!
+		var cloud_anchors: Array = [
+			[Vector3(side * 0.44, 0.14, 0.24), 0.145],
+			[Vector3(side * 0.56, 0.22, -0.02), 0.175],
+			[Vector3(side * 0.50, 0.18, -0.34), 0.160],
+			[Vector3(side * 0.38, 0.08, -0.72), 0.140],
+			[Vector3(side * 0.28, -0.02, -1.14), 0.115],
+		]
+		for ci in cloud_anchors.size():
+			var ca: Array = cloud_anchors[ci] as Array
+			MB.build_cloud_puff(ribbon, cloud_mat, ca[0] as Vector3, float(ca[1]), 5, float(ci) * 1.7 + side * 0.9)
 
 		anim_parts["cloud_ribbon_" + tag] = ribbon
-
-	# 2 smaller floating Homuragumo wisps flanking the shoulders (gently bobbing orbiters)
-	for side_val in [-1.0, 1.0]:
-		var side: float = float(side_val)
-		var wisp: Node3D = MB.build_cloud_puff(
-			root, cloud_mat,
-			Vector3(side * 0.72, 0.26, 0.28),
-			0.11, 3, side * 2.1
-		)
-		wisp.set_meta("hover_y", 0.26)
-		orbiters.append(wisp)
 
 	return {
 		"hide_human_body": true,

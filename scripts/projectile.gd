@@ -20,6 +20,7 @@ var hitstun: float = 0.5
 var hit_radius: float = 0.9
 var explode_radius: float = 0.0
 var is_strong_mp: bool = false
+var gains_mp: bool = false
 var breaks_guard: bool = false
 var homing_strength: float = 0.0
 var fx_color: Color = Color.WHITE
@@ -40,6 +41,7 @@ func setup(params: Dictionary) -> void:
 	hit_radius = params.get("hit_radius", 0.9)
 	explode_radius = params.get("explode_radius", 0.0)
 	is_strong_mp = params.get("is_strong_mp", false)
+	gains_mp = bool(params.get("gains_mp", false))
 	breaks_guard = params.get("breaks_guard", false)
 	homing_strength = params.get("homing", 0.0)
 	fx_color = params.get("color", Color(0.85, 0.35, 1.0))
@@ -177,9 +179,9 @@ func _physics_process(delta: float) -> void:
 				var dir := Vector3(velocity.x, 0.0, velocity.z).normalized()
 				if dir.length_squared() < 0.001:
 					dir = (node.global_position - prev_pos).normalized()
-				var landed: bool = node.receive_hit(owner_fighter, damage, dir, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard)
+				var landed: bool = node.receive_hit(owner_fighter, damage, dir, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, false, false, false, 8.0, true)
 				if landed and is_instance_valid(owner_fighter) and owner_fighter.has_method("on_attack_landed"):
-					owner_fighter.on_attack_landed(is_strong_mp, node, false)
+					owner_fighter.on_attack_landed(is_strong_mp, node, false, gains_mp, true)
 				VfxHelper.spawn_burst(get_parent(), global_position, fx_color, 0.28, 2.2, 0.2)
 				queue_free()
 			return
@@ -188,6 +190,7 @@ func _trigger_explosion(center: Vector3) -> void:
 	var fx_parent := get_parent()
 	VfxHelper.spawn_burst(fx_parent, center, Color(1.0, 0.45, 0.1), 0.55, explode_radius * 1.9, 0.32)
 	VfxHelper.spawn_burst(fx_parent, center, Color(1.0, 0.85, 0.25), 0.35, explode_radius * 1.3, 0.22)
+	var granted_mp := false
 
 	for node in get_tree().get_nodes_in_group("fighters"):
 		if not is_instance_valid(node) or not node.has_method("receive_hit"):
@@ -206,8 +209,11 @@ func _trigger_explosion(center: Vector3) -> void:
 			if dir.length_squared() < 0.01:
 				dir = Vector3.FORWARD
 			dir = dir.normalized()
-			var landed: bool = target.receive_hit(owner_fighter, damage, dir, kb_horiz, kb_vert, hitstun, Color(1.0, 0.45, 0.1))
+			var landed: bool = target.receive_hit(owner_fighter, damage, dir, kb_horiz, kb_vert, hitstun, Color(1.0, 0.45, 0.1), breaks_guard, true, false, false, 8.0, true)
 			if landed and is_instance_valid(owner_fighter) and owner_fighter.has_method("on_attack_landed"):
-				owner_fighter.on_attack_landed(true, node, false)
+				var allow_mp := gains_mp and not granted_mp
+				owner_fighter.on_attack_landed(is_strong_mp, node, false, allow_mp, true)
+				if allow_mp:
+					granted_mp = true
 
 	queue_free()

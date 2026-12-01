@@ -45,243 +45,308 @@ static func build(
 
 
 # ==============================================================================
-# 1. KURAMA CHAKRA MODE (KCM2 + 9 Sculpted Lofted Fox Tails + 6 TSO)
+# 1. KURAMA NINE-TAILED CHAKRA BEAST (ref_kurama.png & VISUAL_SPEC 2-4)
+#    Four-legged muscular golden chakra fox + bold black/crimson seal markings
+#    + 9 S-curved flame tails fan + 6 matte obsidian Truth-Seeking Orbs (±18/48/78°)
 # ==============================================================================
 static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 	var chains: Array = []
 	var orbiters: Array = []
 	var anim_parts: Dictionary = {"form": "kurama_9tails"}
 
-	var tail_aura: ShaderMaterial = MB.make_aura_mat(
-		Color(1.0, 0.52, 0.04),
-		Color(1.0, 0.94, 0.42),
-		0.78,
+	var col_core := Color.html("#471E05")
+	var col_amber := Color.html("#B85A0B")
+	var col_gold := Color.html("#F5AD1B")
+	var col_rim := Color.html("#FFF5B8")
+	var col_seal := Color.html("#140907")
+	var col_seal_edge := Color.html("#6E180B")
+	var col_tso := Color.html("#0B0C10")
+	var col_tso_rim := Color.html("#C8D0DC")
+
+	var body_chakra: ShaderMaterial = MB.make_kurama_mat(
+		Color(col_core.r, col_core.g, col_core.b, 0.88),
+		Color(col_gold.r, col_gold.g, col_gold.b, 0.94),
+		col_rim,
+		2.2,
+		2.7,
+		0.52,
+		0.45,
+		0.0,
+		0.0
+	)
+	var limb_chakra: ShaderMaterial = MB.make_kurama_mat(
+		Color(col_core.r, col_core.g, col_core.b, 0.88),
+		Color(col_amber.r * 1.15, col_amber.g * 1.15, col_amber.b * 1.15, 0.92),
+		col_rim,
 		2.1,
-		3.2,
-		5.0
-	)
-	var tip_aura: ShaderMaterial = MB.make_aura_mat(
-		Color(1.0, 0.72, 0.12),
-		Color(1.0, 0.98, 0.65),
-		0.84,
-		2.35,
-		3.8,
-		5.8
-	)
-	var cloak_aura: ShaderMaterial = MB.make_aura_mat(
-		Color(1.0, 0.56, 0.06),
-		Color(1.0, 0.92, 0.36),
-		0.72,
-		1.95,
 		2.6,
-		4.4
+		0.56,
+		0.38,
+		0.0,
+		0.0
 	)
-	var collar_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(1.0, 0.66, 0.12),
-		Color(1.0, 0.96, 0.55),
-		0.72,
-		0.014,
-		Color(0.24, 0.06, 0.01, 1.0)
+	var seal_mat: ShaderMaterial = MB.make_cel_mat(
+		col_seal,
+		Color(0.03, 0.01, 0.01),
+		col_seal_edge,
+		0.75,
+		0.006,
+		col_seal_edge,
+		0.02
 	)
-	var magatama_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.06, 0.05, 0.08),
-		Color(1.0, 0.72, 0.16),
-		0.55,
+	var eye_glow: StandardMaterial3D = MB.make_glow_mat(col_rim, 3.6, 1.0)
+	var flame_fin_mat: ShaderMaterial = MB.make_flame_blade_mat(
+		Color(col_gold.r, col_gold.g, col_gold.b, 0.86),
+		col_rim,
+		2.6,
+		0.035,
+		7.5,
+		0.0,
+		col_core,
+		0.20,
+		0.48,
+		0.84,
+		Vector2(0.06, -1.4)
+	)
+	var tso_mat: ShaderMaterial = MB.make_cel_mat(
+		col_tso,
+		Color(0.02, 0.02, 0.03),
+		col_tso_rim,
+		1.35,
 		0.010,
-		Color(0.02, 0.02, 0.03, 1.0)
+		col_tso_rim,
+		0.04
 	)
-	var tso_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.04, 0.04, 0.07),
-		Color(1.0, 0.80, 0.28),
-		0.88,
-		0.014,
-		Color(0.01, 0.01, 0.03, 1.0)
-	)
-	var tso_rim_mat: StandardMaterial3D = MB.make_glow_mat(Color(1.0, 0.82, 0.26), 2.3, 0.78)
+	tso_mat.set_shader_parameter("rim_power", 4.6)
 
-	# --- A) Sculpted Golden Glowing Cloak Mantle + High Collar + 6 Magatama ---
-	var cloak_pivot := Node3D.new()
-	cloak_pivot.name = "KuramaCloak"
-	cloak_pivot.position = Vector3(0.0, 0.12, -0.14)
-	root.add_child(cloak_pivot)
-	var cloak_mesh: ArrayMesh = MB.build_curved_cape(0.58, 1.16, 1.08, 0.24, -0.34, 8, 7, 0.024)
-	MB.add_mesh(cloak_pivot, cloak_mesh, cloak_aura)
+	var fox_root := Node3D.new()
+	fox_root.name = "KuramaFoxBeastRoot"
+	root.add_child(fox_root)
 
-	# Flared high golden KCM2 collar wrapping neck
-	var collar_mesh: ArrayMesh = MB.build_band_ring(0.215, 0.205, 0.115, 0.024, 22)
-	MB.add_mesh(root, collar_mesh, collar_mat, Vector3(0.0, 0.36, -0.02), Vector3(-12.0, 0.0, 0.0))
+	# --- A) Sleek Crouching Predator Wolf/Fox Torso (length ~ 1.35x shoulder height) ---
+	var torso_piv := Node3D.new()
+	torso_piv.name = "KuramaTorso"
+	torso_piv.position = Vector3(0.0, -0.22, 0.04)
+	fox_root.add_child(torso_piv)
 
-	# Twin golden chakra shoulder flame lapels
-	var lapel_mesh: ArrayMesh = MB.build_wing_feather(0.42, 0.14, 0.024, 0.10)
-	for side_val in [-1.0, 1.0]:
-		var side: float = float(side_val)
-		MB.add_mesh(
-			root,
-			lapel_mesh,
-			tip_aura,
-			Vector3(side * 0.28, 0.33, -0.04),
-			Vector3(24.0, side * 126.0, -side * 22.0)
-		)
+	var torso_pts := PackedVector3Array([
+		Vector3(0.0, -0.02, -0.52),
+		Vector3(0.0, 0.02, -0.26),
+		Vector3(0.0, 0.00, 0.02),
+		Vector3(0.0, 0.06, 0.28),
+		Vector3(0.0, 0.14, 0.46),
+	])
+	var torso_rads := PackedFloat32Array([0.165, 0.215, 0.175, 0.265, 0.195])
+	MB.add_mesh(torso_piv, MB.build_lofted_tube(torso_pts, torso_rads, 14, true, true, Vector2(0.95, 1.05)), body_chakra)
 
-	# Six black Sage Magatama across chest collar line
-	var maga_bead: ArrayMesh = MB.build_curved_horn(0.055, 0.022, 0.004, 0.020, 0.008, 6, 8)
-	for mi in 6:
-		var u: float = (float(mi) / 5.0) * 2.0 - 1.0
-		var ang: float = u * 0.78
-		var m_pos := Vector3(sin(ang) * 0.22, 0.28 - absf(u) * 0.04, cos(ang) * 0.19 + 0.02)
-		MB.add_mesh(
-			root,
-			maga_bead,
-			magatama_mat,
-			m_pos,
-			Vector3(16.0, rad_to_deg(ang), -u * 38.0)
-		)
+	# Bold Black/Crimson Seal Stripes on Chest & Spine (exact ref_kurama.png anchor!)
+	var chest_v_pts := PackedVector3Array([
+		Vector3(0.0, -0.04, 0.50),
+		Vector3(0.0, 0.14, 0.48),
+		Vector3(0.0, 0.24, 0.42),
+	])
+	MB.add_mesh(torso_piv, MB.build_lofted_tube(chest_v_pts, PackedFloat32Array([0.042, 0.058, 0.040]), 8, true, true, Vector2(1.4, 0.5)), seal_mat)
+	for bi in 3:
+		var bz: float = -0.08 - float(bi) * 0.14
+		var back_band := MB.build_curved_plate(0.18, 0.18, 120.0, 0.055, 0.015, 8, 2, 0.0)
+		MB.add_mesh(torso_piv, back_band, seal_mat, Vector3(0.0, 0.15, bz), Vector3(-90.0, 0.0, 0.0))
 
-	# --- B) Twin Sculpted Fox-Ear Chakra Flares Above Head ---
-	var ear_outer_mesh: ArrayMesh = MB.build_curved_horn(0.34, 0.088, 0.008, 0.06, -0.08, 8, 10)
-	var ear_inner_mesh: ArrayMesh = MB.build_curved_horn(0.24, 0.046, 0.005, 0.04, -0.05, 6, 8)
+	# --- B) Sculpted Fox Neck, Fierce Snarling Fox Head & Long Pointed Ears ---
+	var head_piv := Node3D.new()
+	head_piv.name = "KuramaHead"
+	head_piv.position = Vector3(0.0, 0.22, 0.46)
+	torso_piv.add_child(head_piv)
+
+	# Forward-angled muscular neck -> fox skull -> elongated fox snout!
+	var head_pts := PackedVector3Array([
+		Vector3(0.0, -0.04, -0.04),
+		Vector3(0.0, 0.10, 0.12),
+		Vector3(0.0, 0.14, 0.26),
+		Vector3(0.0, 0.09, 0.42),
+		Vector3(0.0, 0.06, 0.54),
+	])
+	var head_rads := PackedFloat32Array([0.165, 0.175, 0.135, 0.072, 0.036])
+	MB.add_mesh(head_piv, MB.build_lofted_tube(head_pts, head_rads, 14, true, true, Vector2(1.06, 0.92)), body_chakra)
+
+	# Snarling lower jaw + black fox nose tip
+	var jaw_pts := PackedVector3Array([Vector3(0.0, 0.06, 0.24), Vector3(0.0, 0.03, 0.40), Vector3(0.0, 0.03, 0.51)])
+	MB.add_mesh(head_piv, MB.build_lofted_tube(jaw_pts, PackedFloat32Array([0.085, 0.056, 0.028]), 10, true, true, Vector2(1.12, 0.56)), limb_chakra)
+	MB.add_sphere(head_piv, 0.026, Vector3(0.0, 0.070, 0.555), seal_mat)
+
+	# Fierce eyes, 3 cheek whisker-stripes, and tall swept-back Fox Ears (1.15x head length!)
 	var fox_ears: Array = []
 	for side_val in [-1.0, 1.0]:
 		var side: float = float(side_val)
+		# Cheek fur ruff spikes
+		for ci in 2:
+			var ruff := MB.build_curved_horn(0.18 - float(ci) * 0.03, 0.036, 0.005, side * 0.06, -0.04, 5, 7)
+			MB.add_mesh(head_piv, ruff, body_chakra, Vector3(side * 0.14, 0.08 - float(ci) * 0.04, 0.20), Vector3(-24.0, 0.0, -side * (62.0 + float(ci) * 18.0)))
+
+		# Slanted blazing platinum-gold predator eyes
+		var eye_pts := PackedVector3Array([
+			Vector3(side * 0.045, 0.155, 0.34),
+			Vector3(side * 0.082, 0.172, 0.32),
+			Vector3(side * 0.115, 0.192, 0.27),
+		])
+		MB.add_mesh(head_piv, MB.build_lofted_tube(eye_pts, PackedFloat32Array([0.009, 0.019, 0.006]), 6, true, true), eye_glow)
+
+		# 3 bold black cheek whisker-stripes (exact ref_kurama.png look!)
+		for wi in 3:
+			var wy: float = 0.140 - float(wi) * 0.024
+			var w_pts := PackedVector3Array([
+				Vector3(side * 0.085, wy, 0.33 - float(wi) * 0.015),
+				Vector3(side * 0.148, wy + 0.012, 0.26 - float(wi) * 0.015),
+				Vector3(side * 0.165, wy + 0.022, 0.18 - float(wi) * 0.015),
+			])
+			MB.add_mesh(head_piv, MB.build_lofted_tube(w_pts, PackedFloat32Array([0.008, 0.012, 0.005]), 6, true, true), seal_mat)
+
+		# Tall Pointed Fox Ear (length ~ 0.44m) + dark inner cavity!
 		var ear_piv := Node3D.new()
 		ear_piv.name = "KuramaEarL" if side < 0.0 else "KuramaEarR"
-		ear_piv.position = Vector3(side * 0.155, 0.80, -0.01)
-		var base_ear_rot := Vector3(deg_to_rad(-12.0), deg_to_rad(side * 16.0), deg_to_rad(-side * 22.0))
+		ear_piv.position = Vector3(side * 0.11, 0.22, 0.16)
+		var base_ear_rot := Vector3(deg_to_rad(-28.0), deg_to_rad(side * 14.0), deg_to_rad(-side * 18.0))
 		ear_piv.rotation = base_ear_rot
-		root.add_child(ear_piv)
-		MB.add_mesh(ear_piv, ear_outer_mesh, tail_aura, Vector3.ZERO, Vector3.ZERO, Vector3(side, 1.0, 1.0))
-		MB.add_mesh(ear_piv, ear_inner_mesh, tip_aura, Vector3(0.0, 0.03, 0.025), Vector3.ZERO, Vector3(side, 1.0, 1.0))
+		head_piv.add_child(ear_piv)
+		MB.add_mesh(ear_piv, MB.build_curved_horn(0.46, 0.072, 0.008, side * 0.02, -0.06, 8, 9), body_chakra)
+		MB.add_mesh(ear_piv, MB.build_curved_horn(0.34, 0.036, 0.005, side * 0.01, -0.02, 6, 7), seal_mat, Vector3(0.0, 0.02, 0.036))
 		fox_ears.append({"node": ear_piv, "base_rot": base_ear_rot, "side": side})
 
-	# --- C) 9 Articulated 3-Joint Sculpted Lofted Flame-Fox Tails ---
-	# Pre-build shared organic lofted meshes for the 3 tapering segments (high visual richness, low draw overhead)
-	var seg0_pts := PackedVector3Array([
-		Vector3(0.0, 0.0, 0.0),
-		Vector3(0.0, 0.04, -0.13),
-		Vector3(0.0, 0.09, -0.26),
-		Vector3(0.0, 0.12, -0.39),
-	])
-	var seg0_rads := PackedFloat32Array([0.050, 0.084, 0.094, 0.082])
-	var seg0_mesh: ArrayMesh = MB.build_lofted_tube(seg0_pts, seg0_rads, 10, true, true, Vector2(1.08, 0.94))
+	# --- C) 4 Muscular Fox Legs & 4-Toed Clawed Paws (grounded at y = -0.90!) ---
+	# torso_piv is at y=-0.22, so legs descend -0.68 down to -0.90!
+	for side_val in [-1.0, 1.0]:
+		var side: float = float(side_val)
+		# Integrated sculpted shoulder-blade -> upper arm -> curved elbow -> foreleg (no protruding ball-joint!)
+		var f_leg_pts := PackedVector3Array([
+			Vector3(side * 0.19, 0.10, 0.28),
+			Vector3(side * 0.25, -0.06, 0.33),
+			Vector3(side * 0.27, -0.26, 0.38),
+			Vector3(side * 0.26, -0.45, 0.45),
+			Vector3(side * 0.24, -0.63, 0.54),
+		])
+		MB.add_mesh(torso_piv, MB.build_lofted_tube(f_leg_pts, PackedFloat32Array([0.135, 0.118, 0.095, 0.072, 0.060]), 12, true, true, Vector2(0.92, 1.08)), limb_chakra)
+		# Bold circular shoulder seal ring hugged right onto upper shoulder!
+		MB.add_torus(torso_piv, 0.064, 0.088, Vector3(side * 0.28, 0.05, 0.31), seal_mat, Vector3(0.0, 0.0, 90.0))
+		# Forearm fluff & 2 dark forearm stripes
+		var elbow_fluff := MB.build_curved_horn(0.18, 0.036, 0.005, side * 0.03, -0.08, 6, 7)
+		MB.add_mesh(torso_piv, elbow_fluff, limb_chakra, Vector3(side * 0.26, -0.26, 0.34), Vector3(-68.0, 0.0, -side * 16.0))
+		for fi in 2:
+			var fy: float = -0.40 - float(fi) * 0.09
+			MB.add_torus(torso_piv, 0.054, 0.070, Vector3(side * 0.255, fy, 0.47 + float(fi) * 0.04), seal_mat, Vector3(28.0, 0.0, side * 16.0))
+		# 4-toed front paw resting on ground y = -0.90 (-0.22 + -0.68)
+		MB.add_sphere(torso_piv, 0.072, Vector3(side * 0.24, -0.64, 0.58), body_chakra, Vector3(1.18, 0.48, 1.45))
+		for ci in 4:
+			var cx: float = (float(ci) - 1.5) * 0.030
+			MB.add_mesh(torso_piv, MB.build_curved_horn(0.055, 0.011, 0.002, 0.0, 0.012, 4, 5), seal_mat, Vector3(side * 0.24 + cx, -0.66, 0.66), Vector3(84.0, 0.0, 0.0))
 
-	var seg1_pts := PackedVector3Array([
-		Vector3(0.0, 0.0, 0.0),
-		Vector3(0.0, 0.06, -0.14),
-		Vector3(0.0, 0.14, -0.28),
-		Vector3(0.0, 0.22, -0.40),
-	])
-	var seg1_rads := PackedFloat32Array([0.080, 0.104, 0.096, 0.072])
-	var seg1_mesh: ArrayMesh = MB.build_lofted_tube(seg1_pts, seg1_rads, 10, true, true, Vector2(1.06, 0.96))
+		# Anatomical digitigrade fox hind leg (muscular thigh -> backward-bent hock -> slender ankle -> paw!)
+		var h_leg_pts := PackedVector3Array([
+			Vector3(side * 0.16, 0.04, -0.32),
+			Vector3(side * 0.25, -0.14, -0.42),
+			Vector3(side * 0.28, -0.34, -0.58),
+			Vector3(side * 0.27, -0.48, -0.44),
+			Vector3(side * 0.26, -0.63, -0.32),
+		])
+		MB.add_mesh(torso_piv, MB.build_lofted_tube(h_leg_pts, PackedFloat32Array([0.148, 0.118, 0.078, 0.062, 0.056]), 12, true, true, Vector2(0.90, 1.12)), limb_chakra)
+		MB.add_sphere(torso_piv, 0.068, Vector3(side * 0.26, -0.64, -0.26), body_chakra, Vector3(1.12, 0.46, 1.38))
+		for ci in 4:
+			var cx: float = (float(ci) - 1.5) * 0.026
+			MB.add_mesh(torso_piv, MB.build_curved_horn(0.048, 0.010, 0.002, 0.0, 0.010, 4, 5), seal_mat, Vector3(side * 0.26 + cx, -0.66, -0.19), Vector3(84.0, 0.0, 0.0))
 
-	var seg2_pts := PackedVector3Array([
-		Vector3(0.0, 0.0, 0.0),
-		Vector3(0.0, 0.10, -0.12),
-		Vector3(0.0, 0.22, -0.22),
-		Vector3(0.0, 0.34, -0.27),
-		Vector3(0.0, 0.44, -0.24),
-	])
-	var seg2_rads := PackedFloat32Array([0.070, 0.064, 0.046, 0.022, 0.006])
-	var seg2_mesh: ArrayMesh = MB.build_lofted_tube(seg2_pts, seg2_rads, 10, true, true)
-
+	# --- D) 9 Lush S-Curved Tapered Flame Tails (3.6x shoulder width fan!) ---
+	# Staggered depth layers: center tail highest & slightly behind, outer pairs fanning dramatically!
 	var tail_roots: Array = []
 	for ti in 9:
 		var t_norm: float = (float(ti) / 8.0) * 2.0 - 1.0 # -1.0 .. +1.0
-		var center_lift: float = 1.0 - absf(t_norm) * 0.55
+		var center_w: float = 1.0 - absf(t_norm)
+		var is_outer: bool = (absf(t_norm) > 0.45)
+
+		var t_mat: ShaderMaterial = MB.make_kurama_mat(
+			Color(col_core.r, col_core.g, col_core.b, 0.88),
+			Color(col_gold.r, col_gold.g, col_gold.b, 0.94),
+			col_rim,
+			2.1,
+			2.8,
+			0.45,
+			0.42,
+			0.055,
+			float(ti) * 0.78
+		)
 
 		var j0 := Node3D.new()
 		j0.name = "KuramaTail_%d" % ti
-		j0.position = Vector3(t_norm * 0.17, -0.06 + center_lift * 0.08, -0.16)
+		j0.position = Vector3(t_norm * 0.14, -0.18 + center_w * 0.08, -0.46)
+		# Fan out wide across X/Y so front & 3/4 view display the iconic 9-tail peacock flame fan!
 		var r0 := Vector3(
-			deg_to_rad(-16.0 + center_lift * 24.0),
-			deg_to_rad(-t_norm * 68.0),
-			deg_to_rad(-t_norm * 14.0)
+			deg_to_rad(-18.0 + center_w * 42.0),
+			deg_to_rad(-t_norm * 66.0),
+			deg_to_rad(-t_norm * 24.0)
 		)
 		j0.rotation = r0
-		root.add_child(j0)
-		MB.add_mesh(j0, seg0_mesh, tail_aura)
+		fox_root.add_child(j0)
 
-		var j1 := Node3D.new()
-		j1.position = Vector3(0.0, 0.12, -0.38)
-		var r1 := Vector3(
-			deg_to_rad(10.0 + absf(t_norm) * 8.0),
-			deg_to_rad(-t_norm * 10.0),
-			0.0
-		)
-		j1.rotation = r1
-		j0.add_child(j1)
-		MB.add_mesh(j1, seg1_mesh, tail_aura)
+		# Smooth 10-point S-curved tapered flame fox tail (narrow root -> lush belly -> hooked flame tip!)
+		var tail_len: float = lerpf(1.22, 1.72, center_w)
+		var t_pts := PackedVector3Array()
+		var t_rads := PackedFloat32Array()
+		for k in 10:
+			var u: float = float(k) / 9.0
+			var sx: float = sin(u * PI * 1.45) * 0.14 * (-signf(t_norm) if absf(t_norm) > 0.05 else 1.0)
+			var sy: float = pow(u, 1.15) * tail_len * 0.78 + sin(u * PI) * 0.12
+			var sz: float = -sin(u * PI * 0.85) * (0.48 if is_outer else 0.34) - u * 0.25
+			t_pts.append(Vector3(sx, sy, sz))
+			var bell: float = sin(clampf(u, 0.08, 0.96) * PI * 0.86 + 0.14)
+			t_rads.append(maxf(0.008, (0.048 + 0.145 * bell) * (1.0 - pow(u, 2.2) * 0.92)))
+		MB.add_mesh(j0, MB.build_lofted_tube(t_pts, t_rads, 10, true, true, Vector2(1.06, 0.96)), t_mat)
 
-		var j2 := Node3D.new()
-		j2.position = Vector3(0.0, 0.22, -0.39)
-		var r2 := Vector3(deg_to_rad(14.0), deg_to_rad(t_norm * 8.0), 0.0)
-		j2.rotation = r2
-		j1.add_child(j2)
-		MB.add_mesh(j2, seg2_mesh, tip_aura)
+		# Flame-tongue fin blade along outer tail spine for crisp fiery silhouette hooks!
+		var fin_sheet: ArrayMesh = MB.build_flame_blade_sheet(tail_len * 0.62, 0.26, 0.16, 10)
+		MB.add_mesh(j0, fin_sheet, flame_fin_mat, t_pts[4], Vector3(-62.0, 0.0, 0.0))
 
 		chains.append({
-			"nodes": [j0, j1, j2],
-			"base_rots": [r0, r1, r2],
-			"phase": float(ti) * 0.72,
-			"amp": 0.19,
-			"speed": 5.2,
+			"nodes": [j0],
+			"base_rots": [r0],
+			"phase": float(ti) * 0.75,
+			"amp": 0.085,
+			"speed": 3.8,
 		})
 		tail_roots.append({"node": j0, "t_norm": t_norm, "base_rot": r0})
 
-	# --- D) 6 Dark-Rimmed Truth-Seeking Orbs Orbiting Behind Shoulders ---
+	# --- E) EXACTLY 6 Matte Obsidian Truth-Seeking Orbs (symmetric semicircle ±18°, ±48°, ±78°!) ---
 	var tso_arc_pivot := Node3D.new()
 	tso_arc_pivot.name = "KuramaTSOArc"
-	tso_arc_pivot.position = Vector3(0.0, 0.42, -0.34)
-	root.add_child(tso_arc_pivot)
+	tso_arc_pivot.position = Vector3(0.0, 0.16, -0.44)
+	fox_root.add_child(tso_arc_pivot)
 
+	var tso_angles_deg: Array[float] = [-78.0, -48.0, -18.0, 18.0, 48.0, 78.0]
 	var tso_orbs: Array = []
+	var arc_rad: float = 1.05
 	for oi in 6:
-		var frac: float = (float(oi) / 5.0) * 2.0 - 1.0 # -1 .. +1
-		var ang: float = frac * 1.18 # Fan arch above shoulders
-		var base_pos := Vector3(sin(ang) * 0.68, cos(ang) * 0.56 - 0.04, -absf(frac) * 0.10)
+		var ang: float = deg_to_rad(tso_angles_deg[oi])
+		var base_pos := Vector3(sin(ang) * arc_rad, cos(ang) * arc_rad - 0.02, -0.06)
 		var orb_piv := Node3D.new()
 		orb_piv.name = "KuramaTSO_%d" % oi
 		orb_piv.position = base_pos
 		tso_arc_pivot.add_child(orb_piv)
-		MB.add_sphere(orb_piv, 0.078, Vector3.ZERO, tso_mat)
-		MB.add_torus(orb_piv, 0.094, 0.108, Vector3.ZERO, tso_rim_mat, Vector3(68.0, float(oi) * 30.0, 22.0))
+		# Pure matte obsidian sphere with crisp thin silver Fresnel rim (#C8D0DC), NO gold torus!
+		MB.add_sphere(orb_piv, 0.105, Vector3.ZERO, tso_mat)
 		tso_orbs.append({"node": orb_piv, "base_pos": base_pos, "index": oi})
 
-	# --- E) Spinning Golden Chakra Halo Behind Back ---
-	var halo_piv := Node3D.new()
-	halo_piv.name = "KuramaHalo"
-	halo_piv.position = Vector3(0.0, 0.36, -0.30)
-	halo_piv.set_meta("orbit_spin", 1.8)
-	halo_piv.set_meta("hover_y", 0.36)
-	root.add_child(halo_piv)
-	var halo_ring_mesh: ArrayMesh = MB.build_band_ring(0.56, 0.56, 0.026, 0.026, 28)
-	MB.add_mesh(halo_piv, halo_ring_mesh, tip_aura, Vector3.ZERO, Vector3(90.0, 0.0, 0.0))
-	orbiters.append(halo_piv)
-
-	anim_parts["cloak"] = cloak_pivot
+	anim_parts["fox_root"] = fox_root
+	anim_parts["head"] = head_piv
 	anim_parts["fox_ears"] = fox_ears
 	anim_parts["tso_arc"] = tso_arc_pivot
 	anim_parts["tso_orbs"] = tso_orbs
 	anim_parts["tail_roots"] = tail_roots
 
 	return {
-		"hide_human_body": false,
-		"rig_scale": 1.02,
-		"hover_y": 0.04,
+		"hide_human_body": true,
+		"rig_scale": 1.42,
+		"hover_y": 0.0,
 		"chains": chains,
 		"orbiters": orbiters,
 		"anim_parts": anim_parts,
-		"palette": {
-			"primary": Color(1.0, 0.56, 0.08),
-			"primary_rim": Color(1.0, 0.94, 0.38),
-			"secondary": Color(0.14, 0.08, 0.04),
-			"hair": Color(1.0, 0.80, 0.22),
-			"skin": Color(1.0, 0.72, 0.28),
-			"pants": Color(0.95, 0.48, 0.06),
-			"glove": Color(0.98, 0.62, 0.12),
-			"iris": Color(1.0, 0.16, 0.08),
-			"iris_emit": Color(1.0, 0.28, 0.06),
-		},
-		"custom_animate": animate,
+		"palette": {},
+		"custom_animate": Callable(load("res://scripts/rig/awakening_naruto.gd"), "animate"),
 	}
 
 
@@ -1022,9 +1087,36 @@ static func _animate_kurama(
 ) -> void:
 	var is_attacking: bool = (state == STATE_ATTACK)
 	var is_dashing: bool = (state == STATE_DASH or state == STATE_CHASE_DASH)
-	var blend: float = clampf(dt * 10.0, 0.0, 1.0)
+	var is_moving: bool = (state == STATE_MOVE)
+	var blend: float = clampf(dt * 12.0, 0.0, 1.0)
 
-	# Pulse & bob the 6 Truth-Seeking Orbs; surge slightly forward on active attack
+	var fox_root: Node3D = anim_parts.get("fox_root") as Node3D
+	var head: Node3D = anim_parts.get("head") as Node3D
+	if is_instance_valid(fox_root):
+		var target_pos := Vector3(0.0, sin(t * 3.4) * 0.025, 0.0)
+		var target_rot := Vector3(0.0, 0.0, 0.0)
+		if is_dashing:
+			target_rot.x = 0.16
+			target_pos.y = 0.06 + absf(sin(t * 14.0)) * 0.05
+		elif is_moving:
+			target_rot.x = 0.08
+			target_pos.y = absf(sin(t * 10.0)) * 0.04
+		elif is_attacking:
+			if attack_phase == "windup":
+				target_rot.x = -0.16
+				target_pos.z = -0.10
+			elif attack_phase == "active":
+				target_rot.x = 0.22
+				target_pos.z = 0.22
+		fox_root.position = fox_root.position.lerp(target_pos, blend)
+		fox_root.rotation = fox_root.rotation.lerp(target_rot, blend)
+	if is_instance_valid(head):
+		var head_rot := Vector3(sin(t * 2.8) * 0.05, sin(t * 1.9) * 0.06, 0.0)
+		if is_attacking and attack_phase == "active":
+			head_rot = Vector3(-0.18, 0.0, 0.0)
+		head.rotation = head.rotation.lerp(head_rot, blend)
+
+	# Pulse & bob the 6 matte obsidian Truth-Seeking Orbs
 	var orbs: Array = anim_parts.get("tso_orbs", [])
 	for item in orbs:
 		var d: Dictionary = item as Dictionary
@@ -1033,20 +1125,18 @@ static func _animate_kurama(
 			continue
 		var idx: int = int(d.get("index", 0))
 		var bpos: Vector3 = d.get("base_pos", Vector3.ZERO)
-		var pulse: float = 1.0 + sin(t * 5.6 + float(idx) * 1.05) * 0.12
+		var pulse: float = 1.0 + sin(t * 4.8 + float(idx) * 1.05) * 0.08
 		if is_attacking and attack_phase == "active":
 			pulse += 0.16
 		orb.scale = orb.scale.lerp(Vector3.ONE * pulse, blend)
-		var z_surge: float = 0.24 if (is_attacking and attack_phase == "active") else 0.0
+		var z_surge: float = 0.26 if (is_attacking and attack_phase == "active") else 0.0
 		var target_pos := Vector3(
 			bpos.x,
-			bpos.y + sin(t * 4.0 + float(idx) * 0.9) * 0.055,
+			bpos.y + sin(t * 3.8 + float(idx) * 0.9) * 0.045,
 			bpos.z + z_surge
 		)
 		orb.position = orb.position.lerp(target_pos, blend)
-		orb.rotation.z = t * 1.8 + float(idx) * 0.8
 
-	# Fox-ear energetic flare & subtle twitch
 	var ears: Array = anim_parts.get("fox_ears", [])
 	for e_item in ears:
 		var ed: Dictionary = e_item as Dictionary
@@ -1055,15 +1145,9 @@ static func _animate_kurama(
 			continue
 		var brot: Vector3 = ed.get("base_rot", Vector3.ZERO)
 		var side: float = float(ed.get("side", 1.0))
-		var twitch: float = sin(t * 7.5 + side * 1.4) * 0.06
-		var dash_tilt: float = -0.22 if is_dashing else 0.0
+		var twitch: float = sin(t * 7.2 + side * 1.4) * 0.05
+		var dash_tilt: float = -0.24 if is_dashing else 0.0
 		ear.rotation = ear.rotation.lerp(Vector3(brot.x + dash_tilt, brot.y, brot.z + twitch), blend)
-
-	# Cloak billow during dash or attack
-	var cloak: Node3D = anim_parts.get("cloak") as Node3D
-	if is_instance_valid(cloak):
-		var target_x: float = 0.34 if is_dashing else (0.18 if is_attacking else sin(t * 3.8) * 0.06)
-		cloak.rotation.x = lerpf(cloak.rotation.x, target_x, blend)
 
 
 static func _animate_susanoo(

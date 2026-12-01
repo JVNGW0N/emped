@@ -428,7 +428,13 @@ func _run_all() -> void:
 	await _step(3)
 	player.awakening_gauge = 100.0
 	var kaido_aw := player.try_activate_awakening()
-	var dragon_rig_count := player.sd_rig.awakening_rig_root.get_child_count()
+	var dragon_rig_count := 0
+	var d_stack: Array[Node] = [player.sd_rig.awakening_rig_root]
+	while not d_stack.is_empty():
+		var dn: Node = d_stack.pop_back()
+		for ch in dn.get_children():
+			dragon_rig_count += 1
+			d_stack.push_back(ch)
 	player.try_weak_attack()
 	var dragon_c1_tag: String = str(player._active_move.get("acc_vfx_tag", ""))
 	await _step(4)
@@ -679,6 +685,345 @@ func _run_all() -> void:
 		and int(sfx_sizes.get("hit_critical", 0)) < int(sfx_sizes.get("awakening", 0))
 	)
 	_assert(sfx_all_ok and dur_order_ok, "sfx_helper_punchy_waveforms", "%s order=%s sizes=%s" % [sfx_detail, str(dur_order_ok), str(sfx_sizes)])
+
+	# 38) MP non-perpetual-motion, per-move MP gain cap, and defender MP gain on hit
+	if enemy is EnemyAIFighter:
+		(enemy as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
+	main.selected_stage = ArenaBuilder.StageId.SKY_ARENA
+	main.start_mode(MainGame.GameMode.DUEL_1V1)
+	await _step(6)
+	player.training_infinite_mp = false
+	enemy.training_infinite_mp = false
+	player.reset_for_match(Vector3(-0.9, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.9, 0.05, 0.0), Vector3.LEFT)
+	enemy._ai_attack_cooldown = 99.0
+	player.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+	player.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
+	player.mp = 50.0
+	enemy.mp = 50.0
+	enemy.max_hp = 200.0
+	enemy.hp = 200.0
+	await _step(4)
+	var exp_spec_cost: float = player._get_special_cost(false, false)
+	player.try_special_skill() # Flame Rush (4-hit special, ZERO MP refund!)
+	var mp_after_cast: float = player.mp
+	await _step(45)
+	var mp_after_special_hits: float = player.mp
+	var enemy_mp_after_hit: float = enemy.mp
+	_assert(
+		absf(mp_after_cast - (50.0 - exp_spec_cost)) < 0.35 and mp_after_special_hits < (50.0 - exp_spec_cost) + 2.5 and enemy.hp < 185.0 and enemy_mp_after_hit > 52.0,
+		"mp_special_no_refund_and_defender_gain",
+		"cast=%.2f exp=%.2f after=%.2f enemy_hp=%.1f enemy_mp=%.2f" % [mp_after_cast, 50.0 - exp_spec_cost, mp_after_special_hits, enemy.hp, enemy_mp_after_hit]
+	)
+
+	# Multi-hit basic move (Zoro C2 = 2 hits) grants MP at most once per attack
+	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
+	enemy._ai_attack_cooldown = 99.0
+	player.equip_accessory(CharacterStyleData.AccessoryId.WIND_KATANA)
+	player.mp = 40.0
+	enemy.hp = 200.0
+	await _step(4)
+	player.try_weak_attack() # C1 (+3 MP)
+	for _f in 25:
+		await _step(1)
+		if player._attack_landed_this_move:
+			break
+	var mp_pre_c2: float = player.mp
+	player.try_weak_attack() # C2 (2 hits -> should gain +3 once, NOT +6)
+	for _f in 30:
+		await _step(1)
+		if str(player._active_move.get("id", "")) == "c2" and player._multi_hit_stage >= 2:
+			break
+	await _step(4)
+	var mp_post_c2: float = player.mp
+	_assert(
+		mp_post_c2 >= mp_pre_c2 + 2.8 and mp_post_c2 < mp_pre_c2 + 4.5,
+		"mp_multihit_basic_capped_once_per_move",
+		"pre=%.2f post=%.2f stage=%d" % [mp_pre_c2, mp_post_c2, player._multi_hit_stage]
+	)
+
+	# 39) HQ Training guarantees true instant infinite MP across specials & aim skills
+	main.start_mode(MainGame.GameMode.HQ_TRAINING)
+	await _step(4)
+	player.reset_for_match(Vector3(-1.5, 0.05, 0.0), Vector3.RIGHT)
+	player.equip_accessory(CharacterStyleData.AccessoryId.OP_KAIDO)
+	player.try_special_skill()
+	var train_mp_after_ult: float = player.mp
+	await _step(4)
+	player.state = FighterBase.State.IDLE
+	player.try_aim_strong()
+	var train_mp_after_aimx: float = player.mp
+	_assert(
+		player.training_infinite_mp and is_equal_approx(train_mp_after_ult, 100.0) and is_equal_approx(train_mp_after_aimx, 100.0),
+		"hq_training_true_infinite_mp",
+		"inf=%s ult_mp=%.1f aimx_mp=%.1f" % [str(player.training_infinite_mp), train_mp_after_ult, train_mp_after_aimx]
+	)
+
+	# Switch back to 1v1 Duel for remaining combat checks
+	main.start_mode(MainGame.GameMode.DUEL_1V1)
+	await _step(4)
+	player.training_infinite_mp = false
+	enemy.training_infinite_mp = false
+	if enemy is EnemyAIFighter:
+		(enemy as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
+
+	# 40) MP shortfall feedback & no mid-combo cancel + misfire / fallback
+	player.reset_for_match(Vector3(-0.8, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.8, 0.05, 0.0), Vector3.LEFT)
+	enemy._ai_attack_cooldown = 99.0
+	player.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
+	player.mp = 5.0
+	await _step(4)
+	player.try_weak_attack()
+	var c1_before := str(player._active_move.get("id", ""))
+	player.try_special_skill() # Low MP must NOT cancel active C1!
+	var stayed_c1 := str(player._active_move.get("id", "")) == "c1"
+	var got_feedback := player._no_mp_feedback_cd > 0.0
+	await _step(30)
+	player.mp = 5.0
+	player.try_special_skill() # From neutral with low MP -> explicit misfire (not silent idle, not real ult)
+	var misfire_ok := str(player._active_move.get("id", "")) == "mp_misfire"
+	await _step(25)
+	player._combo_step = 0
+	player._combo_kind = ""
+	player._combo_reset_timer = 0.0
+	player.mp = 2.0
+	player.try_aim_weak() # Low MP Z+C safe fallback to C1
+	var aimc_fallback_ok := str(player._active_move.get("id", "")) == "c1"
+	_assert(
+		c1_before == "c1" and stayed_c1 and got_feedback and misfire_ok and aimc_fallback_ok,
+		"mp_insufficient_feedback_and_no_cancel",
+		"stayed=%s fb=%s misfire=%s aimc=%s" % [str(stayed_c1), str(got_feedback), str(misfire_ok), str(aimc_fallback_ok)]
+	)
+
+	# 41) Z+XC 1-frame skew debounce avoids double MP spend + X+C avoids combo/item pollution + client platform guard
+	player.reset_for_match(Vector3(-2.0, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(2.0, 0.05, 0.0), Vector3.LEFT)
+	enemy._ai_attack_cooldown = 99.0
+	player.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
+	player.mp = 100.0
+	player.input_blocked = false
+	await _step(4)
+	# (a) Z held + C on frame 0 + X on frame 1 -> single Z+XC spend (70 MP left, NOT 58 MP!)
+	Input.action_press("skill_special")
+	var ev_z := InputEventAction.new()
+	ev_z.action = "skill_special"
+	ev_z.pressed = true
+	player._unhandled_input(ev_z)
+	Input.action_press("attack_weak")
+	var ev_c1 := InputEventAction.new()
+	ev_c1.action = "attack_weak"
+	ev_c1.pressed = true
+	player._unhandled_input(ev_c1)
+	await _step(1)
+	Input.action_press("attack_strong")
+	var ev_x1 := InputEventAction.new()
+	ev_x1.action = "attack_strong"
+	ev_x1.pressed = true
+	player._unhandled_input(ev_x1)
+	await _step(2)
+	var zxc_id := str(player._active_move.get("id", ""))
+	var zxc_mp := player.mp
+	Input.action_release("skill_special")
+	Input.action_release("attack_weak")
+	Input.action_release("attack_strong")
+	await _step(40)
+
+	# (b) X+C 1-frame skew beside FieldItem -> enters GUARD without advancing _combo_step or picking up item!
+	player.reset_for_match(Vector3(-2.0, 0.05, 0.0), Vector3.RIGHT)
+	player.mp = 100.0
+	var item_skew := FieldItem.new()
+	main.add_child(item_skew)
+	item_skew.setup(FieldItem.ItemType.POWER_BAT)
+	item_skew.global_position = Vector3(-1.7, 0.45, 0.0)
+	item_skew._grounded = true
+	await _step(3)
+	Input.action_press("attack_weak")
+	var ev_c2 := InputEventAction.new()
+	ev_c2.action = "attack_weak"
+	ev_c2.pressed = true
+	player._unhandled_input(ev_c2)
+	await _step(1)
+	Input.action_press("attack_strong")
+	var ev_x2 := InputEventAction.new()
+	ev_x2.action = "attack_strong"
+	ev_x2.pressed = true
+	player._unhandled_input(ev_x2)
+	await _step(2)
+	var xc_guarded := (player.state == FighterBase.State.GUARD)
+	var xc_no_combo := (player._combo_step == 0)
+	var xc_no_pickup := (player.held_item_type == -1)
+	Input.action_release("attack_weak")
+	Input.action_release("attack_strong")
+	if is_instance_valid(item_skew):
+		item_skew.queue_free()
+
+	# (c) Client platform ground raycast works on elevated platform (y > 0.35) and fails in mid-air
+	player.reset_for_match(Vector3(-8.0, 4.0, 0.0), Vector3.RIGHT)
+	await _step(25)
+	var plat_grounded: bool = (player as PlayerFighter)._is_client_grounded() and player.global_position.y > 0.5
+	player.global_position = Vector3(0.0, 3.8, 0.0)
+	player.velocity = Vector3.ZERO
+	await _step(1)
+	var air_not_grounded: bool = not (player as PlayerFighter)._is_client_grounded()
+	var exp_zxc_left: float = 100.0 - player._get_special_cost(false, false)
+	_assert(
+		zxc_id == "z_emperor" and zxc_mp >= exp_zxc_left - 0.1 and zxc_mp <= exp_zxc_left + 1.0 and xc_guarded and xc_no_combo and xc_no_pickup and plat_grounded and air_not_grounded,
+		"chord_debounce_and_platform_guard",
+		"zxc=%s mp=%.1f exp=%.1f xc=%s/%s/%s plat=%s air=%s" % [zxc_id, zxc_mp, exp_zxc_left, str(xc_guarded), str(xc_no_combo), str(xc_no_pickup), str(plat_grounded), str(air_not_grounded)]
+	)
+
+	# 42) Strict 1-hit OTG down-hit limit (no infinite OTG loops!)
+	player.reset_for_match(Vector3(-1.0, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.5, 0.05, 0.0), Vector3.LEFT)
+	await _step(6)
+	enemy.state = FighterBase.State.DOWNED
+	enemy._hitstun_timer = 1.0
+	enemy._ukemi_timer = 0.0
+	enemy._down_otg_used = false
+	enemy._down_hit_recovery = false
+	enemy.wakeup_invincible_timer = 0.0
+	enemy.hp = 100.0
+	var otg1 := enemy.receive_hit(player, 10.0, Vector3.RIGHT, 4.0, 2.0, 0.4, Color.RED)
+	var otg2_imm := enemy.receive_hit(player, 10.0, Vector3.RIGHT, 4.0, 2.0, 0.4, Color.RED)
+	await _step(28)
+	var otg3_after := enemy.receive_hit(player, 10.0, Vector3.RIGHT, 4.0, 2.0, 0.4, Color.RED)
+	_assert(
+		otg1 and not otg2_imm and not otg3_after,
+		"strict_single_hit_otg_limit",
+		"h1=%s h2=%s h3=%s state=%d" % [str(otg1), str(otg2_imm), str(otg3_after), enemy.state]
+	)
+
+	# 43) Void Ukemi blocked & blink cliff clamp keeps blinker over ground
+	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	player.global_position = Vector3(40.0, 0.4, 0.0)
+	player.velocity = Vector3(0.0, -4.0, 0.0)
+	player.state = FighterBase.State.STUNNED
+	player._pending_knockdown = true
+	player._ukemi_timer = 0.25
+	player.try_jump()
+	var void_ukemi_blocked := (player.state == FighterBase.State.STUNNED)
+
+	player.reset_for_match(Vector3(ArenaBuilder.ARENA_HALF_X - 3.5, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(ArenaBuilder.ARENA_HALF_X - 0.3, 0.05, 0.0), Vector3.LEFT)
+	await _step(4)
+	var cliff_behind := enemy.global_position - enemy.facing_dir * 1.45
+	var clamped_blink := player._find_safe_blink_pos(enemy.global_position, cliff_behind)
+	_assert(
+		void_ukemi_blocked and clamped_blink.x <= ArenaBuilder.ARENA_HALF_X + 0.1,
+		"void_ukemi_blocked_and_safe_blink",
+		"void_blocked=%s blink_x=%.2f half=%.2f" % [str(void_ukemi_blocked), clamped_blink.x, ArenaBuilder.ARENA_HALF_X]
+	)
+
+	# 44) Ranged/AoE guard direction uses incoming travel vector + locked aim point matches telegraph
+	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(-3.0, 0.05, 0.0), Vector3.RIGHT)
+	await _step(4)
+	player.facing_dir = Vector3.RIGHT
+	player.try_guard(true)
+	var hp_guard_pre := player.hp
+	# Attacker body is behind player, but projectile/AoE strikes from the front (kb_dir LEFT => -flat_dir RIGHT)
+	var blocked_ranged := player.receive_hit(enemy, 15.0, Vector3.LEFT, 10.0, 2.0, 0.5, Color.CYAN, false, false, false, false, 8.0, true)
+	var ranged_guard_ok := blocked_ranged and player.state == FighterBase.State.GUARD and is_equal_approx(player.hp, hp_guard_pre - 3.0)
+
+	player.reset_for_match(Vector3(-2.0, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(3.0, 0.05, 0.0), Vector3.LEFT)
+	player.equip_accessory(CharacterStyleData.AccessoryId.RASENGAN_SCROLL)
+	player.mp = 100.0
+	await _step(4)
+	player._aim_locked_target = enemy
+	player._aim_was_active = true
+	player.aim_cursor_pos = enemy.global_position
+	var expected_lock := enemy.global_position
+	player.try_special_skill() # windup snapshot!
+	enemy.global_position = Vector3(11.0, 0.05, 0.0)
+	await _step(2)
+	var aim_locked_ok := player._get_locked_aim_point(6.0).distance_to(expected_lock) < 0.25
+	_assert(
+		ranged_guard_ok and aim_locked_ok,
+		"ranged_guard_and_locked_aim_point",
+		"r_guard=%s aim_lock=%s" % [str(ranged_guard_ok), str(aim_locked_ok)]
+	)
+
+	# 45) Item pickup priority ignores combo >= 1, SPD/JMP reflect stats, and character bible showcase updates
+	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	var combo_item := FieldItem.new()
+	main.add_child(combo_item)
+	combo_item.setup(FieldItem.ItemType.POWER_BAT)
+	combo_item.global_position = Vector3(0.35, 0.45, 0.0)
+	combo_item._grounded = true
+	await _step(3)
+	player._combo_kind = "c"
+	player._combo_step = 1
+	player._combo_reset_timer = 0.6
+	player.try_weak_attack()
+	var combo_no_steal := (player.held_item_type == -1 and player.state == FighterBase.State.ATTACK)
+	if is_instance_valid(combo_item):
+		combo_item.queue_free()
+
+	player.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+	player.equip_accessory(CharacterStyleData.AccessoryId.WIND_KATANA)
+	var high_spd := player.get_speed_mult()
+	var high_jmp := player.get_jump_mult()
+	player.equip_accessory(CharacterStyleData.AccessoryId.GRAVITY_HAMMER)
+	var low_spd := player.get_speed_mult()
+	var low_jmp := player.get_jump_mult()
+	var spd_jmp_ok := (high_spd > low_spd and high_jmp > low_jmp and low_spd > 0.5)
+
+	var esper_cfg := CharacterStyleData.get_style_config(CharacterStyleData.StyleId.ESPER)
+	var esper_x_chase_ok := not (esper_cfg.get("x_chase", []) as Array).is_empty()
+
+	player.apply_style(CharacterStyleData.StyleId.WIND_SAMURAI, true)
+	player.equip_accessory(CharacterStyleData.AccessoryId.WIND_KATANA)
+	var wind_c4 := player._get_accessory_basic_move(player.style_cfg["c_combo"][3], "c", 3)
+	var zoro_x_chain := player._get_x_combo_chain()
+	var zoro_ok := bool(wind_c4.get("opens_chase", false)) and bool(zoro_x_chain[2].get("causes_bounce", false)) and float(zoro_x_chain[2].get("kb_horiz", 0.0)) >= 14.0
+
+	player.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+	player.equip_accessory(CharacterStyleData.AccessoryId.OP_KAIDO)
+	var kaido_c5 := player._get_accessory_basic_move(player.style_cfg["c_combo"][4], "c", 4)
+	player.is_awakened = true
+	player.awakening_stage = 2
+	var kaido_s2_c2 := player._get_accessory_basic_move(player.style_cfg["c_combo"][1], "c", 1)
+	var kaido_s2_x3: Dictionary = player._get_x_combo_chain()[2]
+	var kaido_bible_ok := bool(kaido_c5.get("causes_bounce", false)) and int(kaido_s2_c2.get("hits", 1)) >= 2 and bool(kaido_s2_x3.get("breaks_guard", false))
+	player.is_awakened = false
+	player.awakening_stage = 0
+
+	player.equip_accessory(CharacterStyleData.AccessoryId.LOL_LEESIN)
+	var ls_c5 := player._get_accessory_basic_move(player.style_cfg["c_combo"][4], "c", 4)
+	var ls_dx := player._get_accessory_basic_move(player.style_cfg["d_x"], "d_x", 0)
+	var leesin_ok := bool(ls_c5.get("opens_chase", false)) and float(ls_c5.get("kb_horiz", 0.0)) >= 12.5 and bool(ls_dx.get("opens_chase", false)) and float(ls_dx.get("kb_horiz", 0.0)) >= 13.0
+
+	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
+	enemy._ai_attack_cooldown = 99.0
+	player.equip_accessory(CharacterStyleData.AccessoryId.LOL_YASUO)
+	player.mp = 100.0
+	await _step(4)
+	player.try_weak_attack()
+	for _f in 22:
+		await _step(1)
+		if player._yasuo_q_stacks >= 1:
+			break
+	player.try_weak_attack()
+	for _f in 25:
+		await _step(1)
+		if player._yasuo_q_stacks >= 2:
+			break
+	var yasuo_stacked := (player._yasuo_q_stacks == 2)
+	await _step(14)
+	player.state = FighterBase.State.IDLE
+	player.try_aim_weak()
+	var yasuo_q3_consumed := (player._yasuo_q_stacks == 0 and str(player._active_move.get("label", "")).find("Q3") != -1)
+	var mp_tiered_ok := float(CharacterStyleData.get_accessory_config(CharacterStyleData.AccessoryId.OP_KAIDO).get("mp_cost", 0.0)) >= 32.0
+
+	_assert(
+		combo_no_steal and spd_jmp_ok and esper_x_chase_ok and zoro_ok and kaido_bible_ok and leesin_ok and yasuo_stacked and yasuo_q3_consumed and mp_tiered_ok,
+		"pickup_stats_and_bible_enhancements",
+		"pick=%s stat=%s esp=%s zoro=%s kai=%s ls=%s y=%s/%s mp=%s" % [str(combo_no_steal), str(spd_jmp_ok), str(esper_x_chase_ok), str(zoro_ok), str(kaido_bible_ok), str(leesin_ok), str(yasuo_stacked), str(yasuo_q3_consumed), str(mp_tiered_ok)]
+	)
 
 	print("=== VERIFY SUMMARY: %d passed, %d failed ===" % [_passed, _failures.size()])
 	quit(0 if _failures.is_empty() else 1)

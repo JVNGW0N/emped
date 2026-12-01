@@ -1,0 +1,72 @@
+shader_type spatial;
+render_mode diffuse_toon, specular_toon;
+
+// Nightbringer Obsidian-Lava Armor Shader
+// Matte faceted obsidian (#18161B) + crisp edge highlight (#46414F)
+// + pulsing 3-tier temperature lava cracks (#9E1B0E -> #FF5A14 -> #FFE359)
+// modulated by vertex color COLOR.r (1.0 = hot chest core, 0.2 = limb tips).
+
+uniform vec4 obsidian_color : source_color = vec4(0.094, 0.086, 0.106, 1.0);
+uniform vec4 edge_color : source_color = vec4(0.275, 0.255, 0.310, 1.0);
+uniform vec4 deep_magma : source_color = vec4(0.620, 0.106, 0.055, 1.0);
+uniform vec4 mid_lava : source_color = vec4(1.000, 0.353, 0.078, 1.0);
+uniform vec4 hot_core : source_color = vec4(1.000, 0.890, 0.349, 1.0);
+uniform float crack_density : hint_range(2.0, 20.0) = 7.5;
+uniform float crack_amount : hint_range(0.0, 1.5) = 0.85;
+uniform float emission_boost : hint_range(1.0, 5.0) = 3.4;
+uniform float flash_amount : hint_range(0.0, 1.0) = 0.0;
+uniform float freeze_amount : hint_range(0.0, 1.0) = 0.0;
+
+float hash21(vec2 p) {
+	p = fract(p * vec2(127.1, 311.7));
+	p += dot(p, p + 45.32);
+	return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(
+		mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+		mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
+		f.y
+	);
+}
+
+void fragment() {
+	// Procedural jagged fissure veins (two domain-warped ridge noise octaves)
+	vec2 p = UV * crack_density;
+	float warp = vnoise(p * 0.75 + vec2(1.7, 3.1)) * 0.65;
+	float r1 = 1.0 - abs(vnoise(p + vec2(warp, -warp)) * 2.0 - 1.0);
+	float r2 = 1.0 - abs(vnoise(p * 2.1 - vec2(warp * 1.4, warp)) * 2.0 - 1.0);
+	float vein = pow(max(r1, r2 * 0.92), 5.0);
+
+	float heat_bias = clamp(COLOR.r, 0.25, 1.0);
+	float pulse = 0.82 + 0.22 * sin(TIME * 3.4 + vnoise(p) * 4.0);
+	float crack = clamp(vein * crack_amount * heat_bias * pulse * 1.45, 0.0, 1.0);
+
+	float fres = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.2);
+	vec3 base_col = mix(obsidian_color.rgb, edge_color.rgb, fres * 0.78);
+	base_col = mix(base_col, vec3(0.45, 0.90, 1.0), freeze_amount * 0.65);
+	ALBEDO = mix(base_col, vec3(1.0, 0.98, 0.92), flash_amount);
+	ROUGHNESS = 0.42;
+	METALLIC = 0.25;
+
+	// 3-tier temperature gradient inside cracks
+	vec3 lava_emit = vec3(0.0);
+	lava_emit = mix(lava_emit, deep_magma.rgb * 1.1, smoothstep(0.18, 0.40, crack));
+	lava_emit = mix(lava_emit, mid_lava.rgb * (emission_boost * 0.75), smoothstep(0.42, 0.72, crack));
+	lava_emit = mix(lava_emit, hot_core.rgb * emission_boost, smoothstep(0.72, 0.96, crack));
+
+	// Subtle sharp edge rim so black plates remain distinct in shadow
+	vec3 rim_emit = edge_color.rgb * fres * 0.45;
+	vec3 freeze_glow = vec3(0.35, 0.88, 1.0) * (fres * 2.2 + 0.35) * freeze_amount;
+	EMISSION = lava_emit + rim_emit + vec3(2.2, 2.1, 1.8) * flash_amount + freeze_glow;
+}
+
+void light() {
+	float ndl = dot(NORMAL, LIGHT);
+	float band = smoothstep(-0.06, 0.08, ndl) * 0.65 + smoothstep(0.45, 0.60, ndl) * 0.35;
+	DIFFUSE_LIGHT += (LIGHT_COLOR / PI) * mix(0.45, 1.25, band) * ATTENUATION;
+}

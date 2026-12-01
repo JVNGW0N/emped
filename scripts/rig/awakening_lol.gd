@@ -48,82 +48,373 @@ static func animate(t: float, dt: float, state: int, attack_phase: String, attac
 # 1. LOL_LEESIN — Storm Dragon Lee Sin (폭풍용 리 신)
 # ==============================================================================
 static func _build_leesin_storm_dragon(root: Node3D, _rig: Node, _accent_col: Color) -> Dictionary:
-	# Iconic Storm Dragon electric cyan-white & golden lightning aura
-	var storm_aura := MB.make_aura_mat(Color(0.20, 0.72, 1.0), Color(0.95, 0.98, 1.0), 0.80, 2.4, 3.6, 5.5)
-	var gold_bolt_aura := MB.make_aura_mat(Color(1.0, 0.84, 0.28), Color(0.98, 0.99, 1.0), 0.86, 2.6, 4.4, 6.0)
-	var scale_mat := MB.make_scale_mat(Color(0.14, 0.52, 0.94), Color(0.04, 0.14, 0.38), Color(0.95, 0.98, 1.0), 14.0, 0.016)
-	var storm_gold_metal := MB.make_metal_mat(Color(1.0, 0.86, 0.36), 0.88, 0.18, Color(0.45, 0.88, 1.0), 0.75, 0.012)
-	var hair_lightning_mat := MB.make_toon_mat(Color(1.0, 0.93, 0.60), Color(0.55, 0.94, 1.0), 0.88, 0.014)
-	var eye_glow := MB.make_glow_mat(Color(0.35, 0.96, 1.0), 3.8, 1.0)
-	var bolt_glow := MB.make_glow_mat(Color(0.92, 0.98, 1.0), 3.4, 0.95)
+	# Sleek Storm Dragon Martial Artist: deep navy & silver gi + cyan-white bandages + S-curve Storm Dragon
+	var outline_dark := Color.html("#0B101E")
+	var skin_mat := MB.make_cel_mat(
+		Color.html("#D69169"),
+		Color.html("#915239"),
+		Color.html("#5ED8FF"),
+		0.18,
+		0.010,
+		outline_dark,
+		0.04
+	)
+	var gi_navy_mat := MB.make_cel_mat(
+		Color.html("#192440"),
+		Color.html("#0B1122"),
+		Color.html("#3ED8FF"),
+		0.26,
+		0.011,
+		outline_dark,
+		0.06
+	)
+	var gi_white_mat := MB.make_cel_mat(
+		Color.html("#CBD8EA"),
+		Color.html("#6D809C"),
+		Color.html("#ECFFFF"),
+		0.24,
+		0.010,
+		outline_dark,
+		0.12
+	)
+	var gold_trim_mat := MB.make_metal_mat(Color.html("#C4A459"), 0.86, 0.22, Color.html("#FFE6A0"), 0.50, 0.008)
+	var bandage_glow_mat := MB.make_cel_mat(
+		Color.html("#ECFFFF"),
+		Color.html("#52C8F0"),
+		Color.html("#ECFFFF"),
+		0.35,
+		0.008,
+		Color.html("#103052"),
+		0.24
+	)
+	var hair_cyan_mat := MB.make_cel_mat(
+		Color.html("#E6FDFF"),
+		Color.html("#35B8EC"),
+		Color.html("#ECFFFF"),
+		0.42,
+		0.009,
+		Color.html("#0E2038"),
+		0.24
+	)
+	var eye_socket_mat := MB.make_cel_mat(Color.html("#101A32"), Color.BLACK, Color.BLACK, 0.0, 0.002, outline_dark, 0.0)
+	var eye_glow := MB.make_glow_mat(Color.html("#3ED8FF"), 3.2, 1.0, 0.0)
+	var cyan_bolt_mat := MB.make_glow_mat(Color.html("#3ED8FF"), 2.7, 0.94, 0.0)
+	var white_bolt_mat := MB.make_glow_mat(Color.html("#ECFFFF"), 3.2, 0.96, 0.0)
+
+	# Translucent S-curve Storm Dragon Chakra Shader (silky glowing storm mist, zero noisy dots!)
+	var dragon_body_mat := MB.make_chakra_mat(
+		Color.html("#13325C"),
+		Color.html("#22588C"),
+		Color.html("#3ED8FF"),
+		1.9,
+		2.5,
+		0.46,
+		0.0,
+		0.0,
+		0.0,
+		Vector2(0.08, -1.25)
+	)
+	var dragon_fin_mat := MB.make_chakra_mat(
+		Color.html("#3ED8FF"),
+		Color.html("#9BF2FF"),
+		Color.html("#ECFFFF"),
+		1.9,
+		2.8,
+		0.38,
+		0.0,
+		0.0,
+		0.0,
+		Vector2(0.10, -1.70)
+	)
 
 	var chains: Array = []
 	var orbiters: Array = []
 
-	# 1) Towering Translucent Electric Storm Dragon Spirit Coiling Upward Behind Back
+	# -----------------------------------------------------------------
+	# 1) SLEEK 7.5-HEAD MARTIAL ARTIST BODY (soles at y=-0.90)
+	# -----------------------------------------------------------------
+	var body_root := Node3D.new()
+	body_root.name = "StormLeeBodyRoot"
+	root.add_child(body_root)
+
+	# Muscular bare torso (pec + six-pack taper)
+	var torso_pts := PackedVector3Array([
+		Vector3(0.0, -0.02, 0.0),
+		Vector3(0.0, 0.13, 0.01),
+		Vector3(0.0, 0.30, 0.02),
+		Vector3(0.0, 0.43, 0.005),
+		Vector3(0.0, 0.50, 0.0),
+	])
+	var torso_rads := PackedFloat32Array([0.118, 0.108, 0.152, 0.134, 0.058])
+	MB.add_mesh(body_root, MB.build_lofted_tube(torso_pts, torso_rads, 14, true, true, Vector2(1.42, 0.86)), skin_mat)
+
+	# Glowing cyan Storm Dragon crest tattoo across upper chest & solar plexus
+	var chest_sigil_pts := PackedVector3Array([
+		Vector3(-0.075, 0.34, 0.128),
+		Vector3(0.0, 0.25, 0.140),
+		Vector3(0.075, 0.34, 0.128),
+	])
+	MB.add_mesh(body_root, MB.build_ribbon_strip(chest_sigil_pts, PackedFloat32Array([0.012, 0.020, 0.012]), false), cyan_bolt_mat)
+
+	# Open clean deep-navy Gi vest (back shell + clean proud shoulder drapes, zero chest clipping!)
+	var robe_back := MB.build_curved_plate(0.214, 0.150, 186.0, 0.43, 0.020, 12, 5, 0.022)
+	MB.add_mesh(body_root, robe_back, gi_navy_mat, Vector3(0.0, 0.24, -0.014), Vector3(0.0, 180.0, 0.0))
+	for side_f in [-1.0, 1.0]:
+		var side: float = float(side_f)
+		var drape := MB.build_lofted_tube(
+			PackedVector3Array([
+				Vector3(side * 0.122, 0.04, 0.118),
+				Vector3(side * 0.140, 0.24, 0.138),
+				Vector3(side * 0.132, 0.40, 0.088),
+				Vector3(side * 0.104, 0.44, -0.065),
+			]),
+			PackedFloat32Array([0.044, 0.044, 0.038, 0.032]), 8, true, true, Vector2(1.45, 0.46)
+		)
+		MB.add_mesh(body_root, drape, gi_navy_mat)
+		var lapel := MB.build_lofted_tube(
+			PackedVector3Array([
+				Vector3(side * 0.095, 0.05, 0.126),
+				Vector3(side * 0.110, 0.24, 0.146),
+				Vector3(side * 0.102, 0.40, 0.095),
+			]),
+			PackedFloat32Array([0.015, 0.015, 0.013]), 6, true, true, Vector2(1.1, 0.45)
+		)
+		MB.add_mesh(body_root, lapel, gi_white_mat)
+		# Sculpted antique gold shoulder trim arc (low-profile, agile!)
+		var clasp := MB.build_curved_plate(0.095, 0.095, 95.0, 0.065, 0.018, 6, 2, 0.012)
+		MB.add_mesh(body_root, clasp, gold_trim_mat, Vector3(side * 0.19, 0.41, 0.0), Vector3(0.0, side * 90.0, -side * 22.0))
+
+	# Gold & Silver-White Sash Belt + Flared Split Lower Gi Skirts
+	MB.add_mesh(body_root, MB.build_band_ring(0.155, 0.118, 0.095, 0.022, 16), gi_white_mat, Vector3(0.0, 0.01, 0.0))
+	MB.add_mesh(body_root, MB.build_band_ring(0.162, 0.124, 0.036, 0.024, 16), gold_trim_mat, Vector3(0.0, 0.02, 0.0))
+	for side_f in [-1.0, 1.0]:
+		var side: float = float(side_f)
+		var skirt := MB.build_curved_plate(0.20, 0.15, 110.0, 0.39, 0.022, 8, 5, 0.065)
+		MB.add_mesh(body_root, skirt, gi_navy_mat, Vector3(side * 0.02, -0.20, -0.01), Vector3(4.0, side * 102.0, -side * 8.0))
+		var trim_edge := MB.build_ribbon_strip(
+			PackedVector3Array([Vector3(side * 0.11, -0.04, 0.12), Vector3(side * 0.16, -0.22, 0.14), Vector3(side * 0.21, -0.39, 0.15)]),
+			PackedFloat32Array([0.018, 0.020, 0.022]), false
+		)
+		MB.add_mesh(body_root, trim_edge, gi_white_mat)
+	# Back flowing skirt tail
+	var back_skirt := MB.build_curved_cape(0.24, 0.38, 0.44, 0.08, -0.10, 6, 5, 0.022)
+	MB.add_mesh(body_root, back_skirt, gi_navy_mat, Vector3(0.0, -0.02, -0.10), Vector3(8.0, 180.0, 0.0))
+
+	# Pelvis + Wide Kung-Fu Stance Legs (soles at y=-0.90)
+	MB.add_mesh(body_root, MB.build_lofted_tube(
+		PackedVector3Array([Vector3(0.0, -0.14, 0.0), Vector3(0.0, -0.02, 0.0)]),
+		PackedFloat32Array([0.150, 0.140]), 12, true, true, Vector2(1.25, 0.90)
+	), gi_navy_mat)
+
+	var leg_l := Node3D.new()
+	leg_l.name = "LeeLegL"
+	leg_l.position = Vector3(-0.135, -0.08, 0.03)
+	leg_l.rotation_degrees = Vector3(-12.0, -14.0, -10.0)
+	body_root.add_child(leg_l)
+
+	var leg_r := Node3D.new()
+	leg_r.name = "LeeLegR"
+	leg_r.position = Vector3(0.145, -0.08, -0.03)
+	leg_r.rotation_degrees = Vector3(10.0, 16.0, 12.0)
+	body_root.add_child(leg_r)
+
+	for li in 2:
+		var leg_node: Node3D = leg_l if li == 0 else leg_r
+		# Loose martial pants upper-leg down to below knee (-0.42)
+		MB.add_mesh(leg_node, MB.build_lofted_tube(
+			PackedVector3Array([Vector3(0.0, 0.04, 0.0), Vector3(0.0, -0.22, 0.01), Vector3(0.0, -0.44, 0.0)]),
+			PackedFloat32Array([0.098, 0.112, 0.086]), 12, true, true, Vector2(1.06, 1.0)
+		), gi_navy_mat)
+		# Tight glowing cyan-white shin wraps (-0.42 .. -0.75)
+		MB.add_mesh(leg_node, MB.build_lofted_tube(
+			PackedVector3Array([Vector3(0.0, -0.40, 0.0), Vector3(0.0, -0.58, 0.01), Vector3(0.0, -0.76, -0.01)]),
+			PackedFloat32Array([0.072, 0.062, 0.048]), 10, true, true
+		), bandage_glow_mat)
+		# Sleek navy & silver martial slipper (sole at ~-0.84 -> world -0.90)
+		MB.add_mesh(leg_node, MB.build_lofted_tube(
+			PackedVector3Array([Vector3(0.0, -0.785, -0.03), Vector3(0.0, -0.790, 0.07), Vector3(0.0, -0.795, 0.16)]),
+			PackedFloat32Array([0.048, 0.052, 0.036]), 10, true, true, Vector2(1.10, 0.72)
+		), gi_navy_mat)
+
+	# Martial Arts Guard Arms + Glowing Cyan-White Wrapped Forearms & Fists
+	var arm_l := Node3D.new()
+	arm_l.name = "LeeArmL"
+	arm_l.position = Vector3(-0.22, 0.37, 0.0)
+	var arm_l_rot := Vector3(deg_to_rad(-44.0), deg_to_rad(14.0), deg_to_rad(-28.0))
+	arm_l.rotation = arm_l_rot
+	body_root.add_child(arm_l)
+
+	var arm_r := Node3D.new()
+	arm_r.name = "LeeArmR"
+	arm_r.position = Vector3(0.22, 0.37, 0.0)
+	var arm_r_rot := Vector3(deg_to_rad(14.0), deg_to_rad(-14.0), deg_to_rad(36.0))
+	arm_r.rotation = arm_r_rot
+	body_root.add_child(arm_r)
+
+	var fist_glows: Array = []
+	for ai in 2:
+		var is_right: bool = (ai == 1)
+		var side: float = 1.0 if is_right else -1.0
+		var arm_node: Node3D = arm_r if is_right else arm_l
+		# Sculpted bare deltoid + bicep
+		MB.add_mesh(arm_node, MB.build_lofted_tube(
+			PackedVector3Array([Vector3(0.0, 0.03, 0.0), Vector3(0.0, -0.11, 0.0), Vector3(0.0, -0.25, 0.0)]),
+			PackedFloat32Array([0.068, 0.058, 0.046]), 10, true, true
+		), skin_mat)
+		var fore := Node3D.new()
+		fore.name = "Forearm"
+		fore.position = Vector3(0.0, -0.24, 0.0)
+		fore.rotation_degrees = Vector3(-74.0, -18.0, -10.0) if is_right else Vector3(-54.0, 22.0, 12.0)
+		arm_node.add_child(fore)
+		# Glowing cyan-white wrapped forearm + coiled lightning band
+		MB.add_mesh(fore, MB.build_lofted_tube(
+			PackedVector3Array([Vector3(0.0, 0.02, 0.0), Vector3(0.0, -0.14, 0.0), Vector3(0.0, -0.23, 0.0)]),
+			PackedFloat32Array([0.052, 0.048, 0.040]), 10, true, true
+		), bandage_glow_mat)
+		MB.add_mesh(fore, MB.build_band_ring(0.055, 0.055, 0.022, 0.012, 12), gold_trim_mat, Vector3(0.0, -0.17, 0.0))
+		var fist := MB.add_mesh(fore, MB.build_lofted_tube(
+			PackedVector3Array([Vector3(0.0, -0.22, -0.01), Vector3(0.0, -0.30, 0.01)]),
+			PackedFloat32Array([0.046, 0.050]), 10, true, true
+		), bandage_glow_mat)
+		fist_glows.append(fist)
+		# Crisp electric coil around forearm
+		var c_pts := PackedVector3Array()
+		var c_wids := PackedFloat32Array()
+		for ci in 13:
+			var u: float = float(ci) / 12.0
+			var ang: float = u * TAU * 2.2 * side
+			var ra: float = 0.064 + 0.008 * sin(u * PI)
+			c_pts.append(Vector3(cos(ang) * ra, lerpf(-0.02, -0.28, u), sin(ang) * ra))
+			c_wids.append(0.014 * sin(clampf(u, 0.05, 0.95) * PI))
+		MB.add_mesh(fore, MB.build_ribbon_strip(c_pts, c_wids, true), white_bolt_mat)
+
+	# Sculpted Lee Sin Head + Electric Eyes + Spiky Cyan-White Hair (NO blindfold!)
+	var head_fx := Node3D.new()
+	head_fx.name = "StormDragonHeadFX"
+	head_fx.position = Vector3(0.0, 0.59, 0.02)
+	body_root.add_child(head_fx)
+
+	MB.add_mesh(head_fx, MB.build_lofted_tube(
+		PackedVector3Array([Vector3(0.0, -0.11, 0.01), Vector3(0.0, -0.03, 0.01), Vector3(0.0, 0.05, 0.0), Vector3(0.0, 0.125, -0.01)]),
+		PackedFloat32Array([0.064, 0.092, 0.098, 0.082]), 14, true, true, Vector2(0.96, 0.98)
+	), skin_mat)
+	# Sharp nose bridge & stoic mouth line
+	MB.add_mesh(head_fx, MB.build_lofted_tube(
+		PackedVector3Array([Vector3(0.0, 0.028, 0.094), Vector3(0.0, -0.016, 0.108)]),
+		PackedFloat32Array([0.012, 0.010]), 6, true, true, Vector2(0.75, 1.1)
+	), skin_mat)
+	MB.add_mesh(head_fx, MB.build_ribbon_strip(
+		PackedVector3Array([Vector3(-0.022, -0.048, 0.092), Vector3(0.0, -0.044, 0.098), Vector3(0.022, -0.048, 0.092)]),
+		PackedFloat32Array([0.004, 0.005, 0.004]), false
+	), eye_socket_mat)
+	# Sleek navy headband & trailing white-cyan sash tails behind neck
+	MB.add_mesh(head_fx, MB.build_band_ring(0.104, 0.102, 0.034, 0.012, 16), gi_navy_mat, Vector3(0.0, 0.058, -0.004), Vector3(6.0, 0.0, 0.0))
+	for side_f in [-1.0, 1.0]:
+		var side: float = float(side_f)
+		# Dark recessed eye sockets + sculpted brow + intense glowing cyan eyes
+		MB.add_sphere(head_fx, 0.024, Vector3(side * 0.038, 0.016, 0.088), eye_socket_mat, Vector3(1.38, 0.65, 0.45))
+		MB.add_sphere(head_fx, 0.016, Vector3(side * 0.039, 0.016, 0.095), eye_glow, Vector3(1.40, 0.48, 0.35))
+		var tail_pts := PackedVector3Array([
+			Vector3(side * 0.03, 0.05, -0.09),
+			Vector3(side * 0.13, 0.02, -0.22),
+			Vector3(side * 0.22, -0.06, -0.36),
+		])
+		MB.add_mesh(head_fx, MB.build_ribbon_strip(tail_pts, PackedFloat32Array([0.026, 0.030, 0.010]), true), gi_white_mat)
+
+	# Sleek Swept-Up Flat-Blade Cyan-White Lightning Hair Locks!
+	MB.add_mesh(head_fx, MB.build_lofted_tube(
+		PackedVector3Array([Vector3(0.0, 0.03, -0.025), Vector3(0.0, 0.09, -0.022), Vector3(0.0, 0.145, -0.018)]),
+		PackedFloat32Array([0.102, 0.104, 0.072]), 12, true, true
+	), hair_cyan_mat)
+	var hair_specs: Array = [
+		[Vector3(0.0, 0.10, -0.01), Vector3(-28.0, 0.0, 0.0), 0.26, 0.044],
+		[Vector3(-0.065, 0.09, -0.015), Vector3(-30.0, 0.0, 22.0), 0.24, 0.038],
+		[Vector3(0.065, 0.09, -0.015), Vector3(-30.0, 0.0, -22.0), 0.24, 0.038],
+		[Vector3(-0.095, 0.07, -0.045), Vector3(-44.0, 0.0, 38.0), 0.22, 0.034],
+		[Vector3(0.095, 0.07, -0.045), Vector3(-44.0, 0.0, -38.0), 0.22, 0.034],
+		[Vector3(0.0, 0.08, -0.085), Vector3(-58.0, 0.0, 0.0), 0.27, 0.042],
+		[Vector3(-0.05, 0.06, -0.09), Vector3(-62.0, 0.0, 16.0), 0.24, 0.034],
+		[Vector3(0.05, 0.06, -0.09), Vector3(-62.0, 0.0, -16.0), 0.24, 0.034],
+	]
+	for hs_v in hair_specs:
+		var h_arr: Array = hs_v as Array
+		MB.add_mesh(
+			head_fx,
+			MB.build_curved_horn(float(h_arr[2]), float(h_arr[3]), 0.004, 0.0, -0.10, 7, 8),
+			hair_cyan_mat,
+			h_arr[0] as Vector3,
+			h_arr[1] as Vector3,
+			Vector3(1.35, 1.0, 0.48)
+		)
+
+	# -----------------------------------------------------------------
+	# 2) SMOOTH 24-PT S-CURVE TRANSLUCENT STORM DRAGON BEHIND BACK
+	# -----------------------------------------------------------------
 	var dragon_root := Node3D.new()
 	dragon_root.name = "StormDragonSpirit"
 	root.add_child(dragon_root)
 
-	var body_pts := PackedVector3Array([
-		Vector3(-0.36, -0.46, -0.24),
-		Vector3(-0.58, -0.26, -0.14),
-		Vector3(-0.60, -0.02, -0.26),
-		Vector3(-0.36, 0.16, -0.44),
-		Vector3(-0.02, 0.28, -0.50),
-		Vector3(0.32, 0.44, -0.46),
-		Vector3(0.52, 0.64, -0.34),
-		Vector3(0.46, 0.82, -0.24),
-		Vector3(0.36, 0.94, -0.14),
-	])
-	var body_rads := PackedFloat32Array([0.042, 0.074, 0.108, 0.136, 0.154, 0.148, 0.132, 0.116, 0.102])
-	MB.add_mesh(dragon_root, MB.build_lofted_tube(body_pts, body_rads, 12, true, true, Vector2(1.08, 0.92)), storm_aura)
+	var body_pts := PackedVector3Array()
+	var body_rads := PackedFloat32Array()
+	var d_segs: int = 23
+	for i in d_segs + 1:
+		var u: float = float(i) / float(d_segs)
+		# Smooth S-curve starting low-left (-0.48, -0.68, -0.26) sweeping behind waist (-0.64 -> 0 -> +0.58)
+		# and terminating cleanly right inside DragonHead neck socket (0.42, 0.88, -0.12)!
+		var sx: float = lerpf(-0.48, 0.42, u) - sin(u * PI * 1.85) * 0.34
+		var sy: float = lerpf(-0.68, 0.88, pow(u, 0.90)) + sin(u * PI) * 0.08
+		var sz: float = -0.26 - sin(u * PI) * 0.36 + pow(u, 2.2) * 0.14
+		body_pts.append(Vector3(sx, sy, sz))
+		var swell: float = sin(clampf(u, 0.06, 0.94) * PI)
+		body_rads.append(lerpf(0.052, 0.095, u) + swell * 0.072)
+	MB.add_mesh(dragon_root, MB.build_lofted_tube(body_pts, body_rads, 14, true, true, Vector2(1.06, 0.92)), dragon_body_mat)
 
-	# Inner golden-white lightning spine surging inside the translucent dragon spirit
-	var core_rads := PackedFloat32Array([0.018, 0.032, 0.048, 0.062, 0.068, 0.064, 0.056, 0.048, 0.042])
-	MB.add_mesh(dragon_root, MB.build_lofted_tube(body_pts, core_rads, 8, true, true), gold_bolt_aura)
-
-	# Crackling dorsal lightning fins along the dragon spine
-	var dorsal_fin := MB.build_wing_feather(0.30, 0.088, 0.020, 0.09)
-	for di in range(1, body_pts.size() - 1):
+	# Glowing spine core & sweeping dorsal energy fins
+	var core_rads := PackedFloat32Array()
+	for r_val in body_rads:
+		core_rads.append(float(r_val) * 0.42)
+	MB.add_mesh(dragon_root, MB.build_lofted_tube(body_pts, core_rads, 8, true, true), dragon_fin_mat)
+	for di in range(2, body_pts.size() - 2, 2):
 		var p_curr: Vector3 = body_pts[di]
 		var p_next: Vector3 = body_pts[di + 1]
 		var dir: Vector3 = (p_next - p_curr).normalized()
-		var fpiv := Node3D.new()
-		fpiv.position = p_curr + Vector3(0.0, body_rads[di] * 0.78, -0.05)
-		fpiv.rotation_degrees = Vector3(-44.0 - dir.y * 20.0, 180.0 + dir.x * 36.0, 0.0)
-		dragon_root.add_child(fpiv)
-		MB.add_mesh(fpiv, dorsal_fin, gold_bolt_aura if di % 2 == 0 else storm_aura)
+		var fin := MB.build_flame_blade_sheet(0.38, 0.14, 0.08, 9)
+		MB.add_mesh(
+			dragon_root,
+			fin,
+			dragon_fin_mat,
+			p_curr + Vector3(0.0, body_rads[di] * 0.72, -0.04),
+			Vector3(-52.0 - dir.y * 18.0, 180.0 + dir.x * 32.0, 0.0)
+		)
 
-	# Articulated trailing storm-dragon tail chain
+	# Articulated trailing lower-left dragon tail chain
 	var tail_p0 := Node3D.new()
 	tail_p0.position = body_pts[0]
-	var t_r0 := Vector3(deg_to_rad(-10.0), deg_to_rad(30.0), 0.0)
+	var t_r0 := Vector3(deg_to_rad(-8.0), deg_to_rad(28.0), 0.0)
 	tail_p0.rotation = t_r0
 	dragon_root.add_child(tail_p0)
-	var t_pts0 := PackedVector3Array([Vector3.ZERO, Vector3(-0.08, -0.06, -0.15), Vector3(-0.15, -0.04, -0.32)])
-	MB.add_mesh(tail_p0, MB.build_lofted_tube(t_pts0, PackedFloat32Array([0.046, 0.035, 0.024]), 8, true, false), storm_aura)
-
+	var t_pts0 := PackedVector3Array([Vector3.ZERO, Vector3(-0.10, -0.06, -0.14), Vector3(-0.20, -0.02, -0.28)])
+	MB.add_mesh(tail_p0, MB.build_lofted_tube(t_pts0, PackedFloat32Array([0.046, 0.034, 0.022]), 8, true, false), dragon_body_mat)
 	var tail_p1 := Node3D.new()
 	tail_p1.position = t_pts0[2]
-	var t_r1 := Vector3(deg_to_rad(14.0), deg_to_rad(-20.0), 0.0)
+	var t_r1 := Vector3(deg_to_rad(14.0), deg_to_rad(-22.0), 0.0)
 	tail_p1.rotation = t_r1
 	tail_p0.add_child(tail_p1)
-	var t_pts1 := PackedVector3Array([Vector3.ZERO, Vector3(0.06, 0.05, -0.16), Vector3(0.14, 0.16, -0.32)])
-	MB.add_mesh(tail_p1, MB.build_lofted_tube(t_pts1, PackedFloat32Array([0.024, 0.018, 0.005]), 7, false, true), gold_bolt_aura)
+	var t_pts1 := PackedVector3Array([Vector3.ZERO, Vector3(0.06, 0.05, -0.15), Vector3(0.14, 0.16, -0.30)])
+	MB.add_mesh(tail_p1, MB.build_lofted_tube(t_pts1, PackedFloat32Array([0.022, 0.016, 0.004]), 7, false, true), dragon_fin_mat)
 	chains.append({
 		"nodes": [tail_p0, tail_p1],
 		"base_rots": [t_r0, t_r1],
 		"phase": 0.4,
-		"amp": 0.30,
-		"speed": 6.6,
+		"amp": 0.28,
+		"speed": 6.4,
 	})
 
-	# Sculpted Roaring Electric Storm Dragon Head with Jagged Lightning Horns
+	# Fierce Roaring Storm Dragon Head peeking menacingly over Right Shoulder!
 	var dragon_head := Node3D.new()
 	dragon_head.name = "StormDragonHead"
-	var head_base_pos := Vector3(0.36, 0.94, -0.12)
-	var head_base_rot := Vector3(deg_to_rad(10.0), deg_to_rad(-14.0), deg_to_rad(-6.0))
+	var head_base_pos := Vector3(0.42, 0.90, -0.06)
+	var head_base_rot := Vector3(deg_to_rad(12.0), deg_to_rad(-18.0), deg_to_rad(-4.0))
 	dragon_head.position = head_base_pos
 	dragon_head.rotation = head_base_rot
 	dragon_root.add_child(dragon_head)
@@ -135,226 +426,100 @@ static func _build_leesin_storm_dragon(root: Node3D, _rig: Node, _accent_col: Co
 		Vector3(0.0, 0.02, 0.35),
 		Vector3(0.0, 0.05, 0.46),
 	])
-	var snout_rads := PackedFloat32Array([0.118, 0.148, 0.116, 0.090, 0.052])
-	MB.add_mesh(dragon_head, MB.build_lofted_tube(snout_pts, snout_rads, 12, true, true, Vector2(1.20, 0.78)), storm_aura)
-	MB.add_mesh(dragon_head, MB.build_curved_horn(0.13, 0.032, 0.006, 0.0, -0.05, 6, 8), gold_bolt_aura, Vector3(0.0, 0.08, 0.40), Vector3(-18.0, 0.0, 0.0))
+	MB.add_mesh(dragon_head, MB.build_lofted_tube(snout_pts, PackedFloat32Array([0.118, 0.150, 0.116, 0.088, 0.050]), 12, true, true, Vector2(1.20, 0.78)), dragon_body_mat)
+	MB.add_mesh(dragon_head, MB.build_curved_horn(0.12, 0.030, 0.005, 0.0, -0.05, 6, 8), dragon_fin_mat, Vector3(0.0, 0.08, 0.40), Vector3(-18.0, 0.0, 0.0))
 
-	# Articulated Lower Jaw Pivot (opens to roar on attack!)
 	var dragon_jaw := Node3D.new()
 	dragon_jaw.name = "StormDragonJaw"
 	dragon_jaw.position = Vector3(0.0, -0.05, 0.04)
 	dragon_head.add_child(dragon_jaw)
-	var jaw_pts := PackedVector3Array([
-		Vector3(0.0, 0.0, 0.0),
-		Vector3(0.0, -0.02, 0.14),
-		Vector3(0.0, -0.01, 0.29),
-		Vector3(0.0, 0.01, 0.37),
-	])
-	MB.add_mesh(dragon_jaw, MB.build_lofted_tube(jaw_pts, PackedFloat32Array([0.086, 0.078, 0.062, 0.036]), 10, true, true, Vector2(1.14, 0.52)), storm_aura)
+	var jaw_pts := PackedVector3Array([Vector3.ZERO, Vector3(0.0, -0.02, 0.14), Vector3(0.0, -0.01, 0.29), Vector3(0.0, 0.01, 0.37)])
+	MB.add_mesh(dragon_jaw, MB.build_lofted_tube(jaw_pts, PackedFloat32Array([0.084, 0.076, 0.060, 0.034]), 10, true, true, Vector2(1.14, 0.52)), dragon_body_mat)
 
-	var fang_mesh := MB.build_curved_horn(0.088, 0.018, 0.003, 0.0, 0.015, 5, 6)
-	var mane_feather := MB.build_wing_feather(0.34, 0.088, 0.020, 0.10)
+	var fang_mesh := MB.build_curved_horn(0.085, 0.017, 0.003, 0.0, 0.015, 5, 6)
 	for side_i in 2:
 		var side: float = -1.0 if side_i == 0 else 1.0
-		MB.add_mesh(dragon_head, fang_mesh, bolt_glow, Vector3(side * 0.070, -0.03, 0.32), Vector3(172.0, 0.0, side * 8.0))
-		MB.add_mesh(dragon_jaw, fang_mesh, bolt_glow, Vector3(side * 0.054, 0.02, 0.28), Vector3(8.0, 0.0, -side * 6.0))
-		# Electric-cyan & white dragon eyes
-		MB.add_sphere(dragon_head, 0.038, Vector3(side * 0.118, 0.070, 0.13), bolt_glow, Vector3(0.65, 0.72, 1.38))
-		# Sweeping brow crest
-		var brow := MB.build_curved_horn(0.19, 0.028, 0.007, side * 0.05, -0.06, 6, 8)
-		MB.add_mesh(dragon_head, brow, gold_bolt_aura, Vector3(side * 0.098, 0.115, 0.14), Vector3(-68.0, side * 16.0, -side * 28.0))
-		# Jagged branched lightning antler horns (cyan-white + golden fork)
-		var horn_main := MB.build_curved_horn(0.52, 0.044, 0.008, side * 0.16, -0.20, 8, 9)
-		MB.add_mesh(dragon_head, horn_main, gold_bolt_aura, Vector3(side * 0.095, 0.11, -0.02), Vector3(-40.0, 0.0, -side * 22.0))
-		var horn_fork := MB.build_curved_horn(0.24, 0.024, 0.005, side * 0.10, -0.07, 6, 7)
-		MB.add_mesh(dragon_head, horn_fork, bolt_glow, Vector3(side * 0.20, 0.28, -0.18), Vector3(-20.0, 0.0, -side * 48.0))
-		# Crackling lightning whiskers
-		var w_pts := PackedVector3Array([
-			Vector3(side * 0.078, 0.00, 0.37),
-			Vector3(side * 0.24, -0.03, 0.29),
-			Vector3(side * 0.34, 0.07, 0.05),
-			Vector3(side * 0.30, 0.16, -0.20),
-		])
-		MB.add_mesh(dragon_head, MB.build_lofted_tube(w_pts, PackedFloat32Array([0.018, 0.015, 0.011, 0.004]), 7, true, true), bolt_glow)
+		MB.add_mesh(dragon_head, fang_mesh, white_bolt_mat, Vector3(side * 0.068, -0.03, 0.32), Vector3(172.0, 0.0, side * 8.0))
+		MB.add_mesh(dragon_jaw, fang_mesh, white_bolt_mat, Vector3(side * 0.052, 0.02, 0.28), Vector3(8.0, 0.0, -side * 6.0))
+		MB.add_sphere(dragon_head, 0.038, Vector3(side * 0.118, 0.070, 0.13), white_bolt_mat, Vector3(0.65, 0.72, 1.38))
+		# Sweeping branched golden-base / electric-cyan antlers
+		var horn_main := MB.build_curved_horn(0.54, 0.042, 0.007, side * 0.16, -0.22, 8, 9)
+		MB.add_mesh(dragon_head, horn_main, gold_trim_mat, Vector3(side * 0.095, 0.11, -0.02), Vector3(-40.0, 0.0, -side * 22.0))
+		var horn_fork := MB.build_curved_horn(0.24, 0.022, 0.004, side * 0.10, -0.08, 6, 7)
+		MB.add_mesh(dragon_head, horn_fork, white_bolt_mat, Vector3(side * 0.20, 0.28, -0.18), Vector3(-20.0, 0.0, -side * 48.0))
+		# Sweeping lightning whiskers
+		var w_pts := PackedVector3Array([Vector3(side * 0.075, 0.0, 0.37), Vector3(side * 0.25, -0.04, 0.28), Vector3(side * 0.38, 0.08, 0.02), Vector3(side * 0.32, 0.18, -0.24)])
+		MB.add_mesh(dragon_head, MB.build_ribbon_strip(w_pts, PackedFloat32Array([0.018, 0.015, 0.010, 0.004]), true), white_bolt_mat)
 
-	# Surging storm-lightning mane ruff
-	for mi in 7:
-		var mf: float = (float(mi) / 6.0) * 2.0 - 1.0
+	# Dragon neck mane flames
+	for mi in 6:
+		var mf: float = (float(mi) / 5.0) * 2.0 - 1.0
 		MB.add_mesh(
 			dragon_head,
-			mane_feather,
-			gold_bolt_aura if mi % 2 == 0 else storm_aura,
-			Vector3(mf * 0.135, 0.08 - absf(mf) * 0.06, -0.10),
-			Vector3(-18.0, 180.0 - mf * 34.0, mf * 75.0)
+			MB.build_flame_blade_sheet(0.40, 0.14, 0.08, 8),
+			dragon_fin_mat,
+			Vector3(mf * 0.12, 0.08 - absf(mf) * 0.05, -0.12),
+			Vector3(-42.0, 180.0 - mf * 30.0, mf * 38.0)
 		)
 
-	# 2) Crackling Lightning Dragon-Scale Shoulder Arcs
-	var shoulder_arcs: Array = []
-	var arc_plate := MB.build_curved_cape(0.24, 0.34, 0.26, 0.14, -0.06, 6, 5, 0.028)
-	var arc_spike := MB.build_curved_horn(0.30, 0.038, 0.006, 0.10, -0.06, 7, 8)
-	for side_i in 2:
-		var side: float = -1.0 if side_i == 0 else 1.0
-		var spiv := Node3D.new()
-		spiv.name = "StormShoulderArcL" if side_i == 0 else "StormShoulderArcR"
-		var bp := Vector3(side * 0.44, 0.42, -0.08)
-		var br := Vector3(deg_to_rad(-6.0), deg_to_rad(-side * 12.0), deg_to_rad(-side * 18.0))
-		spiv.position = bp
-		spiv.rotation = br
-		root.add_child(spiv)
-
-		# Cel-shaded dragon-scale shoulder shell + golden rim trim
-		MB.add_mesh(spiv, arc_plate, scale_mat, Vector3.ZERO, Vector3(12.0, side * 90.0, 0.0))
-		MB.add_mesh(spiv, arc_spike, storm_gold_metal, Vector3(side * 0.04, 0.11, 0.0), Vector3(-14.0, 0.0, -side * 34.0))
-
-		# Crackling jagged electric-bolt arc leaping over the shoulder
-		var z_pts := PackedVector3Array([
-			Vector3(-side * 0.04, -0.06, 0.06),
-			Vector3(side * 0.08, 0.08, 0.02),
-			Vector3(side * 0.03, 0.18, -0.04),
-			Vector3(side * 0.18, 0.30, -0.08),
-			Vector3(side * 0.28, 0.38, -0.14),
-		])
-		MB.add_mesh(spiv, MB.build_lofted_tube(z_pts, PackedFloat32Array([0.014, 0.022, 0.018, 0.016, 0.005]), 6, true, true), bolt_glow)
-		MB.add_mesh(spiv, MB.build_lofted_tube(z_pts, PackedFloat32Array([0.028, 0.038, 0.034, 0.028, 0.010]), 7, true, true), storm_aura)
-		shoulder_arcs.append({"node": spiv, "side": side, "base_pos": bp, "base_rot": br})
-
-	# 3) Electric Storm Ribbons Wrapping Waist + Twin Articulated Storm Sash Chains
-	var waist_storm := Node3D.new()
-	waist_storm.name = "StormWaistCoil"
-	waist_storm.position = Vector3(0.0, -0.06, 0.0)
-	root.add_child(waist_storm)
-
-	for strand_i in 2:
-		var ph_off: float = float(strand_i) * PI
-		var w_pts := PackedVector3Array()
-		var w_rads := PackedFloat32Array()
-		for s in 17:
-			var u: float = float(s) / 16.0
-			var ang: float = ph_off + u * TAU * 1.35
-			var rr: float = lerpf(0.32, 0.56, pow(u, 0.85))
-			var yy: float = lerpf(-0.22, 0.18, u)
-			w_pts.append(Vector3(cos(ang) * rr, yy, sin(ang) * rr))
-			w_rads.append(maxf(0.006, 0.032 * sin(u * PI) + 0.008))
-		MB.add_mesh(waist_storm, MB.build_lofted_tube(w_pts, w_rads, 8, true, true, Vector2(2.1, 0.32)), storm_aura if strand_i == 0 else gold_bolt_aura)
-
-	for side_i in 2:
-		var side: float = -1.0 if side_i == 0 else 1.0
-		var r0 := Node3D.new()
-		r0.position = Vector3(side * 0.24, -0.04, -0.16)
-		var br0 := Vector3(deg_to_rad(-14.0), deg_to_rad(-side * 34.0), deg_to_rad(-side * 12.0))
-		r0.rotation = br0
-		root.add_child(r0)
-		var p0 := PackedVector3Array([Vector3.ZERO, Vector3(side * 0.08, 0.02, -0.14), Vector3(side * 0.15, 0.00, -0.30)])
-		MB.add_mesh(r0, MB.build_lofted_tube(p0, PackedFloat32Array([0.048, 0.056, 0.046]), 8, true, false, Vector2(2.2, 0.28)), storm_aura)
-
-		var r1 := Node3D.new()
-		r1.position = p0[2]
-		var br1 := Vector3(deg_to_rad(10.0), deg_to_rad(side * 12.0), 0.0)
-		r1.rotation = br1
-		r0.add_child(r1)
-		var p1 := PackedVector3Array([Vector3.ZERO, Vector3(side * 0.04, -0.03, -0.15), Vector3(0.0, -0.04, -0.32)])
-		MB.add_mesh(r1, MB.build_lofted_tube(p1, PackedFloat32Array([0.046, 0.034, 0.022]), 7, false, false, Vector2(2.1, 0.26)), gold_bolt_aura)
-
-		var r2 := Node3D.new()
-		r2.position = p1[2]
-		var br2 := Vector3(deg_to_rad(16.0), 0.0, 0.0)
-		r2.rotation = br2
-		r1.add_child(r2)
-		var p2 := PackedVector3Array([Vector3.ZERO, Vector3(side * 0.05, 0.04, -0.15), Vector3(side * 0.10, 0.14, -0.30)])
-		MB.add_mesh(r2, MB.build_lofted_tube(p2, PackedFloat32Array([0.022, 0.014, 0.004]), 6, false, true, Vector2(2.0, 0.24)), storm_aura)
-
-		chains.append({
-			"nodes": [r0, r1, r2],
-			"base_rots": [br0, br1, br2],
-			"phase": float(side_i) * 2.2,
-			"amp": 0.26,
-			"speed": 6.4,
-		})
-
-	# 4) Spiky Golden-White Lightning Hair + Glowing Electric-Blue Eyes (synced to head_pivot!)
-	var head_ref: Node3D = _rig.get("head_pivot") as Node3D if _rig != null else null
-	var head_fx := Node3D.new()
-	head_fx.name = "StormDragonHeadFX"
-	head_fx.position = Vector3(0.0, 0.39, 0.0)
-	root.add_child(head_fx)
-
-	# Glowing electric-blue eyes + crackling temple arcs
-	for side_i in 2:
-		var side: float = -1.0 if side_i == 0 else 1.0
-		MB.add_sphere(head_fx, 0.028, Vector3(side * 0.072, 0.205, 0.214), eye_glow, Vector3(1.32, 0.58, 0.35))
-
-	# Spiky golden-white Storm Dragon lightning hair crown sweeping upward & back!
-	var hair_specs: Array = [
-		[Vector3(0.0, 0.38, 0.04), Vector3(-16.0, 0.0, 0.0), 0.34, 0.058],
-		[Vector3(-0.11, 0.36, 0.02), Vector3(-18.0, 0.0, 26.0), 0.30, 0.050],
-		[Vector3(0.11, 0.36, 0.02), Vector3(-18.0, 0.0, -26.0), 0.30, 0.050],
-		[Vector3(-0.16, 0.31, -0.06), Vector3(-34.0, 0.0, 44.0), 0.28, 0.044],
-		[Vector3(0.16, 0.31, -0.06), Vector3(-34.0, 0.0, -44.0), 0.28, 0.044],
-		[Vector3(0.0, 0.34, -0.14), Vector3(-52.0, 0.0, 0.0), 0.36, 0.056],
+	# 3) Sharp Jagged Electric Lightning Arcs Crackling Around Dragon & Body
+	var lightning_arcs: Array = []
+	var arc_anchors: Array = [
+		[Vector3(-0.52, 0.18, -0.22), Vector3(12.0, -20.0, -18.0)],
+		[Vector3(0.48, 0.38, -0.18), Vector3(-16.0, 24.0, 22.0)],
+		[Vector3(-0.36, -0.42, 0.14), Vector3(8.0, -35.0, 28.0)],
+		[Vector3(0.42, -0.30, 0.18), Vector3(-10.0, 32.0, -24.0)],
 	]
-	for hs in hair_specs:
-		var h_arr: Array = hs
-		var h_pos: Vector3 = h_arr[0]
-		var h_rot: Vector3 = h_arr[1]
-		var h_len: float = float(h_arr[2])
-		var h_rad: float = float(h_arr[3])
-		var spike_m := MB.build_curved_horn(h_len, h_rad, 0.007, 0.0, -0.07, 6, 8)
-		MB.add_mesh(head_fx, spike_m, hair_lightning_mat, h_pos, h_rot)
+	for ai in arc_anchors.size():
+		var aa: Array = arc_anchors[ai] as Array
+		var apiv := Node3D.new()
+		apiv.position = aa[0] as Vector3
+		var ar: Vector3 = aa[1] as Vector3
+		apiv.rotation = Vector3(deg_to_rad(ar.x), deg_to_rad(ar.y), deg_to_rad(ar.z))
+		apiv.set_meta("base_rot", apiv.rotation)
+		root.add_child(apiv)
+		var b_pts := PackedVector3Array()
+		var b_wids := PackedFloat32Array()
+		for bi in 8:
+			var bu: float = float(bi) / 7.0
+			var jx: float = (1.0 if bi % 2 == 0 else -1.0) * 0.075 * sin(bu * PI)
+			var jz: float = cos(float(ai) * 1.7 + float(bi) * 2.3) * 0.055 * sin(bu * PI)
+			b_pts.append(Vector3(jx, bu * 0.56, jz))
+			b_wids.append(maxf(0.004, 0.018 * sin(clampf(bu, 0.05, 0.95) * PI)))
+		MB.add_mesh(apiv, MB.build_ribbon_strip(b_pts, b_wids, true), white_bolt_mat if ai % 2 == 0 else cyan_bolt_mat)
+		lightning_arcs.append(apiv)
 
-	# 5) Electric Dragon-Chi Forearm Wraps synced to elbows
-	var wraps: Array = []
-	var l_elbow_ref: Node3D = _rig.get("left_elbow_pivot") as Node3D if _rig != null else null
-	var r_elbow_ref: Node3D = _rig.get("right_elbow_pivot") as Node3D if _rig != null else null
-	var cuff_ring := MB.build_band_ring(0.076, 0.076, 0.028, 0.015, 14)
-	for side_i in 2:
-		var side: float = -1.0 if side_i == 0 else 1.0
-		var wpiv := Node3D.new()
-		wpiv.position = Vector3(side * 0.31, 0.03, 0.0)
-		root.add_child(wpiv)
-
-		var h_pts := PackedVector3Array()
-		var h_rads := PackedFloat32Array()
-		for s in 19:
-			var u: float = float(s) / 18.0
-			var ang: float = u * TAU * 3.0 * side
-			var r_a: float = lerpf(0.084, 0.098, u)
-			h_pts.append(Vector3(cos(ang) * r_a, lerpf(-0.02, -0.25, u), sin(ang) * r_a))
-			h_rads.append(0.014 + 0.007 * sin(u * PI))
-		MB.add_mesh(wpiv, MB.build_lofted_tube(h_pts, h_rads, 7, true, true, Vector2(1.4, 0.65)), storm_aura)
-		MB.add_mesh(wpiv, cuff_ring, storm_gold_metal, Vector3(0.0, -0.17, 0.0))
-		var fist_orb := MB.add_sphere(wpiv, 0.132, Vector3(0.0, -0.27, 0.03), storm_aura, Vector3(1.12, 1.0, 1.18))
-		wraps.append({
-			"node": wpiv,
-			"elbow": l_elbow_ref if side_i == 0 else r_elbow_ref,
-			"fist_orb": fist_orb,
-		})
+	_lol_disable_shadows_recursive(root)
 
 	var anim_parts: Dictionary = {
 		"variant": "leesin",
 		"root": root,
-		"head_ref": head_ref,
-		"head_fx": head_fx,
+		"body_root": body_root,
+		"arm_l": arm_l,
+		"arm_r": arm_r,
+		"arm_l_rot": arm_l_rot,
+		"arm_r_rot": arm_r_rot,
 		"dragon_root": dragon_root,
 		"dragon_head": dragon_head,
 		"dragon_jaw": dragon_jaw,
 		"head_base_pos": head_base_pos,
 		"head_base_rot": head_base_rot,
-		"shoulder_arcs": shoulder_arcs,
-		"waist_storm": waist_storm,
-		"wraps": wraps,
+		"lightning_arcs": lightning_arcs,
+		"fist_glows": fist_glows,
 	}
 	var palette: Dictionary = {
-		"primary": Color(0.10, 0.36, 0.78),
-		"primary_rim": Color(0.86, 0.97, 1.0),
-		"secondary": Color(0.07, 0.14, 0.32),
-		"hair": Color(1.0, 0.94, 0.62),
-		"iris": Color(0.32, 0.94, 1.0),
-		"rim_color": Color(1.0, 0.90, 0.42),
+		"primary": Color.html("#1B2642"),
+		"primary_rim": Color.html("#3ED8FF"),
+		"secondary": Color.html("#D4DFEE"),
+		"hair": Color.html("#ECFFFF"),
+		"iris": Color.html("#3ED8FF"),
+		"rim_color": Color.html("#C4A459"),
 	}
 	return {
+		"replace_human_visual": true,
 		"hide_human_body": false,
-		"rig_scale": 1.07,
-		"hover_y": 0.04,
+		"rig_scale": 1.08,
+		"hover_y": 0.02,
 		"chains": chains,
 		"orbiters": orbiters,
 		"anim_parts": anim_parts,
@@ -371,291 +536,387 @@ static func _anim_leesin(t: float, dt: float, state: int, attack_phase: String, 
 	var is_dragon_ult: bool = attack_id in ["z_dragon_kick", "a_s_leesin_q", "d_x", "x1"]
 	var blend: float = clampf(dt * (20.0 if is_active else 10.0), 0.0, 1.0)
 
-	var root_node: Node3D = anim_parts.get("root") as Node3D
-	var head_ref: Node3D = anim_parts.get("head_ref") as Node3D
-	var head_fx: Node3D = anim_parts.get("head_fx") as Node3D
-	if is_instance_valid(head_fx) and is_instance_valid(head_ref) and is_instance_valid(root_node):
-		if root_node.is_inside_tree() and head_ref.is_inside_tree():
-			head_fx.global_transform = head_ref.global_transform
+	var body_root: Node3D = anim_parts.get("body_root") as Node3D
+	if is_instance_valid(body_root):
+		var breath: float = sin(t * 4.2) * 0.016
+		var target_rot := Vector3(0.14 if is_dash else 0.0, sin(t * 2.0) * 0.05, 0.0)
+		body_root.position.y = lerpf(body_root.position.y, breath, blend)
+		body_root.rotation = body_root.rotation.lerp(target_rot, blend)
+
+	var arm_l: Node3D = anim_parts.get("arm_l") as Node3D
+	var arm_r: Node3D = anim_parts.get("arm_r") as Node3D
+	var al_base: Vector3 = anim_parts.get("arm_l_rot", Vector3.ZERO)
+	var ar_base: Vector3 = anim_parts.get("arm_r_rot", Vector3.ZERO)
+	if is_instance_valid(arm_l):
+		var al_t: Vector3 = al_base + (Vector3(-0.35, 0.1, 0.0) if is_active else Vector3(sin(t * 4.2) * 0.05, 0.0, 0.0))
+		arm_l.rotation = arm_l.rotation.lerp(al_t, blend)
+	if is_instance_valid(arm_r):
+		var ar_t: Vector3 = ar_base + (Vector3(-0.95, 0.15, -0.2) if is_active else Vector3(cos(t * 4.2) * 0.06, 0.0, 0.0))
+		arm_r.rotation = arm_r.rotation.lerp(ar_t, blend)
 
 	var d_root: Node3D = anim_parts.get("dragon_root") as Node3D
 	if is_instance_valid(d_root):
-		d_root.position.y = sin(t * 4.0) * 0.04
-		d_root.rotation.y = sin(t * 2.8) * 0.08
+		d_root.position.y = sin(t * 3.8) * 0.035
+		d_root.rotation.y = sin(t * 2.4) * 0.06
 
 	var d_head: Node3D = anim_parts.get("dragon_head") as Node3D
 	var d_jaw: Node3D = anim_parts.get("dragon_jaw") as Node3D
-	var base_p: Vector3 = anim_parts.get("head_base_pos", Vector3(0.36, 0.94, -0.12))
+	var base_p: Vector3 = anim_parts.get("head_base_pos", Vector3(0.42, 0.90, -0.06))
 	var base_r: Vector3 = anim_parts.get("head_base_rot", Vector3.ZERO)
 
 	if is_instance_valid(d_head):
-		var target_pos: Vector3 = base_p + Vector3(0.0, sin(t * 4.4) * 0.04, cos(t * 3.2) * 0.03)
-		var target_rot: Vector3 = base_r + Vector3(sin(t * 3.6) * 0.05, sin(t * 2.4) * 0.08, 0.0)
+		var target_pos: Vector3 = base_p + Vector3(0.0, sin(t * 4.4) * 0.035, cos(t * 3.2) * 0.025)
+		var target_rot: Vector3 = base_r + Vector3(sin(t * 3.6) * 0.05, sin(t * 2.4) * 0.07, 0.0)
 		var target_scl := Vector3.ONE
 		if is_windup:
-			target_pos = base_p + Vector3(0.06, 0.08, -0.14)
+			target_pos = base_p + Vector3(0.05, 0.06, -0.12)
 			target_rot = base_r + Vector3(deg_to_rad(-16.0), deg_to_rad(-10.0), 0.0)
 		elif is_active:
-			var surge_z: float = 0.46 if is_dragon_ult else 0.34
-			target_pos = base_p + Vector3(-0.16, -0.06, surge_z)
-			target_rot = Vector3(deg_to_rad(14.0), deg_to_rad(-4.0), 0.0)
-			target_scl = Vector3.ONE * (1.25 if is_dragon_ult else 1.16)
+			var surge_z: float = 0.44 if is_dragon_ult else 0.30
+			target_pos = base_p + Vector3(-0.14, -0.05, surge_z)
+			target_rot = Vector3(deg_to_rad(14.0), deg_to_rad(-6.0), 0.0)
+			target_scl = Vector3.ONE * (1.22 if is_dragon_ult else 1.14)
 		elif is_dash:
-			target_pos = base_p + Vector3(-0.06, -0.04, 0.18)
-			target_rot = Vector3(deg_to_rad(12.0), deg_to_rad(-8.0), 0.0)
+			target_pos = base_p + Vector3(-0.06, -0.04, 0.16)
+			target_rot = Vector3(deg_to_rad(12.0), deg_to_rad(-10.0), 0.0)
 		d_head.position = d_head.position.lerp(target_pos, blend)
 		d_head.rotation = d_head.rotation.lerp(target_rot, blend)
 		d_head.scale = d_head.scale.lerp(target_scl, blend)
 
 	if is_instance_valid(d_jaw):
-		var jaw_deg: float = 8.0 + sin(t * 4.8) * 3.5
+		var jaw_deg: float = 10.0 + sin(t * 4.6) * 3.5
 		if is_windup:
-			jaw_deg = 22.0
+			jaw_deg = 24.0
 		elif is_active:
 			jaw_deg = 44.0 if is_dragon_ult else 34.0
 		elif is_dash:
-			jaw_deg = 16.0
+			jaw_deg = 18.0
 		d_jaw.rotation.x = lerpf(d_jaw.rotation.x, deg_to_rad(jaw_deg), blend)
 
-	var waist_storm: Node3D = anim_parts.get("waist_storm") as Node3D
-	if is_instance_valid(waist_storm):
-		var w_spd: float = 11.0 if is_active else (8.0 if is_dash else 4.2)
-		waist_storm.rotation.y += dt * w_spd
-		waist_storm.scale = waist_storm.scale.lerp(Vector3.ONE * (1.18 if is_active else 1.0), blend)
+	var step_t: float = floor(t * 14.0)
+	var arcs: Array = anim_parts.get("lightning_arcs", []) as Array
+	for ai in arcs.size():
+		var ap: Node3D = arcs[ai] as Node3D
+		if is_instance_valid(ap):
+			var br: Vector3 = ap.get_meta("base_rot") as Vector3
+			var j: float = sin(step_t * 3.9 + float(ai) * 2.7)
+			ap.rotation = br + Vector3(j * 0.25, cos(step_t * 2.8 + float(ai)) * 0.30, j * 0.20)
+			ap.scale = Vector3.ONE * ((1.22 if is_active else 0.96) + absf(j) * 0.18)
 
-	var arcs: Array = anim_parts.get("shoulder_arcs", [])
-	for item in arcs:
-		var entry: Dictionary = item
-		var spiv: Node3D = entry.get("node") as Node3D
-		if not is_instance_valid(spiv):
-			continue
-		var side: float = float(entry.get("side", 1.0))
-		var bp: Vector3 = entry.get("base_pos", Vector3.ZERO)
-		var br: Vector3 = entry.get("base_rot", Vector3.ZERO)
-		var target_pos: Vector3 = bp + Vector3(0.0, sin(t * 5.2 + side) * 0.03, 0.0)
-		var target_rot: Vector3 = br
-		if is_active:
-			target_pos = bp + Vector3(side * 0.10, 0.06, 0.10)
-			target_rot = br + Vector3(deg_to_rad(12.0), deg_to_rad(side * 14.0), 0.0)
-		elif is_dash:
-			target_rot = br + Vector3(deg_to_rad(-16.0), 0.0, 0.0)
-		spiv.position = spiv.position.lerp(target_pos, blend)
-		spiv.rotation = spiv.rotation.lerp(target_rot, blend)
-
-	var wraps: Array = anim_parts.get("wraps", [])
-	for item in wraps:
-		var entry: Dictionary = item
-		var wpiv: Node3D = entry.get("node") as Node3D
-		var elbow: Node3D = entry.get("elbow") as Node3D
-		var fist_orb: Node3D = entry.get("fist_orb") as Node3D
-		if is_instance_valid(wpiv) and is_instance_valid(elbow) and is_instance_valid(root_node):
-			if root_node.is_inside_tree() and elbow.is_inside_tree():
-				wpiv.global_transform = elbow.global_transform
-		if is_instance_valid(fist_orb):
-			var f_target: float = 1.44 if is_active else (1.18 if is_dash else (1.0 + sin(t * 9.5) * 0.08))
-			fist_orb.scale = fist_orb.scale.lerp(Vector3(1.12, 1.0, 1.18) * f_target, blend)
+	var fists: Array = anim_parts.get("fist_glows", []) as Array
+	for fi in fists.size():
+		var fg: Node3D = fists[fi] as Node3D
+		if is_instance_valid(fg):
+			var fs: float = 1.25 if is_active else (1.0 + sin(t * 9.0 + float(fi)) * 0.06)
+			fg.scale = fg.scale.lerp(Vector3.ONE * fs, blend)
 
 
 # ==============================================================================
 # 2. LOL_YASUO — Nightbringer Yasuo (어둠의 인도자 야스오)
 # ==============================================================================
 static func _build_yasuo_nightbringer(root: Node3D, _rig: Node, _accent_col: Color) -> Dictionary:
-	var obsidian_body := Color(0.09, 0.07, 0.09)
-	var magma_crimson := Color(1.0, 0.24, 0.04)
-	var lava_gold := Color(1.0, 0.72, 0.14)
-
-	var horn_obsidian := MB.make_toon_mat(obsidian_body, magma_crimson, 1.18, 0.018, Color(0.02, 0.01, 0.02))
-	var basalt_armor := MB.make_toon_mat(Color(0.15, 0.06, 0.05), lava_gold, 0.95, 0.016)
-	var flame_chaos_mat := MB.make_aura_mat(magma_crimson, lava_gold, 0.84, 2.4, 3.8, 5.2)
-	var magma_vortex_mat := MB.make_aura_mat(Color(0.96, 0.18, 0.03), Color(1.0, 0.80, 0.22), 0.76, 2.3, 4.4, 5.6)
-	var lava_vein_glow := MB.make_glow_mat(Color(1.0, 0.56, 0.10), 3.4, 0.94)
-	var eye_magma := MB.make_glow_mat(Color(1.0, 0.48, 0.06), 3.8, 1.0)
+	# Tall 8-head Obsidian Demon Swordsman: matte obsidian plates + molten heart + flame mane + greatsword
+	var obsidian_armor := MB.make_obsidian_lava_mat(7.5, 0.88, 3.2, 0.012, Color.html("#060408"))
+	var magma_gold_mat := MB.make_glow_mat(Color.html("#FFE359"), 3.2, 0.96, 0.0)
+	var magma_orange_mat := MB.make_glow_mat(Color.html("#FF5A14"), 2.8, 0.94, 0.0)
+	var steel_dark_mat := MB.make_cel_mat(
+		Color.html("#1C1722"),
+		Color.html("#09070D"),
+		Color.html("#FF5A14"),
+		0.36,
+		0.011,
+		Color.html("#060408"),
+		0.03
+	)
+	var flame_mane_mat := MB.make_flame_blade_mat(
+		Color.html("#FF5A14"),
+		Color.html("#FFE359"),
+		2.8,
+		0.055,
+		7.8,
+		0.12,
+		Color.html("#18161B"),
+		0.26,
+		0.36,
+		0.92,
+		Vector2(0.10, -1.85)
+	)
+	var smoke_flame_mat := MB.make_flame_blade_mat(
+		Color.html("#FF5A14"),
+		Color.html("#FFE359"),
+		2.6,
+		0.045,
+		8.8,
+		0.72,
+		Color.html("#140F12"),
+		0.22,
+		0.40,
+		0.90,
+		Vector2(0.14, -2.05)
+	)
 
 	var chains: Array = []
 	var orbiters: Array = []
 
-	# 1) Jagged Demonic Nightbringer Shoulder Horns & Volcanic Armor Pauldrons
+	# -----------------------------------------------------------------
+	# 1) TALL 8.0-HEAD OBSIDIAN DEMON BODY (soles at y=-0.90)
+	# -----------------------------------------------------------------
+	var body_root := Node3D.new()
+	body_root.name = "NightbringerBodyRoot"
+	root.add_child(body_root)
+
+	# Core Obsidian Rib/Armor Torso (subtle dark heat on torso + burning hot sternum core)
+	var torso_pts := PackedVector3Array([
+		Vector3(0.0, -0.04, 0.0),
+		Vector3(0.0, 0.12, 0.01),
+		Vector3(0.0, 0.30, 0.015),
+		Vector3(0.0, 0.45, 0.005),
+		Vector3(0.0, 0.54, 0.0),
+	])
+	MB.add_mesh(body_root, MB.build_lofted_tube(torso_pts, PackedFloat32Array([0.112, 0.102, 0.150, 0.132, 0.058]), 14, true, true, Vector2(1.40, 0.86)), steel_dark_mat)
+
+	# Hot Molten Chest Core Breastplate (COLOR.r = 1.0 feeds obsidian_lava chest heat!)
+	var chest_core_plate := MB.build_curved_plate(0.185, 0.140, 128.0, 0.25, 0.026, 10, 4, 0.018, Color(1.0, 1.0, 1.0))
+	MB.add_mesh(body_root, chest_core_plate, obsidian_armor, Vector3(0.0, 0.32, 0.014))
+	# Glowing Molten Demon Heart Rift in center chest
+	MB.add_mesh(body_root, MB.build_faceted_shard(0.15, 0.036, 4, 0.45), magma_gold_mat, Vector3(0.0, 0.25, 0.148), Vector3(4.0, 0.0, 0.0))
+	# Lower ribbed obsidian abdominal plates (medium heat 0.6)
+	for ai in 2:
+		var ab_plate := MB.build_curved_plate(0.145 - float(ai) * 0.008, 0.115 - float(ai) * 0.006, 118.0, 0.09, 0.022, 8, 2, 0.010, Color(0.62, 0.62, 0.62))
+		MB.add_mesh(body_root, ab_plate, obsidian_armor, Vector3(0.0, 0.14 - float(ai) * 0.095, 0.012))
+
+	# Spiked Layered Obsidian Battle Tassets & Split Flared Skirt
+	MB.add_mesh(body_root, MB.build_curved_plate(0.160, 0.126, 280.0, 0.095, 0.026, 10, 2, 0.020, Color(0.45, 0.45, 0.45)), obsidian_armor, Vector3(0.0, 0.01, 0.0))
+	for side_f in [-1.0, 1.0]:
+		var side: float = float(side_f)
+		var tasset := MB.build_curved_plate(0.19, 0.145, 108.0, 0.40, 0.024, 8, 5, 0.075, Color(0.36, 0.36, 0.36))
+		MB.add_mesh(body_root, tasset, obsidian_armor, Vector3(side * 0.022, -0.20, -0.01), Vector3(5.0, side * 102.0, -side * 10.0))
+		MB.add_mesh(body_root, MB.build_faceted_shard(0.18, 0.034, 4, 0.35), magma_orange_mat, Vector3(side * 0.23, -0.35, 0.08), Vector3(165.0, 0.0, -side * 18.0))
+	MB.add_mesh(body_root, MB.build_curved_cape(0.24, 0.40, 0.50, 0.10, -0.12, 7, 6, 0.024), steel_dark_mat, Vector3(0.0, -0.02, -0.10), Vector3(10.0, 180.0, 0.0))
+
+	# Lean Tall Armored Demon Legs (soles at y=-0.90)
+	MB.add_mesh(body_root, MB.build_lofted_tube(
+		PackedVector3Array([Vector3(0.0, -0.14, 0.0), Vector3(0.0, -0.02, 0.0)]),
+		PackedFloat32Array([0.145, 0.135]), 12, true, true, Vector2(1.22, 0.90)
+	), steel_dark_mat)
+
+	var leg_l := Node3D.new()
+	leg_l.name = "YasuoLegL"
+	leg_l.position = Vector3(-0.135, -0.08, 0.04)
+	leg_l.rotation_degrees = Vector3(-10.0, -14.0, -10.0)
+	body_root.add_child(leg_l)
+
+	var leg_r := Node3D.new()
+	leg_r.name = "YasuoLegR"
+	leg_r.position = Vector3(0.145, -0.08, -0.04)
+	leg_r.rotation_degrees = Vector3(10.0, 14.0, 12.0)
+	body_root.add_child(leg_r)
+
+	for li in 2:
+		var leg_node: Node3D = leg_l if li == 0 else leg_r
+		MB.add_mesh(leg_node, MB.build_lofted_tube(
+			PackedVector3Array([Vector3(0.0, 0.04, 0.0), Vector3(0.0, -0.22, 0.01), Vector3(0.0, -0.43, 0.0)]),
+			PackedFloat32Array([0.086, 0.072, 0.058]), 10, true, true
+		), steel_dark_mat)
+		# Obsidian Spiked Greaves + Knee Shard + Clawed Sabaton
+		var knee_plate := MB.build_curved_plate(0.082, 0.082, 120.0, 0.16, 0.020, 6, 3, 0.015, Color(0.42, 0.42, 0.42))
+		MB.add_mesh(leg_node, knee_plate, obsidian_armor, Vector3(0.0, -0.42, 0.01), Vector3(-6.0, 0.0, 0.0))
+		MB.add_mesh(leg_node, MB.build_curved_horn(0.13, 0.024, 0.004, 0.0, 0.04, 5, 7), steel_dark_mat, Vector3(0.0, -0.37, 0.07), Vector3(-16.0, 0.0, 0.0))
+		MB.add_mesh(leg_node, MB.build_lofted_tube(
+			PackedVector3Array([Vector3(0.0, -0.43, 0.0), Vector3(0.0, -0.64, 0.01), Vector3(0.0, -0.77, -0.01)]),
+			PackedFloat32Array([0.064, 0.056, 0.044]), 10, true, true
+		), steel_dark_mat)
+		var shin_plate := MB.build_curved_plate(0.070, 0.070, 115.0, 0.30, 0.018, 6, 4, 0.010, Color(0.34, 0.34, 0.34))
+		MB.add_mesh(leg_node, shin_plate, obsidian_armor, Vector3(0.0, -0.60, 0.015))
+		MB.add_mesh(leg_node, MB.build_lofted_tube(
+			PackedVector3Array([Vector3(0.0, -0.785, -0.03), Vector3(0.0, -0.790, 0.08), Vector3(0.0, -0.794, 0.18)]),
+			PackedFloat32Array([0.048, 0.052, 0.026]), 10, true, true, Vector2(1.08, 0.72)
+		), steel_dark_mat)
+
+	# -----------------------------------------------------------------
+	# 2) ASYMMETRIC SPIKED OBSIDIAN PAULDRONS + ARMS + DEMON GREATSWORD
+	# -----------------------------------------------------------------
 	var demonic_shoulders: Array = []
-	var pauldron_plate := MB.build_curved_cape(0.28, 0.38, 0.30, 0.15, -0.07, 6, 5, 0.032)
+	var pauldron_plate := MB.build_curved_plate(0.16, 0.14, 128.0, 0.14, 0.022, 8, 3, 0.036, Color(0.42, 0.42, 0.42))
 	for side_i in 2:
 		var side: float = -1.0 if side_i == 0 else 1.0
 		var spiv := Node3D.new()
 		spiv.name = "NightbringerHornShoulderL" if side_i == 0 else "NightbringerHornShoulderR"
-		var bp := Vector3(side * 0.38, 0.40, -0.06)
-		var br := Vector3(deg_to_rad(-6.0), deg_to_rad(-side * 12.0), deg_to_rad(-side * 16.0))
+		var bp := Vector3(side * 0.25, 0.42, -0.02)
+		var br := Vector3(deg_to_rad(-6.0), deg_to_rad(-side * 10.0), deg_to_rad(-side * 14.0))
 		spiv.position = bp
 		spiv.rotation = br
-		root.add_child(spiv)
+		body_root.add_child(spiv)
 
-		# Volcanic obsidian shoulder carapace with magma glow core
-		MB.add_mesh(spiv, pauldron_plate, horn_obsidian, Vector3.ZERO, Vector3(14.0, side * 90.0, 0.0))
-		MB.add_mesh(spiv, MB.build_faceted_shard(0.16, 0.044, 6, 0.45), lava_vein_glow, Vector3(side * 0.05, 0.04, 0.07), Vector3(16.0, 0.0, -side * 22.0))
-
-		# Iconic towering jagged Nightbringer demonic shoulder horns!
-		var big_horn_len: float = 0.58 if side > 0.0 else 0.46
-		var horn_main := MB.build_curved_horn(big_horn_len, 0.068, 0.010, side * 0.18, -0.14, 9, 10)
-		MB.add_mesh(spiv, horn_main, horn_obsidian, Vector3(side * 0.04, 0.08, -0.02), Vector3(-16.0, 0.0, -side * 34.0))
-		var horn_lava := MB.build_curved_horn(big_horn_len * 0.72, 0.028, 0.005, side * 0.14, -0.10, 7, 8)
-		MB.add_mesh(spiv, horn_lava, lava_vein_glow, Vector3(side * 0.04, 0.09, 0.01), Vector3(-16.0, 0.0, -side * 34.0))
-		var horn_sub := MB.build_curved_horn(0.32, 0.044, 0.007, side * 0.12, -0.08, 7, 8)
-		MB.add_mesh(spiv, horn_sub, basalt_armor, Vector3(side * 0.09, 0.00, -0.06), Vector3(-28.0, 0.0, -side * 62.0))
-
+		MB.add_mesh(spiv, pauldron_plate, obsidian_armor, Vector3(side * 0.01, 0.04, 0.0), Vector3(10.0, side * 90.0, -side * 38.0))
+		MB.add_mesh(spiv, pauldron_plate, obsidian_armor, Vector3(side * 0.04, -0.05, 0.0), Vector3(10.0, side * 90.0, -side * 52.0))
+		var big_horn_len: float = 0.58 if side > 0.0 else 0.42
+		MB.add_mesh(spiv, MB.build_curved_horn(big_horn_len, 0.060, 0.008, side * 0.18, -0.14, 9, 10), steel_dark_mat, Vector3(side * 0.04, 0.06, -0.01), Vector3(-16.0, 0.0, -side * 34.0))
+		MB.add_mesh(spiv, MB.build_curved_horn(big_horn_len * 0.70, 0.022, 0.004, side * 0.14, -0.10, 7, 8), magma_orange_mat, Vector3(side * 0.04, 0.07, 0.02), Vector3(-16.0, 0.0, -side * 34.0))
+		MB.add_mesh(spiv, MB.build_curved_horn(0.28, 0.040, 0.006, side * 0.10, -0.06, 7, 8), steel_dark_mat, Vector3(side * 0.08, 0.0, -0.04), Vector3(-28.0, 0.0, -side * 60.0))
 		demonic_shoulders.append({"node": spiv, "side": side, "base_pos": bp, "base_rot": br})
 
-	# 2) Surging Volcanic Flame Mane Behind Upper Back / Shoulders
+	var arm_l := Node3D.new()
+	arm_l.name = "YasuoArmL"
+	arm_l.position = Vector3(-0.24, 0.39, 0.0)
+	var arm_l_rot := Vector3(deg_to_rad(-18.0), deg_to_rad(10.0), deg_to_rad(-30.0))
+	arm_l.rotation = arm_l_rot
+	body_root.add_child(arm_l)
+
+	var arm_r := Node3D.new()
+	arm_r.name = "YasuoArmR"
+	arm_r.position = Vector3(0.24, 0.39, 0.0)
+	var arm_r_rot := Vector3(deg_to_rad(-38.0), deg_to_rad(-18.0), deg_to_rad(32.0))
+	arm_r.rotation = arm_r_rot
+	body_root.add_child(arm_r)
+
+	var sword_pivot: Node3D = null
+	for ai in 2:
+		var is_right: bool = (ai == 1)
+		var side: float = 1.0 if is_right else -1.0
+		var arm_node: Node3D = arm_r if is_right else arm_l
+		MB.add_mesh(arm_node, MB.build_lofted_tube(
+			PackedVector3Array([Vector3(0.0, 0.02, 0.0), Vector3(0.0, -0.24, 0.0)]),
+			PackedFloat32Array([0.056, 0.042]), 10, true, true
+		), steel_dark_mat)
+		var fore := Node3D.new()
+		fore.name = "Forearm"
+		fore.position = Vector3(0.0, -0.23, 0.0)
+		fore.rotation_degrees = Vector3(-52.0, -14.0, -8.0) if is_right else Vector3(-36.0, 12.0, 10.0)
+		arm_node.add_child(fore)
+		MB.add_mesh(fore, MB.build_lofted_tube(
+			PackedVector3Array([Vector3(0.0, 0.02, 0.0), Vector3(0.0, -0.24, 0.0)]),
+			PackedFloat32Array([0.048, 0.040]), 10, true, true
+		), steel_dark_mat)
+		MB.add_mesh(fore, MB.build_curved_plate(0.056, 0.056, 140.0, 0.22, 0.016, 6, 3, 0.010, Color(0.36, 0.36, 0.36)), obsidian_armor, Vector3(0.0, -0.12, 0.0), Vector3(0.0, side * 90.0, 0.0))
+		MB.add_mesh(fore, MB.build_lofted_tube(
+			PackedVector3Array([Vector3(0.0, -0.23, -0.01), Vector3(0.0, -0.30, 0.01)]),
+			PackedFloat32Array([0.044, 0.046]), 10, true, true
+		), steel_dark_mat)
+
+		if is_right:
+			# Nightbringer Obsidian-Lava Greatsword (~1.55m) w/ Dark Smoke-Flame Slash Trail
+			sword_pivot = Node3D.new()
+			sword_pivot.name = "NightbringerGreatsword"
+			sword_pivot.position = Vector3(0.0, -0.27, 0.02)
+			sword_pivot.rotation_degrees = Vector3(36.0, -26.0, -8.0)
+			fore.add_child(sword_pivot)
+
+			# Hilt & Molten Demon Handguard
+			MB.add_mesh(sword_pivot, MB.build_lofted_tube(
+				PackedVector3Array([Vector3(0.0, 0.0, -0.28), Vector3(0.0, 0.0, 0.04)]),
+				PackedFloat32Array([0.022, 0.024]), 8, true, true
+			), steel_dark_mat)
+			MB.add_mesh(sword_pivot, MB.build_faceted_shard(0.24, 0.036, 4, 0.35), magma_orange_mat, Vector3(-0.12, 0.0, 0.02), Vector3(0.0, 90.0, 0.0))
+			# Curved obsidian katana-greatsword blade extending along +Z (cleanly framed!)
+			sword_pivot.rotation_degrees = Vector3(44.0, -38.0, -14.0)
+			MB.add_mesh(sword_pivot, MB.build_blade_mesh(1.18, 0.084, 0.022, 0.13, 12, false), steel_dark_mat, Vector3(0.0, 0.0, 0.04))
+			MB.add_mesh(sword_pivot, MB.build_blade_mesh(1.10, 0.034, 0.014, 0.12, 12, false), magma_gold_mat, Vector3(0.0, -0.018, 0.06))
+			# Heavy dark smoke + magma orange blade aura trail
+			MB.add_mesh(sword_pivot, MB.build_flame_blade_sheet(1.28, 0.28, 0.14, 14), smoke_flame_mat, Vector3(0.0, 0.01, 0.04))
+
+	# -----------------------------------------------------------------
+	# 3) ANGULAR ONI VISOR HELMET + MOLTEN EYES + SWEPT FLAME MANE
+	# -----------------------------------------------------------------
+	var head_fx := Node3D.new()
+	head_fx.name = "NightbringerHelmetAndMane"
+	head_fx.position = Vector3(0.0, 0.65, 0.02)
+	body_root.add_child(head_fx)
+
+	# Sharp Tapered Demon Skull + Pointed Oni Jaw Mask (leaves eyes blazing cleanly forward!)
+	MB.add_mesh(head_fx, MB.build_lofted_tube(
+		PackedVector3Array([Vector3(0.0, -0.10, 0.02), Vector3(0.0, -0.02, 0.01), Vector3(0.0, 0.06, 0.0), Vector3(0.0, 0.13, -0.01)]),
+		PackedFloat32Array([0.056, 0.090, 0.096, 0.068]), 12, true, true, Vector2(0.94, 1.04)
+	), steel_dark_mat)
+	# Flared Demon Brow Helmet Crest (above eyes!) & Angled Oni Jaw Guard (below eyes!)
+	MB.add_mesh(head_fx, MB.build_curved_plate(0.105, 0.105, 130.0, 0.075, 0.016, 8, 2, 0.022, Color(0.45, 0.45, 0.45)), obsidian_armor, Vector3(0.0, 0.078, 0.005), Vector3(-16.0, 0.0, 0.0))
+	MB.add_mesh(head_fx, MB.build_curved_plate(0.096, 0.096, 120.0, 0.078, 0.016, 8, 2, 0.014, Color(0.32, 0.32, 0.32)), obsidian_armor, Vector3(0.0, -0.045, 0.014), Vector3(12.0, 0.0, 0.0))
+
+	# Piercing Molten Gold Eye Slits & Sweeping Demon Brow Horns
+	for side_i in 2:
+		var side: float = -1.0 if side_i == 0 else 1.0
+		MB.add_sphere(head_fx, 0.022, Vector3(side * 0.040, 0.018, 0.096), magma_gold_mat, Vector3(1.55, 0.45, 0.38))
+		var brow_horn := MB.build_curved_horn(0.28, 0.026, 0.004, side * 0.11, -0.12, 7, 8)
+		MB.add_mesh(head_fx, brow_horn, steel_dark_mat, Vector3(side * 0.062, 0.088, 0.055), Vector3(-34.0, 0.0, -side * 38.0))
+
+	# Dynamic Asymmetric Blazing Flame Mane Sweeping Back-Left Behind Helmet/Shoulders!
 	var mane_root := Node3D.new()
 	mane_root.name = "NightbringerFlameMane"
-	mane_root.position = Vector3(0.0, 0.34, -0.24)
-	root.add_child(mane_root)
+	mane_root.position = Vector3(-0.02, 0.04, -0.09)
+	head_fx.add_child(mane_root)
 
 	var mane_blades: Array = []
 	var mane_specs: Array = [
-		[0.74, 0.15, -42.0, 106.0, Vector3(0.14, 0.12, -0.02)],
-		[0.64, 0.13, -18.0, 114.0, Vector3(0.18, 0.04, -0.04)],
-		[0.52, 0.11, 6.0, 120.0, Vector3(0.16, -0.05, -0.06)],
+		[1.15, 0.28, Vector3(-34.0, 148.0, 14.0), Vector3(-0.02, 0.04, -0.02)],
+		[1.02, 0.24, Vector3(-18.0, 136.0, -6.0), Vector3(-0.06, 0.0, -0.04)],
+		[0.88, 0.22, Vector3(6.0, 128.0, 10.0), Vector3(-0.08, -0.06, -0.05)],
+		[0.95, 0.24, Vector3(-42.0, 174.0, -14.0), Vector3(0.04, 0.04, -0.03)],
+		[0.80, 0.20, Vector3(-10.0, 162.0, 6.0), Vector3(-0.02, -0.08, -0.05)],
 	]
-	for side_i in 2:
-		var side: float = -1.0 if side_i == 0 else 1.0
-		for fi in mane_specs.size():
-			var sp: Array = mane_specs[fi]
-			var f_len: float = float(sp[0])
-			var f_wid: float = float(sp[1])
-			var rx: float = float(sp[2])
-			var ry: float = side * float(sp[3])
-			var off: Vector3 = sp[4]
-			var fpiv := Node3D.new()
-			fpiv.position = Vector3(side * off.x, off.y, off.z)
-			var base_rot := Vector3(deg_to_rad(rx), deg_to_rad(ry), 0.0)
-			fpiv.rotation = base_rot
-			mane_root.add_child(fpiv)
-			MB.add_mesh(fpiv, MB.build_wing_feather(f_len, f_wid, 0.024, 0.13), flame_chaos_mat)
-			MB.add_mesh(fpiv, MB.build_wing_feather(f_len * 0.78, f_wid * 0.36, 0.014, 0.10), lava_vein_glow)
-			mane_blades.append({"node": fpiv, "side": side, "tier": fi, "base_rot": base_rot})
+	for mi in mane_specs.size():
+		var ms: Array = mane_specs[mi] as Array
+		var piv := Node3D.new()
+		piv.position = ms[3] as Vector3
+		var er: Vector3 = ms[2] as Vector3
+		var br := Vector3(deg_to_rad(er.x), deg_to_rad(er.y), deg_to_rad(er.z))
+		piv.rotation = br
+		mane_root.add_child(piv)
+		MB.add_mesh(piv, MB.build_flame_blade_sheet(float(ms[0]), float(ms[1]), 0.20, 14), flame_mane_mat)
+		mane_blades.append({"node": piv, "tier": mi, "base_rot": br})
 
-	# Central dorsal flame plume rising behind neck
-	MB.add_mesh(mane_root, MB.build_curved_horn(0.56, 0.075, 0.010, 0.0, -0.18, 8, 9), flame_chaos_mat, Vector3(0.0, 0.14, -0.02), Vector3(-24.0, 0.0, 0.0))
-
-	# 3) Twin Blazing Crimson-Orange Flame-Chaos Scarf Ribbons (3-segment lofted tube chains)
+	# Twin Asymmetric Trailing Chaos-Flame Cloak Ribbons behind hips (uncluttered!)
 	for side_i in 2:
 		var side: float = -1.0 if side_i == 0 else 1.0
 		var r_p0 := Node3D.new()
-		r_p0.position = Vector3(side * 0.28, 0.34, -0.16)
-		var base_r0 := Vector3(deg_to_rad(-18.0), deg_to_rad(-side * 28.0), deg_to_rad(-side * 12.0))
+		r_p0.position = Vector3(side * 0.22, 0.24, -0.16)
+		var base_r0 := Vector3(deg_to_rad(-16.0), deg_to_rad(-side * 24.0), deg_to_rad(-side * 10.0))
 		r_p0.rotation = base_r0
 		root.add_child(r_p0)
-
-		var pts0 := PackedVector3Array([
-			Vector3.ZERO,
-			Vector3(side * 0.10, 0.10, -0.12),
-			Vector3(side * 0.18, 0.14, -0.25),
-			Vector3(side * 0.22, 0.10, -0.39),
-		])
-		MB.add_mesh(r_p0, MB.build_lofted_tube(pts0, PackedFloat32Array([0.056, 0.084, 0.080, 0.068]), 10, true, false, Vector2(2.35, 0.26)), flame_chaos_mat)
-		MB.add_mesh(r_p0, MB.build_lofted_tube(pts0, PackedFloat32Array([0.018, 0.024, 0.022, 0.018]), 6, true, false, Vector2(1.6, 0.35)), lava_vein_glow)
-
+		var pts0 := PackedVector3Array([Vector3.ZERO, Vector3(side * 0.08, 0.06, -0.14), Vector3(side * 0.14, 0.04, -0.32)])
+		MB.add_mesh(r_p0, MB.build_ribbon_strip(pts0, PackedFloat32Array([0.075, 0.11, 0.09]), true), smoke_flame_mat)
 		var r_p1 := Node3D.new()
-		r_p1.position = pts0[3]
-		var base_r1 := Vector3(deg_to_rad(12.0), deg_to_rad(side * 14.0), deg_to_rad(side * 6.0))
+		r_p1.position = pts0[2]
+		var base_r1 := Vector3(deg_to_rad(14.0), deg_to_rad(side * 12.0), 0.0)
 		r_p1.rotation = base_r1
 		r_p0.add_child(r_p1)
-
-		var pts1 := PackedVector3Array([
-			Vector3.ZERO,
-			Vector3(side * 0.06, -0.05, -0.15),
-			Vector3(side * 0.04, -0.10, -0.30),
-			Vector3(-side * 0.02, -0.12, -0.45),
-		])
-		MB.add_mesh(r_p1, MB.build_lofted_tube(pts1, PackedFloat32Array([0.066, 0.062, 0.052, 0.042]), 9, false, false, Vector2(2.30, 0.25)), flame_chaos_mat)
-		MB.add_mesh(r_p1, MB.build_lofted_tube(pts1, PackedFloat32Array([0.018, 0.016, 0.014, 0.010]), 6, false, false, Vector2(1.5, 0.34)), lava_vein_glow)
-
-		var r_p2 := Node3D.new()
-		r_p2.position = pts1[3]
-		var base_r2 := Vector3(deg_to_rad(16.0), deg_to_rad(-side * 10.0), 0.0)
-		r_p2.rotation = base_r2
-		r_p1.add_child(r_p2)
-
-		var pts2 := PackedVector3Array([
-			Vector3.ZERO,
-			Vector3(side * 0.05, 0.03, -0.15),
-			Vector3(side * 0.10, 0.09, -0.31),
-			Vector3(side * 0.16, 0.18, -0.47),
-		])
-		MB.add_mesh(r_p2, MB.build_lofted_tube(pts2, PackedFloat32Array([0.042, 0.034, 0.020, 0.005]), 8, false, true, Vector2(2.15, 0.24)), flame_chaos_mat)
-
+		var pts1 := PackedVector3Array([Vector3.ZERO, Vector3(side * 0.05, -0.05, -0.18), Vector3(0.0, -0.10, -0.38)])
+		MB.add_mesh(r_p1, MB.build_ribbon_strip(pts1, PackedFloat32Array([0.085, 0.065, 0.015]), true), smoke_flame_mat)
 		chains.append({
-			"nodes": [r_p0, r_p1, r_p2],
-			"base_rots": [base_r0, base_r1, base_r2],
-			"phase": 0.0 if side_i == 0 else PI * 0.85,
-			"amp": 0.25,
-			"speed": 6.4,
+			"nodes": [r_p0, r_p1],
+			"base_rots": [base_r0, base_r1],
+			"phase": float(side_i) * 2.4,
+			"amp": 0.24,
+			"speed": 6.2,
 		})
 
-	# 4) Spiraling Magma-Fire Tornado Coils Around Waist
-	var tornado_root := Node3D.new()
-	tornado_root.name = "NightbringerMagmaTornado"
-	tornado_root.position = Vector3(0.0, -0.06, 0.0)
-	root.add_child(tornado_root)
-
-	for strand_i in 3:
-		var phase_off: float = float(strand_i) * (TAU / 3.0)
-		var pts := PackedVector3Array()
-		var rads := PackedFloat32Array()
-		for s in 19:
-			var u: float = float(s) / 18.0
-			var ang: float = phase_off + u * TAU * 1.48
-			var rad_h: float = lerpf(0.36, 0.70, pow(u, 0.85))
-			var y_h: float = lerpf(-0.34, 0.26, u)
-			pts.append(Vector3(cos(ang) * rad_h, y_h, sin(ang) * rad_h))
-			rads.append(maxf(0.007, 0.040 * sin(u * PI) + 0.009))
-		MB.add_mesh(tornado_root, MB.build_lofted_tube(pts, rads, 8, true, true, Vector2(1.9, 0.36)), magma_vortex_mat)
-
-	var ember_blade := MB.build_blade_mesh(0.44, 0.068, 0.018, 0.10, 7, false)
-	for wi in 4:
-		var ang: float = float(wi) * (TAU * 0.25)
-		var r_w: float = 0.58 + (0.08 if wi % 2 == 0 else -0.04)
-		var y_w: float = -0.14 + float(wi) * 0.11
-		MB.add_mesh(
-			tornado_root,
-			ember_blade,
-			lava_vein_glow,
-			Vector3(cos(ang) * r_w, y_w, sin(ang) * r_w),
-			Vector3(-12.0, -rad_to_deg(ang), 18.0)
-		)
-
-	# 5) Glowing Magma Eyes & Nightbringer Demonic Brow Flare (synced to head_pivot!)
-	var head_ref: Node3D = _rig.get("head_pivot") as Node3D if _rig != null else null
-	var head_fx := Node3D.new()
-	head_fx.name = "NightbringerEyesFX"
-	head_fx.position = Vector3(0.0, 0.39, 0.0)
-	root.add_child(head_fx)
-	for side_i in 2:
-		var side: float = -1.0 if side_i == 0 else 1.0
-		MB.add_sphere(head_fx, 0.028, Vector3(side * 0.072, 0.205, 0.214), eye_magma, Vector3(1.36, 0.55, 0.35))
-		var brow_horn := MB.build_curved_horn(0.16, 0.022, 0.004, side * 0.06, -0.06, 6, 7)
-		MB.add_mesh(head_fx, brow_horn, horn_obsidian, Vector3(side * 0.14, 0.29, 0.10), Vector3(-28.0, 0.0, -side * 34.0))
+	_lol_disable_shadows_recursive(root)
 
 	var anim_parts: Dictionary = {
 		"variant": "yasuo",
 		"root": root,
-		"head_ref": head_ref,
-		"head_fx": head_fx,
-		"tornado_root": tornado_root,
+		"body_root": body_root,
+		"arm_l": arm_l,
+		"arm_r": arm_r,
+		"arm_l_rot": arm_l_rot,
+		"arm_r_rot": arm_r_rot,
+		"sword_pivot": sword_pivot,
 		"mane_root": mane_root,
 		"mane_blades": mane_blades,
 		"demonic_shoulders": demonic_shoulders,
 	}
 	var palette: Dictionary = {
-		"primary": obsidian_body,
-		"primary_rim": magma_crimson,
-		"secondary": Color(0.16, 0.05, 0.04),
-		"hair": Color(1.0, 0.38, 0.08),
-		"iris": Color(1.0, 0.52, 0.08),
-		"rim_color": lava_gold,
+		"primary": Color.html("#18161B"),
+		"primary_rim": Color.html("#FF5A14"),
+		"secondary": Color.html("#46414F"),
+		"hair": Color.html("#FFE359"),
+		"iris": Color.html("#FFE359"),
+		"rim_color": Color.html("#FF5A14"),
 	}
 	return {
+		"replace_human_visual": true,
 		"hide_human_body": false,
-		"rig_scale": 1.06,
-		"hover_y": 0.04,
+		"rig_scale": 1.12,
+		"hover_y": 0.0,
 		"chains": chains,
 		"orbiters": orbiters,
 		"anim_parts": anim_parts,
@@ -671,58 +932,50 @@ static func _anim_yasuo(t: float, dt: float, state: int, attack_phase: String, _
 	var is_charge: bool = (state == 11)
 	var blend: float = clampf(dt * (18.0 if is_active else 10.0), 0.0, 1.0)
 
-	var root_node: Node3D = anim_parts.get("root") as Node3D
-	var head_ref: Node3D = anim_parts.get("head_ref") as Node3D
-	var head_fx: Node3D = anim_parts.get("head_fx") as Node3D
-	if is_instance_valid(head_fx) and is_instance_valid(head_ref) and is_instance_valid(root_node):
-		if root_node.is_inside_tree() and head_ref.is_inside_tree():
-			head_fx.global_transform = head_ref.global_transform
+	var body_root: Node3D = anim_parts.get("body_root") as Node3D
+	if is_instance_valid(body_root):
+		body_root.position.y = lerpf(body_root.position.y, sin(t * 3.8) * 0.015, blend)
+		body_root.rotation = body_root.rotation.lerp(Vector3(0.16 if is_dash else 0.0, sin(t * 1.8) * 0.04, 0.0), blend)
 
-	var tornado: Node3D = anim_parts.get("tornado_root") as Node3D
-	if is_instance_valid(tornado):
-		var spin_spd: float = 4.8
-		var target_scl := Vector3.ONE
-		if is_active:
-			spin_spd = 13.0
-			target_scl = Vector3(1.24, 1.10, 1.24)
-		elif is_dash:
-			spin_spd = 9.5
-			target_scl = Vector3(0.88, 1.08, 0.92)
-		elif is_charge:
-			spin_spd = 8.4
-			target_scl = Vector3(1.16, 1.14, 1.16)
-		tornado.rotation.y += dt * spin_spd
-		tornado.position.y = -0.06 + sin(t * 5.6) * 0.035
-		tornado.scale = tornado.scale.lerp(target_scl, blend)
+	var arm_l: Node3D = anim_parts.get("arm_l") as Node3D
+	var arm_r: Node3D = anim_parts.get("arm_r") as Node3D
+	var al_base: Vector3 = anim_parts.get("arm_l_rot", Vector3.ZERO)
+	var ar_base: Vector3 = anim_parts.get("arm_r_rot", Vector3.ZERO)
+	if is_instance_valid(arm_l):
+		var al_t: Vector3 = al_base + Vector3(sin(t * 3.8) * 0.05, 0.0, 0.0)
+		arm_l.rotation = arm_l.rotation.lerp(al_t, blend)
+	if is_instance_valid(arm_r):
+		var ar_t: Vector3 = ar_base + (Vector3(-0.78, -0.55, -0.18) if is_active else Vector3(cos(t * 3.8) * 0.04, 0.0, 0.0))
+		arm_r.rotation = arm_r.rotation.lerp(ar_t, blend)
 
 	var mane: Node3D = anim_parts.get("mane_root") as Node3D
 	if is_instance_valid(mane):
 		var m_scl := Vector3.ONE * (1.0 + sin(t * 5.0) * 0.04)
 		var m_rx: float = 0.0
 		if is_active:
-			m_scl = Vector3(1.24, 1.20, 1.16)
-			m_rx = deg_to_rad(14.0)
+			m_scl = Vector3(1.18, 1.15, 1.14)
+			m_rx = deg_to_rad(10.0)
 		elif is_dash:
-			m_scl = Vector3(0.92, 1.06, 1.14)
-			m_rx = deg_to_rad(-18.0)
+			m_scl = Vector3(0.94, 1.04, 1.12)
+			m_rx = deg_to_rad(-16.0)
+		elif is_charge:
+			m_scl = Vector3(1.12, 1.12, 1.12)
 		mane.scale = mane.scale.lerp(m_scl, blend)
 		mane.rotation.x = lerpf(mane.rotation.x, m_rx, blend)
 
-	var blades: Array = anim_parts.get("mane_blades", [])
+	var blades: Array = anim_parts.get("mane_blades", []) as Array
 	for item in blades:
 		var entry: Dictionary = item
 		var piv: Node3D = entry.get("node") as Node3D
 		if not is_instance_valid(piv):
 			continue
-		var side: float = float(entry.get("side", 1.0))
 		var tier: int = int(entry.get("tier", 0))
 		var br: Vector3 = entry.get("base_rot", Vector3.ZERO)
-		var flutter: float = sin(t * 6.0 - float(tier) * 0.65) * 0.07
-		var spread_y: float = -side * deg_to_rad(22.0) if is_active else (side * deg_to_rad(24.0) if is_dash else 0.0)
-		var lift_x: float = deg_to_rad(-12.0) if is_active else (deg_to_rad(8.0) if is_dash else 0.0)
-		piv.rotation = piv.rotation.lerp(Vector3(br.x + lift_x + flutter * 0.5, br.y + spread_y + side * flutter, br.z), blend)
+		var flutter: float = sin(t * 6.4 - float(tier) * 0.75) * 0.07
+		var lift_x: float = deg_to_rad(-10.0) if is_active else (deg_to_rad(10.0) if is_dash else 0.0)
+		piv.rotation = piv.rotation.lerp(Vector3(br.x + lift_x + flutter * 0.5, br.y + flutter, br.z), blend)
 
-	var shoulders: Array = anim_parts.get("demonic_shoulders", [])
+	var shoulders: Array = anim_parts.get("demonic_shoulders", []) as Array
 	for item in shoulders:
 		var entry: Dictionary = item
 		var spiv: Node3D = entry.get("node") as Node3D
@@ -731,8 +984,8 @@ static func _anim_yasuo(t: float, dt: float, state: int, attack_phase: String, _
 		var side: float = float(entry.get("side", 1.0))
 		var bp: Vector3 = entry.get("base_pos", Vector3.ZERO)
 		var br: Vector3 = entry.get("base_rot", Vector3.ZERO)
-		var t_pos: Vector3 = bp + (Vector3(side * 0.06, 0.05, 0.08) if is_active else Vector3(0.0, sin(t * 4.2) * 0.02, 0.0))
-		var t_rot: Vector3 = br + (Vector3(deg_to_rad(10.0), deg_to_rad(side * 12.0), 0.0) if is_active else Vector3.ZERO)
+		var t_pos: Vector3 = bp + (Vector3(side * 0.05, 0.04, 0.06) if is_active else Vector3(0.0, sin(t * 3.8) * 0.015, 0.0))
+		var t_rot: Vector3 = br + (Vector3(deg_to_rad(8.0), deg_to_rad(side * 10.0), 0.0) if is_active else Vector3.ZERO)
 		spiv.position = spiv.position.lerp(t_pos, blend)
 		spiv.rotation = spiv.rotation.lerp(t_rot, blend)
 
@@ -1464,3 +1717,12 @@ static func _anim_cyber(t: float, dt: float, state: int, attack_phase: String, _
 
 		dpiv.position = dpiv.position.lerp(target_pos, blend)
 		dpiv.rotation = dpiv.rotation.lerp(target_rot, blend)
+
+
+static func _lol_disable_shadows_recursive(node: Node) -> void:
+	if node == null:
+		return
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch in node.get_children():
+		_lol_disable_shadows_recursive(ch)

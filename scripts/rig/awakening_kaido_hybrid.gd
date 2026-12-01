@@ -1,12 +1,14 @@
 extends RefCounted
 
-# Kaido Stage 2 Awakening: Azure Dragon Hybrid Form (kaido_hybrid / 청룡 인수형 — 최종 각성)
-# Hulking Beast-Man Hybrid inspired by Onigashima Rooftop Kaido:
-#   1) Armored Azure Dragon-Scale Chest, Golden Ventral Plates, Oden Cross Scar, Spiked Pauldrons & Shimenawa Belt
-#   2) Draconic Hybrid Head Crest: Colossal Ivory-to-Obsidian Horns, Wild Obsidian Mane, Jaw Fangs & Golden Brow Aura
-#   3) Articulated 8-Segment Azure Dragon Tail with Golden Scutes, Turquoise Spines & Obsidian/Crimson Tufted Tip
-#   4) Coiling Homuragumo (Flame Cloud Scarf / Hagoromo) arching over shoulders & around forearms
-#   5) Orbiting Conqueror's Haki Black-Crimson Lightning Arcs + Dynamic Attack Whip/Lift Animation
+# Kaido Stage 2 Awakening: Azure Dragon Hybrid Form (kaido_hybrid / 청룡 인수형)
+# Faithful to ref_kaido_hybrid.png & VISUAL_SPEC.md 2-3:
+# - 7.2-head Hulking Giant Warrior (shoulder:waist:ankle = 2.45:1.0:1.25), replace_human_visual = true
+# - Sharp skin/scale contrast: muscular peach chest/abs/biceps/feet (#D69872) + X-scar
+#   vs teal-cyan dragon scales (#1FA3A8 / #0C4F5C / #67E6DF) on shoulders, forearms, face, shins, tail
+# - Colossal U-shaped cream-ivory horns (#EAE1C9) + wild cascading black lion-mane
+# - Purple braided Shimenawa waist rope (#7E2252) + white zigzag paper Shide (#ECEAE4) + tattered black pants
+# - Authentic 8-sided (octagonal) gunmetal spiked Kanabo (#242830 / #555F70)
+# - Black-Core (#080407) + Blazing Crimson-Rim (#F01E38) Conqueror's Haki lightning ribbons (blend_mix!)
 
 const MB := preload("res://scripts/rig/rig_mesh_builder.gd")
 
@@ -16,477 +18,304 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 	var orbiters: Array = []
 	var anim_parts: Dictionary = {}
 
-	var palette: Dictionary = {
-		"primary": Color(0.08, 0.56, 0.78),
-		"rim": Color(0.45, 0.96, 1.0),
-		"secondary": Color(0.14, 0.09, 0.24),
-		"skin": Color(0.10, 0.54, 0.74),
-		"hair": Color(0.06, 0.06, 0.10),
-		"pants": Color(0.14, 0.10, 0.22),
-		"iris": Color(1.0, 0.84, 0.12),
-	}
+	# --- Reference Palette (VISUAL_SPEC 2-3) ---
+	var col_scale_dark := Color.html("#0C4F5C")
+	var col_scale_mid := Color.html("#1FA3A8")
+	var col_scale_rim := Color.html("#67E6DF")
+	var col_skin := Color.html("#C98562")
+	var col_skin_sh := Color.html("#8D4F38")
+	var col_scar := Color.html("#7A2828")
+	var col_horn := Color.html("#EAE1C9")
+	var col_horn_sh := Color.html("#B4AA90")
+	var col_rope := Color.html("#5A1D48")
+	var col_rope_sh := Color.html("#320B26")
+	var col_shide := Color.html("#ECEAE4")
+	var col_pants := Color.html("#191A22")
+	var col_pants_sh := Color.html("#0B0B10")
+	var col_hair := Color.html("#121319")
+	var col_kanabo := Color.html("#242830")
+	var col_spike := Color.html("#6A7486")
 
-	# --- Cel-Shaded & Ink-Outlined Materials ---
-	var scale_mat: ShaderMaterial = MB.make_scale_mat(
-		Color(0.08, 0.56, 0.78),
-		Color(0.03, 0.22, 0.38),
-		Color(0.45, 0.96, 1.0),
-		14.0,
-		0.018
-	)
-	var scale_deep_mat: ShaderMaterial = MB.make_scale_mat(
-		Color(0.05, 0.40, 0.62),
-		Color(0.02, 0.16, 0.30),
-		Color(0.36, 0.90, 1.0),
-		16.0,
-		0.018
-	)
-	var belly_gold_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.92, 0.74, 0.26),
-		Color(1.0, 0.94, 0.62),
-		0.44,
-		0.015
-	)
-	var spine_cyan_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.18, 0.88, 0.98),
-		Color(0.72, 1.0, 1.0),
-		0.58,
-		0.014
-	)
-	var horn_ivory_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.90, 0.86, 0.75),
-		Color(1.0, 0.98, 0.90),
-		0.36,
-		0.018
-	)
-	var horn_obsidian_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.08, 0.08, 0.13),
-		Color(0.44, 0.36, 0.66),
-		0.42,
-		0.018
-	)
-	var mane_obsidian_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.06, 0.06, 0.10),
-		Color(0.28, 0.34, 0.52),
-		0.38,
-		0.016
-	)
-	var scar_crimson_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.70, 0.14, 0.18),
-		Color(1.0, 0.44, 0.38),
-		0.30,
-		0.010
-	)
-	var sash_violet_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.14, 0.09, 0.24),
-		Color(0.56, 0.32, 0.88),
-		0.42,
-		0.016
-	)
-	var tassel_violet_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.32, 0.14, 0.54),
-		Color(0.76, 0.44, 1.0),
-		0.46,
-		0.014
-	)
-	var rope_gold_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.86, 0.76, 0.50),
-		Color(1.0, 0.94, 0.74),
-		0.34,
-		0.016
-	)
-	var metal_gold_mat: StandardMaterial3D = MB.make_metal_mat(
-		Color(0.96, 0.76, 0.24),
-		0.86,
-		0.22,
-		Color(1.0, 0.72, 0.14),
-		0.32,
-		0.014
-	)
-	var fang_ivory_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.96, 0.95, 0.90),
-		Color(1.0, 1.0, 1.0),
-		0.32,
-		0.010
-	)
-	var tail_crimson_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.62, 0.08, 0.16),
-		Color(1.0, 0.34, 0.28),
-		0.46,
-		0.014
-	)
-	var brow_gold_glow: StandardMaterial3D = MB.make_glow_mat(
-		Color(1.0, 0.84, 0.14),
-		2.8,
-		0.92,
-		0.0
-	)
-	var homura_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(1.0, 0.34, 0.08),
-		Color(1.0, 0.82, 0.28),
-		0.80,
-		1.9,
-		2.4,
-		4.5
-	)
-	var homura_core_mat: StandardMaterial3D = MB.make_glow_mat(
-		Color(1.0, 0.76, 0.22),
-		2.2,
-		0.68,
-		0.0
-	)
-	var haki_bolt_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(0.14, 0.02, 0.10),
-		Color(0.98, 0.12, 0.24),
-		0.92,
-		2.6,
-		4.0,
-		7.2
-	)
-	var haki_core_mat: StandardMaterial3D = MB.make_glow_mat(
-		Color(0.96, 0.14, 0.32),
-		3.1,
-		0.86,
-		0.0
-	)
+	var scale_mat: ShaderMaterial = MB.make_scale_mat(col_scale_mid, col_scale_dark, col_scale_rim, 14.0, 0.015, Color(0.03, 0.08, 0.10, 1.0))
+	var skin_mat: ShaderMaterial = MB.make_cel_mat(col_skin, col_skin_sh, Color(1.0, 0.85, 0.72), 0.16, 0.014, Color(0.10, 0.05, 0.04, 1.0), 0.03)
+	var scar_mat: ShaderMaterial = MB.make_cel_mat(col_scar, Color(0.32, 0.10, 0.10), Color(0.85, 0.35, 0.32), 0.15, 0.004, Color.BLACK, 0.04)
+	var horn_mat: ShaderMaterial = MB.make_cel_mat(col_horn, col_horn_sh, Color(1.0, 0.98, 0.92), 0.25, 0.016, Color(0.12, 0.10, 0.08, 1.0), 0.10)
+	var mane_mat: ShaderMaterial = MB.make_cel_mat(col_hair, Color(0.04, 0.04, 0.07), Color(0.28, 0.32, 0.42), 0.32, 0.014, Color(0.02, 0.02, 0.03, 1.0), 0.04)
+	var pants_mat: ShaderMaterial = MB.make_cel_mat(col_pants, col_pants_sh, Color(0.28, 0.30, 0.38), 0.20, 0.015, Color(0.02, 0.02, 0.04, 1.0), 0.04)
+	var rope_mat: ShaderMaterial = MB.make_cel_mat(col_rope, col_rope_sh, Color(0.75, 0.35, 0.62), 0.25, 0.014, Color(0.10, 0.02, 0.07, 1.0), 0.05)
+	var shide_mat: ShaderMaterial = MB.make_cel_mat(col_shide, Color(0.76, 0.75, 0.82), Color.WHITE, 0.20, 0.010, Color(0.14, 0.12, 0.18, 1.0), 0.14)
+	var bracer_mat: ShaderMaterial = MB.make_cel_mat(Color(0.18, 0.13, 0.12), Color(0.09, 0.06, 0.06), Color(0.42, 0.34, 0.30), 0.25, 0.012, Color.BLACK, 0.04)
+	var kanabo_mat: StandardMaterial3D = MB.make_metal_mat(col_kanabo, 0.78, 0.32, Color(-1.0, 0.0, 0.0), 0.0, 0.012)
+	var spike_mat: StandardMaterial3D = MB.make_metal_mat(col_spike, 0.88, 0.24, Color(-1.0, 0.0, 0.0), 0.0, 0.010)
+	var eye_glow: StandardMaterial3D = MB.make_glow_mat(Color(1.0, 0.82, 0.18), 2.8, 1.0)
+	var fang_mat: ShaderMaterial = MB.make_cel_mat(Color(0.97, 0.96, 0.92), Color(0.78, 0.76, 0.72), Color.WHITE, 0.2, 0.008, Color.BLACK, 0.12)
+
+	var body_root := Node3D.new()
+	body_root.name = "KaidoHybridBody"
+	root.add_child(body_root)
 
 	# =========================================================================
-	# 1. ARMORED DRAGON SCALE CHEST, BROAD SHOULDERS, SCAR & SHIMENAWA BELT
+	# 1. HULKING V-TAPER TORSO (Peach Muscle Chest/Abs + Teal Scale Shoulders!)
 	# =========================================================================
-	var chest_root := Node3D.new()
-	chest_root.name = "KaidoHybridChest"
-	root.add_child(chest_root)
+	var pelvis := Node3D.new()
+	pelvis.name = "HybridPelvis"
+	pelvis.position = Vector3(0.0, -0.08, 0.0)
+	body_root.add_child(pelvis)
 
-	# Muscular sculpted azure-scaled pectoral armor plates sweeping from sternum to shoulders
-	for side_idx in 2:
-		var side: float = -1.0 if side_idx == 0 else 1.0
-		var pec_pts := PackedVector3Array([
-			Vector3(side * 0.032, 0.23, 0.215),
-			Vector3(side * 0.125, 0.25, 0.212),
-			Vector3(side * 0.225, 0.28, 0.165),
-			Vector3(side * 0.295, 0.31, 0.085),
+	# Slim muscular waist -> huge broad inverted-triangle upper torso
+	var upper := Node3D.new()
+	upper.name = "HybridUpperTorso"
+	upper.position = Vector3(0.0, 0.06, 0.0)
+	pelvis.add_child(upper)
+
+	var torso_pts := PackedVector3Array([
+		Vector3(0.0, -0.02, 0.0),
+		Vector3(0.0, 0.16, 0.015),
+		Vector3(0.0, 0.36, 0.025),
+		Vector3(0.0, 0.52, 0.0),
+	])
+	var torso_rads := PackedFloat32Array([0.165, 0.205, 0.305, 0.255])
+	MB.add_mesh(upper, MB.build_lofted_tube(torso_pts, torso_rads, 14, true, true, Vector2(1.26, 0.78)), skin_mat)
+
+	# Sculpted muscular peach pectorals & 6-pack abs!
+	for side_val in [-1.0, 1.0]:
+		var side: float = float(side_val)
+		MB.add_sphere(upper, 0.135, Vector3(side * 0.135, 0.36, 0.135), skin_mat, Vector3(1.18, 0.78, 0.75))
+		# Thick teal-scaled trapezius + upper shoulder slope framing neck (exact ref_kaido_hybrid.png transition!)
+		var trap_pts := PackedVector3Array([
+			Vector3(side * 0.09, 0.50, 0.02),
+			Vector3(side * 0.22, 0.48, 0.03),
+			Vector3(side * 0.35, 0.42, 0.01),
 		])
-		var pec_rads := PackedFloat32Array([0.078, 0.108, 0.102, 0.072])
-		var pec_mesh: ArrayMesh = MB.build_lofted_tube(pec_pts, pec_rads, 12, true, true, Vector2(0.74, 1.12))
-		MB.add_mesh(chest_root, pec_mesh, scale_mat)
+		MB.add_mesh(upper, MB.build_lofted_tube(trap_pts, PackedFloat32Array([0.095, 0.125, 0.138]), 10, true, true, Vector2(1.0, 0.85)), scale_mat)
 
-		# Thick sculpted lat/ribcage scale bolster wrapping sides & upper back
+		# Lateral teal-scaled rib patches wrapping outer torso
 		var lat_pts := PackedVector3Array([
-			Vector3(side * 0.18, 0.04, 0.12),
-			Vector3(side * 0.26, 0.16, 0.02),
-			Vector3(side * 0.28, 0.29, -0.10),
-			Vector3(side * 0.16, 0.36, -0.20),
+			Vector3(side * 0.16, 0.06, 0.02),
+			Vector3(side * 0.25, 0.24, -0.02),
+			Vector3(side * 0.28, 0.40, -0.06),
 		])
-		var lat_rads := PackedFloat32Array([0.062, 0.088, 0.096, 0.076])
-		var lat_mesh: ArrayMesh = MB.build_lofted_tube(lat_pts, lat_rads, 10, true, true, Vector2(0.85, 1.05))
-		MB.add_mesh(chest_root, lat_mesh, scale_deep_mat)
+		MB.add_mesh(upper, MB.build_lofted_tube(lat_pts, PackedFloat32Array([0.070, 0.105, 0.120]), 10, true, true, Vector2(0.85, 1.05)), scale_mat)
 
-	# Upper scaled trapezius / collar armor ring framing the neck
-	var collar_mesh: ArrayMesh = MB.build_band_ring(0.205, 0.185, 0.088, 0.036, 20)
-	MB.add_mesh(chest_root, collar_mesh, scale_deep_mat, Vector3(0.0, 0.37, -0.01))
-	var collar_trim: ArrayMesh = MB.build_band_ring(0.225, 0.202, 0.024, 0.014, 20)
-	MB.add_mesh(chest_root, collar_trim, metal_gold_mat, Vector3(0.0, 0.33, -0.01))
+	# 3 rows of sculpted peach 6-pack abs
+	for ai in 3:
+		var ay: float = 0.22 - float(ai) * 0.072
+		for side_val in [-1.0, 1.0]:
+			var side: float = float(side_val)
+			MB.add_sphere(upper, 0.048, Vector3(side * 0.052, ay, 0.168 - float(ai) * 0.008), skin_mat, Vector3(1.05, 0.72, 0.55))
 
-	# Upper back dorsal ridge spines descending between the shoulder blades
-	for d_i in 4:
-		var d_t: float = float(d_i) / 3.0
-		var spine_m: ArrayMesh = MB.build_faceted_shard(0.19 - d_t * 0.04, 0.036 - d_t * 0.006, 6, 0.28)
-		MB.add_mesh(
-			chest_root,
-			spine_m,
-			spine_cyan_mat,
-			Vector3(0.0, 0.34 - d_t * 0.32, -0.205 - d_t * 0.02),
-			Vector3(-108.0 - d_t * 8.0, 0.0, 0.0)
-		)
-
-	# Segmented golden dragon abdominal plates on front (z = +0.17..+0.22)
-	for ab_i in 4:
-		var ab_t: float = float(ab_i) / 3.0
-		var y_ab: float = 0.155 - ab_t * 0.205
-		var half_w: float = lerpf(0.155, 0.120, ab_t)
-		var z_mid: float = lerpf(0.216, 0.196, ab_t)
-		var z_edge: float = lerpf(0.174, 0.168, ab_t)
-		var ab_pts := PackedVector3Array([
-			Vector3(-half_w, y_ab + 0.010, z_edge),
-			Vector3(-half_w * 0.52, y_ab + 0.002, z_mid - 0.004),
-			Vector3(0.0, y_ab - 0.008, z_mid),
-			Vector3(half_w * 0.52, y_ab + 0.002, z_mid - 0.004),
-			Vector3(half_w, y_ab + 0.010, z_edge),
-		])
-		var ab_rads := PackedFloat32Array([0.022, 0.032, 0.036, 0.032, 0.022])
-		var ab_mesh: ArrayMesh = MB.build_lofted_tube(ab_pts, ab_rads, 10, true, true, Vector2(0.55, 0.92))
-		MB.add_mesh(chest_root, ab_mesh, belly_gold_mat)
-
-	# Iconic X-shaped Oden battle scar across right pectoral & upper ribs
-	var scar_a_pts := PackedVector3Array([
-		Vector3(0.045, 0.245, 0.232),
-		Vector3(0.105, 0.185, 0.236),
-		Vector3(0.168, 0.122, 0.212),
-	])
-	var scar_b_pts := PackedVector3Array([
-		Vector3(0.172, 0.238, 0.214),
-		Vector3(0.106, 0.184, 0.238),
-		Vector3(0.042, 0.126, 0.228),
-	])
-	var scar_rads := PackedFloat32Array([0.006, 0.015, 0.006])
-	MB.add_mesh(chest_root, MB.build_lofted_tube(scar_a_pts, scar_rads, 8, true, true, Vector2(1.0, 0.45)), scar_crimson_mat)
-	MB.add_mesh(chest_root, MB.build_lofted_tube(scar_b_pts, scar_rads, 8, true, true, Vector2(1.0, 0.45)), scar_crimson_mat)
-
-	# Massive Spiked Dragon-Scale Shoulder Pauldrons (x = +/-0.36, y = 0.34)
-	for side_idx in 2:
-		var side: float = -1.0 if side_idx == 0 else 1.0
-		var pauldron := Node3D.new()
-		pauldron.name = "DragonPauldron_%s" % ("L" if side < 0.0 else "R")
-		pauldron.position = Vector3(side * 0.36, 0.34, 0.0)
-		chest_root.add_child(pauldron)
-
-		# Layered arched dragon-scale dome shells
-		for tier in 2:
-			var t_f: float = float(tier)
-			var arch_pts := PackedVector3Array([
-				Vector3(-side * 0.06, 0.06 - t_f * 0.055, -0.145),
-				Vector3(side * 0.02, 0.10 - t_f * 0.060, -0.065),
-				Vector3(side * 0.06, 0.09 - t_f * 0.065, 0.010),
-				Vector3(side * 0.02, 0.08 - t_f * 0.060, 0.085),
-				Vector3(-side * 0.06, 0.04 - t_f * 0.055, 0.145),
-			])
-			var arch_rads := PackedFloat32Array([
-				0.048 + t_f * 0.008,
-				0.078 + t_f * 0.012,
-				0.090 + t_f * 0.014,
-				0.076 + t_f * 0.012,
-				0.046 + t_f * 0.008,
-			])
-			var arch_mesh: ArrayMesh = MB.build_lofted_tube(arch_pts, arch_rads, 10, true, true, Vector2(1.22, 0.68))
-			MB.add_mesh(pauldron, arch_mesh, scale_deep_mat if tier == 0 else scale_mat)
-
-		# Golden armored trim arc along lower pauldron rim
-		var rim_pts := PackedVector3Array([
-			Vector3(side * 0.04, -0.055, -0.13),
-			Vector3(side * 0.115, -0.065, 0.0),
-			Vector3(side * 0.04, -0.055, 0.13),
-		])
-		var rim_rads := PackedFloat32Array([0.016, 0.024, 0.016])
-		MB.add_mesh(pauldron, MB.build_lofted_tube(rim_pts, rim_rads, 8, true, true), metal_gold_mat)
-
-		# Three jagged dragon spikes bursting upward/outward from each pauldron
-		var main_spike: ArrayMesh = MB.build_curved_horn(0.30, 0.046, 0.007, side * 0.11, -0.04, 7, 10)
-		MB.add_mesh(pauldron, main_spike, horn_obsidian_mat, Vector3(side * 0.04, 0.08, 0.0), Vector3(-6.0, 0.0, -side * 34.0))
-		var front_spike: ArrayMesh = MB.build_faceted_shard(0.21, 0.032, 6, 0.28)
-		MB.add_mesh(pauldron, front_spike, spine_cyan_mat, Vector3(side * 0.07, 0.05, 0.085), Vector3(24.0, 0.0, -side * 46.0))
-		var back_spike: ArrayMesh = MB.build_faceted_shard(0.23, 0.034, 6, 0.28)
-		MB.add_mesh(pauldron, back_spike, spine_cyan_mat, Vector3(side * 0.06, 0.06, -0.095), Vector3(-28.0, 0.0, -side * 42.0))
-
-	# Dark Warlord Shimenawa Rope Belt + Violet Sash Tassets + Purple Tassels
-	var belt_root := Node3D.new()
-	belt_root.name = "ShimenawaBelt"
-	belt_root.position = Vector3(0.0, -0.095, 0.0)
-	chest_root.add_child(belt_root)
-
-	# Dark violet inner sash ring
-	var sash_band: ArrayMesh = MB.build_band_ring(0.218, 0.198, 0.135, 0.028, 22)
-	MB.add_mesh(belt_root, sash_band, sash_violet_mat, Vector3(0.0, -0.01, 0.0))
-
-	# Double-braided thick shimenawa rope encircling the waist
-	var rope_segs: int = 22
-	for strand in 2:
-		var phase_off: float = float(strand) * PI
-		var rope_pts := PackedVector3Array()
-		var rope_rads := PackedFloat32Array()
-		for ri in rope_segs + 1:
-			var ang: float = (float(ri) / float(rope_segs)) * TAU
-			var wave: float = sin(ang * 5.0 + phase_off)
-			var rx: float = 0.258 + wave * 0.014
-			var rz: float = 0.236 + wave * 0.014
-			var ry: float = cos(ang * 5.0 + phase_off) * 0.016
-			rope_pts.append(Vector3(cos(ang) * rx, ry, sin(ang) * rz))
-			rope_rads.append(0.036 + 0.008 * sin(ang * 2.0))
-		MB.add_mesh(belt_root, MB.build_lofted_tube(rope_pts, rope_rads, 9, false, false), rope_gold_mat)
-
-	# Front ceremonial shimenawa knot & gold clasp ring
-	MB.add_torus(belt_root, 0.042, 0.072, Vector3(0.0, 0.0, 0.245), rope_gold_mat, Vector3(90.0, 0.0, 0.0))
-	MB.add_sphere(belt_root, 0.045, Vector3(0.0, 0.0, 0.262), metal_gold_mat, Vector3(1.15, 0.92, 0.72))
-
-	# Flowing dark violet warlord hip/back sash panels (curved sculpted cape plates)
-	var back_sash: ArrayMesh = MB.build_curved_cape(0.42, 0.56, 0.44, 0.12, -0.10, 7, 5, 0.024)
-	MB.add_mesh(belt_root, back_sash, sash_violet_mat, Vector3(0.0, -0.26, -0.16))
-
-	# 4 heavy sculpted purple shimenawa rope tassels hanging at hips & front flanks
-	var tassel_defs: Array = [
-		[Vector3(-0.155, -0.02, 0.205), -0.06, 0.05],
-		[Vector3(0.155, -0.02, 0.205), 0.06, 0.05],
-		[Vector3(-0.265, -0.01, 0.03), -0.10, -0.03],
-		[Vector3(0.265, -0.01, 0.03), 0.10, -0.03],
-	]
-	for t_idx in tassel_defs.size():
-		var td: Array = tassel_defs[t_idx]
-		var t_pos: Vector3 = td[0]
-		var flare_x: float = float(td[1])
-		var flare_z: float = float(td[2])
-		var tas_pts := PackedVector3Array([
-			t_pos,
-			t_pos + Vector3(flare_x * 0.4, -0.11, flare_z * 0.4),
-			t_pos + Vector3(flare_x * 0.85, -0.24, flare_z * 0.8),
-			t_pos + Vector3(flare_x * 1.15, -0.36, flare_z * 1.05),
-		])
-		var tas_rads := PackedFloat32Array([0.022, 0.034, 0.048, 0.024])
-		MB.add_mesh(belt_root, MB.build_lofted_tube(tas_pts, tas_rads, 9, true, true), tassel_violet_mat)
-		MB.add_torus(belt_root, 0.020, 0.034, t_pos + Vector3(flare_x * 0.15, -0.04, flare_z * 0.15), metal_gold_mat)
+	# Iconic X-shaped Oden battle scar across right lower pec/ribs!
+	var scar_a := PackedVector3Array([Vector3(0.055, 0.30, 0.215), Vector3(0.115, 0.245, 0.225), Vector3(0.175, 0.190, 0.200)])
+	var scar_b := PackedVector3Array([Vector3(0.175, 0.295, 0.200), Vector3(0.115, 0.245, 0.226), Vector3(0.055, 0.195, 0.212)])
+	MB.add_mesh(upper, MB.build_lofted_tube(scar_a, PackedFloat32Array([0.006, 0.013, 0.006]), 6, true, true), scar_mat)
+	MB.add_mesh(upper, MB.build_lofted_tube(scar_b, PackedFloat32Array([0.006, 0.013, 0.006]), 6, true, true), scar_mat)
 
 	# =========================================================================
-	# 2. DRACONIC HYBRID HEAD CREST, COLOSSAL HORNS, WILD MANE & JAW FANGS
-	#    (Framed cleanly at y = 0.42..0.72 around head without clipping face)
+	# 2. PURPLE SHIMENAWA BELT, WHITE PAPER SHIDE & TATTERED BLACK PANTS
 	# =========================================================================
-	var head_crest := Node3D.new()
-	head_crest.name = "KaidoHeadCrest"
-	root.add_child(head_crest)
+	MB.add_cyl(pelvis, 0.195, 0.215, 0.16, Vector3(0.0, 0.0, 0.0), pants_mat, Vector3.ZERO, 14)
 
-	# Massive Double-Layered Ivory-to-Obsidian Bull/Dragon Horns
-	for side_idx in 2:
-		var side: float = -1.0 if side_idx == 0 else 1.0
-		var horn_anchor := Node3D.new()
-		horn_anchor.position = Vector3(side * 0.165, 0.695, 0.025)
-		head_crest.add_child(horn_anchor)
-
-		# Golden base ring around horn socket
-		MB.add_torus(horn_anchor, 0.046, 0.068, Vector3(0.0, 0.01, 0.0), metal_gold_mat, Vector3(-14.0, 0.0, -side * 48.0))
-
-		# Layer 1: Thick curved ivory bull-horn shaft sweeping wide & outward
-		var ivory_pts := PackedVector3Array([
-			Vector3(0.0, 0.0, 0.0),
-			Vector3(side * 0.12, 0.055, 0.015),
-			Vector3(side * 0.24, 0.135, 0.010),
-			Vector3(side * 0.34, 0.245, -0.020),
-		])
-		var ivory_rads := PackedFloat32Array([0.064, 0.058, 0.050, 0.042])
-		MB.add_mesh(horn_anchor, MB.build_lofted_tube(ivory_pts, ivory_rads, 12, true, true), horn_ivory_mat)
-
-		# Layer 2: Dramatic obsidian dragon-bull upper sweep curving sharply skyward & inward
-		var obs_pts := PackedVector3Array([
-			Vector3(side * 0.32, 0.225, -0.015),
-			Vector3(side * 0.41, 0.345, -0.040),
-			Vector3(side * 0.44, 0.475, -0.025),
-			Vector3(side * 0.39, 0.595, 0.020),
-			Vector3(side * 0.31, 0.685, 0.065),
-		])
-		var obs_rads := PackedFloat32Array([0.045, 0.039, 0.030, 0.018, 0.006])
-		MB.add_mesh(horn_anchor, MB.build_lofted_tube(obs_pts, obs_rads, 12, true, true), horn_obsidian_mat)
-
-		# Secondary jagged obsidian dragon-antler tine branching backward/upward
-		var sub_horn: ArrayMesh = MB.build_curved_horn(0.26, 0.026, 0.005, side * 0.08, -0.10, 7, 9)
-		MB.add_mesh(horn_anchor, sub_horn, horn_obsidian_mat, Vector3(side * 0.24, 0.145, -0.01), Vector3(-34.0, 0.0, -side * 38.0))
-
-	# Wild Cascading Spiky Black-Obsidian Lion-Mane (back & upper sides, y = 0.42..0.74, z <= -0.10)
-	# Upper crown wild spikes fanning back & upward
-	for c_i in 5:
-		var frac: float = (float(c_i) / 4.0) * 2.0 - 1.0 # -1..+1
-		var c_len: float = 0.36 - absf(frac) * 0.06
-		var c_mesh: ArrayMesh = MB.build_curved_horn(c_len, 0.066, 0.008, frac * 0.12, -0.16, 7, 9)
+	# Thick braided ceremonial purple Shimenawa rope belt (#5A1D48) + white jagged paper Shide
+	for ri in 16:
+		var ang: float = (float(ri) / 16.0) * TAU
+		var bead_pos := Vector3(cos(ang) * 0.205, 0.045, sin(ang) * 0.168)
 		MB.add_mesh(
-			head_crest,
-			c_mesh,
-			mane_obsidian_mat,
-			Vector3(frac * 0.14, 0.72 - absf(frac) * 0.04, -0.115 - (1.0 - absf(frac)) * 0.04),
-			Vector3(-56.0, 0.0, -frac * 34.0)
+			pelvis,
+			MB.build_lofted_tube(
+				PackedVector3Array([Vector3(0.0, -0.025, 0.0), Vector3(0.0, 0.025, 0.0)]),
+				PackedFloat32Array([0.036, 0.036]), 8, true, true, Vector2(1.25, 0.88)
+			),
+			rope_mat,
+			bead_pos,
+			Vector3(0.0, -rad_to_deg(ang), 14.0)
 		)
+	MB.add_sphere(pelvis, 0.056, Vector3(0.0, 0.048, 0.185), rope_mat, Vector3(1.3, 0.9, 0.85))
 
-	# Mid-mane wild collar locks sweeping behind cheeks/ears & over shoulders
-	for m_i in 6:
-		var frac: float = (float(m_i) / 5.0) * 2.0 - 1.0
-		var m_len: float = 0.46 + (1.0 - absf(frac)) * 0.10
-		var m_mesh: ArrayMesh = MB.build_curved_horn(m_len, 0.072, 0.010, frac * 0.15, -0.12, 8, 9)
-		MB.add_mesh(
-			head_crest,
-			m_mesh,
-			mane_obsidian_mat,
-			Vector3(frac * 0.21, 0.62 - absf(frac) * 0.05, -0.15 - (1.0 - absf(frac)) * 0.06),
-			Vector3(-126.0, 0.0, -frac * 26.0)
-		)
-
-	# Deep cascading back mane spikes flowing down the dorsal spine
-	for b_i in 4:
-		var frac: float = (float(b_i) / 3.0) * 2.0 - 1.0
-		var b_mesh: ArrayMesh = MB.build_curved_horn(0.54, 0.078, 0.012, frac * 0.10, -0.14, 8, 9)
-		MB.add_mesh(
-			head_crest,
-			b_mesh,
-			mane_obsidian_mat,
-			Vector3(frac * 0.15, 0.48, -0.21),
-			Vector3(-150.0, 0.0, -frac * 16.0)
-		)
-
-	# Fierce Dragon Snout Half-Mask / Lower Jaw Plate & Curved Fangs (sits cleanly at y = 0.44..0.52)
-	var jaw_pts := PackedVector3Array([
-		Vector3(-0.155, 0.515, 0.085),
-		Vector3(-0.115, 0.478, 0.188),
-		Vector3(0.0, 0.455, 0.242),
-		Vector3(0.115, 0.478, 0.188),
-		Vector3(0.155, 0.515, 0.085),
-	])
-	var jaw_rads := PackedFloat32Array([0.026, 0.036, 0.040, 0.036, 0.026])
-	MB.add_mesh(head_crest, MB.build_lofted_tube(jaw_pts, jaw_rads, 10, true, true, Vector2(0.88, 1.15)), scale_mat)
-
-	# Chin golden scale guard under snout mask
-	var chin_pts := PackedVector3Array([
-		Vector3(-0.075, 0.442, 0.175),
-		Vector3(0.0, 0.428, 0.232),
-		Vector3(0.075, 0.442, 0.175),
-	])
-	var chin_rads := PackedFloat32Array([0.018, 0.026, 0.018])
-	MB.add_mesh(head_crest, MB.build_lofted_tube(chin_pts, chin_rads, 8, true, true), belly_gold_mat)
-
-	# 4 sharp upward-curving ivory dragon fangs + Kaido's iconic long obsidian mustache tendrils
-	for side_idx in 2:
-		var side: float = -1.0 if side_idx == 0 else 1.0
-		var main_fang: ArrayMesh = MB.build_curved_horn(0.078, 0.015, 0.003, side * 0.014, 0.022, 6, 8)
-		MB.add_mesh(head_crest, main_fang, fang_ivory_mat, Vector3(side * 0.068, 0.482, 0.224), Vector3(12.0, 0.0, -side * 10.0))
-		var side_fang: ArrayMesh = MB.build_curved_horn(0.056, 0.012, 0.003, side * 0.012, 0.014, 5, 8)
-		MB.add_mesh(head_crest, side_fang, fang_ivory_mat, Vector3(side * 0.106, 0.488, 0.192), Vector3(8.0, 0.0, -side * 16.0))
-
-		# Long sweeping obsidian dragon-warlord mustache framing the jaw
-		var stache_pts := PackedVector3Array([
-			Vector3(side * 0.065, 0.505, 0.232),
-			Vector3(side * 0.165, 0.485, 0.228),
-			Vector3(side * 0.265, 0.420, 0.195),
-			Vector3(side * 0.340, 0.315, 0.160),
-			Vector3(side * 0.375, 0.215, 0.175),
+	# Twin hanging white zigzag paper Shide (#ECEAE4) on front belt
+	for ss in [-1.0, 1.0]:
+		var s: float = float(ss)
+		var shide_pts := PackedVector3Array([
+			Vector3(s * 0.065, 0.02, 0.215),
+			Vector3(s * 0.085, -0.05, 0.222),
+			Vector3(s * 0.055, -0.10, 0.228),
+			Vector3(s * 0.095, -0.17, 0.232),
+			Vector3(s * 0.065, -0.23, 0.235),
 		])
-		var stache_rads := PackedFloat32Array([0.018, 0.020, 0.016, 0.011, 0.004])
-		MB.add_mesh(head_crest, MB.build_lofted_tube(stache_pts, stache_rads, 8, true, true), mane_obsidian_mat)
+		MB.add_mesh(pelvis, MB.build_ribbon_strip(shide_pts, PackedFloat32Array([0.042, 0.048, 0.048, 0.052, 0.036]), false, false), shide_mat)
 
-	# Glowing Golden Brow Aura & Piercing Slit-Eye Flare (above eyes, never obscuring face)
-	var brow_aura_root := Node3D.new()
-	brow_aura_root.name = "GoldenBrowAura"
-	head_crest.add_child(brow_aura_root)
-	for side_idx in 2:
-		var side: float = -1.0 if side_idx == 0 else 1.0
+	# Tattered dark waist loincloth flap
+	var front_flap := MB.build_curved_plate(0.18, 0.17, 72.0, 0.28, 0.018, 6, 4, 0.05)
+	MB.add_mesh(pelvis, front_flap, pants_mat, Vector3(0.0, -0.14, 0.02))
+	MB.add_mesh(pelvis, front_flap, pants_mat, Vector3(0.0, -0.14, -0.02), Vector3(0.0, 180.0, 0.0))
+
+	# =========================================================================
+	# 3. MUSCULAR LEGS (Black Tattered Trousers -> Teal Scale Shins -> Bare Clawed Feet at y=-0.90)
+	# =========================================================================
+	var thigh_pts := PackedVector3Array([Vector3(0.0, 0.02, 0.0), Vector3(0.0, -0.18, 0.01), Vector3(0.0, -0.38, 0.0)])
+	var thigh_mesh: ArrayMesh = MB.build_lofted_tube(thigh_pts, PackedFloat32Array([0.135, 0.148, 0.118]), 12, true, true)
+	var shin_pts := PackedVector3Array([Vector3(0.0, 0.02, 0.0), Vector3(0.0, -0.16, -0.01), Vector3(0.0, -0.36, 0.0)])
+	var shin_mesh: ArrayMesh = MB.build_lofted_tube(shin_pts, PackedFloat32Array([0.098, 0.112, 0.072]), 12, true, true)
+
+	var leg_pivs: Array = []
+	var knee_pivs: Array = []
+	for side_val in [-1.0, 1.0]:
+		var side: float = float(side_val)
+		var l_piv := Node3D.new()
+		l_piv.position = Vector3(side * 0.155, -0.04, 0.0)
+		var l_base := Vector3(deg_to_rad(-8.0), side * deg_to_rad(-12.0), side * deg_to_rad(8.0))
+		l_piv.rotation = l_base
+		pelvis.add_child(l_piv)
+		MB.add_mesh(l_piv, thigh_mesh, pants_mat)
+
+		var k_piv := Node3D.new()
+		k_piv.position = Vector3(0.0, -0.38, 0.0)
+		var k_base := Vector3(deg_to_rad(10.0), 0.0, -side * deg_to_rad(5.0))
+		k_piv.rotation = k_base
+		l_piv.add_child(k_piv)
+		MB.add_mesh(k_piv, shin_mesh, scale_mat)
+		MB.add_torus(k_piv, 0.098, 0.114, Vector3(0.0, -0.04, 0.0), rope_mat)
+
+		# Bare muscular peach feet grounded at y = -0.90 (-0.08 -0.04 -0.38 -0.40 = -0.90!)
+		MB.add_sphere(k_piv, 0.074, Vector3(0.0, -0.365, 0.065), skin_mat, Vector3(1.05, 0.48, 1.65))
+		for ti in 4:
+			var tx: float = (float(ti) - 1.5) * 0.032
+			MB.add_mesh(k_piv, MB.build_curved_horn(0.052, 0.011, 0.002, 0.0, 0.01, 4, 5), mane_mat, Vector3(tx, -0.385, 0.165), Vector3(82.0, 0.0, 0.0))
+
+		leg_pivs.append({"node": l_piv, "base": l_base, "side": side})
+		knee_pivs.append({"node": k_piv, "base": k_base, "side": side})
+
+	# =========================================================================
+	# 4. TEAL DRAGON-MAN HEAD, U-SHAPED IVORY HORNS & WILD BLACK LION MANE
+	# =========================================================================
+	var head_piv := Node3D.new()
+	head_piv.name = "HybridHead"
+	head_piv.position = Vector3(0.0, 0.56, 0.02)
+	upper.add_child(head_piv)
+
+	# Thick scaled neck + draconic face + snout ridge
+	MB.add_cyl(head_piv, 0.105, 0.125, 0.12, Vector3(0.0, 0.03, 0.0), scale_mat, Vector3.ZERO, 10)
+	MB.add_sphere(head_piv, 0.135, Vector3(0.0, 0.16, 0.02), scale_mat, Vector3(0.96, 1.12, 1.06))
+	# Dark eye-socket recesses so fierce golden-crimson eyes glow vividly!
+	var dark_socket_mat: ShaderMaterial = MB.make_cel_mat(Color(0.04, 0.05, 0.08), Color.BLACK, Color.BLACK, 0.0, 0.002, Color.BLACK, 0.0)
+
+	# Fierce brow, glowing eyes, fangs, beard, long mustache, colossal U-shaped ivory horns!
+	for side_val in [-1.0, 1.0]:
+		var side: float = float(side_val)
 		var brow_pts := PackedVector3Array([
-			Vector3(side * 0.022, 0.630, 0.212),
-			Vector3(side * 0.088, 0.652, 0.214),
-			Vector3(side * 0.165, 0.682, 0.180),
-			Vector3(side * 0.228, 0.720, 0.120),
+			Vector3(side * 0.012, 0.205, 0.148),
+			Vector3(side * 0.068, 0.228, 0.140),
+			Vector3(side * 0.115, 0.246, 0.095),
 		])
-		var brow_rads := PackedFloat32Array([0.007, 0.014, 0.012, 0.004])
-		MB.add_mesh(brow_aura_root, MB.build_lofted_tube(brow_pts, brow_rads, 8, true, true), brow_gold_glow)
-		# Golden glowing draconic eye-glint trail at outer corner of eyes
-		var glint_pts := PackedVector3Array([
-			Vector3(side * 0.098, 0.596, 0.214),
-			Vector3(side * 0.155, 0.608, 0.194),
-			Vector3(side * 0.205, 0.628, 0.155),
+		MB.add_mesh(head_piv, MB.build_lofted_tube(brow_pts, PackedFloat32Array([0.018, 0.024, 0.014]), 7, true, true), scale_mat)
+		MB.add_sphere(head_piv, 0.028, Vector3(side * 0.054, 0.184, 0.136), dark_socket_mat, Vector3(1.35, 0.72, 0.55))
+		MB.add_sphere(head_piv, 0.020, Vector3(side * 0.054, 0.186, 0.145), eye_glow, Vector3(1.25, 0.52, 0.45))
+
+		# Snarling fangs + drooping dragon mustache
+		MB.add_mesh(head_piv, MB.build_curved_horn(0.036, 0.008, 0.002, side * 0.004, 0.006, 4, 6), fang_mat, Vector3(side * 0.042, 0.095, 0.152), Vector3(8.0, 0.0, -side * 10.0))
+		var stache := PackedVector3Array([
+			Vector3(side * 0.045, 0.132, 0.155),
+			Vector3(side * 0.135, 0.105, 0.148),
+			Vector3(side * 0.205, 0.015, 0.120),
+			Vector3(side * 0.225, -0.095, 0.115),
 		])
-		var glint_rads := PackedFloat32Array([0.006, 0.009, 0.002])
-		MB.add_mesh(brow_aura_root, MB.build_lofted_tube(glint_pts, glint_rads, 6, true, true), brow_gold_glow)
-	anim_parts["brow_aura"] = brow_aura_root
+		MB.add_mesh(head_piv, MB.build_lofted_tube(stache, PackedFloat32Array([0.015, 0.016, 0.012, 0.004]), 7, true, true), mane_mat)
+
+		# Colossal U-shaped Ivory Bull Horns (span = 0.85x shoulder width!)
+		var horn_pts := PackedVector3Array([
+			Vector3(side * 0.10, 0.235, 0.03),
+			Vector3(side * 0.23, 0.255, 0.06),
+			Vector3(side * 0.37, 0.345, 0.07),
+			Vector3(side * 0.43, 0.515, 0.04),
+			Vector3(side * 0.39, 0.685, 0.01),
+		])
+		MB.add_mesh(head_piv, MB.build_lofted_tube(horn_pts, PackedFloat32Array([0.052, 0.048, 0.042, 0.028, 0.007]), 10, true, true), horn_mat)
+
+	# Snarling mouth & spiked black beard
+	MB.add_sphere(head_piv, 0.042, Vector3(0.0, 0.108, 0.135), scar_mat, Vector3(1.38, 0.48, 0.45))
+	MB.add_mesh(head_piv, MB.build_curved_horn(0.14, 0.034, 0.006, 0.0, 0.02, 5, 7), mane_mat, Vector3(0.0, 0.072, 0.132), Vector3(164.0, 0.0, 0.0))
+
+	# Lush swept-back Black Lion-Mane Cap + Cascading Dread-Locks tucked smoothly into scalp!
+	MB.add_sphere(head_piv, 0.148, Vector3(0.0, 0.205, -0.028), mane_mat, Vector3(1.08, 0.96, 1.10))
+	for mi in 9:
+		var frac: float = (float(mi) / 8.0) * 2.0 - 1.0
+		var lock_len: float = 0.56 + (1.0 - absf(frac)) * 0.18
+		var lock_m: ArrayMesh = MB.build_curved_horn(lock_len, 0.062, 0.008, frac * 0.12, -0.12, 7, 8)
+		MB.add_mesh(head_piv, lock_m, mane_mat, Vector3(frac * 0.13, 0.15 - absf(frac) * 0.04, -0.09), Vector3(-118.0, 0.0, -frac * 28.0))
+	for bi in 6:
+		var bf: float = (float(bi) / 5.0) * 2.0 - 1.0
+		var back_lock: ArrayMesh = MB.build_curved_horn(0.68, 0.076, 0.012, bf * 0.12, -0.10, 7, 8)
+		MB.add_mesh(head_piv, back_lock, mane_mat, Vector3(bf * 0.18, 0.09, -0.15), Vector3(-156.0, 0.0, -bf * 18.0))
 
 	# =========================================================================
-	# 3. POWERFUL 8-SEGMENT ARTICULATED AZURE DRAGON TAIL
-	#    (r = 0.20 tapering to 0.045, azure scales, golden scutes, turquoise spines, crimson/obsidian tuft)
+	# 5. MASSIVE ARMS (Teal Scale Deltoids -> Peach Biceps -> Scaled Forearms -> KANABO!)
+	# =========================================================================
+	var upper_arm_pts := PackedVector3Array([Vector3(0.0, 0.02, 0.0), Vector3(0.0, -0.16, 0.015), Vector3(0.0, -0.32, 0.03)])
+	var upper_arm_mesh: ArrayMesh = MB.build_lofted_tube(upper_arm_pts, PackedFloat32Array([0.118, 0.112, 0.092]), 10, true, true)
+	var forearm_pts := PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(0.0, -0.02, 0.16), Vector3(0.0, 0.0, 0.34)])
+	var forearm_mesh: ArrayMesh = MB.build_lofted_tube(forearm_pts, PackedFloat32Array([0.092, 0.112, 0.082]), 10, true, true)
+
+	# --- RIGHT ARM (+X): Holds 8-sided Spiked Kanabo cleanly behind/beside shoulder! ---
+	var r_arm := Node3D.new()
+	r_arm.name = "HybridRightArm"
+	r_arm.position = Vector3(0.39, 0.44, 0.0)
+	var r_arm_base := Vector3(deg_to_rad(-16.0), deg_to_rad(14.0), deg_to_rad(28.0))
+	r_arm.rotation = r_arm_base
+	upper.add_child(r_arm)
+	MB.add_sphere(r_arm, 0.145, Vector3(0.0, 0.0, 0.0), scale_mat, Vector3(1.12, 1.05, 1.08))
+	MB.add_mesh(r_arm, upper_arm_mesh, skin_mat)
+
+	var r_elbow := Node3D.new()
+	r_elbow.name = "HybridRightElbow"
+	r_elbow.position = Vector3(0.0, -0.32, 0.03)
+	var r_elbow_base := Vector3(deg_to_rad(-36.0), deg_to_rad(14.0), deg_to_rad(6.0))
+	r_elbow.rotation = r_elbow_base
+	r_arm.add_child(r_elbow)
+	MB.add_mesh(r_elbow, forearm_mesh, scale_mat)
+	MB.add_cyl(r_elbow, 0.092, 0.086, 0.12, Vector3(0.0, 0.0, 0.25), bracer_mat, Vector3(90.0, 0.0, 0.0), 10)
+	# Sculpted clenched dragon-clawed fist gripping Kanabo!
+	MB.add_mesh(r_elbow, MB.build_lofted_tube(PackedVector3Array([Vector3(0.0, -0.02, 0.32), Vector3(0.0, 0.01, 0.42)]), PackedFloat32Array([0.072, 0.082]), 10, true, true, Vector2(1.15, 0.92)), skin_mat)
+	for fi in 4:
+		var fx: float = (float(fi) - 1.5) * 0.032
+		MB.add_mesh(r_elbow, MB.build_curved_horn(0.065, 0.016, 0.004, 0.0, -0.02, 4, 6), mane_mat, Vector3(fx, 0.055, 0.39), Vector3(-115.0, 0.0, 0.0))
+
+	# Authentic 8-sided Hassaikai Kanabo angled boldly forward-outward (+X,+Y,+Z) inside frame!
+	var kanabo_root := Node3D.new()
+	kanabo_root.name = "HassaikaiKanabo"
+	kanabo_root.position = Vector3(0.04, 0.04, 0.37)
+	kanabo_root.rotation_degrees = Vector3(36.0, -24.0, -58.0)
+	r_elbow.add_child(kanabo_root)
+	MB.build_kanabo_club(1.55, 0.112, kanabo_mat, spike_mat, kanabo_root)
+
+	# --- LEFT ARM (-X): Clenched Muscular Dragon-Claw Fist ---
+	var l_arm := Node3D.new()
+	l_arm.name = "HybridLeftArm"
+	l_arm.position = Vector3(-0.39, 0.44, 0.0)
+	var l_arm_base := Vector3(deg_to_rad(-10.0), deg_to_rad(-12.0), deg_to_rad(-28.0))
+	l_arm.rotation = l_arm_base
+	upper.add_child(l_arm)
+	MB.add_sphere(l_arm, 0.145, Vector3(0.0, 0.0, 0.0), scale_mat, Vector3(1.12, 1.05, 1.08))
+	MB.add_mesh(l_arm, upper_arm_mesh, skin_mat)
+
+	var l_elbow := Node3D.new()
+	l_elbow.name = "HybridLeftElbow"
+	l_elbow.position = Vector3(0.0, -0.32, 0.03)
+	var l_elbow_base := Vector3(deg_to_rad(18.0), deg_to_rad(-10.0), deg_to_rad(6.0))
+	l_elbow.rotation = l_elbow_base
+	l_arm.add_child(l_elbow)
+	MB.add_mesh(l_elbow, forearm_mesh, scale_mat)
+	MB.add_cyl(l_elbow, 0.092, 0.086, 0.12, Vector3(0.0, 0.0, 0.25), bracer_mat, Vector3(90.0, 0.0, 0.0), 10)
+	MB.add_mesh(l_elbow, MB.build_lofted_tube(PackedVector3Array([Vector3(0.0, -0.02, 0.32), Vector3(0.0, 0.01, 0.42)]), PackedFloat32Array([0.072, 0.082]), 10, true, true, Vector2(1.15, 0.92)), skin_mat)
+	for fi in 4:
+		var fx: float = (float(fi) - 1.5) * 0.032
+		MB.add_mesh(l_elbow, MB.build_curved_horn(0.068, 0.016, 0.004, 0.0, -0.02, 4, 6), mane_mat, Vector3(fx, 0.055, 0.39), Vector3(-115.0, 0.0, 0.0))
+
+	# =========================================================================
+	# 6. THICK 8-SEGMENT AZURE DRAGON TAIL WITH IVORY VENTRAL PLATES & BLACK TUFT
 	# =========================================================================
 	var tail_whip_root := Node3D.new()
 	tail_whip_root.name = "DragonTailWhipRoot"
-	tail_whip_root.position = Vector3(0.0, -0.12, -0.17)
-	root.add_child(tail_whip_root)
-	anim_parts["tail_whip_root"] = tail_whip_root
+	tail_whip_root.position = Vector3(0.0, -0.06, -0.15)
+	pelvis.add_child(tail_whip_root)
 
 	var tail_nodes: Array = []
 	var tail_base_rots: Array = []
@@ -495,350 +324,192 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 	for si in seg_count:
 		var t0: float = float(si) / float(seg_count - 1)
 		var t1: float = minf(1.0, float(si + 1) / float(seg_count - 1))
-		var r_start: float = lerpf(0.20, 0.045, pow(t0, 0.90))
-		var r_end: float = lerpf(0.20, 0.045, pow(t1, 0.90))
-		if si == seg_count - 1:
-			r_end = 0.045
-		var seg_len: float = lerpf(0.27, 0.21, t0)
+		var r_s: float = lerpf(0.18, 0.042, pow(t0, 0.88))
+		var r_e: float = lerpf(0.18, 0.042, pow(t1, 0.88))
+		var seg_len: float = lerpf(0.28, 0.21, t0)
 
 		var jp := Node3D.new()
 		jp.name = "TailSeg_%d" % si
-		if si == 0:
-			jp.position = Vector3.ZERO
-		else:
-			var prev_t: float = float(si - 1) / float(seg_count - 1)
-			var prev_len: float = lerpf(0.27, 0.21, prev_t)
-			jp.position = Vector3(0.0, 0.0, -prev_len * 0.88)
-
-		# Dramatic sweeping serpentine base pose curving down, back, then coiling upward
-		var pitch_deg: float = -18.0 + float(si) * 6.5 if si < 4 else 12.0 + float(si - 4) * 5.0
-		var yaw_deg: float = sin(float(si) * 0.72) * 14.0
+		jp.position = Vector3.ZERO if si == 0 else Vector3(0.0, 0.0, -lerpf(0.28, 0.21, float(si - 1) / float(seg_count - 1)) * 0.88)
+		var pitch_deg: float = -22.0 + float(si) * 8.0 if si < 4 else 14.0 + float(si - 4) * 8.0
+		var yaw_deg: float = 16.0 if si < 3 else (12.0 if si < 6 else -10.0)
 		var base_rot := Vector3(deg_to_rad(pitch_deg), deg_to_rad(yaw_deg), 0.0)
 		jp.rotation = base_rot
 		tail_parent.add_child(jp)
 
-		# Sculpted muscular tapered tail body segment (lofted tube along -Z)
-		var seg_pts := PackedVector3Array([
-			Vector3(0.0, 0.0, 0.03),
-			Vector3(0.0, 0.0, -seg_len * 0.33),
-			Vector3(0.0, 0.0, -seg_len * 0.68),
-			Vector3(0.0, 0.0, -seg_len),
-		])
-		var seg_rads := PackedFloat32Array([
-			r_start * 0.96,
-			lerpf(r_start, r_end, 0.30),
-			lerpf(r_start, r_end, 0.70),
-			r_end * 0.96,
-		])
-		var body_mesh: ArrayMesh = MB.build_lofted_tube(seg_pts, seg_rads, 12, true, true, Vector2(1.06, 0.94))
-		MB.add_mesh(jp, body_mesh, scale_mat)
+		var seg_pts := PackedVector3Array([Vector3(0.0, 0.0, 0.03), Vector3(0.0, 0.0, -seg_len * 0.5), Vector3(0.0, 0.0, -seg_len)])
+		MB.add_mesh(jp, MB.build_lofted_tube(seg_pts, PackedFloat32Array([r_s, (r_s + r_e) * 0.5, r_e]), 10, true, true), scale_mat)
 
-		# Golden underside ventral scute plates
-		var r_mid: float = (r_start + r_end) * 0.5
-		var scute_pts := PackedVector3Array([
-			Vector3(0.0, -r_start * 0.72, -0.02),
-			Vector3(0.0, -r_mid * 0.78, -seg_len * 0.50),
-			Vector3(0.0, -r_end * 0.72, -seg_len * 0.94),
-		])
-		var scute_rads := PackedFloat32Array([r_start * 0.52, r_mid * 0.58, r_end * 0.48])
-		var scute_mesh: ArrayMesh = MB.build_lofted_tube(scute_pts, scute_rads, 8, true, true, Vector2(1.25, 0.38))
-		MB.add_mesh(jp, scute_mesh, belly_gold_mat)
+		# Cream-ivory underside belly scutes
+		var b_pts := PackedVector3Array([Vector3(0.0, -r_s * 0.72, -0.02), Vector3(0.0, -r_e * 0.72, -seg_len * 0.92)])
+		MB.add_mesh(jp, MB.build_lofted_tube(b_pts, PackedFloat32Array([r_s * 0.54, r_e * 0.50]), 8, true, true, Vector2(1.25, 0.42)), horn_mat)
 
-		# Twin sharp turquoise dorsal spines along the top of each tail segment
-		for sp_k in 2:
-			var z_sp: float = -seg_len * (0.26 + float(sp_k) * 0.46)
-			var r_sp: float = lerpf(r_start, r_end, 0.26 + float(sp_k) * 0.46)
-			var sp_len: float = lerpf(0.24, 0.11, t0)
-			var sp_rad: float = lerpf(0.042, 0.018, t0)
-			var shard: ArrayMesh = MB.build_faceted_shard(sp_len, sp_rad, 6, 0.28)
-			MB.add_mesh(jp, shard, spine_cyan_mat, Vector3(0.0, r_sp * 0.80, z_sp), Vector3(-34.0, 0.0, 0.0))
-
-		# Bold Black/Crimson Tufted Tip on final segment (si == 7)
+		# Bold dark tail hair tuft at tip
 		if si == seg_count - 1:
-			var tuft_root := Node3D.new()
-			tuft_root.name = "TailTuft"
-			tuft_root.position = Vector3(0.0, 0.0, -seg_len * 0.92)
-			jp.add_child(tuft_root)
-
-			# Gold tie-collar at base of tail tuft
-			MB.add_torus(tuft_root, 0.036, 0.056, Vector3.ZERO, metal_gold_mat, Vector3(90.0, 0.0, 0.0))
-
-			# Outer crown of 5 sweeping obsidian flame-fur spikes
-			for ot_i in 5:
-				var o_ang: float = (float(ot_i) / 5.0) * TAU
-				var o_spike: ArrayMesh = MB.build_curved_horn(0.38, 0.048, 0.006, cos(o_ang) * 0.08, sin(o_ang) * 0.08, 7, 9)
-				var rot_z: float = rad_to_deg(o_ang)
-				MB.add_mesh(
-					tuft_root,
-					o_spike,
-					mane_obsidian_mat,
-					Vector3(cos(o_ang) * 0.032, sin(o_ang) * 0.032, -0.02),
-					Vector3(-90.0 + sin(o_ang) * 22.0, -cos(o_ang) * 22.0, rot_z * 0.15)
-				)
-
-			# Inner blazing crimson tuft core + central spear crest
-			for it_i in 3:
-				var i_ang: float = (float(it_i) / 3.0) * TAU + 0.52
-				var i_spike: ArrayMesh = MB.build_curved_horn(0.46, 0.042, 0.006, cos(i_ang) * 0.05, sin(i_ang) * 0.05, 7, 9)
-				MB.add_mesh(
-					tuft_root,
-					i_spike,
-					tail_crimson_mat,
-					Vector3(cos(i_ang) * 0.018, sin(i_ang) * 0.018, -0.03),
-					Vector3(-90.0 + sin(i_ang) * 12.0, -cos(i_ang) * 12.0, 0.0)
-				)
-			var center_spear: ArrayMesh = MB.build_faceted_shard(0.48, 0.036, 6, 0.25)
-			MB.add_mesh(tuft_root, center_spear, tail_crimson_mat, Vector3(0.0, 0.0, -0.04), Vector3(-90.0, 0.0, 0.0))
+			var tuft := Node3D.new()
+			tuft.position = Vector3(0.0, 0.0, -seg_len * 0.92)
+			jp.add_child(tuft)
+			for fi in 5:
+				var fa: float = (float(fi) / 5.0) * TAU
+				MB.add_mesh(tuft, MB.build_curved_horn(0.38, 0.048, 0.006, cos(fa) * 0.08, sin(fa) * 0.08, 6, 7), mane_mat, Vector3(cos(fa) * 0.025, sin(fa) * 0.025, -0.02), Vector3(-90.0 + sin(fa) * 18.0, -cos(fa) * 18.0, 0.0))
 
 		tail_nodes.append(jp)
 		tail_base_rots.append(base_rot)
 		tail_parent = jp
 
-	chains.append({
-		"nodes": tail_nodes,
-		"base_rots": tail_base_rots,
-		"phase": 0.0,
-		"amp": 0.28,
-		"speed": 4.8,
-	})
-	anim_parts["tail_nodes"] = tail_nodes
-	anim_parts["tail_base_rots"] = tail_base_rots
+	chains.append({"nodes": tail_nodes, "base_rots": tail_base_rots, "phase": 0.0, "amp": 0.24, "speed": 4.6})
 
 	# =========================================================================
-	# 4. COILING HOMURAGUMO (FLAME CLOUD SCARF / HAGOROMO)
-	#    Arching high behind the shoulders and looping forward around both arms
+	# 7. CONQUEROR'S HAKI BLACK-CORE CRIMSON LIGHTNING RIBBONS (blend_mix!)
 	# =========================================================================
-	var scarf_root := Node3D.new()
-	scarf_root.name = "HomuragumoScarf"
-	scarf_root.position = Vector3(0.0, 0.02, 0.0)
-	root.add_child(scarf_root)
-
-	var scarf_pts := PackedVector3Array()
-	var scarf_rads := PackedFloat32Array()
-	var scarf_core_rads := PackedFloat32Array()
-	var scarf_steps: int = 24
-	for si in scarf_steps + 1:
-		var u: float = float(si) / float(scarf_steps) # 0..1 (right tip -> high back arch -> left tip)
-		var s: float = (u - 0.5) * 2.0 # -1 (right) .. 0 (top center) .. +1 (left)
-		var abs_s: float = absf(s)
-		var sign_s: float = -1.0 if s < 0.0 else 1.0
-
-		var px: float
-		var py: float
-		var pz: float
-		if abs_s < 0.55:
-			# High celestial arch sweeping behind the shoulders and rising over the back
-			var a: float = abs_s / 0.55 # 0..1
-			px = -sign_s * sin(a * PI * 0.5) * 0.62
-			py = lerpf(0.92, 0.42, a * a) + sin(u * PI * 6.0) * 0.028
-			pz = lerpf(-0.42, -0.26, a * a)
-		else:
-			# Looping outward & forward around both shoulders/forearms with swirling curl tips
-			var b: float = (abs_s - 0.55) / 0.45 # 0..1
-			px = -sign_s * (0.62 + sin(b * PI) * 0.14 - b * 0.14)
-			py = lerpf(0.42, 0.05, pow(b, 0.90)) + sin(b * PI * 2.0) * 0.045
-			pz = lerpf(-0.26, 0.44, pow(b, 0.85))
-
-		scarf_pts.append(Vector3(px, py, pz))
-		var taper: float = sin(clampf(u, 0.02, 0.98) * PI)
-		var base_r: float = lerpf(0.028, 0.098, pow(taper, 0.65))
-		scarf_rads.append(base_r)
-		scarf_core_rads.append(base_r * 0.42)
-
-	var scarf_mesh: ArrayMesh = MB.build_lofted_tube(scarf_pts, scarf_rads, 10, true, true, Vector2(1.25, 0.85))
-	MB.add_mesh(scarf_root, scarf_mesh, homura_mat)
-	var scarf_core_mesh: ArrayMesh = MB.build_lofted_tube(scarf_pts, scarf_core_rads, 8, true, true)
-	MB.add_mesh(scarf_root, scarf_core_mesh, homura_core_mat)
-
-	# Sculpted swirling Homuragumo flame-cloud puff clusters along the ribbon
-	var puff_indices: PackedInt32Array = PackedInt32Array([2, 6, 9, 12, 15, 18, 22])
-	var scarf_puffs: Array = []
-	for p_i in puff_indices.size():
-		var idx: int = puff_indices[p_i]
-		var p_pos: Vector3 = scarf_pts[idx]
-		var p_rad: float = 0.115 if idx == 12 else (0.095 if (idx == 9 or idx == 15) else 0.082)
-		var puff: Node3D = MB.build_cloud_puff(scarf_root, homura_mat, p_pos, p_rad, 5, float(p_i) * 1.37)
-		puff.set_meta("hover_y", p_pos.y)
-		scarf_puffs.append(puff)
-		orbiters.append(puff)
-
-	anim_parts["scarf_root"] = scarf_root
-	anim_parts["scarf_base_y"] = scarf_root.position.y
-	anim_parts["scarf_puffs"] = scarf_puffs
-	anim_parts["homura_mat"] = homura_mat
-
-	# =========================================================================
-	# 5. CONQUEROR'S HAKI BLACK-CRIMSON LIGHTNING ARCS
-	#    4 jagged dark-crimson/violet lightning bolts orbiting dynamically
-	# =========================================================================
-	var haki_orbit_root := Node3D.new()
-	haki_orbit_root.name = "ConquerorHakiOrbit"
-	root.add_child(haki_orbit_root)
+	var haki_orbit := Node3D.new()
+	haki_orbit.name = "ConquerorHakiRibbons"
+	body_root.add_child(haki_orbit)
 
 	var haki_bolts: Array = []
-	var bolt_count: int = 4
-	for bi in bolt_count:
-		var ang: float = (float(bi) / float(bolt_count)) * TAU + 0.35
-		var orbit_r: float = 0.72 + (0.08 if (bi % 2 == 0) else 0.0)
-		var bolt_pivot := Node3D.new()
-		bolt_pivot.name = "HakiBolt_%d" % bi
-		bolt_pivot.position = Vector3(cos(ang) * orbit_r, 0.24 + (0.08 if bi % 2 == 0 else -0.06), sin(ang) * orbit_r)
-		bolt_pivot.rotation_degrees = Vector3(0.0, -rad_to_deg(ang), 12.0 if bi % 2 == 0 else -14.0)
-		haki_orbit_root.add_child(bolt_pivot)
+	for bi in 6:
+		var ang: float = (float(bi) / 6.0) * TAU + 0.4
+		var r_orb: float = 0.54 + float(bi % 2) * 0.14
+		var bp := Node3D.new()
+		bp.position = Vector3(cos(ang) * r_orb, 0.12 + float(bi % 3 - 1) * 0.22, sin(ang) * r_orb * 0.72)
+		bp.rotation = Vector3(sin(ang) * 0.4, ang, cos(ang) * 0.35)
+		haki_orbit.add_child(bp)
 
-		# Jagged zig-zag main lightning arc (10 stations)
-		var b_pts := PackedVector3Array()
-		var b_rads := PackedFloat32Array()
-		var b_core_rads := PackedFloat32Array()
-		var z_steps: int = 10
-		var seed_f: float = float(bi) * 2.13 + 0.7
-		for zi in z_steps:
-			var zt: float = float(zi) / float(z_steps - 1)
-			var y_z: float = lerpf(-0.46, 0.56, zt)
-			var jag_dir: float = 1.0 if (zi % 2 == 0) else -1.0
-			var env: float = sin(zt * PI)
-			var x_z: float = jag_dir * (0.095 + 0.045 * sin(seed_f + float(zi) * 1.9)) * env
-			var z_z: float = cos(seed_f + float(zi) * 2.4) * 0.085 * env
-			b_pts.append(Vector3(x_z, y_z, z_z))
-			var rad_w: float = lerpf(0.008, 0.030, pow(env, 0.6))
-			b_rads.append(rad_w)
-			b_core_rads.append(rad_w * 0.38)
+		var l_pts := PackedVector3Array()
+		var l_wids := PackedFloat32Array()
+		for k in 9:
+			var tk: float = float(k) / 8.0
+			var env: float = sin(tk * PI)
+			var jx: float = (1.0 if k % 2 == 0 else -1.0) * (0.06 + 0.04 * sin(float(bi) * 2.1 + float(k))) * env
+			l_pts.append(Vector3(jx, lerpf(-0.42, 0.48, tk), cos(float(k) * 1.9 + float(bi)) * 0.05 * env))
+			l_wids.append(lerpf(0.02, 0.12, env))
+		var l_mat: ShaderMaterial = MB.make_black_lightning_mat(Color.html("#080407"), Color.html("#F01E38"), 3.8, float(bi) * 3.7 + 1.0, 14.0)
+		MB.add_mesh(bp, MB.build_ribbon_strip(l_pts, l_wids, true, false), l_mat)
+		haki_bolts.append(bp)
 
-		MB.add_mesh(bolt_pivot, MB.build_lofted_tube(b_pts, b_rads, 6, true, true), haki_bolt_mat)
-		MB.add_mesh(bolt_pivot, MB.build_lofted_tube(b_pts, b_core_rads, 5, true, true), haki_core_mat)
-
-		# Two jagged crackling side-fork branches off mid-bolt
-		for fk in 2:
-			var src_idx: int = 3 if fk == 0 else 6
-			var src_pt: Vector3 = b_pts[src_idx]
-			var f_sign: float = 1.0 if fk == 0 else -1.0
-			var fork_pts := PackedVector3Array([
-				src_pt,
-				src_pt + Vector3(f_sign * 0.10, 0.08, f_sign * 0.05),
-				src_pt + Vector3(f_sign * 0.16, 0.18, -f_sign * 0.04),
-				src_pt + Vector3(f_sign * 0.24, 0.24, f_sign * 0.06),
-			])
-			var fork_rads := PackedFloat32Array([0.016, 0.012, 0.008, 0.003])
-			MB.add_mesh(bolt_pivot, MB.build_lofted_tube(fork_pts, fork_rads, 5, true, true), haki_core_mat)
-
-		bolt_pivot.set_meta("hover_y", bolt_pivot.position.y)
-		orbiters.append(bolt_pivot)
-		haki_bolts.append(bolt_pivot)
-
-	# Low Conqueror's Haki dark-crimson aura ring spinning horizontally around Kaido's waist/stance
-	var haki_ring: MeshInstance3D = MB.add_torus(
-		root,
-		0.76,
-		0.80,
-		Vector3(0.0, -0.10, 0.0),
-		haki_bolt_mat,
-		Vector3(90.0, 0.0, 0.0)
-	)
-	haki_ring.set_meta("orbit_spin", 2.6)
-	haki_ring.set_meta("hover_y", -0.10)
-	orbiters.append(haki_ring)
-
-	anim_parts["haki_orbit_root"] = haki_orbit_root
+	anim_parts["body_root"] = body_root
+	anim_parts["upper"] = upper
+	anim_parts["r_arm"] = r_arm
+	anim_parts["r_arm_base"] = r_arm_base
+	anim_parts["r_elbow"] = r_elbow
+	anim_parts["r_elbow_base"] = r_elbow_base
+	anim_parts["l_arm"] = l_arm
+	anim_parts["l_arm_base"] = l_arm_base
+	anim_parts["l_elbow"] = l_elbow
+	anim_parts["l_elbow_base"] = l_elbow_base
+	anim_parts["legs"] = leg_pivs
+	anim_parts["knees"] = knee_pivs
+	anim_parts["tail_whip_root"] = tail_whip_root
+	anim_parts["tail_nodes"] = tail_nodes
+	anim_parts["tail_base_rots"] = tail_base_rots
+	anim_parts["haki_orbit"] = haki_orbit
 	anim_parts["haki_bolts"] = haki_bolts
-	anim_parts["haki_bolt_mat"] = haki_bolt_mat
-	anim_parts["haki_ring"] = haki_ring
-	anim_parts["whip_blend"] = 0.0
 
 	return {
 		"hide_human_body": false,
+		"replace_human_visual": true,
 		"rig_scale": 1.32,
-		"hover_y": 0.08,
+		"hover_y": 0.0,
 		"chains": chains,
 		"orbiters": orbiters,
 		"anim_parts": anim_parts,
-		"palette": palette,
+		"palette": {},
 		"custom_animate": Callable(load("res://scripts/rig/awakening_kaido_hybrid.gd"), "animate"),
 	}
 
 
 static func animate(t: float, dt: float, state: int, attack_phase: String, attack_id: String, anim_parts: Dictionary) -> void:
-	var is_attacking: bool = (state == 4)
-	var is_active_hit: bool = is_attacking and (attack_phase == "active")
-	var is_startup: bool = is_attacking and (attack_phase == "startup")
+	var blend: float = clampf(dt * 14.0, 0.0, 1.0)
+	var is_move: bool = (state == 1)
+	var is_dash: bool = (state == 2 or state == 5)
+	var is_attack: bool = (state == 4)
+	var is_active: bool = is_attack and (attack_phase == "active")
+	var is_windup: bool = is_attack and (attack_phase == "windup" or attack_phase == "startup")
+	var breath: float = sin(t * 3.0)
 
-	# Smoothly blend attack whip/lift intensity
-	var prev_whip: float = float(anim_parts.get("whip_blend", 0.0))
-	var target_whip: float = 0.0
-	if is_active_hit:
-		target_whip = 1.0
-	elif is_startup:
-		target_whip = -0.55
-	elif is_attacking:
-		target_whip = 0.30
-	var whip_speed: float = 18.0 if is_active_hit else 8.5
-	var whip: float = lerpf(prev_whip, target_whip, clampf(dt * whip_speed, 0.0, 1.0))
-	anim_parts["whip_blend"] = whip
+	var body_root: Node3D = anim_parts.get("body_root") as Node3D
+	var upper: Node3D = anim_parts.get("upper") as Node3D
+	var r_arm: Node3D = anim_parts.get("r_arm") as Node3D
+	var r_elbow: Node3D = anim_parts.get("r_elbow") as Node3D
+	var l_arm: Node3D = anim_parts.get("l_arm") as Node3D
+	var l_elbow: Node3D = anim_parts.get("l_elbow") as Node3D
+	var r_base: Vector3 = anim_parts.get("r_arm_base", Vector3.ZERO)
+	var r_ebase: Vector3 = anim_parts.get("r_elbow_base", Vector3.ZERO)
+	var l_base: Vector3 = anim_parts.get("l_arm_base", Vector3.ZERO)
+	var l_ebase: Vector3 = anim_parts.get("l_elbow_base", Vector3.ZERO)
 
-	# 1. Flame-Cloud Homuragumo Scarf: billowing hover & dramatic lift/flare during attacks
-	var scarf_root: Node3D = anim_parts.get("scarf_root", null) as Node3D
-	if is_instance_valid(scarf_root):
-		var base_y: float = float(anim_parts.get("scarf_base_y", 0.02))
-		var atk_lift: float = maxf(0.0, whip) * 0.16 + (0.06 if is_attacking else 0.0)
-		scarf_root.position.y = base_y + sin(t * 3.8) * 0.032 + atk_lift
-		scarf_root.rotation.x = deg_to_rad(-8.0 * maxf(0.0, whip) + sin(t * 2.9) * 3.5)
-		scarf_root.rotation.z = deg_to_rad(sin(t * 2.3) * 4.0)
-		var pulse_s: float = 1.0 + sin(t * 5.2) * 0.035 + maxf(0.0, whip) * 0.14
-		scarf_root.scale = Vector3(pulse_s, 1.0 + maxf(0.0, whip) * 0.16, pulse_s)
+	var root_rot := Vector3.ZERO
+	var upper_rot := Vector3(breath * 0.02, 0.0, 0.0)
+	var r_target: Vector3 = r_base + Vector3(breath * 0.04, 0.0, 0.0)
+	var r_etarget: Vector3 = r_ebase
+	var l_target: Vector3 = l_base + Vector3(-breath * 0.04, 0.0, 0.0)
+	var l_etarget: Vector3 = l_ebase
 
-	var homura_mat: ShaderMaterial = anim_parts.get("homura_mat", null) as ShaderMaterial
-	if is_instance_valid(homura_mat):
-		var flame_boost: float = 1.9 + sin(t * 6.4) * 0.28 + (0.95 if is_attacking else 0.0)
-		homura_mat.set_shader_parameter("emission_boost", flame_boost)
+	if is_move:
+		var st: float = sin(t * 10.0)
+		root_rot.x = 0.10
+		upper_rot = Vector3(0.08, -st * 0.14, 0.0)
+		r_target = r_base + Vector3(-st * 0.25, 0.0, 0.0)
+		l_target = l_base + Vector3(st * 0.28, 0.0, 0.0)
+	elif is_dash:
+		root_rot.x = 0.24
+		upper_rot = Vector3(0.14, 0.18, 0.0)
+		r_target = r_base + Vector3(deg_to_rad(32.0), deg_to_rad(18.0), deg_to_rad(10.0))
+		l_target = l_base + Vector3(deg_to_rad(-28.0), deg_to_rad(-16.0), deg_to_rad(-10.0))
+	elif is_windup:
+		upper_rot = Vector3(-0.18, 0.45, 0.0)
+		r_target = Vector3(deg_to_rad(-95.0), deg_to_rad(30.0), deg_to_rad(25.0))
+		r_etarget = Vector3(deg_to_rad(-28.0), 0.0, 0.0)
+	elif is_active:
+		blend = clampf(dt * 24.0, 0.0, 1.0)
+		upper_rot = Vector3(0.24, -0.58, 0.0)
+		r_target = Vector3(deg_to_rad(-42.0), deg_to_rad(-42.0), deg_to_rad(-14.0))
+		r_etarget = Vector3(deg_to_rad(8.0), deg_to_rad(-22.0), 0.0)
+		l_target = l_base + Vector3(deg_to_rad(-24.0), deg_to_rad(18.0), 0.0)
 
-	# 2. Dragon Tail: heavy serpentine coil + ferocious forward whip-arc snap on ATTACK (state == 4)
-	var tail_whip_root: Node3D = anim_parts.get("tail_whip_root", null) as Node3D
-	if is_instance_valid(tail_whip_root):
-		var whip_dir: float = -1.0 if (attack_id == "c2" or attack_id == "x1" or attack_id == "a_s_kaido_bolo") else 1.0
-		var idle_sway_y: float = sin(t * 2.6) * 0.14
-		var idle_sway_x: float = cos(t * 3.2) * 0.08
-		# Startup coils tail back; active snaps tail forward around the flank in a crushing whip arc!
-		var snap_yaw: float = whip * whip_dir * 0.92
-		var snap_pitch: float = maxf(0.0, whip) * 0.36 - maxf(0.0, -whip) * 0.24
-		var snap_roll: float = whip * whip_dir * 0.26
-		tail_whip_root.rotation = Vector3(idle_sway_x + snap_pitch, idle_sway_y + snap_yaw, snap_roll)
+	if is_instance_valid(body_root):
+		body_root.rotation = body_root.rotation.lerp(root_rot, blend)
+	if is_instance_valid(upper):
+		upper.rotation = upper.rotation.lerp(upper_rot, blend)
+	if is_instance_valid(r_arm):
+		r_arm.rotation = r_arm.rotation.lerp(r_target, blend)
+	if is_instance_valid(r_elbow):
+		r_elbow.rotation = r_elbow.rotation.lerp(r_etarget, blend)
+	if is_instance_valid(l_arm):
+		l_arm.rotation = l_arm.rotation.lerp(l_target, blend)
+	if is_instance_valid(l_elbow):
+		l_elbow.rotation = l_elbow.rotation.lerp(l_etarget, blend)
 
-	var tail_nodes: Array = anim_parts.get("tail_nodes", [])
-	var tail_base_rots: Array = anim_parts.get("tail_base_rots", [])
-	if is_attacking and tail_nodes.size() == tail_base_rots.size():
-		var curl_dir: float = -1.0 if (attack_id == "c2" or attack_id == "x1" or attack_id == "a_s_kaido_bolo") else 1.0
-		for si in tail_nodes.size():
-			var seg: Node3D = tail_nodes[si] as Node3D
-			if is_instance_valid(seg):
-				var frac: float = float(si + 1) / float(tail_nodes.size())
-				var br: Vector3 = tail_base_rots[si]
-				var whip_wave: float = sin(t * 14.0 - float(si) * 0.65) * 0.16 * frac
-				seg.rotation.y = br.y + whip * curl_dir * 0.34 * frac + whip_wave
-				seg.rotation.x = br.x + maxf(0.0, whip) * 0.18 * frac
+	var legs: Array = anim_parts.get("legs", [])
+	var knees: Array = anim_parts.get("knees", [])
+	for i in mini(legs.size(), knees.size()):
+		var ld: Dictionary = legs[i]
+		var kd: Dictionary = knees[i]
+		var l_node: Node3D = ld.get("node") as Node3D
+		var k_node: Node3D = kd.get("node") as Node3D
+		var side: float = float(ld.get("side", 1.0))
+		var lt: Vector3 = ld.get("base", Vector3.ZERO)
+		var kt: Vector3 = kd.get("base", Vector3.ZERO)
+		if is_move:
+			var ph: float = sin(t * 10.0) * side
+			lt.x = -0.06 + ph * 0.42
+			kt.x = maxf(0.08, 0.30 - ph * 0.34)
+		elif is_dash:
+			lt.x = 0.28 * side
+			kt.x = 0.44
+		if is_instance_valid(l_node):
+			l_node.rotation = l_node.rotation.lerp(lt, blend)
+		if is_instance_valid(k_node):
+			k_node.rotation = k_node.rotation.lerp(kt, blend)
 
-	# 3. Conqueror's Haki Black-Crimson Lightning Arcs: dynamic orbit, crackle jitter & attack surge
-	var haki_orbit_root: Node3D = anim_parts.get("haki_orbit_root", null) as Node3D
-	if is_instance_valid(haki_orbit_root):
-		var spin_rate: float = 3.8 if is_attacking else 1.75
-		haki_orbit_root.rotation.y += dt * spin_rate
-		var ring_scale: float = 1.18 if is_active_hit else (1.08 if is_attacking else 1.0)
-		haki_orbit_root.scale = haki_orbit_root.scale.lerp(Vector3.ONE * ring_scale, clampf(dt * 12.0, 0.0, 1.0))
+	var tail_root: Node3D = anim_parts.get("tail_whip_root") as Node3D
+	if is_instance_valid(tail_root):
+		var whip: float = 0.72 if is_active else (-0.42 if is_windup else sin(t * 2.6) * 0.14)
+		var dir: float = -1.0 if (attack_id == "c2" or attack_id == "x1") else 1.0
+		tail_root.rotation = tail_root.rotation.lerp(Vector3(0.0, whip * dir, 0.0), blend)
 
-	var haki_bolts: Array = anim_parts.get("haki_bolts", [])
-	for bi in haki_bolts.size():
-		var bolt: Node3D = haki_bolts[bi] as Node3D
-		if is_instance_valid(bolt):
-			var phase: float = t * (19.0 if is_attacking else 11.5) + float(bi) * 1.73
-			var crackle: float = 0.72 + 0.44 * absf(sin(phase))
-			var surge: float = 1.32 if is_active_hit else (1.14 if is_attacking else 1.0)
-			bolt.scale = Vector3(crackle * surge, (0.88 + 0.26 * absf(cos(phase * 1.3))) * surge, crackle * surge)
-
-	var haki_bolt_mat: ShaderMaterial = anim_parts.get("haki_bolt_mat", null) as ShaderMaterial
-	if is_instance_valid(haki_bolt_mat):
-		var haki_boost: float = 2.6 + absf(sin(t * 14.0)) * 0.9 + (1.4 if is_attacking else 0.0)
-		haki_bolt_mat.set_shader_parameter("emission_boost", haki_boost)
-
-	# 4. Golden Brow Aura subtle power-throb
-	var brow_aura: Node3D = anim_parts.get("brow_aura", null) as Node3D
-	if is_instance_valid(brow_aura):
-		var bs: float = 1.0 + sin(t * 7.5) * 0.06 + (0.14 if is_attacking else 0.0)
-		brow_aura.scale = Vector3(bs, bs, 1.0)
+	var haki_orbit: Node3D = anim_parts.get("haki_orbit") as Node3D
+	if is_instance_valid(haki_orbit):
+		haki_orbit.rotation.y += dt * (3.6 if is_attack else 1.4)
+		var s: float = 1.18 if is_active else 1.0
+		haki_orbit.scale = haki_orbit.scale.lerp(Vector3.ONE * s, blend)

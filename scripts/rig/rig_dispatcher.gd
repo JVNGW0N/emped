@@ -87,6 +87,8 @@ static func _ensure_awakening_defaults(raw: Dictionary) -> Dictionary:
 	var out: Dictionary = raw.duplicate(false)
 	if not out.has("hide_human_body"):
 		out["hide_human_body"] = false
+	if not out.has("replace_human_visual"):
+		out["replace_human_visual"] = false
 	if not out.has("rig_scale"):
 		out["rig_scale"] = 1.0
 	if not out.has("hover_y"):

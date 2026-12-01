@@ -1,0 +1,49 @@
+shader_type spatial;
+render_mode diffuse_toon, specular_toon;
+
+// Clean Hue-Shifted Anime Cel Shader for Sculpted Awakening Bodies
+// Avoids the ALBEDO-squaring bug and muddy grey shadows of standard darkened lighting:
+// Explicitly interpolates between lit_color and shadow_color (e.g. #FAF9FF -> lavender #C6BFE6!).
+
+uniform vec4 lit_color : source_color = vec4(0.980, 0.976, 1.000, 1.0);
+uniform vec4 shadow_color : source_color = vec4(0.776, 0.749, 0.902, 1.0);
+uniform vec4 rim_color : source_color = vec4(1.000, 1.000, 1.000, 1.0);
+uniform float rim_power : hint_range(1.0, 6.0) = 2.4;
+uniform float rim_strength : hint_range(0.0, 2.5) = 0.28;
+uniform float min_emission : hint_range(0.0, 0.8) = 0.18;
+uniform float spiral_strength : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 spiral_color : source_color = vec4(0.545, 0.510, 0.722, 1.0);
+uniform float flash_amount : hint_range(0.0, 1.0) = 0.0;
+uniform float freeze_amount : hint_range(0.0, 1.0) = 0.0;
+
+void fragment() {
+	vec3 base = mix(lit_color.rgb, vec3(0.45, 0.90, 1.0), freeze_amount * 0.68);
+	// Optional floating cloud spiral curl lines (for Gear 5 Hagoromo!)
+	float spiral_mask = 0.0;
+	if (spiral_strength > 0.01) {
+		vec2 suv = vec2(UV.x * 10.0 - TIME * 0.18, UV.y * 3.0);
+		vec2 cell = fract(suv) - vec2(0.5);
+		float r = length(cell);
+		float ang = atan(cell.y, cell.x);
+		float sp = abs(sin(r * 16.0 - ang * 1.0));
+		spiral_mask = smoothstep(0.82, 0.96, sp) * (1.0 - smoothstep(0.28, 0.48, r)) * spiral_strength;
+		base = mix(base, spiral_color.rgb, spiral_mask);
+	}
+
+	ALBEDO = mix(base, vec3(1.0, 0.98, 0.92), flash_amount);
+	ROUGHNESS = 0.65;
+	METALLIC = 0.04;
+
+	float fres = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), rim_power);
+	vec3 freeze_glow = vec3(0.35, 0.88, 1.0) * (fres * 2.2 + 0.35) * freeze_amount;
+	EMISSION = base * min_emission + rim_color.rgb * fres * rim_strength + vec3(2.2, 2.1, 1.8) * flash_amount + freeze_glow;
+}
+
+void light() {
+	float ndl = dot(NORMAL, LIGHT);
+	float band = smoothstep(0.02, 0.14, ndl);
+	vec3 shadow_ratio = shadow_color.rgb / max(lit_color.rgb, vec3(0.02));
+	vec3 cel_tint = mix(shadow_ratio * 0.95, vec3(1.02), band);
+	// Note: Godot automatically multiplies DIFFUSE_LIGHT by ALBEDO after light()!
+	DIFFUSE_LIGHT += (LIGHT_COLOR / PI) * cel_tint * ATTENUATION;
+}
