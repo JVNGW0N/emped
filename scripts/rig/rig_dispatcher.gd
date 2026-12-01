@@ -8,6 +8,7 @@ const CSD := preload("res://scripts/character_style_data.gd")
 
 const AWK_KAIDO_DRAGON := preload("res://scripts/rig/awakening_kaido_dragon.gd")
 const AWK_KAIDO_HYBRID := preload("res://scripts/rig/awakening_kaido_hybrid.gd")
+const AWK_SUSANOO := preload("res://scripts/rig/awakening_susanoo.gd")
 const AWK_NARUTO := preload("res://scripts/rig/awakening_naruto.gd")
 const AWK_ONEPIECE := preload("res://scripts/rig/awakening_onepiece.gd")
 const AWK_LOL := preload("res://scripts/rig/awakening_lol.gd")
@@ -31,7 +32,9 @@ static func build_awakening(
 			result = AWK_KAIDO_DRAGON.build(root, rig, form_id, accent_col, accessory_id)
 		"kaido_hybrid":
 			result = AWK_KAIDO_HYBRID.build(root, rig, form_id, accent_col, accessory_id)
-		"kurama_9tails", "susanoo", "curse_mark", "rinnegan_six":
+		"susanoo":
+			result = AWK_SUSANOO.build(root, rig, form_id, accent_col, accessory_id)
+		"kurama_9tails", "curse_mark", "rinnegan_six":
 			result = AWK_NARUTO.build(root, rig, form_id, accent_col, accessory_id)
 		"haki_emperor":
 			if accessory_id == CSD.AccessoryId.LIGHTNING_CLAW or accessory_id == CSD.AccessoryId.NARUTO_PAIN:

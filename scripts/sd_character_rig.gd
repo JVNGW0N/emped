@@ -7,6 +7,7 @@ extends Node3D
 
 const TOON_SHADER := preload("res://shaders/toon_character.gdshader")
 const OUTLINE_SHADER := preload("res://shaders/toon_outline.gdshader")
+const RIG_DISPATCHER := preload("res://scripts/rig/rig_dispatcher.gd")
 
 var body_pivot: Node3D
 var torso_pivot: Node3D
@@ -23,6 +24,7 @@ var left_hand_attach: Node3D
 var right_hand_attach: Node3D
 var accessory_head_attach: Node3D
 var accessory_back_attach: Node3D
+var accessory_torso_attach: Node3D
 var style_ornament_root: Node3D
 var awakening_rig_root: Node3D
 
@@ -53,6 +55,11 @@ var _prev_state: int = 0
 var _awakening_form: String = ""
 var _awakening_chains: Array = []
 var _awakening_orbiters: Array = []
+var _awakening_anim_parts: Dictionary = {}
+var _awakening_custom_animate: Callable = Callable()
+var _awakening_hover_y: float = 0.0
+var _awakening_hide_human: bool = false
+var _awakening_rig_scale: float = 1.0
 var _saved_style_id: CharacterStyleData.StyleId = CharacterStyleData.StyleId.BRAWLER
 var _saved_style_cfg: Dictionary = {}
 
@@ -206,6 +213,11 @@ func build() -> void:
 	accessory_back_attach.name = "AccessoryBackAttach"
 	accessory_back_attach.position = Vector3(0.0, 0.28, -0.19)
 	torso_pivot.add_child(accessory_back_attach)
+
+	accessory_torso_attach = Node3D.new()
+	accessory_torso_attach.name = "AccessoryTorsoAttach"
+	accessory_torso_attach.position = Vector3.ZERO
+	torso_pivot.add_child(accessory_torso_attach)
 
 	awakening_rig_root = Node3D.new()
 	awakening_rig_root.name = "AwakeningRigRoot"
@@ -840,11 +852,15 @@ func update_pose(
 						l_elbow = Vector3(-1.35, 0.0, 0.0)
 						l_hand_rot = Vector3(lerpf(1.45, 1.05, rec), 0.0, 0.0)
 
-	if _awakening_form == "kaido_dragon":
-		# Hell Kite / Azure Dragon continuous Homuragumo flame-cloud hover & aggressive dragon head lunge!
-		target_body_pos.y += 0.42 + sin(_anim_time * 3.4) * 0.08
-		if state == 4:
-			target_body_rot.x += 0.18
+	if _awakening_hover_y > 0.001:
+		target_body_pos.y += _awakening_hover_y + sin(_anim_time * 3.4) * 0.07
+		if _awakening_form == "kaido_dragon" and state == 4:
+			target_body_rot.x += 0.16
+
+	if _awakening_form == "susanoo":
+		target_body_pos = Vector3.ZERO
+		target_body_rot = Vector3.ZERO
+		target_torso_rot = Vector3.ZERO
 
 	var blend := 0.88 if instant_snap else clampf(delta * blend_spd, 0.0, 1.0)
 	body_pivot.position = body_pivot.position.lerp(target_body_pos, blend)
@@ -881,20 +897,36 @@ func update_pose(
 		var ph: float = float(ch["phase"])
 		var amp: float = float(ch["amp"])
 		var spd: float = float(ch["speed"])
+		var axis_mode: String = str(ch.get("axis", "both"))
 		for si in nodes.size():
 			var seg := nodes[si] as Node3D
 			if is_instance_valid(seg):
 				var br: Vector3 = base_rots[si]
 				var sway := sin(_anim_time * spd + ph - float(si) * 0.85) * amp
-				seg.rotation = Vector3(br.x + sway * 0.45, br.y + sway, br.z + sway * 0.25)
+				if axis_mode == "yaw":
+					seg.rotation = Vector3(br.x, br.y + sway, br.z + sway * 0.18)
+				elif axis_mode == "pitch":
+					seg.rotation = Vector3(br.x + sway, br.y, br.z)
+				else:
+					seg.rotation = Vector3(br.x + sway * 0.45, br.y + sway, br.z + sway * 0.25)
 	for orb_idx in _awakening_orbiters.size():
 		var orb := _awakening_orbiters[orb_idx] as Node3D
 		if is_instance_valid(orb):
 			if orb.has_meta("orbit_spin"):
-				orb.rotation.z += delta * float(orb.get_meta("orbit_spin"))
+				var spin_v: float = delta * float(orb.get_meta("orbit_spin"))
+				var spin_axis: String = str(orb.get_meta("orbit_axis", "z")) if orb.has_meta("orbit_axis") else "z"
+				if spin_axis == "y":
+					orb.rotation.y += spin_v
+				elif spin_axis == "x":
+					orb.rotation.x += spin_v
+				else:
+					orb.rotation.z += spin_v
 			if orb.has_meta("hover_y"):
 				var by := float(orb.get_meta("hover_y"))
-				orb.position.y = by + sin(_anim_time * 4.2 + float(orb_idx) * 1.1) * 0.045
+				var h_amp: float = float(orb.get_meta("hover_amp")) if orb.has_meta("hover_amp") else 0.045
+				orb.position.y = by + sin(_anim_time * 4.2 + float(orb_idx) * 1.1) * h_amp
+	if _awakening_custom_animate.is_valid():
+		_awakening_custom_animate.call(_anim_time, delta, state, attack_phase, attack_id, _awakening_anim_parts)
 
 func _make_emissive_awakening_mat(col: Color, alpha: float = 0.88, energy: float = 2.4) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -906,254 +938,124 @@ func _make_emissive_awakening_mat(col: Color, alpha: float = 0.88, energy: float
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return m
 
-func set_awakening_form(form_id: String, accent_col: Color = Color(1.0, 0.55, 0.1)) -> void:
+func get_awakening_rig_scale() -> float:
+	return _awakening_rig_scale
+
+func _set_human_body_visible(vis: bool) -> void:
+	if head_pivot:
+		head_pivot.visible = vis
+	if left_arm_pivot:
+		left_arm_pivot.visible = vis
+	if right_arm_pivot:
+		right_arm_pivot.visible = vis
+	if left_leg_pivot:
+		left_leg_pivot.visible = vis
+	if right_leg_pivot:
+		right_leg_pivot.visible = vis
+	if accessory_back_attach:
+		accessory_back_attach.visible = vis
+	if accessory_torso_attach:
+		accessory_torso_attach.visible = vis
+	if torso_pivot:
+		for ch in torso_pivot.get_children():
+			if ch is MeshInstance3D:
+				(ch as MeshInstance3D).visible = vis
+
+func apply_accessory_visuals(acc_id: int, acc_col: Color, held_item_visual: Node3D = null) -> bool:
+	build()
+	for child in left_hand_attach.get_children():
+		if child != held_item_visual:
+			child.queue_free()
+	for child in right_hand_attach.get_children():
+		if child != held_item_visual:
+			child.queue_free()
+	if accessory_head_attach:
+		for child in accessory_head_attach.get_children():
+			child.queue_free()
+	if accessory_back_attach:
+		for child in accessory_back_attach.get_children():
+			child.queue_free()
+	if accessory_torso_attach:
+		for child in accessory_torso_attach.get_children():
+			child.queue_free()
+
+	var sockets: Dictionary = {
+		"left_hand": left_hand_attach,
+		"right_hand": right_hand_attach,
+		"head": accessory_head_attach,
+		"back": accessory_back_attach,
+		"torso": accessory_torso_attach,
+	}
+	var built: bool = RIG_DISPATCHER.build_accessory(acc_id, acc_col, sockets)
+	_disable_shadows_recursive(left_hand_attach)
+	_disable_shadows_recursive(right_hand_attach)
+	_disable_shadows_recursive(accessory_head_attach)
+	_disable_shadows_recursive(accessory_back_attach)
+	_disable_shadows_recursive(accessory_torso_attach)
+	return built
+
+func set_awakening_form(form_id: String, accent_col: Color = Color(1.0, 0.55, 0.1), accessory_id: int = -1) -> void:
 	build()
 	_awakening_form = form_id
 	_awakening_chains.clear()
 	_awakening_orbiters.clear()
+	_awakening_anim_parts.clear()
+	_awakening_custom_animate = Callable()
+	_awakening_hover_y = 0.0
+	_awakening_hide_human = false
+	_awakening_rig_scale = 1.0
 	if awakening_rig_root:
 		for c in awakening_rig_root.get_children():
 			c.queue_free()
 
 	if form_id == "":
+		_set_human_body_visible(true)
+		if _skin_mat:
+			_skin_mat.set_shader_parameter("albedo_color", Color(0.92, 0.69, 0.54))
+			_skin_mat.set_shader_parameter("rim_color", Color(0.92, 0.62, 0.48))
 		if not _saved_style_cfg.is_empty():
 			apply_style_visuals(_saved_style_id, _saved_style_cfg)
 		return
 
-	if form_id == "kurama_9tails":
-		var k_gold := Color(1.0, 0.58, 0.10)
-		var k_rim := Color(1.0, 0.90, 0.28)
-		_primary_mat.set_shader_parameter("albedo_color", k_gold)
-		_primary_mat.set_shader_parameter("rim_color", k_rim)
-		_hair_mat.set_shader_parameter("albedo_color", Color(1.0, 0.72, 0.18))
-		_iris_mat.albedo_color = Color(1.0, 0.18, 0.12)
-		_iris_mat.emission = Color(1.0, 0.28, 0.12)
+	# Reset base palette before applying new stage/form palette
+	if _skin_mat:
+		_skin_mat.set_shader_parameter("albedo_color", Color(0.92, 0.69, 0.54))
+	if not _saved_style_cfg.is_empty():
+		apply_style_visuals(_saved_style_id, _saved_style_cfg)
 
-		var tail_mat := _make_emissive_awakening_mat(Color(1.0, 0.56, 0.08), 0.76, 2.7)
-		var tip_mat := _make_emissive_awakening_mat(Color(1.0, 0.92, 0.42), 0.82, 3.2)
-		for ti in 9:
-			var t_norm := (float(ti) / 8.0) * 2.0 - 1.0 # -1.0 .. +1.0
-			var root_p := Node3D.new()
-			root_p.position = Vector3(t_norm * 0.18, -0.04, -0.14)
-			var base_r0 := Vector3(deg_to_rad(-28.0 - absf(t_norm) * 18.0), deg_to_rad(-t_norm * 68.0), 0.0)
-			root_p.rotation = base_r0
-			awakening_rig_root.add_child(root_p)
+	var res: Dictionary = RIG_DISPATCHER.build_awakening(awakening_rig_root, self, form_id, accent_col, accessory_id)
+	_awakening_hide_human = bool(res.get("hide_human_body", false))
+	_awakening_rig_scale = float(res.get("rig_scale", 1.06))
+	_awakening_hover_y = float(res.get("hover_y", 0.0))
+	var ch_arr: Array = res.get("chains", [])
+	_awakening_chains = ch_arr
+	var orb_arr: Array = res.get("orbiters", [])
+	_awakening_orbiters = orb_arr
+	var ap_dict: Dictionary = res.get("anim_parts", {})
+	_awakening_anim_parts = ap_dict
+	var ca_val: Variant = res.get("custom_animate", Callable())
+	if ca_val is Callable:
+		_awakening_custom_animate = ca_val as Callable
 
-			var seg0 := _add_taper_cyl(root_p, 0.065, 0.048, 0.34, Vector3(0.0, 0.0, -0.17), tail_mat)
-			seg0.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	var pal: Dictionary = res.get("palette", {})
+	if pal.has("primary"):
+		_primary_mat.set_shader_parameter("albedo_color", pal["primary"])
+	if pal.has("rim"):
+		_primary_mat.set_shader_parameter("rim_color", pal["rim"])
+	if pal.has("secondary"):
+		_secondary_mat.set_shader_parameter("albedo_color", pal["secondary"])
+	if pal.has("hair"):
+		_hair_mat.set_shader_parameter("albedo_color", pal["hair"])
+	if pal.has("pants"):
+		_pants_mat.set_shader_parameter("albedo_color", pal["pants"])
+	if pal.has("skin"):
+		_skin_mat.set_shader_parameter("albedo_color", pal["skin"])
+	if pal.has("iris"):
+		var ic: Color = pal["iris"]
+		_iris_mat.albedo_color = ic
+		_iris_mat.emission = ic
 
-			var p1 := Node3D.new()
-			p1.position = Vector3(0.0, 0.0, -0.32)
-			var base_r1 := Vector3(deg_to_rad(14.0), deg_to_rad(-t_norm * 12.0), 0.0)
-			p1.rotation = base_r1
-			root_p.add_child(p1)
-			var seg1 := _add_taper_cyl(p1, 0.056, 0.065, 0.34, Vector3(0.0, 0.0, -0.17), tail_mat)
-			seg1.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-
-			var p2 := Node3D.new()
-			p2.position = Vector3(0.0, 0.0, -0.32)
-			var base_r2 := Vector3(deg_to_rad(18.0), 0.0, 0.0)
-			p2.rotation = base_r2
-			p1.add_child(p2)
-			var seg2 := _add_taper_cyl(p2, 0.012, 0.056, 0.34, Vector3(0.0, 0.0, -0.17), tip_mat)
-			seg2.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-
-			_awakening_chains.append({
-				"nodes": [root_p, p1, p2],
-				"base_rots": [base_r0, base_r1, base_r2],
-				"phase": float(ti) * 0.72,
-				"amp": 0.22,
-				"speed": 5.4,
-			})
-
-		for ri in 2:
-			var ring := _add_taper_cyl(awakening_rig_root, 0.55 + float(ri) * 0.14, 0.55 + float(ri) * 0.14, 0.03, Vector3(0.0, 0.10 + float(ri) * 0.18, 0.0), _make_emissive_awakening_mat(k_rim, 0.72, 2.8))
-			ring.set_meta("orbit_spin", 2.2 if ri == 0 else -2.6)
-			ring.set_meta("hover_y", ring.position.y)
-			_awakening_orbiters.append(ring)
-
-	elif form_id == "kaido_dragon":
-		# GetAmped Hell Kite homage: Full Hovering Azure Dragon Form (Dragon Head + Antlers + Twin Claws + 7-Segment Serpentine Tail + 8 Flame Clouds!)
-		var scale_teal := Color(0.08, 0.62, 0.82)
-		var dragon_belly := Color(0.95, 0.76, 0.24)
-		var haki_purp := Color(0.75, 0.24, 1.0)
-		_primary_mat.set_shader_parameter("albedo_color", scale_teal)
-		_primary_mat.set_shader_parameter("rim_color", Color(0.32, 0.96, 1.0))
-		_secondary_mat.set_shader_parameter("albedo_color", Color(0.10, 0.24, 0.40))
-		_iris_mat.albedo_color = Color(1.0, 0.84, 0.16)
-		_iris_mat.emission = Color(1.0, 0.78, 0.12)
-
-		var body_mat := _make_emissive_awakening_mat(scale_teal, 1.0, 0.22)
-		var belly_mat := _make_emissive_awakening_mat(dragon_belly, 1.0, 0.18)
-		var fin_mat := _make_emissive_awakening_mat(Color(0.18, 0.86, 0.98), 0.96, 1.15)
-		var mane_mat := _make_emissive_awakening_mat(Color(1.0, 0.32, 0.06), 0.94, 1.35)
-		var eye_mat := _make_emissive_awakening_mat(Color(1.0, 0.86, 0.18), 1.0, 2.2)
-
-		# 1) Sculpted Azure Dragon Head towering forward (+Z = front in body space)
-		var d_head := Node3D.new()
-		d_head.name = "DragonHead"
-		d_head.position = Vector3(0.0, 0.58, 0.42)
-		awakening_rig_root.add_child(d_head)
-		_add_box(d_head, Vector3(0.42, 0.34, 0.56), Vector3(0.0, 0.04, 0.16), body_mat) # Cranium
-		_add_box(d_head, Vector3(0.32, 0.20, 0.48), Vector3(0.0, 0.02, 0.54), body_mat) # Upper Snout
-		var jaw := _add_box(d_head, Vector3(0.28, 0.12, 0.44), Vector3(0.0, -0.14, 0.46), belly_mat) # Lower Jaw
-		jaw.rotation_degrees = Vector3(14.0, 0.0, 0.0)
-		for side in [-1.0, 1.0]:
-			_add_sphere(d_head, 0.068, Vector3(side * 0.19, 0.09, 0.32), eye_mat) # Golden eyes
-			var antler := _add_taper_cyl(d_head, 0.016, 0.068, 0.72, Vector3(side * 0.20, 0.38, -0.12), fin_mat)
-			antler.rotation_degrees = Vector3(-42.0, 0.0, -side * 26.0)
-			var sub_branch := _add_taper_cyl(d_head, 0.010, 0.036, 0.32, Vector3(side * 0.28, 0.48, -0.22), fin_mat)
-			sub_branch.rotation_degrees = Vector3(-24.0, 0.0, -side * 48.0)
-			var whisker := _add_taper_cyl(d_head, 0.008, 0.030, 0.52, Vector3(side * 0.22, -0.02, 0.62), mane_mat)
-			whisker.rotation_degrees = Vector3(-35.0, side * 32.0, -side * 55.0)
-		for mi in 5:
-			var mf := float(mi) - 2.0
-			var mane := _add_taper_cyl(d_head, 0.015, 0.075, 0.36, Vector3(mf * 0.11, 0.18, -0.12), mane_mat)
-			mane.rotation_degrees = Vector3(-55.0, 0.0, mf * 16.0)
-		d_head.set_meta("hover_y", 0.58)
-		_awakening_orbiters.append(d_head)
-
-		# 2) Wing-like Dragon Forelimbs & Giant Glowing Dragon Claws!
-		for side in [-1.0, 1.0]:
-			var wing_arm := Node3D.new()
-			wing_arm.position = Vector3(side * 0.54, 0.26, 0.16)
-			wing_arm.rotation = Vector3(deg_to_rad(-18.0), deg_to_rad(-side * 16.0), deg_to_rad(-side * 12.0))
-			awakening_rig_root.add_child(wing_arm)
-			var shoulder_f := _add_taper_cyl(wing_arm, 0.095, 0.125, 0.42, Vector3(side * 0.12, -0.05, 0.12), body_mat)
-			shoulder_f.rotation_degrees = Vector3(65.0, 0.0, -side * 24.0)
-			for ci in 3:
-				var clw := _add_taper_cyl(wing_arm, 0.008, 0.040, 0.34, Vector3(side * 0.24 + (float(ci) - 1.0) * 0.09, -0.16, 0.46), fin_mat)
-				clw.rotation_degrees = Vector3(95.0, (float(ci) - 1.0) * 14.0, 0.0)
-			_awakening_chains.append({"nodes": [wing_arm], "base_rots": [wing_arm.rotation], "phase": side * 0.9, "amp": 0.16, "speed": 4.2})
-
-		# 3) 7-Segment Articulated Serpentine Azure Dragon Body & Tail!
-		var t_nodes: Array = []
-		var t_rots: Array = []
-		var parent_node: Node3D = awakening_rig_root
-		for si in 7:
-			var jp := Node3D.new()
-			jp.position = Vector3(0.0, -0.02, -0.22) if si == 0 else Vector3(0.0, 0.0, -0.34)
-			var br := Vector3(deg_to_rad(-8.0 + sin(float(si) * 0.9) * 14.0), deg_to_rad(cos(float(si)) * 10.0), 0.0)
-			jp.rotation = br
-			parent_node.add_child(jp)
-			var r_b := maxf(0.055, 0.24 - float(si) * 0.026)
-			var seg := _add_taper_cyl(jp, r_b - 0.018, r_b, 0.38, Vector3(0.0, 0.0, -0.18), body_mat)
-			seg.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-			_add_box(jp, Vector3(r_b * 1.15, r_b * 0.45, 0.34), Vector3(0.0, -r_b * 0.72, -0.18), belly_mat)
-			_add_taper_cyl(jp, 0.008, 0.052, 0.22, Vector3(0.0, r_b + 0.08, -0.18), fin_mat)
-			t_nodes.append(jp)
-			t_rots.append(br)
-			parent_node = jp
-		_awakening_chains.append({"nodes": t_nodes, "base_rots": t_rots, "phase": 0.0, "amp": 0.34, "speed": 5.2})
-
-		# 4) 8 Orbiting Flame Clouds (염운 / Homuragumo) + Conqueror's Haki Halo
-		var cloud_mat := _make_emissive_awakening_mat(Color(1.0, 0.38, 0.12), 0.88, 2.5)
-		for ci in 8:
-			var ang := float(ci) * TAU / 8.0
-			var cpos := Vector3(cos(ang) * 0.78, -0.08 + sin(ang * 2.0) * 0.14, sin(ang) * 0.65 - 0.35)
-			var cl := _add_sphere(awakening_rig_root, 0.18, cpos, cloud_mat)
-			cl.scale = Vector3(1.35, 0.82, 1.15)
-			cl.set_meta("hover_y", cpos.y)
-			_awakening_orbiters.append(cl)
-		var haki_tor := MeshInstance3D.new()
-		var htm := TorusMesh.new()
-		htm.inner_radius = 0.84
-		htm.outer_radius = 0.90
-		haki_tor.mesh = htm
-		haki_tor.position = Vector3(0.0, 0.14, 0.0)
-		haki_tor.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-		haki_tor.material_override = _make_emissive_awakening_mat(haki_purp, 0.76, 2.8)
-		haki_tor.set_meta("orbit_spin", 2.2)
-		haki_tor.set_meta("hover_y", 0.14)
-		awakening_rig_root.add_child(haki_tor)
-		_awakening_orbiters.append(haki_tor)
-
-	elif form_id == "gear5_nika":
-		var nika_white := Color(0.98, 0.99, 1.0)
-		_hair_mat.set_shader_parameter("albedo_color", nika_white)
-		_primary_mat.set_shader_parameter("albedo_color", nika_white)
-		_primary_mat.set_shader_parameter("rim_color", Color(1.0, 0.78, 0.25))
-		_secondary_mat.set_shader_parameter("albedo_color", Color(0.82, 0.86, 0.96))
-		_pants_mat.set_shader_parameter("albedo_color", nika_white)
-		_iris_mat.albedo_color = Color(1.0, 0.22, 0.28)
-		_iris_mat.emission = Color(1.0, 0.32, 0.35)
-
-		var cloud_mat := _make_emissive_awakening_mat(Color(0.98, 0.98, 1.0), 0.90, 1.9)
-		for ci in 10:
-			var u := (float(ci) / 9.0) * PI
-			var cpos := Vector3(cos(u) * 0.56, 0.22 + sin(u) * 0.42, -0.22)
-			var cl := _add_sphere(awakening_rig_root, 0.135, cpos, cloud_mat)
-			cl.set_meta("hover_y", cpos.y)
-			_awakening_orbiters.append(cl)
-
-	elif form_id == "susanoo":
-		var rib_mat := _make_emissive_awakening_mat(Color(1.0, 0.34, 0.06), 0.48, 2.8)
-		var spine := _add_taper_cyl(awakening_rig_root, 0.09, 0.09, 1.05, Vector3(0.0, 0.20, -0.45), rib_mat)
-		_awakening_orbiters.append(spine)
-		for ri in 3:
-			var y_r := 0.02 + float(ri) * 0.24
-			for side in [-1.0, 1.0]:
-				var rib := _add_capsule(awakening_rig_root, 0.055, 0.72, Vector3(side * 0.48, y_r, -0.06), rib_mat)
-				rib.rotation_degrees = Vector3(88.0, -side * 28.0, 0.0)
-				_awakening_orbiters.append(rib)
-		for side in [-1.0, 1.0]:
-			var s_arm := _add_taper_cyl(awakening_rig_root, 0.12, 0.09, 0.62, Vector3(side * 0.78, 0.25, 0.14), rib_mat)
-			s_arm.rotation_degrees = Vector3(68.0, 0.0, -side * 16.0)
-			s_arm.set_meta("hover_y", 0.25)
-			_awakening_orbiters.append(s_arm)
-			var s_fist := _add_sphere(awakening_rig_root, 0.20, Vector3(side * 0.84, 0.16, 0.46), rib_mat)
-			s_fist.set_meta("hover_y", 0.16)
-			_awakening_orbiters.append(s_fist)
-
-	elif form_id == "admiral_logia":
-		var e_mat := _make_emissive_awakening_mat(accent_col, 0.78, 2.8)
-		for wi in 6:
-			var ang := float(wi) * TAU / 6.0
-			var shard := _add_taper_cyl(awakening_rig_root, 0.01, 0.075, 0.44, Vector3(cos(ang) * 0.56, 0.24, sin(ang) * 0.36 - 0.12), e_mat)
-			shard.rotation_degrees = Vector3(0.0, 0.0, -rad_to_deg(ang) * 0.35)
-			shard.set_meta("hover_y", 0.24)
-			_awakening_orbiters.append(shard)
-
-	else: # "lol_ascended" / "haki_emperor"
-		var a_mat := _make_emissive_awakening_mat(accent_col, 0.78, 2.8)
-		_primary_mat.set_shader_parameter("rim_color", accent_col.lightened(0.35))
-		for side in [-1.0, 1.0]:
-			var c0 := Node3D.new()
-			c0.position = Vector3(side * 0.22, 0.32, -0.18)
-			var r0 := Vector3(deg_to_rad(-18.0), deg_to_rad(-side * 28.0), 0.0)
-			c0.rotation = r0
-			awakening_rig_root.add_child(c0)
-			_add_box(c0, Vector3(0.14, 0.025, 0.38), Vector3(0.0, 0.0, -0.19), a_mat)
-
-			var c1 := Node3D.new()
-			c1.position = Vector3(0.0, 0.0, -0.36)
-			var r1 := Vector3(deg_to_rad(12.0), 0.0, 0.0)
-			c1.rotation = r1
-			c0.add_child(c1)
-			_add_box(c1, Vector3(0.11, 0.02, 0.38), Vector3(0.0, 0.0, -0.19), a_mat)
-
-			var c2 := Node3D.new()
-			c2.position = Vector3(0.0, 0.0, -0.36)
-			var r2 := Vector3(deg_to_rad(14.0), 0.0, 0.0)
-			c2.rotation = r2
-			c1.add_child(c2)
-			_add_box(c2, Vector3(0.06, 0.018, 0.34), Vector3(0.0, 0.0, -0.17), a_mat)
-
-			_awakening_chains.append({"nodes": [c0, c1, c2], "base_rots": [r0, r1, r2], "phase": side * 1.4, "amp": 0.25, "speed": 5.8})
-
-		var h_ring := MeshInstance3D.new()
-		var htor := TorusMesh.new()
-		htor.inner_radius = 0.56
-		htor.outer_radius = 0.62
-		h_ring.mesh = htor
-		h_ring.position = Vector3(0.0, 0.16, 0.0)
-		h_ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-		h_ring.material_override = a_mat
-		h_ring.set_meta("orbit_spin", 2.4)
-		h_ring.set_meta("hover_y", 0.16)
-		awakening_rig_root.add_child(h_ring)
-		_awakening_orbiters.append(h_ring)
-
+	_set_human_body_visible(not _awakening_hide_human)
 	_disable_shadows_recursive(awakening_rig_root)
 
 func _disable_shadows_recursive(root_node: Node) -> void:
