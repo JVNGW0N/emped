@@ -13,7 +13,7 @@ uniform vec4 mid_lava : source_color = vec4(1.000, 0.353, 0.078, 1.0);
 uniform vec4 hot_core : source_color = vec4(1.000, 0.890, 0.349, 1.0);
 uniform float crack_density : hint_range(2.0, 20.0) = 7.5;
 uniform float crack_amount : hint_range(0.0, 1.5) = 0.85;
-uniform float emission_boost : hint_range(1.0, 5.0) = 3.4;
+uniform float emission_boost : hint_range(1.0, 5.0) = 1.85;
 uniform float flash_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float freeze_amount : hint_range(0.0, 1.0) = 0.0;
 
@@ -53,16 +53,17 @@ void fragment() {
 	ROUGHNESS = 0.42;
 	METALLIC = 0.25;
 
-	// 3-tier temperature gradient inside cracks
+	// 3-tier temperature gradient inside cracks (capped for saturated ACES readability)
+	float boost = clamp(emission_boost, 1.0, 2.2);
 	vec3 lava_emit = vec3(0.0);
-	lava_emit = mix(lava_emit, deep_magma.rgb * 1.1, smoothstep(0.18, 0.40, crack));
-	lava_emit = mix(lava_emit, mid_lava.rgb * (emission_boost * 0.75), smoothstep(0.42, 0.72, crack));
-	lava_emit = mix(lava_emit, hot_core.rgb * emission_boost, smoothstep(0.72, 0.96, crack));
+	lava_emit = mix(lava_emit, deep_magma.rgb * 0.95, smoothstep(0.18, 0.40, crack));
+	lava_emit = mix(lava_emit, mid_lava.rgb * (boost * 0.78), smoothstep(0.42, 0.72, crack));
+	lava_emit = mix(lava_emit, hot_core.rgb * boost, smoothstep(0.72, 0.96, crack));
 
 	// Subtle sharp edge rim so black plates remain distinct in shadow
-	vec3 rim_emit = edge_color.rgb * fres * 0.45;
-	vec3 freeze_glow = vec3(0.35, 0.88, 1.0) * (fres * 2.2 + 0.35) * freeze_amount;
-	EMISSION = lava_emit + rim_emit + vec3(2.2, 2.1, 1.8) * flash_amount + freeze_glow;
+	vec3 rim_emit = edge_color.rgb * fres * 0.36;
+	vec3 freeze_glow = vec3(0.35, 0.85, 0.98) * (fres * 1.45 + 0.22) * freeze_amount;
+	EMISSION = lava_emit + rim_emit + vec3(1.35, 1.30, 1.15) * flash_amount + freeze_glow;
 }
 
 void light() {

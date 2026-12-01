@@ -5,7 +5,7 @@ render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 // Blazing white core + vivid primary_color spikes + crisp black ink outer edge!
 uniform vec4 primary_color : source_color = vec4(1.0, 0.78, 0.16, 1.0);
 uniform vec4 ink_color : source_color = vec4(0.02, 0.02, 0.04, 1.0);
-uniform float intensity : hint_range(1.0, 6.0) = 3.2;
+uniform float intensity : hint_range(1.0, 6.0) = 1.85;
 uniform float progress : hint_range(0.0, 1.0) = 0.0;
 uniform float spin_angle : hint_range(-6.283185, 6.283185) = 0.0;
 
@@ -50,16 +50,17 @@ void fragment() {
 	// 2) Vivid primary_color spikes
 	float color_mask = 1.0 - smoothstep(star_r - 0.022, star_r + 0.015, r);
 
-	// 3) Blazing white hot core
-	float core_r = star_r * 0.56;
+	// 3) Vivid tinted core (keeps color identity instead of washing out)
+	float core_r = star_r * 0.40;
 	float core_mask = 1.0 - smoothstep(core_r - 0.022, core_r + 0.015, r);
 
 	// Hollow-out punch near final frame for snappy GetAmped vanish
 	float hole_r = smoothstep(0.42, 1.0, progress) * 0.52;
 	float hole_mask = smoothstep(hole_r - 0.02, hole_r + 0.02, r);
 
-	vec3 hot_white = vec3(1.0, 0.99, 0.94) * (intensity * 1.25);
-	vec3 vivid_spike = primary_color.rgb * intensity;
+	float safe_i = clamp(intensity, 0.8, 2.2);
+	vec3 hot_white = mix(primary_color.rgb, vec3(1.0, 0.99, 0.95), 0.68) * (safe_i * 1.08);
+	vec3 vivid_spike = primary_color.rgb * safe_i;
 
 	vec3 col = mix(ink_color.rgb, vivid_spike, color_mask);
 	col = mix(col, hot_white, core_mask);

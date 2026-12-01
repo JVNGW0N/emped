@@ -7,6 +7,12 @@ enum ProjKind {
 	CYBER_WAVE,
 	BAT_THROWN,
 	BOMB_THROWN,
+	SONIC_WAVE,
+	FIRE_BALL,
+	SHURIKEN,
+	LIGHT_BOLT,
+	ICE_SPEAR,
+	TORNADO_MINI,
 }
 
 var kind: ProjKind = ProjKind.ESPER_WAVE
@@ -22,10 +28,14 @@ var explode_radius: float = 0.0
 var is_strong_mp: bool = false
 var gains_mp: bool = false
 var breaks_guard: bool = false
+var causes_knockdown: bool = false
+var opens_chase: bool = false
+var sonic_mark_duration: float = 0.0
 var homing_strength: float = 0.0
 var fx_color: Color = Color.WHITE
 var lifetime: float = 2.5
 var spin_speed: float = 0.0
+var _spin_axis: String = "x"
 
 var _mesh_inst: MeshInstance3D
 
@@ -43,6 +53,9 @@ func setup(params: Dictionary) -> void:
 	is_strong_mp = params.get("is_strong_mp", false)
 	gains_mp = bool(params.get("gains_mp", false))
 	breaks_guard = params.get("breaks_guard", false)
+	causes_knockdown = bool(params.get("causes_knockdown", false))
+	opens_chase = bool(params.get("opens_chase", false))
+	sonic_mark_duration = float(params.get("sonic_mark_duration", 0.0))
 	homing_strength = params.get("homing", 0.0)
 	fx_color = params.get("color", Color(0.85, 0.35, 1.0))
 	lifetime = params.get("lifetime", 2.5)
@@ -107,6 +120,110 @@ func _build_visual() -> void:
 			fuse.material_override = fmat
 			_mesh_inst.add_child(fuse)
 			spin_speed = 8.0
+		ProjKind.SONIC_WAVE:
+			var s := SphereMesh.new()
+			s.radius = 0.28
+			s.height = 0.56
+			_mesh_inst.mesh = s
+			_mesh_inst.scale = Vector3(1.1, 0.9, 1.8)
+			mat.albedo_color = Color(0.88, 0.98, 1.0)
+			mat.emission_enabled = true
+			mat.emission = fx_color
+			mat.emission_energy_multiplier = 3.2
+			var halo := MeshInstance3D.new()
+			halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var tm := TorusMesh.new()
+			tm.inner_radius = 0.34
+			tm.outer_radius = 0.48
+			halo.mesh = tm
+			halo.rotation_degrees.x = 90.0
+			var hmat := StandardMaterial3D.new()
+			hmat.albedo_color = Color(fx_color.r, fx_color.g, fx_color.b, 0.85)
+			hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			hmat.emission_enabled = true
+			hmat.emission = Color(0.65, 0.96, 1.0)
+			hmat.emission_energy_multiplier = 2.8
+			halo.material_override = hmat
+			_mesh_inst.add_child(halo)
+			spin_speed = 14.0
+			_spin_axis = "z"
+		ProjKind.FIRE_BALL:
+			var s := SphereMesh.new()
+			s.radius = 0.44
+			s.height = 0.88
+			_mesh_inst.mesh = s
+			mat.albedo_color = fx_color.lightened(0.25)
+			mat.emission_enabled = true
+			mat.emission = fx_color
+			mat.emission_energy_multiplier = 3.0
+			var tail := MeshInstance3D.new()
+			tail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.05
+			cm.bottom_radius = 0.34
+			cm.height = 0.95
+			tail.mesh = cm
+			tail.rotation_degrees.x = 90.0
+			tail.position = Vector3(0.0, 0.0, -0.45)
+			var tmat := StandardMaterial3D.new()
+			tmat.albedo_color = Color(fx_color.r, fx_color.g, fx_color.b, 0.72)
+			tmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			tmat.emission_enabled = true
+			tmat.emission = fx_color
+			tmat.emission_energy_multiplier = 2.4
+			tail.material_override = tmat
+			_mesh_inst.add_child(tail)
+		ProjKind.SHURIKEN:
+			var b1 := BoxMesh.new()
+			b1.size = Vector3(0.88, 0.07, 0.22)
+			_mesh_inst.mesh = b1
+			mat.emission_enabled = true
+			mat.emission = fx_color
+			mat.emission_energy_multiplier = 2.2
+			var b2 := MeshInstance3D.new()
+			b2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var bm2 := BoxMesh.new()
+			bm2.size = Vector3(0.22, 0.07, 0.88)
+			b2.mesh = bm2
+			b2.material_override = mat
+			_mesh_inst.add_child(b2)
+			spin_speed = 24.0
+			_spin_axis = "y"
+		ProjKind.LIGHT_BOLT:
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.14
+			cm.bottom_radius = 0.14
+			cm.height = 1.45
+			_mesh_inst.mesh = cm
+			_mesh_inst.rotation_degrees.x = 90.0
+			mat.albedo_color = Color(1.0, 1.0, 0.92)
+			mat.emission_enabled = true
+			mat.emission = fx_color
+			mat.emission_energy_multiplier = 3.4
+		ProjKind.ICE_SPEAR:
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.02
+			cm.bottom_radius = 0.24
+			cm.height = 1.35
+			_mesh_inst.mesh = cm
+			_mesh_inst.rotation_degrees.x = 90.0
+			mat.albedo_color = Color(0.82, 0.98, 1.0, 0.92)
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.emission_enabled = true
+			mat.emission = fx_color
+			mat.emission_energy_multiplier = 2.4
+		ProjKind.TORNADO_MINI:
+			var tm := TorusMesh.new()
+			tm.inner_radius = 0.30
+			tm.outer_radius = 0.62
+			_mesh_inst.mesh = tm
+			mat.albedo_color = Color(fx_color.r, fx_color.g, fx_color.b, 0.86)
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.emission_enabled = true
+			mat.emission = fx_color
+			mat.emission_energy_multiplier = 2.6
+			spin_speed = 20.0
+			_spin_axis = "y"
 
 	_mesh_inst.material_override = mat
 	add_child(_mesh_inst)
@@ -114,6 +231,14 @@ func _build_visual() -> void:
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	if flat.length_squared() > 0.001:
 		rotation.y = atan2(flat.x, flat.z)
+
+func _segment_point_distance(a: Vector3, b: Vector3, p: Vector3) -> float:
+	var ab := b - a
+	var ab_len_sq := ab.length_squared()
+	if ab_len_sq <= 0.00001:
+		return a.distance_to(p)
+	var t := clampf((p - a).dot(ab) / ab_len_sq, 0.0, 1.0)
+	return (a + ab * t).distance_to(p)
 
 func _physics_process(delta: float) -> void:
 	lifetime -= delta
@@ -125,7 +250,12 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if spin_speed > 0.0 and is_instance_valid(_mesh_inst):
-		_mesh_inst.rotate_x(spin_speed * delta)
+		if _spin_axis == "y":
+			_mesh_inst.rotate_y(spin_speed * delta)
+		elif _spin_axis == "z":
+			_mesh_inst.rotate_z(spin_speed * delta)
+		else:
+			_mesh_inst.rotate_x(spin_speed * delta)
 
 	var prev_pos := global_position
 	if homing_strength > 0.0 and is_instance_valid(owner_fighter) and owner_fighter.has_method("_find_nearest_enemy"):
@@ -162,7 +292,7 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 
-	# Check direct fighter impact
+	# Check direct fighter impact (swept segment prev_pos -> next_pos prevents high-speed tunneling)
 	for node in get_tree().get_nodes_in_group("fighters"):
 		if node == owner_fighter or not is_instance_valid(node):
 			continue
@@ -171,7 +301,7 @@ func _physics_process(delta: float) -> void:
 		if not node.has_method("receive_hit") or node.get("is_dead_or_respawning"):
 			continue
 		var target_center: Vector3 = node.global_position + Vector3(0.0, 0.9, 0.0)
-		var dist := global_position.distance_to(target_center)
+		var dist := _segment_point_distance(prev_pos, next_pos, target_center)
 		if dist <= hit_radius:
 			if explode_radius > 0.0:
 				_trigger_explosion(global_position)
@@ -179,9 +309,12 @@ func _physics_process(delta: float) -> void:
 				var dir := Vector3(velocity.x, 0.0, velocity.z).normalized()
 				if dir.length_squared() < 0.001:
 					dir = (node.global_position - prev_pos).normalized()
-				var landed: bool = node.receive_hit(owner_fighter, damage, dir, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, false, false, false, 8.0, true)
-				if landed and is_instance_valid(owner_fighter) and owner_fighter.has_method("on_attack_landed"):
-					owner_fighter.on_attack_landed(is_strong_mp, node, false, gains_mp, true)
+				var landed: bool = node.receive_hit(owner_fighter, damage, dir, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, causes_knockdown, opens_chase, false, 8.0, true)
+				if landed and is_instance_valid(owner_fighter):
+					if sonic_mark_duration > 0.0 and owner_fighter.has_method("apply_sonic_mark"):
+						owner_fighter.apply_sonic_mark(node, sonic_mark_duration)
+					if owner_fighter.has_method("on_attack_landed"):
+						owner_fighter.on_attack_landed(is_strong_mp, node, opens_chase, gains_mp, true)
 				VfxHelper.spawn_burst(get_parent(), global_position, fx_color, 0.28, 2.2, 0.2)
 				queue_free()
 			return

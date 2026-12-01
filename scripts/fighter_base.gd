@@ -177,6 +177,15 @@ var _has_locked_aim_point: bool = false
 var _aim_manual_mode: bool = false
 var _yasuo_q_stacks: int = 0
 var _yasuo_q_timer: float = 0.0
+var sonic_mark_target: FighterBase = null
+var sonic_mark_timer: float = 0.0
+var _sonic_mark_vfx_cd: float = 0.0
+var slow_timer: float = 0.0
+var slow_mult: float = 1.0
+var _slow_vfx_cd: float = 0.0
+var _dragon_kick_bowling_timer: float = 0.0
+var _dragon_kick_kicker: FighterBase = null
+var _dragon_kick_hit_ids: Array[int] = []
 static var _acc_move_methods_cache: Dictionary = {}
 
 # Live hit-combo counter (for HUD)
@@ -319,6 +328,8 @@ func get_speed_mult() -> float:
 	var spd_m := float(style_cfg.get("speed_mult", 1.0)) * (0.85 + 0.03 * float(spd))
 	if is_awakened:
 		spd_m *= 1.24 if awakening_stage >= 2 else 1.18
+	if slow_timer > 0.0:
+		spd_m *= clampf(slow_mult, 0.25, 1.0)
 	return spd_m * pve_move_speed_mult
 
 func get_jump_mult() -> float:
@@ -1557,6 +1568,15 @@ func _clear_combat_timers() -> void:
 	_aim_manual_mode = false
 	_yasuo_q_stacks = 0
 	_yasuo_q_timer = 0.0
+	sonic_mark_target = null
+	sonic_mark_timer = 0.0
+	_sonic_mark_vfx_cd = 0.0
+	slow_timer = 0.0
+	slow_mult = 1.0
+	_slow_vfx_cd = 0.0
+	_dragon_kick_bowling_timer = 0.0
+	_dragon_kick_kicker = null
+	_dragon_kick_hit_ids.clear()
 	_chase_target = null
 	_locked_proj_target = null
 	_chase_window_timer = 0.0
@@ -1591,6 +1611,28 @@ func apply_freeze(duration: float = 1.8) -> void:
 	VfxHelper.spawn_ice_prison(vfx_parent, global_position, duration)
 	VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.25, 0.0), "FREEZE!", Color(0.55, 0.96, 1.0), 1.15)
 	SfxHelper.play(vfx_parent, "guard", -5.0, 1.65)
+
+func apply_slow(duration: float = 3.0, mult: float = 0.6) -> void:
+	if is_dead_or_respawning or is_invincible():
+		return
+	var had_slow := slow_timer > 0.0
+	slow_timer = maxf(slow_timer, duration)
+	var clamped := clampf(mult, 0.25, 1.0)
+	slow_mult = minf(slow_mult, clamped) if had_slow else clamped
+	_slow_vfx_cd = 0.0
+	VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.14, 0.0), Color(0.55, 0.92, 1.0), 0.25, 2.2, 0.22)
+	VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.15, 0.0), "SLOW -%d%%!" % int(roundf((1.0 - slow_mult) * 100.0)), Color(0.58, 0.94, 1.0), 1.05)
+
+func apply_sonic_mark(target: Node, duration: float = 4.0) -> void:
+	var tf := target as FighterBase
+	if tf == null or tf == self or tf.is_dead_or_respawning:
+		return
+	sonic_mark_target = tf
+	sonic_mark_timer = maxf(0.0, duration)
+	_sonic_mark_vfx_cd = 0.0
+	var mark_pos := tf.global_position + Vector3(0.0, 1.05, 0.0)
+	VfxHelper.spawn_shockwave_ring(vfx_parent, mark_pos, Color(0.58, 0.95, 1.0), 0.30, 2.6, 0.26)
+	VfxHelper.spawn_floating_text(vfx_parent, tf.global_position + Vector3(0.0, 2.35, 0.0), "음파 표식! (Z+C 재입력)", Color(0.58, 0.96, 1.0), 1.25)
 
 func to_net_snapshot() -> Dictionary:
 	return {
@@ -1836,6 +1878,28 @@ func _physics_process(delta: float) -> void:
 			_chase_kind = ""
 			_chase_step = 0
 
+	if sonic_mark_timer > 0.0:
+		sonic_mark_timer = maxf(0.0, sonic_mark_timer - delta)
+		if sonic_mark_timer <= 0.0 or not is_instance_valid(sonic_mark_target) or sonic_mark_target.is_dead_or_respawning:
+			sonic_mark_target = null
+			sonic_mark_timer = 0.0
+		else:
+			_sonic_mark_vfx_cd -= delta
+			if _sonic_mark_vfx_cd <= 0.0:
+				_sonic_mark_vfx_cd = 0.34
+				var mp := sonic_mark_target.global_position + Vector3(0.0, 1.15, 0.0)
+				VfxHelper.spawn_shockwave_ring(vfx_parent, mp, Color(0.58, 0.95, 1.0), 0.24, 1.85, 0.24)
+
+	if slow_timer > 0.0:
+		slow_timer = maxf(0.0, slow_timer - delta)
+		if slow_timer <= 0.0:
+			slow_mult = 1.0
+		else:
+			_slow_vfx_cd -= delta
+			if _slow_vfx_cd <= 0.0:
+				_slow_vfx_cd = 0.42
+				VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.12, 0.0), Color(0.55, 0.92, 1.0), 0.20, 1.65, 0.22)
+
 	# Freeze status (Aokiji Ice Time / Ice Age): locks target in solid crystal until thawed or shattered!
 	if freeze_timer > 0.0:
 		freeze_timer = maxf(0.0, freeze_timer - delta)
@@ -1974,7 +2038,7 @@ func _apply_soft_body_separation(delta: float) -> void:
 	# Tactile solid fighter spacing (skipped during chase/grab/dash-through specials)
 	if state in [State.CHASE_DASH, State.GRAB_HOLD, State.DOWNED, State.DEAD]:
 		return
-	if state == State.ATTACK and _special_mode in ["flame_rush", "cyber_phantom", "shanks_kamusari", "aim_law_radio", "aim_yasuo_e", "aim_leesin_q", "yasuo_last_breath"]:
+	if state == State.ATTACK and _special_mode in ["flame_rush", "cyber_phantom", "shanks_kamusari", "aim_law_radio", "aim_yasuo_e", "aim_leesin_q2", "yasuo_last_breath"]:
 		return
 	for node in get_tree().get_nodes_in_group("fighters"):
 		if node == self or not is_instance_valid(node):
@@ -2110,6 +2174,30 @@ func _process_state(delta: float) -> void:
 			velocity.z = knockback_vel.z
 			move_and_slide()
 			_check_wall_bounce(pre_kb)
+			if _dragon_kick_bowling_timer > 0.0:
+				_dragon_kick_bowling_timer = maxf(0.0, _dragon_kick_bowling_timer - delta)
+				var kb_flat_spd := Vector2(knockback_vel.x, knockback_vel.z).length()
+				if kb_flat_spd >= 7.5 and is_instance_valid(_dragon_kick_kicker):
+					var fly_dir := Vector3(knockback_vel.x, 0.0, knockback_vel.z).normalized()
+					for node in get_tree().get_nodes_in_group("fighters"):
+						if node == self or node == _dragon_kick_kicker or not is_instance_valid(node):
+							continue
+						if _dragon_kick_kicker.is_allied_with(node):
+							continue
+						var byst := node as FighterBase
+						if byst == null or byst.is_dead_or_respawning:
+							continue
+						var bid := byst.get_instance_id()
+						if _dragon_kick_hit_ids.has(bid):
+							continue
+						if global_position.distance_to(byst.global_position) <= 1.65:
+							_dragon_kick_hit_ids.append(bid)
+							byst.receive_hit(_dragon_kick_kicker, 14.0, fly_dir, 17.5, 6.2, 0.85, Color(0.58, 0.95, 1.0), true, true, false, false, 8.0, true)
+							var b_fx := byst.global_position + Vector3(0.0, 0.9, 0.0)
+							VfxHelper.spawn_shockwave_ring(vfx_parent, b_fx, Color(0.58, 0.95, 1.0), 0.35, 3.8, 0.24)
+							VfxHelper.spawn_burst(vfx_parent, b_fx, Color(0.62, 0.96, 1.0), 0.45, 3.0, 0.24)
+							VfxHelper.spawn_floating_text(vfx_parent, byst.global_position + Vector3(0.0, 2.2, 0.0), "용의 분노 연쇄 충돌!", Color(0.58, 0.96, 1.0), 1.05)
+							SfxHelper.play(vfx_parent, "hit_heavy", -5.0, 1.02)
 
 			# Ground Bounce (GetAmped / Naruto Storm slam rebound!) before collapsing into DOWNED
 			if _pending_ground_bounce and not _ground_bounce_done and is_on_floor() and (was_airborne or pre_vy <= -1.2):
@@ -2130,6 +2218,7 @@ func _process_state(delta: float) -> void:
 				_pending_knockdown = false
 				_pending_ground_bounce = false
 				_ground_bounce_done = false
+				_dragon_kick_bowling_timer = 0.0
 				state = State.DOWNED
 				if _down_hit_recovery:
 					_hitstun_timer = 0.22
@@ -2469,6 +2558,10 @@ func release_charge_strong() -> void:
 func try_weak_attack() -> void:
 	if is_dead_or_respawning:
 		return
+	if state == State.CHARGING and _charge_elapsed < CHARGE_BREAK_TIME * 0.55:
+		state = State.IDLE
+		_charge_elapsed = 0.0
+		_charge_ready_pinged = false
 	if state == State.ATTACK:
 		if _can_chain_cancel_now("c"):
 			_buffered_input = ""
@@ -2476,7 +2569,7 @@ func try_weak_attack() -> void:
 			state = State.IDLE
 		else:
 			_buffered_input = "c"
-			_buffer_timer = 0.26
+			_buffer_timer = 0.44
 			return
 	if not (state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE, State.GUARD]):
 		return
@@ -2503,12 +2596,14 @@ func try_weak_attack() -> void:
 		_start_bat_swing()
 		return
 
-	# 4) Pickup nearby field item ONLY in neutral standing state (never steals mid-combo/dash/air!)
+	# 4) Pickup nearby field item ONLY in neutral standing state with no enemy in brawl range!
 	if held_item_type == -1 and is_on_floor() and state in [State.IDLE, State.MOVE] and (_combo_reset_timer <= 0.0 or _combo_step == 0):
-		var item := _find_nearest_field_item(ITEM_PICKUP_RADIUS)
-		if item != null:
-			_pickup_item(item)
-			return
+		var nearby_foe := _find_nearest_enemy(2.6)
+		if nearby_foe == null:
+			var item := _find_nearest_field_item(ITEM_PICKUP_RADIUS)
+			if item != null:
+				_pickup_item(item)
+				return
 
 	# 5) Dash Weak Attack (D+C) — only while actively dashing or within initial 0.06s brake!
 	if is_on_floor() and style_cfg.has("d_c") and (state == State.DASH or (state == State.BRAKE and (BRAKE_DURATION - _state_timer) <= 0.06)):
@@ -2525,14 +2620,14 @@ func try_weak_attack() -> void:
 		_start_move(_get_accessory_basic_move(style_cfg["air_c"], "air_c", 0), "air_c")
 		return
 
-	var c_list: Array = style_cfg["c_combo"]
+	var c_chain: Array = _get_c_combo_chain()
 	if _combo_kind != "c" or _combo_reset_timer <= 0.0:
 		_combo_step = 0
 	_combo_kind = "c"
-	var step_idx := _combo_step
-	var move: Dictionary = _get_accessory_basic_move(c_list[step_idx], "c", step_idx)
-	_combo_step = (_combo_step + 1) % c_list.size()
-	_combo_reset_timer = 0.88
+	var step_idx := clampi(_combo_step, 0, maxi(0, c_chain.size() - 1))
+	var move: Dictionary = c_chain[step_idx]
+	_combo_step = (_combo_step + 1) % maxi(1, c_chain.size())
+	_combo_reset_timer = 0.92
 	_start_move(move, "ground_c")
 
 func try_strong_attack() -> void:
@@ -2545,7 +2640,7 @@ func try_strong_attack() -> void:
 			state = State.IDLE
 		else:
 			_buffered_input = "x"
-			_buffer_timer = 0.26
+			_buffer_timer = 0.44
 			return
 	if not (state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE, State.GUARD]):
 		return
@@ -2619,6 +2714,21 @@ func _get_cx_branch_move(c_step_used: int) -> Dictionary:
 		mv["opens_chase"] = true
 	return _apply_flagship_move_tuning(mv, "cx_branch", c_step_used)
 
+func _get_c_combo_chain() -> Array:
+	var base_c_list: Array = style_cfg["c_combo"]
+	var acc_col: Color = accessory_cfg.get("color", Color.WHITE)
+	var chain: Array = []
+	if _has_acc_move_method("get_c_combo_chain"):
+		var scr: Script = ACC_BASIC_MOVES
+		chain = scr.call("get_c_combo_chain", base_c_list, int(accessory_id), is_awakened, awakening_stage, acc_col)
+	else:
+		for i in base_c_list.size():
+			chain.append(ACC_BASIC_MOVES.customize_move(base_c_list[i], int(accessory_id), "c", i, is_awakened, awakening_stage, acc_col))
+	var cnt := chain.size()
+	for i in cnt:
+		chain[i] = _apply_flagship_move_tuning(chain[i], "c", i, cnt)
+	return chain
+
 func _get_x_combo_chain() -> Array:
 	var base_x_list: Array = style_cfg["x_combo"]
 	var acc_col: Color = accessory_cfg.get("color", Color.WHITE)
@@ -2630,11 +2740,12 @@ func _get_x_combo_chain() -> Array:
 		out.append(ACC_BASIC_MOVES.customize_move(base_x_list[i], int(accessory_id), "x", i, is_awakened, awakening_stage, acc_col))
 	return out
 
-func _apply_flagship_move_tuning(raw_mv: Dictionary, kind: String, step: int) -> Dictionary:
+func _apply_flagship_move_tuning(raw_mv: Dictionary, kind: String, step: int, c_chain_size: int = -1) -> Dictionary:
 	var prof := CharacterStyleData.get_flagship_combo_profile(accessory_id)
 	if prof.is_empty():
 		return raw_mv
 	var mv: Dictionary = raw_mv.duplicate()
+	var total_c: int = c_chain_size if c_chain_size > 0 else (style_cfg.get("c_combo", []) as Array).size()
 	match kind:
 		"c":
 			if step <= 2:
@@ -2644,7 +2755,7 @@ func _apply_flagship_move_tuning(raw_mv: Dictionary, kind: String, step: int) ->
 				var sp_m := float(prof.get("c_speed_mult", 0.92))
 				mv["windup"] = clampf(float(mv.get("windup", 0.08)) * sp_m, 0.048, 0.16)
 				mv["recovery"] = clampf(float(mv.get("recovery", 0.18)) * sp_m, 0.13, 0.24)
-			elif step == 3 and style_cfg.get("c_combo", []).size() >= 5:
+			elif step == 3 and total_c >= 5:
 				if not bool(mv.get("opens_chase", false)):
 					mv["kb_horiz"] = minf(float(mv.get("kb_horiz", 1.8)), 2.2)
 					mv["kb_vert"] = 0.0
@@ -2743,13 +2854,17 @@ func _can_chain_cancel_now(_next_kind: String) -> bool:
 	var active := t.y
 	var recovery := t.z
 	var prof := CharacterStyleData.get_flagship_combo_profile(accessory_id)
-	var hit_ratio := float(prof.get("hit_cancel_ratio", 0.26))
+	var hit_ratio := float(prof.get("hit_cancel_ratio", 0.20))
+	var total_hits := maxi(1, int(_active_move.get("hits", 1)))
 	if _special_mode == "air_dive" and is_on_floor():
 		var ax_ratio := float(prof.get("air_x_cancel_ratio", 0.28))
 		return _attack_elapsed >= windup + active + recovery * (ax_ratio if _attack_landed_this_move else 0.40)
 	if _attack_landed_this_move:
+		var hits_finished := (_attack_hit_done if total_hits <= 1 else (_multi_hit_stage >= total_hits))
+		if hits_finished and _attack_elapsed >= windup + active * 0.78:
+			return true
 		return _attack_elapsed >= windup + active + recovery * hit_ratio
-	return _attack_elapsed >= windup + active + recovery * 0.45
+	return _attack_elapsed >= windup + active + recovery * 0.34
 
 func _can_special_cancel_now(is_ultimate_special: bool) -> bool:
 	if state != State.ATTACK or not _is_cancelable_for_special(is_ultimate_special) or _active_move.is_empty():
@@ -3042,10 +3157,19 @@ func set_aim_visual(show_ring: bool) -> void:
 		for d in aim_dots:
 			d.visible = false
 
+func _is_leesin_q2_ready() -> bool:
+	return (
+		accessory_id == CharacterStyleData.AccessoryId.LOL_LEESIN
+		and sonic_mark_timer > 0.0
+		and is_instance_valid(sonic_mark_target)
+		and not sonic_mark_target.is_dead_or_respawning
+	)
+
 func try_aim_weak() -> void:
 	if is_dead_or_respawning:
 		return
-	var cost := _get_aim_weak_cost()
+	var leesin_q2_now := _is_leesin_q2_ready()
+	var cost := 0.0 if leesin_q2_now else _get_aim_weak_cost()
 	if state == State.ATTACK:
 		if not _has_enough_mp(cost):
 			_notify_insufficient_mp(cost)
@@ -3059,23 +3183,23 @@ func try_aim_weak() -> void:
 				state = State.AIMING if _is_aiming() else State.IDLE
 			else:
 				_buffered_input = "aim_c"
-				_buffer_timer = 0.28
+				_buffer_timer = 0.44
 				return
 		else:
 			return
 	if not (state in [State.IDLE, State.MOVE, State.AIMING, State.DASH, State.BRAKE, State.GUARD]):
 		return
-	if not _consume_mp(cost):
+	if cost > 0.0 and not _consume_mp(cost):
 		_notify_insufficient_mp(cost)
 		try_weak_attack()
 		return
-	var aim_pt := get_aim_point(5.5)
+	var aim_pt := sonic_mark_target.global_position if leesin_q2_now else get_aim_point(5.5)
 	var to_at := aim_pt - global_position
 	to_at.y = 0.0
 	if to_at.length_squared() > 0.01:
 		facing_dir = to_at.normalized()
 		_update_visual_facing()
-	SfxHelper.play(vfx_parent, "special", -9.0, 1.25)
+	SfxHelper.play(vfx_parent, "special", -9.0, 1.32 if leesin_q2_now else 1.25)
 
 	if accessory_id == CharacterStyleData.AccessoryId.FLAME_GAUNTLET:
 		_special_mode = "aim_fireball"
@@ -3124,8 +3248,13 @@ func try_aim_weak() -> void:
 			_yasuo_q_timer = 0.0
 		_active_move = {"id": "a_s_yasuo_q3", "label": "강철 폭풍 Q3 (폭풍 장전)!" if q3_charged else "강철 폭풍 (회오리)!", "damage": 18.0 if q3_charged else 15.0, "windup": 0.10, "active": 0.20, "recovery": 0.24, "kb_horiz": 6.5, "kb_vert": 12.6 if q3_charged else 11.8, "hitstun": 0.96 if q3_charged else 0.92, "radius": 2.9 if q3_charged else 2.4, "is_strong_mp": false, "opens_chase": true, "spawns_projectile": false, "fx_color": Color(0.24, 0.92, 1.0)}
 	elif accessory_id == CharacterStyleData.AccessoryId.LOL_LEESIN:
-		_special_mode = "aim_leesin_q"
-		_active_move = {"id": "a_s_leesin_q", "label": "음파 · 공명의 일격!", "damage": 15.0, "windup": 0.08, "active": 0.24, "recovery": 0.22, "kb_horiz": 10.5, "kb_vert": 5.4, "hitstun": 0.72, "radius": 2.8, "is_strong_mp": false, "opens_chase": true, "spawns_projectile": false, "fx_color": Color(1.0, 0.56, 0.14)}
+		if leesin_q2_now:
+			_special_mode = "aim_leesin_q2"
+			_active_move = {"id": "a_s_leesin_q2", "label": "공명의 일격 (Resonating Strike)!", "damage": 14.0, "windup": 0.05, "active": 0.36, "recovery": 0.22, "kb_horiz": 13.5, "kb_vert": 5.8, "hitstun": 0.85, "radius": 2.8, "is_strong_mp": false, "opens_chase": true, "spawns_projectile": false, "fx_color": Color(0.58, 0.95, 1.0)}
+			velocity.y = maxf(velocity.y, 3.2)
+		else:
+			_special_mode = "aim_leesin_q"
+			_active_move = {"id": "a_s_leesin_q", "label": "음파 (Sonic Wave)!", "damage": 11.0, "windup": 0.06, "active": 0.16, "recovery": 0.18, "kb_horiz": 4.0, "kb_vert": 1.5, "hitstun": 0.50, "radius": 2.0, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "fx_color": Color(0.58, 0.95, 1.0)}
 	elif accessory_id == CharacterStyleData.AccessoryId.LOL_ZED:
 		_special_mode = "aim_zed_q"
 		_active_move = {"id": "a_s_zed_q", "label": "예리한 표창 3연발!", "damage": 10.0, "windup": 0.08, "active": 0.18, "recovery": 0.22, "kb_horiz": 10.5, "kb_vert": 2.6, "hitstun": 0.52, "radius": 2.2, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "fx_color": Color(0.92, 0.14, 0.50)}
@@ -3219,7 +3348,7 @@ func try_aim_strong() -> void:
 		_active_move = {"id": "a_b_yasuo_e", "label": "질풍검 관통!", "damage": 19.0, "windup": 0.07, "active": 0.20, "recovery": 0.24, "kb_horiz": 14.5, "kb_vert": 5.2, "hitstun": 0.80, "radius": 3.0, "is_strong_mp": false, "opens_chase": true, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.20, 0.88, 1.0)}
 	elif accessory_id == CharacterStyleData.AccessoryId.LOL_LEESIN:
 		_special_mode = "aim_leesin_e"
-		_active_move = {"id": "a_b_leesin_e", "label": "폭풍 · 무력화!", "damage": 19.0, "windup": 0.11, "active": 0.20, "recovery": 0.28, "kb_horiz": 14.5, "kb_vert": 5.6, "hitstun": 0.92, "radius": 3.8, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(1.0, 0.46, 0.10)}
+		_active_move = {"id": "a_b_leesin_e", "label": "폭풍 · 무력화!", "damage": 19.0, "windup": 0.11, "active": 0.20, "recovery": 0.28, "kb_horiz": 14.5, "kb_vert": 5.6, "hitstun": 0.92, "radius": 3.8, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.56, 0.94, 1.0)}
 	elif accessory_id == CharacterStyleData.AccessoryId.LOL_ZED:
 		_special_mode = "aim_zed_e"
 		_active_move = {"id": "a_b_zed_e", "label": "그림자 베기!", "damage": 19.0, "windup": 0.08, "active": 0.20, "recovery": 0.24, "kb_horiz": 15.0, "kb_vert": 4.6, "hitstun": 0.80, "radius": 3.5, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.90, 0.14, 0.48)}
@@ -3627,7 +3756,7 @@ func _begin_attack_state() -> void:
 			aim_def = 5.8
 		"rasenshuriken", "aim_lux_e", "aim_zed_q":
 			aim_def = 6.0
-		"aim_leesin_q":
+		"aim_leesin_q2":
 			aim_def = 6.5
 	if _special_mode == "ice_age":
 		_locked_aim_point = get_aim_point(3.6) if _aim_was_active else global_position
@@ -3781,10 +3910,32 @@ func _process_attack(delta: float) -> void:
 		else:
 			velocity.x = knockback_vel.x
 			velocity.z = knockback_vel.z
+	elif _special_mode == "aim_leesin_q":
+		velocity.x = move_toward(velocity.x, knockback_vel.x, 45.0 * delta)
+		velocity.z = move_toward(velocity.z, knockback_vel.z, 45.0 * delta)
+	elif _special_mode == "aim_leesin_q2":
+		if _attack_elapsed >= windup and _attack_elapsed < windup + active:
+			if is_instance_valid(sonic_mark_target) and not sonic_mark_target.is_dead_or_respawning:
+				var to_m := (sonic_mark_target.global_position + Vector3(0.0, 0.25, 0.0)) - global_position
+				var flat_m := Vector3(to_m.x, 0.0, to_m.z)
+				if flat_m.length_squared() > 0.002:
+					facing_dir = flat_m.normalized()
+					_update_visual_facing()
+				var dir3 := to_m.normalized() if to_m.length_squared() > 0.01 else facing_dir
+				velocity.x = dir3.x * 30.0
+				velocity.z = dir3.z * 30.0
+				if absf(to_m.y) > 0.25:
+					velocity.y = clampf(dir3.y * 22.0, -14.0, 14.0)
+			else:
+				velocity.x = facing_dir.x * 26.0
+				velocity.z = facing_dir.z * 26.0
+		else:
+			velocity.x = move_toward(velocity.x, knockback_vel.x, 55.0 * delta)
+			velocity.z = move_toward(velocity.z, knockback_vel.z, 55.0 * delta)
 	elif _special_mode in [
 		"cyber_phantom", "aim_chidori", "zoro_sanzen_sekai", "aim_rasengan",
 		"aim_ice_time", "aim_light_sword", "aim_law_radio", "shanks_kamusari",
-		"aim_yasuo_e", "aim_leesin_q",
+		"aim_yasuo_e",
 		"naruto_twin_rasen", "kaido_ragnaraku", "kaido_flaming_dragon",
 		"itachi_crow_dash", "pain_asura_rush", "zed_shadow_dash", "lux_prism_dash",
 		"leesin_iron_rush", "luffy_jet_rifle", "sasuke_lightning_dash",
@@ -3797,7 +3948,7 @@ func _process_attack(delta: float) -> void:
 				rush_v = 31.0
 			elif _special_mode in ["aim_chidori", "zoro_sanzen_sekai", "aim_light_sword", "aim_yasuo_e", "zoro_asura_dash", "zed_shadow_dash", "shanks_charge", "luffy_jet_rifle"]:
 				rush_v = 28.0
-			elif _special_mode in ["aim_law_radio", "aim_leesin_q", "law_takt_surge", "kaido_ragnaraku"]:
+			elif _special_mode in ["aim_law_radio", "law_takt_surge", "kaido_ragnaraku"]:
 				rush_v = 26.0
 			elif _special_mode == "kaido_flaming_dragon":
 				rush_v = 18.0
@@ -3850,7 +4001,8 @@ func _process_attack(delta: float) -> void:
 			velocity.x = -facing_dir.x * 1.4 + knockback_vel.x
 			velocity.z = -facing_dir.z * 1.4 + knockback_vel.z
 		elif _attack_elapsed < windup + active * 0.68:
-			var lunge_spd := 9.2 if (move_id in ["c3", "c4", "c5", "x1", "x2", "c_chase", "x_chase"]) else 6.8
+			var def_lunge := 9.2 if (move_id in ["c3", "c4", "c5", "x1", "x2", "c_chase", "x_chase"]) else 6.8
+			var lunge_spd := float(_active_move.get("lunge_speed", def_lunge))
 			if is_instance_valid(opponent) and not opponent.is_dead_or_respawning:
 				var to_opp := opponent.global_position - global_position
 				to_opp.y = 0.0
@@ -3873,6 +4025,9 @@ func _process_attack(delta: float) -> void:
 		if _buffered_input != "":
 			if _buffered_input in ["special", "aim_c", "aim_x"] and _can_special_cancel_now(_buffered_input == "special"):
 				_dispatch_buffered_input(true)
+				return
+			elif _buffered_input in ["c", "x"] and _can_chain_cancel_now(_buffered_input):
+				_dispatch_buffered_input(false)
 				return
 			elif _buffered_input == "jump" and _can_jump_cancel_now():
 				_dispatch_buffered_input(false)
@@ -4017,7 +4172,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 				"pain_almighty_drop":
 					VfxHelper.spawn_double_shell_orb(vfx_parent, center + Vector3(0.0, 1.0, 0.0), 4.2, Color.WHITE, col, 0.48)
 				"leesin_resonating_drop":
-					VfxHelper.spawn_floor_decal(vfx_parent, center, 3.8, "magma", 1.8)
+					VfxHelper.spawn_shockwave_ring(vfx_parent, center + Vector3(0.0, 0.14, 0.0), Color(0.56, 0.94, 1.0), 0.45, 4.6, 0.28)
 					VfxHelper.spawn_haki_lightning(vfx_parent, center + Vector3(0.0, 0.8, 0.0), 3.6, 7, 0.36)
 				"zed_shadow_drop":
 					VfxHelper.spawn_shadow_clone_strike(vfx_parent, center + Vector3(0.0, 1.0, 0.0), facing_dir, col, 0.38)
@@ -4414,20 +4569,72 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		return
 
 	if _special_mode == "aim_leesin_q":
-		# LoL Lee Sin Sonic Wave / Resonating Strike: shoots golden wave + dashes straight to aimed target with flying kick!
+		# LoL Lee Sin Sonic Wave (Q1): fires straight cyan-white sonic wave; NO dash on miss!
 		if _multi_hit_stage == 0:
 			_multi_hit_stage = 1
-			var aim_p := _get_locked_aim_point(6.5)
-			VfxHelper.spawn_light_beam(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), aim_p + Vector3(0.0, 1.0, 0.0), 0.22, 0.24)
-			VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 0.8, Color(1.0, 0.58, 0.14), 0.3, 2.8, 0.20)
+			_attack_hit_done = true
+			var wave_col := Color(0.60, 0.95, 1.0)
+			var muzzle := global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 0.65
+			VfxHelper.spawn_shockwave_ring(vfx_parent, muzzle, wave_col, 0.25, 2.4, 0.20)
+			VfxHelper.spawn_burst(vfx_parent, muzzle, Color(0.86, 0.98, 1.0), 0.24, 1.6, 0.16)
+			SfxHelper.play(vfx_parent, "dash", -5.5, 1.48)
+			if projectiles_parent != null:
+				var qproj := CombatProjectile.new()
+				projectiles_parent.add_child(qproj)
+				qproj.global_position = global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 0.45
+				qproj.setup({
+					"kind": CombatProjectile.ProjKind.SONIC_WAVE,
+					"owner": self,
+					"velocity": facing_dir * 30.0,
+					"gravity": 0.0,
+					"damage": float(_active_move.get("damage", 11.0)),
+					"kb_horiz": float(_active_move.get("kb_horiz", 4.0)),
+					"kb_vert": float(_active_move.get("kb_vert", 1.5)),
+					"hitstun": float(_active_move.get("hitstun", 0.50)),
+					"hit_radius": 1.05,
+					"is_strong_mp": false,
+					"gains_mp": false,
+					"sonic_mark_duration": 4.0,
+					"homing": 0.0,
+					"color": wave_col,
+					"lifetime": 0.42,
+				})
+		return
+
+	if _special_mode == "aim_leesin_q2":
+		# LoL Lee Sin Resonating Strike (Q2): chases sonic_mark_target + missing-HP bonus damage + consumes mark!
+		if _multi_hit_stage == 0:
+			_multi_hit_stage = 1
+			VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.95, 0.0), Color(0.58, 0.95, 1.0), 0.30, 2.6, 0.22)
+		if int(Engine.get_physics_frames()) % 2 == 0:
+			var yaw_q2 := atan2(facing_dir.x, facing_dir.z)
+			VfxHelper.spawn_afterimage(vfx_parent, global_position + Vector3(0.0, 0.85, 0.0), 0.34, 1.45, Color(0.58, 0.95, 1.0), yaw_q2, 0.42)
 		if not _attack_hit_done:
-			var landed := _perform_melee_check(2.8, _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], false, true, _active_move["fx_color"], false, false)
-			if landed:
+			var hit_q2 := false
+			var target_m := sonic_mark_target
+			if is_instance_valid(target_m) and not target_m.is_dead_or_respawning:
+				if global_position.distance_to(target_m.global_position) <= 2.05:
+					var missing_hp := maxf(0.0, target_m.max_hp - target_m.hp)
+					var bonus_dmg := clampf(missing_hp * 0.14, 0.0, 14.0)
+					var total_q2_dmg := float(_active_move.get("damage", 14.0)) + bonus_dmg
+					var kdir := target_m.global_position - global_position
+					kdir.y = 0.0
+					kdir = kdir.normalized() if kdir.length_squared() > 0.001 else facing_dir
+					if target_m.receive_hit(self, total_q2_dmg, kdir, float(_active_move.get("kb_horiz", 13.5)), float(_active_move.get("kb_vert", 5.8)), float(_active_move.get("hitstun", 0.85)), Color(0.58, 0.95, 1.0), false, false, true, false, 8.0, false):
+						on_attack_landed(false, target_m, true)
+						hit_q2 = true
+						VfxHelper.spawn_floating_text(vfx_parent, target_m.global_position + Vector3(0.0, 2.3, 0.0), "공명의 일격! (+%d)" % int(roundf(bonus_dmg)), Color(0.62, 0.96, 1.0), 1.15)
+			else:
+				hit_q2 = _perform_melee_check(2.4, _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], false, true, Color(0.58, 0.95, 1.0), false, false)
+			if hit_q2:
 				_attack_hit_done = true
+				sonic_mark_target = null
+				sonic_mark_timer = 0.0
 				var cx := global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 0.9
-				VfxHelper.spawn_burst(vfx_parent, cx, Color(1.0, 0.56, 0.14), 0.55, 3.6, 0.26)
-				VfxHelper.spawn_shockwave_ring(vfx_parent, cx, Color(1.0, 0.68, 0.20), 0.35, 3.8, 0.24)
-				SfxHelper.play(vfx_parent, "hit_heavy", -5.0, 1.15)
+				VfxHelper.spawn_burst(vfx_parent, cx, Color(0.58, 0.95, 1.0), 0.55, 3.8, 0.26)
+				VfxHelper.spawn_shockwave_ring(vfx_parent, cx, Color(0.86, 0.98, 1.0), 0.35, 4.0, 0.24)
+				SfxHelper.play(vfx_parent, "hit_heavy", -4.5, 1.18)
+				_attack_elapsed = windup + active
 		return
 
 	var total_hits: int = int(_active_move.get("hits", 1))
@@ -4459,6 +4666,8 @@ func _handle_active_frames(windup: float, active: float) -> void:
 	if _attack_hit_done:
 		return
 	_attack_hit_done = true
+	if _special_mode == "" or _special_mode == "dash_attack":
+		_multi_hit_stage = maxi(_multi_hit_stage, 1)
 
 	if _special_mode == "kaido_bolo_breath":
 		var bo := global_position + Vector3(0.0, 1.25 if is_awakened else 1.15, 0.0)
@@ -4662,29 +4871,64 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		return
 
 	if _special_mode == "aim_leesin_e":
-		# LoL Lee Sin Tempest / Cripple: ground slam shockwave + magma decal + Guard Break!
-		VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.14, 0.0), Color(1.0, 0.52, 0.12), 0.5, 5.2, 0.30)
-		VfxHelper.spawn_floor_decal(vfx_parent, global_position, 3.6, "magma", 1.2)
-		VfxHelper.spawn_burst(vfx_parent, global_position + Vector3(0.0, 0.5, 0.0), Color(1.0, 0.56, 0.14), 0.65, 4.0, 0.28)
-		SfxHelper.play(vfx_parent, "guard_break", -4.0, 0.95)
+		# LoL Lee Sin Tempest / Cripple: cyan-white ground slam shockwave + 3.0s 40% movement slow (NO magma)!
+		var storm_col := Color(0.56, 0.94, 1.0)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.14, 0.0), storm_col, 0.5, 5.2, 0.30)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.22, 0.0), Color(0.88, 0.98, 1.0), 0.35, 4.0, 0.24)
+		for deg_i in 6:
+			var bdir := Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(float(deg_i) * 60.0))
+			VfxHelper.spawn_lightning_bolt(vfx_parent, global_position + Vector3(0.0, 0.35, 0.0), global_position + bdir * 3.6 + Vector3(0.0, 0.22, 0.0), storm_col, 5, 0.24)
+		VfxHelper.spawn_burst(vfx_parent, global_position + Vector3(0.0, 0.5, 0.0), storm_col, 0.65, 3.8, 0.28)
+		SfxHelper.play(vfx_parent, "guard_break", -4.0, 1.02)
 		if camera_rig:
 			camera_rig.add_shake(0.62)
 			camera_rig.add_fov_punch(4.5)
-		_perform_aoe_at(global_position, 3.8, 19.0, 14.5, 5.6, 0.92, false, Color(1.0, 0.46, 0.10), true, true)
+		for node in get_tree().get_nodes_in_group("fighters"):
+			if node == self or not is_instance_valid(node) or is_allied_with(node):
+				continue
+			var target := node as FighterBase
+			if target == null or target.is_dead_or_respawning:
+				continue
+			if global_position.distance_to(target.global_position + Vector3(0.0, 0.8, 0.0)) <= 3.8:
+				var kb_dir := target.global_position - global_position
+				kb_dir.y = 0.0
+				kb_dir = kb_dir.normalized() if kb_dir.length_squared() >= 0.001 else facing_dir
+				var landed := target.receive_hit(self, 19.0, kb_dir, 14.5, 5.6, 0.92, storm_col, true, true, false, false, 8.0, true)
+				if landed:
+					target.apply_slow(3.0, 0.60)
+					on_attack_landed(false, target, false)
 		return
 
 	if _special_mode == "leesin_dragon_kick":
-		# LoL Lee Sin Dragon's Rage (R): blazing dragon roundhouse kick with extreme ring-out knockback (27.0, 7.5)!
+		# LoL Lee Sin Dragon's Rage (R): blazing dragon roundhouse kick + 27.0 ring-out + bowling path knockback!
 		var kpos := global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 1.3
 		VfxHelper.spawn_slash_arc(vfx_parent, kpos, facing_dir, Color(1.0, 0.50, 0.10), Vector3(4.2, 0.30, 1.5), 0.26, -14.0)
 		VfxHelper.spawn_haki_lightning(vfx_parent, kpos, 3.8, 8, 0.40)
-		VfxHelper.spawn_shockwave_ring(vfx_parent, kpos, Color(1.0, 0.64, 0.16), 0.5, 5.6, 0.30)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, kpos, Color(0.60, 0.95, 1.0), 0.5, 5.6, 0.30)
 		SfxHelper.play(vfx_parent, "ko", -4.0, 1.08)
 		if camera_rig:
 			camera_rig.add_shake(0.84)
 			camera_rig.add_fov_punch(6.2)
 			camera_rig.trigger_impact_frame(2, Color(1.0, 0.50, 0.10), 0.26)
-		_perform_melee_check(3.6, 25.0, 27.0, 7.5, 1.0, false, false, Color(1.0, 0.50, 0.10), true, true)
+		var hit_origin := global_position + Vector3(0.0, 0.9, 0.0) + facing_dir * (3.6 * 0.55)
+		for node in get_tree().get_nodes_in_group("fighters"):
+			if node == self or not is_instance_valid(node) or is_allied_with(node):
+				continue
+			var target := node as FighterBase
+			if target == null or target.is_dead_or_respawning:
+				continue
+			var flat_to_t := Vector3(target.global_position.x - global_position.x, 0.0, target.global_position.z - global_position.z)
+			var flat_d := flat_to_t.length()
+			if flat_d > 0.75 and facing_dir.dot(flat_to_t / flat_d) < -0.20:
+				continue
+			if hit_origin.distance_to(target.global_position + Vector3(0.0, 0.9, 0.0)) <= 3.6 * 0.72 + 0.5:
+				var kb_dir := flat_to_t.normalized() if flat_to_t.length_squared() >= 0.001 else facing_dir
+				var landed := target.receive_hit(self, 25.0, kb_dir, 27.0, 7.5, 1.0, Color(1.0, 0.50, 0.10), true, true, false, false, 8.0, false)
+				if landed:
+					target._dragon_kick_bowling_timer = 0.80
+					target._dragon_kick_kicker = self
+					target._dragon_kick_hit_ids = [target.get_instance_id()]
+					on_attack_landed(false, target, false)
 		return
 
 	if _special_mode == "aim_zed_q":
@@ -5293,11 +5537,37 @@ func _spawn_move_projectile() -> void:
 	var kind := CombatProjectile.ProjKind.ESPER_WAVE
 	var speed := 24.0
 	var hit_rad := 1.05
+	var custom_kind: int = int(_active_move.get("proj_kind", -1))
 	if _special_mode == "cyber_slash":
 		kind = CombatProjectile.ProjKind.CYBER_WAVE
 		speed = 22.0
 		hit_rad = 1.65
 		dir = Vector3(facing_dir.x, 0.0, facing_dir.z).normalized()
+	elif custom_kind >= 0:
+		kind = custom_kind as CombatProjectile.ProjKind
+		match kind:
+			CombatProjectile.ProjKind.CYBER_WAVE:
+				speed = 24.0
+				hit_rad = 1.50
+				dir = Vector3(facing_dir.x, 0.0, facing_dir.z).normalized()
+			CombatProjectile.ProjKind.SHURIKEN:
+				speed = 30.0
+				hit_rad = 0.95
+			CombatProjectile.ProjKind.LIGHT_BOLT:
+				speed = 32.0
+				hit_rad = 0.95
+			CombatProjectile.ProjKind.FIRE_BALL:
+				speed = 25.0
+				hit_rad = 1.15
+			CombatProjectile.ProjKind.ICE_SPEAR:
+				speed = 27.0
+				hit_rad = 1.00
+			CombatProjectile.ProjKind.TORNADO_MINI:
+				speed = 21.0
+				hit_rad = 1.35
+			CombatProjectile.ProjKind.SONIC_WAVE:
+				speed = 30.0
+				hit_rad = 1.05
 	elif style_id == CharacterStyleData.StyleId.SPY:
 		kind = CombatProjectile.ProjKind.SPY_KUNAI
 		speed = 26.0
@@ -5317,6 +5587,9 @@ func _spawn_move_projectile() -> void:
 		"hit_radius": hit_rad,
 		"is_strong_mp": _active_move["is_strong_mp"],
 		"gains_mp": bool(_active_move.get("gains_mp", false)),
+		"breaks_guard": bool(_active_move.get("breaks_guard", false)),
+		"causes_knockdown": bool(_active_move.get("causes_knockdown", false)),
+		"opens_chase": bool(_active_move.get("opens_chase", false)),
 		"color": _active_move["fx_color"],
 		"lifetime": 1.4,
 	})

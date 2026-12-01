@@ -12,6 +12,14 @@ const ACC_BASIC_MOVES := preload("res://scripts/rig/accessory_basic_moves.gd")
 func _init() -> void:
 	call_deferred("_run")
 
+func _collect_mesh_nodes(node: Node) -> Array[MeshInstance3D]:
+	var res: Array[MeshInstance3D] = []
+	if node is MeshInstance3D:
+		res.append(node as MeshInstance3D)
+	for ch in node.get_children():
+		res.append_array(_collect_mesh_nodes(ch))
+	return res
+
 func _count_meshes(node: Node) -> int:
 	var c := 0
 	if node is MeshInstance3D:
@@ -68,6 +76,26 @@ func _run() -> void:
 
 		if acc_id == CharacterStyleData.AccessoryId.NARUTO_ITACHI:
 			assert(p.sd_rig.scale.x >= 2.35, "Perfect Susanoo must be colossal (scale >= 2.35), got %.2f" % p.sd_rig.scale.x)
+			var spirit_cnt := 0
+			var skel_cnt := 0
+			var has_pilot := p.sd_rig.awakening_rig_root.find_child("ItachiPilotSilhouette", true, false) != null
+			var has_yata := p.sd_rig.awakening_rig_root.find_child("YataMirrorShield", true, false) != null
+			var has_totsuka := p.sd_rig.awakening_rig_root.find_child("TotsukaBlade", true, false) != null
+			for mn in _collect_mesh_nodes(p.sd_rig.awakening_rig_root):
+				var sm := mn.material_override as ShaderMaterial
+				if sm != null and sm.shader != null:
+					var sp := sm.shader.resource_path
+					if sp.ends_with("emped_susanoo_spirit.gdshader"):
+						var ca := (sm.get_shader_parameter("core_color") as Color).a
+						var ra := (sm.get_shader_parameter("rim_color") as Color).a
+						assert(ca >= 0.35 and ca <= 0.68, "Susanoo core alpha must be translucent (0.35..0.68), got %.2f" % ca)
+						assert(ra <= 0.72, "Susanoo rim alpha must remain translucent (<= 0.72), got %.2f" % ra)
+						spirit_cnt += 1
+					elif sp.ends_with("emped_chakra_core.gdshader"):
+						skel_cnt += 1
+			assert(spirit_cnt >= 10, "Susanoo must use translucent spirit shader meshes (%d)" % spirit_cnt)
+			assert(skel_cnt >= 12, "Susanoo must include internal glowing spine/ribcage silhouette (%d)" % skel_cnt)
+			assert(has_pilot and has_yata and has_totsuka, "Susanoo must include ItachiPilotSilhouette, YataMirrorShield, and TotsukaBlade")
 
 		if acc_id == CharacterStyleData.AccessoryId.OP_KAIDO:
 			# Stage 1 Kaido MUST hide human body (Colossal Full Azure Dragon)
@@ -119,6 +147,18 @@ func _run() -> void:
 		await process_frame
 		assert(not p.is_awakened and p.awakening_stage == 0, "End awakening must reset stage to 0")
 		assert(p.sd_rig.head_pivot.visible == true, "End awakening must restore human body visibility")
+
+	# Verify GLB segmentation & anti-mannequin clothing palette separation
+	if p.sd_rig.is_using_glb():
+		var primary_use_reg := float(p.sd_rig._primary_mat.get_shader_parameter("use_region_palette"))
+		assert(primary_use_reg > 0.5, "GLB rig must enable region clothing palette separation")
+		var jak_col := p.sd_rig._primary_mat.get_shader_parameter("albedo_color") as Color
+		var skin_col := p.sd_rig._primary_mat.get_shader_parameter("region_skin_color") as Color
+		var pants_col := p.sd_rig._primary_mat.get_shader_parameter("region_pants_color") as Color
+		var jak_diff := absf(jak_col.r - skin_col.r) + absf(jak_col.g - skin_col.g) + absf(jak_col.b - skin_col.b)
+		var pants_diff := absf(pants_col.r - skin_col.r) + absf(pants_col.g - skin_col.g) + absf(pants_col.b - skin_col.b)
+		assert(jak_diff > 0.25 and pants_diff > 0.25, "GLB regions must have distinct clothing vs skin colors")
+		assert(p.sd_rig.style_ornament_root.get_child_count() >= 10, "GLB rig must populate anime eyes/brows/hair on StyleOrnaments")
 
 	print("VERIFY_RIG_AND_BASICS_PASS: accs=%d acc_meshes=%d awk_meshes=%d basic_vfx_checks=%d" % [
 		all_accs.size(), total_acc_meshes, total_awk_meshes, total_basic_checks

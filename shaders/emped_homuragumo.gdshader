@@ -9,7 +9,7 @@ uniform vec4 soot_color : source_color = vec4(0.141, 0.090, 0.086, 0.92);
 uniform vec4 fire_color : source_color = vec4(1.000, 0.416, 0.102, 0.96);
 uniform vec4 rim_gold : source_color = vec4(1.000, 0.816, 0.349, 1.00);
 uniform float rim_power : hint_range(1.0, 5.0) = 2.1;
-uniform float emission_boost : hint_range(1.0, 5.0) = 2.6;
+uniform float emission_boost : hint_range(1.0, 5.0) = 1.65;
 uniform vec2 scroll_speed = vec2(-0.35, -0.18);
 
 float hash21(vec2 p) {
@@ -41,9 +41,10 @@ void fragment() {
 	float fire_band = smoothstep(0.26, 0.62, fres + (swirl - 0.5) * 0.24);
 	float gold_band = smoothstep(0.58, 0.90, fres + (swirl - 0.5) * 0.16);
 
+	float boost = clamp(emission_boost, 1.0, 2.0);
 	vec3 core = soot_color.rgb * mix(0.85, 1.25, swirl);
-	vec3 col = mix(core, fire_color.rgb * (emission_boost * 0.82), fire_band);
-	col = mix(col, rim_gold.rgb * emission_boost, gold_band);
+	vec3 col = mix(core, fire_color.rgb * (boost * 0.85), fire_band);
+	col = mix(col, rim_gold.rgb * boost, gold_band);
 
 	float tip_fade = smoothstep(0.0, 0.08, UV.y) * (1.0 - smoothstep(0.92, 1.0, UV.y));
 	float alpha = clamp(mix(soot_color.a, 0.98, fire_band) * mix(0.65, 1.0, tip_fade), 0.0, 1.0);

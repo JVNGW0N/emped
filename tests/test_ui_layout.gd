@@ -1,13 +1,17 @@
 extends SceneTree
 
-# Multi-resolution headless UI layout & behavior verification (based on godot-ui-control skill!)
-# Checks ALL UI states (In-Match HUD, BattleFX, Lobby Normal + Inline Enhancement,
-# Lobby Challenge/PVE/Missions, Full-Screen Waiting Room, MyRoom Armory+Enhancement,
-# PVE 3-Choice Buff Modal, PVE S/A/B/C Result Settlement Modal) across
-# 16:9 (1280x720), Ultrawide (1600x720), and 4:3 (1152x864)!
+# Multi-resolution headless UI layout & visual-regression guard:
+# Verifies In-Match HUD (including 10-item One Piece dock & 4P FFA non-overlap),
+# Battle FX, Lobby (Normal + Inline Enhancement + Challenge/PVE),
+# Full-Screen Waiting Room (1v1, 2v2, HQ Training w/ Susanoo awakened + Online Adv),
+# MyRoom Armory + Enhancement, PVE 3-Choice Buff Modal, and PVE Result Modal
+# across 1280x720, 1366x768, 1600x900, 1920x1080, 1600x720, and 1152x864.
 
 const SIZES: Array[Vector2i] = [
 	Vector2i(1280, 720),
+	Vector2i(1366, 768),
+	Vector2i(1600, 900),
+	Vector2i(1920, 1080),
 	Vector2i(1600, 720),
 	Vector2i(1152, 864),
 ]
@@ -30,14 +34,16 @@ func _run() -> void:
 		await process_frame
 		await process_frame
 
-		var screen := Rect2(Vector2(-2, -2), Vector2(sz) + Vector2(4, 4))
+		var screen := Rect2(Vector2(-1, -1), Vector2(sz) + Vector2(2, 2))
 
 		# Verify no duplicate fighter name on HUD badge (e.g. never "스파이 · 스파이")
 		main.player.apply_style(CharacterStyleData.StyleId.SPY, false)
 		await process_frame
 
-		# 1) Check In-Match HUD + no "3D 연습장" / "3D 본부" wording
+		# 1) Check In-Match HUD with 10-accessory One Piece dock + HUD left/center non-overlap
 		main.hud.close_all_modals()
+		main.hud._dock_universe = "원피스"
+		main.hud._rebuild_dock_accessories()
 		await process_frame
 		await process_frame
 		var p_name_txt: String = main.hud._p_name_lbl.text
@@ -51,7 +57,12 @@ func _run() -> void:
 		if main.hud._p_awk_bar == null:
 			failed += 1
 			printerr("[HUD AWK BAR] Missing _p_awk_bar at %s" % str(sz))
-		# Verify collapsible command mini cheat-sheet (expanded + collapsed toggle)
+		if main.hud._hud_left_panel != null and main.hud._hud_top_center != null:
+			var lr: Rect2 = main.hud._hud_left_panel.get_global_rect()
+			var cr: Rect2 = main.hud._hud_top_center.get_global_rect()
+			if lr.intersects(cr):
+				failed += 1
+				printerr("[HUD OVERLAP] left_panel %s overlaps top_center %s at %s" % [lr, cr, str(sz)])
 		main.hud.set_command_sheet_open(true)
 		await process_frame
 		if not main.hud._cmd_sheet_panel.visible or main.hud._cmd_sheet_rows_cache.size() != 6:
@@ -60,7 +71,11 @@ func _run() -> void:
 		failed += _check_visible_controls(main.hud, screen, "HUD@%s" % str(sz))
 		checked += 1
 
-		# 1B) Check In-Match Battle Effects: Awakening Cut-In, KO Stamp, 20-Hit Combo Grade, Collapsed Sheet
+		# 1B) Check In-Match Battle FX + 4P FFA Opponent Cards non-overlap with Combo Box
+		main.start_mode(MainGame.GameMode.FFA_4P)
+		await process_frame
+		await process_frame
+		main.hud.close_all_modals()
 		main.hud.toggle_command_sheet()
 		if main.hud._cmd_sheet_panel.visible:
 			failed += 1
@@ -77,11 +92,19 @@ func _run() -> void:
 		if main.hud._combo_rank_lbl.text != "UNBELIEVABLE!!" or not main.hud._combo_milestone_lbl.text.contains("20 HIT"):
 			failed += 1
 			printerr("[HUD COMBO GRADE] Expected UNBELIEVABLE!! + 20 HIT at %s, got %s / %s" % [str(sz), main.hud._combo_rank_lbl.text, main.hud._combo_milestone_lbl.text])
+		if main.hud._combo_box.visible and main.hud._others_container != null and main.hud._others_container.is_visible_in_tree():
+			var combo_r: Rect2 = main.hud._combo_box.get_global_rect()
+			var others_r: Rect2 = main.hud._others_container.get_global_rect()
+			if combo_r.intersects(others_r):
+				failed += 1
+				printerr("[HUD FFA COMBO OVERLAP] combo_box %s intersects _others_container %s at %s" % [combo_r, others_r, str(sz)])
 		failed += _check_visible_controls(main.hud, screen, "HUDBattleFX@%s" % str(sz))
 		checked += 1
 		main.hud.reset_banners()
 		main.hud._on_player_combo_updated(0, "")
 		main.hud.set_command_sheet_open(true)
+		main.start_mode(MainGame.GameMode.HQ_TRAINING)
+		await process_frame
 
 		# 2) Check Main Lobby (Normal Game tab + Currency Bar + Enhancement Panel + 19 accessories + chat focus)
 		main.hud.show_lobby()
@@ -97,6 +120,13 @@ func _run() -> void:
 		if main.hud._lobby_enh_btn == null:
 			failed += 1
 			printerr("[LOBBY ENH PANEL] Missing _lobby_enh_btn at %s" % str(sz))
+		var lobby_norm_txt := _collect_visible_text(main.hud._lobby_overlay)
+		if lobby_norm_txt.contains("10000%"):
+			failed += 1
+			printerr("[LOBBY 10000% BUG] Found '10000%' in visible lobby text at %s" % str(sz))
+		if not main.hud._lobby_chat_edit.get_global_rect().size.y >= 24.0:
+			failed += 1
+			printerr("[LOBBY CHAT HEIGHT] Lobby chat input too short at %s" % str(sz))
 		main.hud._lobby_chat_edit.grab_focus()
 		main.hud._lobby_chat_edit.text = "테스트 채팅"
 		main.hud._on_lobby_chat_submitted("테스트 채팅")
@@ -122,23 +152,56 @@ func _run() -> void:
 		if chal_txt.contains("3D 연습장") or chal_txt.contains("3D 본부"):
 			failed += 1
 			printerr("[LOBBY CHALLENGE WORDING] Found forbidden '3D 연습장' text at %s" % str(sz))
+		for dup_n in range(1, 5):
+			if chal_txt.contains("CH.%d  Ch.%d" % [dup_n, dup_n]) or chal_txt.contains("CH.%d Ch.%d" % [dup_n, dup_n]):
+				failed += 1
+				printerr("[LOBBY CHALLENGE DUP TITLE] Found duplicate CH.%d Ch.%d at %s" % [dup_n, dup_n, str(sz)])
 		failed += _check_visible_controls(main.hud, screen, "LobbyChallenge@%s" % str(sz))
 		checked += 1
 
-		# 4) Check Full-Screen Waiting Room
+		# 4) Check Full-Screen Waiting Room across 1v1, 2v2, and HQ Training (w/ Awakened Susanoo + Online Adv Box)
+		main.hud.close_all_modals()
+		main.player.equip_accessory(CharacterStyleData.AccessoryId.NARUTO_ITACHI)
+		await process_frame
+		await process_frame
+		main.player.try_activate_awakening()
+		await process_frame
 		main.hud.toggle_waiting_room()
-		await process_frame
-		await process_frame
-		failed += _check_visible_controls(main.hud, screen, "WaitingRoom@%s" % str(sz))
-		checked += 1
+		var room_modes := [
+			{"mode": MainGame.GameMode.DUEL_1V1, "adv": false, "tag": "Waiting1v1"},
+			{"mode": MainGame.GameMode.TEAM_2V2, "adv": false, "tag": "Waiting2v2"},
+			{"mode": MainGame.GameMode.HQ_TRAINING, "adv": true, "tag": "WaitingTrainingSusanooOnline"},
+		]
+		for rm in room_modes:
+			main.current_mode = rm["mode"]
+			if main.hud._room_net_adv_box != null:
+				main.hud._room_net_adv_box.visible = bool(rm["adv"])
+			main.hud._refresh_room_overlay()
+			await process_frame
+			await process_frame
+			await process_frame
+			failed += _check_waiting_room_invariants(main.hud, sz, screen, "%s@%s" % [rm["tag"], str(sz)], bool(rm["mode"] == MainGame.GameMode.HQ_TRAINING))
+			failed += _check_visible_controls(main.hud, screen, "%s@%s" % [rm["tag"], str(sz)])
+			checked += 1
+		if main.hud._room_net_adv_box != null:
+			main.hud._room_net_adv_box.visible = false
 
-		# 5) Check Full-Screen MyRoom Armory & Enhancement Panel (and Currency live update)
+		# 5) Check Full-Screen MyRoom Armory & Enhancement Panel (and Currency live update + non-squish)
 		main.hud.toggle_myroom()
+		await process_frame
 		await process_frame
 		await process_frame
 		if not main.hud._myroom_overlay.visible or main.hud._myroom_enh_btn == null or main.hud._myroom_currency_lbl == null:
 			failed += 1
 			printerr("[MYROOM] Overlay or enhancement/currency panel missing at %s" % str(sz))
+		else:
+			if main.hud._myroom_currency_lbl.size.x < 190.0:
+				failed += 1
+				printerr("[MYROOM CURRENCY SQUISHED] _myroom_currency_lbl width=%.1f (<190) at %s" % [main.hud._myroom_currency_lbl.size.x, str(sz)])
+		var myroom_txt := _collect_visible_text(main.hud._myroom_overlay)
+		if myroom_txt.contains("10000%"):
+			failed += 1
+			printerr("[MYROOM 10000% BUG] Found '10000%' in MyRoom text at %s" % str(sz))
 		if sz == SIZES[0]:
 			var test_acc := int(main.player.accessory_id)
 			main.progression.accessories[str(test_acc)] = {"unlocked": true, "level": 0, "pity": 0.0}
@@ -153,7 +216,7 @@ func _run() -> void:
 		failed += _check_visible_controls(main.hud, screen, "MyRoom@%s" % str(sz))
 		checked += 1
 
-		# 6) Check PVE 3-Choice Roguelite Buff Modal (+ Key 1 selection test)
+		# 6) Check PVE 3-Choice Roguelite Buff Modal
 		main.hud.close_all_modals()
 		var dummy_choices := main.pve.roll_buff_choices(3)
 		main.hud.show_pve_buff_modal(dummy_choices, true, 2, 2)
@@ -198,8 +261,108 @@ func _run() -> void:
 		vp.queue_free()
 		await process_frame
 
-	print("=== UI LAYOUT VERIFY: %d screens checked, %d off-screen violations ===" % [checked, failed])
+	print("=== UI LAYOUT VERIFY: %d screens checked, %d violations ===" % [checked, failed])
 	quit(0 if failed == 0 else 1)
+
+func _check_waiting_room_invariants(hud: GameHUD, sz: Vector2i, screen: Rect2, tag: String, expect_susanoo_zoom: bool) -> int:
+	var errs := 0
+	# Top subtitle must fit cleanly with left margin >= 8 and no string overflow
+	if hud._room_summary_lbl == null or not hud._room_summary_lbl.is_visible_in_tree():
+		printerr("[ROOM SUMMARY MISSING] %s" % tag)
+		errs += 1
+	else:
+		var sr := hud._room_summary_lbl.get_global_rect()
+		if sr.position.x < 8.0 or sr.end.x > float(sz.x) - 8.0 or sr.size.x < 160.0:
+			printerr("[ROOM SUMMARY BOUNDS] %s rect=%s sz=%s" % [tag, sr, str(sz)])
+			errs += 1
+		errs += _assert_label_fits(hud._room_summary_lbl, "%s.summary" % tag)
+
+	# Bottom chat area & input box + right-panel GAME START button must stay inside screen bounds
+	if hud._room_rchat_panel == null or hud._room_chat_edit == null or hud._net_start_btn == null:
+		printerr("[ROOM BOTTOM/START MISSING] %s" % tag)
+		return errs + 1
+
+	var rchat_r := hud._room_rchat_panel.get_global_rect()
+	var edit_r := hud._room_chat_edit.get_global_rect()
+	var start_r := hud._net_start_btn.get_global_rect()
+	if not screen.encloses(rchat_r) or rchat_r.size.y < 110.0:
+		printerr("[ROOM CHAT PANEL] %s rect=%s screen=%s" % [tag, rchat_r, screen])
+		errs += 1
+	if not screen.encloses(edit_r) or edit_r.size.y < 24.0 or edit_r.end.y > float(sz.y) - 4.0:
+		printerr("[ROOM CHAT INPUT CLIPPED] %s rect=%s sz=%s" % [tag, edit_r, str(sz)])
+		errs += 1
+	if not screen.encloses(start_r) or start_r.size.y < 32.0 or start_r.end.x > float(sz.x) - 4.0:
+		printerr("[ROOM START BTN CLIPPED] %s rect=%s sz=%s" % [tag, start_r, str(sz)])
+		errs += 1
+
+	# Check Right Panel does not overflow screen horizontally or vertically
+	if hud._room_right_panel != null:
+		var rr := hud._room_right_panel.get_global_rect()
+		if not screen.encloses(rr):
+			printerr("[ROOM RIGHT PANEL OVERFLOW] %s rect=%s screen=%s" % [tag, rr, screen])
+			errs += 1
+
+	# Verify 4 independent clipped slot SubViewports and non-overlapping slot cards
+	var r_slots: Array = hud._room_3d_stage.get("slots", [])
+	if r_slots.size() != 4 or hud._room_slot_cards.size() != 4:
+		printerr("[ROOM SLOTS COUNT] %s slots=%d cards=%d" % [tag, r_slots.size(), hud._room_slot_cards.size()])
+		return errs + 1
+
+	var seen_vps: Dictionary = {}
+	var active_rects: Array[Rect2] = []
+	for i in 4:
+		var sl: Dictionary = r_slots[i]
+		var svc: SubViewportContainer = sl.get("container", null)
+		var vp_slot: SubViewport = sl.get("viewport", null)
+		var card: PanelContainer = hud._room_slot_cards[i].get("panel", null)
+		if svc == null or vp_slot == null or card == null:
+			printerr("[ROOM SLOT NULL] %s idx=%d" % [tag, i])
+			errs += 1
+			continue
+		if seen_vps.has(vp_slot.get_instance_id()):
+			printerr("[ROOM SHARED SUBVIEWPORT] %s idx=%d" % [tag, i])
+			errs += 1
+		seen_vps[vp_slot.get_instance_id()] = true
+		if not card.clip_contents or not svc.clip_contents:
+			printerr("[ROOM SLOT CLIP OFF] %s idx=%d card.clip=%s svc.clip=%s" % [tag, i, str(card.clip_contents), str(svc.clip_contents)])
+			errs += 1
+		if card.is_visible_in_tree():
+			var cr := card.get_global_rect()
+			var svr := svc.get_global_rect()
+			var cr_tol := Rect2(cr.position - Vector2(1, 1), cr.size + Vector2(2, 2))
+			if not cr_tol.encloses(svr):
+				printerr("[ROOM SLOT 3D OVERFLOW CARD] %s idx=%d svc=%s card=%s" % [tag, i, svr, cr])
+				errs += 1
+			active_rects.append(cr)
+
+	for i in range(active_rects.size() - 1):
+		var a := active_rects[i]
+		var b := active_rects[i + 1]
+		if a.end.x > b.position.x + 1.0:
+			printerr("[ROOM SLOT CARD OVERLAP] %s slot%d=%s slot%d=%s" % [tag, i, a, i + 1, b])
+			errs += 1
+
+	if expect_susanoo_zoom:
+		var s0: Dictionary = r_slots[0]
+		var cam0: Camera3D = s0.get("camera", null)
+		if str(s0.get("form_id", "")) != "susanoo" or cam0 == null or cam0.position.z < 4.4:
+			printerr("[ROOM SUSANOO ZOOM] %s form=%s cam_z=%.2f" % [tag, str(s0.get("form_id", "")), cam0.position.z if cam0 else -1.0])
+			errs += 1
+
+	return errs
+
+func _assert_label_fits(lbl: Label, tag: String) -> int:
+	if lbl == null or not lbl.is_visible_in_tree() or lbl.text.is_empty():
+		return 0
+	var font: Font = lbl.get_theme_font("font")
+	var fsize: int = lbl.get_theme_font_size("font_size")
+	if font == null:
+		return 0
+	var txt_w: float = font.get_string_size(lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
+	if txt_w > lbl.size.x + 2.0:
+		printerr("[TEXT CLIPPING] %s width=%.1f < text_w=%.1f (font=%dpx) text='%s'" % [tag, lbl.size.x, txt_w, fsize, lbl.text])
+		return 1
+	return 0
 
 func _collect_visible_text(node: Node) -> String:
 	var out := ""
@@ -221,7 +384,6 @@ func _check_visible_controls(hud: Node, screen: Rect2, tag: String) -> int:
 
 func _walk_controls(root_hud: Node, node: Node, screen: Rect2, tag: String, result: Dictionary) -> void:
 	for child in node.get_children():
-		# Skip 3D SubViewport internals (3D preview stages live inside SubViewport)
 		if child is SubViewport:
 			continue
 		if child is Control:
@@ -234,7 +396,6 @@ func _walk_controls(root_hud: Node, node: Node, screen: Rect2, tag: String, resu
 				if not screen.encloses(r):
 					result["errs"] = int(result["errs"]) + 1
 					printerr("[UI OFF-SCREEN] %s -> %s rect=%s screen=%s" % [tag, root_hud.get_path_to(c), r, screen])
-			# ScrollContainer children are intentionally larger than the viewport and clipped by ScrollContainer
 			if c is ScrollContainer:
 				continue
 		_walk_controls(root_hud, child, screen, tag, result)

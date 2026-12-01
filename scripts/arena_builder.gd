@@ -42,7 +42,7 @@ static func _build_environment(parent: Node3D, sunset: bool) -> void:
 	var sun := DirectionalLight3D.new()
 	sun.name = "SunLight"
 	sun.rotation_degrees = Vector3(-28.0, 44.0, 0.0) if sunset else Vector3(-42.0, 34.0, 0.0)
-	sun.light_energy = 1.40 if sunset else 1.42
+	sun.light_energy = 1.16 if sunset else 1.12
 	sun.light_color = Color(1.0, 0.68, 0.44) if sunset else Color(1.0, 0.93, 0.78)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -53,7 +53,7 @@ static func _build_environment(parent: Node3D, sunset: bool) -> void:
 	var rim := DirectionalLight3D.new()
 	rim.name = "RimLight"
 	rim.rotation_degrees = Vector3(-22.0, -142.0, 0.0) if sunset else Vector3(-24.0, -146.0, 0.0)
-	rim.light_energy = 0.56 if sunset else 0.50
+	rim.light_energy = 0.28 if sunset else 0.24
 	rim.light_color = Color(0.28, 0.80, 1.0) if sunset else Color(0.46, 0.78, 1.0)
 	rim.shadow_enabled = false
 	parent.add_child(rim)
@@ -84,12 +84,13 @@ static func _build_environment(parent: Node3D, sunset: bool) -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.72 if sunset else 0.78
+	env.ambient_light_energy = 0.44 if sunset else 0.46
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.92
 	env.glow_enabled = not OS.has_feature("web")
-	env.glow_intensity = 0.28
-	env.glow_bloom = 0.045
-	env.glow_hdr_threshold = 1.40
+	env.glow_intensity = 0.14
+	env.glow_bloom = 0.015
+	env.glow_hdr_threshold = 1.65
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.34, 0.17, 0.32) if sunset else Color(0.56, 0.77, 0.95)
@@ -104,21 +105,21 @@ static func _build_environment(parent: Node3D, sunset: bool) -> void:
 static func _build_sky_colosseum(parent: Node3D) -> void:
 	# Shared procedural anime materials (cached for instant rebuilds)
 	var floor_mat := _get_floor_shader_mat(0.0, ARENA_HALF_X, ARENA_HALF_Z)
-	var wall_stone_mat := _get_pillar_shader_mat("col_wall", 0.0, 12.0, 0.75, 0.38, Color(0.89, 0.83, 0.72), Color(0.62, 0.55, 0.45))
-	var col_fluted_mat := _get_pillar_shader_mat("col_fluted", 0.82, 14.0, 0.88, 0.32, Color(0.92, 0.87, 0.77), Color(0.66, 0.59, 0.49))
-	var arch_stone_mat := _get_pillar_shader_mat("col_arch", 0.22, 10.0, 0.92, 0.28, Color(0.90, 0.84, 0.73), Color(0.63, 0.56, 0.46))
-	var dais_stone_mat := _get_pillar_shader_mat("col_dais", 0.10, 10.0, 0.95, 0.24, Color(0.88, 0.82, 0.70), Color(0.58, 0.52, 0.44))
-	var ruin_stone_mat := _get_pillar_shader_mat("col_ruin", 0.65, 12.0, 0.55, 0.52, Color(0.84, 0.79, 0.69), Color(0.56, 0.51, 0.44))
-	var gold_mat := _get_cached_metal_mat("col_gold", Color(0.95, 0.76, 0.28), 0.78, 0.26, Color(0.92, 0.72, 0.22), 0.25)
-	var bronze_mat := _get_cached_metal_mat("col_bronze", Color(0.68, 0.50, 0.24), 0.70, 0.36, Color(-1.0, 0.0, 0.0), 0.0)
-	var banner_crimson_mat := _get_cached_toon_mat("banner_crimson", Color(0.76, 0.13, 0.16), Color(1.0, 0.55, 0.38), 0.32)
-	var crystal_mat := _get_cached_glow_mat("sky_crystal", Color(0.28, 0.86, 1.0), 1.32)
-	var crystal_aura_mat := _get_cached_aura_mat("sky_crystal_aura", Color(0.20, 0.82, 1.0), Color(0.84, 0.98, 1.0), 0.46, 1.25, 1.4, 2.8)
-	var waterfall_mat := _get_cached_aura_mat("sky_waterfall", Color(0.46, 0.86, 1.0), Color(0.96, 0.99, 1.0), 0.58, 1.15, -2.4, 1.8)
-	var grass_mat := _get_cached_toon_mat("island_grass", Color(0.26, 0.62, 0.34), Color(0.68, 0.92, 0.54), 0.28)
-	var rock_mat := _get_cached_toon_mat("island_rock", Color(0.56, 0.49, 0.42), Color(0.80, 0.74, 0.64), 0.20)
-	var rock_dark_mat := _get_cached_toon_mat("island_rock_dark", Color(0.40, 0.36, 0.34), Color(0.60, 0.58, 0.56), 0.18)
-	var cloud_puff_mat := _get_cached_toon_mat("cloud_puff_3d", Color(0.96, 0.96, 0.98), Color(1.0, 0.96, 0.86), 0.34)
+	var wall_stone_mat := _get_pillar_shader_mat("col_wall", 0.0, 12.0, 0.75, 0.38, Color(0.81, 0.75, 0.65), Color(0.55, 0.49, 0.40))
+	var col_fluted_mat := _get_pillar_shader_mat("col_fluted", 0.82, 14.0, 0.88, 0.32, Color(0.84, 0.79, 0.69), Color(0.58, 0.52, 0.43))
+	var arch_stone_mat := _get_pillar_shader_mat("col_arch", 0.22, 10.0, 0.92, 0.28, Color(0.82, 0.76, 0.65), Color(0.56, 0.50, 0.41))
+	var dais_stone_mat := _get_pillar_shader_mat("col_dais", 0.10, 10.0, 0.95, 0.24, Color(0.80, 0.74, 0.63), Color(0.52, 0.46, 0.39))
+	var ruin_stone_mat := _get_pillar_shader_mat("col_ruin", 0.65, 12.0, 0.55, 0.52, Color(0.76, 0.71, 0.61), Color(0.50, 0.45, 0.38))
+	var gold_mat := _get_cached_metal_mat("col_gold", Color(0.88, 0.69, 0.24), 0.78, 0.26, Color(0.84, 0.65, 0.20), 0.10)
+	var bronze_mat := _get_cached_metal_mat("col_bronze", Color(0.64, 0.46, 0.22), 0.70, 0.36, Color(-1.0, 0.0, 0.0), 0.0)
+	var banner_crimson_mat := _get_cached_toon_mat("banner_crimson", Color(0.74, 0.13, 0.16), Color(0.95, 0.50, 0.35), 0.16)
+	var crystal_mat := _get_cached_glow_mat("sky_crystal", Color(0.24, 0.78, 0.96), 1.04)
+	var crystal_aura_mat := _get_cached_aura_mat("sky_crystal_aura", Color(0.18, 0.76, 0.96), Color(0.76, 0.94, 1.0), 0.40, 1.05, 1.4, 2.8)
+	var waterfall_mat := _get_cached_aura_mat("sky_waterfall", Color(0.42, 0.80, 0.96), Color(0.88, 0.96, 1.0), 0.52, 1.02, -2.4, 1.8)
+	var grass_mat := _get_cached_toon_mat("island_grass", Color(0.25, 0.58, 0.32), Color(0.62, 0.84, 0.48), 0.16)
+	var rock_mat := _get_cached_toon_mat("island_rock", Color(0.54, 0.47, 0.40), Color(0.74, 0.68, 0.59), 0.12)
+	var rock_dark_mat := _get_cached_toon_mat("island_rock_dark", Color(0.38, 0.34, 0.32), Color(0.56, 0.53, 0.50), 0.10)
+	var cloud_puff_mat := _get_cached_toon_mat("cloud_puff_3d", Color(0.88, 0.90, 0.94), Color(0.95, 0.91, 0.82), 0.18)
 
 	# 1) Massive sculpted travertine stone colosseum deck (33m x 25m, exact collision bounds!)
 	var floor_body := _create_static_box_mat(
@@ -143,8 +144,8 @@ static func _build_sky_colosseum(parent: Node3D) -> void:
 
 	# Central Circular Battle Medallion (flattened flush onto MainFloor + zero shadow casting!)
 	# CONTRACT: CenterRingInner MUST be CylinderMesh with global top_y < 0.025 (0.006 + 0.003 = 0.009)
-	var outer_med_mat := _get_cached_toon_mat("center_med_outer", Color(0.84, 0.77, 0.64), Color(0.98, 0.90, 0.70), 0.18)
-	var inner_med_mat := _get_cached_toon_mat("center_med_inner", Color(0.76, 0.68, 0.55), Color(0.95, 0.86, 0.66), 0.16)
+	var outer_med_mat := _get_cached_toon_mat("center_med_outer", Color(0.76, 0.69, 0.57), Color(0.90, 0.83, 0.68), 0.08)
+	var inner_med_mat := _get_cached_toon_mat("center_med_inner", Color(0.69, 0.62, 0.50), Color(0.86, 0.79, 0.64), 0.06)
 	var cro := _create_visual_cylinder_mat(floor_body, "CenterRingOuter", Vector3(0.0, 0.753, 0.0), 7.52, 7.52, 0.006, outer_med_mat, 32)
 	cro.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var cri := _create_visual_cylinder_mat(floor_body, "CenterRingInner", Vector3(0.0, 0.756, 0.0), 5.15, 5.15, 0.006, inner_med_mat, 32)
@@ -312,19 +313,19 @@ static func _build_sky_colosseum(parent: Node3D) -> void:
 	# 5) Breathtaking Stylized Anime Sky Cloud-Sea (2 parallax scrolling layers + 3D cumulus puffs!)
 	var cloud_upper_mat := _get_cloud_shader_mat(
 		"sky_cloud_upper",
-		Color(1.0, 0.96, 0.86),
-		Color(0.86, 0.94, 1.0),
-		Color(0.46, 0.68, 0.92),
-		Color(0.58, 0.80, 0.97),
-		0.042, 4.4, 0.54, 0.86, 138.0, Vector2(1.0, 0.32)
+		Color(0.92, 0.89, 0.81),
+		Color(0.78, 0.87, 0.96),
+		Color(0.42, 0.64, 0.88),
+		Color(0.54, 0.76, 0.94),
+		0.042, 4.4, 0.54, 0.82, 138.0, Vector2(1.0, 0.32)
 	)
 	var cloud_lower_mat := _get_cloud_shader_mat(
 		"sky_cloud_lower",
-		Color(0.95, 0.94, 0.90),
-		Color(0.74, 0.86, 0.98),
-		Color(0.32, 0.54, 0.84),
-		Color(0.50, 0.72, 0.94),
-		0.024, 3.1, 0.78, 0.94, 175.0, Vector2(-0.65, 0.75)
+		Color(0.88, 0.88, 0.86),
+		Color(0.68, 0.80, 0.94),
+		Color(0.30, 0.50, 0.80),
+		Color(0.46, 0.68, 0.90),
+		0.024, 3.1, 0.78, 0.90, 175.0, Vector2(-0.65, 0.75)
 	)
 	_create_visual_plane(parent, "CloudSeaUpper", Vector3(0.0, -12.6, 6.0), Vector2(280.0, 280.0), cloud_upper_mat)
 	_create_visual_plane(parent, "CloudSeaLower", Vector3(0.0, -21.0, 8.0), Vector2(360.0, 360.0), cloud_lower_mat)

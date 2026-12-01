@@ -4,7 +4,7 @@ render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 // One Piece Conqueror's Haki Ink Lightning: pure solid black core + blazing neon crimson/magenta rim!
 uniform vec4 core_color : source_color = vec4(0.02, 0.0, 0.03, 1.0);
 uniform vec4 rim_color : source_color = vec4(1.0, 0.20, 0.32, 1.0);
-uniform float rim_intensity : hint_range(1.0, 8.0) = 4.2;
+uniform float rim_intensity : hint_range(1.0, 8.0) = 2.05;
 uniform float progress : hint_range(0.0, 1.0) = 0.0;
 uniform float seed : hint_range(0.0, 100.0) = 1.0;
 uniform float crackle_fps : hint_range(8.0, 40.0) = 22.0;
@@ -55,9 +55,9 @@ void fragment() {
 	float break_noise = vnoise(vec2(u * 12.0 + seed * 1.7, 2.5));
 	float break_mask = 1.0 - smoothstep(0.55, 1.0, progress * 1.15 - break_noise * 0.45);
 
-	// Pure solid black ink core + blazing HDR crimson/magenta rim (~vec3(4.2, 0.12, 0.35))
-	vec3 blazing_rim = max(rim_color.rgb * rim_intensity, vec3(0.0));
-	// Keep explicit magenta-crimson kick on default red-crimson tint
+	// Pure solid black ink core + saturated crisp crimson/magenta rim
+	float safe_ri = clamp(rim_intensity, 1.0, 2.35);
+	vec3 blazing_rim = max(rim_color.rgb * safe_ri, vec3(0.0));
 	vec3 col = mix(blazing_rim, core_color.rgb, core_mask);
 
 	float alpha = clamp(outer_mask * break_mask * (1.0 - smoothstep(0.86, 1.0, progress)), 0.0, 1.0);

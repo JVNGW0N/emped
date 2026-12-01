@@ -748,7 +748,7 @@ static func _build_accessory_config(acc_id: AccessoryId) -> Dictionary:
 				"aim_strong_mp_cost": 20.0,
 				"color": Color(1.0, 0.46, 0.10),
 				"stat_mod": {"str": 2, "tec": 1, "spd": 3, "jmp": 2, "def": -1},
-				"desc": "[롤·리 신] 붉은 안대+용기운 붕대! Z+C 음파·공명의 일격(추격킥!) / Z+X 폭풍 강타 / Z+XC 용의 분노(초강력 링아웃 킥)!",
+				"desc": "[롤·리 신] 붉은 안대+용기운 붕대! Z+C 음파(적중 표식)→재입력 공명의 일격 / Z+X 폭풍·무력화(3초 40% 슬로우) / Z+XC 용의 분노(초강력 링아웃+경로 충돌)!",
 			}
 		AccessoryId.LOL_ZED:
 			return {

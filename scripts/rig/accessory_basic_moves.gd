@@ -78,6 +78,44 @@ static func _apply_slot_labels(
 			mv["label"] = ax_label
 
 
+static func _pick_proj_kind(acc_id: int) -> int:
+	# Maps CombatProjectile.ProjKind ints without creating circular preloads (matches projectile.gd enum order):
+	# 0=ESPER_WAVE, 1=SPY_KUNAI, 2=CYBER_WAVE, 5=SONIC_WAVE, 6=FIRE_BALL, 7=SHURIKEN, 8=LIGHT_BOLT, 9=ICE_SPEAR, 10=TORNADO_MINI
+	match acc_id:
+		CSD.AccessoryId.FLAME_GAUNTLET, CSD.AccessoryId.ADMIRAL_MAGMA, CSD.AccessoryId.OP_KAIDO:
+			return 6
+		CSD.AccessoryId.NARUTO_ITACHI, CSD.AccessoryId.LOL_ZED:
+			return 7
+		CSD.AccessoryId.ADMIRAL_LIGHT, CSD.AccessoryId.LOL_LUX, CSD.AccessoryId.LIGHTNING_CLAW:
+			return 8
+		CSD.AccessoryId.ADMIRAL_ICE:
+			return 9
+		CSD.AccessoryId.LOL_YASUO, CSD.AccessoryId.WIND_KATANA:
+			return 10
+		CSD.AccessoryId.CYBER_BLADE, CSD.AccessoryId.OP_SHANKS, CSD.AccessoryId.OP_LAW:
+			return 2
+		CSD.AccessoryId.LOL_LEESIN:
+			return 5
+		_:
+			return 0
+
+
+static func _pick_c_lunge(acc_id: int, step: int, is_awakened: bool) -> float:
+	match acc_id:
+		CSD.AccessoryId.ADMIRAL_LIGHT, CSD.AccessoryId.CYBER_BLADE, CSD.AccessoryId.LOL_ZED, CSD.AccessoryId.LIGHTNING_CLAW:
+			return 11.8 if step >= 3 else (9.6 if step >= 1 else 8.2)
+		CSD.AccessoryId.LOL_LEESIN, CSD.AccessoryId.LOL_YASUO, CSD.AccessoryId.WIND_KATANA, CSD.AccessoryId.OP_SHANKS:
+			return 11.2 if step >= 3 else (9.0 if step >= 1 else 7.6)
+		CSD.AccessoryId.LOL_LUX:
+			return 4.8 if (step == 0 or step == 2) else (8.4 if step >= 3 else 6.2)
+		CSD.AccessoryId.GRAVITY_HAMMER, CSD.AccessoryId.ADMIRAL_MAGMA:
+			return 8.6 if step >= 3 else 5.8
+		CSD.AccessoryId.OP_KAIDO:
+			return 10.6 if (is_awakened or step >= 3) else 6.8
+		_:
+			return 9.8 if step >= 3 else (7.8 if step >= 1 else 6.6)
+
+
 static func customize_move(
 	base_move: Dictionary,
 	acc_id: int,
@@ -94,6 +132,9 @@ static func customize_move(
 	mv["acc_step"] = step
 	mv["is_awakened_move"] = is_awakened
 	mv["awakening_stage"] = awakening_stage
+	mv["proj_kind"] = _pick_proj_kind(acc_id)
+	if slot_kind == "c":
+		mv["lunge_speed"] = _pick_c_lunge(acc_id, step, is_awakened)
 
 	var is_c: bool = (slot_kind == "c")
 	var is_x: bool = (slot_kind == "x")
@@ -178,7 +219,11 @@ static func customize_move(
 					"뇌명 철봉 낙하!"
 				)
 				_add_stats(mv, 1.5, 0.35, 1.02, 0.0, 0.06)
-				if is_c and step == 4:
+				if is_c and step == 2:
+					_apply_multi_hit(mv, 2, 0.8)
+				elif is_c and step == 3:
+					_add_stats(mv, 0.8, 0.35, 1.0, 0.0, 0.06)
+				elif is_c and step == 4:
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 8.2
 				elif is_x and step >= 1:
@@ -200,11 +245,13 @@ static func customize_move(
 					"공중 뇌전 연환각",
 					"폭풍용 낙뢰 강하!"
 				)
-				_add_stats(mv, 1.8, 0.28, 0.88)
+				_add_stats(mv, 1.8, 0.28, 0.84)
 				if is_c and (step == 1 or step == 2):
 					_apply_multi_hit(mv, 2, 1.0)
 				elif is_c and step == 4:
 					mv["opens_chase"] = true
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 8.2
 					mv["kb_horiz"] = maxf(float(mv.get("kb_horiz", 9.0)), 13.5)
 				elif is_x:
 					_tune_launcher(mv, 9.6, 0.86)
@@ -228,11 +275,13 @@ static func customize_move(
 					"공중 공명 발차기",
 					"폭풍 강하 급습각!"
 				)
-				_add_stats(mv, 0.6, 0.12, 0.92)
+				_add_stats(mv, 0.6, 0.12, 0.88)
 				if is_c and (step == 1 or step == 2):
 					_apply_multi_hit(mv, 2, 0.7)
 				elif is_c and step == 4:
 					mv["opens_chase"] = true
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 7.9
 					mv["kb_horiz"] = maxf(float(mv.get("kb_horiz", 8.0)), 12.8)
 				elif is_x and step == 0:
 					_tune_launcher(mv, 8.8, 0.78)
@@ -255,11 +304,18 @@ static func customize_move(
 					"공중 어둠의 화염참",
 					"혼돈의 유성 강하참!"
 				)
-				_add_stats(mv, 2.0, 0.40, 0.92)
-				if is_c and step == 1:
+				_add_stats(mv, 2.0, 0.40, 0.88)
+				if is_c and step == 0:
+					_add_stats(mv, 0.4, 0.25, 0.86)
+				elif is_c and step == 1:
 					_apply_multi_hit(mv, 2, 1.2)
 				elif is_c and (step == 2 or step == 3):
 					mv["spawns_projectile"] = true
+					if step == 3:
+						mv["opens_chase"] = true
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 8.4
 				elif is_x:
 					_tune_launcher(mv, 10.6, 0.90)
 				elif is_dc:
@@ -283,9 +339,18 @@ static func customize_move(
 					"공중 질풍 베기",
 					"최후의 낙하참!"
 				)
-				_add_stats(mv, 0.8, 0.26, 0.95)
-				if is_c and (step == 2 or step == 3):
+				_add_stats(mv, 0.8, 0.28, 0.90)
+				if is_c and step == 0:
+					_add_stats(mv, 0.3, 0.22, 0.88)
+				elif is_c and step == 1:
+					_apply_multi_hit(mv, 2, 0.6)
+				elif is_c and (step == 2 or step == 3):
 					mv["spawns_projectile"] = true
+					if step == 3:
+						mv["opens_chase"] = true
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 8.1
 				elif is_x:
 					_tune_launcher(mv, 10.6, 0.88)
 				elif is_dc:
@@ -309,11 +374,14 @@ static func customize_move(
 					"공중 성운 표창!",
 					"코스믹 차원 강하!"
 				)
-				_add_stats(mv, 1.8, 0.32, 0.88)
+				_add_stats(mv, 1.8, 0.32, 0.85)
 				if is_c and (step == 0 or step == 1):
 					_apply_multi_hit(mv, 2, 1.0)
 				elif is_c and step == 2:
 					mv["spawns_projectile"] = true
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 8.2
 				elif is_x:
 					_tune_launcher(mv, 9.4, 0.84)
 				elif is_dc:
@@ -334,11 +402,14 @@ static func customize_move(
 					"공중 예리한 표창!",
 					"그림자 급습 낙하!"
 				)
-				_add_stats(mv, 0.6, 0.14, 0.90)
+				_add_stats(mv, 0.6, 0.16, 0.86)
 				if is_c and step == 1:
 					_apply_multi_hit(mv, 2, 0.6)
 				elif is_c and step == 2:
 					mv["spawns_projectile"] = true
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 7.9
 				elif is_x and step == 0:
 					_tune_launcher(mv, 8.6, 0.76)
 				elif is_dc:
@@ -360,11 +431,15 @@ static func customize_move(
 					"공중 성운 마탄!",
 					"우주 유성 폭발 강하!"
 				)
-				_add_stats(mv, 1.8, 0.42, 0.94)
-				if is_c and (step == 0 or step == 2):
+				_add_stats(mv, 1.8, 0.44, 0.92)
+				if is_c and (step == 0 or step == 2 or step == 4):
 					mv["spawns_projectile"] = true
+					if step == 4:
+						mv["causes_bounce"] = true
+						mv["bounce_vy"] = 8.1
 				elif is_c and step == 3:
 					_apply_multi_hit(mv, 2, 1.0)
+					mv["opens_chase"] = true
 				elif is_x:
 					_tune_launcher(mv, 9.5, 0.86)
 				elif is_dc:
@@ -385,9 +460,14 @@ static func customize_move(
 					"공중 별빛 마탄!",
 					"광휘의 낙하 폭발!"
 				)
-				_add_stats(mv, 0.6, 0.24, 0.96)
-				if is_c and (step == 0 or step == 2):
+				_add_stats(mv, 0.6, 0.28, 0.94)
+				if is_c and (step == 0 or step == 2 or step == 4):
 					mv["spawns_projectile"] = true
+					if step == 4:
+						mv["causes_bounce"] = true
+						mv["bounce_vy"] = 7.9
+				elif is_c and step == 3:
+					mv["opens_chase"] = true
 				elif is_x:
 					_tune_launcher(mv, 8.6, 0.78)
 				elif is_ac:
@@ -399,16 +479,18 @@ static func customize_move(
 				mv["acc_vfx_tag"] = "gear5_punch"
 				_apply_slot_labels(
 					mv, slot_kind, step,
-					["기어5 하얀 펀치", "하얀 도넛 2연타!", "하얀 개틀링 연타!", "니카 자이언트 스탬프!", "하얀 별 바주카!"],
+					["기어5 하얀 펀치", "하얀 도넛 2연타!", "하얀 개틀링 3연타!", "니카 자이언트 스탬프!", "하얀 별 바주카!"],
 					["니카 자이언트 어퍼!", "하얀 도넛 자이언트 스탬프!"],
 					"기어5 하얀 로켓!",
 					"태양신 자이언트 스탬프!",
 					"공중 하얀 채찍 펀치",
 					"기어5 자이언트 풋 스탬프!"
 				)
-				_add_stats(mv, 2.0, 0.60, 0.94)
-				if is_c and (step == 1 or step == 2):
-					_apply_multi_hit(mv, 2, 1.2)
+				_add_stats(mv, 2.0, 0.65, 0.92)
+				if is_c and step == 1:
+					_apply_multi_hit(mv, 2, 1.0)
+				elif is_c and step == 2:
+					_apply_multi_hit(mv, 3, 1.4)
 				elif is_c and step == 4:
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 8.5
@@ -424,16 +506,18 @@ static func customize_move(
 				mv["acc_vfx_tag"] = "rubber_stretch"
 				_apply_slot_labels(
 					mv, slot_kind, step,
-					["고무 신축 펀치 1타", "고무 채찍 연타", "고무 개틀링 2연타!", "고무 스탬프!", "고무 바주카 피니시!"],
+					["고무 신축 펀치 1타", "고무 채찍 연타", "고무 개틀링 3연타!", "고무 스탬프!", "고무 바주카 피니시!"],
 					["기어2 제트 어퍼!", "고무 배틀 액스!"],
 					"고무 제트 피스톨!",
 					"고무 로켓 돌진!",
 					"공중 고무 채찍 킥",
 					"고무 도끼 낙하!"
 				)
-				_add_stats(mv, 0.7, 0.45, 0.98)
-				if is_c and step == 2:
-					_apply_multi_hit(mv, 2, 0.6)
+				_add_stats(mv, 0.7, 0.50, 0.96)
+				if is_c and step == 1:
+					_add_stats(mv, 0.4, 0.35)
+				elif is_c and step == 2:
+					_apply_multi_hit(mv, 3, 0.8)
 				elif is_c and step == 4:
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 8.3
@@ -455,9 +539,11 @@ static func customize_move(
 					"공중 아수라 9검 참격",
 					"아수라 귀기 강하참!"
 				)
-				_add_stats(mv, 2.0, 0.42, 0.92)
+				_add_stats(mv, 2.0, 0.44, 0.90)
 				if is_c and (step == 1 or step == 2):
 					_apply_multi_hit(mv, 2, 1.2)
+				elif is_c and step == 3:
+					mv["opens_chase"] = true
 				elif is_c and step == 4:
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 8.3
@@ -480,9 +566,11 @@ static func customize_move(
 					"공중 삼도류 X자 베기",
 					"삼도류 · 낙하 귀참!"
 				)
-				_add_stats(mv, 0.8, 0.25, 0.95)
+				_add_stats(mv, 0.8, 0.28, 0.94)
 				if is_c and (step == 1 or step == 2):
 					_apply_multi_hit(mv, 2, 0.7)
+				elif is_c and step == 3:
+					mv["opens_chase"] = true
 				elif is_c and step == 4:
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 8.1
@@ -529,9 +617,14 @@ static func customize_move(
 					"공중 화총 연사!",
 					"불기둥 강하 타격!"
 				)
-				_add_stats(mv, 0.8, 0.16, 0.96)
+				_add_stats(mv, 0.8, 0.18, 0.94)
 				if is_c and step == 2:
 					mv["spawns_projectile"] = true
+				elif is_c and step == 3:
+					_apply_multi_hit(mv, 2, 0.7)
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 8.0
 				elif is_x and step == 0:
 					_tune_launcher(mv, 8.8, 0.78)
 				elif is_ac:
@@ -552,11 +645,17 @@ static func customize_move(
 					"공중 적패 검기!",
 					"패왕색 뇌명 강하참!"
 				)
-				_add_stats(mv, 2.3, 0.48, 0.92, 0.0, 0.08)
+				_add_stats(mv, 2.3, 0.48, 0.90, 0.0, 0.08)
 				if is_c and step == 1:
 					_apply_multi_hit(mv, 2, 1.2)
 				elif is_c and step == 2:
 					mv["spawns_projectile"] = true
+				elif is_c and step == 3:
+					_add_stats(mv, 1.0, 0.35, 1.0, 0.0, 0.06)
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 8.3
+					mv["breaks_guard"] = true
 				elif is_x:
 					_tune_launcher(mv, 9.8, 0.88)
 					if step >= 1:
@@ -578,9 +677,14 @@ static func customize_move(
 					"공중 그리폰 패기참",
 					"패왕색 천격 강하!"
 				)
-				_add_stats(mv, 1.2, 0.30, 0.96, 0.0, 0.05)
+				_add_stats(mv, 1.2, 0.32, 0.94, 0.0, 0.05)
 				if is_c and step == 1:
 					_apply_multi_hit(mv, 2, 0.7)
+				elif is_c and step == 3:
+					_add_stats(mv, 0.7, 0.32, 1.0, 0.0, 0.05)
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 8.1
 				elif is_x:
 					_tune_launcher(mv, 9.0, 0.82)
 				elif is_dx:
@@ -599,9 +703,14 @@ static func customize_move(
 					"공중 K-ROOM 공간 절단",
 					"K-ROOM 외과 충격 강하!"
 				)
-				_add_stats(mv, 2.0, 0.65, 0.94)
+				_add_stats(mv, 2.0, 0.68, 0.92)
 				if is_c and step == 1:
 					_apply_multi_hit(mv, 2, 1.1)
+				elif is_c and step == 2:
+					mv["spawns_projectile"] = true
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 8.2
 				elif is_x:
 					_tune_launcher(mv, 9.6, 0.88)
 					if step >= 1:
@@ -622,9 +731,14 @@ static func customize_move(
 					"공중 키코쿠 장리치 베기",
 					"ROOM 메스 강하 절단!"
 				)
-				_add_stats(mv, 0.8, 0.45, 0.98)
+				_add_stats(mv, 0.8, 0.48, 0.95)
 				if is_c and step == 2:
-					_apply_multi_hit(mv, 2, 0.6)
+					_apply_multi_hit(mv, 2, 0.7)
+				elif is_c and step == 3:
+					mv["opens_chase"] = true
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 8.0
 				elif is_x and step == 0:
 					_tune_launcher(mv, 8.8, 0.80)
 				elif is_dc:
@@ -643,11 +757,15 @@ static func customize_move(
 					"공중 유성 용암탄!",
 					"대분화 운석 낙하!"
 				)
-				_add_stats(mv, 2.4, 0.48, 0.96, 0.0, 0.08)
+				_add_stats(mv, 2.4, 0.48, 0.95, 0.0, 0.08)
 				if is_c and step == 1:
 					_apply_multi_hit(mv, 2, 1.2)
 				elif is_c and step == 2:
 					mv["spawns_projectile"] = true
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 8.4
+					mv["breaks_guard"] = true
 				elif is_x:
 					_tune_launcher(mv, 9.6, 0.88)
 					if step >= 1:
@@ -669,8 +787,15 @@ static func customize_move(
 					"공중 마그마 펀치",
 					"유성 화산 낙하타!"
 				)
-				_add_stats(mv, 1.4, 0.25, 1.02, 0.0, 0.06)
-				if is_x and step == 0:
+				_add_stats(mv, 1.4, 0.28, 1.02, 0.0, 0.07)
+				if is_c and step == 2:
+					mv["spawns_projectile"] = true
+				elif is_c and step == 3:
+					_add_stats(mv, 0.9, 0.22, 1.0, 0.0, 0.06)
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 8.2
+				elif is_x and step == 0:
 					_tune_launcher(mv, 8.8, 0.80)
 				elif is_dx:
 					_add_stats(mv, 0.8, 0.18, 1.0, 2.6)
@@ -688,11 +813,14 @@ static func customize_move(
 					"공중 빙창 파르티잔!",
 					"절대영도 빙하 낙하!"
 				)
-				_add_stats(mv, 1.8, 0.45, 0.95)
+				_add_stats(mv, 1.8, 0.46, 0.94)
 				if is_c and step == 1:
 					_apply_multi_hit(mv, 2, 1.0)
 				elif is_c and step == 2:
 					mv["spawns_projectile"] = true
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 8.1
 				elif is_x:
 					_tune_launcher(mv, 9.4, 0.86)
 				elif is_dc:
@@ -706,18 +834,25 @@ static func customize_move(
 				mv["acc_vfx_tag"] = "ice_shard"
 				_apply_slot_labels(
 					mv, slot_kind, step,
-					["빙결 철권 1타", "아이스 사벨 2연참!", "빙하 파쇄 연격!", "아이스 블록 타격!", "빙결 충격 피니시!"],
+					["빙결 철권 1타", "아이스 사벨 2연참!", "빙하 창 파르티잔!", "아이스 블록 타격!", "빙결 충격 피니시!"],
 					["프로스트 올려치기!", "아이스 사벨 강타!"],
 					"빙판 슬라이드 사벨",
 					"빙하 돌진 파쇄!",
 					"공중 아이스 사벨",
 					"아이스 블록 강하!"
 				)
-				_add_stats(mv, 0.8, 0.25, 0.98)
+				_add_stats(mv, 0.8, 0.28, 0.96)
 				if is_c and step == 1:
 					_apply_multi_hit(mv, 2, 0.6)
+				elif is_c and step == 2:
+					mv["spawns_projectile"] = true
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 7.9
 				elif is_x and step == 0:
 					_tune_launcher(mv, 8.6, 0.78)
+				elif is_ac:
+					mv["spawns_projectile"] = true
 				elif is_dx:
 					_add_stats(mv, 0.6, 0.16, 1.0, 2.2)
 
@@ -734,11 +869,14 @@ static func customize_move(
 					"공중 야사카니 광탄!",
 					"팔척경 광선 강하!"
 				)
-				_add_stats(mv, 1.9, 0.38, 0.86)
+				_add_stats(mv, 1.9, 0.40, 0.84)
 				if is_c and step == 1:
 					_apply_multi_hit(mv, 2, 1.0)
 				elif is_c and step == 2:
 					mv["spawns_projectile"] = true
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 8.2
 				elif is_x:
 					_tune_launcher(mv, 9.6, 0.86)
 				elif is_dc:
@@ -759,9 +897,14 @@ static func customize_move(
 					"공중 광선 레이저!",
 					"광속 유성 킥 강하!"
 				)
-				_add_stats(mv, 0.7, 0.20, 0.90)
-				if is_c and step == 2:
+				_add_stats(mv, 0.7, 0.22, 0.86)
+				if is_c and step == 1:
+					_apply_multi_hit(mv, 2, 0.5)
+				elif is_c and step == 2:
 					mv["spawns_projectile"] = true
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 8.0
 				elif is_x and step == 0:
 					_tune_launcher(mv, 8.8, 0.78)
 				elif is_ac:
@@ -785,6 +928,12 @@ static func customize_move(
 				_add_stats(mv, 2.4, 0.58, 1.0, 0.0, 0.14)
 				if is_c and step == 1:
 					_apply_multi_hit(mv, 2, 1.2)
+				elif is_c and step == 2:
+					_add_stats(mv, 1.0, 0.35, 1.0, 0.0, 0.08)
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 8.4
+					mv["breaks_guard"] = true
 				elif is_x:
 					_tune_launcher(mv, 9.8, 0.92)
 					if step >= 1:
@@ -805,8 +954,13 @@ static func customize_move(
 					"공중 중력 철퇴 타격",
 					"메테오 중력 강하!"
 				)
-				_add_stats(mv, 1.6, 0.40, 1.04, 0.0, 0.12)
-				if is_x:
+				_add_stats(mv, 1.6, 0.42, 1.04, 0.0, 0.12)
+				if is_c and step == 2:
+					_add_stats(mv, 0.9, 0.36, 1.0, 0.0, 0.08)
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 8.2
+				elif is_x:
 					_tune_launcher(mv, 9.2, 0.86)
 					if step >= 1:
 						mv["breaks_guard"] = true
@@ -827,9 +981,11 @@ static func customize_move(
 					"공중 구미 차크라 발톱",
 					"구미 미수 낙하 강타!"
 				)
-				_add_stats(mv, 2.0, 0.38, 0.92)
+				_add_stats(mv, 2.0, 0.40, 0.90)
 				if is_c and (step == 1 or step == 2):
 					_apply_multi_hit(mv, 2, 1.1)
+				elif is_c and step == 3:
+					mv["opens_chase"] = true
 				elif is_c and step == 4:
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 8.3
@@ -855,9 +1011,11 @@ static func customize_move(
 					"공중 분신 협공 킥",
 					"우즈마키 발뒤꿈치 강하!"
 				)
-				_add_stats(mv, 0.6, 0.16, 0.94)
+				_add_stats(mv, 0.6, 0.18, 0.92)
 				if is_c and (step == 1 or step == 2):
 					_apply_multi_hit(mv, 2, 0.6)
+				elif is_c and step == 3:
+					mv["opens_chase"] = true
 				elif is_c and step == 4:
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 8.0
@@ -883,34 +1041,46 @@ static func customize_move(
 					"공중 흑뇌전 발톱",
 					"주인2 흑낙뢰 강하!"
 				)
-				_add_stats(mv, 2.0, 0.36, 0.88)
+				_add_stats(mv, 2.0, 0.36, 0.86)
 				if is_c and step == 1:
 					_apply_multi_hit(mv, 2, 1.0)
 				elif is_c and step == 2:
 					mv["spawns_projectile"] = true
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 8.2
 				elif is_x:
 					_tune_launcher(mv, 9.6, 0.86)
 				elif is_dc:
 					_apply_multi_hit(mv, 2, 0.8)
 				elif is_dx:
 					_add_stats(mv, 1.0, 0.22, 1.0, 3.2)
+				elif is_ac:
+					mv["spawns_projectile"] = true
 			else:
 				mv["fx_color"] = Color(0.30, 0.84, 1.0)
 				mv["acc_vfx_tag"] = "chidori_spark"
 				_apply_slot_labels(
 					mv, slot_kind, step,
-					["치도리 뇌전 수갑 1타", "치도리 연격 2타!", "뇌둔 섬광 찌르기!", "치도리 천본 연타!", "치도리 관통 피니시!"],
+					["치도리 뇌전 수갑 1타", "치도리 연격 2타!", "뇌둔 섬광 천본!", "치도리 연타 섬격!", "치도리 관통 피니시!"],
 					["뇌룡 어퍼컷!", "치도리 유성 강타!"],
 					"치도리 고속 관통 돌진",
 					"치도리 예창 대시!",
 					"공중 치도리 뇌전참",
 					"뇌전 낙뢰 강하!"
 				)
-				_add_stats(mv, 0.7, 0.18, 0.92)
+				_add_stats(mv, 0.7, 0.20, 0.88)
 				if is_c and step == 1:
 					_apply_multi_hit(mv, 2, 0.6)
+				elif is_c and step == 2:
+					mv["spawns_projectile"] = true
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 7.9
 				elif is_x and step == 0:
 					_tune_launcher(mv, 8.8, 0.78)
+				elif is_ac:
+					mv["spawns_projectile"] = true
 				elif is_dx:
 					_add_stats(mv, 0.7, 0.24, 1.0, 2.4)
 
@@ -927,7 +1097,7 @@ static func customize_move(
 					"공중 스사노오 영검 베기",
 					"스사노오 화염 강하참!"
 				)
-				_add_stats(mv, 2.3, 0.50, 0.96, 0.0, 0.08)
+				_add_stats(mv, 2.3, 0.52, 0.94, 0.0, 0.08)
 				if is_c and step == 1:
 					_apply_multi_hit(mv, 2, 1.2)
 				elif is_c and step == 2:
@@ -944,6 +1114,8 @@ static func customize_move(
 				elif is_dx:
 					_add_stats(mv, 1.2, 0.25, 1.0, 3.2)
 					mv["breaks_guard"] = true
+				elif is_ac:
+					mv["spawns_projectile"] = true
 			else:
 				mv["fx_color"] = Color(0.92, 0.14, 0.22)
 				mv["acc_vfx_tag"] = "itachi_crow"
@@ -956,11 +1128,13 @@ static func customize_move(
 					"공중 까마귀 수리검!",
 					"흑염 까마귀 강하!"
 				)
-				_add_stats(mv, 0.7, 0.20, 0.94)
+				_add_stats(mv, 0.7, 0.22, 0.92)
 				if is_c and step == 1:
 					_apply_multi_hit(mv, 2, 0.6)
 				elif is_c and step == 2:
 					mv["spawns_projectile"] = true
+				elif is_c and step == 3:
+					mv["opens_chase"] = true
 				elif is_c and step == 4:
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 7.9
@@ -982,11 +1156,14 @@ static func customize_move(
 					"공중 구도옥 투척!",
 					"지폭천성 강하 충격!"
 				)
-				_add_stats(mv, 2.2, 0.45, 0.94, 0.0, 0.08)
+				_add_stats(mv, 2.2, 0.45, 0.92, 0.0, 0.08)
 				if is_c and step == 1:
 					_apply_multi_hit(mv, 2, 1.1)
 				elif is_c and step == 2:
 					mv["spawns_projectile"] = true
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 8.3
 				elif is_x:
 					_tune_launcher(mv, 9.6, 0.88)
 					if step >= 1:
@@ -1003,16 +1180,21 @@ static func customize_move(
 				mv["acc_vfx_tag"] = "pain_rod"
 				_apply_slot_labels(
 					mv, slot_kind, step,
-					["흑봉 찌르기 1타", "흑봉 쌍연격!", "척력파 충격타!", "윤회안 흑봉 난무!", "소신라천정 피니시!"],
+					["흑봉 찌르기 1타", "흑봉 쌍연격!", "척력파 충격탄!", "윤회안 흑봉 난무!", "소신라천정 피니시!"],
 					["만상천인 올려치기!", "척력파 분쇄 강타!"],
 					"흑봉 고속 찌르기",
 					"척력 대시 충격파!",
 					"공중 흑봉 연타",
 					"천도 척력 강하!"
 				)
-				_add_stats(mv, 0.9, 0.25, 0.96)
+				_add_stats(mv, 0.9, 0.28, 0.94)
 				if is_c and step == 1:
 					_apply_multi_hit(mv, 2, 0.6)
+				elif is_c and step == 2:
+					mv["spawns_projectile"] = true
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 8.0
 				elif is_x and step == 0:
 					_tune_launcher(mv, 8.8, 0.80)
 				elif is_dx:
@@ -1031,11 +1213,14 @@ static func customize_move(
 					"공중 오버드라이브 빔!",
 					"하이퍼 네온 강하참!"
 				)
-				_add_stats(mv, 2.0, 0.42, 0.86)
+				_add_stats(mv, 2.0, 0.44, 0.84)
 				if is_c and (step == 1 or step == 3):
 					_apply_multi_hit(mv, 2, 1.0)
 				elif is_c and step == 2:
 					mv["spawns_projectile"] = true
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 8.2
 				elif is_x:
 					_tune_launcher(mv, 9.6, 0.86)
 				elif is_dc:
@@ -1056,11 +1241,14 @@ static func customize_move(
 					"공중 플라즈마 베기",
 					"오버클럭 낙하참!"
 				)
-				_add_stats(mv, 0.8, 0.25, 0.94)
+				_add_stats(mv, 0.8, 0.26, 0.90)
 				if is_c and step == 1:
 					_apply_multi_hit(mv, 2, 0.6)
 				elif is_c and step == 2:
 					mv["spawns_projectile"] = true
+				elif is_c and step == 4:
+					mv["causes_bounce"] = true
+					mv["bounce_vy"] = 7.9
 				elif is_x and step == 0:
 					_tune_launcher(mv, 8.8, 0.78)
 				elif is_dx:
@@ -1123,11 +1311,16 @@ static func spawn_basic_vfx(
 	var raw_col: Variant = move.get("fx_color", Color.WHITE)
 	var col: Color = raw_col if raw_col is Color else Color.WHITE
 	var is_awakened_mv: bool = bool(move.get("is_awakened_move", false))
-	var is_heavy: bool = (slot_kind == "x" or slot_kind == "d_x" or slot_kind == "air_x" or (slot_kind == "c" and step >= 4))
+	var is_c1: bool = (slot_kind == "c" and step == 0)
+	var is_c2: bool = (slot_kind == "c" and step == 1)
+	var is_c3: bool = (slot_kind == "c" and step == 2)
+	var is_c4: bool = (slot_kind == "c" and step == 3)
+	var is_c5: bool = (slot_kind == "c" and step >= 4)
+	var is_heavy: bool = (slot_kind == "x" or slot_kind == "d_x" or slot_kind == "air_x" or is_c5)
 	var is_launcher: bool = (slot_kind == "x")
 	var is_dash: bool = (slot_kind == "d_c" or slot_kind == "d_x")
 
-	var sc: float = clampf(reach_mult, 0.85, 1.75) * (1.16 if is_heavy else 1.0)
+	var sc: float = clampf(reach_mult, 0.85, 1.75) * (1.20 if is_heavy else (1.10 if (is_c3 or is_c4) else (0.94 if is_c1 else 1.0)))
 	var tilt: float = _pick_tilt(slot_kind, step)
 	var front: Vector3 = origin + dir * (0.48 * sc)
 	var tip: Vector3 = origin + dir * (1.28 * sc)
@@ -1137,93 +1330,129 @@ static func spawn_basic_vfx(
 	match vtag:
 		"kaido_bagua":
 			VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.60, 0.18, 0.96), Vector3(2.65 * sc, 0.30, 1.15), 0.22, tilt)
-			VFX.spawn_haki_lightning(vfx_parent, tip, 2.0 * sc, 4 if is_heavy else 3, 0.22)
+			if is_c2:
+				VFX.spawn_slash_arc(vfx_parent, front + Vector3(0.0, 0.16, 0.0), dir, Color(0.84, 0.42, 1.0), Vector3(2.40 * sc, 0.24, 1.02), 0.20, -tilt)
+			if is_c3 or is_heavy:
+				VFX.spawn_haki_lightning(vfx_parent, tip, 2.2 * sc, 5 if is_heavy else 4, 0.24)
+			if is_c4 or is_heavy or is_dash:
+				VFX.spawn_shockwave_ring(vfx_parent, g_ring, Color(0.68, 0.24, 1.0), 0.32, 3.2 * sc, 0.22)
 			if is_heavy:
-				VFX.spawn_burst(vfx_parent, tip, Color(0.68, 0.22, 1.0), 0.34, 2.8 * sc, 0.22)
-			if is_heavy or is_dash:
-				VFX.spawn_shockwave_ring(vfx_parent, g_ring, Color(0.68, 0.24, 1.0), 0.32, 3.0 * sc, 0.22)
+				VFX.spawn_burst(vfx_parent, tip, Color(0.68, 0.22, 1.0), 0.36, 3.0 * sc, 0.24)
 			SFX.play(vfx_parent, "hit_heavy" if is_heavy else "dash", -9.0, 0.78 if is_heavy else 0.92)
 			return true
 
 		"kaido_dragon_claw":
 			VFX.spawn_melee_smear(vfx_parent, front, dir, Color(0.16, 0.90, 1.0), "dragon_claw", sc * 1.24)
-			if (slot_kind == "c" and step == 1) or slot_kind == "air_c":
-				VFX.spawn_burst(vfx_parent, tip, Color(1.0, 0.42, 0.08), 0.32, 2.6 * sc, 0.22)
-			elif is_heavy:
-				VFX.spawn_shockwave_ring(vfx_parent, g_ring, Color(0.18, 0.94, 1.0), 0.42, 3.6 * sc, 0.24)
+			if is_c2 or slot_kind == "air_c":
+				VFX.spawn_burst(vfx_parent, tip, Color(1.0, 0.42, 0.08), 0.34, 2.8 * sc, 0.22)
+			elif is_c3:
+				VFX.spawn_haki_lightning(vfx_parent, tip, 2.2 * sc, 4, 0.22)
+			elif is_c4 or is_heavy:
+				VFX.spawn_shockwave_ring(vfx_parent, g_ring, Color(0.18, 0.94, 1.0), 0.42, 3.8 * sc, 0.24)
 			SFX.play(vfx_parent, "special" if is_heavy else "dash", -8.5, 0.84)
 			return true
 
 		"kaido_hybrid_bagua":
 			VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.58, 0.28, 1.0), Vector3(2.85 * sc, 0.32, 1.22), 0.22, tilt)
 			VFX.spawn_lightning_bolt(vfx_parent, origin, tip + dir * (1.2 * sc), Color(0.24, 0.92, 1.0), 6, 0.22)
-			VFX.spawn_haki_lightning(vfx_parent, tip, 2.4 * sc, 5 if is_heavy else 3, 0.24)
-			if is_heavy or is_dash:
+			if is_c2 or is_c3 or is_heavy:
+				VFX.spawn_haki_lightning(vfx_parent, tip, 2.4 * sc, 5 if is_heavy else 4, 0.24)
+			if is_c4 or is_heavy or is_dash:
 				VFX.spawn_shockwave_ring(vfx_parent, g_ring, Color(0.56, 0.30, 1.0), 0.38, 3.6 * sc, 0.24)
 			SFX.play(vfx_parent, "hit_heavy" if is_heavy else "special", -8.0, 0.86)
 			return true
 
 		"leesin_strike":
 			var punch_dir: Vector3 = (dir * 0.48 + Vector3.UP).normalized() if is_launcher else dir
-			VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.25, punch_dir, Color(1.0, 0.56, 0.16), 1.38 * sc, 0.20)
-			VFX.spawn_slash_arc(vfx_parent, front, dir, Color(1.0, 0.78, 0.32), Vector3(2.10 * sc, 0.24, 0.92), 0.18, tilt)
-			if is_heavy or is_dash or step >= 2:
-				VFX.spawn_shockwave_ring(vfx_parent, g_ring, Color(1.0, 0.62, 0.20), 0.24, 2.5 * sc, 0.19)
-			if is_heavy or is_dash:
+			if is_c1:
+				VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.25, dir, Color(1.0, 0.62, 0.22), 1.24 * sc, 0.16)
+			elif is_c2:
+				VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.25, dir, Color(1.0, 0.56, 0.16), 1.40 * sc, 0.19)
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(1.0, 0.78, 0.32), Vector3(1.95 * sc, 0.22, 0.86), 0.17, -20.0)
+			elif is_c3 or is_c4:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(1.0, 0.64, 0.20), Vector3(2.35 * sc, 0.25, 1.02), 0.19, tilt)
+				VFX.spawn_shockwave_ring(vfx_parent, g_ring + dir * 0.4, Color(1.0, 0.68, 0.24), 0.26, 2.6 * sc, 0.19)
+			else:
+				VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.25, punch_dir, Color(1.0, 0.54, 0.14), 1.54 * sc, 0.22)
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(1.0, 0.78, 0.32), Vector3(2.40 * sc, 0.26, 1.05), 0.20, tilt)
+				VFX.spawn_shockwave_ring(vfx_parent, g_ring, Color(1.0, 0.62, 0.20), 0.30, 3.1 * sc, 0.22)
 				VFX.spawn_foot_dust(vfx_parent, g_ring, Color(1.0, 0.72, 0.32))
-			SFX.play(vfx_parent, "dash", -10.5, 1.05 if is_heavy else 1.32)
+			SFX.play(vfx_parent, "hit_heavy" if is_heavy else "dash", -10.0, 1.02 if is_heavy else (1.38 if is_c1 else 1.24))
 			return true
 
 		"storm_dragon_leesin":
 			var sd_dir: Vector3 = (dir * 0.46 + Vector3.UP).normalized() if is_launcher else dir
 			VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.25, sd_dir, Color(0.32, 0.88, 1.0), 1.55 * sc, 0.22)
-			VFX.spawn_lightning_bolt(vfx_parent, origin, tip + dir * (1.0 * sc), Color(0.55, 0.94, 1.0), 6, 0.20)
-			if is_heavy or is_dash or step >= 1:
-				VFX.spawn_shockwave_ring(vfx_parent, tip, Color(0.35, 0.88, 1.0), 0.28, 2.9 * sc, 0.22)
-				VFX.spawn_burst(vfx_parent, tip, Color(0.32, 0.86, 1.0), 0.26, 2.4 * sc, 0.20)
+			if is_c2 or is_c3 or is_c4 or is_heavy:
+				VFX.spawn_lightning_bolt(vfx_parent, origin, tip + dir * (1.1 * sc), Color(0.55, 0.94, 1.0), 6, 0.20)
+			if is_c3 or is_c4 or is_heavy or is_dash:
+				VFX.spawn_shockwave_ring(vfx_parent, tip, Color(0.35, 0.88, 1.0), 0.28, 3.0 * sc, 0.22)
+			if is_heavy:
+				VFX.spawn_haki_lightning(vfx_parent, tip, 2.2 * sc, 5, 0.24)
 			SFX.play(vfx_parent, "special" if is_heavy else "dash", -9.5, 1.22)
 			return true
 
 		"yasuo_wind":
-			VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.24, 0.90, 1.0), Vector3(2.45 * sc, 0.25, 1.05), 0.20, tilt)
-			if slot_kind == "c" and (step == 2 or step == 3):
+			if is_c1:
+				VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.30, dir, Color(0.34, 0.94, 1.0), 1.65 * sc, 0.16)
+			elif is_c2:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.24, 0.90, 1.0), Vector3(2.45 * sc, 0.25, 1.05), 0.19, 14.0)
+				VFX.spawn_slash_arc(vfx_parent, front + Vector3(0.0, 0.14, 0.0), dir, Color(0.68, 0.98, 1.0), Vector3(2.20 * sc, 0.22, 0.95), 0.19, -22.0)
+			elif is_c3 or is_c4:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.24, 0.90, 1.0), Vector3(2.55 * sc, 0.26, 1.10), 0.20, tilt)
 				VFX.spawn_tornado_vortex(vfx_parent, g_ring + dir * 0.8, dir, 3.8 * sc, Color(0.32, 0.94, 1.0), 0.28)
-			elif is_heavy or is_dash:
-				VFX.spawn_shockwave_ring(vfx_parent, tip, Color(0.45, 0.96, 1.0), 0.24, 2.5 * sc, 0.19)
+			else:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.24, 0.90, 1.0), Vector3(2.65 * sc, 0.28, 1.14), 0.22, tilt)
+				VFX.spawn_shockwave_ring(vfx_parent, tip, Color(0.45, 0.96, 1.0), 0.26, 2.9 * sc, 0.20)
 			SFX.play(vfx_parent, "dash", -11.0, 1.18 if is_heavy else 1.42)
 			return true
 
 		"nightbringer_yasuo":
-			VFX.spawn_slash_arc(vfx_parent, front, dir, Color(1.0, 0.28, 0.06), Vector3(2.68 * sc, 0.28, 1.15), 0.21, tilt)
-			if slot_kind == "c" and (step == 2 or step == 3):
+			if is_c1:
+				VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.30, dir, Color(1.0, 0.34, 0.08), 1.75 * sc, 0.17)
+			elif is_c2:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(1.0, 0.28, 0.06), Vector3(2.65 * sc, 0.28, 1.14), 0.20, 16.0)
+				VFX.spawn_slash_arc(vfx_parent, front + Vector3(0.0, 0.16, 0.0), dir, Color(1.0, 0.62, 0.12), Vector3(2.45 * sc, 0.26, 1.05), 0.20, -20.0)
+			elif is_c3 or is_c4:
 				VFX.spawn_tornado_vortex(vfx_parent, g_ring + dir * 0.8, dir, 4.2 * sc, Color(1.0, 0.34, 0.08), 0.30)
-			elif (slot_kind == "c" and step == 1) or is_heavy:
-				VFX.spawn_slash_arc(vfx_parent, front + Vector3(0.0, 0.16, 0.0), dir, Color(1.0, 0.62, 0.12), Vector3(2.45 * sc, 0.26, 1.05), 0.20, -tilt)
-				VFX.spawn_burst(vfx_parent, tip, Color(1.0, 0.32, 0.06), 0.28, 2.4 * sc, 0.20)
+			else:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(1.0, 0.28, 0.06), Vector3(2.85 * sc, 0.30, 1.22), 0.22, tilt)
+				VFX.spawn_burst(vfx_parent, tip, Color(1.0, 0.32, 0.06), 0.30, 2.7 * sc, 0.22)
 			SFX.play(vfx_parent, "special" if is_heavy else "dash", -9.5, 1.12)
 			return true
 
 		"zed_shadow":
-			VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.92, 0.14, 0.46), Vector3(2.25 * sc, 0.24, 0.98), 0.18, tilt)
-			if (slot_kind == "c" and step == 1) or is_heavy or is_dash:
-				VFX.spawn_slash_arc(vfx_parent, front + Vector3(0.0, 0.12, 0.0), dir, Color(0.28, 0.05, 0.18), Vector3(2.15 * sc, 0.22, 0.94), 0.18, -tilt)
-			if is_dash or is_heavy:
+			if is_c1:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.92, 0.14, 0.46), Vector3(2.05 * sc, 0.22, 0.90), 0.16, 10.0)
+			elif is_c2:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.92, 0.14, 0.46), Vector3(2.25 * sc, 0.24, 0.98), 0.18, 22.0)
+				VFX.spawn_slash_arc(vfx_parent, front + Vector3(0.0, 0.12, 0.0), dir, Color(0.28, 0.05, 0.18), Vector3(2.15 * sc, 0.22, 0.94), 0.18, -22.0)
+			elif is_c3:
+				VFX.spawn_hit_sparks(vfx_parent, origin + dir * 0.7, Color(0.94, 0.18, 0.50), 6, 2.0 * sc, 0.18)
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.92, 0.14, 0.46), Vector3(2.30 * sc, 0.20, 0.95), 0.18, 0.0)
+			elif is_c4 or is_heavy or is_dash:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.92, 0.14, 0.46), Vector3(2.50 * sc, 0.26, 1.08), 0.20, tilt)
 				VFX.spawn_afterimage(vfx_parent, origin - dir * 0.45, 0.34, 1.58, Color(0.88, 0.14, 0.44), yaw, 0.26)
-			SFX.play(vfx_parent, "dash", -11.0, 1.44)
+				if is_heavy:
+					VFX.spawn_burst(vfx_parent, tip, Color(0.92, 0.14, 0.46), 0.28, 2.5 * sc, 0.20)
+			SFX.play(vfx_parent, "hit_heavy" if is_heavy else "dash", -10.5, 1.44)
 			return true
 
 		"galaxy_zed":
 			VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.68, 0.24, 1.0), Vector3(2.50 * sc, 0.26, 1.08), 0.19, tilt)
 			VFX.spawn_slash_arc(vfx_parent, front + Vector3(0.0, 0.14, 0.0), dir, Color(0.22, 0.92, 1.0), Vector3(2.30 * sc, 0.24, 1.00), 0.19, -tilt)
-			if is_heavy or is_dash:
+			if is_c3 or is_heavy or is_dash:
 				VFX.spawn_hit_sparks(vfx_parent, tip, Color(0.74, 0.32, 1.0), 7, 2.2 * sc, 0.20)
 			SFX.play(vfx_parent, "special" if is_heavy else "dash", -10.0, 1.38)
 			return true
 
 		"lux_bolt":
-			if (slot_kind == "c" and (step == 0 or step == 2)) or slot_kind == "air_c":
-				VFX.spawn_light_beam(vfx_parent, origin + dir * 0.35, origin + dir * (2.65 * sc), 0.13, 0.17)
+			if is_c1 or is_c3 or slot_kind == "air_c":
+				VFX.spawn_light_beam(vfx_parent, origin + dir * 0.35, origin + dir * (2.85 * sc), 0.13, 0.17)
 				VFX.spawn_shockwave_ring(vfx_parent, origin + dir * 0.55, Color(1.0, 0.94, 0.44), 0.18, 2.0 * sc, 0.18)
+			elif is_c5 or is_heavy:
+				VFX.spawn_final_spark_beam(vfx_parent, origin + dir * 0.3, dir, 3.2 * sc, 0.20, Color(1.0, 0.94, 0.44), 0.22)
+				VFX.spawn_burst(vfx_parent, tip, Color(1.0, 0.96, 0.65), 0.26, 2.6 * sc, 0.20)
 			else:
 				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(1.0, 0.92, 0.36), Vector3(2.35 * sc, 0.24, 1.00), 0.20, tilt)
 				VFX.spawn_burst(vfx_parent, tip, Color(1.0, 0.95, 0.55), 0.22, 2.2 * sc, 0.19)
@@ -1231,7 +1460,7 @@ static func spawn_basic_vfx(
 			return true
 
 		"cosmic_lux":
-			if (slot_kind == "c" and (step == 0 or step == 2)) or slot_kind == "air_c" or slot_kind == "d_c":
+			if is_c1 or is_c3 or slot_kind == "air_c" or slot_kind == "d_c":
 				VFX.spawn_light_beam(vfx_parent, origin + dir * 0.35, origin + dir * (3.25 * sc), 0.18, 0.20)
 				VFX.spawn_hit_sparks(vfx_parent, tip, Color(0.98, 0.88, 1.0), 6, 2.0 * sc, 0.19)
 			elif is_heavy:
@@ -1244,12 +1473,15 @@ static func spawn_basic_vfx(
 
 		"rubber_stretch":
 			var r_side := dir.cross(Vector3.UP).normalized()
-			if slot_kind == "c" and step == 2:
-				VFX.spawn_gatling_fists(vfx_parent, origin, dir, 4, 2.8 * sc)
-			elif is_heavy or (slot_kind == "c" and step == 4):
-				VFX.spawn_rubber_arm(vfx_parent, origin + r_side * 0.24, dir, 2.85 * sc, 0.36, 0.20)
-				VFX.spawn_rubber_arm(vfx_parent, origin - r_side * 0.24, dir, 2.85 * sc, 0.36, 0.20)
-				VFX.spawn_burst(vfx_parent, tip, Color(1.0, 0.36, 0.22), 0.30, 2.4 * sc, 0.20)
+			if is_c2:
+				VFX.spawn_slash_arc(vfx_parent, front + dir * 0.3, dir, Color(1.0, 0.34, 0.24), Vector3(2.85 * sc, 0.22, 1.25), 0.20, -14.0)
+				VFX.spawn_rubber_arm(vfx_parent, origin, dir, 2.85 * sc, 0.34, 0.18)
+			elif is_c3:
+				VFX.spawn_gatling_fists(vfx_parent, origin, dir, 6, 3.0 * sc)
+			elif is_c4 or is_heavy:
+				VFX.spawn_rubber_arm(vfx_parent, origin + r_side * 0.24, dir, 2.95 * sc, 0.38, 0.20)
+				VFX.spawn_rubber_arm(vfx_parent, origin - r_side * 0.24, dir, 2.95 * sc, 0.38, 0.20)
+				VFX.spawn_burst(vfx_parent, tip, Color(1.0, 0.36, 0.22), 0.32, 2.6 * sc, 0.22)
 				VFX.spawn_dust(vfx_parent, g_ring + dir * 0.4, 3)
 			else:
 				VFX.spawn_rubber_arm(vfx_parent, origin, dir, 2.65 * sc, 0.34, 0.18)
@@ -1259,9 +1491,9 @@ static func spawn_basic_vfx(
 
 		"gear5_punch":
 			var g_side := dir.cross(Vector3.UP).normalized()
-			if slot_kind == "c" and step == 2:
-				VFX.spawn_gatling_fists(vfx_parent, origin, dir, 5, 3.2 * sc)
-			elif is_heavy or (slot_kind == "c" and step == 4):
+			if is_c3:
+				VFX.spawn_gatling_fists(vfx_parent, origin, dir, 6, 3.3 * sc)
+			elif is_c4 or is_heavy:
 				VFX.spawn_rubber_arm(vfx_parent, origin + g_side * 0.28, dir, 3.25 * sc, 0.48, 0.22)
 				VFX.spawn_rubber_arm(vfx_parent, origin - g_side * 0.28, dir, 3.25 * sc, 0.48, 0.22)
 				VFX.spawn_burst(vfx_parent, tip, Color(0.98, 0.99, 1.0), 0.34, 2.8 * sc, 0.22)
@@ -1275,38 +1507,56 @@ static func spawn_basic_vfx(
 			return true
 
 		"zoro_triple":
-			VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.24, 0.95, 0.56), Vector3(2.45 * sc, 0.24, 1.04), 0.19, tilt)
-			VFX.spawn_slash_arc(vfx_parent, front + Vector3(0.0, 0.16, 0.0), dir, Color(0.62, 1.0, 0.78), Vector3(2.25 * sc, 0.22, 0.96), 0.19, -tilt)
-			VFX.spawn_slash_arc(vfx_parent, front + Vector3(0.0, 0.30, 0.0), dir, Color(0.18, 0.88, 0.48), Vector3(2.05 * sc, 0.20, 0.90), 0.18, 0.0)
-			if is_heavy or is_launcher:
-				VFX.spawn_tornado_vortex(vfx_parent, g_ring + dir * 0.7, dir, 2.6 * sc, Color(0.24, 0.95, 0.56), 0.24)
+			if is_c1:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.24, 0.95, 0.56), Vector3(2.25 * sc, 0.22, 0.96), 0.17, 12.0)
+			elif is_c2:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.24, 0.95, 0.56), Vector3(2.40 * sc, 0.24, 1.02), 0.19, 20.0)
+				VFX.spawn_slash_arc(vfx_parent, front + Vector3(0.0, 0.16, 0.0), dir, Color(0.62, 1.0, 0.78), Vector3(2.20 * sc, 0.22, 0.95), 0.19, -22.0)
+			else:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.24, 0.95, 0.56), Vector3(2.55 * sc, 0.25, 1.08), 0.20, tilt)
+				VFX.spawn_slash_arc(vfx_parent, front + Vector3(0.0, 0.16, 0.0), dir, Color(0.62, 1.0, 0.78), Vector3(2.35 * sc, 0.22, 0.98), 0.20, -tilt)
+				VFX.spawn_slash_arc(vfx_parent, front + Vector3(0.0, 0.30, 0.0), dir, Color(0.18, 0.88, 0.48), Vector3(2.15 * sc, 0.20, 0.92), 0.19, 0.0)
+			if is_c4 or is_heavy or is_launcher:
+				VFX.spawn_tornado_vortex(vfx_parent, g_ring + dir * 0.7, dir, 2.8 * sc, Color(0.24, 0.95, 0.56), 0.24)
 			if is_heavy or is_dash:
 				VFX.spawn_foot_dust(vfx_parent, g_ring, Color(0.32, 0.96, 0.62))
-			SFX.play(vfx_parent, "dash", -10.5, 1.28)
+			SFX.play(vfx_parent, "hit_heavy" if is_heavy else "dash", -10.5, 1.28)
 			return true
 
 		"zoro_ashura":
 			VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.46, 0.18, 0.96), Vector3(2.70 * sc, 0.28, 1.16), 0.21, tilt)
 			VFX.spawn_slash_arc(vfx_parent, front + Vector3(0.0, 0.18, 0.0), dir, Color(0.24, 0.96, 0.62), Vector3(2.50 * sc, 0.26, 1.06), 0.21, -tilt)
 			VFX.spawn_slash_arc(vfx_parent, front + Vector3(0.0, 0.34, 0.0), dir, Color(0.68, 0.32, 1.0), Vector3(2.35 * sc, 0.24, 1.00), 0.20, 0.0)
-			if is_heavy or is_launcher:
+			if is_c4 or is_heavy or is_launcher:
 				VFX.spawn_tornado_vortex(vfx_parent, g_ring + dir * 0.8, dir, 3.0 * sc, Color(0.54, 0.22, 1.0), 0.26)
-			if is_heavy or step >= 2:
+			if is_c3 or is_heavy:
 				VFX.spawn_haki_lightning(vfx_parent, tip, 2.1 * sc, 4, 0.20)
 			SFX.play(vfx_parent, "special" if is_heavy else "dash", -9.5, 1.14)
 			return true
 
 		"flame_punch":
 			var f_dir: Vector3 = (dir * 0.45 + Vector3.UP).normalized() if is_launcher else dir
-			VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.26, f_dir, Color(1.0, 0.44, 0.10), 1.42 * sc, 0.20)
-			VFX.spawn_burst(vfx_parent, tip, Color(1.0, 0.36, 0.06), 0.24, 2.3 * sc, 0.20)
-			SFX.play(vfx_parent, "dash", -10.5, 1.12)
+			if is_c1:
+				VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.26, f_dir, Color(1.0, 0.48, 0.12), 1.32 * sc, 0.17)
+			elif is_c2:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(1.0, 0.42, 0.08), Vector3(2.30 * sc, 0.24, 1.00), 0.19, -18.0)
+				VFX.spawn_burst(vfx_parent, tip, Color(1.0, 0.36, 0.06), 0.24, 2.1 * sc, 0.18)
+			elif is_c3:
+				VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.26, dir, Color(1.0, 0.36, 0.06), 1.65 * sc, 0.20)
+				VFX.spawn_shockwave_ring(vfx_parent, origin + dir * 0.7, Color(1.0, 0.48, 0.12), 0.24, 2.4 * sc, 0.18)
+			elif is_c4:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(1.0, 0.48, 0.10), Vector3(2.40 * sc, 0.26, 1.05), 0.20, 22.0)
+				VFX.spawn_burst(vfx_parent, tip, Color(1.0, 0.32, 0.06), 0.28, 2.5 * sc, 0.20)
+			else:
+				VFX.spawn_flame_pillar(vfx_parent, Vector3(tip.x, ground_pos.y, tip.z), 2.8 * sc, 0.90 * sc, Color(1.0, 0.34, 0.06), 0.26)
+				VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.26, f_dir, Color(1.0, 0.38, 0.08), 1.62 * sc, 0.22)
+			SFX.play(vfx_parent, "special" if is_heavy else "dash", -10.5, 1.12)
 			return true
 
 		"ace_emperor":
 			var ae_dir: Vector3 = (dir * 0.45 + Vector3.UP).normalized() if is_launcher else dir
 			VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.26, ae_dir, Color(1.0, 0.26, 0.04), 1.60 * sc, 0.22)
-			if is_heavy:
+			if is_heavy or is_c3:
 				VFX.spawn_flame_pillar(vfx_parent, Vector3(tip.x, ground_pos.y, tip.z), 3.0 * sc, 0.95 * sc, Color(1.0, 0.32, 0.06), 0.28)
 			else:
 				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(1.0, 0.48, 0.08), Vector3(2.45 * sc, 0.26, 1.06), 0.20, tilt)
@@ -1315,37 +1565,56 @@ static func spawn_basic_vfx(
 			return true
 
 		"shanks_haki":
-			VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.96, 0.14, 0.26), Vector3(2.55 * sc, 0.28, 1.12), 0.21, tilt)
-			VFX.spawn_haki_lightning(vfx_parent, tip, 2.0 * sc, 4 if is_heavy else 3, 0.21)
+			if is_c1:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.96, 0.14, 0.26), Vector3(2.30 * sc, 0.24, 1.00), 0.18, 12.0)
+			elif is_c2:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.96, 0.14, 0.26), Vector3(2.55 * sc, 0.26, 1.10), 0.20, 22.0)
+				VFX.spawn_slash_arc(vfx_parent, front + Vector3(0.0, 0.14, 0.0), dir, Color(1.0, 0.36, 0.42), Vector3(2.35 * sc, 0.24, 1.02), 0.20, -22.0)
+			elif is_c3 or is_c4:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.96, 0.14, 0.26), Vector3(2.75 * sc, 0.28, 1.18), 0.22, tilt)
+				VFX.spawn_haki_lightning(vfx_parent, tip, 2.2 * sc, 4, 0.22)
+			else:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(1.0, 0.08, 0.22), Vector3(2.90 * sc, 0.32, 1.24), 0.23, tilt)
+				VFX.spawn_haki_lightning(vfx_parent, tip, 2.6 * sc, 5, 0.24)
+				VFX.spawn_shockwave_ring(vfx_parent, g_ring, Color(0.96, 0.12, 0.24), 0.34, 3.3 * sc, 0.22)
 			SFX.play(vfx_parent, "hit_heavy" if is_heavy else "dash", -9.5, 0.96)
 			return true
 
 		"shanks_emperor":
 			VFX.spawn_slash_arc(vfx_parent, front, dir, Color(1.0, 0.08, 0.20), Vector3(2.85 * sc, 0.32, 1.24), 0.22, tilt)
 			VFX.spawn_haki_lightning(vfx_parent, tip, 2.5 * sc, 5 if is_heavy else 4, 0.24)
-			if is_heavy or is_dash:
+			if is_heavy or is_dash or is_c4:
 				VFX.spawn_shockwave_ring(vfx_parent, g_ring, Color(1.0, 0.12, 0.26), 0.34, 3.4 * sc, 0.22)
 			SFX.play(vfx_parent, "special" if is_heavy else "hit_heavy", -8.5, 0.90)
 			return true
 
 		"law_room":
-			VFX.spawn_slash_arc(vfx_parent, front + dir * 0.25, dir, Color(0.22, 0.92, 1.0), Vector3(2.80 * sc, 0.22, 1.18), 0.20, tilt)
-			VFX.spawn_shockwave_ring(vfx_parent, tip, Color(0.24, 0.94, 1.0), 0.24, 2.5 * sc, 0.19)
-			SFX.play(vfx_parent, "dash", -10.5, 1.36)
+			if is_c1 or is_c2:
+				VFX.spawn_slash_arc(vfx_parent, front + dir * 0.25, dir, Color(0.22, 0.92, 1.0), Vector3(2.75 * sc, 0.22, 1.15), 0.19, tilt)
+			elif is_c3:
+				VFX.spawn_slash_arc(vfx_parent, front + dir * 0.25, dir, Color(0.22, 0.92, 1.0), Vector3(2.85 * sc, 0.24, 1.20), 0.20, 18.0)
+				VFX.spawn_lightning_bolt(vfx_parent, origin, tip + dir * (1.0 * sc), Color(0.32, 0.96, 1.0), 5, 0.19)
+			else:
+				VFX.spawn_room_dome(vfx_parent, tip, 1.65 * sc if is_heavy else 1.25 * sc, 0.24)
+				VFX.spawn_slash_arc(vfx_parent, front + dir * 0.30, dir, Color(0.24, 0.94, 1.0), Vector3(2.95 * sc, 0.24, 1.24), 0.21, tilt)
+			VFX.spawn_shockwave_ring(vfx_parent, tip, Color(0.24, 0.94, 1.0), 0.24, 2.6 * sc, 0.19)
+			SFX.play(vfx_parent, "special" if is_heavy else "dash", -10.5, 1.36)
 			return true
 
 		"law_kroom":
 			VFX.spawn_slash_arc(vfx_parent, front + dir * 0.32, dir, Color(0.18, 1.0, 0.78), Vector3(3.05 * sc, 0.26, 1.28), 0.22, tilt)
 			VFX.spawn_lightning_bolt(vfx_parent, origin, tip + dir * (1.2 * sc), Color(0.22, 1.0, 0.84), 6, 0.20)
-			if is_heavy:
+			if is_heavy or is_c3 or is_c4:
 				VFX.spawn_room_dome(vfx_parent, tip, 1.85 * sc, 0.28)
 			SFX.play(vfx_parent, "special" if is_heavy else "dash", -9.5, 1.28)
 			return true
 
 		"magma_fist":
-			if is_heavy or is_dash:
-				VFX.spawn_magma_fist(vfx_parent, origin, dir, 2.5 * sc, 0.36, 0.22)
-				VFX.spawn_burst(vfx_parent, tip, Color(1.0, 0.26, 0.03), 0.28, 2.5 * sc, 0.22)
+			if is_heavy or is_dash or is_c3 or is_c4:
+				VFX.spawn_magma_fist(vfx_parent, origin, dir, (2.6 if is_heavy else 2.2) * sc, 0.36, 0.22)
+				VFX.spawn_burst(vfx_parent, tip, Color(1.0, 0.26, 0.03), 0.28, 2.6 * sc, 0.22)
+				if is_heavy:
+					VFX.spawn_shockwave_ring(vfx_parent, g_ring, Color(1.0, 0.24, 0.03), 0.34, 3.2 * sc, 0.24)
 			else:
 				VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.26, dir, Color(1.0, 0.26, 0.03), 1.48 * sc, 0.20)
 				VFX.spawn_burst(vfx_parent, tip, Color(1.0, 0.32, 0.04), 0.24, 2.1 * sc, 0.19)
@@ -1359,37 +1628,51 @@ static func spawn_basic_vfx(
 			return true
 
 		"ice_shard":
-			VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.45, 0.94, 1.0), Vector3(2.40 * sc, 0.24, 1.02), 0.20, tilt)
-			VFX.spawn_glacier_spikes(vfx_parent, ground_pos, dir, 2, 0.28)
+			if is_c1:
+				VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.25, dir, Color(0.50, 0.95, 1.0), 1.38 * sc, 0.18)
+			elif is_c2:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.45, 0.94, 1.0), Vector3(2.40 * sc, 0.24, 1.02), 0.20, 18.0)
+				VFX.spawn_slash_arc(vfx_parent, front + Vector3(0.0, 0.14, 0.0), dir, Color(0.75, 0.98, 1.0), Vector3(2.20 * sc, 0.22, 0.94), 0.20, -18.0)
+			else:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.45, 0.94, 1.0), Vector3(2.50 * sc, 0.25, 1.08), 0.21, tilt)
+				VFX.spawn_glacier_spikes(vfx_parent, ground_pos, dir, 3 if is_heavy else 2, 0.30)
+				if is_heavy or is_c4:
+					VFX.spawn_shockwave_ring(vfx_parent, g_ring, Color(0.55, 0.96, 1.0), 0.30, 3.0 * sc, 0.22)
 			SFX.play(vfx_parent, "guard" if is_heavy else "dash", -10.5, 1.26)
 			return true
 
 		"ice_awaken":
 			VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.68, 0.98, 1.0), Vector3(2.70 * sc, 0.26, 1.15), 0.21, tilt)
 			VFX.spawn_glacier_spikes(vfx_parent, ground_pos, dir, 3, 0.32)
-			if is_heavy:
+			if is_heavy or is_c3 or is_c4:
 				VFX.spawn_shockwave_ring(vfx_parent, g_ring, Color(0.62, 0.98, 1.0), 0.32, 3.2 * sc, 0.22)
 			SFX.play(vfx_parent, "guard", -9.5, 1.38)
 			return true
 
 		"light_kick":
-			VFX.spawn_light_beam(vfx_parent, origin + dir * 0.25, origin + dir * (2.60 * sc), 0.13, 0.16)
-			VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.25, dir, Color(1.0, 0.90, 0.20), 1.36 * sc, 0.18)
+			if is_c2:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(1.0, 0.92, 0.26), Vector3(2.35 * sc, 0.22, 1.00), 0.18, -18.0)
+			elif is_c3 or is_heavy:
+				VFX.spawn_light_beam(vfx_parent, origin + dir * 0.25, origin + dir * (3.00 * sc), 0.16, 0.18)
+				VFX.spawn_hit_sparks(vfx_parent, tip, Color(1.0, 0.95, 0.38), 7, 2.2 * sc, 0.18)
+			else:
+				VFX.spawn_light_beam(vfx_parent, origin + dir * 0.25, origin + dir * (2.60 * sc), 0.13, 0.16)
+				VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.25, dir, Color(1.0, 0.90, 0.20), 1.36 * sc, 0.18)
 			SFX.play(vfx_parent, "tag" if is_heavy else "dash", -10.5, 1.48)
 			return true
 
 		"light_awaken":
 			VFX.spawn_light_beam(vfx_parent, origin + dir * 0.25, origin + dir * (3.20 * sc), 0.17, 0.18)
 			VFX.spawn_hit_sparks(vfx_parent, tip, Color(1.0, 0.95, 0.42), 7, 2.2 * sc, 0.18)
-			if is_heavy or is_dash:
+			if is_heavy or is_dash or is_c3:
 				VFX.spawn_shockwave_ring(vfx_parent, tip, Color(1.0, 0.94, 0.35), 0.26, 2.8 * sc, 0.20)
 			SFX.play(vfx_parent, "special" if is_heavy else "tag", -9.5, 1.45)
 			return true
 
 		"gravity_smash":
 			VFX.spawn_slash_arc(vfx_parent, front, dir, col, Vector3(2.75 * sc, 0.32, 1.18), 0.23, tilt)
-			VFX.spawn_shockwave_ring(vfx_parent, g_ring if is_heavy else tip, col, 0.34, 3.2 * sc, 0.24)
-			if is_heavy:
+			VFX.spawn_shockwave_ring(vfx_parent, g_ring if (is_heavy or is_c3 or is_c4) else tip, col, 0.34, 3.4 * sc if is_heavy else 2.8 * sc, 0.24)
+			if is_heavy or is_c3:
 				VFX.spawn_burst(vfx_parent, tip, col, 0.32, 2.8 * sc, 0.22)
 			if is_awakened_mv and is_heavy:
 				VFX.spawn_haki_lightning(vfx_parent, tip, 2.2 * sc, 4, 0.22)
@@ -1400,41 +1683,52 @@ static func spawn_basic_vfx(
 			var n_dir: Vector3 = (dir * 0.48 + Vector3.UP).normalized() if is_launcher else dir
 			var n_side: Vector3 = dir.cross(Vector3.UP).normalized()
 			VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.25, n_dir, Color(1.0, 0.56, 0.14), 1.38 * sc, 0.20)
-			if (slot_kind == "c" and (step == 1 or step == 2)) or is_dash:
+			if is_c2 or is_c3 or is_dash:
 				VFX.spawn_afterimage(vfx_parent, origin + dir * 0.65 + n_side * 0.55, 0.34, 1.56, Color(1.0, 0.58, 0.16), yaw, 0.28)
 				VFX.spawn_afterimage(vfx_parent, origin + dir * 0.65 - n_side * 0.55, 0.34, 1.56, Color(1.0, 0.72, 0.24), yaw, 0.28)
+			elif is_c4:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(1.0, 0.64, 0.22), Vector3(2.40 * sc, 0.25, 1.04), 0.20, 18.0)
 			else:
 				VFX.spawn_dust(vfx_parent, g_ring + dir * 0.4, 2)
 			if is_heavy or is_dash:
-				VFX.spawn_burst(vfx_parent, tip, Color(0.28, 0.84, 1.0), 0.28, 2.3 * sc, 0.20)
+				VFX.spawn_burst(vfx_parent, tip, Color(0.28, 0.84, 1.0), 0.30, 2.6 * sc, 0.22)
+				VFX.spawn_shockwave_ring(vfx_parent, tip, Color(0.28, 0.84, 1.0), 0.24, 2.8 * sc, 0.20)
 			SFX.play(vfx_parent, "dash", -10.5, 1.24)
 			return true
 
 		"kurama_claw":
-			VFX.spawn_melee_smear(vfx_parent, front, dir, Color(1.0, 0.44, 0.06), "dragon_claw", sc * 1.12)
-			VFX.spawn_haki_lightning(vfx_parent, tip, 1.9 * sc, 3 if not is_heavy else 4, 0.20)
+			VFX.spawn_melee_smear(vfx_parent, front, dir, Color(1.0, 0.44, 0.06), "dragon_claw", sc * (1.25 if is_heavy else 1.12))
+			VFX.spawn_haki_lightning(vfx_parent, tip, 1.9 * sc, 4 if (is_heavy or is_c3) else 3, 0.20)
+			if is_c4 or is_heavy:
+				VFX.spawn_shockwave_ring(vfx_parent, g_ring, Color(1.0, 0.46, 0.06), 0.30, 3.0 * sc, 0.22)
 			SFX.play(vfx_parent, "special" if is_heavy else "dash", -9.5, 1.06)
 			return true
 
 		"chidori_spark":
 			var ch_dir: Vector3 = (dir * 0.45 + Vector3.UP).normalized() if is_launcher else dir
-			VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.25, ch_dir, Color(0.30, 0.86, 1.0), 1.44 * sc, 0.20)
-			VFX.spawn_lightning_bolt(vfx_parent, origin, tip + dir * (0.9 * sc), Color(0.35, 0.90, 1.0), 6, 0.19)
+			if is_c2:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.35, 0.90, 1.0), Vector3(2.35 * sc, 0.22, 1.00), 0.18, 18.0)
+				VFX.spawn_slash_arc(vfx_parent, front + Vector3(0.0, 0.12, 0.0), dir, Color(0.72, 0.96, 1.0), Vector3(2.15 * sc, 0.20, 0.94), 0.18, -18.0)
+			else:
+				VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.25, ch_dir, Color(0.30, 0.86, 1.0), 1.44 * sc, 0.20)
+			VFX.spawn_lightning_bolt(vfx_parent, origin, tip + dir * (1.1 * sc), Color(0.35, 0.90, 1.0), 6, 0.19)
+			if is_c4 or is_heavy:
+				VFX.spawn_shockwave_ring(vfx_parent, tip, Color(0.35, 0.92, 1.0), 0.26, 2.7 * sc, 0.20)
 			SFX.play(vfx_parent, "special" if is_heavy else "dash", -10.0, 1.38)
 			return true
 
 		"curse_chidori":
 			VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.56, 0.26, 1.0), Vector3(2.55 * sc, 0.26, 1.10), 0.20, tilt)
 			VFX.spawn_lightning_bolt(vfx_parent, origin, tip + dir * (1.2 * sc), Color(0.68, 0.32, 1.0), 7, 0.22)
-			if is_heavy:
+			if is_heavy or is_c3:
 				VFX.spawn_haki_lightning(vfx_parent, tip, 2.2 * sc, 4, 0.22)
 			SFX.play(vfx_parent, "special", -9.5, 1.24)
 			return true
 
 		"itachi_crow":
 			VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.92, 0.14, 0.22), Vector3(2.30 * sc, 0.24, 1.00), 0.19, tilt)
-			VFX.spawn_crow_swarm(vfx_parent, ground_pos, dir, 4 if is_heavy else 3, 0.26)
-			if is_heavy or is_launcher:
+			VFX.spawn_crow_swarm(vfx_parent, ground_pos, dir, 5 if (is_heavy or is_c2 or is_c3) else 3, 0.26)
+			if is_c4 or is_heavy or is_launcher:
 				VFX.spawn_burst(vfx_parent, tip, Color(0.14, 0.02, 0.08), 0.30, 2.6 * sc, 0.24)
 				VFX.spawn_burst(vfx_parent, tip, Color(0.95, 0.14, 0.20), 0.22, 2.0 * sc, 0.20)
 			SFX.play(vfx_parent, "dash", -10.5, 1.22)
@@ -1452,13 +1746,17 @@ static func spawn_basic_vfx(
 
 		"pain_rod":
 			VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.25, dir, Color(0.68, 0.36, 1.0), 1.44 * sc, 0.20)
-			VFX.spawn_shockwave_ring(vfx_parent, tip, Color(0.72, 0.42, 1.0), 0.24, 2.6 * sc, 0.20)
-			SFX.play(vfx_parent, "dash", -10.0, 1.08)
+			if is_c2:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.76, 0.42, 1.0), Vector3(2.25 * sc, 0.22, 0.98), 0.18, -18.0)
+			if is_c3 or is_heavy:
+				VFX.spawn_double_shell_orb(vfx_parent, tip, 1.15 * sc, Color(0.95, 0.90, 1.0), Color(0.70, 0.36, 1.0), 0.24)
+			VFX.spawn_shockwave_ring(vfx_parent, tip, Color(0.72, 0.42, 1.0), 0.24, 2.8 * sc if is_heavy else 2.4 * sc, 0.20)
+			SFX.play(vfx_parent, "special" if is_heavy else "dash", -10.0, 1.08)
 			return true
 
 		"rinnegan_strike":
 			VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.25, dir, Color(0.78, 0.42, 1.0), 1.60 * sc, 0.22)
-			if is_heavy:
+			if is_heavy or is_c3:
 				VFX.spawn_double_shell_orb(vfx_parent, tip, 1.25 * sc, Color(0.95, 0.90, 1.0), Color(0.74, 0.36, 1.0), 0.26)
 			else:
 				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.78, 0.42, 1.0), Vector3(2.45 * sc, 0.26, 1.06), 0.20, tilt)
@@ -1468,14 +1766,18 @@ static func spawn_basic_vfx(
 
 		"cyber_slash":
 			VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.18, 0.94, 1.0), Vector3(2.45 * sc, 0.24, 1.05), 0.19, tilt)
-			VFX.spawn_light_beam(vfx_parent, origin + dir * 0.30, tip + dir * (0.9 * sc), 0.09, 0.15)
+			if is_c2 or is_c4:
+				VFX.spawn_slash_arc(vfx_parent, front + Vector3(0.0, 0.12, 0.0), dir, Color(0.45, 0.98, 1.0), Vector3(2.25 * sc, 0.22, 0.96), 0.19, -tilt)
+			if is_c3 or is_heavy:
+				VFX.spawn_light_beam(vfx_parent, origin + dir * 0.30, tip + dir * (1.2 * sc), 0.11, 0.16)
+				VFX.spawn_hit_sparks(vfx_parent, tip, Color(0.24, 0.96, 1.0), 6, 2.0 * sc, 0.18)
 			SFX.play(vfx_parent, "tag" if is_heavy else "dash", -10.5, 1.42)
 			return true
 
 		"cyber_overdrive":
 			VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.12, 1.0, 0.86), Vector3(2.70 * sc, 0.26, 1.15), 0.20, tilt)
 			VFX.spawn_slash_arc(vfx_parent, front + Vector3(0.0, 0.14, 0.0), dir, Color(0.94, 0.22, 0.92), Vector3(2.45 * sc, 0.24, 1.05), 0.20, -tilt)
-			if is_heavy or is_dash:
+			if is_c3 or is_heavy or is_dash:
 				VFX.spawn_hit_sparks(vfx_parent, tip, Color(0.15, 1.0, 0.92), 7, 2.2 * sc, 0.18)
 			SFX.play(vfx_parent, "special" if is_heavy else "tag", -9.5, 1.46)
 			return true
@@ -1666,6 +1968,45 @@ static func _epic_x3_profile(acc_id: int, is_awakened: bool, awakening_stage: in
 				"cx": "이글 화염 돌려차기!",
 				"x3_break": is_awakened, "x3_proj": true, "x3_hits": 1, "x3_kbh": 10.6, "x3_kbv": 4.8, "x3_rad": 2.9,
 			}
+
+
+static func get_c_combo_chain(
+	base_c_list: Array,
+	acc_id: int,
+	is_awakened: bool,
+	awakening_stage: int,
+	acc_col: Color
+) -> Array:
+	if base_c_list.is_empty():
+		return []
+	var count: int = 5 if acc_id >= 0 else base_c_list.size()
+	var out: Array = []
+	var fin_tmpl: Dictionary = base_c_list[base_c_list.size() - 1]
+	var mid_tmpl: Dictionary = base_c_list[mini(2, base_c_list.size() - 1)]
+	for step in count:
+		var tmpl: Dictionary
+		if step < count - 1:
+			if base_c_list.size() >= 5:
+				tmpl = base_c_list[clampi(step, 0, base_c_list.size() - 1)]
+			elif step <= 2:
+				tmpl = base_c_list[clampi(step, 0, base_c_list.size() - 1)]
+			else:
+				tmpl = mid_tmpl.duplicate()
+		else:
+			tmpl = fin_tmpl.duplicate()
+		var mv: Dictionary = customize_move(tmpl, acc_id, "c", step, is_awakened, awakening_stage, acc_col)
+		mv["id"] = "c%d" % (step + 1)
+		if step < count - 1:
+			if not bool(mv.get("opens_chase", false)):
+				mv["kb_horiz"] = minf(float(mv.get("kb_horiz", 1.2)), 2.2)
+				mv["kb_vert"] = 0.0
+			mv["causes_knockdown"] = false
+		else:
+			mv["kb_horiz"] = maxf(float(mv.get("kb_horiz", 12.0)), 12.0)
+			mv["kb_vert"] = maxf(float(mv.get("kb_vert", 4.4)), 4.4)
+			mv["causes_knockdown"] = true
+		out.append(mv)
+	return out
 
 
 static func get_x_combo_chain(

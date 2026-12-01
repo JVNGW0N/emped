@@ -8,12 +8,13 @@ render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 //   2 = Aokiji Ice Frost (hexagonal icy cyan crystal sheen + frost rim)
 //   3 = Itachi Amaterasu Black Flames (pure black jagged flame rings with crimson-violet edge)
 //   4 = Trafalgar Law ROOM Grid (translucent cyan surgical coordinate ring)
-uniform int decal_mode : hint_range(0, 4) = 0;
+//   5 = Clean Elemental / Scorch Seal (custom tinted outer rune ring + subtle charred center)
+uniform int decal_mode : hint_range(0, 5) = 0;
 uniform vec4 primary_color : source_color = vec4(1.0, 0.25, 0.15, 1.0);
 uniform vec4 secondary_color : source_color = vec4(0.08, 0.04, 0.05, 1.0);
 uniform float progress : hint_range(0.0, 1.0) = 0.0;
 uniform float fade : hint_range(0.0, 1.0) = 1.0;
-uniform float intensity : hint_range(0.5, 6.0) = 2.6;
+uniform float intensity : hint_range(0.5, 6.0) = 1.75;
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(234.34, 435.345));
@@ -52,6 +53,7 @@ void fragment() {
 
 	if (r <= 1.0) {
 	float ang = atan(p.y, p.x);
+	float safe_i = clamp(intensity, 0.5, 2.25);
 
 	if (decal_mode == 0) {
 		// === MODE 0: LoL Ground Telegraph ===
@@ -79,10 +81,10 @@ void fragment() {
 		float hot_lines = clamp(outer_ring + rune_ticks * 0.85 + cardinal * 0.95 + leading_ring * 1.15 + mid_ring, 0.0, 1.0);
 		float fill_a = inner_fill * (0.24 + 0.18 * progress) + (1.0 - smoothstep(0.91, 0.93, r)) * 0.10;
 
-		vec3 hot_col = mix(primary_color.rgb * intensity, vec3(1.0, 0.96, 0.88) * (intensity * 1.15), leading_ring * 0.65);
-		out_col = mix(primary_color.rgb * 1.35, hot_col, hot_lines);
+		vec3 hot_col = mix(primary_color.rgb * safe_i, mix(primary_color.rgb, vec3(1.0, 0.96, 0.88), 0.55) * (safe_i * 1.1), leading_ring * 0.65);
+		out_col = mix(primary_color.rgb * 1.12, hot_col, hot_lines);
 		out_col = mix(out_col, vec3(0.03, 0.02, 0.03), ink_ring * 0.85);
-		out_alpha = clamp(max(fill_a, max(hot_lines * 0.92, ink_ring * 0.85)) * outer_bound, 0.0, 1.0);
+		out_alpha = clamp(max(fill_a, max(hot_lines * 0.88, ink_ring * 0.85)) * outer_bound, 0.0, 1.0);
 	} else if (decal_mode == 1) {
 		// === MODE 1: Akainu Magma Crater ===
 		float n_edge = vnoise(p * 3.8 + vec2(1.7, 2.3));
@@ -104,15 +106,15 @@ void fragment() {
 		float hot_core = smoothstep(0.62 + cool * 0.35, 0.88 + cool * 0.20, crack_field * (1.2 - r * 0.4));
 
 		vec3 obsidian = secondary_color.rgb;
-		vec3 molten = primary_color.rgb * intensity * pulse;
-		vec3 white_hot = vec3(1.0, 0.88, 0.35) * (intensity * 1.25);
+		vec3 molten = primary_color.rgb * safe_i * pulse;
+		vec3 white_hot = mix(primary_color.rgb, vec3(1.0, 0.84, 0.30), 0.55) * (safe_i * 1.15);
 
 		out_col = mix(obsidian, molten, lava_mask);
 		out_col = mix(out_col, white_hot, hot_core);
 
 		// Erode charred crust cleanly as progress nears 1.0
 		float erode = smoothstep(progress * 1.15 - 0.18, progress * 1.15 + 0.08, n_edge * 0.6 + (1.0 - r) * 0.65);
-		out_alpha = clamp(crater_mask * erode * 0.95, 0.0, 1.0);
+		out_alpha = clamp(crater_mask * erode * 0.92, 0.0, 1.0);
 	} else if (decal_mode == 2) {
 		// === MODE 2: Aokiji Ice Frost ===
 		float n_frost = vnoise(p * 5.2 + vec2(4.2, 1.1));
@@ -127,15 +129,15 @@ void fragment() {
 		float shimmer = smoothstep(0.76, 0.94, vnoise(p * 11.0 + vec2(TIME * 0.35, -TIME * 0.25)));
 
 		vec3 deep_ice = secondary_color.rgb;
-		vec3 cyan_ice = primary_color.rgb * (intensity * 0.82);
-		vec3 crystal_white = vec3(0.92, 0.99, 1.0) * (intensity * 1.05);
+		vec3 cyan_ice = primary_color.rgb * (safe_i * 0.85);
+		vec3 crystal_white = vec3(0.86, 0.96, 1.0) * (safe_i * 0.95);
 
 		float facets = clamp(hex_lines * 0.85 + star6 * 0.75 + frost_rim * 0.65, 0.0, 1.0);
 		out_col = mix(deep_ice, cyan_ice, clamp(0.42 + facets * 0.58, 0.0, 1.0));
-		out_col = mix(out_col, crystal_white, clamp(hex_lines * 0.55 + shimmer * 0.65 + frost_rim * 0.45, 0.0, 1.0));
+		out_col = mix(out_col, crystal_white, clamp(hex_lines * 0.50 + shimmer * 0.55 + frost_rim * 0.40, 0.0, 1.0));
 
 		float melt = smoothstep(progress * 1.15 - 0.15, progress * 1.15 + 0.10, n_frost * 0.55 + (1.0 - r) * 0.65);
-		out_alpha = clamp(ice_mask * melt * (0.58 + facets * 0.34), 0.0, 1.0);
+		out_alpha = clamp(ice_mask * melt * (0.55 + facets * 0.32), 0.0, 1.0);
 	} else if (decal_mode == 3) {
 		// === MODE 3: Itachi Amaterasu Black Flames ===
 		// Jagged flickering polar flame ring: pure black ink core + crimson-violet burning rim!
@@ -154,13 +156,13 @@ void fragment() {
 		float rim_band = clamp((outer_flame - core_black) + inner_ring * 0.75, 0.0, 1.0);
 
 		vec3 pitch_black = vec3(0.015, 0.005, 0.025);
-		vec3 violet_crimson = mix(vec3(0.68, 0.05, 0.92), primary_color.rgb, polar_n2) * intensity;
+		vec3 violet_crimson = mix(vec3(0.68, 0.05, 0.92), primary_color.rgb, polar_n2) * safe_i;
 
 		out_col = mix(pitch_black, violet_crimson, smoothstep(0.18, 0.55, rim_band));
 
 		float burn_out = smoothstep(progress * 1.15 - 0.15, progress * 1.15 + 0.08, flames * 0.65 + (1.0 - r) * 0.55);
-		out_alpha = clamp(outer_flame * burn_out * 0.96, 0.0, 1.0);
-	} else {
+		out_alpha = clamp(outer_flame * burn_out * 0.95, 0.0, 1.0);
+	} else if (decal_mode == 4) {
 		// === MODE 4: Trafalgar Law ROOM Grid ===
 		float outer_bound = 1.0 - smoothstep(0.975, 1.0, r);
 		// Crisp double surgical perimeter rings
@@ -184,9 +186,21 @@ void fragment() {
 		float lines = clamp(ring_out + ring_in + ring_mid + grid_line * 0.38 + deg_ticks * 0.80 + cross_axis + scan_wave, 0.0, 1.0);
 		float base_tint = (1.0 - smoothstep(0.92, 0.97, r)) * 0.14;
 
-		vec3 cyan_glow = mix(primary_color.rgb * (intensity * 0.85), vec3(0.88, 0.98, 1.0) * intensity, clamp(ring_out + scan_wave, 0.0, 1.0));
+		vec3 cyan_glow = mix(primary_color.rgb * (safe_i * 0.85), vec3(0.84, 0.96, 1.0) * safe_i, clamp(ring_out + scan_wave, 0.0, 1.0));
 		out_col = cyan_glow;
 		out_alpha = clamp(max(base_tint, lines * 0.86) * outer_bound * (1.0 - smoothstep(0.75, 1.0, progress)), 0.0, 1.0);
+	} else {
+		// === MODE 5: Clean Elemental / Neutral Scorch / Prism Seal ===
+		float n_scorch = vnoise(p * 4.6 + vec2(2.3, -1.9));
+		float outer_bound = 1.0 - smoothstep(0.90, 0.99, r + (n_scorch - 0.5) * 0.12);
+		float outer_ring = smoothstep(0.80, 0.84, r) * (1.0 - smoothstep(0.89, 0.93, r));
+		float inner_ring = smoothstep(0.44, 0.47, r) * (1.0 - smoothstep(0.51, 0.54, r)) * 0.65;
+		float streaks = pow(abs(cos(ang * 4.0 + n_scorch * 1.4)), 7.0) * (1.0 - smoothstep(0.15, 0.86, r)) * 0.65;
+		float fill_a = (1.0 - smoothstep(0.0, 0.85, r)) * 0.42;
+		float line_m = clamp(outer_ring + inner_ring + streaks * 0.55, 0.0, 1.0);
+		out_col = mix(secondary_color.rgb, primary_color.rgb * safe_i, clamp(line_m * 0.9 + 0.15, 0.0, 1.0));
+		float vanish = 1.0 - smoothstep(0.55, 1.0, progress);
+		out_alpha = clamp(max(fill_a, line_m * 0.82) * outer_bound * vanish, 0.0, 0.82);
 	}
 	}
 

@@ -288,7 +288,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("attack_weak"):
 		if _xc_pending_key == "x":
 			_trigger_xc_chord()
+		elif state == State.CHARGING and _charge_elapsed <= XC_GUARD_GRACE and Input.is_action_pressed("attack_strong"):
+			_trigger_xc_chord()
 		else:
+			if _xc_pending_key == "c":
+				_flush_xc_pending(false)
 			_xc_pending_key = "c"
 			_xc_pending_timer = XC_CHORD_DEBOUNCE
 			_xc_pending_aim = _is_aim_held()

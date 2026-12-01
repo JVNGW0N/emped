@@ -73,6 +73,7 @@ var _toon_mats: Array[ShaderMaterial] = []
 
 var _use_glb_model: bool = false
 var _glb_root: Node3D = null
+static var _segmented_mesh_cache: Dictionary = {}
 var _skeleton: Skeleton3D = null
 var _anim_player: AnimationPlayer = null
 var _head_bone_attach: BoneAttachment3D = null
@@ -124,20 +125,20 @@ func build() -> void:
 
 	_primary_mat = _make_toon_mat(Color(0.18, 0.48, 0.96), Color(0.55, 0.85, 1.0))
 	_secondary_mat = _make_toon_mat(Color(0.14, 0.16, 0.24), Color(0.45, 0.55, 0.78))
-	_skin_mat = _make_toon_mat(Color(0.92, 0.69, 0.54), Color(0.92, 0.62, 0.48))
-	_skin_mat.set_shader_parameter("rim_strength", 0.12)
+	_skin_mat = _make_toon_mat(Color(0.93, 0.72, 0.57), Color(0.92, 0.62, 0.48))
+	_skin_mat.set_shader_parameter("rim_strength", 0.10)
 	_hair_mat = _make_toon_mat(Color(0.11, 0.13, 0.20), Color(0.45, 0.58, 0.85))
 	_inner_mat = _make_toon_mat(Color(0.94, 0.96, 1.0), Color(0.85, 0.92, 1.0))
-	_inner_mat.set_shader_parameter("rim_strength", 0.20)
+	_inner_mat.set_shader_parameter("rim_strength", 0.18)
 	_pants_mat = _make_toon_mat(Color(0.15, 0.18, 0.26), Color(0.42, 0.52, 0.72))
 	_glove_mat = _make_toon_mat(Color(0.20, 0.22, 0.30), Color(0.55, 0.65, 0.85))
-	_shoe_mat = _make_toon_mat(Color(0.20, 0.24, 0.34), Color(0.55, 0.65, 0.85))
+	_shoe_mat = _make_toon_mat(Color(0.16, 0.16, 0.22), Color(0.45, 0.52, 0.68))
 
 	_visor_mat = StandardMaterial3D.new()
 	_visor_mat.albedo_color = Color(0.85, 0.96, 1.0)
 	_visor_mat.emission_enabled = true
 	_visor_mat.emission = Color(0.45, 0.88, 1.0)
-	_visor_mat.emission_energy_multiplier = 2.0
+	_visor_mat.emission_energy_multiplier = 1.65
 
 	_iris_mat = StandardMaterial3D.new()
 	_iris_mat.albedo_color = Color(0.16, 0.58, 0.98)
@@ -365,6 +366,13 @@ func _apply_glb_toon_materials(node: Node) -> void:
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
 		if mi.mesh != null:
+			if _skeleton != null:
+				var seg_mesh := _get_segmented_glb_mesh(mi.mesh, _skeleton)
+				if seg_mesh != null:
+					mi.mesh = seg_mesh
+					for pm: ShaderMaterial in [_primary_mat, _secondary_mat]:
+						pm.set_shader_parameter("use_region_palette", 1.0)
+					_secondary_mat.set_shader_parameter("shade_mult", 0.84)
 			var surf_count: int = mi.mesh.get_surface_count()
 			for s in surf_count:
 				var surf_name: String = mi.mesh.surface_get_name(s)
@@ -376,6 +384,110 @@ func _apply_glb_toon_materials(node: Node) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for ch in node.get_children():
 		_apply_glb_toon_materials(ch)
+
+static func _get_segmented_glb_mesh(orig_mesh: Mesh, skel: Skeleton3D) -> ArrayMesh:
+	var cache_key := orig_mesh.get_rid()
+	if _segmented_mesh_cache.has(cache_key):
+		return _segmented_mesh_cache[cache_key] as ArrayMesh
+	var surf_count := orig_mesh.get_surface_count()
+	if surf_count == 0:
+		return null
+
+	var remapped := ArrayMesh.new()
+	var any_remap := false
+	for s in surf_count:
+		var arrays := orig_mesh.surface_get_arrays(s)
+		if arrays.is_empty():
+			continue
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var bones_var: Variant = arrays[Mesh.ARRAY_BONES]
+		var weights_var: Variant = arrays[Mesh.ARRAY_WEIGHTS]
+		if verts.is_empty() or not (bones_var is PackedInt32Array) or not (weights_var is PackedFloat32Array):
+			remapped.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			var bm := orig_mesh.surface_get_material(s)
+			if bm:
+				remapped.surface_set_material(s, bm)
+			remapped.surface_set_name(s, orig_mesh.surface_get_name(s))
+			continue
+
+		var bones: PackedInt32Array = bones_var
+		var weights: PackedFloat32Array = weights_var
+		var colors := PackedColorArray()
+		var uv2s := PackedVector2Array()
+		colors.resize(verts.size())
+		uv2s.resize(verts.size())
+
+		for i in verts.size():
+			var v := verts[i]
+			var best_b := -1
+			var best_w := -1.0
+			for k in 4:
+				var idx := i * 4 + k
+				if idx < weights.size() and weights[idx] > best_w:
+					best_w = weights[idx]
+					best_b = bones[idx]
+			var bn := skel.get_bone_name(best_b).to_lower() if best_b >= 0 else ""
+
+			# Encode exact clothing region weight vector summing cleanly to 1.0:
+			# COLOR = (jacket, skin, pants, glove), UV2 = (forearm, trim), implicit remainder = boots!
+			var c := Color(1.0, 0.0, 0.0, 0.0)
+			var u2 := Vector2.ZERO
+			if bn.contains("head"):
+				c = Color(0.0, 1.0, 0.0, 0.0)
+			elif bn.contains("neck"):
+				if v.y <= 1.495:
+					c = Color(0.0, 0.0, 0.0, 0.0)
+					u2 = Vector2(0.0, 1.0)
+				else:
+					c = Color(0.0, 1.0, 0.0, 0.0)
+			elif bn.contains("spine.003"):
+				if v.y >= 1.465 and v.z > 0.045:
+					c = Color(0.0, 0.0, 0.0, 0.0)
+					u2 = Vector2(0.0, 1.0)
+				else:
+					c = Color(1.0, 0.0, 0.0, 0.0)
+			elif bn.contains("spine.002"):
+				c = Color(1.0, 0.0, 0.0, 0.0)
+			elif bn.contains("spine.001"):
+				if v.y <= 1.045:
+					c = Color(0.0, 0.0, 0.0, 0.0)
+					u2 = Vector2(0.0, 1.0)
+				else:
+					c = Color(1.0, 0.0, 0.0, 0.0)
+			elif bn.contains("hips"):
+				c = Color(0.0, 0.0, 1.0, 0.0)
+			elif bn.contains("shoulder") or bn.contains("upper_arm"):
+				c = Color(1.0, 0.0, 0.0, 0.0)
+			elif bn.contains("forearm"):
+				c = Color(0.0, 0.0, 0.0, 0.0)
+				u2 = Vector2(1.0, 0.0)
+			elif bn.contains("hand") or bn.contains("thumb") or bn.contains("f_"):
+				c = Color(0.0, 0.0, 0.0, 1.0)
+			elif bn.contains("thigh"):
+				c = Color(0.0, 0.0, 1.0, 0.0)
+			elif bn.contains("shin"):
+				if v.y <= 0.165:
+					c = Color(0.0, 0.0, 0.0, 0.0) # boot shaft / ankle
+				else:
+					c = Color(0.0, 0.0, 1.0, 0.0)
+			elif bn.contains("foot") or bn.contains("toe"):
+				c = Color(0.0, 0.0, 0.0, 0.0) # boot remainder = 1.0
+			colors[i] = c
+			uv2s[i] = u2
+
+		arrays[Mesh.ARRAY_COLOR] = colors
+		arrays[Mesh.ARRAY_TEX_UV2] = uv2s
+		remapped.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var orig_mat := orig_mesh.surface_get_material(s)
+		if orig_mat:
+			remapped.surface_set_material(s, orig_mat)
+		remapped.surface_set_name(s, orig_mesh.surface_get_name(s))
+		any_remap = true
+
+	if any_remap:
+		_segmented_mesh_cache[cache_key] = remapped
+		return remapped
+	return null
 
 func _resolve_glb_surface_material(surf_idx: int, key: String, base_mat: Material) -> Material:
 	if key.contains("m_main"):
@@ -661,6 +773,109 @@ func _build_primitive_fallback() -> void:
 	_add_box(right_knee_pivot, Vector3(0.165, 0.040, 0.29), Vector3(0.0, -0.382, 0.055), _inner_mat)
 	_add_sphere(right_knee_pivot, 0.066, Vector3(0.0, -0.345, 0.15), _inner_mat).scale = Vector3(1.05, 0.78, 0.75)
 
+func _sync_glb_region_uniforms(forearm_skin: float = 0.0, trim_col: Color = Color(0.14, 0.14, 0.20)) -> void:
+	var skin_col := _skin_mat.get_shader_parameter("albedo_color") as Color
+	var pants_col := _pants_mat.get_shader_parameter("albedo_color") as Color
+	var glove_col := _glove_mat.get_shader_parameter("albedo_color") as Color
+	var boot_col := _shoe_mat.get_shader_parameter("albedo_color") as Color
+	for pm: ShaderMaterial in [_primary_mat, _secondary_mat]:
+		if pm == null:
+			continue
+		pm.set_shader_parameter("forearm_skin_mix", forearm_skin)
+		pm.set_shader_parameter("region_skin_color", skin_col)
+		pm.set_shader_parameter("region_pants_color", pants_col)
+		pm.set_shader_parameter("region_glove_color", glove_col)
+		pm.set_shader_parameter("region_boot_color", boot_col)
+		pm.set_shader_parameter("region_trim_color", trim_col)
+
+
+func _build_glb_anime_face_and_hair(style_id: CharacterStyleData.StyleId) -> void:
+	# Exact calibration onto base_fighter.glb DEF-head front plane (z_orn ~ 0.236..0.248, eyes y=0.226)
+	# Sits safely behind acc_* Sharingan/Rinnegan/blindfold overlays (z_orn ~ 0.277) so accessories layer cleanly!
+	var sclera_mat := StandardMaterial3D.new()
+	sclera_mat.albedo_color = Color(0.96, 0.97, 0.99)
+	sclera_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var pupil_mat := StandardMaterial3D.new()
+	pupil_mat.albedo_color = Color(0.03, 0.04, 0.07)
+	pupil_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var catch_mat := StandardMaterial3D.new()
+	catch_mat.albedo_color = Color(0.98, 0.99, 1.0)
+	catch_mat.emission_enabled = true
+	catch_mat.emission = Color(0.92, 0.96, 1.0)
+	catch_mat.emission_energy_multiplier = 1.25
+	var brow_mat := _make_ephemeral_toon(Color(0.08, 0.08, 0.12))
+
+	for sx: float in [-0.070, 0.070]:
+		var side: float = signf(sx)
+		var sclera := _add_sphere(style_ornament_root, 0.034, Vector3(sx, 0.224, 0.236), sclera_mat)
+		sclera.scale = Vector3(1.16, 0.64, 0.24)
+		var iris := _add_sphere(style_ornament_root, 0.024, Vector3(sx * 0.96, 0.222, 0.242), _iris_mat)
+		iris.scale = Vector3(0.94, 0.98, 0.26)
+		var pupil := _add_sphere(style_ornament_root, 0.013, Vector3(sx * 0.96, 0.221, 0.246), pupil_mat)
+		pupil.scale = Vector3(0.94, 0.98, 0.28)
+		var catch_dot := _add_sphere(style_ornament_root, 0.0065, Vector3(sx + 0.009, 0.231, 0.249), catch_mat)
+		catch_dot.scale = Vector3(1.0, 1.0, 0.45)
+		var brow := _add_capsule(style_ornament_root, 0.011, 0.078, Vector3(sx, 0.264, 0.242), brow_mat)
+		brow.rotation_degrees = Vector3(0.0, 0.0, 90.0 - side * 15.0)
+
+	# Crisp anime nose bridge shadow & determined smirk
+	var nose := _add_capsule(style_ornament_root, 0.0045, 0.024, Vector3(0.0, 0.158, 0.241), _make_ephemeral_toon(Color(0.70, 0.50, 0.39)))
+	nose.scale = Vector3(1.0, 1.0, 0.5)
+	var smirk := _add_capsule(style_ornament_root, 0.005, 0.044, Vector3(0.004, 0.088, 0.236), brow_mat)
+	smirk.rotation_degrees = Vector3(0.0, 0.0, 84.0)
+
+	# Fitted sculpted anime hair cap (generous clearance over Mannequin skull +/-0.181 / y<=0.511 to avoid any Z-fighting!)
+	var hair_cap := _add_sphere(style_ornament_root, 0.228, Vector3(0.0, 0.326, -0.028), _hair_mat)
+	hair_cap.scale = Vector3(0.97, 0.93, 1.09)
+	var back_locks := _add_taper_cyl(style_ornament_root, 0.185, 0.145, 0.24, Vector3(0.0, 0.165, -0.142), _hair_mat)
+	back_locks.scale = Vector3(1.08, 1.0, 0.80)
+
+	# Tousled anime forehead bangs (framing brow line neatly!)
+	var bang_defs: Array = [
+		[Vector3(-0.095, 0.360, 0.180), Vector3(124.0, 0.0, -20.0), 0.044, 0.115],
+		[Vector3(-0.032, 0.372, 0.192), Vector3(126.0, 0.0, -7.0), 0.048, 0.125],
+		[Vector3(0.038, 0.372, 0.190), Vector3(126.0, 0.0, 9.0), 0.046, 0.120],
+		[Vector3(0.102, 0.356, 0.175), Vector3(122.0, 0.0, 22.0), 0.042, 0.110],
+	]
+	for bdef: Array in bang_defs:
+		var bang := _add_taper_cyl(style_ornament_root, 0.005, float(bdef[2]), float(bdef[3]), bdef[0] as Vector3, _hair_mat)
+		bang.rotation_degrees = bdef[1] as Vector3
+	for side: float in [-1.0, 1.0]:
+		var sideburn := _add_taper_cyl(style_ornament_root, 0.030, 0.008, 0.14, Vector3(side * 0.168, 0.195, 0.088), _hair_mat)
+		sideburn.rotation_degrees = Vector3(10.0, 0.0, -side * 10.0)
+
+	# Subtle style signature head accents that layer safely with accessories
+	if style_id == CharacterStyleData.StyleId.BRAWLER:
+		for si in [-1.0, 1.0]:
+			var sp := _add_taper_cyl(style_ornament_root, 0.006, 0.045, 0.11, Vector3(si * 0.11, 0.42, -0.14), _hair_mat)
+			sp.rotation_degrees = Vector3(-42.0, si * 18.0, -si * 22.0)
+	elif style_id == CharacterStyleData.StyleId.SPY:
+		var fringe := _add_taper_cyl(style_ornament_root, 0.006, 0.056, 0.14, Vector3(-0.068, 0.295, 0.218), _hair_mat)
+		fringe.rotation_degrees = Vector3(145.0, 0.0, -16.0)
+	elif style_id == CharacterStyleData.StyleId.ESPER:
+		var halo := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.19
+		torus.outer_radius = 0.23
+		halo.mesh = torus
+		halo.position = Vector3(0.0, 0.66, -0.02)
+		var hmat := StandardMaterial3D.new()
+		hmat.albedo_color = Color(0.84, 0.56, 1.0)
+		hmat.emission_enabled = true
+		hmat.emission = Color(0.68, 0.30, 0.96)
+		hmat.emission_energy_multiplier = 1.55
+		halo.material_override = hmat
+		style_ornament_root.add_child(halo)
+	elif style_id == CharacterStyleData.StyleId.WIND_SAMURAI:
+		var tuft := _add_taper_cyl(style_ornament_root, 0.006, 0.044, 0.14, Vector3(0.0, 0.41, -0.22), _hair_mat)
+		tuft.rotation_degrees = Vector3(-56.0, 0.0, 0.0)
+	else:
+		# Sharp dark spiky nape locks for Challenger/AI Enemy (fits cleanly below straw hats too!)
+		for si in [-1.0, 0.0, 1.0]:
+			var tuft := _add_taper_cyl(style_ornament_root, 0.005, 0.040, 0.125, Vector3(si * 0.10, 0.31, -0.21), _hair_mat)
+			tuft.rotation_degrees = Vector3(-58.0, si * 18.0, -si * 16.0)
+
+
 func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictionary) -> void:
 	build()
 	_saved_style_id = style_id
@@ -670,78 +885,102 @@ func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictio
 
 	_primary_mat.set_shader_parameter("albedo_color", main_col)
 	_primary_mat.set_shader_parameter("rim_color", visor_col)
-	_secondary_mat.set_shader_parameter("albedo_color", main_col.darkened(0.50))
+	_secondary_mat.set_shader_parameter("albedo_color", main_col.darkened(0.32))
 	_secondary_mat.set_shader_parameter("rim_color", visor_col.lerp(main_col, 0.35))
 	_inner_mat.set_shader_parameter("albedo_color", Color(0.95, 0.97, 1.0))
 	_visor_mat.albedo_color = visor_col
 	_visor_mat.emission = visor_col
 	_iris_mat.albedo_color = visor_col
-	_iris_mat.emission = visor_col * 0.75
+	_iris_mat.emission = visor_col * 0.72
 
 	for c in style_ornament_root.get_children():
 		c.queue_free()
 
+	var forearm_skin := 0.0
+	var trim_col := Color(0.14, 0.15, 0.22)
 	match style_id:
 		CharacterStyleData.StyleId.BRAWLER:
-			_hair_mat.set_shader_parameter("albedo_color", Color(0.10, 0.12, 0.19))
-			_pants_mat.set_shader_parameter("albedo_color", Color(0.14, 0.18, 0.28))
-			_glove_mat.set_shader_parameter("albedo_color", Color(0.90, 0.22, 0.20))
-			_shoe_mat.set_shader_parameter("albedo_color", Color(0.86, 0.20, 0.22))
-			var band_mat := _make_ephemeral_toon(Color(0.95, 0.22, 0.20))
-			var band := _add_taper_cyl(style_ornament_root, 0.295, 0.295, 0.075, Vector3(0.0, 0.39, 0.0), band_mat)
-			band.scale = Vector3(1.02, 1.0, 1.02)
-			for side: float in [-1.0, 1.0]:
-				var tail := _add_taper_cyl(style_ornament_root, 0.045, 0.015, 0.34, Vector3(side * 0.09, 0.29, -0.34), band_mat)
-				tail.rotation_degrees = Vector3(-52.0, side * 14.0, side * 18.0)
+			_skin_mat.set_shader_parameter("albedo_color", Color(0.93, 0.72, 0.57))
+			_hair_mat.set_shader_parameter("albedo_color", Color(0.11, 0.12, 0.18))
+			_pants_mat.set_shader_parameter("albedo_color", Color(0.13, 0.17, 0.27))
+			_glove_mat.set_shader_parameter("albedo_color", Color(0.82, 0.22, 0.20))
+			_shoe_mat.set_shader_parameter("albedo_color", Color(0.14, 0.15, 0.22))
+			forearm_skin = 1.0
+			trim_col = Color(0.12, 0.14, 0.24)
+			_iris_mat.albedo_color = Color(0.18, 0.62, 0.98)
+			_iris_mat.emission = Color(0.14, 0.48, 0.85)
 		CharacterStyleData.StyleId.SPY:
-			_hair_mat.set_shader_parameter("albedo_color", Color(0.62, 0.72, 0.88))
+			_skin_mat.set_shader_parameter("albedo_color", Color(0.92, 0.75, 0.64))
+			_hair_mat.set_shader_parameter("albedo_color", Color(0.68, 0.76, 0.90))
 			_pants_mat.set_shader_parameter("albedo_color", Color(0.10, 0.12, 0.17))
-			_glove_mat.set_shader_parameter("albedo_color", Color(0.16, 0.18, 0.24))
-			_shoe_mat.set_shader_parameter("albedo_color", Color(0.75, 0.16, 0.26))
-			var scarf_mat := _make_ephemeral_toon(Color(0.92, 0.16, 0.30))
-			_add_taper_cyl(style_ornament_root, 0.22, 0.25, 0.10, Vector3(0.0, 0.03, 0.0), scarf_mat)
-			var s_tail := _add_taper_cyl(style_ornament_root, 0.07, 0.025, 0.44, Vector3(0.06, -0.06, -0.28), scarf_mat)
-			s_tail.rotation_degrees = Vector3(-58.0, 0.0, -12.0)
-			var goggle := _add_capsule(style_ornament_root, 0.028, 0.22, Vector3(0.08, 0.255, 0.278), _visor_mat)
-			goggle.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+			_glove_mat.set_shader_parameter("albedo_color", Color(0.15, 0.17, 0.23))
+			_shoe_mat.set_shader_parameter("albedo_color", Color(0.16, 0.12, 0.18))
+			forearm_skin = 0.0
+			trim_col = Color(0.76, 0.16, 0.26)
+			_iris_mat.albedo_color = Color(0.24, 0.90, 1.0)
+			_iris_mat.emission = Color(0.16, 0.70, 0.92)
 		CharacterStyleData.StyleId.ESPER:
-			_hair_mat.set_shader_parameter("albedo_color", Color(0.78, 0.68, 0.98))
-			_pants_mat.set_shader_parameter("albedo_color", Color(0.16, 0.14, 0.28))
-			_glove_mat.set_shader_parameter("albedo_color", Color(0.28, 0.20, 0.48))
-			_shoe_mat.set_shader_parameter("albedo_color", Color(0.45, 0.24, 0.82))
-			var halo := MeshInstance3D.new()
-			var torus := TorusMesh.new()
-			torus.inner_radius = 0.22
-			torus.outer_radius = 0.27
-			halo.mesh = torus
-			halo.position = Vector3(0.0, 0.72, 0.0)
-			var hmat := StandardMaterial3D.new()
-			hmat.albedo_color = Color(0.88, 0.55, 1.0)
-			hmat.emission_enabled = true
-			hmat.emission = Color(0.75, 0.32, 1.0)
-			hmat.emission_energy_multiplier = 2.4
-			halo.material_override = hmat
-			style_ornament_root.add_child(halo)
-			for side: float in [-1.0, 1.0]:
-				var crys := _add_taper_cyl(style_ornament_root, 0.005, 0.045, 0.18, Vector3(side * 0.36, 0.42, -0.06), hmat)
-				crys.rotation_degrees = Vector3(0.0, 0.0, -side * 16.0)
+			_skin_mat.set_shader_parameter("albedo_color", Color(0.94, 0.76, 0.65))
+			_hair_mat.set_shader_parameter("albedo_color", Color(0.72, 0.62, 0.94))
+			_pants_mat.set_shader_parameter("albedo_color", Color(0.15, 0.13, 0.26))
+			_glove_mat.set_shader_parameter("albedo_color", Color(0.28, 0.20, 0.46))
+			_shoe_mat.set_shader_parameter("albedo_color", Color(0.18, 0.13, 0.30))
+			forearm_skin = 0.35
+			trim_col = Color(0.84, 0.68, 0.26)
+			_iris_mat.albedo_color = Color(0.72, 0.36, 1.0)
+			_iris_mat.emission = Color(0.55, 0.22, 0.88)
 		CharacterStyleData.StyleId.WIND_SAMURAI:
-			_hair_mat.set_shader_parameter("albedo_color", Color(0.10, 0.14, 0.22))
-			_pants_mat.set_shader_parameter("albedo_color", Color(0.10, 0.16, 0.22))
-			_glove_mat.set_shader_parameter("albedo_color", Color(0.14, 0.28, 0.36))
-			_shoe_mat.set_shader_parameter("albedo_color", Color(0.16, 0.48, 0.60))
-			var pony_mat := _make_ephemeral_toon(Color(0.12, 0.16, 0.24))
-			var pony := _add_taper_cyl(style_ornament_root, 0.015, 0.072, 0.34, Vector3(0.0, 0.30, -0.34), pony_mat)
-			pony.rotation_degrees = Vector3(-118.0, 0.0, 0.0)
-			var obi_mat := _make_ephemeral_toon(Color(0.95, 0.78, 0.22))
-			_add_taper_cyl(style_ornament_root, 0.23, 0.23, 0.06, Vector3(0.0, 0.39, 0.0), obi_mat)
+			_skin_mat.set_shader_parameter("albedo_color", Color(0.93, 0.72, 0.58))
+			_hair_mat.set_shader_parameter("albedo_color", Color(0.11, 0.14, 0.22))
+			_pants_mat.set_shader_parameter("albedo_color", Color(0.11, 0.16, 0.23))
+			_glove_mat.set_shader_parameter("albedo_color", Color(0.16, 0.28, 0.36))
+			_shoe_mat.set_shader_parameter("albedo_color", Color(0.14, 0.22, 0.28))
+			forearm_skin = 0.0
+			trim_col = Color(0.86, 0.68, 0.24)
+			_iris_mat.albedo_color = Color(0.22, 0.88, 0.82)
+			_iris_mat.emission = Color(0.14, 0.68, 0.65)
 		_:
-			_hair_mat.set_shader_parameter("albedo_color", Color(0.16, 0.08, 0.12))
-			_pants_mat.set_shader_parameter("albedo_color", Color(0.16, 0.12, 0.16))
-			_glove_mat.set_shader_parameter("albedo_color", Color(0.75, 0.18, 0.20))
-			_shoe_mat.set_shader_parameter("albedo_color", Color(0.82, 0.22, 0.22))
-			var crest_mat := _make_ephemeral_toon(Color(1.0, 0.80, 0.20))
-			_add_taper_cyl(style_ornament_root, 0.295, 0.295, 0.07, Vector3(0.0, 0.39, 0.0), crest_mat)
+			# Stylized Shonen Rival / AI Fighter (natural skin, dark-crimson jacket, dark trousers, golden eyes!)
+			_skin_mat.set_shader_parameter("albedo_color", Color(0.93, 0.72, 0.57))
+			_hair_mat.set_shader_parameter("albedo_color", Color(0.13, 0.09, 0.11))
+			_primary_mat.set_shader_parameter("albedo_color", Color(0.72, 0.16, 0.17))
+			_secondary_mat.set_shader_parameter("albedo_color", Color(0.46, 0.12, 0.14))
+			_pants_mat.set_shader_parameter("albedo_color", Color(0.15, 0.16, 0.22))
+			_glove_mat.set_shader_parameter("albedo_color", Color(0.22, 0.16, 0.18))
+			_shoe_mat.set_shader_parameter("albedo_color", Color(0.13, 0.12, 0.16))
+			forearm_skin = 1.0
+			trim_col = Color(0.16, 0.14, 0.20)
+			_iris_mat.albedo_color = Color(1.0, 0.72, 0.20)
+			_iris_mat.emission = Color(0.90, 0.52, 0.10)
+
+	_sync_glb_region_uniforms(forearm_skin, trim_col)
+	if _use_glb_model:
+		_build_glb_anime_face_and_hair(style_id)
+	else:
+		match style_id:
+			CharacterStyleData.StyleId.SPY:
+				var scarf_mat := _make_ephemeral_toon(Color(0.92, 0.16, 0.30))
+				_add_taper_cyl(style_ornament_root, 0.22, 0.25, 0.10, Vector3(0.0, 0.03, 0.0), scarf_mat)
+				var s_tail := _add_taper_cyl(style_ornament_root, 0.07, 0.025, 0.44, Vector3(0.06, -0.06, -0.28), scarf_mat)
+				s_tail.rotation_degrees = Vector3(-58.0, 0.0, -12.0)
+			CharacterStyleData.StyleId.ESPER:
+				var halo := MeshInstance3D.new()
+				var torus := TorusMesh.new()
+				torus.inner_radius = 0.22
+				torus.outer_radius = 0.27
+				halo.mesh = torus
+				halo.position = Vector3(0.0, 0.72, 0.0)
+				var hmat := StandardMaterial3D.new()
+				hmat.albedo_color = Color(0.88, 0.55, 1.0)
+				hmat.emission_enabled = true
+				hmat.emission = Color(0.75, 0.32, 1.0)
+				hmat.emission_energy_multiplier = 1.65
+				halo.material_override = hmat
+				style_ornament_root.add_child(halo)
+			CharacterStyleData.StyleId.WIND_SAMURAI:
+				var pony_mat := _make_ephemeral_toon(Color(0.12, 0.16, 0.24))
+				var pony := _add_taper_cyl(style_ornament_root, 0.015, 0.072, 0.34, Vector3(0.0, 0.30, -0.34), pony_mat)
+				pony.rotation_degrees = Vector3(-118.0, 0.0, 0.0)
 	_disable_shadows_recursive(style_ornament_root)
 
 func trigger_hit_flash(duration: float = 0.09) -> void:
@@ -1643,6 +1882,9 @@ func set_awakening_form(form_id: String, accent_col: Color = Color(1.0, 0.55, 0.
 		var ic: Color = pal["iris"]
 		_iris_mat.albedo_color = ic
 		_iris_mat.emission = ic
+	if _use_glb_model:
+		var awk_trim: Color = pal.get("secondary", Color(0.14, 0.15, 0.22))
+		_sync_glb_region_uniforms(0.0 if pal.has("primary") else 1.0, awk_trim)
 
 	if _awakening_hide_human:
 		_set_human_body_visible(false)

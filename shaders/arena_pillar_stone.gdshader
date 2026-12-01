@@ -95,15 +95,15 @@ void fragment() {
 	METALLIC = mix(0.06, 0.62, rune_mask);
 
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.8);
-	EMISSION = rim_color.rgb * fres * rim_strength + gold_rune_color.rgb * rune_mask * 0.28;
+	EMISSION = rim_color.rgb * fres * (rim_strength * 0.45) + gold_rune_color.rgb * rune_mask * 0.12;
 }
 
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
-	// Crisp 3-band anime architectural cel shading
+	// Crisp 3-band anime architectural cel shading (normalize LIGHT_COLOR / PI without ALBEDO squaring)
 	float band = smoothstep(-0.10, 0.04, ndl) * 0.58 + smoothstep(0.42, 0.56, ndl) * 0.42;
-	float cel = mix(0.34, 1.06, band);
-	vec3 shadow_sky = vec3(0.82, 0.90, 1.04);
-	vec3 lit_warm = vec3(1.04, 1.00, 0.94);
-	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * ATTENUATION * cel * mix(shadow_sky, lit_warm, band);
+	float cel = mix(0.42, 0.96, band);
+	vec3 shadow_sky = vec3(0.82, 0.90, 1.02);
+	vec3 lit_warm = vec3(1.01, 0.98, 0.92);
+	DIFFUSE_LIGHT += (LIGHT_COLOR / PI) * ATTENUATION * cel * mix(shadow_sky, lit_warm, band);
 }

@@ -9,7 +9,7 @@ uniform vec4 core_color : source_color = vec4(0.165, 0.039, 0.016, 0.86);
 uniform vec4 mid_color : source_color = vec4(0.910, 0.329, 0.071, 0.92);
 uniform vec4 rim_color : source_color = vec4(1.000, 0.914, 0.600, 1.00);
 uniform float rim_power : hint_range(1.0, 6.0) = 2.4;
-uniform float emission_boost : hint_range(0.5, 5.0) = 2.6;
+uniform float emission_boost : hint_range(0.5, 5.0) = 1.65;
 uniform vec2 scroll_speed = vec2(0.06, -0.85);
 uniform float smoke_strength : hint_range(0.0, 1.0) = 0.45;
 uniform float plate_bands : hint_range(0.0, 16.0) = 0.0;
@@ -91,16 +91,17 @@ void fragment() {
 	col = mix(col, mix(mid_color.rgb, rim_color.rgb, 0.55) * 1.15, band_hi * 0.65 + scale_hi);
 	col = mix(col, core_color.rgb * 0.55, band_crevice * 0.88);
 
+	float boost = clamp(emission_boost, 0.5, 2.15);
 	float rim_hot = smoothstep(0.42, 0.92, fresnel + flame_mask * 0.14 + band_hi * 0.12);
-	col = mix(col, rim_color.rgb * emission_boost, rim_hot);
+	col = mix(col, rim_color.rgb * boost, rim_hot);
 
 	// Hit flash & ice freeze support
-	col = mix(col, vec3(0.45, 0.90, 1.0) * 1.35, freeze_amount * 0.65);
-	col = mix(col, vec3(2.4, 2.3, 2.0), flash_amount);
+	col = mix(col, vec3(0.45, 0.88, 1.0) * 1.15, freeze_amount * 0.65);
+	col = mix(col, vec3(1.35, 1.30, 1.15), flash_amount);
 
 	float base_a = mix(core_color.a, mid_color.a, armor_mix);
 	float alpha = clamp(mix(base_a, rim_color.a, fresnel) * (0.86 + 0.14 * flame_mask), 0.0, 1.0);
-	alpha = max(alpha, band_crevice * 0.92);
+	alpha = max(alpha, band_crevice * base_a);
 
 	ALBEDO = col;
 	ALPHA = alpha;

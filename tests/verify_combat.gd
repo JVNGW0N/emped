@@ -1118,5 +1118,215 @@ func _run_all() -> void:
 		"modal=%s f2=%s settle=%s floor=%d gold=%d->%d best=%d" % [str(modal_shown), str(floor2_ok), str(settled_ok), mg.pve.current_floor, pre_gold, mg.progression.gold, mg.progression.best_tower_floor]
 	)
 
+	# 50) All 19 accessories C1->C2->C3 actual hits + bespoke specs + windup buffer + nearby-enemy item priority
+	main.start_mode(MainGame.GameMode.DUEL_1V1)
+	await _step(6)
+	player = main.get_node("Player")
+	enemy = main.get_node("EnemyAI")
+	(enemy as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
+	var c19_all_ok := true
+	var c19_fail := ""
+	for acc_id in CharacterStyleData.get_all_accessory_ids():
+		player.reset_for_match(Vector3(-0.65, 0.05, 0.0), Vector3.RIGHT)
+		enemy.reset_for_match(Vector3(0.65, 0.05, 0.0), Vector3.LEFT)
+		(enemy as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
+		enemy._ai_attack_cooldown = 999.0
+		player.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+		player.equip_accessory(acc_id)
+		enemy.max_hp = 300.0
+		enemy.hp = 300.0
+		await _step(6)
+
+		var c_chain: Array = player._get_c_combo_chain()
+		if c_chain.size() != 5 or str(c_chain[0].get("acc_vfx_tag", "")) == "":
+			c19_all_ok = false
+			c19_fail += "[acc=%d chain=%d]" % [int(acc_id), c_chain.size()]
+			continue
+		if str(c_chain[0].get("label", "")) == str(c_chain[1].get("label", "")) or str(c_chain[1].get("label", "")) == str(c_chain[2].get("label", "")):
+			c19_all_ok = false
+			c19_fail += "[acc=%d dup_lbl]" % int(acc_id)
+			continue
+
+		player.try_weak_attack() # C1
+		var first_mid: String = str(player._active_move.get("id", ""))
+		var first_state: int = int(player.state)
+		var got_c1_hit := false
+		var sent_c2 := false
+		var saw_c2 := false
+		var sent_c3 := false
+		var saw_c3 := false
+		var got_c3_hit := false
+		for _f in 120:
+			await _step(1)
+			var mid: String = str(player._active_move.get("id", ""))
+			if mid == "c1" and player._attack_landed_this_move and not sent_c2:
+				got_c1_hit = true
+				sent_c2 = true
+				player.try_weak_attack() # C2
+			elif mid == "c2":
+				saw_c2 = true
+				if player._attack_landed_this_move and player._multi_hit_stage >= maxi(1, int(player._active_move.get("hits", 1))) and not sent_c3:
+					sent_c3 = true
+					player.try_weak_attack() # C3
+			elif mid == "c3":
+				saw_c3 = true
+				if player._attack_landed_this_move and player._multi_hit_stage >= maxi(1, int(player._active_move.get("hits", 1))):
+					got_c3_hit = true
+					break
+		if not (got_c1_hit and saw_c2 and saw_c3 and got_c3_hit and enemy.hp <= 284.0):
+			c19_all_ok = false
+			c19_fail += "[acc=%d m0=%s st=%d c1=%s c2=%s c3=%s c3hit=%s hp=%.1f]" % [int(acc_id), first_mid, first_state, str(got_c1_hit), str(saw_c2), str(saw_c3), str(got_c3_hit), enemy.hp]
+
+	# Also check ESPER/WIND_SAMURAI produce full 5-move C chains and C mashing in windup buffers into C2, plus brawl C1 beats item pickup
+	player.apply_style(CharacterStyleData.StyleId.ESPER, true)
+	player.equip_accessory(CharacterStyleData.AccessoryId.LOL_LUX)
+	var lux_esper_chain := player._get_c_combo_chain()
+	player.reset_for_match(Vector3(-0.65, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.65, 0.05, 0.0), Vector3.LEFT)
+	(enemy as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
+	enemy._ai_attack_cooldown = 999.0
+	player.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+	player.equip_accessory(CharacterStyleData.AccessoryId.LOL_LEESIN)
+	var brawl_item := FieldItem.new()
+	main.add_child(brawl_item)
+	brawl_item.setup(FieldItem.ItemType.POWER_BAT)
+	brawl_item.global_position = Vector3(-0.45, 0.45, 0.0)
+	brawl_item._grounded = true
+	await _step(3)
+	player.try_weak_attack() # Should attack enemy instead of picking up item!
+	var brawl_no_steal := (player.held_item_type == -1 and player.state == FighterBase.State.ATTACK)
+	await _step(1)
+	player.try_weak_attack() # Buffer during windup!
+	var windup_buffered_c2 := false
+	for _f in 40:
+		await _step(1)
+		if str(player._active_move.get("id", "")) == "c2":
+			windup_buffered_c2 = true
+			break
+	if is_instance_valid(brawl_item):
+		brawl_item.queue_free()
+
+	_assert(
+		c19_all_ok and lux_esper_chain.size() == 5 and brawl_no_steal and windup_buffered_c2,
+		"all_19_accessories_c1_c2_c3_unique_and_hitting",
+		"19=%s(%s) lux5=%d no_steal=%s buf_c2=%s" % [str(c19_all_ok), c19_fail, lux_esper_chain.size(), str(brawl_no_steal), str(windup_buffered_c2)]
+	)
+
+	# 51) Lee Sin authentic Q1 miss (no dash) -> Q1 hit mark (4.0s) -> Q2 recast flying kick -> E slow (3.0s 40%, no magma) -> R bowling
+	player.reset_for_match(Vector3(-4.0, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.0, 0.05, 4.2), Vector3.LEFT)
+	(enemy as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
+	enemy._ai_attack_cooldown = 999.0
+	player.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+	player.equip_accessory(CharacterStyleData.AccessoryId.LOL_LEESIN)
+	player.mp = 100.0
+	await _step(3)
+	# (a) Manual straight Q1 aim off-target -> shoots wave, misses, NEVER dashes!
+	player._aim_was_active = true
+	player._aim_locked_target = null
+	player.aim_cursor_pos = Vector3(4.0, 0.05, 0.0)
+	player.try_aim_weak()
+	var q1_id_miss: String = str(player._active_move.get("id", ""))
+	await _step(24)
+	var q1_miss_pos_x: float = player.global_position.x
+	var q1_miss_no_dash: bool = (q1_id_miss == "a_s_leesin_q" and player.sonic_mark_target == null and player.sonic_mark_timer == 0.0 and q1_miss_pos_x < -3.0)
+
+	# (b) Q1 hits target -> grants 4.0s mark -> Q2 recast (even at 0 MP!) chases marked target + missing HP bonus + consumes mark!
+	player.reset_for_match(Vector3(-3.2, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(1.5, 0.05, 0.0), Vector3.LEFT)
+	(enemy as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
+	enemy._ai_attack_cooldown = 999.0
+	player.mp = 50.0
+	enemy.max_hp = 200.0
+	enemy.hp = 100.0
+	await _step(3)
+	player.try_aim_weak()
+	for _f in 32:
+		await _step(1)
+		if player.sonic_mark_target == enemy and player.sonic_mark_timer > 0.0:
+			break
+	var q1_marked_ok: bool = (player.sonic_mark_target == enemy and player.sonic_mark_timer >= 3.2 and enemy.hp < 100.0)
+	await _step(14)
+	player.state = FighterBase.State.IDLE
+	player.mp = 0.0 # Q2 recast costs 0 MP!
+	var hp_pre_q2: float = enemy.hp
+	player.try_aim_weak()
+	var q2_id: String = str(player._active_move.get("id", ""))
+	for _f in 32:
+		await _step(1)
+		if enemy.hp < hp_pre_q2 - 5.0 and player.sonic_mark_target == null:
+			break
+	await _step(3)
+	var hp_post_q2: float = enemy.hp
+	var q2_pos_x: float = player.global_position.x
+	var q2_mark_left: Variant = player.sonic_mark_target
+	var q2_tmr_left: float = player.sonic_mark_timer
+	var q2_chased_and_consumed: bool = (
+		q2_id == "a_s_leesin_q2"
+		and q2_mark_left == null
+		and q2_tmr_left == 0.0
+		and q2_pos_x > -0.5
+		and (hp_pre_q2 - hp_post_q2) >= 18.0
+	)
+
+	# (c) E Tempest / Cripple -> 3.0s 40% movement slow & NO magma decal
+	player.reset_for_match(Vector3(-1.0, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(1.2, 0.05, 0.0), Vector3.LEFT)
+	(enemy as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
+	enemy._ai_attack_cooldown = 999.0
+	player.mp = 100.0
+	await _step(3)
+	var spd_before_e: float = enemy.get_speed_mult()
+	for vc in main.effects_node.get_children():
+		vc.queue_free()
+	await _step(1)
+	player.try_aim_strong()
+	await _step(14)
+	var e_has_magma_decal := (main.effects_node.get_node_or_null("FloorDecal") != null)
+	var spd_after_e: float = enemy.get_speed_mult()
+	var e_slow_ok: bool = (
+		enemy.slow_timer >= 2.2
+		and is_equal_approx(enemy.slow_mult, 0.60)
+		and spd_after_e <= spd_before_e * 0.62
+		and not e_has_magma_decal
+	)
+
+	# (d) R Dragon's Rage -> high knockback launches primary target into bystander along flight path
+	main.start_mode(MainGame.GameMode.FFA_4P)
+	await _step(6)
+	player = main.get_node("Player")
+	player.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+	player.equip_accessory(CharacterStyleData.AccessoryId.LOL_LEESIN)
+	player.reset_for_match(Vector3(-2.0, 0.05, 0.0), Vector3.RIGHT)
+	player.mp = 100.0
+	var r_v1: FighterBase = main._all_fighters[1]
+	var bystander: FighterBase = main._all_fighters[2]
+	var f_far: FighterBase = main._all_fighters[3]
+	for af in main._all_fighters:
+		if af is EnemyAIFighter:
+			(af as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
+			(af as EnemyAIFighter)._ai_attack_cooldown = 999.0
+	r_v1.reset_for_match(Vector3(-0.2, 0.05, 0.0), Vector3.LEFT)
+	r_v1.max_hp = 250.0
+	r_v1.hp = 250.0
+	bystander.reset_for_match(Vector3(1.8, 0.05, 0.0), Vector3.LEFT)
+	bystander.max_hp = 250.0
+	bystander.hp = 250.0
+	f_far.reset_for_match(Vector3(0.0, 0.05, -18.0), Vector3.LEFT)
+	await _step(3)
+	player.try_special_skill()
+	await _step(34)
+	var r_bowling_ok: bool = (bystander.hp < 250.0 and bystander.knockback_vel.length() > 6.0)
+
+	_assert(
+		q1_miss_no_dash and q1_marked_ok and q2_chased_and_consumed and e_slow_ok and r_bowling_ok,
+		"leesin_authentic_q1_mark_q2_e_slow_and_r_bowling",
+		"q1_miss=%s(pos=%.2f) mark=%s q2=%s(id=%s %.1f->%.1f pos=%.2f tmr=%.2f) e_slow=%s(%.2f->%.2f mag=%s) r_bowl=%s" % [
+			str(q1_miss_no_dash), q1_miss_pos_x, str(q1_marked_ok), str(q2_chased_and_consumed),
+			q2_id, hp_pre_q2, hp_post_q2, q2_pos_x, q2_tmr_left,
+			str(e_slow_ok), spd_before_e, spd_after_e, str(e_has_magma_decal), str(r_bowling_ok)
+		]
+	)
+
 	print("=== VERIFY SUMMARY: %d passed, %d failed ===" % [_passed, _failures.size()])
 	quit(0 if _failures.is_empty() else 1)

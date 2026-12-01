@@ -9,7 +9,7 @@ uniform vec4 core_color : source_color = vec4(0.278, 0.118, 0.020, 0.86);
 uniform vec4 mid_color : source_color = vec4(0.961, 0.678, 0.106, 0.94);
 uniform vec4 rim_color : source_color = vec4(1.000, 0.961, 0.722, 1.00);
 uniform float rim_power : hint_range(1.0, 5.0) = 2.2;
-uniform float emission_boost : hint_range(1.0, 5.0) = 2.8;
+uniform float emission_boost : hint_range(1.0, 5.0) = 1.68;
 uniform vec2 scroll_speed = vec2(0.05, -1.1);
 uniform float smoke_strength : hint_range(0.0, 1.0) = 0.48;
 uniform float tail_sway_amp : hint_range(0.0, 0.4) = 0.0;
@@ -66,11 +66,12 @@ void fragment() {
 		0.0,
 		1.0
 	);
+	float boost = clamp(emission_boost, 1.0, 2.1);
 	vec3 col = mix(core_color.rgb, mid_color.rgb, smoothstep(0.10, 0.58, rim_factor));
-	col = mix(col, rim_color.rgb * emission_boost, smoothstep(0.48, 0.92, fresnel + flame * 0.14));
+	col = mix(col, rim_color.rgb * boost, smoothstep(0.48, 0.92, fresnel + flame * 0.14));
 
-	col = mix(col, vec3(0.45, 0.90, 1.0) * 1.35, freeze_amount * 0.65);
-	col = mix(col, vec3(2.4, 2.3, 2.0), flash_amount);
+	col = mix(col, vec3(0.45, 0.90, 1.0) * 1.15, freeze_amount * 0.65);
+	col = mix(col, vec3(1.35, 1.30, 1.15), flash_amount);
 
 	ALBEDO = col;
 	ALPHA = clamp(mix(core_color.a, 1.0, fresnel) * (0.86 + 0.14 * flame), 0.0, 1.0);

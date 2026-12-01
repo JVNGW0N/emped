@@ -8,7 +8,7 @@ render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
 uniform vec4 outer_color : source_color = vec4(0.910, 0.329, 0.071, 0.92);
 uniform vec4 inner_color : source_color = vec4(1.000, 0.914, 0.600, 1.00);
 uniform vec4 dark_smoke_color : source_color = vec4(0.078, 0.059, 0.071, 0.85);
-uniform float emission_boost : hint_range(0.5, 5.0) = 3.0;
+uniform float emission_boost : hint_range(0.5, 5.0) = 1.68;
 uniform float smoke_core_mix : hint_range(0.0, 1.0) = 0.0;
 uniform float wave_amp : hint_range(0.0, 0.25) = 0.055;
 uniform float wave_speed : hint_range(0.0, 16.0) = 8.5;
@@ -57,9 +57,10 @@ void fragment() {
 	float core_mask = 1.0 - smoothstep(core_width * 0.55, core_width * 1.45, center_dist + (n - 0.5) * 0.16);
 	float flame_band = smoothstep(0.24, 0.78, n + (1.0 - center_dist) * 0.32);
 
-	vec3 fire_col = mix(outer_color.rgb * 1.15, inner_color.rgb * emission_boost, clamp(core_mask * 0.88 + fres * 0.25, 0.0, 1.0));
+	float boost = clamp(emission_boost, 0.5, 2.05);
+	vec3 fire_col = mix(outer_color.rgb * 1.02, inner_color.rgb * boost, clamp(core_mask * 0.78 + fres * 0.22, 0.0, 1.0));
 	// Dark demon-smoke inner body with fiery rim (for Nightbringer sword/mane when smoke_core_mix > 0)
-	vec3 smoke_col = mix(dark_smoke_color.rgb, outer_color.rgb * emission_boost * 0.92, smoothstep(0.32, 0.85, fres + n * 0.45 + core_mask * 0.35));
+	vec3 smoke_col = mix(dark_smoke_color.rgb, outer_color.rgb * boost * 0.92, smoothstep(0.32, 0.85, fres + n * 0.45 + core_mask * 0.35));
 	vec3 col = mix(fire_col, smoke_col, smoke_core_mix);
 
 	float alpha = clamp(edge_cut * tip_fade * base_alpha * (0.82 + 0.18 * flame_band), 0.0, 1.0);

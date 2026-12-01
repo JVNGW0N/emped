@@ -6,7 +6,7 @@ render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
 
 uniform vec4 core_color : source_color = vec4(0.031, 0.016, 0.027, 1.0);
 uniform vec4 rim_color : source_color = vec4(0.941, 0.118, 0.220, 1.0);
-uniform float emission_boost : hint_range(1.0, 6.0) = 3.6;
+uniform float emission_boost : hint_range(1.0, 6.0) = 1.95;
 uniform float crackle_fps : hint_range(6.0, 30.0) = 14.0;
 uniform float seed : hint_range(0.0, 100.0) = 1.0;
 
@@ -42,7 +42,8 @@ void fragment() {
 	float outer_mask = 1.0 - smoothstep(outer_w - 0.05, outer_w + 0.02, dist);
 	float core_mask = 1.0 - smoothstep(core_w - 0.04, core_w + 0.02, dist);
 
-	vec3 col = mix(rim_color.rgb * emission_boost, core_color.rgb, core_mask);
+	float boost = clamp(emission_boost, 1.0, 2.2);
+	vec3 col = mix(rim_color.rgb * boost, core_color.rgb, core_mask);
 	ALBEDO = col;
 	ALPHA = clamp(outer_mask, 0.0, 1.0);
 }

@@ -9,12 +9,12 @@ uniform float half_x = 16.5;
 uniform float half_z = 12.5;
 
 // Sky Colosseum palette (warm sunlit travertine & ancient gold inlays)
-uniform vec4 stone_light : source_color = vec4(0.87, 0.80, 0.67, 1.0);
-uniform vec4 stone_mid : source_color = vec4(0.75, 0.66, 0.52, 1.0);
-uniform vec4 stone_warm : source_color = vec4(0.82, 0.71, 0.56, 1.0);
-uniform vec4 mortar_color : source_color = vec4(0.36, 0.30, 0.25, 1.0);
-uniform vec4 gold_inlay : source_color = vec4(0.95, 0.77, 0.30, 1.0);
-uniform vec4 danger_crimson : source_color = vec4(0.76, 0.20, 0.16, 1.0);
+uniform vec4 stone_light : source_color = vec4(0.79, 0.72, 0.60, 1.0);
+uniform vec4 stone_mid : source_color = vec4(0.67, 0.59, 0.47, 1.0);
+uniform vec4 stone_warm : source_color = vec4(0.73, 0.63, 0.50, 1.0);
+uniform vec4 mortar_color : source_color = vec4(0.32, 0.26, 0.21, 1.0);
+uniform vec4 gold_inlay : source_color = vec4(0.88, 0.69, 0.24, 1.0);
+uniform vec4 danger_crimson : source_color = vec4(0.72, 0.18, 0.14, 1.0);
 
 // Rooftop Ring palette (wet dark slate + cyan-magenta neon trim)
 uniform vec4 roof_slate_a : source_color = vec4(0.14, 0.15, 0.22, 1.0);
@@ -156,7 +156,7 @@ void fragment() {
 			final_rough = mix(0.68, 0.28, max(gold_mask, cliff_zone * clamp(gold_frame, 0.0, 1.0)));
 			final_metal = mix(0.06, 0.58, max(gold_mask, cliff_zone * clamp(gold_frame, 0.0, 1.0)));
 			// Subtle warm glint on gold runes (restrained so ACES bloom stays crisp)
-			final_emit = gold_inlay.rgb * (gold_mask * 0.22 + cliff_zone * clamp(gold_frame, 0.0, 1.0) * 0.26);
+			final_emit = gold_inlay.rgb * (gold_mask * 0.10 + cliff_zone * clamp(gold_frame, 0.0, 1.0) * 0.12);
 		} else {
 			// Carved Colosseum Retaining Wall Side Rim
 			vec2 suv = vec2(wp.x + wp.z, wp.y);
@@ -172,7 +172,7 @@ void fragment() {
 			final_albedo = side_col;
 			final_rough = mix(0.72, 0.30, gold_lip);
 			final_metal = mix(0.08, 0.55, gold_lip);
-			final_emit = gold_inlay.rgb * gold_lip * 0.22;
+			final_emit = gold_inlay.rgb * gold_lip * 0.10;
 		}
 	} else {
 		// === ROOFTOP RING: Dark Wet-Slate Cyberpunk Tiles + Glowing Cyan-Magenta Trim ===
@@ -236,17 +236,17 @@ void fragment() {
 
 	// Subtle warm sunlit rim highlight (or cool neon rim on rooftop)
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.4);
-	vec3 rim_tint = (stage_mode < 0.5) ? vec3(0.98, 0.90, 0.72) : vec3(0.28, 0.72, 0.98);
-	EMISSION = final_emit + rim_tint * fres * 0.12;
+	vec3 rim_tint = (stage_mode < 0.5) ? vec3(0.95, 0.88, 0.72) : vec3(0.28, 0.72, 0.98);
+	EMISSION = final_emit + rim_tint * fres * 0.05;
 }
 
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
-	// Crisp 3-band anime cel shading
+	// Crisp 3-band anime cel shading (Godot multiplies DIFFUSE_LIGHT by ALBEDO automatically, so normalize by PI!)
 	float band = smoothstep(-0.08, 0.05, ndl) * 0.58 + smoothstep(0.42, 0.55, ndl) * 0.42;
-	float cel = mix(0.38, 1.04, band);
+	float cel = mix(0.46, 0.98, band);
 	// Subtle sky-cool shadow lift so stone shadows look painted, never muddy grey
-	vec3 shadow_tint = (stage_mode < 0.5) ? vec3(0.86, 0.91, 1.02) : vec3(0.76, 0.72, 0.96);
-	vec3 lit_tint = mix(shadow_tint, vec3(1.03, 1.01, 0.96), band);
-	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * ATTENUATION * cel * lit_tint;
+	vec3 shadow_tint = (stage_mode < 0.5) ? vec3(0.86, 0.91, 1.00) : vec3(0.76, 0.72, 0.96);
+	vec3 lit_tint = mix(shadow_tint, vec3(1.01, 0.99, 0.94), band);
+	DIFFUSE_LIGHT += (LIGHT_COLOR / PI) * ATTENUATION * cel * lit_tint;
 }

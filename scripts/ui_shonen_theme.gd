@@ -99,6 +99,27 @@ static func style_button_font(btn: Button, size_px: int, display: bool = false, 
 		btn.add_theme_color_override("font_outline_color", COL_INK_PURE)
 		btn.add_theme_constant_override("outline_size", outline_px)
 
+## Auto-fits a Label's font_size between min_px and max_px so its text fits inside max_width.
+static func autofit_label_font(lbl: Label, max_px: int, min_px: int, max_width: float) -> void:
+	if lbl == null or max_width <= 8.0:
+		return
+	var txt := lbl.text
+	if txt == "":
+		lbl.add_theme_font_size_override("font_size", max_px)
+		return
+	var fnt: Font = lbl.get_theme_font("font")
+	if fnt == null:
+		fnt = get_ui_font()
+	var outline_pad := float(lbl.get_theme_constant("outline_size")) * 1.5
+	var avail := maxf(8.0, max_width - outline_pad - 2.0)
+	var chosen := min_px
+	for fs in range(max_px, min_px - 1, -1):
+		var sz := fnt.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+		if sz.x <= avail:
+			chosen = fs
+			break
+	lbl.add_theme_font_size_override("font_size", chosen)
+
 # ==============================================================================
 # WEBGL2-SAFE MANGA HALFTONE + DIAGONAL SLASH BACKDROP SHADER
 # ==============================================================================

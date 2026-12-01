@@ -190,6 +190,10 @@ var _cmd_sheet_open: bool = true
 
 # Screen 1: Full-Screen GetAmped Main Lobby (Normal Game / Challenge+Training + Inline My Info)
 var _lobby_overlay: ColorRect
+var _lobby_margin: MarginContainer
+var _lobby_bot_h: HBoxContainer
+var _lobby_cta_col: VBoxContainer
+var _lobby_left_panel: PanelContainer
 var _lobby_main_tab: String = "normal"
 var _lobby_tab_normal_btn: Button
 var _lobby_tab_challenge_btn: Button
@@ -229,11 +233,16 @@ var _lobby_quick_btn: Button
 
 # Screen 2: Full-Screen RED/BLUE Waiting Room
 var _room_overlay: ColorRect
+var _room_margin: MarginContainer
 var _room_title_lbl: Label
 var _room_selected_title: String = "[001] 천공 콜로세움 1:1 초보환영"
 var _room_stage_preview_panel: PanelContainer
 var _room_stage_preview_lbl: Label
+var _room_summary_panel: PanelContainer
 var _room_summary_lbl: Label
+var _room_right_panel: PanelContainer
+var _room_right_scroll: ScrollContainer
+var _room_rchat_panel: PanelContainer
 var _room_mode_btns: Dictionary = {}
 var _room_stage_btns: Dictionary = {}
 var _room_stock_btns: Dictionary = {}
@@ -267,6 +276,9 @@ var _net_start_btn: Button
 
 # Screen 3: Full-Screen 3D My Room & All-Star Armory
 var _myroom_overlay: ColorRect
+var _myroom_margin: MarginContainer
+var _myroom_title_lbl: Label
+var _myroom_left_panel: PanelContainer
 var _myroom_preview: Dictionary = {}
 var _myroom_preview_lbl: Label
 var _myroom_univ_chip: Label
@@ -288,6 +300,14 @@ var _myroom_enh_pity_lbl: Label
 var _myroom_enh_cost_lbl: Label
 var _myroom_enh_btn: Button
 var _myroom_enh_feedback_lbl: Label
+
+# In-Match Responsive HUD Panels
+var _hud_left_panel: PanelContainer
+var _hud_top_center: VBoxContainer
+var _hud_bottom_wrap: VBoxContainer
+var _hud_help_lbl: Label
+var _pve_buff_frame: PanelContainer
+var _pve_res_panel: PanelContainer
 
 # Screen 4: In-Game PVE 3-Choice Roguelite Buff Modal (_pve_buff_overlay)
 var _pve_buff_overlay: ColorRect
@@ -321,6 +341,13 @@ var _last_pve_summary: Dictionary = {}
 func _ready() -> void:
 	_ui_theme = _build_theme()
 	_build_ui()
+	var vp := get_viewport()
+	if vp and not vp.size_changed.is_connected(_on_viewport_size_changed):
+		vp.size_changed.connect(_on_viewport_size_changed)
+	call_deferred("_apply_responsive_layout")
+
+func _on_viewport_size_changed() -> void:
+	call_deferred("_apply_responsive_layout")
 
 func bind_main(main_ref: MainGame) -> void:
 	_main = main_ref
@@ -570,6 +597,7 @@ func show_lobby() -> void:
 	_trigger_lobby_relay_sync()
 	_refresh_lobby_overlay()
 	_sync_preview_viewports()
+	call_deferred("_apply_responsive_layout")
 	_focus_control(_lobby_quick_btn)
 
 func toggle_waiting_room() -> void:
@@ -595,6 +623,7 @@ func toggle_waiting_room() -> void:
 		_main.net.wakeup_relay(r_url)
 	_refresh_room_overlay()
 	_sync_preview_viewports()
+	call_deferred("_apply_responsive_layout")
 	_focus_control(_net_start_btn)
 
 func toggle_myroom() -> void:
@@ -616,6 +645,7 @@ func toggle_myroom() -> void:
 		_main.set_menu_open(true)
 	_refresh_myroom_overlay()
 	_sync_preview_viewports()
+	call_deferred("_apply_responsive_layout")
 	_focus_control(_myroom_done_btn)
 
 func close_all_modals() -> void:
@@ -634,6 +664,7 @@ func close_all_modals() -> void:
 	if _main:
 		_main.set_menu_open(false)
 	_sync_preview_viewports()
+	call_deferred("_apply_responsive_layout")
 	var vp := get_viewport()
 	if vp and vp.gui_get_focus_owner() != null:
 		vp.gui_release_focus()
@@ -668,10 +699,102 @@ func _sync_preview_viewports() -> void:
 	if myroom_vp:
 		var want_myroom := (not is_headless) and _myroom_overlay != null and _myroom_overlay.visible
 		myroom_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if want_myroom else SubViewport.UPDATE_DISABLED
-	var room_vp: SubViewport = _room_3d_stage.get("viewport", null)
-	if room_vp:
-		var want_room := (not is_headless) and _room_overlay != null and _room_overlay.visible
-		room_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if want_room else SubViewport.UPDATE_DISABLED
+	var want_room := (not is_headless) and _room_overlay != null and _room_overlay.visible
+	var slots_arr: Array = _room_3d_stage.get("slots", [])
+	for sl_v in slots_arr:
+		var sl: Dictionary = sl_v
+		var sl_vp: SubViewport = sl.get("viewport", null)
+		if sl_vp == null:
+			continue
+		if not want_room:
+			sl_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		elif bool(sl.get("active", false)):
+			sl_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		else:
+			sl_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+func _apply_responsive_layout() -> void:
+	var vp := get_viewport()
+	var vp_sz := vp.get_visible_rect().size if vp else Vector2(1280.0, 720.0)
+	if vp_sz.x <= 10.0 or vp_sz.y <= 10.0:
+		vp_sz = Vector2(1280.0, 720.0)
+
+	var compact_w := vp_sz.x < 1220.0
+	var short_h := vp_sz.y < 690.0
+	var pad_x := 12 if compact_w else 16
+	var pad_y := 8 if short_h else 12
+
+	for mg in [_lobby_margin, _room_margin, _myroom_margin]:
+		if mg != null:
+			mg.add_theme_constant_override("margin_left", pad_x)
+			mg.add_theme_constant_override("margin_right", pad_x)
+			mg.add_theme_constant_override("margin_top", pad_y)
+			mg.add_theme_constant_override("margin_bottom", pad_y)
+
+	# 1) In-Match HUD responsive margins & dock sizing
+	if _hud_left_panel != null:
+		_hud_left_panel.custom_minimum_size.x = 292.0 if compact_w else 332.0
+	if _hud_top_center != null:
+		var half_w := 196.0 if compact_w else 224.0
+		_hud_top_center.offset_left = -half_w
+		_hud_top_center.offset_right = half_w
+	if _boss_panel != null:
+		_boss_panel.custom_minimum_size.x = 356.0 if compact_w else 410.0
+	if _hud_help_lbl != null:
+		var help_max_w := maxf(320.0, vp_sz.x - 64.0)
+		UIShonenTheme.autofit_label_font(_hud_help_lbl, 11, 9, help_max_w)
+	for btn_dict in [_quick_style_btns, _quick_acc_btns]:
+		for k in btn_dict.keys():
+			var b: Button = btn_dict[k]
+			if is_instance_valid(b):
+				b.add_theme_font_size_override("font_size", 10 if compact_w else 11)
+	if _dock_univ_btn != null:
+		_dock_univ_btn.add_theme_font_size_override("font_size", 10 if compact_w else 11)
+
+	# 2) Lobby responsive sizes & text autofit
+	if _lobby_left_panel != null:
+		_lobby_left_panel.custom_minimum_size.x = 336.0 if compact_w else 364.0
+	if _lobby_bot_h != null:
+		_lobby_bot_h.custom_minimum_size.y = 114.0 if short_h else 130.0
+	if _lobby_cta_col != null:
+		_lobby_cta_col.custom_minimum_size.x = 236.0 if compact_w else 264.0
+	if _lobby_univ_lbl != null and _lobby_univ_lbl.size.x > 20.0:
+		UIShonenTheme.autofit_label_font(_lobby_univ_lbl, 10, 8, _lobby_univ_lbl.size.x)
+	if _lobby_enh_title_lbl != null and _lobby_enh_title_lbl.size.x > 20.0:
+		UIShonenTheme.autofit_label_font(_lobby_enh_title_lbl, 11, 9, _lobby_enh_title_lbl.size.x)
+
+	# 3) Waiting Room responsive sizes, top subtitle autofit & per-slot camera sync
+	if _room_right_panel != null:
+		_room_right_panel.custom_minimum_size.x = 290.0 if compact_w else clampf(vp_sz.x * 0.275, 310.0, 380.0)
+	if _room_rchat_panel != null:
+		_room_rchat_panel.custom_minimum_size.y = 122.0 if short_h else clampf(vp_sz.y * 0.21, 136.0, 210.0)
+	if _room_summary_lbl != null:
+		var sum_w := _room_summary_panel.size.x - 24.0 if (_room_summary_panel != null and _room_summary_panel.size.x > 80.0) else (vp_sz.x * 0.64 - 44.0)
+		UIShonenTheme.autofit_label_font(_room_summary_lbl, 12, 9, sum_w)
+	if _room_title_lbl != null and _room_title_lbl.size.x > 40.0:
+		UIShonenTheme.autofit_label_font(_room_title_lbl, 17, 12, _room_title_lbl.size.x)
+
+	var r_slots: Array = _room_3d_stage.get("slots", [])
+	for sl_v in r_slots:
+		var sl: Dictionary = sl_v
+		if bool(sl.get("active", false)):
+			_update_preview_camera_framing(sl, str(sl.get("form_id", "")), float(sl.get("rig_scale", 1.0)), true)
+	if not _lobby_preview.is_empty():
+		_update_preview_camera_framing(_lobby_preview, str(_lobby_preview.get("form_id", "")), float(_lobby_preview.get("rig_scale", 1.0)), false)
+	if not _myroom_preview.is_empty():
+		_update_preview_camera_framing(_myroom_preview, str(_myroom_preview.get("form_id", "")), float(_myroom_preview.get("rig_scale", 1.0)), false)
+
+	# 4) MyRoom responsive top title & preview
+	if _myroom_left_panel != null:
+		_myroom_left_panel.custom_minimum_size.x = 316.0 if compact_w else 340.0
+	if _myroom_title_lbl != null and _myroom_title_lbl.size.x > 40.0:
+		UIShonenTheme.autofit_label_font(_myroom_title_lbl, 18, 12, _myroom_title_lbl.size.x)
+
+	# 5) PVE Modals fit safely inside narrower viewports
+	if _pve_buff_frame != null:
+		_pve_buff_frame.custom_minimum_size.x = minf(940.0, maxf(680.0, vp_sz.x - 64.0))
+	if _pve_res_panel != null:
+		_pve_res_panel.custom_minimum_size.x = minf(760.0, maxf(620.0, vp_sz.x - 64.0))
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -1340,7 +1463,8 @@ func _build_in_match_hud(parent: Control) -> void:
 	left_panel.anchor_top = 0.0
 	left_panel.offset_left = 24
 	left_panel.offset_top = 14
-	left_panel.custom_minimum_size = Vector2(336, 0)
+	left_panel.custom_minimum_size = Vector2(332, 0)
+	_hud_left_panel = left_panel
 	parent.add_child(left_panel)
 
 	var l_hbox := HBoxContainer.new()
@@ -1450,11 +1574,12 @@ func _build_in_match_hud(parent: Control) -> void:
 	var top_center := VBoxContainer.new()
 	top_center.anchor_left = 0.5
 	top_center.anchor_right = 0.5
-	top_center.offset_left = -228
-	top_center.offset_right = 228
+	top_center.offset_left = -224
+	top_center.offset_right = 224
 	top_center.offset_top = 10
 	top_center.add_theme_constant_override("separation", 5)
 	top_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_top_center = top_center
 	parent.add_child(top_center)
 
 	var pill := PanelContainer.new()
@@ -1635,12 +1760,12 @@ func _build_in_match_hud(parent: Control) -> void:
 	_combo_box = VBoxContainer.new()
 	_combo_box.anchor_left = 1.0
 	_combo_box.anchor_right = 1.0
-	_combo_box.anchor_top = 0.36
-	_combo_box.anchor_bottom = 0.36
+	_combo_box.anchor_top = 0.44
+	_combo_box.anchor_bottom = 0.44
 	_combo_box.offset_left = -280
 	_combo_box.offset_right = -24
-	_combo_box.offset_top = -54
-	_combo_box.offset_bottom = 78
+	_combo_box.offset_top = -34
+	_combo_box.offset_bottom = 86
 	_combo_box.add_theme_constant_override("separation", 2)
 	_combo_box.visible = false
 	_combo_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1895,7 +2020,7 @@ func _build_in_match_hud(parent: Control) -> void:
 	UIShonenTheme.style_title_label(_ko_stamp_lbl, 68, COL_GOLD, 12)
 	_ko_stack.add_child(_ko_stamp_lbl)
 
-	# 6) Bottom Quick-Loadout Dock with Universe Switcher (ALL 18 Accessories 1-Click!)
+	# 6) Bottom Quick-Loadout Dock with Universe Switcher (ALL 19 Accessories 1-Click!)
 	var bottom_wrap := VBoxContainer.new()
 	bottom_wrap.anchor_left = 0.0
 	bottom_wrap.anchor_right = 1.0
@@ -1907,6 +2032,7 @@ func _build_in_match_hud(parent: Control) -> void:
 	bottom_wrap.offset_bottom = -8
 	bottom_wrap.add_theme_constant_override("separation", 4)
 	bottom_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_bottom_wrap = bottom_wrap
 	parent.add_child(bottom_wrap)
 
 	var dock_row := HBoxContainer.new()
@@ -1961,6 +2087,7 @@ func _build_in_match_hud(parent: Control) -> void:
 	help_lbl.text = "[방향×2] 대시  |  [V] 점프/낙법  |  [C] 약  |  [X(꾹)] 강/브레이크  |  [X+C] 가드  |  [Z] 록온  |  [Q] 각성  |  [F] 잡기  |  [1~0] 장비"
 	help_lbl.add_theme_font_size_override("font_size", 11)
 	help_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
+	_hud_help_lbl = help_lbl
 	key_bar.add_child(help_lbl)
 
 func _rebuild_dock_accessories() -> void:
@@ -1990,6 +2117,7 @@ func _rebuild_dock_accessories() -> void:
 		_quick_acc_btns[a_id] = b
 		var is_active := is_instance_valid(_player) and _player.accessory_id == a_id
 		_style_dock_btn(b, is_active, acfg.get("color", COL_GOLD))
+	call_deferred("_apply_responsive_layout")
 
 func _universe_display_short(univ: String) -> String:
 	match univ:
@@ -2016,26 +2144,15 @@ func _universe_color(univ: String) -> Color:
 	return COL_GOLD
 
 # ==============================================================================
-# SHARED 3D CHARACTER TURNAROUND PEDESTAL (SubViewport + SDCharacterRig)
+# SHARED 3D CHARACTER TURNAROUND PEDESTAL (Isolated Clipped SubViewport + Auto-Framing)
 # ==============================================================================
 
-func _create_3d_preview_stage(interactive_drag: bool, min_size: Vector2) -> Dictionary:
-	var frame := PanelContainer.new()
-	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	frame.custom_minimum_size = min_size
-	frame.add_theme_stylebox_override("panel", UIShonenTheme.make_sub_panel_box(COL_GOLD, 3, 3))
-
-	var overlay_box := Control.new()
-	overlay_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	overlay_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	frame.add_child(overlay_box)
-
+func _create_pedestal_viewport_rig(interactive_drag: bool, is_room_slot: bool, base_yaw: float = 0.0) -> Dictionary:
 	var svc := SubViewportContainer.new()
 	svc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	svc.stretch = true
+	svc.clip_contents = true
 	svc.mouse_filter = Control.MOUSE_FILTER_STOP if interactive_drag else Control.MOUSE_FILTER_PASS
-	overlay_box.add_child(svc)
 
 	var vp := SubViewport.new()
 	vp.own_world_3d = true
@@ -2048,63 +2165,92 @@ func _create_3d_preview_stage(interactive_drag: bool, min_size: Vector2) -> Dict
 	var we := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.115, 0.078, 0.095)
+	env.background_color = Color(0.088, 0.062, 0.078) if is_room_slot else Color(0.115, 0.078, 0.095)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.95, 0.85, 0.78)
-	env.ambient_light_energy = 0.76
+	env.ambient_light_color = Color(0.95, 0.86, 0.80)
+	env.ambient_light_energy = 0.84 if is_room_slot else 0.76
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = false
 	we.environment = env
 	vp.add_child(we)
 
 	var key_light := DirectionalLight3D.new()
-	key_light.rotation_degrees = Vector3(-28.0, 34.0, 0.0)
-	key_light.light_energy = 1.02
-	key_light.light_color = Color(1.0, 0.94, 0.84)
+	key_light.shadow_enabled = false
+	key_light.rotation_degrees = Vector3(-26.0, 28.0, 0.0) if is_room_slot else Vector3(-28.0, 34.0, 0.0)
+	key_light.light_energy = 1.04 if is_room_slot else 1.02
+	key_light.light_color = Color(1.0, 0.95, 0.86)
 	vp.add_child(key_light)
 
 	var cam := Camera3D.new()
-	cam.fov = 33.0
-	cam.position = Vector3(0.0, 1.04, 3.85)
+	cam.fov = 31.0 if is_room_slot else 33.0
 	vp.add_child(cam)
-	cam.look_at_from_position(Vector3(0.0, 1.04, 3.85), Vector3(0.0, 0.88, 0.0), Vector3.UP)
 
-	# Dramatic Shonen Crimson-Gold Sun Disc backdrop behind fighter
-	var sun_disc := MeshInstance3D.new()
-	var scyl := CylinderMesh.new()
-	scyl.top_radius = 1.05
-	scyl.bottom_radius = 1.05
-	scyl.height = 0.04
-	scyl.radial_segments = 28
-	sun_disc.mesh = scyl
-	sun_disc.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	sun_disc.position = Vector3(0.0, 0.92, -1.35)
-	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(0.58, 0.14, 0.12)
-	smat.emission_enabled = true
-	smat.emission = Color(0.74, 0.18, 0.10)
-	smat.emission_energy_multiplier = 0.65
-	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sun_disc.material_override = smat
-	vp.add_child(sun_disc)
+	if is_room_slot:
+		var deck := MeshInstance3D.new()
+		deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var d_mesh := PlaneMesh.new()
+		d_mesh.size = Vector2(8.0, 8.0)
+		deck.mesh = d_mesh
+		deck.position = Vector3(0.0, -0.08, 0.0)
+		var d_mat := StandardMaterial3D.new()
+		d_mat.albedo_color = Color(0.075, 0.055, 0.070)
+		d_mat.metallic = 0.50
+		d_mat.roughness = 0.36
+		deck.material_override = d_mat
+		vp.add_child(deck)
 
-	var sun_ring := MeshInstance3D.new()
-	var stor := TorusMesh.new()
-	stor.inner_radius = 1.04
-	stor.outer_radius = 1.11
-	stor.rings = 32
-	stor.ring_segments = 8
-	sun_ring.mesh = stor
-	sun_ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	sun_ring.position = Vector3(0.0, 0.92, -1.30)
-	var srmat := StandardMaterial3D.new()
-	srmat.albedo_color = COL_GOLD
-	srmat.emission_enabled = true
-	srmat.emission = COL_GOLD
-	srmat.emission_energy_multiplier = 0.90
-	srmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sun_ring.material_override = srmat
-	vp.add_child(sun_ring)
+		var rear_bar := MeshInstance3D.new()
+		rear_bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var rb_mesh := BoxMesh.new()
+		rb_mesh.size = Vector3(7.0, 0.06, 0.08)
+		rear_bar.mesh = rb_mesh
+		rear_bar.position = Vector3(0.0, -0.02, -1.6)
+		var rb_mat := StandardMaterial3D.new()
+		rb_mat.albedo_color = COL_GOLD
+		rb_mat.emission_enabled = true
+		rb_mat.emission = Color(0.98, 0.54, 0.14)
+		rb_mat.emission_energy_multiplier = 1.45
+		rear_bar.material_override = rb_mat
+		vp.add_child(rear_bar)
+	else:
+		# Dramatic Shonen Crimson-Gold Sun Disc backdrop behind fighter
+		var sun_disc := MeshInstance3D.new()
+		sun_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var scyl := CylinderMesh.new()
+		scyl.top_radius = 1.05
+		scyl.bottom_radius = 1.05
+		scyl.height = 0.04
+		scyl.radial_segments = 28
+		sun_disc.mesh = scyl
+		sun_disc.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		sun_disc.position = Vector3(0.0, 0.92, -1.35)
+		var smat := StandardMaterial3D.new()
+		smat.albedo_color = Color(0.58, 0.14, 0.12)
+		smat.emission_enabled = true
+		smat.emission = Color(0.74, 0.18, 0.10)
+		smat.emission_energy_multiplier = 0.65
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sun_disc.material_override = smat
+		vp.add_child(sun_disc)
+
+		var sun_ring := MeshInstance3D.new()
+		sun_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var stor := TorusMesh.new()
+		stor.inner_radius = 1.04
+		stor.outer_radius = 1.11
+		stor.rings = 32
+		stor.ring_segments = 8
+		sun_ring.mesh = stor
+		sun_ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		sun_ring.position = Vector3(0.0, 0.92, -1.30)
+		var srmat := StandardMaterial3D.new()
+		srmat.albedo_color = COL_GOLD
+		srmat.emission_enabled = true
+		srmat.emission = COL_GOLD
+		srmat.emission_energy_multiplier = 0.90
+		srmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sun_ring.material_override = srmat
+		vp.add_child(sun_ring)
 
 	var pivot := Node3D.new()
 	pivot.name = "TurnaroundPivot"
@@ -2112,37 +2258,168 @@ func _create_3d_preview_stage(interactive_drag: bool, min_size: Vector2) -> Dict
 
 	# Warm Obsidian-Bronze Dojo Pedestal Base
 	var base := MeshInstance3D.new()
+	base.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var bcyl := CylinderMesh.new()
-	bcyl.top_radius = 0.70
+	bcyl.top_radius = 0.68 if is_room_slot else 0.70
 	bcyl.bottom_radius = 0.78
-	bcyl.height = 0.11
+	bcyl.height = 0.12 if is_room_slot else 0.11
+	bcyl.radial_segments = 16 if is_room_slot else 24
 	base.mesh = bcyl
 	base.position = Vector3(0.0, -0.02, 0.0)
 	var bmat := StandardMaterial3D.new()
-	bmat.albedo_color = Color(0.14, 0.10, 0.11)
-	bmat.metallic = 0.58
-	bmat.roughness = 0.30
+	bmat.albedo_color = Color(0.10, 0.15, 0.26) if is_room_slot else Color(0.14, 0.10, 0.11)
+	bmat.metallic = 0.64 if is_room_slot else 0.58
+	bmat.roughness = 0.28 if is_room_slot else 0.30
 	base.material_override = bmat
 	pivot.add_child(base)
 
 	var ring := MeshInstance3D.new()
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var rtor := TorusMesh.new()
-	rtor.inner_radius = 0.68
-	rtor.outer_radius = 0.75
+	rtor.inner_radius = 0.66 if is_room_slot else 0.68
+	rtor.outer_radius = 0.74 if is_room_slot else 0.75
+	rtor.rings = 20 if is_room_slot else 28
+	rtor.ring_segments = 8
 	ring.mesh = rtor
 	ring.position = Vector3(0.0, 0.04, 0.0)
 	var rmat := StandardMaterial3D.new()
-	rmat.albedo_color = COL_GOLD
+	rmat.albedo_color = COL_CYAN if is_room_slot else COL_GOLD
 	rmat.emission_enabled = true
-	rmat.emission = COL_GOLD
-	rmat.emission_energy_multiplier = 1.45
+	rmat.emission = COL_CYAN if is_room_slot else COL_GOLD
+	rmat.emission_energy_multiplier = 1.6 if is_room_slot else 1.45
 	ring.material_override = rmat
 	pivot.add_child(ring)
 
+	var beam: MeshInstance3D = null
+	var beam_mat: StandardMaterial3D = null
+	if is_room_slot:
+		beam = MeshInstance3D.new()
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var beam_mesh := CylinderMesh.new()
+		beam_mesh.top_radius = 0.56
+		beam_mesh.bottom_radius = 0.72
+		beam_mesh.height = 2.6
+		beam_mesh.radial_segments = 14
+		beam_mesh.cap_top = false
+		beam_mesh.cap_bottom = false
+		beam.mesh = beam_mesh
+		beam.position = Vector3(0.0, 1.32, 0.0)
+		beam_mat = StandardMaterial3D.new()
+		beam_mat.albedo_color = Color(COL_CYAN.r, COL_CYAN.g, COL_CYAN.b, 0.10)
+		beam_mat.emission_enabled = true
+		beam_mat.emission = COL_CYAN
+		beam_mat.emission_energy_multiplier = 0.85
+		beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		beam_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		beam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		beam.material_override = beam_mat
+		beam.visible = false
+		pivot.add_child(beam)
+
+	var rig_pivot := Node3D.new()
+	rig_pivot.position = Vector3(0.0, 0.06 if is_room_slot else 0.05, 0.0)
+	rig_pivot.rotation.y = base_yaw
+	pivot.add_child(rig_pivot)
+
 	var rig := SDCharacterRig.new()
-	rig.position = Vector3(0.0, 0.05, 0.0)
-	pivot.add_child(rig)
+	rig_pivot.add_child(rig)
 	rig.build()
+	rig._disable_shadows_recursive(rig)
+	if is_room_slot:
+		rig.visible = false
+
+	var data := {
+		"container": svc,
+		"viewport": vp,
+		"camera": cam,
+		"pivot": pivot,
+		"rig_pivot": rig_pivot,
+		"rig": rig,
+		"ring_mat": rmat,
+		"beam": beam,
+		"beam_mat": beam_mat,
+		"base_yaw": base_yaw,
+		"arch": "fist",
+		"active": not is_room_slot,
+		"form_id": "",
+		"rig_scale": 1.0,
+		"dragging": false,
+		"is_slot": is_room_slot,
+	}
+
+	_update_preview_camera_framing(data, "", 1.0, is_room_slot)
+	svc.resized.connect(func() -> void:
+		_update_preview_camera_framing(data, str(data.get("form_id", "")), float(data.get("rig_scale", 1.0)), is_room_slot)
+	)
+	return data
+
+func _update_preview_camera_framing(stage: Dictionary, form_id: String, rig_scale: float, is_slot: bool) -> void:
+	var cam: Camera3D = stage.get("camera", null)
+	if cam == null:
+		return
+	var svc: SubViewportContainer = stage.get("container", null)
+	var vp_sz := svc.size if (svc != null and svc.size.x > 16.0 and svc.size.y > 16.0) else (Vector2(182.0, 290.0) if is_slot else Vector2(160.0, 170.0))
+	var aspect := clampf(vp_sz.x / maxf(vp_sz.y, 1.0), 0.42, 2.2)
+
+	var half_w := 1.00 if is_slot else 0.92
+	var half_h := 1.14 if is_slot else 1.08
+	var target_y := 0.92
+	var preview_rig_scale := 1.0
+
+	if form_id != "":
+		match form_id:
+			"susanoo":
+				preview_rig_scale = 0.80
+				half_w = 1.66
+				half_h = 1.32
+				target_y = 1.00
+			"kaido_dragon":
+				preview_rig_scale = 0.72
+				half_w = 1.66
+				half_h = 1.46
+				target_y = 1.18
+			"kurama_9tails", "kaido_hybrid":
+				preview_rig_scale = 0.88
+				half_w = 1.48
+				half_h = 1.24
+				target_y = 0.96
+			_:
+				preview_rig_scale = clampf(lerpf(1.0, rig_scale, 0.25), 0.92, 1.10)
+				half_w = 1.26
+				half_h = 1.20
+				target_y = 0.94
+
+	var rig: SDCharacterRig = stage.get("rig", null)
+	if rig != null:
+		rig.scale = Vector3.ONE * preview_rig_scale
+
+	var fov_deg := 31.0 if is_slot else 33.0
+	cam.fov = fov_deg
+	var tan_half_v := tan(deg_to_rad(fov_deg * 0.5))
+	var dist_v := half_h / tan_half_v
+	var dist_h := half_w / (tan_half_v * aspect)
+	var dist := clampf(maxf(dist_v, dist_h), 3.6, 13.5)
+	var cam_y := target_y + clampf((dist - 3.8) * 0.08, 0.14, 0.55)
+	cam.look_at_from_position(Vector3(0.0, cam_y, dist), Vector3(0.0, target_y, 0.0), Vector3.UP)
+
+func _create_3d_preview_stage(interactive_drag: bool, min_size: Vector2) -> Dictionary:
+	var frame := PanelContainer.new()
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	frame.custom_minimum_size = min_size
+	frame.clip_contents = true
+	frame.add_theme_stylebox_override("panel", UIShonenTheme.make_sub_panel_box(COL_GOLD, 3, 3))
+
+	var overlay_box := Control.new()
+	overlay_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	overlay_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	overlay_box.clip_contents = true
+	frame.add_child(overlay_box)
+
+	var stage := _create_pedestal_viewport_rig(interactive_drag, false, 0.0)
+	var svc: SubViewportContainer = stage["container"]
+	overlay_box.add_child(svc)
 
 	if interactive_drag:
 		var hint_bg := PanelContainer.new()
@@ -2167,16 +2444,7 @@ func _create_3d_preview_stage(interactive_drag: bool, min_size: Vector2) -> Dict
 		UIShonenTheme.style_bold_label(hint, 10, COL_GOLD, 1)
 		hint_bg.add_child(hint)
 
-	var stage := {
-		"frame": frame,
-		"container": svc,
-		"viewport": vp,
-		"pivot": pivot,
-		"rig": rig,
-		"ring_mat": rmat,
-		"dragging": false,
-	}
-
+	stage["frame"] = frame
 	if interactive_drag:
 		svc.gui_input.connect(func(ev: InputEvent) -> void:
 			if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
@@ -2201,8 +2469,8 @@ func _sync_preview_rig(stage: Dictionary) -> void:
 
 	# Build live sculpted 3D accessory meshes directly on preview rig (including torso/shoulders/back/hands/head)
 	rig.apply_accessory_visuals(int(_player.accessory_id), acc_col)
+	var aw_form := ""
 	if _player.is_awakened:
-		var aw_form := ""
 		var aw_col := acc_col
 		if _player.awakening_stage >= 2 and _player.accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO:
 			aw_form = "kaido_hybrid"
@@ -2214,6 +2482,10 @@ func _sync_preview_rig(stage: Dictionary) -> void:
 		rig.set_awakening_form(aw_form, aw_col, int(_player.accessory_id))
 	else:
 		rig.set_awakening_form("", acc_col)
+	var r_scale := rig.get_awakening_rig_scale() if aw_form != "" else 1.0
+	stage["form_id"] = aw_form
+	stage["rig_scale"] = r_scale
+	_update_preview_camera_framing(stage, aw_form, r_scale, bool(stage.get("is_slot", false)))
 
 func _clone_socket_meshes(src: Node3D, dst: Node3D) -> void:
 	if src == null or dst == null:
@@ -2350,194 +2622,22 @@ func _create_waiting_room_3d_stage() -> Dictionary:
 	var frame := PanelContainer.new()
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	frame.custom_minimum_size = Vector2(0, 232)
-	frame.add_theme_stylebox_override("panel", UIShonenTheme.make_panel_box(COL_ORANGE, 10, 3, 3))
+	frame.custom_minimum_size = Vector2(0, 210)
+	frame.clip_contents = true
+	frame.add_theme_stylebox_override("panel", UIShonenTheme.make_panel_box(COL_ORANGE, 10, 4, 4))
 
 	var overlay_box := Control.new()
 	overlay_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	overlay_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	overlay_box.clip_contents = true
 	frame.add_child(overlay_box)
 
-	var svc := SubViewportContainer.new()
-	svc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	svc.stretch = true
-	svc.mouse_filter = Control.MOUSE_FILTER_STOP
-	overlay_box.add_child(svc)
-
-	var vp := SubViewport.new()
-	vp.own_world_3d = true
-	vp.transparent_bg = false
-	vp.msaa_3d = Viewport.MSAA_DISABLED if OS.has_feature("web") else Viewport.MSAA_2X
-	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	svc.add_child(vp)
-
-	var we := WorldEnvironment.new()
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.088, 0.062, 0.078)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.95, 0.86, 0.80)
-	env.ambient_light_energy = 0.84
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = false
-	we.environment = env
-	vp.add_child(we)
-
-	var key_light := DirectionalLight3D.new()
-	key_light.shadow_enabled = false
-	key_light.rotation_degrees = Vector3(-26.0, 28.0, 0.0)
-	key_light.light_energy = 1.04
-	key_light.light_color = Color(1.0, 0.95, 0.86)
-	vp.add_child(key_light)
-
-	var cam := Camera3D.new()
-	cam.fov = 30.0
-	cam.position = Vector3(0.0, 1.44, 7.6)
-	vp.add_child(cam)
-	cam.look_at_from_position(Vector3(0.0, 1.44, 7.6), Vector3(0.0, 0.82, 0.0), Vector3.UP)
-
-	var deck := MeshInstance3D.new()
-	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var d_mesh := PlaneMesh.new()
-	d_mesh.size = Vector2(14.0, 7.0)
-	deck.mesh = d_mesh
-	deck.position = Vector3(0.0, -0.08, 0.0)
-	var d_mat := StandardMaterial3D.new()
-	d_mat.albedo_color = Color(0.075, 0.055, 0.070)
-	d_mat.metallic = 0.50
-	d_mat.roughness = 0.36
-	deck.material_override = d_mat
-	vp.add_child(deck)
-
-	var rear_bar := MeshInstance3D.new()
-	rear_bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var rb_mesh := BoxMesh.new()
-	rb_mesh.size = Vector3(11.0, 0.07, 0.08)
-	rear_bar.mesh = rb_mesh
-	rear_bar.position = Vector3(0.0, -0.02, -1.6)
-	var rb_mat := StandardMaterial3D.new()
-	rb_mat.albedo_color = COL_GOLD
-	rb_mat.emission_enabled = true
-	rb_mat.emission = Color(0.98, 0.54, 0.14)
-	rb_mat.emission_energy_multiplier = 1.45
-	rear_bar.material_override = rb_mat
-	vp.add_child(rear_bar)
-
-	var x_positions := [-2.76, -0.92, 0.92, 2.76]
-	var base_yaws := [0.22, 0.14, -0.14, -0.22]
-	var cyl_mesh := CylinderMesh.new()
-	cyl_mesh.top_radius = 0.68
-	cyl_mesh.bottom_radius = 0.78
-	cyl_mesh.height = 0.12
-	cyl_mesh.radial_segments = 16
-	var tor_mesh := TorusMesh.new()
-	tor_mesh.inner_radius = 0.66
-	tor_mesh.outer_radius = 0.74
-	tor_mesh.rings = 20
-	tor_mesh.ring_segments = 8
-	var beam_mesh := CylinderMesh.new()
-	beam_mesh.top_radius = 0.56
-	beam_mesh.bottom_radius = 0.72
-	beam_mesh.height = 2.6
-	beam_mesh.radial_segments = 14
-	beam_mesh.cap_top = false
-	beam_mesh.cap_bottom = false
-
-	var base_mat := StandardMaterial3D.new()
-	base_mat.albedo_color = Color(0.10, 0.15, 0.26)
-	base_mat.metallic = 0.68
-	base_mat.roughness = 0.28
-
-	var slots_arr: Array[Dictionary] = []
-	for idx in 4:
-		var pivot := Node3D.new()
-		pivot.name = "RoomPodium_%d" % idx
-		pivot.position = Vector3(x_positions[idx], 0.0, 0.0)
-		vp.add_child(pivot)
-
-		var base := MeshInstance3D.new()
-		base.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		base.mesh = cyl_mesh
-		base.position = Vector3(0.0, -0.02, 0.0)
-		base.material_override = base_mat
-		pivot.add_child(base)
-
-		var ring := MeshInstance3D.new()
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ring.mesh = tor_mesh
-		ring.position = Vector3(0.0, 0.04, 0.0)
-		var rmat := StandardMaterial3D.new()
-		rmat.albedo_color = COL_CYAN
-		rmat.emission_enabled = true
-		rmat.emission = COL_CYAN
-		rmat.emission_energy_multiplier = 1.6
-		ring.material_override = rmat
-		pivot.add_child(ring)
-
-		var beam := MeshInstance3D.new()
-		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		beam.mesh = beam_mesh
-		beam.position = Vector3(0.0, 1.32, 0.0)
-		var bmat := StandardMaterial3D.new()
-		bmat.albedo_color = Color(COL_CYAN.r, COL_CYAN.g, COL_CYAN.b, 0.10)
-		bmat.emission_enabled = true
-		bmat.emission = COL_CYAN
-		bmat.emission_energy_multiplier = 0.85
-		bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		bmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		bmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		beam.material_override = bmat
-		beam.visible = false
-		pivot.add_child(beam)
-
-		var rig_pivot := Node3D.new()
-		rig_pivot.position = Vector3(0.0, 0.06, 0.0)
-		rig_pivot.rotation.y = base_yaws[idx]
-		pivot.add_child(rig_pivot)
-
-		var rig := SDCharacterRig.new()
-		rig_pivot.add_child(rig)
-		rig.build()
-		rig._disable_shadows_recursive(rig)
-		rig.visible = false
-
-		slots_arr.append({
-			"pivot": pivot,
-			"rig_pivot": rig_pivot,
-			"rig": rig,
-			"ring_mat": rmat,
-			"beam": beam,
-			"beam_mat": bmat,
-			"base_yaw": base_yaws[idx],
-			"arch": "fist",
-		})
-
-	var stage := {
+	return {
 		"frame": frame,
 		"overlay_box": overlay_box,
-		"container": svc,
-		"viewport": vp,
-		"slots": slots_arr,
+		"slots": [],
 		"drag_slot": -1,
 	}
-
-	svc.gui_input.connect(func(ev: InputEvent) -> void:
-		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
-			if ev.pressed:
-				var w := maxf(1.0, svc.size.x)
-				stage["drag_slot"] = clampi(int(floor((ev.position.x / w) * 4.0)), 0, 3)
-			else:
-				stage["drag_slot"] = -1
-		elif ev is InputEventMouseMotion and int(stage.get("drag_slot", -1)) >= 0:
-			var ds := int(stage["drag_slot"])
-			var s_arr: Array = stage["slots"]
-			if ds < s_arr.size():
-				var rp: Node3D = s_arr[ds]["rig_pivot"]
-				rp.rotation.y += ev.relative.x * 0.015
-	)
-
-	return stage
 
 func _sync_waiting_room_3d_slot(idx: int, active: bool, style_id: CharacterStyleData.StyleId, acc_id: CharacterStyleData.AccessoryId, accent: Color, is_awakened: bool) -> void:
 	if _room_3d_stage.is_empty():
@@ -2550,7 +2650,9 @@ func _sync_waiting_room_3d_slot(idx: int, active: bool, style_id: CharacterStyle
 	var beam: MeshInstance3D = sl["beam"]
 	var bmat: StandardMaterial3D = sl["beam_mat"]
 	var rig: SDCharacterRig = sl["rig"]
+	var sl_vp: SubViewport = sl.get("viewport", null)
 
+	sl["active"] = active
 	var ring_col := accent if active else Color(0.22, 0.28, 0.42)
 	rmat.albedo_color = ring_col
 	rmat.emission = ring_col
@@ -2561,33 +2663,52 @@ func _sync_waiting_room_3d_slot(idx: int, active: bool, style_id: CharacterStyle
 		bmat.emission = accent
 
 	var sig := "%s:%d:%d:%s:%s" % [str(active), int(style_id), int(acc_id), str(is_awakened), ring_col.to_html()]
-	if _room_slot_last_sig[idx] == sig:
-		return
-	_room_slot_last_sig[idx] = sig
-
-	rig.visible = active
-	if not active:
-		return
-	var st_cfg := CharacterStyleData.get_style_config(style_id)
-	var acc_cfg := CharacterStyleData.get_accessory_config(acc_id)
-	var acc_col: Color = acc_cfg.get("color", accent)
-	rig.apply_style_visuals(style_id, st_cfg)
-	rig.apply_accessory_visuals(int(acc_id), acc_col)
-	if is_awakened:
-		var aw_form := ""
-		var aw_col := acc_col
-		if is_instance_valid(_player) and _player.awakening_stage >= 2 and acc_id == CharacterStyleData.AccessoryId.OP_KAIDO:
-			aw_form = "kaido_hybrid"
-			aw_col = Color(0.58, 0.18, 0.98)
+	var changed := (_room_slot_last_sig[idx] != sig)
+	if changed:
+		_room_slot_last_sig[idx] = sig
+		rig.visible = active
+		if active:
+			var st_cfg := CharacterStyleData.get_style_config(style_id)
+			var acc_cfg := CharacterStyleData.get_accessory_config(acc_id)
+			var acc_col: Color = acc_cfg.get("color", accent)
+			rig.apply_style_visuals(style_id, st_cfg)
+			rig.apply_accessory_visuals(int(acc_id), acc_col)
+			var aw_form := ""
+			if is_awakened:
+				var aw_col := acc_col
+				if is_instance_valid(_player) and _player.awakening_stage >= 2 and acc_id == CharacterStyleData.AccessoryId.OP_KAIDO:
+					aw_form = "kaido_hybrid"
+					aw_col = Color(0.58, 0.18, 0.98)
+				else:
+					var aw := CharacterStyleData.get_awakening_info(acc_id)
+					aw_form = str(aw.get("form", ""))
+					aw_col = aw.get("color", acc_col)
+				rig.set_awakening_form(aw_form, aw_col, int(acc_id))
+			else:
+				rig.set_awakening_form("", acc_col)
+			rig._disable_shadows_recursive(rig)
+			var r_scale := rig.get_awakening_rig_scale() if aw_form != "" else 1.0
+			sl["form_id"] = aw_form
+			sl["rig_scale"] = r_scale
+			sl["arch"] = _get_slot_weapon_archetype(style_id, acc_id)
+			var yaw_base := 0.22 if idx == 0 else (0.14 if idx == 1 else (-0.14 if idx == 2 else -0.22))
+			if aw_form in ["susanoo", "kaido_dragon"]:
+				yaw_base = 0.34 if idx < 2 else -0.34
+			sl["base_yaw"] = yaw_base
+			_update_preview_camera_framing(sl, aw_form, r_scale, true)
 		else:
-			var aw := CharacterStyleData.get_awakening_info(acc_id)
-			aw_form = str(aw.get("form", ""))
-			aw_col = aw.get("color", acc_col)
-		rig.set_awakening_form(aw_form, aw_col, int(acc_id))
-	else:
-		rig.set_awakening_form("", acc_col)
-	rig._disable_shadows_recursive(rig)
-	sl["arch"] = _get_slot_weapon_archetype(style_id, acc_id)
+			sl["form_id"] = ""
+			sl["rig_scale"] = 1.0
+			_update_preview_camera_framing(sl, "", 1.0, true)
+
+	if sl_vp != null:
+		var want_room := (DisplayServer.get_name() != "headless") and _room_overlay != null and _room_overlay.visible
+		if not want_room:
+			sl_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		elif active:
+			sl_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		elif changed:
+			sl_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 # ==============================================================================
 # SCREEN 1: FULL-SCREEN GETAMPED MAIN LOBBY (_lobby_overlay)
@@ -2607,6 +2728,7 @@ func _build_lobby_screen(parent: Control) -> void:
 	margin.add_theme_constant_override("margin_right", 16)
 	margin.add_theme_constant_override("margin_top", 10)
 	margin.add_theme_constant_override("margin_bottom", 10)
+	_lobby_margin = margin
 	_lobby_overlay.add_child(margin)
 
 	var root_v := VBoxContainer.new()
@@ -2715,6 +2837,7 @@ func _build_lobby_screen(parent: Control) -> void:
 	left_panel.custom_minimum_size = Vector2(364, 0)
 	left_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left_panel.size_flags_stretch_ratio = 0.35
+	_lobby_left_panel = left_panel
 	mid_h.add_child(left_panel)
 
 	var lv := VBoxContainer.new()
@@ -2810,7 +2933,7 @@ func _build_lobby_screen(parent: Control) -> void:
 	l_enh_r1.add_child(_lobby_enh_bonus_lbl)
 
 	var l_fp_lbl := Label.new()
-	l_fp_lbl.text = "[PVP 공정 평준화]"
+	l_fp_lbl.text = "[PVP 평준화]"
 	UIShonenTheme.style_bold_label(l_fp_lbl, 9, COL_GREEN, 1)
 	l_enh_r1.add_child(l_fp_lbl)
 
@@ -3080,8 +3203,9 @@ func _build_lobby_screen(parent: Control) -> void:
 
 	# --- BOTTOM AREA: Persistent-Cursor Lobby Chat + Shonen Arcade CTAs ---
 	var bot_h := HBoxContainer.new()
-	bot_h.custom_minimum_size = Vector2(0, 134)
+	bot_h.custom_minimum_size = Vector2(0, 130)
 	bot_h.add_theme_constant_override("separation", 12)
+	_lobby_bot_h = bot_h
 	root_v.add_child(bot_h)
 
 	var chat_panel := _make_screen_panel(UIShonenTheme.COL_WARM_RIM)
@@ -3134,10 +3258,11 @@ func _build_lobby_screen(parent: Control) -> void:
 
 	# Arcade Action Buttons Column
 	var cta_col := VBoxContainer.new()
-	cta_col.custom_minimum_size = Vector2(268, 0)
+	cta_col.custom_minimum_size = Vector2(264, 0)
 	cta_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cta_col.size_flags_stretch_ratio = 0.35
 	cta_col.add_theme_constant_override("separation", 8)
+	_lobby_cta_col = cta_col
 	bot_h.add_child(cta_col)
 
 	_lobby_quick_btn = _make_pill_btn("빠른 대전  //  QUICK START", COL_ORANGE, true)
@@ -3545,10 +3670,11 @@ func _build_waiting_room_screen(parent: Control) -> void:
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 14)
-	margin.add_theme_constant_override("margin_right", 14)
-	margin.add_theme_constant_override("margin_top", 10)
-	margin.add_theme_constant_override("margin_bottom", 10)
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	_room_margin = margin
 	_room_overlay.add_child(margin)
 
 	var root_v := VBoxContainer.new()
@@ -3560,7 +3686,7 @@ func _build_waiting_room_screen(parent: Control) -> void:
 	root_v.add_child(top_bar)
 
 	var hdr_h := HBoxContainer.new()
-	hdr_h.add_theme_constant_override("separation", 10)
+	hdr_h.add_theme_constant_override("separation", 8)
 	top_bar.add_child(hdr_h)
 
 	var back_btn := _make_pill_btn("◀ 로비로", Color(0.26, 0.21, 0.24), true)
@@ -3577,6 +3703,7 @@ func _build_waiting_room_screen(parent: Control) -> void:
 
 	# Online 4-Char Room Code Banner
 	_net_code_box = PanelContainer.new()
+	_net_code_box.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var cb_st := StyleBoxFlat.new()
 	cb_st.bg_color = Color(0.16, 0.11, 0.05, 0.96)
 	cb_st.border_color = COL_GOLD
@@ -3586,7 +3713,7 @@ func _build_waiting_room_screen(parent: Control) -> void:
 	cb_st.border_width_bottom = 3
 	cb_st.skew = Vector2(-0.12, 0.0)
 	cb_st.set_corner_radius_all(2)
-	cb_st.content_margin_left = 12
+	cb_st.content_margin_left = 10
 	cb_st.content_margin_right = 10
 	cb_st.content_margin_top = 4
 	cb_st.content_margin_bottom = 4
@@ -3594,12 +3721,12 @@ func _build_waiting_room_screen(parent: Control) -> void:
 	hdr_h.add_child(_net_code_box)
 
 	var cb_h := HBoxContainer.new()
-	cb_h.add_theme_constant_override("separation", 8)
+	cb_h.add_theme_constant_override("separation", 6)
 	_net_code_box.add_child(cb_h)
 
 	_net_code_display = Label.new()
 	_net_code_display.text = "방 코드: OFFLINE"
-	UIShonenTheme.style_bold_label(_net_code_display, 13, COL_GOLD, 2)
+	UIShonenTheme.style_bold_label(_net_code_display, 12, COL_GOLD, 2)
 	cb_h.add_child(_net_code_display)
 
 	_net_ping_lbl = Label.new()
@@ -3628,38 +3755,46 @@ func _build_waiting_room_screen(parent: Control) -> void:
 	cols.add_theme_constant_override("separation", 10)
 	root_v.add_child(cols)
 
-	# === LEFT / CENTER COLUMN: LIVE 3D PODIUM STAGE + QUICK GEAR BAR + ROOM CHAT ===
+	# === LEFT / CENTER COLUMN: SUBTITLE STRIP + PER-SLOT CLIPPED 3D PODIUMS + QUICK GEAR + ROOM CHAT ===
 	var center_col := VBoxContainer.new()
 	center_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center_col.size_flags_stretch_ratio = 0.66
-	center_col.add_theme_constant_override("separation", 7)
+	center_col.size_flags_stretch_ratio = 0.67
+	center_col.add_theme_constant_override("separation", 6)
 	cols.add_child(center_col)
 
+	_room_summary_panel = PanelContainer.new()
+	_room_summary_panel.clip_contents = true
+	_room_summary_panel.add_theme_stylebox_override("panel", UIShonenTheme.make_sub_panel_box(UIShonenTheme.COL_IRON_BORDER, 10, 4))
+	center_col.add_child(_room_summary_panel)
+
 	_room_summary_lbl = Label.new()
+	_room_summary_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_room_summary_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_room_summary_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_room_summary_lbl.clip_text = true
 	_room_summary_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	UIShonenTheme.style_bold_label(_room_summary_lbl, 12, COL_GOLD, 2)
-	center_col.add_child(_room_summary_lbl)
+	_room_summary_panel.add_child(_room_summary_lbl)
 
-	# 1) LIVE 3D PODIUM STAGE + 4 TRANSPARENT SLOT OVERLAYS
+	# 1) LIVE 3D PODIUM STAGE WITH 4 INDEPENDENT CLIPPED SLOT SUBVIEWPORTS
 	_room_3d_stage = _create_waiting_room_3d_stage()
 	var stage_frame: PanelContainer = _room_3d_stage["frame"]
 	stage_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	stage_frame.size_flags_stretch_ratio = 0.62
+	stage_frame.size_flags_stretch_ratio = 0.61
 	center_col.add_child(stage_frame)
 
 	var stage_overlay_box: Control = _room_3d_stage["overlay_box"]
 	var stage_hud_margin := MarginContainer.new()
 	stage_hud_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	stage_hud_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stage_hud_margin.add_theme_constant_override("margin_left", 8)
-	stage_hud_margin.add_theme_constant_override("margin_right", 8)
-	stage_hud_margin.add_theme_constant_override("margin_top", 6)
-	stage_hud_margin.add_theme_constant_override("margin_bottom", 6)
+	stage_hud_margin.mouse_filter = Control.MOUSE_FILTER_PASS
+	stage_hud_margin.add_theme_constant_override("margin_left", 6)
+	stage_hud_margin.add_theme_constant_override("margin_right", 6)
+	stage_hud_margin.add_theme_constant_override("margin_top", 5)
+	stage_hud_margin.add_theme_constant_override("margin_bottom", 5)
 	stage_overlay_box.add_child(stage_hud_margin)
 
 	var stage_hud_v := VBoxContainer.new()
-	stage_hud_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage_hud_v.mouse_filter = Control.MOUSE_FILTER_PASS
 	stage_hud_v.add_theme_constant_override("separation", 4)
 	stage_hud_margin.add_child(stage_hud_v)
 
@@ -3700,25 +3835,28 @@ func _build_waiting_room_screen(parent: Control) -> void:
 	_room_right_team_hdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vs_strip.add_child(_room_right_team_hdr)
 
-	# 4-Column Overlay Cards over the 4 3D Podiums
+	# 4-Column Isolated Clipped Podium Cards
 	var slots_row := HBoxContainer.new()
 	slots_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	slots_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slots_row.mouse_filter = Control.MOUSE_FILTER_PASS
 	slots_row.add_theme_constant_override("separation", 6)
 	stage_hud_v.add_child(slots_row)
 
 	_room_slot_cards.clear()
+	var room_slots_arr: Array = []
 	for idx in 4:
 		var slot_card := _make_player_slot_card(idx)
 		slots_row.add_child(slot_card["panel"])
 		_room_slot_cards.append(slot_card)
+		room_slots_arr.append(slot_card["slot_3d"])
+	_room_3d_stage["slots"] = room_slots_arr
 
 	# 2) IN-ROOM QUICK GEAR BAR (Swap Style & Accessory Live on Pedestal #1)
 	var gear_bar := _make_sub_panel(COL_GOLD)
 	center_col.add_child(gear_bar)
 
 	var gear_h := HBoxContainer.new()
-	gear_h.add_theme_constant_override("separation", 6)
+	gear_h.add_theme_constant_override("separation", 5)
 	gear_bar.add_child(gear_h)
 
 	var gear_hdr := Label.new()
@@ -3732,7 +3870,7 @@ func _build_waiting_room_screen(parent: Control) -> void:
 
 	_room_quick_style_lbl = Label.new()
 	_room_quick_style_lbl.text = "격투가"
-	_room_quick_style_lbl.custom_minimum_size = Vector2(76, 0)
+	_room_quick_style_lbl.custom_minimum_size = Vector2(68, 0)
 	_room_quick_style_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_room_quick_style_lbl.clip_text = true
 	_room_quick_style_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -3764,11 +3902,13 @@ func _build_waiting_room_screen(parent: Control) -> void:
 	lobby_gear_btn.pressed.connect(show_lobby)
 	gear_h.add_child(lobby_gear_btn)
 
-	# 3) ROOM CHAT + GETAMPED QUICK MACROS
+	# 3) ROOM CHAT + GETAMPED QUICK MACROS (Guaranteed visible height + pinned input bar!)
 	var rchat_panel := _make_screen_panel(UIShonenTheme.COL_WARM_RIM)
 	rchat_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	rchat_panel.size_flags_stretch_ratio = 0.34
-	rchat_panel.custom_minimum_size = Vector2(0, 112)
+	rchat_panel.size_flags_stretch_ratio = 0.39
+	rchat_panel.custom_minimum_size = Vector2(0, 136)
+	rchat_panel.clip_contents = true
+	_room_rchat_panel = rchat_panel
 	center_col.add_child(rchat_panel)
 
 	var rcv := VBoxContainer.new()
@@ -3792,6 +3932,7 @@ func _build_waiting_room_screen(parent: Control) -> void:
 
 	var rchat_well := PanelContainer.new()
 	rchat_well.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rchat_well.custom_minimum_size = Vector2(0, 44)
 	rchat_well.add_theme_stylebox_override("panel", UIShonenTheme.make_well_box(UIShonenTheme.COL_INK_PURE, 8, 4))
 	rcv.add_child(rchat_well)
 
@@ -3812,34 +3953,51 @@ func _build_waiting_room_screen(parent: Control) -> void:
 	_room_chat_edit = LineEdit.new()
 	_room_chat_edit.placeholder_text = "대기방 채팅 입력..."
 	_room_chat_edit.keep_editing_on_text_submit = true
+	_room_chat_edit.custom_minimum_size = Vector2(100, 28)
 	_room_chat_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_room_chat_edit.text_submitted.connect(_on_room_chat_submitted)
 	rc_in.add_child(_room_chat_edit)
 
 	var rc_send := _make_compact_pill_btn("전송", COL_BLUE)
+	rc_send.custom_minimum_size = Vector2(54, 28)
 	rc_send.pressed.connect(func() -> void: _on_room_chat_submitted(_room_chat_edit.text))
 	rc_in.add_child(rc_send)
 
 	_append_chat_line(_room_chat_vbox, _room_chat_scroll, "[안내]", "캐릭터를 드래그해 회전하고 GAME START! 를 누르세요.", COL_SUBTEXT)
 
-	# === RIGHT SIDEBAR: MAP THUMBNAIL + MODE & RULES + COMPACT ONLINE + GAME START CTA ===
+	# === RIGHT SIDEBAR: SCROLL-SAFE MAP/MODE/RULES/MULTI + ALWAYS-PINNED GAME START CTA ===
 	var right_panel := _make_screen_panel(COL_GOLD)
-	right_panel.custom_minimum_size = Vector2(320, 0)
+	right_panel.custom_minimum_size = Vector2(310, 0)
 	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_panel.size_flags_stretch_ratio = 0.34
+	right_panel.size_flags_stretch_ratio = 0.33
+	right_panel.clip_contents = true
+	_room_right_panel = right_panel
 	cols.add_child(right_panel)
 
+	var rv_outer := VBoxContainer.new()
+	rv_outer.add_theme_constant_override("separation", 6)
+	right_panel.add_child(rv_outer)
+
+	var right_scroll := ScrollContainer.new()
+	right_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_room_right_scroll = right_scroll
+	rv_outer.add_child(right_scroll)
+
 	var rv := VBoxContainer.new()
-	rv.add_theme_constant_override("separation", 6)
-	right_panel.add_child(rv)
+	rv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rv.add_theme_constant_override("separation", 5)
+	right_scroll.add_child(rv)
 
 	rv.add_child(_make_section_label("STAGE · 맵 선택"))
 	_room_stage_preview_panel = _make_sub_panel(COL_GOLD)
 	rv.add_child(_room_stage_preview_panel)
 
 	var thumb_wrap := Control.new()
-	thumb_wrap.custom_minimum_size = Vector2(0, 92)
+	thumb_wrap.custom_minimum_size = Vector2(0, 80)
 	thumb_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	thumb_wrap.clip_contents = true
 	_room_stage_preview_panel.add_child(thumb_wrap)
 
 	_room_stage_thumb_rect = TextureRect.new()
@@ -3854,7 +4012,7 @@ func _build_waiting_room_screen(parent: Control) -> void:
 	thumb_cap.anchor_right = 1.0
 	thumb_cap.anchor_top = 1.0
 	thumb_cap.anchor_bottom = 1.0
-	thumb_cap.offset_top = -24
+	thumb_cap.offset_top = -22
 	thumb_cap.offset_bottom = 0
 	var tc_st := StyleBoxFlat.new()
 	tc_st.bg_color = Color(0.04, 0.06, 0.12, 0.84)
@@ -3874,11 +4032,12 @@ func _build_waiting_room_screen(parent: Control) -> void:
 	thumb_cap.add_child(_room_stage_preview_lbl)
 
 	var st_row := HBoxContainer.new()
-	st_row.add_theme_constant_override("separation", 6)
+	st_row.add_theme_constant_override("separation", 5)
 	rv.add_child(st_row)
 	for st_id in [ArenaBuilder.StageId.SKY_ARENA, ArenaBuilder.StageId.ROOFTOP_RING]:
 		var btn := _make_card_btn(_short_stage_name(st_id), true)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.add_theme_font_size_override("font_size", 11)
 		btn.pressed.connect(func() -> void:
 			if _main:
 				if _main.net and _main.net.is_online() and not _main.net.is_host():
@@ -3894,7 +4053,7 @@ func _build_waiting_room_screen(parent: Control) -> void:
 	rv.add_child(_make_section_label("MODE · 게임 모드"))
 	var mode_grid := GridContainer.new()
 	mode_grid.columns = 3
-	mode_grid.add_theme_constant_override("h_separation", 5)
+	mode_grid.add_theme_constant_override("h_separation", 4)
 	mode_grid.add_theme_constant_override("v_separation", 4)
 	rv.add_child(mode_grid)
 	var mode_defs := [
@@ -3908,6 +4067,7 @@ func _build_waiting_room_screen(parent: Control) -> void:
 		var m_id: MainGame.GameMode = md[0]
 		var btn := _make_card_btn(md[1], true)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.add_theme_font_size_override("font_size", 11)
 		btn.pressed.connect(func() -> void:
 			if _main:
 				if _main.net and _main.net.is_online() and not _main.net.is_host():
@@ -3928,6 +4088,7 @@ func _build_waiting_room_screen(parent: Control) -> void:
 	for s_val in [1, 3, 5]:
 		var btn := _make_card_btn("%d스톡" % s_val, true)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.add_theme_font_size_override("font_size", 11)
 		btn.pressed.connect(func() -> void:
 			if _main:
 				_main.match_stocks = s_val
@@ -3937,6 +4098,7 @@ func _build_waiting_room_screen(parent: Control) -> void:
 		_room_stock_btns[s_val] = btn
 	_room_item_btn = _make_card_btn("아이템 ON", true)
 	_room_item_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_room_item_btn.add_theme_font_size_override("font_size", 11)
 	_room_item_btn.pressed.connect(func() -> void:
 		if _main:
 			_main.items_enabled = not _main.items_enabled
@@ -3960,6 +4122,7 @@ func _build_waiting_room_screen(parent: Control) -> void:
 	_net_name_edit = LineEdit.new()
 	_net_name_edit.text = "플레이어"
 	_net_name_edit.placeholder_text = "닉네임"
+	_net_name_edit.custom_minimum_size = Vector2(54, 28)
 	_net_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_net_name_edit.text_changed.connect(func(_t: String) -> void:
 		_refresh_hud()
@@ -3993,6 +4156,7 @@ func _build_waiting_room_screen(parent: Control) -> void:
 	_net_code_edit = LineEdit.new()
 	_net_code_edit.placeholder_text = "4자리코드"
 	_net_code_edit.max_length = 6
+	_net_code_edit.custom_minimum_size = Vector2(54, 28)
 	_net_code_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var q_room := NetManager.get_web_query_param("room").to_upper()
 	if q_room != "":
@@ -4057,6 +4221,7 @@ func _build_waiting_room_screen(parent: Control) -> void:
 	var q_relay := NetManager.get_web_query_param("relay")
 	_net_url_edit.text = q_relay if q_relay != "" else NetManager.DEFAULT_RELAY_URL
 	_net_url_edit.placeholder_text = "wss://emped-relay.onrender.com"
+	_net_url_edit.custom_minimum_size = Vector2(54, 28)
 	_net_url_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	adv_row.add_child(_net_url_edit)
 
@@ -4076,15 +4241,11 @@ func _build_waiting_room_screen(parent: Control) -> void:
 	_net_status_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
 	nv.add_child(_net_status_lbl)
 
-	var right_spacer := Control.new()
-	right_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	rv.add_child(right_spacer)
-
-	# GIANT GAME START CTA (always pinned at bottom-right!)
+	# GIANT GAME START CTA (always pinned at bottom-right OUTSIDE scroll!)
 	_net_start_btn = _make_pill_btn("GAME START!  //  전투 개시", COL_ORANGE, true)
 	_net_start_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_net_start_btn.custom_minimum_size = Vector2(0, 50)
-	UIShonenTheme.style_button_font(_net_start_btn, 18, true, 3)
+	_net_start_btn.custom_minimum_size = Vector2(0, 46)
+	UIShonenTheme.style_button_font(_net_start_btn, 17, true, 3)
 	_net_start_btn.pressed.connect(func() -> void:
 		if _main:
 			if _main.net and _main.net.is_online() and not _main.net.is_host():
@@ -4093,7 +4254,7 @@ func _build_waiting_room_screen(parent: Control) -> void:
 			close_all_modals()
 			_main.start_mode(target_m)
 	)
-	rv.add_child(_net_start_btn)
+	rv_outer.add_child(_net_start_btn)
 
 func _on_room_chat_submitted(raw_text: String) -> void:
 	var txt := raw_text.strip_edges()
@@ -4115,25 +4276,57 @@ func _make_team_banner_label(title: String, accent: Color) -> Label:
 	return l
 
 func _make_player_slot_card(idx: int) -> Dictionary:
+	var base_yaws := [0.22, 0.14, -0.14, -0.22]
 	var p := PanelContainer.new()
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.clip_contents = true
+	p.mouse_filter = Control.MOUSE_FILTER_PASS
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.03, 0.02, 0.04, 0.0)
+	st.bg_color = Color(0.03, 0.02, 0.04, 1.0)
 	st.border_color = COL_BLUE if idx < 2 else COL_CRIMSON
 	st.border_width_left = 2
 	st.border_width_top = 3
 	st.border_width_right = 2
 	st.border_width_bottom = 3
 	st.set_corner_radius_all(2)
-	st.set_content_margin_all(5)
+	st.set_content_margin_all(3)
 	p.add_theme_stylebox_override("panel", st)
+
+	var clip_host := Control.new()
+	clip_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	clip_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	clip_host.clip_contents = true
+	clip_host.mouse_filter = Control.MOUSE_FILTER_PASS
+	p.add_child(clip_host)
+
+	var slot_3d := _create_pedestal_viewport_rig(true, true, base_yaws[idx])
+	var svc: SubViewportContainer = slot_3d["container"]
+	clip_host.add_child(svc)
+	svc.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed:
+				_room_3d_stage["drag_slot"] = idx
+			elif int(_room_3d_stage.get("drag_slot", -1)) == idx:
+				_room_3d_stage["drag_slot"] = -1
+		elif ev is InputEventMouseMotion and int(_room_3d_stage.get("drag_slot", -1)) == idx:
+			var rp: Node3D = slot_3d["rig_pivot"]
+			rp.rotation.y += ev.relative.x * 0.015
+	)
+
+	var hud_pad := MarginContainer.new()
+	hud_pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_pad.add_theme_constant_override("margin_left", 5)
+	hud_pad.add_theme_constant_override("margin_right", 5)
+	hud_pad.add_theme_constant_override("margin_top", 5)
+	hud_pad.add_theme_constant_override("margin_bottom", 5)
+	clip_host.add_child(hud_pad)
 
 	var outer_v := VBoxContainer.new()
 	outer_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	outer_v.add_theme_constant_override("separation", 4)
-	p.add_child(outer_v)
+	hud_pad.add_child(outer_v)
 
 	# Top row: Slanted Shonen Slot Ribbon + READY/HOST stamp
 	var top := HBoxContainer.new()
@@ -4149,8 +4342,8 @@ func _make_player_slot_card(idx: int) -> Dictionary:
 	bst.set_border_width_all(2)
 	bst.set_corner_radius_all(2)
 	bst.skew = Vector2(-0.18, 0.0)
-	bst.content_margin_left = 7
-	bst.content_margin_right = 7
+	bst.content_margin_left = 6
+	bst.content_margin_right = 6
 	bst.content_margin_top = 1
 	bst.content_margin_bottom = 1
 	badge_panel.add_theme_stylebox_override("panel", bst)
@@ -4178,8 +4371,8 @@ func _make_player_slot_card(idx: int) -> Dictionary:
 	rst.set_border_width_all(2)
 	rst.set_corner_radius_all(2)
 	rst.skew = Vector2(-0.14, 0.0)
-	rst.content_margin_left = 6
-	rst.content_margin_right = 6
+	rst.content_margin_left = 5
+	rst.content_margin_right = 5
 	rst.content_margin_top = 1
 	rst.content_margin_bottom = 1
 	ready_pill.add_theme_stylebox_override("panel", rst)
@@ -4249,6 +4442,8 @@ func _make_player_slot_card(idx: int) -> Dictionary:
 
 	return {
 		"panel": p,
+		"clip_host": clip_host,
+		"slot_3d": slot_3d,
 		"style": st,
 		"badge_style": bst,
 		"badge_lbl": badge_lbl,
@@ -4431,6 +4626,7 @@ func _refresh_room_overlay() -> void:
 		if _net_start_btn:
 			_net_start_btn.disabled = false
 			_net_start_btn.text = "GAME START!  //  전투 개시"
+		call_deferred("_apply_responsive_layout")
 
 func _get_local_slot_preview(
 	mode: MainGame.GameMode,
@@ -4505,6 +4701,7 @@ func _build_myroom_screen(parent: Control) -> void:
 	margin.add_theme_constant_override("margin_right", 16)
 	margin.add_theme_constant_override("margin_top", 10)
 	margin.add_theme_constant_override("margin_bottom", 10)
+	_myroom_margin = margin
 	_myroom_overlay.add_child(margin)
 
 	var root_v := VBoxContainer.new()
@@ -4525,17 +4722,20 @@ func _build_myroom_screen(parent: Control) -> void:
 
 	var title := Label.new()
 	title.text = "장비 보관함  //  19종 올스타 액세서리"
+	title.custom_minimum_size = Vector2(180, 0)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.clip_text = true
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	UIShonenTheme.style_title_label(title, 18, COL_GOLD, 3)
+	_myroom_title_lbl = title
 	hdr_h.add_child(title)
 
 	var m_cur_panel := _make_sub_panel(COL_GOLD)
+	m_cur_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
 	hdr_h.add_child(m_cur_panel)
 	_myroom_currency_lbl = Label.new()
 	_myroom_currency_lbl.text = "LV.1 | 500 GM · 강화석 5 · 코어 0 · 크리스탈 50"
-	_myroom_currency_lbl.clip_text = true
+	_myroom_currency_lbl.size_flags_horizontal = Control.SIZE_SHRINK_END
 	UIShonenTheme.style_bold_label(_myroom_currency_lbl, 11, COL_GOLD, 1)
 	m_cur_panel.add_child(_myroom_currency_lbl)
 
@@ -4558,6 +4758,7 @@ func _build_myroom_screen(parent: Control) -> void:
 	left_panel.custom_minimum_size = Vector2(340, 0)
 	left_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left_panel.size_flags_stretch_ratio = 0.38
+	_myroom_left_panel = left_panel
 	cols.add_child(left_panel)
 
 	var lv := VBoxContainer.new()
@@ -4905,7 +5106,8 @@ func _refresh_enhancement_panels() -> void:
 	var hp_add := int(bonus.get("hp_bonus", 0))
 	var mp_add := int(bonus.get("mp_bonus", 0))
 	var pity := float(info.get("pity", 0.0))
-	var eff_rate := int(round(float(info.get("effective_rate", 1.0)) * 100.0))
+	var raw_rate := float(info.get("effective_rate", 100.0))
+	var eff_rate := int(round(clampf(raw_rate * 100.0 if (raw_rate > 0.0 and raw_rate < 1.0) else raw_rate, 0.0, 100.0)))
 	var guar := bool(info.get("pity_guaranteed", false))
 	var cost: Dictionary = info.get("cost", {})
 	var can_aff := bool(info.get("can_afford", false))
@@ -5052,10 +5254,14 @@ func _rebuild_challenge_pve_list() -> void:
 			if clears > 0:
 				rec_badge = "[클리어 %d회 · 최고 %s]" % [clears, brank]
 
+		var clean_title := ch_title.strip_edges()
+		var ch_prefix := "ch.%d" % ch_num
+		if clean_title.to_lower().begins_with(ch_prefix):
+			clean_title = clean_title.substr(ch_prefix.length()).strip_edges()
 		var desc_line := "%s (권장 전투력 %d · 기준 %d초 · 4-WAVE 보스 토벌 + 3택1 버프)" % [ch_sub, rec_pw, par_s]
 		var captured_id := ch_id
 		_chal_dynamic_vbox.add_child(_make_challenge_card(
-			"CH.%d  %s" % [ch_num, ch_title],
+			"CH.%d  %s" % [ch_num, clean_title],
 			rec_badge,
 			desc_line,
 			accent,
@@ -5158,7 +5364,8 @@ func _build_pve_buff_modal(parent: Control) -> void:
 	_pve_buff_overlay.add_child(center)
 
 	var frame := _make_screen_panel(COL_GOLD)
-	frame.custom_minimum_size = Vector2(980, 0)
+	frame.custom_minimum_size = Vector2(860, 0)
+	_pve_buff_frame = frame
 	center.add_child(frame)
 
 	var root_v := VBoxContainer.new()
@@ -5197,7 +5404,8 @@ func _build_pve_buff_modal(parent: Control) -> void:
 
 	for i in 3:
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(304, 278)
+		btn.custom_minimum_size = Vector2(268, 272)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.focus_mode = Control.FOCUS_ALL
 		var st := UIShonenTheme.make_panel_box(COL_GOLD, 6, 12, 12)
 		var hov := UIShonenTheme.make_panel_box(COL_GOLD, 6, 12, 12, Color(0.24, 0.17, 0.12, 0.99), Color(0.16, 0.11, 0.08, 0.99))
@@ -5357,7 +5565,8 @@ func _build_pve_result_modal(parent: Control) -> void:
 	_pve_result_overlay.add_child(center)
 
 	var panel := _make_screen_panel(COL_GOLD)
-	panel.custom_minimum_size = Vector2(760, 0)
+	panel.custom_minimum_size = Vector2(700, 0)
+	_pve_res_panel = panel
 	center.add_child(panel)
 
 	var root_v := VBoxContainer.new()
@@ -5754,8 +5963,8 @@ func _style_dock_btn(btn: Button, active: bool, accent: Color) -> void:
 	st.set_border_width_all(bw)
 	st.set_corner_radius_all(2)
 	st.skew = Vector2(-0.10, 0.0)
-	st.content_margin_left = 7
-	st.content_margin_right = 7
+	st.content_margin_left = 5
+	st.content_margin_right = 5
 	st.content_margin_top = 4
 	st.content_margin_bottom = 4
 	var hov := st.duplicate()
@@ -5840,7 +6049,7 @@ func _make_slim_bar_row(tag: String, fill_col: Color, bar_h: int = 10, show_val:
 	var skew_vec := Vector2(-0.22, 0.0) if skewed else Vector2.ZERO
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = UIShonenTheme.COL_BG_WELL
-	bg.border_color = UIShonenTheme.COL_INK_PURE
+	bg.border_color = UIShonenTheme.COL_INK_PURE if skewed else UIShonenTheme.COL_IRON_BORDER
 	bg.set_border_width_all(2)
 	bg.set_corner_radius_all(1)
 	bg.skew = skew_vec
