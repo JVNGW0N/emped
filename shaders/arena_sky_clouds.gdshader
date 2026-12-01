@@ -37,10 +37,7 @@ float vnoise(vec2 p) {
 }
 
 float fbm_cloud(vec2 p) {
-	float n = vnoise(p) * 0.54;
-	n += vnoise(p * 2.08 + vec2(3.7, -2.4)) * 0.30;
-	n += vnoise(p * 4.25 + vec2(-5.1, 4.3)) * 0.16;
-	return n;
+	return vnoise(p) * 0.64 + vnoise(p * 2.15 + vec2(3.7, -2.4)) * 0.36;
 }
 
 void vertex() {
@@ -52,17 +49,16 @@ void fragment() {
 	vec2 uv_a = UV * cloud_scale + flow;
 	vec2 uv_b = UV * (cloud_scale * 1.65) - flow * 0.62 + vec2(7.3, -4.1);
 
-	// Domain warp for fluffy rounded anime cumulus billows
-	float warp_x = vnoise(uv_a * 0.85 + vec2(1.2, 4.6)) - 0.5;
-	float warp_y = vnoise(uv_a * 0.85 + vec2(-3.8, 2.1)) - 0.5;
-	vec2 warped_a = uv_a + vec2(warp_x, warp_y) * 0.58;
+	// Domain warp for fluffy rounded anime cumulus billows (WebGL2 fast path)
+	float warp = vnoise(uv_a * 0.85 + vec2(1.2, 4.6)) - 0.5;
+	vec2 warped_a = uv_a + vec2(warp, -warp * 0.85) * 0.58;
 
 	float puff_a = fbm_cloud(warped_a);
-	float puff_b = fbm_cloud(uv_b);
+	float puff_b = vnoise(uv_b);
 	float density = puff_a * 0.68 + puff_b * 0.32;
 
 	// Directional faux-sun slope across cloud billow (sun from upper-right-front)
-	float puff_lit = fbm_cloud(warped_a + vec2(-0.18, -0.14));
+	float puff_lit = vnoise(warped_a + vec2(-0.20, -0.15));
 	float sun_slope = clamp((density - puff_lit) * 2.8 + 0.52, 0.0, 1.0);
 
 	// Stylized anime cel-stepped cloud bands (azure underside -> mid cumulus -> golden sunlit crest)

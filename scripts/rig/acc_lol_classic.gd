@@ -1097,6 +1097,9 @@ static func _build_curved_plate(
 	segs_v: int = 4,
 	dome: float = 0.022
 ) -> ArrayMesh:
+	var ckey := "lol_plate:%.4f:%.4f:%.2f:%.4f:%.4f:%d:%d:%.4f" % [radius_x, radius_z, arc_deg, height, thickness, segs_u, segs_v, dome]
+	if MB._proc_mesh_cache.has(ckey):
+		return MB._proc_mesh_cache[ckey]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
@@ -1200,4 +1203,6 @@ static func _build_curved_plate(
 		st.set_uv(Vector2(0.0, v1)); st.add_vertex(o1[segs_u])
 
 	st.generate_normals()
-	return st.commit()
+	var m_res := st.commit()
+	MB._proc_mesh_cache[ckey] = m_res
+	return m_res

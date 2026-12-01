@@ -22,6 +22,27 @@ func _step(frames: int) -> void:
 	for _i in frames:
 		await physics_frame
 
+func _sim_action(target: FighterBase, action: String, pressed: bool) -> void:
+	if pressed:
+		Input.action_press(action)
+	else:
+		Input.action_release(action)
+	var ev := InputEventAction.new()
+	ev.action = action
+	ev.pressed = pressed
+	target._unhandled_input(ev)
+
+func _release_all_dash_inputs() -> void:
+	for act in ["move_left", "move_right", "move_up", "move_down", "dash"]:
+		Input.action_release(act)
+
+func _sim_double_tap_dash(target: FighterBase, action: String) -> void:
+	_sim_action(target, action, true)
+	await _step(2)
+	_sim_action(target, action, false)
+	await _step(2)
+	_sim_action(target, action, true)
+
 func _run_all() -> void:
 	var scene := load("res://main.tscn") as PackedScene
 	var main := scene.instantiate()
@@ -170,8 +191,13 @@ func _run_all() -> void:
 	main.start_mode(MainGame.GameMode.CHALLENGE)
 	await _step(10)
 	player.equip_accessory(CharacterStyleData.AccessoryId.RUBBER_FIST)
-	var has_straw_hat := player.sd_rig.accessory_head_attach.get_child_count() >= 3
-	_assert(main.current_mode == MainGame.GameMode.CHALLENGE and main.challenge_wave == 1 and main._all_fighters.size() == 3 and has_straw_hat, "challenge_mode_and_strawhat_costume")
+	var hat_node := player.sd_rig.accessory_head_attach.get_node_or_null("LuffyStrawHat")
+	var has_straw_hat := (hat_node != null and hat_node.get_child_count() >= 3) or player.sd_rig.accessory_head_attach.get_child_count() >= 3
+	_assert(
+		main.current_mode == MainGame.GameMode.CHALLENGE and main.challenge_wave == 1 and main._all_fighters.size() == 3 and has_straw_hat,
+		"challenge_mode_and_strawhat_costume",
+		"mode=%d wave=%d fighters=%d hat=%s" % [int(main.current_mode), main.challenge_wave, main._all_fighters.size(), str(has_straw_hat)]
+	)
 
 	# 14) Authentic GetAmped Z Lock-On: holding Z enters stationary AIMING stance (feet locked!), hides range-ring/dots, & direction keys cleanly turn/switch aim!
 	for f in main._all_fighters:
@@ -1325,6 +1351,128 @@ func _run_all() -> void:
 			str(q1_miss_no_dash), q1_miss_pos_x, str(q1_marked_ok), str(q2_chased_and_consumed),
 			q2_id, hp_pre_q2, hp_post_q2, q2_pos_x, q2_tmr_left,
 			str(e_slow_ok), spd_before_e, spd_after_e, str(e_has_magma_decal), str(r_bowling_ok)
+		]
+	)
+
+	# 52) Dash 180-degree instant reversal (+X -> 2-frame zero gap -> -X) & opposite-key overlap keep is_dashing() and D+C combo
+	main.selected_stage = ArenaBuilder.StageId.SKY_ARENA
+	main.start_mode(MainGame.GameMode.DUEL_1V1)
+	await _step(6)
+	player = main.get_node("Player")
+	enemy = main.get_node("EnemyAI")
+	if enemy is EnemyAIFighter:
+		(enemy as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
+		(enemy as EnemyAIFighter)._ai_attack_cooldown = 999.0
+	player.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+	player.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
+	player.input_blocked = false
+	_release_all_dash_inputs()
+	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.0, 0.05, -6.5), Vector3.BACK)
+	await _step(4)
+
+	await _sim_double_tap_dash(player, "move_right")
+	await _step(6)
+	var exp_dash_spd: float = FighterBase.BASE_SPEED * player.get_speed_mult() * FighterBase.DASH_SPEED_MULT
+	var fwd_dash_ok: bool = player.is_dashing() and player.velocity.x >= exp_dash_spd * 0.90
+	_sim_action(player, "move_right", false)
+	await _step(2) # 2 frames (~0.033s) zero input while finger moves +X -> -X
+	var gap_kept_dash: bool = player.is_dashing()
+	_sim_action(player, "move_left", true)
+	await _step(5)
+	var rev_dash_ok: bool = (
+		player.is_dashing()
+		and player.state == FighterBase.State.DASH
+		and player.facing_dir.x < -0.95
+		and player.velocity.x <= -exp_dash_spd * 0.95
+	)
+	var rev_vel_x: float = player.velocity.x
+	var rev_face_x: float = player.facing_dir.x
+	player.try_weak_attack()
+	var rev_dc_ok: bool = (player.state == FighterBase.State.ATTACK and str(player._active_move.get("id", "")) == "d_c" and player.facing_dir.x < -0.95)
+	_release_all_dash_inputs()
+	await _step(24)
+
+	# Also verify simultaneous opposite key overlap (holding +X and pressing -X -> 2 frames zero axis -> releasing +X) while dashing
+	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	await _step(3)
+	await _sim_double_tap_dash(player, "move_right")
+	await _step(5)
+	_sim_action(player, "move_left", true) # both +X and -X held => Input.get_axis == 0
+	await _step(2)
+	_sim_action(player, "move_right", false)
+	await _step(5)
+	var overlap_rev_ok: bool = player.is_dashing() and player.velocity.x <= -exp_dash_spd * 0.95
+	_release_all_dash_inputs()
+	_assert(
+		fwd_dash_ok and gap_kept_dash and rev_dash_ok and rev_dc_ok and overlap_rev_ok,
+		"dash_180_reversal_and_gap_grace",
+		"fwd=%s gap=%s rev=%s(vx=%.2f/%.2f fx=%.2f) dc=%s overlap=%s" % [
+			str(fwd_dash_ok), str(gap_kept_dash), str(rev_dash_ok), rev_vel_x, -exp_dash_spd, rev_face_x, str(rev_dc_ok), str(overlap_rev_ok)
+		]
+	)
+
+	# 53) Dash 90-degree continuous turns (Up -> Right -> Down -> Left) & RemotePlayer 180-degree sync
+	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.FORWARD)
+	await _step(3)
+	await _sim_double_tap_dash(player, "move_up")
+	await _step(6)
+	var turn90_ok: bool = player.is_dashing() and player.velocity.z <= -exp_dash_spd * 0.90
+	var turn90_fail := "" if turn90_ok else "up(st=%d vz=%.2f)" % [player.state, player.velocity.z]
+	var turn_steps := [
+		["move_up", "move_right", Vector3.RIGHT],
+		["move_right", "move_down", Vector3.BACK],
+		["move_down", "move_left", Vector3.LEFT],
+	]
+	for ts in turn_steps:
+		_sim_action(player, ts[0], false)
+		await _step(2)
+		_sim_action(player, ts[1], true)
+		await _step(5)
+		var exp_dir: Vector3 = ts[2]
+		var proj_spd: float = Vector3(player.velocity.x, 0.0, player.velocity.z).dot(exp_dir)
+		if not (player.is_dashing() and proj_spd >= exp_dash_spd * 0.90):
+			turn90_ok = false
+			turn90_fail += " %s(st=%d proj=%.2f)" % [ts[1], player.state, proj_spd]
+	_release_all_dash_inputs()
+
+	var rem_dash := RemotePlayerFighter.new()
+	main.add_child(rem_dash)
+	rem_dash.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	await _step(4)
+	rem_dash.apply_remote_input({"mx": 1.0, "mz": 0.0, "dash": true, "guard": false, "aim": false, "acts": ["dash"]})
+	await _step(6)
+	rem_dash.apply_remote_input({"mx": 0.0, "mz": 0.0, "dash": false, "guard": false, "aim": false, "acts": []})
+	await _step(2)
+	rem_dash.apply_remote_input({"mx": -1.0, "mz": 0.0, "dash": true, "guard": false, "aim": false, "acts": []})
+	await _step(5)
+	var rem_rev_ok: bool = rem_dash.is_dashing() and rem_dash.velocity.x <= -exp_dash_spd * 0.90
+	var rem_vx: float = rem_dash.velocity.x
+	var rem_st: int = int(rem_dash.state)
+	rem_dash.queue_free()
+	_assert(
+		turn90_ok and rem_rev_ok,
+		"dash_90_continuous_turns_and_remote_sync",
+		"turn90=%s(%s) rem=%s(st=%d vx=%.2f)" % [str(turn90_ok), turn90_fail, str(rem_rev_ok), rem_st, rem_vx]
+	)
+
+	# 54) Releasing all direction keys for 0.15s+ cleanly exits dash into BRAKE -> IDLE
+	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	await _step(3)
+	await _sim_double_tap_dash(player, "move_right")
+	await _step(6)
+	var was_dashing_pre_rel: bool = player.is_dashing()
+	_release_all_dash_inputs()
+	await _step(10) # 10 * 1/60 = 0.167s >= 0.15s
+	var exited_dash_ok: bool = not player.is_dashing() and player.state != FighterBase.State.DASH
+	var st_after_150ms: int = int(player.state)
+	await _step(12)
+	var settled_idle_ok: bool = player.state == FighterBase.State.IDLE and Vector2(player.velocity.x, player.velocity.z).length() < 0.5
+	_assert(
+		was_dashing_pre_rel and exited_dash_ok and settled_idle_ok,
+		"dash_full_release_stops_cleanly",
+		"pre=%s exited=%s(st=%d) idle=%s(st=%d spd=%.2f)" % [
+			str(was_dashing_pre_rel), str(exited_dash_ok), st_after_150ms, str(settled_idle_ok), int(player.state), Vector2(player.velocity.x, player.velocity.z).length()
 		]
 	)
 

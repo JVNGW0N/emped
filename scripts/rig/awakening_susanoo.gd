@@ -23,6 +23,9 @@ const STATE_GUARD := 8
 const STATE_CHARGING := 11
 
 
+static var _spirit_mat_templates: Dictionary = {}
+static var _kabuto_dome_cache: Dictionary = {}
+
 static func _make_spirit_mat(
 	core_col: Color,
 	mid_col: Color,
@@ -36,20 +39,24 @@ static func _make_spirit_mat(
 	wave_amp: float = 0.0,
 	scroll: Vector2 = Vector2(0.05, -0.78)
 ) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = SPIRIT_SHADER
-	m.render_priority = priority
-	m.set_shader_parameter("core_color", core_col)
-	m.set_shader_parameter("mid_color", mid_col)
-	m.set_shader_parameter("rim_color", rim_col)
-	m.set_shader_parameter("rim_power", rim_pow)
-	m.set_shader_parameter("emission_boost", boost)
-	m.set_shader_parameter("smoke_strength", smoke)
-	m.set_shader_parameter("armor_mix", armor_mix)
-	m.set_shader_parameter("plate_bands", plate_bands)
-	m.set_shader_parameter("wave_amp", wave_amp)
-	m.set_shader_parameter("scroll_speed", scroll)
-	return m
+	var key := "sp:%s:%s:%s:%d:%.2f:%.2f:%.2f:%.2f:%.2f:%.3f:%.2f,%.2f" % [core_col.to_html(), mid_col.to_html(), rim_col.to_html(), priority, rim_pow, boost, smoke, armor_mix, plate_bands, wave_amp, scroll.x, scroll.y]
+	var tmpl: ShaderMaterial = _spirit_mat_templates.get(key, null)
+	if tmpl == null:
+		tmpl = ShaderMaterial.new()
+		tmpl.shader = SPIRIT_SHADER
+		tmpl.render_priority = priority
+		tmpl.set_shader_parameter("core_color", core_col)
+		tmpl.set_shader_parameter("mid_color", mid_col)
+		tmpl.set_shader_parameter("rim_color", rim_col)
+		tmpl.set_shader_parameter("rim_power", rim_pow)
+		tmpl.set_shader_parameter("emission_boost", boost)
+		tmpl.set_shader_parameter("smoke_strength", smoke)
+		tmpl.set_shader_parameter("armor_mix", armor_mix)
+		tmpl.set_shader_parameter("plate_bands", plate_bands)
+		tmpl.set_shader_parameter("wave_amp", wave_amp)
+		tmpl.set_shader_parameter("scroll_speed", scroll)
+		_spirit_mat_templates[key] = tmpl
+	return tmpl.duplicate(false) as ShaderMaterial
 
 
 static func build(
@@ -723,7 +730,7 @@ static func build(
 			"iris": Color(1.0, 0.08, 0.08),
 			"iris_emit": Color(1.0, 0.18, 0.06),
 		},
-		"custom_animate": Callable(load("res://scripts/rig/awakening_susanoo.gd"), "animate"),
+		"custom_animate": animate,
 	}
 
 
@@ -871,6 +878,9 @@ static func animate(
 
 
 static func _build_kabuto_dome(radius: float = 0.155, height: float = 0.165) -> ArrayMesh:
+	var ckey := "kab:%.4f:%.4f" % [radius, height]
+	if _kabuto_dome_cache.has(ckey):
+		return _kabuto_dome_cache[ckey]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var segs: int = 14
@@ -900,4 +910,6 @@ static func _build_kabuto_dome(radius: float = 0.155, height: float = 0.165) -> 
 			st.set_uv(Vector2(float(iseg) / float(segs), float(ir + 1) / float(rings))); st.add_vertex(d)
 			st.set_uv(Vector2(float(iseg + 1) / float(segs), float(ir + 1) / float(rings))); st.add_vertex(c)
 	st.generate_normals()
-	return st.commit()
+	var res := st.commit()
+	_kabuto_dome_cache[ckey] = res
+	return res

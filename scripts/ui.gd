@@ -111,6 +111,49 @@ var _last_p_style_id: int = -1
 var _last_p_acc_id: int = -1
 var _last_p_awakened: bool = false
 var _last_p_awakening_stage: int = 0
+var _hud_cache_p_hp_f: float = -1.0
+var _hud_cache_p_mhp_f: float = -1.0
+var _hud_cache_p_hp_i: int = -1
+var _hud_cache_p_mhp_i: int = -1
+var _hud_cache_p_mp_f: float = -1.0
+var _hud_cache_p_mmp_f: float = -1.0
+var _hud_cache_p_mp_i: int = -1
+var _hud_cache_p_sp_ready: int = -1
+var _hud_cache_p_gd_f: float = -1.0
+var _hud_cache_p_mgd_f: float = -1.0
+var _hud_cache_p_gd_pct: int = -1
+var _hud_cache_p_awk_mode: int = -1
+var _hud_cache_p_awk_val: int = -1
+var _hud_cache_p_awk_bar_val: float = -1.0
+var _hud_cache_p_awk_max: float = -1.0
+var _hud_cache_p_awk_btn_vis: int = -1
+var _hud_cache_p_stocks: int = -999
+var _hud_cache_p_max_stocks: int = -999
+var _hud_cache_p_hq: int = -1
+var _hud_cache_p_item_type: int = -999
+var _hud_cache_p_item_dur: int = -999
+var _hud_cache_p_pve_active: int = -1
+var _hud_cache_p_pve_enh: int = -1
+var _hud_cache_p_pve_sh: int = -1
+var _hud_cache_p_pve_bcnt: int = -1
+var _hud_cache_p_pve_atkx100: int = -1
+var _hud_cache_boss_id: int = 0
+var _hud_cache_boss_vis: int = -1
+var _hud_cache_boss_hp_f: float = -1.0
+var _hud_cache_boss_mhp_f: float = -1.0
+var _hud_cache_boss_hp_i: int = -1
+var _hud_cache_boss_mhp_i: int = -1
+var _hud_cache_boss_phase: String = ""
+var _hud_cache_boss_st_vis: int = -1
+var _hud_cache_boss_st_f: float = -1.0
+var _hud_cache_boss_st_max: float = -1.0
+var _hud_cache_boss_st_mode: int = -1
+var _hud_cache_boss_st_pct: int = -1
+var _stock_str_cache: Dictionary = {}
+var _lobby_dirty: bool = true
+var _room_dirty: bool = true
+var _myroom_dirty: bool = true
+var _challenge_list_dirty: bool = true
 
 # Top-Center Mode Pill, HQ Dock, & Boss HP Bar
 var _mode_pill_lbl: Label
@@ -131,6 +174,7 @@ var _boss_fighter: FighterBase = null
 # Top-Right Dynamic Opponents / Allies Stack
 var _others_container: VBoxContainer
 var _other_cards: Dictionary = {}
+var _other_card_entries: Array[Dictionary] = []
 
 # Bottom Quick Loadout Dock (Styles F1~F4 + Universe Switcher + 18 Accessories!)
 var _quick_style_btns: Dictionary = {}
@@ -440,11 +484,35 @@ func bind_fighters_list(player: FighterBase, all_fighters: Array) -> void:
 			_boss_hp_trail.max_value = _boss_fighter.max_hp
 			_boss_hp_trail.value = _boss_fighter.hp
 
+	_hud_cache_p_hp_f = -1.0
+	_hud_cache_p_mhp_f = -1.0
+	_hud_cache_p_mp_f = -1.0
+	_hud_cache_p_mmp_f = -1.0
+	_hud_cache_p_gd_f = -1.0
+	_hud_cache_p_mgd_f = -1.0
+	_hud_cache_p_awk_mode = -1
+	_hud_cache_p_stocks = -999
+	_hud_cache_p_item_type = -999
+	_hud_cache_p_pve_active = -1
+	_hud_cache_boss_id = 0
+	_hud_cache_boss_vis = -1
+	_hud_cache_boss_hp_f = -1.0
+	_hud_cache_boss_mhp_f = -1.0
+	_hud_cache_boss_phase = ""
+	_hud_cache_boss_st_vis = -1
+	_hud_cache_boss_st_mode = -1
+
 	_rebuild_other_cards()
 	_refresh_hud()
-	_refresh_lobby_overlay()
-	_refresh_room_overlay()
-	_refresh_myroom_overlay()
+	_lobby_dirty = true
+	_room_dirty = true
+	_myroom_dirty = true
+	if _lobby_overlay != null and _lobby_overlay.visible:
+		_refresh_lobby_overlay()
+	if _room_overlay != null and _room_overlay.visible:
+		_refresh_room_overlay()
+	if _myroom_overlay != null and _myroom_overlay.visible:
+		_refresh_myroom_overlay()
 
 func refresh_mode_ui() -> void:
 	if _main == null:
@@ -481,9 +549,15 @@ func refresh_mode_ui() -> void:
 		if _main.is_online_match and _main.net and _main.net.current_ping_ms >= 0:
 			_mode_pill_lbl.text += "  |  %dms" % _main.net.current_ping_ms
 	_update_dummy_btn_label()
-	_refresh_lobby_overlay()
-	_refresh_room_overlay()
-	_refresh_myroom_overlay()
+	_lobby_dirty = true
+	_room_dirty = true
+	_myroom_dirty = true
+	if _lobby_overlay != null and _lobby_overlay.visible:
+		_refresh_lobby_overlay()
+	if _room_overlay != null and _room_overlay.visible:
+		_refresh_room_overlay()
+	if _myroom_overlay != null and _myroom_overlay.visible:
+		_refresh_myroom_overlay()
 
 func _mode_to_net_str(mode: MainGame.GameMode) -> String:
 	match mode:
@@ -664,6 +738,7 @@ func close_all_modals() -> void:
 	if _main:
 		_main.set_menu_open(false)
 	_sync_preview_viewports()
+	_refresh_hud()
 	call_deferred("_apply_responsive_layout")
 	var vp := get_viewport()
 	if vp and vp.gui_get_focus_owner() != null:
@@ -691,15 +766,16 @@ func _focus_control(ctrl: Control) -> void:
 
 func _sync_preview_viewports() -> void:
 	var is_headless := (DisplayServer.get_name() == "headless")
+	var any_pve_modal := (_pve_buff_overlay != null and _pve_buff_overlay.visible) or (_pve_result_overlay != null and _pve_result_overlay.visible)
 	var lobby_vp: SubViewport = _lobby_preview.get("viewport", null)
 	if lobby_vp:
-		var want_lobby := (not is_headless) and _lobby_overlay != null and _lobby_overlay.visible
+		var want_lobby := (not is_headless) and (not any_pve_modal) and _lobby_overlay != null and _lobby_overlay.visible
 		lobby_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if want_lobby else SubViewport.UPDATE_DISABLED
 	var myroom_vp: SubViewport = _myroom_preview.get("viewport", null)
 	if myroom_vp:
-		var want_myroom := (not is_headless) and _myroom_overlay != null and _myroom_overlay.visible
+		var want_myroom := (not is_headless) and (not any_pve_modal) and _myroom_overlay != null and _myroom_overlay.visible
 		myroom_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if want_myroom else SubViewport.UPDATE_DISABLED
-	var want_room := (not is_headless) and _room_overlay != null and _room_overlay.visible
+	var want_room := (not is_headless) and (not any_pve_modal) and _room_overlay != null and _room_overlay.visible
 	var slots_arr: Array = _room_3d_stage.get("slots", [])
 	for sl_v in slots_arr:
 		var sl: Dictionary = sl_v
@@ -963,42 +1039,49 @@ func _process(delta: float) -> void:
 		if _banner_timer <= 0.0:
 			_banner_panel.visible = false
 
-	# Smooth fighting-game delayed damage trail bars
-	var trail_spd := delta * 46.0
-	if _p_hp_trail and _p_hp_bar:
-		if _p_hp_trail.value > _p_hp_bar.value:
-			_p_hp_trail.value = move_toward(_p_hp_trail.value, _p_hp_bar.value, trail_spd)
-		else:
-			_p_hp_trail.value = _p_hp_bar.value
+	# Smooth fighting-game delayed damage trail bars (zero work / writes when HUD hidden or settled)
+	if _hud_layer != null and _hud_layer.visible:
+		var trail_spd := delta * 46.0
+		if _p_hp_trail and _p_hp_bar:
+			var pv := _p_hp_bar.value
+			var ptv := _p_hp_trail.value
+			if ptv > pv:
+				_p_hp_trail.value = move_toward(ptv, pv, trail_spd)
+			elif ptv != pv:
+				_p_hp_trail.value = pv
 
-	if _boss_hp_trail and _boss_hp_bar and _boss_panel and _boss_panel.visible:
-		if _boss_hp_trail.value > _boss_hp_bar.value:
-			_boss_hp_trail.value = move_toward(_boss_hp_trail.value, _boss_hp_bar.value, trail_spd * 1.4)
-		else:
-			_boss_hp_trail.value = _boss_hp_bar.value
+		if _boss_hp_trail and _boss_hp_bar and _boss_panel and _boss_panel.visible:
+			var bv := _boss_hp_bar.value
+			var btv := _boss_hp_trail.value
+			if btv > bv:
+				_boss_hp_trail.value = move_toward(btv, bv, trail_spd * 1.4)
+			elif btv != bv:
+				_boss_hp_trail.value = bv
 
-	for f in _other_cards.keys():
-		if not is_instance_valid(f):
-			continue
-		var refs: Dictionary = _other_cards[f]
-		var tr: ProgressBar = refs["hp_trail"]
-		var hb: ProgressBar = refs["hp_bar"]
-		if tr.value > hb.value:
-			tr.value = move_toward(tr.value, hb.value, trail_spd)
-		else:
-			tr.value = hb.value
+		for i in _other_card_entries.size():
+			var refs: Dictionary = _other_card_entries[i]
+			var tr: ProgressBar = refs["hp_trail"]
+			var hb: ProgressBar = refs["hp_bar"]
+			var hv := hb.value
+			var tv := tr.value
+			if tv > hv:
+				tr.value = move_toward(tv, hv, trail_spd)
+			elif tv != hv:
+				tr.value = hv
 
-	if _combo_box != null and _combo_box.visible and _combo_pop_scale > 1.0:
-		_combo_pop_scale = lerpf(_combo_pop_scale, 1.0, clampf(delta * 16.0, 0.0, 1.0))
-		if absf(_combo_pop_scale - 1.0) < 0.005:
-			_combo_pop_scale = 1.0
-		_combo_box.pivot_offset = Vector2(_combo_box.size.x, _combo_box.size.y * 0.5)
-		_combo_box.scale = Vector2.ONE * _combo_pop_scale
+		if _combo_box != null and _combo_box.visible and _combo_pop_scale > 1.0:
+			_combo_pop_scale = lerpf(_combo_pop_scale, 1.0, clampf(delta * 16.0, 0.0, 1.0))
+			if absf(_combo_pop_scale - 1.0) < 0.005:
+				_combo_pop_scale = 1.0
+			var piv_tgt := Vector2(_combo_box.size.x, _combo_box.size.y * 0.5)
+			if _combo_box.pivot_offset != piv_tgt:
+				_combo_box.pivot_offset = piv_tgt
+			_combo_box.scale = Vector2.ONE * _combo_pop_scale
 
-	if _combo_milestone_timer > 0.0:
-		_combo_milestone_timer -= delta
-		if _combo_milestone_timer <= 0.0 and _combo_milestone_lbl:
-			_combo_milestone_lbl.visible = false
+		if _combo_milestone_timer > 0.0:
+			_combo_milestone_timer -= delta
+			if _combo_milestone_timer <= 0.0 and _combo_milestone_lbl:
+				_combo_milestone_lbl.visible = false
 
 	# Tick Shonen [Q] Awakening Slanted Cut-In (0.9s total: snap-in -> hold -> fade)
 	if _cutin_timer > 0.0 and _cutin_root != null:
@@ -1106,6 +1189,7 @@ func reset_banners() -> void:
 		_pve_buff_overlay.visible = false
 	if _pve_result_overlay:
 		_pve_result_overlay.visible = false
+	_sync_preview_viewports()
 	_cutin_timer = 0.0
 	if _cutin_root:
 		_cutin_root.visible = false
@@ -1146,6 +1230,7 @@ func _rebuild_other_cards() -> void:
 	for c in _others_container.get_children():
 		c.queue_free()
 	_other_cards.clear()
+	_other_card_entries.clear()
 
 	for f in _fighters:
 		if f == _player or not is_instance_valid(f):
@@ -1186,7 +1271,8 @@ func _rebuild_other_cards() -> void:
 		var gd_row := _make_slim_bar_row("GD", COL_CYAN, 7, false, 24, true)
 		v.add_child(gd_row["container"])
 
-		_other_cards[f] = {
+		var entry := {
+			"fighter": f,
 			"title": title_lbl,
 			"hp_bar": hp_row["bar"],
 			"hp_trail": hp_row["trail"],
@@ -1194,30 +1280,46 @@ func _rebuild_other_cards() -> void:
 			"gd_bar": gd_row["bar"],
 			"gd_fill": gd_row["fill"],
 			"stocks_lbl": stock_lbl,
+			"c_name": "",
+			"c_hp_f": -1.0,
+			"c_mhp_f": -1.0,
+			"c_hp_i": -1,
+			"c_mhp_i": -1,
+			"c_gd_f": -1.0,
+			"c_mgd_f": -1.0,
+			"c_gd_pct": -1,
+			"c_stocks": -999,
+			"c_max_s": -999,
+			"c_hq": -1,
 		}
+		_other_cards[f] = entry
+		_other_card_entries.append(entry)
 
 func _refresh_hud() -> void:
+	var hud_visible := (_hud_layer == null or _hud_layer.visible)
 	if is_instance_valid(_player):
-		var acc_name: String = str(_player.accessory_cfg.get("name", ""))
-		var acc_col: Color = _player.accessory_cfg.get("color", COL_GOLD)
-		var acc_univ: String = str(_player.accessory_cfg.get("universe", "원피스"))
-		var style_name: String = str(_player.style_cfg.get("name", ""))
-		var style_col: Color = _player.style_cfg.get("color", COL_CYAN)
-
 		var style_changed := (int(_player.style_id) != _last_p_style_id)
 		var acc_changed := (int(_player.accessory_id) != _last_p_acc_id)
 		var awk_stage_now: int = _player.awakening_stage if "awakening_stage" in _player else (1 if _player.is_awakened else 0)
 		var awk_changed := (_player.is_awakened != _last_p_awakened) or (awk_stage_now != _last_p_awakening_stage)
 		if _player.is_awakened and (not _last_p_awakened or awk_stage_now > _last_p_awakening_stage):
 			if _hud_layer != null and _hud_layer.visible:
+				var acc_name_c: String = str(_player.accessory_cfg.get("name", ""))
+				var style_name_c: String = str(_player.style_cfg.get("name", ""))
 				var aw_info := CharacterStyleData.get_awakening_info(_player.accessory_id)
 				var aw_title := str(aw_info.get("title", "각성 발동!!"))
 				var aw_col: Color = aw_info.get("color", COL_GOLD)
 				if awk_stage_now >= 2 and _player.accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO:
 					aw_title = "2단계 각성 · 청룡 인수형!!"
 					aw_col = Color(0.68, 0.24, 1.0)
-				show_awakening_cutin(aw_title, aw_col, "%s · %s" % [style_name, acc_name])
+				show_awakening_cutin(aw_title, aw_col, "%s · %s" % [style_name_c, acc_name_c])
+
 		if style_changed or acc_changed:
+			var acc_name: String = str(_player.accessory_cfg.get("name", ""))
+			var acc_col: Color = _player.accessory_cfg.get("color", COL_GOLD)
+			var acc_univ: String = str(_player.accessory_cfg.get("universe", "원피스"))
+			var style_name: String = str(_player.style_cfg.get("name", ""))
+			var style_col: Color = _player.style_cfg.get("color", COL_CYAN)
 			_p_name_lbl.text = _format_player_hud_name(_player.fighter_name, style_name)
 			_p_acc_chip.text = "[%s] %s" % [acc_univ, acc_name]
 			_p_acc_chip.add_theme_color_override("font_color", acc_col.lightened(0.28))
@@ -1236,75 +1338,154 @@ func _refresh_hud() -> void:
 			if _p_badge_lbl:
 				_p_badge_lbl.text = style_name.substr(0, 1)
 
-		_p_hp_bar.max_value = _player.max_hp
-		_p_hp_bar.value = _player.hp
-		_p_hp_trail.max_value = _player.max_hp
-		_p_hp_val_lbl.text = "%d / %d" % [int(ceil(_player.hp)), int(_player.max_hp)]
+		if hud_visible:
+			var p_mhp := _player.max_hp
+			var p_hp := _player.hp
+			if p_mhp != _hud_cache_p_mhp_f:
+				_hud_cache_p_mhp_f = p_mhp
+				_p_hp_bar.max_value = p_mhp
+				_p_hp_trail.max_value = p_mhp
+			if p_hp != _hud_cache_p_hp_f:
+				_hud_cache_p_hp_f = p_hp
+				_p_hp_bar.value = p_hp
+			var p_hp_i := int(ceil(p_hp))
+			var p_mhp_i := int(p_mhp)
+			if p_hp_i != _hud_cache_p_hp_i or p_mhp_i != _hud_cache_p_mhp_i:
+				_hud_cache_p_hp_i = p_hp_i
+				_hud_cache_p_mhp_i = p_mhp_i
+				_p_hp_val_lbl.text = "%d / %d" % [p_hp_i, p_mhp_i]
 
-		_p_mp_bar.max_value = _player.max_mp
-		_p_mp_bar.value = _player.mp
-		var sp_ready := _player.mp >= float(_player.accessory_cfg.get("mp_cost", 25.0))
-		_p_mp_val_lbl.text = "%d%s" % [int(floor(_player.mp)), " MAX" if sp_ready else ""]
-		if _p_mp_fill:
-			_p_mp_fill.bg_color = Color(0.24, 0.78, 0.98) if sp_ready else Color(0.22, 0.42, 0.72)
+			var p_mmp := _player.max_mp
+			var p_mp := _player.mp
+			if p_mmp != _hud_cache_p_mmp_f:
+				_hud_cache_p_mmp_f = p_mmp
+				_p_mp_bar.max_value = p_mmp
+			if p_mp != _hud_cache_p_mp_f:
+				_hud_cache_p_mp_f = p_mp
+				_p_mp_bar.value = p_mp
+			var sp_ready := p_mp >= float(_player.accessory_cfg.get("mp_cost", 25.0))
+			var sp_ready_i := 1 if sp_ready else 0
+			var p_mp_i := int(floor(p_mp))
+			if p_mp_i != _hud_cache_p_mp_i or sp_ready_i != _hud_cache_p_sp_ready:
+				_hud_cache_p_mp_i = p_mp_i
+				_p_mp_val_lbl.text = "%d%s" % [p_mp_i, " MAX" if sp_ready else ""]
+			if sp_ready_i != _hud_cache_p_sp_ready:
+				_hud_cache_p_sp_ready = sp_ready_i
+				if _p_mp_fill:
+					_p_mp_fill.bg_color = Color(0.24, 0.78, 0.98) if sp_ready else Color(0.22, 0.42, 0.72)
 
-		var p_gd_ratio := clampf(_player.guard_hp / maxf(_player.max_guard_hp, 1.0), 0.0, 1.0)
-		_p_gd_bar.max_value = _player.max_guard_hp
-		_p_gd_bar.value = _player.guard_hp
-		_p_gd_val_lbl.text = "%d%%" % int(round(p_gd_ratio * 100.0))
-		_p_gd_fill.bg_color = _guard_color(p_gd_ratio)
+			var p_mgd := _player.max_guard_hp
+			var p_gd := _player.guard_hp
+			if p_mgd != _hud_cache_p_mgd_f:
+				_hud_cache_p_mgd_f = p_mgd
+				_p_gd_bar.max_value = p_mgd
+			if p_gd != _hud_cache_p_gd_f or p_mgd != _hud_cache_p_mgd_f:
+				_hud_cache_p_gd_f = p_gd
+				_p_gd_bar.value = p_gd
+				var p_gd_ratio := clampf(p_gd / maxf(p_mgd, 1.0), 0.0, 1.0)
+				var gd_pct := int(round(p_gd_ratio * 100.0))
+				if gd_pct != _hud_cache_p_gd_pct:
+					_hud_cache_p_gd_pct = gd_pct
+					_p_gd_val_lbl.text = "%d%%" % gd_pct
+					_p_gd_fill.bg_color = _guard_color(p_gd_ratio)
 
-		if _p_awk_bar:
-			_p_awk_bar.max_value = _player.max_awakening_gauge
-			if _player.is_awakened:
-				_p_awk_bar.value = clampf((_player.awakening_timer / maxf(FighterBase.AWAKENING_DURATION, 0.01)) * _player.max_awakening_gauge, 0.0, _player.max_awakening_gauge)
-				_p_awk_val_lbl.text = "각성 %.1fs" % maxf(_player.awakening_timer, 0.0)
-				_p_awk_fill.bg_color = Color(1.0, 0.78, 0.18)
-			elif _player.awakening_gauge >= _player.max_awakening_gauge:
-				_p_awk_bar.value = _player.max_awakening_gauge
-				_p_awk_val_lbl.text = "[Q] READY!"
-				_p_awk_fill.bg_color = Color(1.0, 0.56, 0.14)
-			else:
-				_p_awk_bar.value = _player.awakening_gauge
-				_p_awk_val_lbl.text = "%d%%" % int(floor(_player.awakening_gauge))
-				_p_awk_fill.bg_color = Color(0.86, 0.42, 0.14)
-		if _p_awk_btn:
-			_p_awk_btn.visible = (not _player.is_awakened and _player.awakening_gauge >= _player.max_awakening_gauge)
+			if _p_awk_bar:
+				var awk_max := _player.max_awakening_gauge
+				if awk_max != _hud_cache_p_awk_max:
+					_hud_cache_p_awk_max = awk_max
+					_p_awk_bar.max_value = awk_max
+				var awk_mode := 2 if _player.is_awakened else (1 if _player.awakening_gauge >= awk_max else 0)
+				var awk_bar_val := 0.0
+				var awk_disp_val := 0
+				if awk_mode == 2:
+					var t_clamp := maxf(_player.awakening_timer, 0.0)
+					awk_bar_val = clampf((t_clamp / maxf(FighterBase.AWAKENING_DURATION, 0.01)) * awk_max, 0.0, awk_max)
+					awk_disp_val = int(round(t_clamp * 10.0))
+				elif awk_mode == 1:
+					awk_bar_val = awk_max
+					awk_disp_val = 100
+				else:
+					awk_bar_val = _player.awakening_gauge
+					awk_disp_val = int(floor(_player.awakening_gauge))
+				if awk_bar_val != _hud_cache_p_awk_bar_val:
+					_hud_cache_p_awk_bar_val = awk_bar_val
+					_p_awk_bar.value = awk_bar_val
+				if awk_mode != _hud_cache_p_awk_mode or awk_disp_val != _hud_cache_p_awk_val:
+					_hud_cache_p_awk_val = awk_disp_val
+					if awk_mode == 2:
+						_p_awk_val_lbl.text = "각성 %.1fs" % maxf(_player.awakening_timer, 0.0)
+					elif awk_mode == 1:
+						_p_awk_val_lbl.text = "[Q] READY!"
+					else:
+						_p_awk_val_lbl.text = "%d%%" % awk_disp_val
+				if awk_mode != _hud_cache_p_awk_mode:
+					_hud_cache_p_awk_mode = awk_mode
+					if awk_mode == 2:
+						_p_awk_fill.bg_color = Color(1.0, 0.78, 0.18)
+					elif awk_mode == 1:
+						_p_awk_fill.bg_color = Color(1.0, 0.56, 0.14)
+					else:
+						_p_awk_fill.bg_color = Color(0.86, 0.42, 0.14)
+			if _p_awk_btn:
+				var awk_btn_vis := 1 if (not _player.is_awakened and _player.awakening_gauge >= _player.max_awakening_gauge) else 0
+				if awk_btn_vis != _hud_cache_p_awk_btn_vis:
+					_hud_cache_p_awk_btn_vis = awk_btn_vis
+					_p_awk_btn.visible = (awk_btn_vis == 1)
 
-		var is_hq := (_main != null and _main.current_mode == MainGame.GameMode.HQ_TRAINING)
-		_p_stocks_lbl.text = "∞" if is_hq else _format_stocks(_player.stocks, _main.match_stocks if _main else 3)
+			var is_hq := (_main != null and _main.current_mode == MainGame.GameMode.HQ_TRAINING)
+			var hq_i := 1 if is_hq else 0
+			var max_p_stocks := _main.match_stocks if _main else 3
+			if hq_i != _hud_cache_p_hq or _player.stocks != _hud_cache_p_stocks or max_p_stocks != _hud_cache_p_max_stocks:
+				_hud_cache_p_hq = hq_i
+				_hud_cache_p_stocks = _player.stocks
+				_hud_cache_p_max_stocks = max_p_stocks
+				_p_stocks_lbl.text = "∞" if is_hq else _format_stocks(_player.stocks, max_p_stocks)
 
-		if _player.held_item_type == FieldItem.ItemType.POWER_BAT:
-			_p_item_lbl.text = "장착 아이템: 파워 배트 (%d회)" % _player.held_item_durability
-			_p_item_chip.visible = true
-		elif _player.held_item_type == FieldItem.ItemType.BOMB:
-			_p_item_lbl.text = "장착 아이템: 폭탄 (C/X 투척)"
-			_p_item_chip.visible = true
-		else:
-			_p_item_chip.visible = false
+			var it_type: int = int(_player.held_item_type)
+			var it_dur: int = int(_player.held_item_durability)
+			if it_type != _hud_cache_p_item_type or it_dur != _hud_cache_p_item_dur:
+				_hud_cache_p_item_type = it_type
+				_hud_cache_p_item_dur = it_dur
+				if it_type == FieldItem.ItemType.POWER_BAT:
+					_p_item_lbl.text = "장착 아이템: 파워 배트 (%d회)" % it_dur
+					_p_item_chip.visible = true
+				elif it_type == FieldItem.ItemType.BOMB:
+					_p_item_lbl.text = "장착 아이템: 폭탄 (C/X 투척)"
+					_p_item_chip.visible = true
+				else:
+					_p_item_chip.visible = false
 
-		if _p_pve_chip and _p_pve_lbl:
-			var is_pve_now := (_main != null and (_main.current_mode in [MainGame.GameMode.CHALLENGE, MainGame.GameMode.TOWER, MainGame.GameMode.RAID]))
-			if is_pve_now and _main.pve != null:
-				var mods := _main.pve.get_aggregated_modifiers()
-				var enh_lv := _main.progression.get_enhance_level(_player.accessory_id) if _main.progression else 0
-				var sh_i := int(ceil(_player.pve_shield_hp)) if "pve_shield_hp" in _player else 0
-				var b_cnt := int(mods.get("buff_count", 0))
-				var atk_m := float(mods.get("atk_mult", 1.0)) * (_player.pve_atk_mult if "pve_atk_mult" in _player else 1.0)
-				var parts: Array[String] = []
-				if enh_lv > 0:
-					parts.append("강화+%d" % enh_lv)
-				if sh_i > 0:
-					parts.append("실드 %d" % sh_i)
-				if b_cnt > 0:
-					parts.append("버프 %d종" % b_cnt)
-				if atk_m > 1.01:
-					parts.append("ATK×%.2f" % atk_m)
-				_p_pve_chip.visible = not parts.is_empty()
-				if _p_pve_chip.visible:
-					_p_pve_lbl.text = "PVE | " + " · ".join(parts)
-			else:
-				_p_pve_chip.visible = false
+			if _p_pve_chip and _p_pve_lbl:
+				var is_pve_now := (_main != null and (_main.current_mode in [MainGame.GameMode.CHALLENGE, MainGame.GameMode.TOWER, MainGame.GameMode.RAID]))
+				var pve_act_i := 1 if (is_pve_now and _main.pve != null) else 0
+				if pve_act_i == 1:
+					var mods := _main.pve.get_aggregated_modifiers()
+					var enh_lv := _main.progression.get_enhance_level(_player.accessory_id) if _main.progression else 0
+					var sh_i := int(ceil(_player.pve_shield_hp)) if "pve_shield_hp" in _player else 0
+					var b_cnt := int(mods.get("buff_count", 0))
+					var atk_m := float(mods.get("atk_mult", 1.0)) * (_player.pve_atk_mult if "pve_atk_mult" in _player else 1.0)
+					var atk_x100 := int(round(atk_m * 100.0))
+					if pve_act_i != _hud_cache_p_pve_active or enh_lv != _hud_cache_p_pve_enh or sh_i != _hud_cache_p_pve_sh or b_cnt != _hud_cache_p_pve_bcnt or atk_x100 != _hud_cache_p_pve_atkx100:
+						_hud_cache_p_pve_active = pve_act_i
+						_hud_cache_p_pve_enh = enh_lv
+						_hud_cache_p_pve_sh = sh_i
+						_hud_cache_p_pve_bcnt = b_cnt
+						_hud_cache_p_pve_atkx100 = atk_x100
+						var parts: Array[String] = []
+						if enh_lv > 0:
+							parts.append("강화+%d" % enh_lv)
+						if sh_i > 0:
+							parts.append("실드 %d" % sh_i)
+						if b_cnt > 0:
+							parts.append("버프 %d종" % b_cnt)
+						if atk_m > 1.01:
+							parts.append("ATK×%.2f" % atk_m)
+						_p_pve_chip.visible = not parts.is_empty()
+						if _p_pve_chip.visible:
+							_p_pve_lbl.text = "PVE | " + " · ".join(parts)
+				elif _hud_cache_p_pve_active != 0:
+					_hud_cache_p_pve_active = 0
+					_p_pve_chip.visible = false
 
 		if style_changed or acc_changed or awk_changed:
 			_last_p_style_id = int(_player.style_id)
@@ -1313,8 +1494,9 @@ func _refresh_hud() -> void:
 			_last_p_awakening_stage = awk_stage_now
 			_refresh_command_sheet()
 
-			if acc_univ != "" and acc_univ != _dock_universe and acc_univ in UNIVERSE_ORDER:
-				_dock_universe = acc_univ
+			var acc_univ_s: String = str(_player.accessory_cfg.get("universe", "원피스"))
+			if acc_univ_s != "" and acc_univ_s != _dock_universe and acc_univ_s in UNIVERSE_ORDER:
+				_dock_universe = acc_univ_s
 				_rebuild_dock_accessories()
 
 			for s_id in _quick_style_btns.keys():
@@ -1323,6 +1505,9 @@ func _refresh_hud() -> void:
 				var acfg := CharacterStyleData.get_accessory_config(a_id)
 				_style_dock_btn(_quick_acc_btns[a_id], a_id == _player.accessory_id, acfg.get("color", COL_GOLD))
 
+			_lobby_dirty = true
+			_room_dirty = true
+			_myroom_dirty = true
 			if _lobby_overlay != null and _lobby_overlay.visible:
 				_refresh_lobby_loadout_display()
 			if _room_overlay != null and _room_overlay.visible:
@@ -1330,78 +1515,145 @@ func _refresh_hud() -> void:
 			if _myroom_overlay != null and _myroom_overlay.visible:
 				_sync_preview_rig(_myroom_preview)
 
+	if not hud_visible:
+		return
+
 	if is_instance_valid(_boss_fighter) and _boss_panel and _boss_panel.visible:
-		_boss_hp_bar.max_value = _boss_fighter.max_hp
-		_boss_hp_bar.value = _boss_fighter.hp
-		_boss_hp_trail.max_value = _boss_fighter.max_hp
-		_boss_hp_lbl.text = "%d / %d" % [int(ceil(_boss_fighter.hp)), int(_boss_fighter.max_hp)]
 		refresh_pve_boss_hud()
 
 	var max_s := _main.match_stocks if _main else 3
 	var hq_flag := (_main != null and _main.current_mode == MainGame.GameMode.HQ_TRAINING)
-	for f in _other_cards.keys():
+	var hq_int := 1 if hq_flag else 0
+	for i in _other_card_entries.size():
+		var refs: Dictionary = _other_card_entries[i]
+		var f: FighterBase = refs["fighter"]
 		if not is_instance_valid(f):
 			continue
-		var refs: Dictionary = _other_cards[f]
-		refs["title"].text = f.fighter_name
-		refs["hp_bar"].max_value = f.max_hp
-		refs["hp_bar"].value = f.hp
-		refs["hp_trail"].max_value = f.max_hp
-		refs["hp_lbl"].text = "%d/%d" % [int(ceil(f.hp)), int(f.max_hp)]
-		var f_gd_ratio := clampf(f.guard_hp / maxf(f.max_guard_hp, 1.0), 0.0, 1.0)
-		refs["gd_bar"].max_value = f.max_guard_hp
-		refs["gd_bar"].value = f.guard_hp
-		refs["gd_fill"].bg_color = _guard_color(f_gd_ratio)
-		refs["stocks_lbl"].text = "∞" if hq_flag else _format_stocks(f.stocks, max_s)
+		if refs["c_name"] != f.fighter_name:
+			refs["c_name"] = f.fighter_name
+			refs["title"].text = f.fighter_name
+		var f_mhp := f.max_hp
+		var f_hp := f.hp
+		if refs["c_mhp_f"] != f_mhp:
+			refs["c_mhp_f"] = f_mhp
+			refs["hp_bar"].max_value = f_mhp
+			refs["hp_trail"].max_value = f_mhp
+		if refs["c_hp_f"] != f_hp:
+			refs["c_hp_f"] = f_hp
+			refs["hp_bar"].value = f_hp
+		var f_hp_i := int(ceil(f_hp))
+		var f_mhp_i := int(f_mhp)
+		if refs["c_hp_i"] != f_hp_i or refs["c_mhp_i"] != f_mhp_i:
+			refs["c_hp_i"] = f_hp_i
+			refs["c_mhp_i"] = f_mhp_i
+			refs["hp_lbl"].text = "%d/%d" % [f_hp_i, f_mhp_i]
+		var f_mgd := f.max_guard_hp
+		var f_gd := f.guard_hp
+		if refs["c_mgd_f"] != f_mgd:
+			refs["c_mgd_f"] = f_mgd
+			refs["gd_bar"].max_value = f_mgd
+		if refs["c_gd_f"] != f_gd or refs["c_mgd_f"] != f_mgd:
+			refs["c_gd_f"] = f_gd
+			refs["gd_bar"].value = f_gd
+			var f_gd_ratio := clampf(f_gd / maxf(f_mgd, 1.0), 0.0, 1.0)
+			var f_gd_pct := int(round(f_gd_ratio * 100.0))
+			if refs["c_gd_pct"] != f_gd_pct:
+				refs["c_gd_pct"] = f_gd_pct
+				refs["gd_fill"].bg_color = _guard_color(f_gd_ratio)
+		if refs["c_hq"] != hq_int or refs["c_stocks"] != f.stocks or refs["c_max_s"] != max_s:
+			refs["c_hq"] = hq_int
+			refs["c_stocks"] = f.stocks
+			refs["c_max_s"] = max_s
+			refs["stocks_lbl"].text = "∞" if hq_flag else _format_stocks(f.stocks, max_s)
 
 func refresh_pve_boss_hud() -> void:
 	if _boss_panel == null:
 		return
 	var has_boss := is_instance_valid(_boss_fighter) and not _boss_fighter.is_dead_or_respawning
+	var vis_i := 1 if has_boss else 0
 	if not has_boss:
-		_boss_panel.visible = false
+		if _hud_cache_boss_vis != 0:
+			_hud_cache_boss_vis = 0
+			_boss_panel.visible = false
 		return
-	_boss_panel.visible = true
-	_boss_hp_bar.max_value = _boss_fighter.max_hp
-	_boss_hp_bar.value = _boss_fighter.hp
-	_boss_hp_trail.max_value = _boss_fighter.max_hp
-	_boss_hp_lbl.text = "%d / %d" % [int(ceil(_boss_fighter.hp)), int(_boss_fighter.max_hp)]
+	if _hud_cache_boss_vis != 1:
+		_hud_cache_boss_vis = 1
+		_boss_panel.visible = true
+	var b_id := _boss_fighter.get_instance_id()
+	if b_id != _hud_cache_boss_id:
+		_hud_cache_boss_id = b_id
+		_hud_cache_boss_hp_f = -1.0
+		_hud_cache_boss_mhp_f = -1.0
+		_hud_cache_boss_hp_i = -1
+		_hud_cache_boss_mhp_i = -1
+		_hud_cache_boss_phase = ""
+		_hud_cache_boss_st_vis = -1
+		_hud_cache_boss_st_mode = -1
+	var b_mhp := _boss_fighter.max_hp
+	var b_hp := _boss_fighter.hp
+	if b_mhp != _hud_cache_boss_mhp_f:
+		_hud_cache_boss_mhp_f = b_mhp
+		_boss_hp_bar.max_value = b_mhp
+		_boss_hp_trail.max_value = b_mhp
+	if b_hp != _hud_cache_boss_hp_f:
+		_hud_cache_boss_hp_f = b_hp
+		_boss_hp_bar.value = b_hp
+	var b_hp_i := int(ceil(b_hp))
+	var b_mhp_i := int(b_mhp)
+	if b_hp_i != _hud_cache_boss_hp_i or b_mhp_i != _hud_cache_boss_mhp_i:
+		_hud_cache_boss_hp_i = b_hp_i
+		_hud_cache_boss_mhp_i = b_mhp_i
+		_boss_hp_lbl.text = "%d / %d" % [b_hp_i, b_mhp_i]
 
 	var bstate: Dictionary = _main.pve.get_boss_state() if (_main and _main.pve) else {}
 	var has_pve_boss := (not bstate.is_empty() and str(bstate.get("id", "")) != "")
+	var pve_b_i := 1 if has_pve_boss else 0
 	if _boss_phase_lbl:
-		_boss_phase_lbl.visible = has_pve_boss
 		if has_pve_boss:
-			if bool(bstate.get("is_staggered", false)):
-				_boss_phase_lbl.text = "GROGGY!! ×1.65"
-				_boss_phase_lbl.add_theme_color_override("font_color", COL_GOLD)
-			elif bool(bstate.get("is_invulnerable", false)):
-				_boss_phase_lbl.text = "각성 무적!"
-				_boss_phase_lbl.add_theme_color_override("font_color", COL_ORANGE)
-			elif bool(bstate.get("is_phase2", false)):
-				_boss_phase_lbl.text = "PHASE 2"
-				_boss_phase_lbl.add_theme_color_override("font_color", COL_CRIMSON.lightened(0.25))
-			else:
-				_boss_phase_lbl.text = "PHASE 1"
-				_boss_phase_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
+			var ph_key := "G" if bool(bstate.get("is_staggered", false)) else ("I" if bool(bstate.get("is_invulnerable", false)) else ("2" if bool(bstate.get("is_phase2", false)) else "1"))
+			if _hud_cache_boss_st_vis != pve_b_i:
+				_boss_phase_lbl.visible = true
+			if ph_key != _hud_cache_boss_phase:
+				_hud_cache_boss_phase = ph_key
+				if ph_key == "G":
+					_boss_phase_lbl.text = "GROGGY!! ×1.65"
+					_boss_phase_lbl.add_theme_color_override("font_color", COL_GOLD)
+				elif ph_key == "I":
+					_boss_phase_lbl.text = "각성 무적!"
+					_boss_phase_lbl.add_theme_color_override("font_color", COL_ORANGE)
+				elif ph_key == "2":
+					_boss_phase_lbl.text = "PHASE 2"
+					_boss_phase_lbl.add_theme_color_override("font_color", COL_CRIMSON.lightened(0.25))
+				else:
+					_boss_phase_lbl.text = "PHASE 1"
+					_boss_phase_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
+		elif _hud_cache_boss_st_vis != pve_b_i:
+			_boss_phase_lbl.visible = false
 	if _boss_stagger_bar and _boss_stagger_lbl:
 		var st_row := _boss_stagger_bar.get_parent() as Control
-		if st_row:
+		if st_row and _hud_cache_boss_st_vis != pve_b_i:
 			st_row.visible = has_pve_boss
 		if has_pve_boss:
 			var cur_st := float(bstate.get("stagger", 0.0))
 			var max_st := maxf(1.0, float(bstate.get("max_stagger", 100.0)))
-			_boss_stagger_bar.max_value = max_st
-			_boss_stagger_bar.value = cur_st
+			if max_st != _hud_cache_boss_st_max:
+				_hud_cache_boss_st_max = max_st
+				_boss_stagger_bar.max_value = max_st
+			if cur_st != _hud_cache_boss_st_f:
+				_hud_cache_boss_st_f = cur_st
+				_boss_stagger_bar.value = cur_st
 			var ratio := clampf(cur_st / max_st, 0.0, 1.0)
-			if bool(bstate.get("is_staggered", false)):
-				_boss_stagger_lbl.text = "BREAK!"
+			var is_brk := bool(bstate.get("is_staggered", false))
+			var st_mode := 2 if is_brk else (1 if ratio >= 0.75 else 0)
+			var st_pct := int(round(ratio * 100.0))
+			if st_mode != _hud_cache_boss_st_mode or st_pct != _hud_cache_boss_st_pct:
+				_hud_cache_boss_st_pct = st_pct
+				_boss_stagger_lbl.text = "BREAK!" if is_brk else ("%d%%" % st_pct)
+			if st_mode != _hud_cache_boss_st_mode:
+				_hud_cache_boss_st_mode = st_mode
 				if _boss_stagger_fill:
-					_boss_stagger_fill.bg_color = COL_CRIMSON
-			else:
-				_boss_stagger_lbl.text = "%d%%" % int(round(ratio * 100.0))
-				if _boss_stagger_fill:
-					_boss_stagger_fill.bg_color = COL_ORANGE if ratio >= 0.75 else COL_GOLD
+					_boss_stagger_fill.bg_color = COL_CRIMSON if st_mode == 2 else (COL_ORANGE if st_mode == 1 else COL_GOLD)
+	_hud_cache_boss_st_vis = pve_b_i
 
 func _guard_color(ratio: float) -> Color:
 	if ratio >= 0.70:
@@ -1412,10 +1664,16 @@ func _guard_color(ratio: float) -> Color:
 
 func _format_stocks(count: int, total: int = 3) -> String:
 	var cap := maxi(1, mini(total, 5))
+	var clamped_cnt := clampi(count, 0, cap)
+	var key := (cap << 8) | clamped_cnt
+	if _stock_str_cache.has(key):
+		return _stock_str_cache[key]
 	var parts: Array[String] = []
 	for i in cap:
-		parts.append("◆" if i < count else "◇")
-	return " ".join(parts)
+		parts.append("◆" if i < clamped_cnt else "◇")
+	var res := " ".join(parts)
+	_stock_str_cache[key] = res
+	return res
 
 func _update_dummy_btn_label() -> void:
 	if _dummy_btn == null or _main == null:
@@ -2157,7 +2415,16 @@ func _create_pedestal_viewport_rig(interactive_drag: bool, is_room_slot: bool, b
 	var vp := SubViewport.new()
 	vp.own_world_3d = true
 	vp.transparent_bg = false
-	vp.msaa_3d = Viewport.MSAA_DISABLED if OS.has_feature("web") else Viewport.MSAA_2X
+	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.positional_shadow_atlas_size = 0
+	vp.use_hdr_2d = false
+	vp.use_occlusion_culling = false
+	vp.physics_object_picking = false
+	vp.gui_disable_input = true
+	vp.audio_listener_enable_2d = false
+	vp.audio_listener_enable_3d = false
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = 0.70 if OS.has_feature("web") else (0.75 if is_room_slot else 0.85)
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	svc.add_child(vp)
 
@@ -2459,11 +2726,17 @@ func _create_3d_preview_stage(interactive_drag: bool, min_size: Vector2) -> Dict
 func _sync_preview_rig(stage: Dictionary) -> void:
 	if stage.is_empty() or not is_instance_valid(_player):
 		return
+	var acc_col: Color = _player.accessory_cfg.get("color", COL_CYAN)
+	var awk_st_now: int = _player.awakening_stage if "awakening_stage" in _player else (1 if _player.is_awakened else 0)
+	var sig := "%d:%d:%s:%d:%s" % [int(_player.style_id), int(_player.accessory_id), str(_player.is_awakened), awk_st_now, acc_col.to_html()]
+	if str(stage.get("last_sig", "")) == sig:
+		return
+	stage["last_sig"] = sig
+
 	var rig: SDCharacterRig = stage["rig"]
 	rig.apply_style_visuals(_player.style_id, _player.style_cfg)
 
 	var rmat: StandardMaterial3D = stage["ring_mat"]
-	var acc_col: Color = _player.accessory_cfg.get("color", COL_CYAN)
 	rmat.albedo_color = acc_col
 	rmat.emission = acc_col
 
@@ -2472,7 +2745,7 @@ func _sync_preview_rig(stage: Dictionary) -> void:
 	var aw_form := ""
 	if _player.is_awakened:
 		var aw_col := acc_col
-		if _player.awakening_stage >= 2 and _player.accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO:
+		if awk_st_now >= 2 and _player.accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO:
 			aw_form = "kaido_hybrid"
 			aw_col = Color(0.58, 0.18, 0.98)
 		else:
@@ -3293,7 +3566,7 @@ func set_lobby_main_tab(tab_key: String) -> void:
 		_lobby_normal_container.visible = not is_chal
 	if _lobby_challenge_container:
 		_lobby_challenge_container.visible = is_chal
-		if is_chal:
+		if is_chal and _challenge_list_dirty:
 			_rebuild_challenge_pve_list()
 	if _lobby_tab_normal_btn:
 		_style_nav_tab_btn(_lobby_tab_normal_btn, not is_chal, COL_ORANGE)
@@ -3653,8 +3926,13 @@ func _refresh_lobby_loadout_display() -> void:
 func _refresh_lobby_overlay() -> void:
 	if _lobby_overlay == null:
 		return
+	if not _lobby_overlay.visible:
+		_lobby_dirty = true
+		return
+	_lobby_dirty = false
 	_refresh_lobby_loadout_display()
-	_rebuild_challenge_pve_list()
+	if _lobby_main_tab == "challenge" and _challenge_list_dirty:
+		_rebuild_challenge_pve_list()
 
 # ==============================================================================
 # SCREEN 2: FULL-SCREEN GETAMPED RED/BLUE WAITING ROOM (_room_overlay)
@@ -4459,6 +4737,10 @@ func _make_player_slot_card(idx: int) -> Dictionary:
 func _refresh_room_overlay() -> void:
 	if _main == null or _room_overlay == null:
 		return
+	if not _room_overlay.visible:
+		_room_dirty = true
+		return
+	_room_dirty = false
 	for m_id in _room_mode_btns.keys():
 		_set_card_btn_active(_room_mode_btns[m_id], m_id == _main.current_mode, COL_CYAN)
 	for st_id in _room_stage_btns.keys():
@@ -4998,6 +5280,10 @@ func _rebuild_myroom_accessory_grid() -> void:
 func _refresh_myroom_overlay() -> void:
 	if _myroom_overlay == null:
 		return
+	if not _myroom_overlay.visible:
+		_myroom_dirty = true
+		return
+	_myroom_dirty = false
 	for u_key in _myroom_univ_btns.keys():
 		_set_card_btn_active(_myroom_univ_btns[u_key], u_key == _myroom_active_univ, _universe_color(u_key))
 	if not is_instance_valid(_player):
@@ -5034,27 +5320,49 @@ func _refresh_myroom_overlay() -> void:
 # ==============================================================================
 
 func _on_progression_currencies_changed(_cur: Dictionary) -> void:
-	_refresh_currency_bar()
-	_refresh_enhancement_panels()
+	_lobby_dirty = true
+	_myroom_dirty = true
+	if (_lobby_overlay != null and _lobby_overlay.visible) or (_myroom_overlay != null and _myroom_overlay.visible):
+		_refresh_currency_bar()
+		_refresh_enhancement_panels()
 
 func _on_progression_leveled_up(_old_lv: int, _new_lv: int) -> void:
-	_refresh_currency_bar()
+	_lobby_dirty = true
+	_myroom_dirty = true
+	if (_lobby_overlay != null and _lobby_overlay.visible) or (_myroom_overlay != null and _myroom_overlay.visible):
+		_refresh_currency_bar()
 
 func _on_progression_accessory_enhanced(_acc_id: int, _res: Dictionary) -> void:
-	_refresh_currency_bar()
-	_refresh_enhancement_panels()
+	_lobby_dirty = true
+	_myroom_dirty = true
+	if (_lobby_overlay != null and _lobby_overlay.visible) or (_myroom_overlay != null and _myroom_overlay.visible):
+		_refresh_currency_bar()
+		_refresh_enhancement_panels()
 
 func _on_progression_mission_event(_mission_id: String, _prog: int, _target: int) -> void:
-	_rebuild_challenge_pve_list()
+	_challenge_list_dirty = true
+	_lobby_dirty = true
+	if _lobby_overlay != null and _lobby_overlay.visible and _lobby_main_tab == "challenge":
+		_rebuild_challenge_pve_list()
 
 func _on_progression_mission_claimed(_mission_id: String, _rw: Dictionary) -> void:
-	_refresh_currency_bar()
-	_rebuild_challenge_pve_list()
+	_challenge_list_dirty = true
+	_lobby_dirty = true
+	_myroom_dirty = true
+	if (_lobby_overlay != null and _lobby_overlay.visible) or (_myroom_overlay != null and _myroom_overlay.visible):
+		_refresh_currency_bar()
+	if _lobby_overlay != null and _lobby_overlay.visible and _lobby_main_tab == "challenge":
+		_rebuild_challenge_pve_list()
 
 func _on_progression_profile_loaded() -> void:
-	_refresh_currency_bar()
-	_refresh_enhancement_panels()
-	_rebuild_challenge_pve_list()
+	_challenge_list_dirty = true
+	_lobby_dirty = true
+	_myroom_dirty = true
+	if (_lobby_overlay != null and _lobby_overlay.visible) or (_myroom_overlay != null and _myroom_overlay.visible):
+		_refresh_currency_bar()
+		_refresh_enhancement_panels()
+	if _lobby_overlay != null and _lobby_overlay.visible and _lobby_main_tab == "challenge":
+		_rebuild_challenge_pve_list()
 
 func _on_pve_buff_applied_refresh(_buff_id: String, _stacks: int, _modifiers: Dictionary = {}) -> void:
 	_refresh_hud()
@@ -5189,7 +5497,9 @@ func _on_enhance_pressed(from_myroom: bool) -> void:
 func _rebuild_challenge_pve_list() -> void:
 	if _chal_dynamic_vbox == null:
 		return
+	_challenge_list_dirty = false
 	for c in _chal_dynamic_vbox.get_children():
+		_chal_dynamic_vbox.remove_child(c)
 		c.queue_free()
 
 	var prog := _main.progression if _main else null
@@ -5535,6 +5845,7 @@ func show_pve_buff_modal(choices: Array, is_tower: bool, floor_num: int, wave_nu
 	if _pve_buff_cashout_btn:
 		_pve_buff_cashout_btn.visible = is_tower and floor_num >= 1
 	_pve_buff_overlay.visible = true
+	_sync_preview_viewports()
 	if _pve_buff_card_btns.size() > 0 and _pve_buff_card_btns[0].visible:
 		_focus_control(_pve_buff_card_btns[0])
 
@@ -5545,6 +5856,7 @@ func _on_pve_buff_card_pressed(idx: int) -> void:
 		return
 	var buff_id := str(_pve_buff_choices_cache[idx].get("id", ""))
 	_pve_buff_overlay.visible = false
+	_sync_preview_viewports()
 	if _main:
 		_main.select_pve_buff(buff_id)
 
@@ -5778,9 +6090,12 @@ func show_pve_result_modal(summary: Dictionary, reward_res: Dictionary) -> void:
 		_pve_res_buffs_lbl.text = "획득 버프 (%d): %s" % [b_names.size(), ", ".join(b_names)]
 
 	_pve_result_overlay.visible = true
+	_sync_preview_viewports()
+	_challenge_list_dirty = true
+	_lobby_dirty = true
+	_myroom_dirty = true
 	_refresh_currency_bar()
 	_refresh_enhancement_panels()
-	_rebuild_challenge_pve_list()
 	_focus_control(_pve_res_lobby_btn)
 
 # ==============================================================================
@@ -5839,14 +6154,40 @@ func _make_nav_tab_btn(label_txt: String, active: bool, accent: Color) -> Button
 	return btn
 
 func _style_nav_tab_btn(btn: Button, active: bool, accent: Color) -> void:
+	var c_flags := 1 if active else 0
+	var c_col := accent.to_rgba32()
+	if btn.has_meta("_nt_flags") and int(btn.get_meta("_nt_flags")) == c_flags and int(btn.get_meta("_nt_col")) == c_col:
+		return
+	btn.set_meta("_nt_flags", c_flags)
+	btn.set_meta("_nt_col", c_col)
 	btn.add_theme_color_override("font_color", UIShonenTheme.COL_IVORY if active else COL_SUBTEXT)
 	btn.add_theme_color_override("font_hover_color", Color.WHITE)
+	var hov_col := accent.lightened(0.08) if active else Color(0.24, 0.19, 0.21, 0.98)
+	var bg_col := accent.darkened(0.06) if active else Color(0.16, 0.13, 0.15, 0.96)
+	if btn.has_meta("_nt_st"):
+		var st: StyleBoxFlat = btn.get_meta("_nt_st")
+		var hov: StyleBoxFlat = btn.get_meta("_nt_hov")
+		var prs: StyleBoxFlat = btn.get_meta("_nt_prs")
+		var foc: StyleBoxFlat = btn.get_meta("_nt_foc")
+		st.bg_color = bg_col
+		st.border_width_bottom = 4 if active else 3
+		hov.bg_color = hov_col
+		hov.border_width_bottom = 4 if active else 3
+		prs.bg_color = bg_col.darkened(0.14)
+		prs.border_width_bottom = 4 if active else 3
+		foc.bg_color = hov_col
+		foc.border_width_bottom = 4 if active else 3
+		return
 	var st := UIShonenTheme.make_shonen_tab_style(active, accent, false)
 	var hov := UIShonenTheme.make_shonen_tab_style(active, accent, true)
 	var prs := st.duplicate() as StyleBoxFlat
 	prs.bg_color = st.bg_color.darkened(0.14)
 	var foc := hov.duplicate() as StyleBoxFlat
 	foc.border_color = COL_GOLD
+	btn.set_meta("_nt_st", st)
+	btn.set_meta("_nt_hov", hov)
+	btn.set_meta("_nt_prs", prs)
+	btn.set_meta("_nt_foc", foc)
 	btn.add_theme_stylebox_override("normal", st)
 	btn.add_theme_stylebox_override("hover", hov)
 	btn.add_theme_stylebox_override("pressed", prs)
@@ -5890,6 +6231,12 @@ func _make_card_btn(label_txt: String, focusable: bool = false) -> Button:
 	return btn
 
 func _set_card_btn_active(btn: Button, active: bool, accent: Color, show_idle_stripe: bool = false) -> void:
+	var c_flags := ((1 if active else 0) << 1) | (1 if show_idle_stripe else 0)
+	var c_col := accent.to_rgba32()
+	if btn.has_meta("_c_flags") and int(btn.get_meta("_c_flags")) == c_flags and int(btn.get_meta("_c_col")) == c_col:
+		return
+	btn.set_meta("_c_flags", c_flags)
+	btn.set_meta("_c_col", c_col)
 	var bg_col := Color(accent.r * 0.44 + 0.14, accent.g * 0.36 + 0.08, accent.b * 0.28 + 0.06, 0.98) if active else UIShonenTheme.COL_IRON_IDLE
 	var bd_col := (COL_GOLD if accent.get_luminance() < 0.35 else accent.lightened(0.28)) if active else UIShonenTheme.COL_INK_PURE
 	var bw_left := 5 if active else 2

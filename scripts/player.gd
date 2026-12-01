@@ -14,6 +14,7 @@ var _was_input_blocked: bool = false
 var _last_tap_action: String = ""
 var _last_tap_timer: float = 0.0
 var _double_tap_dash_active: bool = false
+var _dash_grace_timer: float = 0.0
 var _xc_pending_key: String = "" # "", "c", "x"
 var _xc_pending_timer: float = 0.0
 var _xc_pending_aim: bool = false
@@ -25,6 +26,13 @@ func _ready() -> void:
 	style_id = CharacterStyleData.StyleId.BRAWLER
 	accessory_id = CharacterStyleData.AccessoryId.FLAME_GAUNTLET
 	super._ready()
+
+func _clear_combat_timers() -> void:
+	super._clear_combat_timers()
+	_last_tap_action = ""
+	_last_tap_timer = 0.0
+	_double_tap_dash_active = false
+	_dash_grace_timer = 0.0
 
 func _is_xc_chord_held() -> bool:
 	return Input.is_action_pressed("attack_weak") and Input.is_action_pressed("attack_strong")
@@ -159,6 +167,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.is_action_pressed(move_act, false):
 				if _last_tap_action == move_act and _last_tap_timer > 0.0:
 					_double_tap_dash_active = true
+					_dash_grace_timer = DASH_RELEASE_GRACE
 					_last_tap_timer = 0.0
 					if net_client_puppet:
 						_queue_net_act("dash")
@@ -170,6 +179,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				break
 
 	if event.is_action_pressed("dash", false):
+		_dash_grace_timer = DASH_RELEASE_GRACE
 		if net_client_puppet:
 			_queue_net_act("dash")
 		else:
@@ -335,7 +345,17 @@ func _physics_process(delta: float) -> void:
 		else:
 			set_aim_visual(false)
 
-		if _get_desired_move_vector().length_squared() <= 0.01:
+		var mv_len_sq := _get_desired_move_vector().length_squared()
+		if _is_aim_held() or state in [State.STUNNED, State.DOWNED, State.DEAD, State.AIMING]:
+			_double_tap_dash_active = false
+			_dash_grace_timer = 0.0
+		elif mv_len_sq > 0.01:
+			_dash_grace_timer = DASH_RELEASE_GRACE
+		elif _dash_grace_timer > 0.0:
+			_dash_grace_timer = maxf(0.0, _dash_grace_timer - delta)
+			if _dash_grace_timer <= 0.0:
+				_double_tap_dash_active = false
+		else:
 			_double_tap_dash_active = false
 
 		if net_client_puppet:
@@ -352,6 +372,10 @@ func _physics_process(delta: float) -> void:
 		_xc_pending_timer = 0.0
 		_xc_pending_aim = false
 		_xc_pending_strong_released = false
+		_double_tap_dash_active = false
+		_dash_grace_timer = 0.0
+		_last_tap_action = ""
+		_last_tap_timer = 0.0
 		if (is_dead_or_respawning or (input_blocked and not _was_input_blocked)) and state == State.CHARGING:
 			state = State.IDLE
 		set_aim_visual(false)
@@ -374,8 +398,13 @@ func _is_aiming() -> bool:
 func _is_dash_held() -> bool:
 	if input_blocked or _is_aim_held():
 		return false
-	var moving := _get_desired_move_vector().length_squared() > 0.01
-	return moving and (Input.is_action_pressed("dash") or _double_tap_dash_active)
+	var dash_intent := Input.is_action_pressed("dash") or _double_tap_dash_active
+	if not dash_intent:
+		return false
+	if _get_desired_move_vector().length_squared() > 0.01:
+		return true
+	var in_dash_grace := (state == State.DASH or (net_client_puppet and _double_tap_dash_active))
+	return in_dash_grace and _dash_grace_timer > 0.0
 
 func _is_guard_held() -> bool:
 	if input_blocked:

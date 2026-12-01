@@ -10,16 +10,203 @@ const STARBURST_SHADER := preload("res://shaders/vfx_starburst.gdshader")
 
 const MAX_ACTIVE_VFX := 65
 
+class _VfxPoolJanitor extends Node:
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_EXIT_TREE or what == NOTIFICATION_PREDELETE:
+			VfxHelper.cleanup_pools()
+
 static var _slash_ribbon_cache: ArrayMesh = null
 static var _headless_cached: int = -1
 static var _unit_sphere_cache: SphereMesh = null
 static var _unit_cyl_cache: CylinderMesh = null
+static var _unit_cyl_open_cache: CylinderMesh = null
 static var _unit_cone_cache: CylinderMesh = null
+static var _unit_spike_cache: CylinderMesh = null
 static var _unit_torus_cache: TorusMesh = null
 static var _unit_box_cache: BoxMesh = null
 static var _unit_quad_cache: QuadMesh = null
 static var _unit_plane_cache: PlaneMesh = null
 static var _haki_bolt_caches: Array[ArrayMesh] = []
+static var _prim_mesh_cache: Dictionary = {}
+static var _static_mat_cache: Dictionary = {}
+static var _template_shader_cache: Dictionary = {}
+
+static var _pool_janitor: _VfxPoolJanitor = null
+static var _pool_burst: Array[Dictionary] = []
+static var _pool_hit_sparks: Array[Dictionary] = []
+static var _pool_ring: Array[Dictionary] = []
+static var _pool_slash: Array[Dictionary] = []
+static var _pool_dust: Array[Dictionary] = []
+static var _pool_afterimage: Array[Dictionary] = []
+static var _pool_telegraph: Array[Dictionary] = []
+static var _pool_decal: Array[Dictionary] = []
+static var _pool_gpu: Array[Dictionary] = []
+
+static func _ensure_pool_janitor(parent: Node) -> void:
+	if is_instance_valid(_pool_janitor):
+		return
+	if parent == null or not is_instance_valid(parent):
+		return
+	var tree := parent.get_tree()
+	if tree == null or tree.root == null:
+		return
+	_pool_janitor = _VfxPoolJanitor.new()
+	_pool_janitor.name = "_VfxPoolJanitor"
+	tree.root.add_child(_pool_janitor)
+
+static func _free_pool_list(pool: Array[Dictionary], key: String) -> void:
+	for entry in pool:
+		var n: Node = entry.get(key, null)
+		if is_instance_valid(n) and n.get_parent() == null:
+			n.free()
+	pool.clear()
+
+static func cleanup_pools() -> void:
+	_free_pool_list(_pool_burst, "outer")
+	_free_pool_list(_pool_hit_sparks, "root")
+	_free_pool_list(_pool_ring, "mi")
+	_free_pool_list(_pool_slash, "root")
+	_free_pool_list(_pool_dust, "puff")
+	_free_pool_list(_pool_afterimage, "mi")
+	_free_pool_list(_pool_telegraph, "mi")
+	_free_pool_list(_pool_decal, "mi")
+	_free_pool_list(_pool_gpu, "p")
+	_pool_janitor = null
+
+static func recycle_children(parent: Node) -> void:
+	if parent == null or not is_instance_valid(parent):
+		return
+	for ch in parent.get_children():
+		parent.remove_child(ch)
+		ch.queue_free()
+
+static func _recycle_entry(node: Node, pool: Array[Dictionary], entry: Dictionary, max_pool: int = 24) -> void:
+	if not is_instance_valid(node) or node.is_queued_for_deletion():
+		return
+	var p := node.get_parent()
+	if p != null:
+		p.remove_child(node)
+	if pool.size() < max_pool:
+		pool.append(entry)
+	else:
+		node.queue_free()
+
+static func prewarm(parent: Node) -> void:
+	if parent == null or not is_instance_valid(parent):
+		return
+	_ensure_pool_janitor(parent)
+	var _s := _get_unit_sphere()
+	var _c := _get_unit_cyl()
+	var _co := _get_unit_cyl_open()
+	var _cn := _get_unit_cone()
+	var _sp := _get_unit_spike()
+	var _t := _get_unit_torus()
+	var _b := _get_unit_box()
+	var _q := _get_unit_quad()
+	var _pl := _get_unit_plane()
+	var _sr := _get_slash_ribbon_mesh()
+	for bi in 6:
+		var _hb := _get_haki_bolt_mesh(bi)
+	for _k in 12:
+		if _pool_burst.size() < 12:
+			_pool_burst.append(_create_burst_entry())
+		if _pool_hit_sparks.size() < 12:
+			_pool_hit_sparks.append(_create_hit_sparks_entry())
+		if _pool_slash.size() < 12:
+			_pool_slash.append(_create_slash_entry())
+		if _pool_ring.size() < 12:
+			_pool_ring.append(_create_ring_entry())
+	for _k in 6:
+		if _pool_dust.size() < 6:
+			_pool_dust.append(_create_dust_entry())
+		if _pool_afterimage.size() < 6:
+			_pool_afterimage.append(_create_afterimage_entry())
+	for _k in 4:
+		if _pool_telegraph.size() < 4:
+			_pool_telegraph.append(_create_telegraph_entry())
+		if _pool_decal.size() < 4:
+			_pool_decal.append(_create_decal_entry())
+
+static func _get_cached_sphere(rad: float, height: float, radial_segs: int = 12, rings: int = 6) -> SphereMesh:
+	var key := "s:%.3f:%.3f:%d:%d" % [rad, height, radial_segs, rings]
+	var sm: SphereMesh = _prim_mesh_cache.get(key, null)
+	if sm == null:
+		sm = SphereMesh.new()
+		sm.radius = rad
+		sm.height = height
+		sm.radial_segments = radial_segs
+		sm.rings = rings
+		_prim_mesh_cache[key] = sm
+	return sm
+
+static func _get_cached_capsule(rad: float, height: float) -> CapsuleMesh:
+	var key := "c:%.3f:%.3f" % [rad, height]
+	var cm: CapsuleMesh = _prim_mesh_cache.get(key, null)
+	if cm == null:
+		cm = CapsuleMesh.new()
+		cm.radius = rad
+		cm.height = height
+		cm.radial_segments = 12
+		cm.rings = 4
+		_prim_mesh_cache[key] = cm
+	return cm
+
+static func _get_cached_cyl(top_r: float, bot_r: float, height: float, radial_segs: int = 12, cap_top: bool = true, cap_bot: bool = true) -> CylinderMesh:
+	var key := "y:%.3f:%.3f:%.3f:%d:%d:%d" % [top_r, bot_r, height, radial_segs, int(cap_top), int(cap_bot)]
+	var cm: CylinderMesh = _prim_mesh_cache.get(key, null)
+	if cm == null:
+		cm = CylinderMesh.new()
+		cm.top_radius = top_r
+		cm.bottom_radius = bot_r
+		cm.height = height
+		cm.radial_segments = radial_segs
+		cm.cap_top = cap_top
+		cm.cap_bottom = cap_bot
+		_prim_mesh_cache[key] = cm
+	return cm
+
+static func _get_cached_torus(inner_r: float, outer_r: float, rings: int = 16, ring_segs: int = 8) -> TorusMesh:
+	var key := "t:%.3f:%.3f:%d:%d" % [inner_r, outer_r, rings, ring_segs]
+	var tm: TorusMesh = _prim_mesh_cache.get(key, null)
+	if tm == null:
+		tm = TorusMesh.new()
+		tm.inner_radius = inner_r
+		tm.outer_radius = outer_r
+		tm.rings = rings
+		tm.ring_segments = ring_segs
+		_prim_mesh_cache[key] = tm
+	return tm
+
+static func _get_cached_box(sz: Vector3) -> BoxMesh:
+	var key := "b:%.3f:%.3f:%.3f" % [sz.x, sz.y, sz.z]
+	var bm: BoxMesh = _prim_mesh_cache.get(key, null)
+	if bm == null:
+		bm = BoxMesh.new()
+		bm.size = sz
+		_prim_mesh_cache[key] = bm
+	return bm
+
+static func _get_unit_cyl_open() -> CylinderMesh:
+	if _unit_cyl_open_cache == null:
+		var cm := CylinderMesh.new()
+		cm.top_radius = 1.0
+		cm.bottom_radius = 1.0
+		cm.height = 1.0
+		cm.radial_segments = 14
+		cm.cap_top = false
+		cm.cap_bottom = false
+		_unit_cyl_open_cache = cm
+	return _unit_cyl_open_cache
+
+static func _get_unit_spike() -> CylinderMesh:
+	if _unit_spike_cache == null:
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.04
+		cm.bottom_radius = 0.50
+		cm.height = 1.0
+		cm.radial_segments = 6
+		_unit_spike_cache = cm
+	return _unit_spike_cache
 
 static func _is_headless() -> bool:
 	if _headless_cached == -1:
@@ -299,6 +486,15 @@ static func _make_mix_glow_mat(color: Color, alpha: float = 0.84, energy: float 
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return mat
 
+static func _create_burst_entry() -> Dictionary:
+	var mat := _make_mix_glow_mat(Color.WHITE, 0.74, 1.55)
+	var outer := _make_vfx_mesh(_get_unit_sphere(), mat)
+	var cmat := _make_add_mat(Color.WHITE, 0.72, 1.75)
+	var core := _make_vfx_mesh(_get_unit_sphere(), cmat)
+	core.scale = Vector3.ONE * 0.40
+	outer.add_child(core)
+	return { "outer": outer, "core": core, "mat": mat, "cmat": cmat }
+
 static func spawn_burst(
 	parent: Node,
 	world_pos: Vector3,
@@ -309,29 +505,49 @@ static func spawn_burst(
 ) -> void:
 	if not _can_spawn_vfx(parent):
 		return
-	# Outer blend_mix vivid shock-glow sphere (preserves distinct hue even under overlapping bursts!)
-	var mat := _make_mix_glow_mat(color, 0.74, 1.55)
-	var outer := _make_vfx_mesh(_get_unit_sphere(), mat)
+	_ensure_pool_janitor(parent)
+	var entry: Dictionary = _pool_burst.pop_back() if not _pool_burst.is_empty() else _create_burst_entry()
+	var outer: MeshInstance3D = entry["outer"]
+	var mat: StandardMaterial3D = entry["mat"]
+	var cmat: StandardMaterial3D = entry["cmat"]
+
+	mat.albedo_color = Color(color.r, color.g, color.b, 0.74)
+	mat.emission = color
+	var cc := color.lightened(0.45)
+	cmat.albedo_color = Color(cc.r, cc.g, cc.b, 0.72)
+	cmat.emission = cc
+
 	parent.add_child(outer)
 	outer.global_position = world_pos
 	outer.scale = Vector3.ONE * start_radius
-
-	# Tinted inner flash core (smaller & color-matched so whiteout never swallows the element hue)
-	var cmat := _make_add_mat(color.lightened(0.45), 0.72, 1.75)
-	var core := _make_vfx_mesh(_get_unit_sphere(), cmat)
-	core.scale = Vector3.ONE * 0.40
-	outer.add_child(core)
 
 	var tw := outer.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(outer, "scale", Vector3.ONE * (start_radius * end_scale * 0.86), duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.tween_property(mat, "albedo_color:a", 0.0, duration)
 	tw.tween_property(cmat, "albedo_color:a", 0.0, duration * 0.58)
-	tw.chain().tween_callback(outer.queue_free)
+	tw.chain().tween_callback(Callable(VfxHelper, "_recycle_entry").bind(outer, _pool_burst, entry, 28))
 
 	# Accompanying GPU particle burst when not headless!
 	if not _is_headless():
 		spawn_gpu_particles(parent, world_pos, color, 5 if end_scale >= 2.8 else 3, 5.0, duration + 0.14, 0.075)
+
+static func _create_gpu_entry() -> Dictionary:
+	var p := GPUParticles3D.new()
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.one_shot = true
+	p.explosiveness = 0.92
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0.0, 0.5, 0.0)
+	pm.spread = 180.0
+	pm.gravity = Vector3(0.0, -9.8, 0.0)
+	pm.damping_min = 3.2
+	pm.damping_max = 6.0
+	p.process_material = pm
+	var mat := _make_mix_glow_mat(Color.WHITE, 0.88, 1.65)
+	p.material_override = mat
+	p.draw_pass_1 = _get_unit_box()
+	return { "p": p, "pm": pm, "mat": mat }
 
 static func spawn_gpu_particles(
 	parent: Node,
@@ -344,36 +560,101 @@ static func spawn_gpu_particles(
 ) -> void:
 	if _is_headless() or not _can_spawn_vfx(parent):
 		return
-	var p := GPUParticles3D.new()
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	p.one_shot = true
-	p.explosiveness = 0.92
+	_ensure_pool_janitor(parent)
+	var entry: Dictionary = _pool_gpu.pop_back() if not _pool_gpu.is_empty() else _create_gpu_entry()
+	var p: GPUParticles3D = entry["p"]
+	var pm: ParticleProcessMaterial = entry["pm"]
+	var mat: StandardMaterial3D = entry["mat"]
+
 	p.amount = clampi(amount, 1, 8)
 	p.lifetime = minf(lifetime, 0.45)
-
-	var pm := ParticleProcessMaterial.new()
-	pm.direction = Vector3(0.0, 0.5, 0.0)
-	pm.spread = 180.0
 	pm.initial_velocity_min = speed * 0.55
 	pm.initial_velocity_max = speed * 1.15
-	pm.gravity = Vector3(0.0, -9.8, 0.0)
-	pm.damping_min = 3.2
-	pm.damping_max = 6.0
 	pm.scale_min = particle_size * 0.48
 	pm.scale_max = particle_size * 0.95
 	pm.color = color
-	p.process_material = pm
-
-	p.material_override = _make_mix_glow_mat(color.lightened(0.18), 0.88, 1.65)
-	p.draw_pass_1 = _get_unit_box()
+	var mc := color.lightened(0.18)
+	mat.albedo_color = Color(mc.r, mc.g, mc.b, 0.88)
+	mat.emission = mc
 
 	parent.add_child(p)
 	p.global_position = world_pos
+	p.restart()
 	p.emitting = true
 
 	var tw := p.create_tween()
 	tw.tween_interval(lifetime + 0.15)
-	tw.tween_callback(p.queue_free)
+	tw.tween_callback(Callable(VfxHelper, "_recycle_entry").bind(p, _pool_gpu, entry, 18))
+
+static func _create_hit_sparks_entry() -> Dictionary:
+	var root := Node3D.new()
+	var smat := _make_starburst_mat(Color.WHITE, 1.85, 0.0)
+	var star := _make_vfx_mesh(_get_unit_quad(), smat)
+	root.add_child(star)
+	var smat2 := _make_starburst_mat(Color.WHITE, 1.95, 0.0)
+	var star2 := _make_vfx_mesh(_get_unit_quad(), smat2)
+	root.add_child(star2)
+	var mat_even := _make_mix_glow_mat(Color.WHITE, 0.90, 1.75)
+	var mat_odd := _make_mix_glow_mat(Color.WHITE, 0.90, 1.75)
+	var sparks: Array[Node3D] = []
+	var spark_meshes: Array[MeshInstance3D] = []
+	for i in 7:
+		var piv := Node3D.new()
+		var sp := _make_vfx_mesh(_get_unit_cone(), mat_even if (i % 2 == 0) else mat_odd)
+		sp.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		piv.add_child(sp)
+		root.add_child(piv)
+		sparks.append(piv)
+		spark_meshes.append(sp)
+	return {
+		"root": root,
+		"star": star,
+		"smat": smat,
+		"star2": star2,
+		"smat2": smat2,
+		"mat_even": mat_even,
+		"mat_odd": mat_odd,
+		"sparks": sparks,
+		"spark_meshes": spark_meshes,
+		"dirs": [],
+		"dists": PackedFloat32Array(),
+		"has_star2": false,
+		"star1_start": 0.35,
+		"star1_end": 1.28,
+		"star2_start": 0.25,
+		"star2_end": 0.9,
+		"spin0": 0.0,
+		"spark_count": 7,
+	}
+
+static func _tick_hit_sparks(v: float, entry: Dictionary) -> void:
+	var star: MeshInstance3D = entry["star"]
+	var smat: ShaderMaterial = entry["smat"]
+	var t_pop1 := clampf(v / 0.35, 0.0, 1.0)
+	var ease1 := 1.0 - pow(1.0 - t_pop1, 2.0)
+	star.scale = Vector3.ONE * lerpf(float(entry["star1_start"]), float(entry["star1_end"]), ease1)
+	smat.set_shader_parameter("progress", v)
+	smat.set_shader_parameter("spin_angle", float(entry["spin0"]) + v * 0.55)
+	if bool(entry["has_star2"]):
+		var star2: MeshInstance3D = entry["star2"]
+		var smat2: ShaderMaterial = entry["smat2"]
+		var t_pop2 := clampf(v / 0.45, 0.0, 1.0)
+		var ease2 := 1.0 - pow(1.0 - t_pop2, 3.0)
+		star2.scale = Vector3.ONE * lerpf(float(entry["star2_start"]), float(entry["star2_end"]), ease2)
+		smat2.set_shader_parameter("progress", clampf(v / 0.80, 0.0, 1.0))
+	var ease_spk := 1.0 - pow(1.0 - v, 3.0)
+	var spk_scl := Vector3(lerpf(1.0, 0.18, v), lerpf(1.0, 0.18, v), lerpf(1.0, 0.08, v))
+	var sparks: Array = entry["sparks"]
+	var dirs: Array = entry["dirs"]
+	var dists: PackedFloat32Array = entry["dists"]
+	var cnt := int(entry["spark_count"])
+	for i in cnt:
+		var piv: Node3D = sparks[i]
+		piv.position = (dirs[i] as Vector3) * (dists[i] * ease_spk)
+		piv.scale = spk_scl
+	var a_val := lerpf(0.90, 0.0, v)
+	(entry["mat_even"] as StandardMaterial3D).albedo_color.a = a_val
+	(entry["mat_odd"] as StandardMaterial3D).albedo_color.a = a_val
 
 static func spawn_hit_sparks(
 	parent: Node,
@@ -385,66 +666,83 @@ static func spawn_hit_sparks(
 ) -> void:
 	if parent == null:
 		return
-	# GetAmped camera-billboard 8-point Starburst Hit Flare (tinted core + vivid spikes + black ink edge!)
+	_ensure_pool_janitor(parent)
+	var entry: Dictionary = _pool_hit_sparks.pop_back() if not _pool_hit_sparks.is_empty() else _create_hit_sparks_entry()
+	var root: Node3D = entry["root"]
+	var star: MeshInstance3D = entry["star"]
+	var smat: ShaderMaterial = entry["smat"]
+	var star2: MeshInstance3D = entry["star2"]
+	var smat2: ShaderMaterial = entry["smat2"]
+	var mat_even: StandardMaterial3D = entry["mat_even"]
+	var mat_odd: StandardMaterial3D = entry["mat_odd"]
+	var sparks: Array = entry["sparks"]
+	var spark_meshes: Array = entry["spark_meshes"]
+
 	var flare_size := clampf(spread * 0.48, 0.85, 1.75)
-	var flare_dur := maxf(0.14, duration * 0.82)
 	var spin0 := randf_range(-PI, PI)
+	entry["spin0"] = spin0
+	entry["star1_start"] = 0.35 * flare_size
+	entry["star1_end"] = 1.28 * flare_size
+	star.scale = Vector3.ONE * float(entry["star1_start"])
+	smat.set_shader_parameter("primary_color", color)
+	smat.set_shader_parameter("progress", 0.0)
+	smat.set_shader_parameter("spin_angle", spin0)
 
-	var smat := _make_starburst_mat(color, 1.85, spin0)
-	var star := _make_vfx_mesh(_get_unit_quad(), smat)
-	parent.add_child(star)
-	star.global_position = world_pos
-	star.scale = Vector3.ONE * (0.35 * flare_size)
+	var use_star2 := (count >= 9)
+	entry["has_star2"] = use_star2
+	star2.visible = use_star2
+	if use_star2:
+		entry["star2_start"] = 0.28 * flare_size * 0.72
+		entry["star2_end"] = 1.12 * flare_size * 0.72
+		star2.scale = Vector3.ONE * float(entry["star2_start"])
+		smat2.set_shader_parameter("primary_color", color.lightened(0.24))
+		smat2.set_shader_parameter("progress", 0.0)
+		smat2.set_shader_parameter("spin_angle", spin0 + PI * 0.125)
 
-	var stw := star.create_tween()
-	stw.set_parallel(true)
-	stw.tween_property(star, "scale", Vector3.ONE * (1.28 * flare_size), flare_dur * 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	stw.tween_method(func(v: float) -> void: smat.set_shader_parameter("progress", v), 0.0, 1.0, flare_dur)
-	stw.tween_method(func(v: float) -> void: smat.set_shader_parameter("spin_angle", v), spin0, spin0 + 0.55, flare_dur)
-	stw.chain().tween_callback(star.queue_free)
+	var ce := color.lightened(0.28)
+	mat_even.albedo_color = Color(ce.r, ce.g, ce.b, 0.90)
+	mat_even.emission = ce
+	mat_odd.albedo_color = Color(color.r, color.g, color.b, 0.90)
+	mat_odd.emission = color
 
-	# Secondary crisp counter-rotated starburst on heavier hits for unmistakable GetAmped impact pop!
-	if count >= 9:
-		var smat2 := _make_starburst_mat(color.lightened(0.24), 1.95, spin0 + PI * 0.125)
-		var star2 := _make_vfx_mesh(_get_unit_quad(), smat2)
-		parent.add_child(star2)
-		star2.global_position = world_pos
-		star2.scale = Vector3.ONE * (0.28 * flare_size * 0.72)
-		var stw2 := star2.create_tween()
-		stw2.set_parallel(true)
-		stw2.tween_property(star2, "scale", Vector3.ONE * (1.12 * flare_size * 0.72), flare_dur * 0.45).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-		stw2.tween_method(func(v: float) -> void: smat2.set_shader_parameter("progress", v), 0.0, 1.0, flare_dur * 0.80)
-		stw2.chain().tween_callback(star2.queue_free)
-
-	# Radial flying tapered spark streaks (preserves caller hue cleanly instead of forcing yellow/orange!)
 	var spark_count := mini(count, 7)
 	if parent.get_child_count() >= MAX_ACTIVE_VFX:
 		spark_count = mini(spark_count, 3)
-	for i in spark_count:
-		var pivot := Node3D.new()
-		var c := color.lightened(0.28) if i % 2 == 0 else color
-		var mat := _make_mix_glow_mat(c, 0.90, 1.75)
-		var spark := _make_vfx_mesh(_get_unit_cone(), mat)
-		spark.scale = Vector3(1.0, randf_range(0.46, 0.74), 1.0)
-		spark.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-		pivot.add_child(spark)
+	entry["spark_count"] = spark_count
 
-		parent.add_child(pivot)
-		pivot.global_position = world_pos
-
+	var dirs: Array = []
+	var dists := PackedFloat32Array()
+	parent.add_child(root)
+	root.global_position = world_pos
+	for i in 7:
+		var piv: Node3D = sparks[i]
+		if i >= spark_count:
+			piv.visible = false
+			continue
+		piv.visible = true
+		piv.position = Vector3.ZERO
+		piv.scale = Vector3.ONE
+		var sm: MeshInstance3D = spark_meshes[i]
+		sm.scale = Vector3(1.0, randf_range(0.46, 0.74), 1.0)
 		var angle := (TAU * float(i) / float(maxi(1, spark_count))) + randf_range(-0.22, 0.22)
 		var elev := randf_range(-0.35, 0.65)
 		var dir := Vector3(cos(angle), elev, sin(angle)).normalized()
 		var up := Vector3.UP if absf(dir.y) < 0.92 else Vector3.RIGHT
-		pivot.look_at(world_pos + dir, up)
+		piv.look_at(world_pos + dir, up)
+		dirs.append(dir)
+		dists.append(randf_range(spread * 0.65, spread * 1.18))
+	entry["dirs"] = dirs
+	entry["dists"] = dists
 
-		var target_pos := world_pos + dir * randf_range(spread * 0.65, spread * 1.18)
-		var tw := pivot.create_tween()
-		tw.set_parallel(true)
-		tw.tween_property(pivot, "global_position", target_pos, duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-		tw.tween_property(pivot, "scale", Vector3(0.18, 0.18, 0.08), duration)
-		tw.tween_property(mat, "albedo_color:a", 0.0, duration)
-		tw.chain().tween_callback(pivot.queue_free)
+	var tot_dur := maxf(duration, maxf(0.14, duration * 0.82))
+	var tw := root.create_tween()
+	tw.tween_method(Callable(VfxHelper, "_tick_hit_sparks").bind(entry), 0.0, 1.0, tot_dur)
+	tw.tween_callback(Callable(VfxHelper, "_recycle_entry").bind(root, _pool_hit_sparks, entry, 28))
+
+static func _create_ring_entry() -> Dictionary:
+	var mat := _make_mix_glow_mat(Color.WHITE, 0.80, 1.65)
+	var mi := _make_vfx_mesh(_get_unit_torus(), mat)
+	return { "mi": mi, "mat": mat }
 
 static func spawn_shockwave_ring(
 	parent: Node,
@@ -456,8 +754,13 @@ static func spawn_shockwave_ring(
 ) -> void:
 	if not _can_spawn_vfx(parent):
 		return
-	var mat := _make_mix_glow_mat(color, 0.80, 1.65)
-	var mi := _make_vfx_mesh(_get_unit_torus(), mat)
+	_ensure_pool_janitor(parent)
+	var entry: Dictionary = _pool_ring.pop_back() if not _pool_ring.is_empty() else _create_ring_entry()
+	var mi: MeshInstance3D = entry["mi"]
+	var mat: StandardMaterial3D = entry["mat"]
+
+	mat.albedo_color = Color(color.r, color.g, color.b, 0.80)
+	mat.emission = color
 
 	parent.add_child(mi)
 	mi.global_position = world_pos
@@ -467,37 +770,40 @@ static func spawn_shockwave_ring(
 	tw.set_parallel(true)
 	tw.tween_property(mi, "scale", Vector3(start_radius * end_scale, start_radius * 0.10, start_radius * end_scale), duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.tween_property(mat, "albedo_color:a", 0.0, duration)
-	tw.chain().tween_callback(mi.queue_free)
+	tw.chain().tween_callback(Callable(VfxHelper, "_recycle_entry").bind(mi, _pool_ring, entry, 24))
+
+static func _create_dust_entry() -> Dictionary:
+	var mat := _make_cel_smoke_mat(Color(0.96, 0.96, 0.98), Color(0.58, 0.63, 0.74), Color(1.0, 1.0, 1.0), 0.07)
+	var puff := _make_vfx_mesh(_get_unit_sphere(), mat)
+	return { "puff": puff, "mat": mat }
 
 static func spawn_dust(parent: Node, world_pos: Vector3, count: int = 3) -> void:
 	if parent == null:
 		return
+	_ensure_pool_janitor(parent)
 	for i in count:
-		var puff := _make_vfx_mesh()
-		var sp := SphereMesh.new()
-		sp.radius = randf_range(0.18, 0.30)
-		sp.height = sp.radius * 2.0
-		sp.radial_segments = 12
-		sp.rings = 6
-		puff.mesh = sp
+		var entry: Dictionary = _pool_dust.pop_back() if not _pool_dust.is_empty() else _create_dust_entry()
+		var puff: MeshInstance3D = entry["puff"]
+		var mat: ShaderMaterial = entry["mat"]
+		mat.set_shader_parameter("lit_color", Color(0.96, 0.96, 0.98))
+		mat.set_shader_parameter("shadow_color", Color(0.58, 0.63, 0.74))
+		mat.set_shader_parameter("dissolve", 0.0)
+		mat.set_shader_parameter("wobble", 0.07)
 
-		# Naruto Storm hard-edged 2-tone cel smoke puff with procedural noise erosion dissolve!
-		var mat := _make_cel_smoke_mat(Color(0.96, 0.96, 0.98), Color(0.58, 0.63, 0.74), Color(1.0, 1.0, 1.0), 0.07)
-		puff.material_override = mat
-
+		var rad := randf_range(0.18, 0.30)
 		parent.add_child(puff)
 		var off := Vector3(randf_range(-0.38, 0.38), randf_range(0.06, 0.24), randf_range(-0.38, 0.38))
 		puff.global_position = world_pos + off
 		puff.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
-		puff.scale = Vector3.ONE * 0.55
+		puff.scale = Vector3.ONE * (0.55 * rad)
 
 		var dur := randf_range(0.32, 0.44)
 		var tw := puff.create_tween()
 		tw.set_parallel(true)
 		tw.tween_property(puff, "global_position", puff.global_position + Vector3(off.x * 1.15, randf_range(0.45, 0.72), off.z * 1.15), dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw.tween_property(puff, "scale", Vector3.ONE * randf_range(1.85, 2.35), dur).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		tw.tween_property(puff, "scale", Vector3.ONE * (randf_range(1.85, 2.35) * rad), dur).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 		tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("dissolve", v), 0.0, 1.0, dur)
-		tw.chain().tween_callback(puff.queue_free)
+		tw.chain().tween_callback(Callable(VfxHelper, "_recycle_entry").bind(puff, _pool_dust, entry, 24))
 
 static func spawn_damage_popup(parent: Node, world_pos: Vector3, text: String, color: Color = Color(1.0, 0.92, 0.25)) -> void:
 	if parent == null:
@@ -521,6 +827,16 @@ static func spawn_damage_popup(parent: Node, world_pos: Vector3, text: String, c
 	tw.tween_property(lbl, "modulate:a", 0.0, 0.30).set_delay(0.28)
 	tw.chain().tween_callback(lbl.queue_free)
 
+static func _create_slash_entry() -> Dictionary:
+	var root := Node3D.new()
+	var smat := ShaderMaterial.new()
+	smat.shader = SLASH_SHADER
+	smat.set_shader_parameter("intensity", 1.58)
+	smat.set_shader_parameter("scroll_speed", 7.0)
+	var arc := _make_vfx_mesh(_get_slash_ribbon_mesh(), smat)
+	root.add_child(arc)
+	return { "root": root, "arc": arc, "smat": smat }
+
 static func spawn_slash_arc(
 	parent: Node,
 	world_pos: Vector3,
@@ -532,47 +848,51 @@ static func spawn_slash_arc(
 ) -> void:
 	if parent == null:
 		return
-	# Custom GDShader noise-dissolve crescent ribbon slash (replaces flat torus!)
-	var root := Node3D.new()
+	_ensure_pool_janitor(parent)
+	var entry: Dictionary = _pool_slash.pop_back() if not _pool_slash.is_empty() else _create_slash_entry()
+	var root: Node3D = entry["root"]
+	var arc: MeshInstance3D = entry["arc"]
+	var smat: ShaderMaterial = entry["smat"]
+
 	parent.add_child(root)
 	root.global_position = world_pos
+	root.rotation = Vector3.ZERO
+	root.scale = Vector3.ONE
 	var flat_dir := Vector3(facing_dir.x, 0.0, facing_dir.z)
 	if flat_dir.length_squared() > 0.001:
 		root.look_at(world_pos + flat_dir.normalized(), Vector3.UP)
 	root.rotate_object_local(Vector3.FORWARD, deg_to_rad(tilt_deg))
 
-	var smat := ShaderMaterial.new()
-	smat.shader = SLASH_SHADER
 	smat.set_shader_parameter("core_color", color.lightened(0.42))
 	smat.set_shader_parameter("edge_color", Color(color.r, color.g, color.b, 1.0))
 	smat.set_shader_parameter("progress", 0.0)
-	smat.set_shader_parameter("intensity", 1.58)
-	smat.set_shader_parameter("scroll_speed", 7.0)
-	var arc := _make_vfx_mesh(_get_slash_ribbon_mesh(), smat)
-	root.add_child(arc)
 
 	var base_rad := maxf(1.05, size.x * 0.78)
 	arc.scale = Vector3(base_rad * 0.52, 1.0, base_rad * 0.52)
-	arc.rotation_degrees.y = -52.0
+	arc.rotation_degrees = Vector3(0.0, -52.0, 0.0)
 
 	var tw := root.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(arc, "scale", Vector3(base_rad * 1.32, 1.0, base_rad * 1.32), duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.tween_property(arc, "rotation_degrees:y", 66.0, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_method(func(v: float) -> void: smat.set_shader_parameter("progress", v), 0.0, 1.0, duration)
-	tw.chain().tween_callback(root.queue_free)
+	tw.chain().tween_callback(Callable(VfxHelper, "_recycle_entry").bind(root, _pool_slash, entry, 28))
+
+static func _create_afterimage_entry() -> Dictionary:
+	var mat := _make_add_mat(Color.WHITE, 0.48, 1.8)
+	var mi := _make_vfx_mesh(null, mat)
+	return { "mi": mi, "mat": mat }
 
 static func spawn_afterimage(parent: Node, world_pos: Vector3, radius: float, height: float, color: Color, yaw: float = 0.0, tilt_x: float = 0.35) -> void:
 	if parent == null:
 		return
-	var mesh_inst := _make_vfx_mesh()
-	var cap := CapsuleMesh.new()
-	cap.radius = radius * 0.85
-	cap.height = height * 0.92
-	mesh_inst.mesh = cap
-
-	var mat := _make_add_mat(color, 0.48, 1.8)
-	mesh_inst.material_override = mat
+	_ensure_pool_janitor(parent)
+	var entry: Dictionary = _pool_afterimage.pop_back() if not _pool_afterimage.is_empty() else _create_afterimage_entry()
+	var mesh_inst: MeshInstance3D = entry["mi"]
+	var mat: StandardMaterial3D = entry["mat"]
+	mesh_inst.mesh = _get_cached_capsule(radius * 0.85, height * 0.92)
+	mat.albedo_color = Color(color.r, color.g, color.b, 0.48)
+	mat.emission = color
 
 	parent.add_child(mesh_inst)
 	mesh_inst.global_position = world_pos
@@ -580,38 +900,37 @@ static func spawn_afterimage(parent: Node, world_pos: Vector3, radius: float, he
 
 	var tween := mesh_inst.create_tween()
 	tween.tween_property(mat, "albedo_color:a", 0.0, 0.22)
-	tween.tween_callback(mesh_inst.queue_free)
+	tween.tween_callback(Callable(VfxHelper, "_recycle_entry").bind(mesh_inst, _pool_afterimage, entry, 16))
 
 static func spawn_foot_dust(parent: Node, world_pos: Vector3, color: Color = Color(0.88, 0.92, 1.0)) -> void:
 	if parent == null:
 		return
+	_ensure_pool_janitor(parent)
 	var lit_c := color.lightened(0.22)
 	var shad_c := color.darkened(0.32)
 	for i in 2:
-		var mesh_inst := _make_vfx_mesh()
-		var sphere := SphereMesh.new()
-		sphere.radius = 0.22 if i == 0 else 0.14
-		sphere.height = sphere.radius * 1.5
-		sphere.radial_segments = 12
-		sphere.rings = 6
-		mesh_inst.mesh = sphere
+		var entry: Dictionary = _pool_dust.pop_back() if not _pool_dust.is_empty() else _create_dust_entry()
+		var mesh_inst: MeshInstance3D = entry["puff"]
+		var mat: ShaderMaterial = entry["mat"]
+		mat.set_shader_parameter("lit_color", lit_c)
+		mat.set_shader_parameter("shadow_color", shad_c)
+		mat.set_shader_parameter("dissolve", 0.0)
+		mat.set_shader_parameter("wobble", 0.06)
 
-		var mat := _make_cel_smoke_mat(lit_c, shad_c, Color.WHITE, 0.06)
-		mesh_inst.material_override = mat
-
+		var r := 0.22 if i == 0 else 0.14
 		parent.add_child(mesh_inst)
 		var off := Vector3.ZERO if i == 0 else Vector3(randf_range(-0.24, 0.24), 0.06, randf_range(-0.24, 0.24))
 		mesh_inst.global_position = world_pos + off
 		mesh_inst.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
-		mesh_inst.scale = Vector3(0.65, 0.55, 0.65)
+		mesh_inst.scale = Vector3(0.65 * r, 0.55 * r * 0.75, 0.65 * r)
 
 		var dur := 0.26 if i == 0 else 0.22
 		var tween := mesh_inst.create_tween()
 		tween.set_parallel(true)
 		tween.tween_property(mesh_inst, "global_position", mesh_inst.global_position + Vector3(off.x * 1.1, 0.22, off.z * 1.1), dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tween.tween_property(mesh_inst, "scale", Vector3(1.85, 0.95, 1.85), dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(mesh_inst, "scale", Vector3(1.85 * r, 0.95 * r * 0.75, 1.85 * r), dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tween.tween_method(func(v: float) -> void: mat.set_shader_parameter("dissolve", v), 0.0, 1.0, dur)
-		tween.chain().tween_callback(mesh_inst.queue_free)
+		tween.chain().tween_callback(Callable(VfxHelper, "_recycle_entry").bind(mesh_inst, _pool_dust, entry, 24))
 
 static func spawn_floating_text(parent: Node, world_pos: Vector3, text: String, color: Color = Color(1.0, 0.3, 0.2), duration: float = 1.35) -> void:
 	if parent == null:
@@ -649,17 +968,15 @@ static func spawn_rubber_arm(parent: Node, origin: Vector3, dir: Vector3, max_le
 	root.look_at(origin + flat_d, Vector3.UP)
 
 	# Elastic rubber arm cylinder extending along -Z (Node3D forward)
-	var arm := _make_vfx_mesh()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.11
-	cyl.bottom_radius = 0.12
-	cyl.height = 1.0
-	arm.mesh = cyl
+	var arm := _make_vfx_mesh(_get_cached_cyl(0.11, 0.12, 1.0, 12))
 	arm.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	arm.position = Vector3(0.0, 0.0, -0.5)
-	var amat := StandardMaterial3D.new()
-	amat.albedo_color = Color(0.95, 0.72, 0.58)
-	amat.roughness = 0.45
+	var amat: StandardMaterial3D = _static_mat_cache.get("rubber_arm", null)
+	if amat == null:
+		amat = StandardMaterial3D.new()
+		amat.albedo_color = Color(0.95, 0.72, 0.58)
+		amat.roughness = 0.45
+		_static_mat_cache["rubber_arm"] = amat
 	arm.material_override = amat
 
 	var arm_pivot := Node3D.new()
@@ -667,18 +984,17 @@ static func spawn_rubber_arm(parent: Node, origin: Vector3, dir: Vector3, max_le
 	root.add_child(arm_pivot)
 
 	# Oversized Haki crimson-black fist at tip!
-	var fist := _make_vfx_mesh()
-	var sp := SphereMesh.new()
-	sp.radius = fist_radius
-	sp.height = fist_radius * 2.0
-	fist.mesh = sp
-	var fmat := StandardMaterial3D.new()
-	fmat.albedo_color = Color(0.14, 0.05, 0.07)
-	fmat.metallic = 0.55
-	fmat.roughness = 0.2
-	fmat.emission_enabled = true
-	fmat.emission = Color(1.0, 0.18, 0.22)
-	fmat.emission_energy_multiplier = 2.2
+	var fist := _make_vfx_mesh(_get_cached_sphere(fist_radius, fist_radius * 2.0, 14, 8))
+	var fmat: StandardMaterial3D = _static_mat_cache.get("rubber_fist", null)
+	if fmat == null:
+		fmat = StandardMaterial3D.new()
+		fmat.albedo_color = Color(0.14, 0.05, 0.07)
+		fmat.metallic = 0.55
+		fmat.roughness = 0.2
+		fmat.emission_enabled = true
+		fmat.emission = Color(1.0, 0.18, 0.22)
+		fmat.emission_energy_multiplier = 2.2
+		_static_mat_cache["rubber_fist"] = fmat
 	fist.material_override = fmat
 	fist.position = Vector3(0.0, 0.0, -0.8)
 	root.add_child(fist)
@@ -706,19 +1022,17 @@ static func spawn_gatling_fists(parent: Node, origin: Vector3, dir: Vector3, cou
 		var vert := randf_range(-0.45, 0.65)
 		var start_p := origin + right_v * side + Vector3(0.0, vert, 0.0)
 		var end_p := start_p + flat_d * randf_range(reach * 0.65, reach)
-		var fist := _make_vfx_mesh()
-		var sp := SphereMesh.new()
-		sp.radius = randf_range(0.22, 0.34)
-		sp.height = sp.radius * 2.0
-		fist.mesh = sp
+		var fist := _make_vfx_mesh(_get_unit_sphere())
+		var r_f := randf_range(0.22, 0.34)
 		var mat := _make_mix_glow_mat(Color(1.0, 0.24, 0.26) if i % 2 == 0 else Color(0.95, 0.72, 0.56), 0.85, 1.65)
 		fist.material_override = mat
 		parent.add_child(fist)
 		fist.global_position = start_p
+		fist.scale = Vector3.ONE * r_f
 		var tw := fist.create_tween()
 		tw.set_parallel(true)
 		tw.tween_property(fist, "global_position", end_p, 0.14).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-		tw.tween_property(fist, "scale", Vector3(1.25, 1.25, 2.2), 0.14)
+		tw.tween_property(fist, "scale", Vector3(1.25 * r_f, 1.25 * r_f, 2.2 * r_f), 0.14)
 		tw.tween_property(mat, "albedo_color:a", 0.0, 0.15)
 		tw.chain().tween_callback(fist.queue_free)
 
@@ -743,20 +1057,14 @@ static func spawn_lightning_bolt(parent: Node, start_pos: Vector3, end_pos: Vect
 		var d := a.distance_to(b)
 		if d < 0.02:
 			continue
-		var seg := _make_vfx_mesh()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.14, 0.14, d + 0.08)
-		seg.mesh = bm
-		seg.material_override = mat
+		var seg := _make_vfx_mesh(_get_unit_box(), mat)
+		seg.scale = Vector3(0.14, 0.14, d + 0.08)
 		root.add_child(seg)
 		seg.global_position = (a + b) * 0.5
 		seg.look_at(b, Vector3.UP if absf((b - a).normalized().y) < 0.95 else Vector3.RIGHT)
 
-		var core := _make_vfx_mesh()
-		var cbm := BoxMesh.new()
-		cbm.size = Vector3(0.055, 0.055, d + 0.06)
-		core.mesh = cbm
-		core.material_override = core_mat
+		var core := _make_vfx_mesh(_get_unit_box(), core_mat)
+		core.scale = Vector3(0.055 / 0.14, 0.055 / 0.14, (d + 0.06) / (d + 0.08))
 		seg.add_child(core)
 
 	var tw := root.create_tween()
@@ -777,11 +1085,7 @@ static func spawn_shadow_clone_rush(parent: Node, start_pos: Vector3, target_pos
 	if start_pos.distance_to(flat_t) > 0.05:
 		clone.look_at(flat_t, Vector3.UP)
 
-	var body := _make_vfx_mesh()
-	var cap := CapsuleMesh.new()
-	cap.radius = 0.34
-	cap.height = 1.45
-	body.mesh = cap
+	var body := _make_vfx_mesh(_get_cached_capsule(0.34, 1.45))
 	body.position = Vector3(0.0, 0.82, 0.0)
 	var bmat := StandardMaterial3D.new()
 	bmat.albedo_color = Color(body_color.r, body_color.g, body_color.b, 0.85)
@@ -792,13 +1096,8 @@ static func spawn_shadow_clone_rush(parent: Node, start_pos: Vector3, target_pos
 	body.material_override = bmat
 	clone.add_child(body)
 
-	var head := _make_vfx_mesh()
-	var hm := SphereMesh.new()
-	hm.radius = 0.28
-	hm.height = 0.56
-	head.mesh = hm
+	var head := _make_vfx_mesh(_get_cached_sphere(0.28, 0.56, 12, 6), bmat)
 	head.position = Vector3(0.0, 1.52, 0.0)
-	head.material_override = bmat
 	clone.add_child(head)
 
 	var tw := clone.create_tween()
@@ -817,12 +1116,7 @@ static func spawn_flame_pillar(parent: Node, base_pos: Vector3, height: float = 
 	parent.add_child(root)
 	root.global_position = base_pos
 
-	var cyl := _make_vfx_mesh()
-	var cm := CylinderMesh.new()
-	cm.top_radius = radius * 1.15
-	cm.bottom_radius = radius * 0.55
-	cm.height = height
-	cyl.mesh = cm
+	var cyl := _make_vfx_mesh(_get_cached_cyl(radius * 1.15, radius * 0.55, height, 14))
 	cyl.position = Vector3(0.0, height * 0.5, 0.0)
 	var mat := _make_mix_glow_mat(color, 0.70, 1.65)
 	cyl.material_override = mat
@@ -830,13 +1124,9 @@ static func spawn_flame_pillar(parent: Node, base_pos: Vector3, height: float = 
 
 	# 3 rising spiral rings around the pillar!
 	for i in 3:
-		var r := _make_vfx_mesh()
-		var tm := TorusMesh.new()
-		tm.inner_radius = radius * (0.7 + i * 0.22)
-		tm.outer_radius = tm.inner_radius + 0.18
-		r.mesh = tm
+		var ir := radius * (0.7 + i * 0.22)
+		var r := _make_vfx_mesh(_get_cached_torus(ir, ir + 0.18, 16, 8), mat)
 		r.position = Vector3(0.0, 0.6 + float(i) * (height * 0.3), 0.0)
-		r.material_override = mat
 		root.add_child(r)
 
 	root.scale = Vector3(0.3, 0.1, 0.3)
@@ -854,25 +1144,16 @@ static func spawn_energy_dome(parent: Node, center_pos: Vector3, max_radius: flo
 	parent.add_child(root)
 	root.global_position = center_pos
 
-	var outer := _make_vfx_mesh()
-	var sp := SphereMesh.new()
-	sp.radius = 1.0
-	sp.height = 2.0
-	outer.mesh = sp
 	var mat := _make_mix_glow_mat(color, 0.42, 1.55)
-	outer.material_override = mat
+	var outer := _make_vfx_mesh(_get_unit_sphere(), mat)
 	root.add_child(outer)
 
-	var ring1 := _make_vfx_mesh()
-	var t1 := TorusMesh.new()
-	t1.inner_radius = 1.05
-	t1.outer_radius = 1.24
-	ring1.mesh = t1
 	var rmat := _make_mix_glow_mat(color.lightened(0.32), 0.78, 1.75)
-	ring1.material_override = rmat
+	var t_mesh := _get_cached_torus(1.05, 1.24, 20, 8)
+	var ring1 := _make_vfx_mesh(t_mesh, rmat)
 	root.add_child(ring1)
 
-	var ring2 := ring1.duplicate()
+	var ring2 := _make_vfx_mesh(t_mesh, rmat)
 	ring2.rotation_degrees = Vector3(65.0, 0.0, 45.0)
 	root.add_child(ring2)
 
@@ -899,24 +1180,13 @@ static func spawn_magma_fist(parent: Node, origin: Vector3, dir: Vector3, length
 	root.look_at(origin + flat_d, Vector3.UP)
 
 	var mat := _make_element_mat(Color(0.96, 0.24, 0.03), Color(0.08, 0.02, 0.02), 1.85, 0.10, 4.5, 0.88)
-	var fist := _make_vfx_mesh()
-	var sp := SphereMesh.new()
-	sp.radius = radius
-	sp.height = radius * 2.1
-	fist.mesh = sp
-	fist.material_override = mat
+	var fist := _make_vfx_mesh(_get_cached_sphere(radius, radius * 2.1, 14, 8), mat)
 	fist.position = Vector3(0.0, 0.0, -0.8)
 	root.add_child(fist)
 
-	var trail := _make_vfx_mesh()
-	var cm := CylinderMesh.new()
-	cm.top_radius = radius * 0.55
-	cm.bottom_radius = radius * 0.35
-	cm.height = 1.0
-	trail.mesh = cm
+	var trail := _make_vfx_mesh(_get_cached_cyl(radius * 0.55, radius * 0.35, 1.0, 12), mat)
 	trail.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	trail.position = Vector3(0.0, 0.0, -0.5)
-	trail.material_override = mat
 	var trail_piv := Node3D.new()
 	trail_piv.add_child(trail)
 	root.add_child(trail_piv)
@@ -933,12 +1203,7 @@ static func spawn_magma_meteor(parent: Node, target_pos: Vector3) -> void:
 	if parent == null:
 		return
 	var mat := _make_element_mat(Color(0.96, 0.22, 0.02), Color(0.08, 0.02, 0.02), 1.95, 0.12, 5.5, 0.92)
-	var orb := _make_vfx_mesh()
-	var sp := SphereMesh.new()
-	sp.radius = 0.85
-	sp.height = 1.7
-	orb.mesh = sp
-	orb.material_override = mat
+	var orb := _make_vfx_mesh(_get_cached_sphere(0.85, 1.7, 14, 8), mat)
 	parent.add_child(orb)
 	orb.global_position = target_pos + Vector3(randf_range(-1.8, 1.8), 11.5, randf_range(-1.8, 1.8))
 
@@ -961,29 +1226,16 @@ static func spawn_ice_prison(parent: Node, target_pos: Vector3, duration: float 
 
 	var mat := _make_element_mat(Color(0.48, 0.90, 1.0), Color(0.08, 0.34, 0.66), 1.58, 0.02, 1.2, 0.68)
 	# Faceted jagged crystal prism encasing the frozen target!
-	var main_c := _make_vfx_mesh()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.45
-	cm.bottom_radius = 0.85
-	cm.height = 2.35
-	cm.radial_segments = 6
-	main_c.mesh = cm
+	var main_c := _make_vfx_mesh(_get_cached_cyl(0.45, 0.85, 2.35, 6), mat)
 	main_c.position = Vector3(0.0, 1.1, 0.0)
-	main_c.material_override = mat
 	root.add_child(main_c)
 
+	var shard_mesh := _get_cached_cyl(0.02, 0.34, 1.55, 5)
 	for i in 4:
 		var ang := float(i) * PI * 0.5 + 0.4
-		var shard := _make_vfx_mesh()
-		var sm := CylinderMesh.new()
-		sm.top_radius = 0.02
-		sm.bottom_radius = 0.34
-		sm.height = 1.55
-		sm.radial_segments = 5
-		shard.mesh = sm
+		var shard := _make_vfx_mesh(shard_mesh, mat)
 		shard.position = Vector3(cos(ang) * 0.52, 0.65, sin(ang) * 0.52)
 		shard.rotation_degrees = Vector3(sin(ang) * 26.0, 0.0, -cos(ang) * 26.0)
-		shard.material_override = mat
 		root.add_child(shard)
 
 	spawn_gpu_particles(parent, target_pos + Vector3(0.0, 1.0, 0.0), Color(0.65, 0.96, 1.0), 22, 6.5, 0.5, 0.11)
@@ -1004,19 +1256,16 @@ static func spawn_ice_spikes(parent: Node, center: Vector3, count: int = 12, rad
 	parent.add_child(root)
 	root.global_position = center
 	var mat := _make_element_mat(Color(0.36, 0.84, 1.0), Color(0.05, 0.24, 0.52), 1.62, 0.015, 1.4, 0.78)
+	var spike_mesh := _get_unit_spike()
 	for i in count:
 		var ang := (TAU / float(count)) * float(i) + randf_range(-0.12, 0.12)
 		var r := randf_range(1.0, radius)
-		var spike := _make_vfx_mesh()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.02
-		cm.bottom_radius = randf_range(0.30, 0.48)
-		cm.height = randf_range(2.1, 3.6)
-		cm.radial_segments = 5
-		spike.mesh = cm
-		spike.position = Vector3(cos(ang) * r, cm.height * 0.42, sin(ang) * r)
+		var br := randf_range(0.30, 0.48)
+		var h := randf_range(2.1, 3.6)
+		var spike := _make_vfx_mesh(spike_mesh, mat)
+		spike.scale = Vector3(br * 2.0, h, br * 2.0)
+		spike.position = Vector3(cos(ang) * r, h * 0.42, sin(ang) * r)
 		spike.rotation_degrees = Vector3(sin(ang) * 22.0, rad_to_deg(ang), -cos(ang) * 22.0)
-		spike.material_override = mat
 		root.add_child(spike)
 	spawn_shockwave_ring(parent, center + Vector3(0.0, 0.14, 0.0), Color(0.28, 0.82, 1.0), 0.55, radius * 1.15, 0.32)
 	spawn_floor_decal(parent, center, radius, "ice", 2.4)
@@ -1043,24 +1292,12 @@ static func spawn_light_beam(parent: Node, start_pos: Vector3, end_pos: Vector3,
 	var mat := _make_mix_glow_mat(Color(1.0, 0.88, 0.24), 0.84, 1.85)
 	var core_mat := _make_add_mat(Color(1.0, 0.96, 0.78), 0.88, 1.95)
 
-	var outer := _make_vfx_mesh()
-	var cm := CylinderMesh.new()
-	cm.top_radius = radius
-	cm.bottom_radius = radius
-	cm.height = d
-	outer.mesh = cm
+	var outer := _make_vfx_mesh(_get_cached_cyl(radius, radius, d, 12), mat)
 	outer.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	outer.material_override = mat
 	root.add_child(outer)
 
-	var core := _make_vfx_mesh()
-	var ccm := CylinderMesh.new()
-	ccm.top_radius = radius * 0.42
-	ccm.bottom_radius = radius * 0.42
-	ccm.height = d
-	core.mesh = ccm
+	var core := _make_vfx_mesh(_get_cached_cyl(radius * 0.42, radius * 0.42, d, 10), core_mat)
 	core.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	core.material_override = core_mat
 	root.add_child(core)
 
 	spawn_burst(parent, end_pos, Color(1.0, 0.90, 0.22), 0.45, 3.0, 0.24)
@@ -1082,18 +1319,19 @@ static func spawn_haki_lightning(parent: Node, origin: Vector3, radius: float = 
 	root.global_position = origin
 
 	var bolt_count := clampi(bolts, 1, 8)
-	var mats: Array[ShaderMaterial] = []
+	var haki_a := _make_haki_mat(Color(0.02, 0.0, 0.03), Color(1.0, 0.20, 0.32), 2.05, 22.0)
+	var haki_b := _make_haki_mat(Color(0.02, 0.0, 0.03), Color(1.0, 0.20, 0.32), 2.05, 22.0)
+	var mats: Array[ShaderMaterial] = [haki_a, haki_b]
 
 	for i in bolt_count:
 		var ang := (TAU * float(i) / float(bolt_count)) + randf_range(-0.35, 0.35)
 		var reach := randf_range(radius * 0.68, radius * 1.18)
 		var peak_y := randf_range(0.55, maxf(1.2, radius * 0.72))
-		var mat := _make_haki_mat(Color(0.02, 0.0, 0.03), Color(1.0, 0.20, 0.32), 2.05, 22.0)
+		var mat := haki_a if (i % 2 == 0) else haki_b
 		var bolt := _make_vfx_mesh(_get_haki_bolt_mesh(i), mat)
 		bolt.rotation.y = -ang
 		bolt.scale = Vector3(reach, peak_y, reach)
 		root.add_child(bolt)
-		mats.append(mat)
 
 	# Crimson-black starburst center snap for One Piece Conqueror's clash readability
 	var star_sz := clampf(radius * 0.48, 1.0, 2.2)
@@ -1116,30 +1354,45 @@ static func spawn_haki_lightning(parent: Node, origin: Vector3, radius: float = 
 	, 0.0, 1.0, duration)
 	tw.chain().tween_callback(root.queue_free)
 
+static func _create_telegraph_entry() -> Dictionary:
+	var mat := _make_ground_decal_mat(0, Color.RED, Color(0.10, 0.03, 0.03), 1.65)
+	mat.render_priority = 3
+	var mi := _make_vfx_mesh(_get_unit_plane(), mat)
+	return { "mi": mi, "mat": mat }
+
+static func _create_decal_entry() -> Dictionary:
+	var mat := _make_ground_decal_mat(1, Color(0.96, 0.28, 0.04), Color(0.06, 0.03, 0.03), 1.85)
+	mat.render_priority = 2
+	var mi := _make_vfx_mesh(_get_unit_plane(), mat)
+	return { "mi": mi, "mat": mat }
+
 static func spawn_ground_telegraph(parent: Node, world_pos: Vector3, radius: float = 3.5, color: Color = Color(1.0, 0.25, 0.15), duration: float = 0.25) -> void:
 	if parent == null:
 		return
-	var mesh_inst := _make_vfx_mesh()
-	var pm := PlaneMesh.new()
+	_ensure_pool_janitor(parent)
+	var entry: Dictionary = _pool_telegraph.pop_back() if not _pool_telegraph.is_empty() else _create_telegraph_entry()
+	var mesh_inst: MeshInstance3D = entry["mi"]
+	var mat: ShaderMaterial = entry["mat"]
 	var diam := maxf(0.5, radius * 2.0)
-	pm.size = Vector2(diam, diam)
-	mesh_inst.mesh = pm
 
-	var mat := _make_ground_decal_mat(0, color, Color(0.10, 0.03, 0.03), 1.65)
-	mat.render_priority = 3
-	mesh_inst.material_override = mat
+	mat.set_shader_parameter("decal_mode", 0)
+	mat.set_shader_parameter("primary_color", color)
+	mat.set_shader_parameter("secondary_color", Color(0.10, 0.03, 0.03))
+	mat.set_shader_parameter("intensity", 1.65)
+	mat.set_shader_parameter("progress", 0.0)
+	mat.set_shader_parameter("fade", 1.0)
 
 	parent.add_child(mesh_inst)
 	mesh_inst.global_position = Vector3(world_pos.x, maxf(world_pos.y, 0.0) + 0.075, world_pos.z)
-	mesh_inst.scale = Vector3(0.92, 1.0, 0.92)
+	mesh_inst.scale = Vector3(0.92 * diam, 1.0, 0.92 * diam)
 
 	var fill_dur := maxf(0.06, duration)
 	var tw := mesh_inst.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(mesh_inst, "scale", Vector3.ONE, minf(0.06, fill_dur * 0.35)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mesh_inst, "scale", Vector3(diam, 1.0, diam), minf(0.06, fill_dur * 0.35)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("progress", v), 0.0, 1.0, fill_dur)
 	tw.chain().tween_method(func(v: float) -> void: mat.set_shader_parameter("fade", v), 1.0, 0.0, 0.08)
-	tw.tween_callback(mesh_inst.queue_free)
+	tw.tween_callback(Callable(VfxHelper, "_recycle_entry").bind(mesh_inst, _pool_telegraph, entry, 14))
 
 static func spawn_floor_decal(parent: Node, world_pos: Vector3, radius: float = 3.5, kind: String = "magma", duration: float = 2.4, custom_color: Color = Color(-1.0, 0.0, 0.0)) -> void:
 	if parent == null:
@@ -1189,35 +1442,40 @@ static func spawn_floor_decal(parent: Node, world_pos: Vector3, radius: float = 
 		secondary = custom_color.darkened(0.75)
 		intensity = 1.45
 
-	var mesh_inst := _make_vfx_mesh()
+	_ensure_pool_janitor(parent)
+	var entry: Dictionary = _pool_decal.pop_back() if not _pool_decal.is_empty() else {}
+	var mesh_inst: MeshInstance3D
+	var mat: ShaderMaterial
+	if entry.is_empty():
+		entry = _create_decal_entry()
+	mesh_inst = entry["mi"]
+	mat = entry["mat"]
+	mat.set_shader_parameter("decal_mode", mode)
+	mat.set_shader_parameter("primary_color", primary)
+	mat.set_shader_parameter("secondary_color", secondary)
+	mat.set_shader_parameter("intensity", intensity)
+	mat.set_shader_parameter("progress", 0.0)
+	mat.set_shader_parameter("fade", 1.0)
 	mesh_inst.name = "FloorDecal"
-	var pm := PlaneMesh.new()
 	var diam := maxf(0.5, radius * 2.0)
-	pm.size = Vector2(diam, diam)
-	mesh_inst.mesh = pm
-
-	var mat := _make_ground_decal_mat(mode, primary, secondary, intensity)
-	mat.render_priority = 2
-	mesh_inst.material_override = mat
 
 	parent.add_child(mesh_inst)
 	mesh_inst.global_position = Vector3(world_pos.x, maxf(world_pos.y, 0.0) + 0.065, world_pos.z)
-	if rand_rot:
-		mesh_inst.rotation.y = randf() * TAU
-	mesh_inst.scale = Vector3(0.62, 1.0, 0.62)
+	mesh_inst.rotation = Vector3(0.0, randf() * TAU if rand_rot else 0.0, 0.0)
+	mesh_inst.scale = Vector3(0.62 * diam, 1.0, 0.62 * diam)
 
 	var total_dur := maxf(0.25, duration)
 	var hold_dur := total_dur * 0.45
 	var erode_dur := total_dur * 0.55
 
 	var tw := mesh_inst.create_tween()
-	tw.tween_property(mesh_inst, "scale", Vector3.ONE, minf(0.12, total_dur * 0.18)).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mesh_inst, "scale", Vector3(diam, 1.0, diam), minf(0.12, total_dur * 0.18)).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(hold_dur)
 	tw.tween_method(func(v: float) -> void:
 		mat.set_shader_parameter("progress", v)
 		mat.set_shader_parameter("fade", 1.0 - smoothstep(0.70, 1.0, v))
 	, 0.0, 1.0, erode_dur)
-	tw.tween_callback(mesh_inst.queue_free)
+	tw.tween_callback(Callable(VfxHelper, "_recycle_entry").bind(mesh_inst, _pool_decal, entry, 14))
 
 static func spawn_double_shell_orb(
 	parent: Node,
@@ -1234,44 +1492,23 @@ static func spawn_double_shell_orb(
 	root.global_position = center_pos
 
 	# 1) Vivid inner plasma core sphere (keeps color hue intact!)
-	var core := _make_vfx_mesh()
-	var csp := SphereMesh.new()
-	csp.radius = 0.40
-	csp.height = 0.80
-	csp.radial_segments = 16
-	csp.rings = 10
-	core.mesh = csp
 	var core_mat := _make_add_mat(core_col.lerp(shell_col, 0.35), 0.78, 1.75)
-	core.material_override = core_mat
+	var core := _make_vfx_mesh(_get_cached_sphere(0.40, 0.80, 16, 10), core_mat)
 	root.add_child(core)
 
 	# 2) Outer swirling anime energy shell (ELEMENT_SHADER with saturated Fresnel contrast)
-	var shell := _make_vfx_mesh()
-	var ssp := SphereMesh.new()
-	ssp.radius = 1.0
-	ssp.height = 2.0
-	ssp.radial_segments = 24
-	ssp.rings = 14
-	shell.mesh = ssp
 	var shell_mat := _make_element_mat(shell_col, shell_col.darkened(0.45), 1.65, 0.065, 5.8, 0.66)
-	shell.material_override = shell_mat
+	var shell := _make_vfx_mesh(_get_cached_sphere(1.0, 2.0, 20, 12), shell_mat)
 	root.add_child(shell)
 
 	# 3) Two counter-rotating orbital chakra rings (blend_mix glow so they stay crisp over bright backgrounds)
-	var ring1 := _make_vfx_mesh()
-	var t1 := TorusMesh.new()
-	t1.inner_radius = 1.06
-	t1.outer_radius = 1.20
-	t1.rings = 24
-	ring1.mesh = t1
+	var t1 := _get_cached_torus(1.06, 1.20, 20, 8)
 	var rmat := _make_mix_glow_mat(core_col.lerp(shell_col, 0.55), 0.84, 1.75)
-	ring1.material_override = rmat
+	var ring1 := _make_vfx_mesh(t1, rmat)
 	root.add_child(ring1)
 
-	var ring2 := _make_vfx_mesh()
-	ring2.mesh = t1
+	var ring2 := _make_vfx_mesh(t1, rmat)
 	ring2.rotation_degrees = Vector3(68.0, 0.0, 42.0)
-	ring2.material_override = rmat
 	root.add_child(ring2)
 
 	spawn_gpu_particles(parent, center_pos, shell_col, 8, 7.5, duration * 0.85, 0.08)
@@ -1311,57 +1548,35 @@ static func spawn_final_spark_beam(
 	root.look_at(origin + beam_dir, up)
 
 	# 1) Focused tinted inner plasma beam (thin, retains color hue under ACES!)
-	var core := _make_vfx_mesh()
-	var ccm := CylinderMesh.new()
-	ccm.top_radius = beam_rad * 0.28
-	ccm.bottom_radius = beam_rad * 0.28
-	ccm.height = beam_len
-	ccm.radial_segments = 14
-	core.mesh = ccm
+	var core_mat := _make_mix_glow_mat(color.lightened(0.55), 0.90, 1.95)
+	var core := _make_vfx_mesh(_get_cached_cyl(beam_rad * 0.28, beam_rad * 0.28, beam_len, 12), core_mat)
 	core.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	core.position = Vector3(0.0, 0.0, -beam_len * 0.5)
-	var core_mat := _make_mix_glow_mat(color.lightened(0.55), 0.90, 1.95)
-	core.material_override = core_mat
 	root.add_child(core)
 
 	# 2) Outer swirling plasma energy sleeve (ELEMENT_SHADER with rich dark-to-vivid hue contrast!)
-	var outer := _make_vfx_mesh()
-	var ocm := CylinderMesh.new()
-	ocm.top_radius = beam_rad * 0.86
-	ocm.bottom_radius = beam_rad * 0.86
-	ocm.height = beam_len
-	ocm.radial_segments = 18
-	outer.mesh = ocm
+	var outer_mat := _make_element_mat(color, color.darkened(0.42), 1.65, 0.03, 7.5, 0.68)
+	var outer := _make_vfx_mesh(_get_cached_cyl(beam_rad * 0.86, beam_rad * 0.86, beam_len, 16), outer_mat)
 	outer.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	outer.position = Vector3(0.0, 0.0, -beam_len * 0.5)
-	var outer_mat := _make_element_mat(color, color.darkened(0.42), 1.65, 0.03, 7.5, 0.68)
-	outer.material_override = outer_mat
 	root.add_child(outer)
 
 	# 3) 4 concentric shockwave rings spaced along the Final Spark beam barrel!
 	var ring_mat := _make_mix_glow_mat(color.lightened(0.18), 0.78, 1.75)
+	var ring_mesh := _get_cached_torus(beam_rad * 1.10, beam_rad * 1.38, 18, 8)
 	var ring_nodes: Array[MeshInstance3D] = []
 	for i in 4:
 		var t_pos := lerpf(0.08, 0.90, float(i) / 3.0)
-		var ring := _make_vfx_mesh()
-		var tm := TorusMesh.new()
-		tm.inner_radius = beam_rad * 1.10
-		tm.outer_radius = beam_rad * 1.38
-		tm.rings = 20
-		ring.mesh = tm
+		var ring := _make_vfx_mesh(ring_mesh, ring_mat)
 		ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 		ring.position = Vector3(0.0, 0.0, -beam_len * t_pos)
-		ring.material_override = ring_mat
 		root.add_child(ring)
 		ring_nodes.append(ring)
 
 	# 4) Muzzle starburst flare + endpoint explosion burst
-	var muzzle := _make_vfx_mesh()
-	var mq := QuadMesh.new()
-	mq.size = Vector2(beam_rad * 3.2, beam_rad * 3.2)
-	muzzle.mesh = mq
 	var mmat := _make_starburst_mat(color, 1.78, randf_range(-PI, PI))
-	muzzle.material_override = mmat
+	var muzzle := _make_vfx_mesh(_get_unit_quad(), mmat)
+	muzzle.scale = Vector3.ONE * (beam_rad * 3.2)
 	root.add_child(muzzle)
 
 	spawn_burst(parent, origin + beam_dir * beam_len, color, beam_rad * 0.68, 2.4, duration * 0.72)
@@ -1398,33 +1613,19 @@ static func spawn_room_dome(parent: Node, center_pos: Vector3, max_radius: float
 	root.global_position = center_pos
 
 	# Translucent cyan Fresnel surgical dome sphere
-	var dome := _make_vfx_mesh()
-	var sp := SphereMesh.new()
-	sp.radius = 1.0
-	sp.height = 2.0
-	sp.radial_segments = 28
-	sp.rings = 16
-	dome.mesh = sp
 	var dmat := _make_element_mat(Color(0.20, 0.88, 1.0), Color(0.03, 0.14, 0.24), 1.55, 0.012, 1.8, 0.34)
 	dmat.set_shader_parameter("fresnel_power", 2.8)
-	dome.material_override = dmat
+	var dome := _make_vfx_mesh(_get_cached_sphere(1.0, 2.0, 22, 12), dmat)
 	root.add_child(dome)
 
 	# Crisp equatorial + meridian surgical rings
 	var ring_mat := _make_mix_glow_mat(Color(0.32, 0.92, 1.0), 0.82, 1.75)
-	var eq_ring := _make_vfx_mesh()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.97
-	tm.outer_radius = 1.02
-	tm.rings = 32
-	eq_ring.mesh = tm
-	eq_ring.material_override = ring_mat
+	var tm := _get_cached_torus(0.97, 1.02, 24, 8)
+	var eq_ring := _make_vfx_mesh(tm, ring_mat)
 	root.add_child(eq_ring)
 
-	var mer_ring := _make_vfx_mesh()
-	mer_ring.mesh = tm
+	var mer_ring := _make_vfx_mesh(tm, ring_mat)
 	mer_ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	mer_ring.material_override = ring_mat
 	root.add_child(mer_ring)
 
 	root.scale = Vector3.ONE * 0.14
@@ -1472,24 +1673,19 @@ static func spawn_black_flames(parent: Node, center_pos: Vector3, radius: float 
 
 	# Rising dark obsidian-violet cel smoke puffs over the Amaterasu blaze!
 	var smoke_mats: Array[ShaderMaterial] = []
+	var smat_shared := _make_cel_smoke_mat(Color(0.08, 0.02, 0.12), Color(0.015, 0.005, 0.025), Color(0.95, 0.12, 0.42), 0.09)
+	smoke_mats.append(smat_shared)
 	for j in 3:
-		var puff := _make_vfx_mesh()
-		var sp := SphereMesh.new()
-		sp.radius = randf_range(0.42, 0.62)
-		sp.height = sp.radius * 2.0
-		sp.radial_segments = 12
-		sp.rings = 6
-		puff.mesh = sp
-		var smat := _make_cel_smoke_mat(Color(0.08, 0.02, 0.12), Color(0.015, 0.005, 0.025), Color(0.95, 0.12, 0.42), 0.09)
-		puff.material_override = smat
+		var r_p := randf_range(0.42, 0.62)
+		var puff := _make_vfx_mesh(_get_unit_sphere(), smat_shared)
 		var off := Vector3(randf_range(-radius * 0.35, radius * 0.35), 0.35 + float(j) * 0.35, randf_range(-radius * 0.35, radius * 0.35))
 		puff.position = off
+		puff.scale = Vector3.ONE * r_p
 		root.add_child(puff)
-		smoke_mats.append(smat)
 		var ptw := puff.create_tween()
 		ptw.set_parallel(true)
 		ptw.tween_property(puff, "position:y", off.y + randf_range(1.4, 2.3), dur)
-		ptw.tween_property(puff, "scale", Vector3.ONE * 1.7, dur)
+		ptw.tween_property(puff, "scale", Vector3.ONE * (1.7 * r_p), dur)
 
 	root.scale = Vector3(0.45, 0.12, 0.45)
 	var tw := root.create_tween()
@@ -1528,57 +1724,39 @@ static func spawn_tornado_vortex(
 	root.add_child(spin_pivot)
 
 	# 1) Swirling tapered cyclone funnel (saturated primary-to-deep-shade hue instead of whiteout!)
-	var funnel := _make_vfx_mesh()
-	var cm := CylinderMesh.new()
-	cm.bottom_radius = 0.42
-	cm.top_radius = 1.65
-	cm.height = 3.8
-	cm.radial_segments = 20
-	cm.cap_top = false
-	cm.cap_bottom = false
-	funnel.mesh = cm
-	funnel.position = Vector3(0.0, 1.9, 0.0)
 	var fmat := _make_element_mat(color, color.darkened(0.46), 1.55, 0.08, 7.0, 0.54)
-	funnel.material_override = fmat
+	var funnel := _make_vfx_mesh(_get_cached_cyl(1.65, 0.42, 3.8, 16, false, false), fmat)
+	funnel.position = Vector3(0.0, 1.9, 0.0)
 	spin_pivot.add_child(funnel)
 
 	# 2) 4 stacked helical wind slash ribbons spiraling up the vortex!
-	var slash_mats: Array[ShaderMaterial] = []
+	var smat := ShaderMaterial.new()
+	smat.shader = SLASH_SHADER
+	smat.set_shader_parameter("core_color", color.lightened(0.44))
+	smat.set_shader_parameter("edge_color", Color(color.r, color.g, color.b, 1.0))
+	smat.set_shader_parameter("progress", 0.0)
+	smat.set_shader_parameter("intensity", 1.58)
+	smat.set_shader_parameter("scroll_speed", 8.5)
+	var slash_mats: Array[ShaderMaterial] = [smat]
+	var slash_mesh := _get_slash_ribbon_mesh()
 	for i in 4:
 		var t := float(i) / 3.0
-		var ribbon := _make_vfx_mesh()
-		ribbon.mesh = _get_slash_ribbon_mesh()
-		var smat := ShaderMaterial.new()
-		smat.shader = SLASH_SHADER
-		smat.set_shader_parameter("core_color", color.lightened(0.44))
-		smat.set_shader_parameter("edge_color", Color(color.r, color.g, color.b, 1.0))
-		smat.set_shader_parameter("progress", 0.0)
-		smat.set_shader_parameter("intensity", 1.58)
-		smat.set_shader_parameter("scroll_speed", 8.5)
-		ribbon.material_override = smat
+		var ribbon := _make_vfx_mesh(slash_mesh, smat)
 		var rad := lerpf(0.65, 1.75, t)
 		ribbon.position = Vector3(0.0, 0.45 + t * 2.85, 0.0)
 		ribbon.rotation_degrees = Vector3(12.0, float(i) * 95.0, 16.0)
 		ribbon.scale = Vector3(rad, 1.0, rad)
 		spin_pivot.add_child(ribbon)
-		slash_mats.append(smat)
 
 	# 3) Orbiting cel-smoke base clouds kicked up at the tornado's foot!
-	var smoke_mats: Array[ShaderMaterial] = []
+	var cmat := _make_cel_smoke_mat(color.lightened(0.42), color.darkened(0.24), Color.WHITE, 0.07)
+	var smoke_mats: Array[ShaderMaterial] = [cmat]
+	var puff_mesh := _get_cached_sphere(0.38, 0.58, 12, 6)
 	for j in 3:
 		var ang := (TAU / 3.0) * float(j)
-		var puff := _make_vfx_mesh()
-		var sp := SphereMesh.new()
-		sp.radius = 0.38
-		sp.height = 0.58
-		sp.radial_segments = 12
-		sp.rings = 6
-		puff.mesh = sp
-		var cmat := _make_cel_smoke_mat(color.lightened(0.42), color.darkened(0.24), Color.WHITE, 0.07)
-		puff.material_override = cmat
+		var puff := _make_vfx_mesh(puff_mesh, cmat)
 		puff.position = Vector3(cos(ang) * 0.85, 0.30, sin(ang) * 0.85)
 		spin_pivot.add_child(puff)
-		smoke_mats.append(cmat)
 
 	spawn_gpu_particles(parent, origin + Vector3(0.0, 1.1, 0.0), color, 8, 7.5, dur * 0.9, 0.07)
 
@@ -1617,50 +1795,18 @@ static func spawn_punch_thrust(
 	root.look_at(origin + d_n, up)
 
 	# 1) Outer air-thrust shock cone pointing forward along -Z (blend_mix + vibrant emission so clearly visible on sunlit sky arena!)
-	var cone := _make_vfx_mesh()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.05 * scale_mult
-	cm.bottom_radius = 0.64 * scale_mult
-	cm.height = 1.85 * scale_mult
-	cm.radial_segments = 16
-	cm.cap_top = false
-	cm.cap_bottom = false
-	cone.mesh = cm
+	var cmat := _make_mix_glow_mat(color, 0.80, 1.65)
+	var cone := _make_vfx_mesh(_get_cached_cyl(0.05 * scale_mult, 0.64 * scale_mult, 1.85 * scale_mult, 16, false, false), cmat)
 	cone.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	cone.position = Vector3(0.0, 0.0, -0.55 * scale_mult)
-	var cmat := StandardMaterial3D.new()
-	cmat.albedo_color = Color(color.r, color.g, color.b, 0.80)
-	cmat.emission_enabled = true
-	cmat.emission = color
-	cmat.emission_energy_multiplier = 1.65
-	cmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	cmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	cmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	cone.material_override = cmat
 	root.add_child(cone)
 
 	# 2) Tinted bright inner speed core cone
-	var core := _make_vfx_mesh()
-	var ccm := CylinderMesh.new()
-	ccm.top_radius = 0.03 * scale_mult
-	ccm.bottom_radius = 0.28 * scale_mult
-	ccm.height = 1.45 * scale_mult
-	ccm.radial_segments = 14
-	ccm.cap_top = false
-	ccm.cap_bottom = false
-	core.mesh = ccm
+	var core_tint := color.lightened(0.50)
+	var wmat := _make_mix_glow_mat(core_tint, 0.88, 1.85)
+	var core := _make_vfx_mesh(_get_cached_cyl(0.03 * scale_mult, 0.28 * scale_mult, 1.45 * scale_mult, 14, false, false), wmat)
 	core.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	core.position = Vector3(0.0, 0.0, -0.45 * scale_mult)
-	var core_tint := color.lightened(0.50)
-	var wmat := StandardMaterial3D.new()
-	wmat.albedo_color = Color(core_tint.r, core_tint.g, core_tint.b, 0.88)
-	wmat.emission_enabled = true
-	wmat.emission = core_tint
-	wmat.emission_energy_multiplier = 1.85
-	wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	wmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	wmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	core.material_override = wmat
 	root.add_child(core)
 
 	# 3) 2 crisp concentric thrust pressure rings perpendicular to punch direction
@@ -1732,16 +1878,9 @@ static func spawn_energy_beam(
 	omat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	omat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
-	var outer_beam := _make_vfx_mesh()
-	var ocm := CylinderMesh.new()
-	ocm.top_radius = radius * 1.05
-	ocm.bottom_radius = radius * 0.82
-	ocm.height = length
-	ocm.radial_segments = 16
-	outer_beam.mesh = ocm
+	var outer_beam := _make_vfx_mesh(_get_cached_cyl(radius * 1.05, radius * 0.82, length, 16), omat)
 	outer_beam.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	outer_beam.position = Vector3(0.0, 0.0, -length * 0.5)
-	outer_beam.material_override = omat
 	root.add_child(outer_beam)
 
 	var cmat := StandardMaterial3D.new()
@@ -1752,32 +1891,22 @@ static func spawn_energy_beam(
 	cmat.emission_energy_multiplier = 1.88
 	cmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	cmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var core_beam := _make_vfx_mesh()
-	var ccm := CylinderMesh.new()
-	ccm.top_radius = radius * 0.38
-	ccm.bottom_radius = radius * 0.34
-	ccm.height = length
-	core_beam.mesh = ccm
+	var core_beam := _make_vfx_mesh(_get_cached_cyl(radius * 0.38, radius * 0.34, length, 12), cmat)
 	core_beam.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	core_beam.position = Vector3(0.0, 0.0, -length * 0.5)
-	core_beam.material_override = cmat
 	root.add_child(core_beam)
 
 	var r_mats: Array[StandardMaterial3D] = []
 	var rings: Array[MeshInstance3D] = []
+	var ring_mesh := _get_cached_torus(radius * 1.12, radius * 1.36, 16, 8)
+	var rmat := _make_mix_glow_mat(outer_col, 0.82, 1.68)
+	r_mats.append(rmat)
 	for i in 4:
-		var rm := _make_vfx_mesh()
-		var tm := TorusMesh.new()
-		tm.inner_radius = radius * 1.12
-		tm.outer_radius = radius * 1.36
-		rm.mesh = tm
+		var rm := _make_vfx_mesh(ring_mesh, rmat)
 		rm.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 		rm.position = Vector3(0.0, 0.0, -(0.8 + float(i) * (length * 0.24)))
-		var rmat := _make_mix_glow_mat(outer_col, 0.82, 1.68)
-		rm.material_override = rmat
 		root.add_child(rm)
 		rings.append(rm)
-		r_mats.append(rmat)
 
 	for s_step in 3:
 		var gp := origin + d_n * (2.2 + float(s_step) * (length * 0.28))
@@ -1794,7 +1923,8 @@ static func spawn_energy_beam(
 	tw.tween_property(cmat, "albedo_color:a", 0.0, duration * 0.4).set_delay(duration * 0.55)
 	for j in rings.size():
 		tw.tween_property(rings[j], "scale", Vector3(1.8, 1.0, 1.8), duration * 0.8)
-		tw.tween_property(r_mats[j], "albedo_color:a", 0.0, duration * 0.6).set_delay(duration * 0.35)
+	for rm_alpha in r_mats:
+		tw.tween_property(rm_alpha, "albedo_color:a", 0.0, duration * 0.6).set_delay(duration * 0.35)
 	tw.chain().tween_callback(root.queue_free)
 
 static func spawn_rasengan_vortex(
@@ -1812,32 +1942,18 @@ static func spawn_rasengan_vortex(
 	root.global_position = world_pos
 
 	var c_mat := _make_mix_glow_mat(core_col.lerp(outer_col, 0.35), 0.86, 1.80)
-	var core := _make_vfx_mesh()
-	var sp := SphereMesh.new()
-	sp.radius = radius * 0.38
-	sp.height = radius * 0.76
-	core.mesh = sp
-	core.material_override = c_mat
+	var core := _make_vfx_mesh(_get_cached_sphere(radius * 0.38, radius * 0.76, 12, 6), c_mat)
 	root.add_child(core)
 
 	var o_mat := _make_mix_glow_mat(outer_col, 0.58, 1.50)
-	var shell := _make_vfx_mesh()
-	var ssp := SphereMesh.new()
-	ssp.radius = radius * 0.70
-	ssp.height = radius * 1.40
-	shell.mesh = ssp
-	shell.material_override = o_mat
+	var shell := _make_vfx_mesh(_get_cached_sphere(radius * 0.70, radius * 1.40, 12, 6), o_mat)
 	root.add_child(shell)
 
 	var t_mats: Array[StandardMaterial3D] = []
 	var rings: Array[MeshInstance3D] = []
 	var tilts := [Vector3(24.0, 0.0, 32.0), Vector3(-52.0, 18.0, -28.0), Vector3(76.0, -20.0, 14.0)]
 	for i in 3:
-		var rm := _make_vfx_mesh()
-		var tm := TorusMesh.new()
-		tm.inner_radius = radius * (0.68 + float(i) * 0.14)
-		tm.outer_radius = radius * (0.80 + float(i) * 0.15)
-		rm.mesh = tm
+		var rm := _make_vfx_mesh(_get_cached_torus(radius * (0.68 + float(i) * 0.14), radius * (0.80 + float(i) * 0.15), 16, 8))
 		rm.rotation_degrees = tilts[i]
 		var rmat := _make_mix_glow_mat(core_col if i == 0 else outer_col, 0.82, 1.65)
 		rm.material_override = rmat
@@ -1870,25 +1986,25 @@ static func spawn_crow_swarm(
 		return
 	var d_n := dir.normalized() if dir.length_squared() > 0.001 else Vector3.RIGHT
 	spawn_shockwave_ring(parent, origin + Vector3(0.0, 0.9, 0.0), Color(0.95, 0.12, 0.22), 0.3, 3.2, 0.26)
-	var cmat := StandardMaterial3D.new()
-	cmat.albedo_color = Color(0.04, 0.04, 0.08)
-	cmat.emission_enabled = true
-	cmat.emission = Color(0.65, 0.06, 0.14)
-	cmat.emission_energy_multiplier = 0.8
+	var cmat: StandardMaterial3D = _static_mat_cache.get("crow_mat", null)
+	if cmat == null:
+		cmat = StandardMaterial3D.new()
+		cmat.albedo_color = Color(0.04, 0.04, 0.08)
+		cmat.emission_enabled = true
+		cmat.emission = Color(0.65, 0.06, 0.14)
+		cmat.emission_energy_multiplier = 0.8
+		_static_mat_cache["crow_mat"] = cmat
 
+	var wing_mesh := _get_cached_box(Vector3(0.26, 0.03, 0.11))
 	for i in count:
 		var crow := Node3D.new()
 		parent.add_child(crow)
 		var spread := d_n.rotated(Vector3.UP, randf_range(-0.95, 0.95))
 		crow.global_position = origin + Vector3(randf_range(-0.6, 0.6), randf_range(0.5, 1.5), randf_range(-0.6, 0.6))
 		for side in [-1.0, 1.0]:
-			var wing := _make_vfx_mesh()
-			var bm := BoxMesh.new()
-			bm.size = Vector3(0.26, 0.03, 0.11)
-			wing.mesh = bm
+			var wing := _make_vfx_mesh(wing_mesh, cmat)
 			wing.position = Vector3(side * 0.13, 0.0, 0.0)
 			wing.rotation_degrees = Vector3(0.0, side * 14.0, side * 24.0)
-			wing.material_override = cmat
 			crow.add_child(wing)
 		var dest := crow.global_position + spread * randf_range(3.2, 6.2) + Vector3(0.0, randf_range(0.6, 2.2), 0.0)
 		var tw := crow.create_tween()
@@ -1918,20 +2034,16 @@ static func spawn_amaterasu_flames(
 	fmat.emission_energy_multiplier = 1.65
 	fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 
+	var flame_mesh := _get_unit_spike()
 	for i in 10:
 		var ang := float(i) * TAU / 10.0 + randf_range(-0.2, 0.2)
 		var dist := radius * (0.2 if i < 2 else randf_range(0.35, 0.85))
 		var h := randf_range(0.9, 1.85)
-		var sp := _make_vfx_mesh()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.02
-		cm.bottom_radius = randf_range(0.24, 0.38)
-		cm.height = h
-		cm.radial_segments = 7
-		sp.mesh = cm
+		var br := randf_range(0.24, 0.38)
+		var sp := _make_vfx_mesh(flame_mesh, fmat)
+		sp.scale = Vector3(br * 2.0, h, br * 2.0)
 		sp.position = Vector3(cos(ang) * dist, h * 0.45, sin(ang) * dist)
 		sp.rotation_degrees = Vector3(randf_range(-10.0, 10.0), 0.0, randf_range(-10.0, 10.0))
-		sp.material_override = fmat
 		root.add_child(sp)
 
 	if DisplayServer.get_name() != "headless":
@@ -1958,30 +2070,26 @@ static func spawn_dragon_twister(
 	root.global_position = Vector3(center.x, 0.1, center.z)
 	spawn_tornado_vortex(parent, root.global_position, Vector3.RIGHT, radius, color, duration)
 
-	var b_mats: Array[StandardMaterial3D] = []
+	var rmat := _make_mix_glow_mat(color, 0.80, 1.65)
+	var b_mats: Array[StandardMaterial3D] = [rmat]
 	var tiers: Array[MeshInstance3D] = []
 	for ti in 5:
 		var frac := float(ti) / 4.0
-		var rm := _make_vfx_mesh()
-		var tm := TorusMesh.new()
 		var r_here := radius * (0.45 + frac * 0.75)
-		tm.inner_radius = r_here * 0.78
-		tm.outer_radius = r_here
-		rm.mesh = tm
+		var rm := _make_vfx_mesh(_get_unit_torus(), rmat)
+		rm.scale = Vector3(r_here, r_here, r_here)
 		rm.position = Vector3(0.0, 0.35 + frac * height, 0.0)
 		rm.rotation_degrees = Vector3(randf_range(-14.0, 14.0), float(ti) * 45.0, randf_range(-14.0, 14.0))
-		var rmat := _make_mix_glow_mat(color, 0.80, 1.65)
-		rm.material_override = rmat
 		root.add_child(rm)
 		tiers.append(rm)
-		b_mats.append(rmat)
 
 	var tw := root.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(root, "rotation_degrees:y", 720.0, duration)
 	for j in tiers.size():
-		tw.tween_property(tiers[j], "scale", Vector3(1.35, 1.0, 1.35), duration)
-		tw.tween_property(b_mats[j], "albedo_color:a", 0.0, duration * 0.45).set_delay(duration * 0.5)
+		tw.tween_property(tiers[j], "scale", tiers[j].scale * Vector3(1.35, 1.0, 1.35), duration)
+	for b_m in b_mats:
+		tw.tween_property(b_m, "albedo_color:a", 0.0, duration * 0.45).set_delay(duration * 0.5)
 	tw.chain().tween_callback(root.queue_free)
 
 static func spawn_shadow_clone_strike(
@@ -2011,38 +2119,37 @@ static func spawn_glacier_spikes(
 	if parent == null:
 		return
 	var d_n := dir.normalized() if dir.length_squared() > 0.001 else Vector3.RIGHT
-	var icemat := StandardMaterial3D.new()
-	icemat.albedo_color = Color(0.62, 0.95, 1.0, 0.86)
-	icemat.emission_enabled = true
-	icemat.emission = Color(0.32, 0.86, 1.0)
-	icemat.emission_energy_multiplier = 2.1
-	icemat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	icemat.roughness = 0.15
+	var icemat: StandardMaterial3D = _static_mat_cache.get("glacier_ice", null)
+	if icemat == null:
+		icemat = StandardMaterial3D.new()
+		icemat.albedo_color = Color(0.62, 0.95, 1.0, 0.86)
+		icemat.emission_enabled = true
+		icemat.emission = Color(0.32, 0.86, 1.0)
+		icemat.emission_energy_multiplier = 2.1
+		icemat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		icemat.roughness = 0.15
+		_static_mat_cache["glacier_ice"] = icemat
 
+	var spike_mesh := _get_unit_spike()
 	for i in count:
 		var dist := 1.1 + float(i) * 1.05
 		var lat := (float(i % 2) * 2.0 - 1.0) * 0.35
 		var perp := d_n.cross(Vector3.UP).normalized()
 		var pos := Vector3(origin.x, 0.0, origin.z) + d_n * dist + perp * lat
 		var h := 1.45 + float(i) * 0.25
-		var sp := _make_vfx_mesh()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.03
-		cm.bottom_radius = 0.32 + float(i) * 0.03
-		cm.height = h
-		cm.radial_segments = 6
-		sp.mesh = cm
+		var br := 0.32 + float(i) * 0.03
+		var sp := _make_vfx_mesh(spike_mesh, icemat)
 		parent.add_child(sp)
 		sp.global_position = pos + Vector3(0.0, h * 0.42, 0.0)
 		sp.look_at(sp.global_position + d_n + Vector3(0.0, 0.6, 0.0), Vector3.UP)
 		sp.rotate_object_local(Vector3.RIGHT, deg_to_rad(52.0))
-		sp.material_override = icemat
 
-		sp.scale = Vector3(1.0, 0.08, 1.0)
+		var tgt_scl := Vector3(br * 2.0, h, br * 2.0)
+		sp.scale = Vector3(br * 2.0, 0.08 * h, br * 2.0)
 		var delay := float(i) * 0.035
 		var tw := sp.create_tween()
-		tw.tween_property(sp, "scale", Vector3.ONE, 0.14).set_delay(delay).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-		tw.tween_property(sp, "scale", Vector3(0.2, 0.05, 0.2), duration * 0.35).set_delay(duration * 0.45)
+		tw.tween_property(sp, "scale", tgt_scl, 0.14).set_delay(delay).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		tw.tween_property(sp, "scale", Vector3(0.4 * br, 0.05 * h, 0.4 * br), duration * 0.35).set_delay(duration * 0.45)
 		tw.tween_callback(sp.queue_free)
 
 static func spawn_melee_smear(

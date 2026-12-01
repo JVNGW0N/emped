@@ -114,8 +114,8 @@ void fragment() {
 			tile_col *= mix(0.93, 1.05, bevel);
 
 			// Subtle weathered hairline cracks
-			float cr_n = fbm2(xz * 0.85 + vec2(19.2, -7.4));
-			float crack = 1.0 - smoothstep(0.0, 0.026, abs(cr_n - 0.5));
+			float cr_n = vnoise(xz * 0.85 + vec2(19.2, -7.4));
+			float crack = 1.0 - smoothstep(0.0, 0.030, abs(cr_n - 0.5));
 			crack *= smoothstep(0.42, 0.75, vnoise(xz * 0.42 + vec2(3.1, 8.2)));
 			tile_col = mix(tile_col, mortar_color.rgb * 0.88, crack * 0.58);
 
@@ -187,7 +187,7 @@ void fragment() {
 			float rnd = hash21(cid + vec2(3.7, 9.1));
 
 			// Rain-slicked puddle variation across the slate rooftop
-			float wet_n = fbm2(xz * 0.28 + vec2(2.1, -3.4));
+			float wet_n = vnoise(xz * 0.28 + vec2(2.1, -3.4));
 			float puddle = smoothstep(0.46, 0.68, wet_n);
 			vec3 tile_col = mix(roof_slate_b.rgb, roof_slate_a.rgb, rnd * 0.75 + 0.25);
 			tile_col = mix(tile_col, tile_col * 0.72 + vec3(0.04, 0.07, 0.14), puddle * 0.65);

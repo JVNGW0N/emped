@@ -34,6 +34,17 @@ var _puppet_snap_interval: float = 0.033
 func _ready() -> void:
 	super._ready()
 
+func _clear_combat_timers() -> void:
+	super._clear_combat_timers()
+	_rem_move = Vector3.ZERO
+	_rem_dash_held = false
+	_rem_guard_held = false
+	_rem_aim_held = false
+	_rem_dash_burst_timer = 0.0
+	_rem_dash_buffer_timer = 0.0
+	_rem_awaken_buffer_timer = 0.0
+	_rem_awaken_target_stage = 0
+
 func apply_net_snapshot(d: Dictionary) -> void:
 	var had_prev := _net_has_snap
 	var prev_target := _net_target_pos
@@ -148,6 +159,14 @@ func _dispatch_remote_action(act: String) -> void:
 func _try_remote_dash() -> bool:
 	if is_dead_or_respawning or not is_on_floor() or _is_aiming():
 		return false
+	if state == State.DASH:
+		_dash_release_grace = DASH_RELEASE_GRACE
+		if _rem_move.length_squared() > 0.01:
+			var target_dir := _rem_move.normalized()
+			if facing_dir.dot(target_dir) < -0.5:
+				_dash_turn_timer = DASH_TURN_LAG_TIME
+			facing_dir = target_dir
+		return true
 	if not (state in [State.IDLE, State.MOVE, State.BRAKE]):
 		return false
 	start_dash()
@@ -277,9 +296,7 @@ func _process_client_puppet(delta: float) -> void:
 			global_position = global_position.lerp(predicted_pos, alpha)
 
 		if _net_target_facing.length_squared() > 0.001:
-			var f_alpha := 1.0 - exp(-22.0 * delta)
-			var blended := facing_dir.lerp(_net_target_facing, f_alpha)
-			facing_dir = blended.normalized() if blended.length_squared() > 0.0001 else _net_target_facing
+			facing_dir = _turn_dir_toward(facing_dir, _net_target_facing, TAU * 6.0 * delta)
 
 	visible = not is_dead_or_respawning
 	guard_shield.visible = (state == State.GUARD)
@@ -314,7 +331,9 @@ func _is_dash_held() -> bool:
 		return false
 	if _rem_dash_burst_timer > 0.0:
 		return true
-	return _rem_move.length_squared() > 0.01 and _rem_dash_held
+	if _rem_move.length_squared() > 0.01:
+		return _rem_dash_held
+	return state == State.DASH and _rem_dash_held and _dash_release_grace > 0.0
 
 func _is_guard_held() -> bool:
 	return is_on_floor() and not _rem_aim_held and not (state in [State.DASH, State.BRAKE]) and _rem_guard_held

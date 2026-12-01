@@ -630,7 +630,7 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 		"orbiters": orbiters,
 		"anim_parts": anim_parts,
 		"palette": {},
-		"custom_animate": Callable(load("res://scripts/rig/awakening_kaido_dragon.gd"), "animate"),
+		"custom_animate": animate,
 	}
 
 

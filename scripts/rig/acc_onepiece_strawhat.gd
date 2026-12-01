@@ -807,6 +807,9 @@ static func _build_hat_dome_mesh(
 	segs_v: int = 8,
 	bulge: float = 0.0
 ) -> ArrayMesh:
+	var ckey := "sh_dome:%.4f:%.4f:%.4f:%d:%d:%.4f" % [rx, rz, height, segs_u, segs_v, bulge]
+	if MB._proc_mesh_cache.has(ckey):
+		return MB._proc_mesh_cache[ckey]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
@@ -850,7 +853,9 @@ static func _build_hat_dome_mesh(
 		st.set_uv(Vector2(1.0, 0.0)); st.add_vertex(base_ring[iu])
 
 	st.generate_normals()
-	return st.commit()
+	var m_res := st.commit()
+	MB._proc_mesh_cache[ckey] = m_res
+	return m_res
 
 
 static func _build_cowboy_crown_mesh(
@@ -861,6 +866,9 @@ static func _build_cowboy_crown_mesh(
 	segs_u: int = 24,
 	segs_v: int = 8
 ) -> ArrayMesh:
+	var ckey := "sh_cwb:%.4f:%.4f:%.4f:%.4f:%d:%d" % [base_r, top_r, height, crease_depth, segs_u, segs_v]
+	if MB._proc_mesh_cache.has(ckey):
+		return MB._proc_mesh_cache[ckey]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
@@ -918,7 +926,9 @@ static func _build_cowboy_crown_mesh(
 		st.set_uv(Vector2(1.0, 0.0)); st.add_vertex(base_ring[iu])
 
 	st.generate_normals()
-	return st.commit()
+	var m_res := st.commit()
+	MB._proc_mesh_cache[ckey] = m_res
+	return m_res
 
 
 static func _build_sculpted_brim_mesh(
@@ -929,6 +939,9 @@ static func _build_sculpted_brim_mesh(
 	front_dip_y: float,
 	segs: int = 28
 ) -> ArrayMesh:
+	var ckey := "sh_brim:%.4f:%.4f:%.4f:%.4f:%.4f:%d" % [inner_r, outer_r, thickness, side_curl_y, front_dip_y, segs]
+	if MB._proc_mesh_cache.has(ckey):
+		return MB._proc_mesh_cache[ckey]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
@@ -1004,7 +1017,9 @@ static func _build_sculpted_brim_mesh(
 		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(b_in[iu + 1])
 
 	st.generate_normals()
-	return st.commit()
+	var m_res := st.commit()
+	MB._proc_mesh_cache[ckey] = m_res
+	return m_res
 
 
 static func _build_open_collar_mesh(
@@ -1015,6 +1030,9 @@ static func _build_open_collar_mesh(
 	arc_deg: float = 230.0,
 	segs: int = 16
 ) -> ArrayMesh:
+	var ckey := "sh_col:%.4f:%.4f:%.4f:%.4f:%.2f:%d" % [bot_r, top_r, height, thickness, arc_deg, segs]
+	if MB._proc_mesh_cache.has(ckey):
+		return MB._proc_mesh_cache[ckey]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
@@ -1087,4 +1105,6 @@ static func _build_open_collar_mesh(
 	st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(it[segs])
 
 	st.generate_normals()
-	return st.commit()
+	var m_res := st.commit()
+	MB._proc_mesh_cache[ckey] = m_res
+	return m_res

@@ -56,8 +56,8 @@ void fragment() {
 	float flame_mask = mix(n1, n2, 0.44);
 
 	// Directional cel-shading cue so layered plates & muscles read 3D
-	vec3 sun_dir = normalize(vec3(0.45, 0.82, 0.42));
-	float cel_lit = smoothstep(-0.20, 0.35, dot(normalize(v_world_normal), sun_dir));
+	const vec3 sun_dir = vec3(0.43888, 0.79974, 0.40962);
+	float cel_lit = smoothstep(-0.20, 0.35, dot(v_world_normal, sun_dir));
 
 	// Optional samurai Yoroi horizontal lamellae crevices + specular ridge
 	float band_crevice = 0.0;

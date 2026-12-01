@@ -57,8 +57,8 @@ void fragment() {
 	float n2 = vnoise(suv * 4.8 + TIME * scroll_speed * 1.6 + vec2(2.7, 4.1));
 	float flame = mix(n1, n2, 0.45);
 
-	vec3 sun_dir = normalize(vec3(0.40, 0.85, 0.42));
-	float cel_lit = smoothstep(-0.25, 0.35, dot(normalize(v_world_normal), sun_dir));
+	const vec3 sun_dir = vec3(0.38872, 0.82602, 0.40815);
+	float cel_lit = smoothstep(-0.25, 0.35, dot(v_world_normal, sun_dir));
 
 	float rim_factor = clamp(
 		fresnel * 1.30 + flame * 0.32 + body_fill * (0.35 + cel_lit * 0.35)

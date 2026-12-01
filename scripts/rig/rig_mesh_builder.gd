@@ -17,8 +17,35 @@ const OBSIDIAN_LAVA_SHADER := preload("res://shaders/emped_obsidian_lava.gdshade
 const BLACK_LIGHTNING_SHADER := preload("res://shaders/emped_black_lightning.gdshader")
 const KURAMA_CHAKRA_SHADER := preload("res://shaders/emped_kurama_chakra.gdshader")
 const CEL_HUE_SHADER := preload("res://shaders/emped_toon_cel.gdshader")
+const SUSANOO_SPIRIT_SHADER := preload("res://shaders/emped_susanoo_spirit.gdshader")
 
 static var _outline_cache: Dictionary = {}
+static var _prim_mesh_cache: Dictionary = {}
+static var _proc_mesh_cache: Dictionary = {}
+static var _immutable_mat_cache: Dictionary = {}
+static var _mat_template_cache: Dictionary = {}
+static var _shared_mat_mode: bool = false
+
+static func _v3_f32_key(prefix: String, pts: PackedVector3Array, vals: PackedFloat32Array, extra: String) -> String:
+	var n := pts.size()
+	var parts := PackedStringArray([prefix, str(n), extra])
+	for i in n:
+		var p := pts[i]
+		parts.append("%.4f,%.4f,%.4f,%.4f" % [p.x, p.y, p.z, vals[i]])
+	return "|".join(parts)
+
+static func get_sphere_mesh(rad: float, height: float = -1.0, radial_segs: int = 16, rings: int = 10) -> SphereMesh:
+	var h := (rad * 2.0) if height < 0.0 else height
+	var key := "s:%.4f:%.4f:%d:%d" % [rad, h, radial_segs, rings]
+	if _prim_mesh_cache.has(key):
+		return _prim_mesh_cache[key]
+	var sm := SphereMesh.new()
+	sm.radius = rad
+	sm.height = h
+	sm.radial_segments = radial_segs
+	sm.rings = rings
+	_prim_mesh_cache[key] = sm
+	return sm
 
 static func get_outline_mat(width: float = 0.016, col: Color = Color(0.03, 0.04, 0.08, 1.0)) -> ShaderMaterial:
 	var key := "%.3f_%s" % [width, col.to_html()]
@@ -38,15 +65,19 @@ static func make_toon_mat(
 	outline_width: float = 0.016,
 	outline_col: Color = Color(0.03, 0.04, 0.08, 1.0)
 ) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = TOON_SHADER
-	m.set_shader_parameter("albedo_color", col)
 	var rc: Color = col.lightened(0.42) if rim_col.r < 0.0 else rim_col
-	m.set_shader_parameter("rim_color", rc)
-	m.set_shader_parameter("rim_strength", rim_strength)
-	if outline_width > 0.0005:
-		m.next_pass = get_outline_mat(outline_width, outline_col)
-	return m
+	var key := "toon:%s:%s:%.3f:%.4f:%s" % [col.to_html(), rc.to_html(), rim_strength, outline_width, outline_col.to_html()]
+	var m: ShaderMaterial = _mat_template_cache.get(key, null)
+	if m == null:
+		m = ShaderMaterial.new()
+		m.shader = TOON_SHADER
+		m.set_shader_parameter("albedo_color", col)
+		m.set_shader_parameter("rim_color", rc)
+		m.set_shader_parameter("rim_strength", rim_strength)
+		if outline_width > 0.0005:
+			m.next_pass = get_outline_mat(outline_width, outline_col)
+		_mat_template_cache[key] = m
+	return m if _shared_mat_mode else (m.duplicate(false) as ShaderMaterial)
 
 static func make_scale_mat(
 	col: Color,
@@ -56,15 +87,19 @@ static func make_scale_mat(
 	outline_width: float = 0.018,
 	outline_col: Color = Color(0.02, 0.04, 0.09, 1.0)
 ) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = SCALES_SHADER
-	m.set_shader_parameter("albedo_color", col)
-	m.set_shader_parameter("scale_dark_color", dark_col)
-	m.set_shader_parameter("rim_color", rim_col)
-	m.set_shader_parameter("scale_density", density)
-	if outline_width > 0.0005:
-		m.next_pass = get_outline_mat(outline_width, outline_col)
-	return m
+	var key := "scale:%s:%s:%s:%.2f:%.4f:%s" % [col.to_html(), dark_col.to_html(), rim_col.to_html(), density, outline_width, outline_col.to_html()]
+	var m: ShaderMaterial = _mat_template_cache.get(key, null)
+	if m == null:
+		m = ShaderMaterial.new()
+		m.shader = SCALES_SHADER
+		m.set_shader_parameter("albedo_color", col)
+		m.set_shader_parameter("scale_dark_color", dark_col)
+		m.set_shader_parameter("rim_color", rim_col)
+		m.set_shader_parameter("scale_density", density)
+		if outline_width > 0.0005:
+			m.next_pass = get_outline_mat(outline_width, outline_col)
+		_mat_template_cache[key] = m
+	return m if _shared_mat_mode else (m.duplicate(false) as ShaderMaterial)
 
 static func make_metal_mat(
 	col: Color,
@@ -74,6 +109,9 @@ static func make_metal_mat(
 	emit_energy: float = 0.0,
 	outline_width: float = 0.012
 ) -> StandardMaterial3D:
+	var key := "metal:%s:%.3f:%.3f:%s:%.3f:%.4f" % [col.to_html(), metallic, roughness, emit_col.to_html(), emit_energy, outline_width]
+	if _immutable_mat_cache.has(key):
+		return _immutable_mat_cache[key]
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
 	m.metallic = metallic
@@ -84,6 +122,7 @@ static func make_metal_mat(
 		m.emission_energy_multiplier = emit_energy
 	if outline_width > 0.0005:
 		m.next_pass = get_outline_mat(outline_width)
+	_immutable_mat_cache[key] = m
 	return m
 
 static func make_aura_mat(
@@ -94,15 +133,20 @@ static func make_aura_mat(
 	scroll: float = 1.8,
 	pulse: float = 3.8
 ) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = AURA_SHADER
-	m.set_shader_parameter("core_color", core_col)
-	m.set_shader_parameter("rim_color", core_col.lightened(0.55) if rim_col.r < 0.0 else rim_col)
-	m.set_shader_parameter("base_alpha", alpha)
-	m.set_shader_parameter("emission_boost", boost)
-	m.set_shader_parameter("scroll_speed", scroll)
-	m.set_shader_parameter("pulse_speed", pulse)
-	return m
+	var rc := core_col.lightened(0.55) if rim_col.r < 0.0 else rim_col
+	var key := "aura:%s:%s:%.3f:%.3f:%.3f:%.3f" % [core_col.to_html(), rc.to_html(), alpha, boost, scroll, pulse]
+	var m: ShaderMaterial = _mat_template_cache.get(key, null)
+	if m == null:
+		m = ShaderMaterial.new()
+		m.shader = AURA_SHADER
+		m.set_shader_parameter("core_color", core_col)
+		m.set_shader_parameter("rim_color", rc)
+		m.set_shader_parameter("base_alpha", alpha)
+		m.set_shader_parameter("emission_boost", boost)
+		m.set_shader_parameter("scroll_speed", scroll)
+		m.set_shader_parameter("pulse_speed", pulse)
+		_mat_template_cache[key] = m
+	return m if _shared_mat_mode else (m.duplicate(false) as ShaderMaterial)
 
 static func make_glow_mat(
 	col: Color,
@@ -110,6 +154,9 @@ static func make_glow_mat(
 	alpha: float = 1.0,
 	outline_width: float = 0.0
 ) -> StandardMaterial3D:
+	var key := "glow:%s:%.3f:%.3f:%.4f" % [col.to_html(), energy, alpha, outline_width]
+	if _immutable_mat_cache.has(key):
+		return _immutable_mat_cache[key]
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color(col.r, col.g, col.b, alpha)
 	m.emission_enabled = true
@@ -119,6 +166,7 @@ static func make_glow_mat(
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if outline_width > 0.0005 and alpha >= 0.99:
 		m.next_pass = get_outline_mat(outline_width)
+	_immutable_mat_cache[key] = m
 	return m
 
 static func add_mesh(
@@ -152,6 +200,9 @@ static func build_lofted_tube(
 	var n := points.size()
 	if n < 2 or radii.size() < n:
 		return ArrayMesh.new()
+	var ckey := _v3_f32_key("tube", points, radii, "%d:%d:%d:%.3f,%.3f" % [radial_segs, int(cap_start), int(cap_end), aspect_xy.x, aspect_xy.y])
+	if _proc_mesh_cache.has(ckey):
+		return _proc_mesh_cache[ckey]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
@@ -220,7 +271,9 @@ static func build_lofted_tube(
 			st.set_uv(Vector2(float(j + 1) / float(radial_segs), 1.0)); st.add_vertex(r1[j + 1])
 
 	st.generate_normals()
-	return st.commit()
+	var mesh_res := st.commit()
+	_proc_mesh_cache[ckey] = mesh_res
+	return mesh_res
 
 # Sharp tapered anime sword/katana/sabre/dagger blade extending along +Z.
 # Diamond cross-section with authentic spine curve & razor kisaki tip!
@@ -232,6 +285,9 @@ static func build_blade_mesh(
 	segs: int = 10,
 	double_edge: bool = false
 ) -> ArrayMesh:
+	var ckey := "blade:%.4f:%.4f:%.4f:%.4f:%d:%d" % [length, width, thickness, curve_y, segs, int(double_edge)]
+	if _proc_mesh_cache.has(ckey):
+		return _proc_mesh_cache[ckey]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
@@ -276,7 +332,9 @@ static func build_blade_mesh(
 			st.set_uv(Vector2(u0, v1)); st.add_vertex(r1[s])
 
 	st.generate_normals()
-	return st.commit()
+	var mesh_res := st.commit()
+	_proc_mesh_cache[ckey] = mesh_res
+	return mesh_res
 
 # Curved billowing anime cloak/coat mesh wrapping slightly around shoulders & flaring backward.
 # Double-sided via slight thickness shell so it never looks paper-thin or inverted.
@@ -290,6 +348,9 @@ static func build_curved_cape(
 	segs_y: int = 7,
 	thickness: float = 0.028
 ) -> ArrayMesh:
+	var ckey := "cape:%.4f:%.4f:%.4f:%.4f:%.4f:%d:%d:%.4f" % [width_top, width_bot, length, arch_depth, billow_z, segs_x, segs_y, thickness]
+	if _proc_mesh_cache.has(ckey):
+		return _proc_mesh_cache[ckey]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
@@ -347,7 +408,9 @@ static func build_curved_cape(
 			st.set_uv(Vector2(u0, v1)); st.add_vertex(fd)
 
 	st.generate_normals()
-	return st.commit()
+	var mesh_res := st.commit()
+	_proc_mesh_cache[ckey] = mesh_res
+	return mesh_res
 
 # Curved horn / claw / spike / anime hair tuft / dragon fang extending along +Y with bend in X/Z.
 static func build_curved_horn(
@@ -359,6 +422,9 @@ static func build_curved_horn(
 	segs: int = 8,
 	radial_segs: int = 10
 ) -> ArrayMesh:
+	var hkey := "horn:%.4f:%.4f:%.4f:%.4f:%.4f:%d:%d" % [length, base_radius, tip_radius, curve_x, curve_z, segs, radial_segs]
+	if _proc_mesh_cache.has(hkey):
+		return _proc_mesh_cache[hkey]
 	var pts := PackedVector3Array()
 	var rads := PackedFloat32Array()
 	for i in segs + 1:
@@ -370,7 +436,9 @@ static func build_curved_horn(
 		)
 		pts.append(p)
 		rads.append(lerpf(base_radius, tip_radius, pow(t, 0.85)))
-	return build_lofted_tube(pts, rads, radial_segs, true, true)
+	var mesh_res := build_lofted_tube(pts, rads, radial_segs, true, true)
+	_proc_mesh_cache[hkey] = mesh_res
+	return mesh_res
 
 # Fitted circular headband / crown / collar band (replaces ugly square BoxMesh headbands!).
 static func build_band_ring(
@@ -380,6 +448,9 @@ static func build_band_ring(
 	thickness: float = 0.022,
 	segs: int = 24
 ) -> ArrayMesh:
+	var ckey := "band:%.4f:%.4f:%.4f:%.4f:%d" % [radius_x, radius_z, height, thickness, segs]
+	if _proc_mesh_cache.has(ckey):
+		return _proc_mesh_cache[ckey]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var hh := height * 0.5
@@ -431,7 +502,9 @@ static func build_band_ring(
 		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(i_b1)
 
 	st.generate_normals()
-	return st.commit()
+	var mesh_res := st.commit()
+	_proc_mesh_cache[ckey] = mesh_res
+	return mesh_res
 
 # Sculpted organic puffy cloud cluster (for Kaido Homuragumo, Gear 5 Hagoromo, Akatsuki clouds)
 static func build_cloud_puff(
@@ -445,21 +518,13 @@ static func build_cloud_puff(
 	var root := Node3D.new()
 	root.position = pos
 	parent.add_child(root)
-	var sp := SphereMesh.new()
-	sp.radius = base_radius
-	sp.height = base_radius * 1.68
-	sp.radial_segments = 14
-	sp.rings = 8
+	var sp := get_sphere_mesh(base_radius, base_radius * 1.68, 14, 8)
 	add_mesh(root, sp, mat, Vector3.ZERO, Vector3.ZERO, Vector3(1.15, 0.85, 1.05))
 	for i in lobes:
 		var ang := seed_offset + (float(i) / float(lobes)) * TAU
 		var r_off := base_radius * 0.74
 		var l_rad := base_radius * (0.58 + 0.16 * sin(float(i) * 2.3 + seed_offset))
-		var lsp := SphereMesh.new()
-		lsp.radius = l_rad
-		lsp.height = l_rad * 1.7
-		lsp.radial_segments = 12
-		lsp.rings = 7
+		var lsp := get_sphere_mesh(l_rad, l_rad * 1.7, 12, 7)
 		add_mesh(root, lsp, mat, Vector3(cos(ang) * r_off, sin(ang * 1.7) * base_radius * 0.25, sin(ang) * r_off * 0.85))
 	return root
 
@@ -470,6 +535,9 @@ static func build_faceted_shard(
 	sides: int = 6,
 	mid_ratio: float = 0.30
 ) -> ArrayMesh:
+	var ckey := "shard:%.4f:%.4f:%d:%.4f" % [length, radius, sides, mid_ratio]
+	if _proc_mesh_cache.has(ckey):
+		return _proc_mesh_cache[ckey]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var bot := Vector3(0.0, 0.0, 0.0)
@@ -492,7 +560,9 @@ static func build_faceted_shard(
 		st.set_uv(Vector2(u0, 0.35)); st.add_vertex(ring[i])
 		st.set_uv(Vector2(u1, 0.35)); st.add_vertex(ring[ni])
 	st.generate_normals()
-	return st.commit()
+	var mesh_res := st.commit()
+	_proc_mesh_cache[ckey] = mesh_res
+	return mesh_res
 
 # Sculpted tapered wing/feather blade (Susanoo, Cyber wings, Curse Mark, Lux seraph wing, Ace fire wing)
 static func build_wing_feather(
@@ -505,34 +575,42 @@ static func build_wing_feather(
 
 # Helper for smooth rounded sphere/capsule/cylinder with explicit toon material
 static func add_sphere(parent: Node3D, rad: float, pos: Vector3, mat: Material, scl: Vector3 = Vector3.ONE) -> MeshInstance3D:
-	var sm := SphereMesh.new()
-	sm.radius = rad
-	sm.height = rad * 2.0
-	sm.radial_segments = 16
-	sm.rings = 10
+	var sm := get_sphere_mesh(rad, rad * 2.0, 16, 10)
 	return add_mesh(parent, sm, mat, pos, Vector3.ZERO, scl)
 
 static func add_capsule(parent: Node3D, rad: float, height: float, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
-	var cm := CapsuleMesh.new()
-	cm.radius = rad
-	cm.height = height
-	cm.radial_segments = 14
+	var key := "c:%.4f:%.4f:14" % [rad, height]
+	var cm: CapsuleMesh = _prim_mesh_cache.get(key, null)
+	if cm == null:
+		cm = CapsuleMesh.new()
+		cm.radius = rad
+		cm.height = height
+		cm.radial_segments = 14
+		_prim_mesh_cache[key] = cm
 	return add_mesh(parent, cm, mat, pos, rot_deg)
 
 static func add_cyl(parent: Node3D, top_r: float, bot_r: float, height: float, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO, radial_segs: int = 16) -> MeshInstance3D:
-	var cm := CylinderMesh.new()
-	cm.top_radius = top_r
-	cm.bottom_radius = bot_r
-	cm.height = height
-	cm.radial_segments = radial_segs
+	var key := "y:%.4f:%.4f:%.4f:%d" % [top_r, bot_r, height, radial_segs]
+	var cm: CylinderMesh = _prim_mesh_cache.get(key, null)
+	if cm == null:
+		cm = CylinderMesh.new()
+		cm.top_radius = top_r
+		cm.bottom_radius = bot_r
+		cm.height = height
+		cm.radial_segments = radial_segs
+		_prim_mesh_cache[key] = cm
 	return add_mesh(parent, cm, mat, pos, rot_deg)
 
 static func add_torus(parent: Node3D, inner_r: float, outer_r: float, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
-	var tm := TorusMesh.new()
-	tm.inner_radius = inner_r
-	tm.outer_radius = outer_r
-	tm.rings = 24
-	tm.ring_segments = 12
+	var key := "t:%.4f:%.4f:24:12" % [inner_r, outer_r]
+	var tm: TorusMesh = _prim_mesh_cache.get(key, null)
+	if tm == null:
+		tm = TorusMesh.new()
+		tm.inner_radius = inner_r
+		tm.outer_radius = outer_r
+		tm.rings = 24
+		tm.ring_segments = 12
+		_prim_mesh_cache[key] = tm
 	return add_mesh(parent, tm, mat, pos, rot_deg)
 
 
@@ -552,19 +630,23 @@ static func make_chakra_mat(
 	scale_density: float = 0.0,
 	scroll: Vector2 = Vector2(0.06, -0.85)
 ) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = CHAKRA_CORE_SHADER
-	m.set_shader_parameter("core_color", core_col)
-	m.set_shader_parameter("mid_color", mid_col)
-	m.set_shader_parameter("rim_color", rim_col)
-	m.set_shader_parameter("rim_power", rim_pow)
-	m.set_shader_parameter("emission_boost", boost)
-	m.set_shader_parameter("smoke_strength", smoke)
-	m.set_shader_parameter("armor_mix", armor_mix)
-	m.set_shader_parameter("plate_bands", plate_bands)
-	m.set_shader_parameter("scale_density", scale_density)
-	m.set_shader_parameter("scroll_speed", scroll)
-	return m
+	var key := "chakra:%s:%s:%s:%.2f:%.2f:%.2f:%.2f:%.2f:%.2f:%.2f,%.2f" % [core_col.to_html(), mid_col.to_html(), rim_col.to_html(), rim_pow, boost, smoke, armor_mix, plate_bands, scale_density, scroll.x, scroll.y]
+	var m: ShaderMaterial = _mat_template_cache.get(key, null)
+	if m == null:
+		m = ShaderMaterial.new()
+		m.shader = CHAKRA_CORE_SHADER
+		m.set_shader_parameter("core_color", core_col)
+		m.set_shader_parameter("mid_color", mid_col)
+		m.set_shader_parameter("rim_color", rim_col)
+		m.set_shader_parameter("rim_power", rim_pow)
+		m.set_shader_parameter("emission_boost", boost)
+		m.set_shader_parameter("smoke_strength", smoke)
+		m.set_shader_parameter("armor_mix", armor_mix)
+		m.set_shader_parameter("plate_bands", plate_bands)
+		m.set_shader_parameter("scale_density", scale_density)
+		m.set_shader_parameter("scroll_speed", scroll)
+		_mat_template_cache[key] = m
+	return m if _shared_mat_mode else (m.duplicate(false) as ShaderMaterial)
 
 
 static func make_flame_blade_mat(
@@ -580,20 +662,24 @@ static func make_flame_blade_mat(
 	alpha: float = 0.92,
 	scroll: Vector2 = Vector2(0.12, -1.65)
 ) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = FLAME_BLADE_SHADER
-	m.set_shader_parameter("outer_color", outer_col)
-	m.set_shader_parameter("inner_color", inner_col)
-	m.set_shader_parameter("dark_smoke_color", dark_col)
-	m.set_shader_parameter("emission_boost", boost)
-	m.set_shader_parameter("wave_amp", wave_amp)
-	m.set_shader_parameter("wave_speed", wave_spd)
-	m.set_shader_parameter("smoke_core_mix", smoke_mix)
-	m.set_shader_parameter("core_width", core_w)
-	m.set_shader_parameter("edge_dissolve", dissolve)
-	m.set_shader_parameter("base_alpha", alpha)
-	m.set_shader_parameter("scroll_speed", scroll)
-	return m
+	var key := "fblade:%s:%s:%s:%.2f:%.3f:%.2f:%.2f:%.2f:%.2f:%.2f:%.2f,%.2f" % [outer_col.to_html(), inner_col.to_html(), dark_col.to_html(), boost, wave_amp, wave_spd, smoke_mix, core_w, dissolve, alpha, scroll.x, scroll.y]
+	var m: ShaderMaterial = _mat_template_cache.get(key, null)
+	if m == null:
+		m = ShaderMaterial.new()
+		m.shader = FLAME_BLADE_SHADER
+		m.set_shader_parameter("outer_color", outer_col)
+		m.set_shader_parameter("inner_color", inner_col)
+		m.set_shader_parameter("dark_smoke_color", dark_col)
+		m.set_shader_parameter("emission_boost", boost)
+		m.set_shader_parameter("wave_amp", wave_amp)
+		m.set_shader_parameter("wave_speed", wave_spd)
+		m.set_shader_parameter("smoke_core_mix", smoke_mix)
+		m.set_shader_parameter("core_width", core_w)
+		m.set_shader_parameter("edge_dissolve", dissolve)
+		m.set_shader_parameter("base_alpha", alpha)
+		m.set_shader_parameter("scroll_speed", scroll)
+		_mat_template_cache[key] = m
+	return m if _shared_mat_mode else (m.duplicate(false) as ShaderMaterial)
 
 
 static func make_dome_shield_mat(
@@ -603,6 +689,9 @@ static func make_dome_shield_mat(
 	boost: float = 2.8,
 	ripple_spd: float = 2.4
 ) -> ShaderMaterial:
+	var key := "dome_sh:%s:%s:%.2f:%.2f:%.2f" % [center_col.to_html(), rim_col.to_html(), rim_pow, boost, ripple_spd]
+	if _immutable_mat_cache.has(key):
+		return _immutable_mat_cache[key]
 	var m := ShaderMaterial.new()
 	m.shader = DOME_SHIELD_SHADER
 	m.set_shader_parameter("center_color", center_col)
@@ -610,6 +699,7 @@ static func make_dome_shield_mat(
 	m.set_shader_parameter("rim_power", rim_pow)
 	m.set_shader_parameter("emission_boost", boost)
 	m.set_shader_parameter("ripple_speed", ripple_spd)
+	_immutable_mat_cache[key] = m
 	return m
 
 
@@ -620,6 +710,9 @@ static func make_homuragumo_mat(
 	rim_pow: float = 2.1,
 	boost: float = 2.6
 ) -> ShaderMaterial:
+	var key := "homura:%s:%s:%s:%.2f:%.2f" % [soot_col.to_html(), fire_col.to_html(), rim_gold.to_html(), rim_pow, boost]
+	if _immutable_mat_cache.has(key):
+		return _immutable_mat_cache[key]
 	var m := ShaderMaterial.new()
 	m.shader = HOMURAGUMO_SHADER
 	m.set_shader_parameter("soot_color", soot_col)
@@ -627,6 +720,7 @@ static func make_homuragumo_mat(
 	m.set_shader_parameter("rim_gold", rim_gold)
 	m.set_shader_parameter("rim_power", rim_pow)
 	m.set_shader_parameter("emission_boost", boost)
+	_immutable_mat_cache[key] = m
 	return m
 
 
@@ -637,14 +731,18 @@ static func make_obsidian_lava_mat(
 	outline_width: float = 0.014,
 	outline_col: Color = Color(0.04, 0.03, 0.05, 1.0)
 ) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = OBSIDIAN_LAVA_SHADER
-	m.set_shader_parameter("crack_density", crack_density)
-	m.set_shader_parameter("crack_amount", crack_amount)
-	m.set_shader_parameter("emission_boost", boost)
-	if outline_width > 0.0005:
-		m.next_pass = get_outline_mat(outline_width, outline_col)
-	return m
+	var key := "obslava:%.2f:%.2f:%.2f:%.4f:%s" % [crack_density, crack_amount, boost, outline_width, outline_col.to_html()]
+	var m: ShaderMaterial = _mat_template_cache.get(key, null)
+	if m == null:
+		m = ShaderMaterial.new()
+		m.shader = OBSIDIAN_LAVA_SHADER
+		m.set_shader_parameter("crack_density", crack_density)
+		m.set_shader_parameter("crack_amount", crack_amount)
+		m.set_shader_parameter("emission_boost", boost)
+		if outline_width > 0.0005:
+			m.next_pass = get_outline_mat(outline_width, outline_col)
+		_mat_template_cache[key] = m
+	return m if _shared_mat_mode else (m.duplicate(false) as ShaderMaterial)
 
 
 static func make_black_lightning_mat(
@@ -654,6 +752,9 @@ static func make_black_lightning_mat(
 	seed: float = 1.0,
 	crackle_fps: float = 14.0
 ) -> ShaderMaterial:
+	var key := "blight:%s:%s:%.2f:%.2f:%.1f" % [core_col.to_html(), rim_col.to_html(), boost, seed, crackle_fps]
+	if _immutable_mat_cache.has(key):
+		return _immutable_mat_cache[key]
 	var m := ShaderMaterial.new()
 	m.shader = BLACK_LIGHTNING_SHADER
 	m.set_shader_parameter("core_color", core_col)
@@ -661,6 +762,7 @@ static func make_black_lightning_mat(
 	m.set_shader_parameter("emission_boost", boost)
 	m.set_shader_parameter("seed", seed)
 	m.set_shader_parameter("crackle_fps", crackle_fps)
+	_immutable_mat_cache[key] = m
 	return m
 
 
@@ -675,18 +777,22 @@ static func make_kurama_mat(
 	sway_amp: float = 0.0,
 	tail_phase: float = 0.0
 ) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = KURAMA_CHAKRA_SHADER
-	m.set_shader_parameter("core_color", core_col)
-	m.set_shader_parameter("mid_color", mid_col)
-	m.set_shader_parameter("rim_color", rim_col)
-	m.set_shader_parameter("rim_power", rim_pow)
-	m.set_shader_parameter("emission_boost", boost)
-	m.set_shader_parameter("smoke_strength", smoke)
-	m.set_shader_parameter("body_fill", body_fill)
-	m.set_shader_parameter("tail_sway_amp", sway_amp)
-	m.set_shader_parameter("tail_phase", tail_phase)
-	return m
+	var key := "kurama:%s:%s:%s:%.2f:%.2f:%.2f:%.2f:%.2f:%.2f" % [core_col.to_html(), mid_col.to_html(), rim_col.to_html(), rim_pow, boost, smoke, body_fill, sway_amp, tail_phase]
+	var m: ShaderMaterial = _mat_template_cache.get(key, null)
+	if m == null:
+		m = ShaderMaterial.new()
+		m.shader = KURAMA_CHAKRA_SHADER
+		m.set_shader_parameter("core_color", core_col)
+		m.set_shader_parameter("mid_color", mid_col)
+		m.set_shader_parameter("rim_color", rim_col)
+		m.set_shader_parameter("rim_power", rim_pow)
+		m.set_shader_parameter("emission_boost", boost)
+		m.set_shader_parameter("smoke_strength", smoke)
+		m.set_shader_parameter("body_fill", body_fill)
+		m.set_shader_parameter("tail_sway_amp", sway_amp)
+		m.set_shader_parameter("tail_phase", tail_phase)
+		_mat_template_cache[key] = m
+	return m if _shared_mat_mode else (m.duplicate(false) as ShaderMaterial)
 
 
 static func make_cel_mat(
@@ -700,18 +806,22 @@ static func make_cel_mat(
 	spiral_str: float = 0.0,
 	spiral_col: Color = Color(0.545, 0.510, 0.722, 1.0)
 ) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = CEL_HUE_SHADER
-	m.set_shader_parameter("lit_color", lit_col)
-	m.set_shader_parameter("shadow_color", shadow_col)
-	m.set_shader_parameter("rim_color", rim_col)
-	m.set_shader_parameter("rim_strength", rim_str)
-	m.set_shader_parameter("min_emission", min_emit)
-	m.set_shader_parameter("spiral_strength", spiral_str)
-	m.set_shader_parameter("spiral_color", spiral_col)
-	if outline_width > 0.0005:
-		m.next_pass = get_outline_mat(outline_width, outline_col)
-	return m
+	var key := "cel:%s:%s:%s:%.2f:%.4f:%s:%.2f:%.2f:%s" % [lit_col.to_html(), shadow_col.to_html(), rim_col.to_html(), rim_str, outline_width, outline_col.to_html(), min_emit, spiral_str, spiral_col.to_html()]
+	var m: ShaderMaterial = _mat_template_cache.get(key, null)
+	if m == null:
+		m = ShaderMaterial.new()
+		m.shader = CEL_HUE_SHADER
+		m.set_shader_parameter("lit_color", lit_col)
+		m.set_shader_parameter("shadow_color", shadow_col)
+		m.set_shader_parameter("rim_color", rim_col)
+		m.set_shader_parameter("rim_strength", rim_str)
+		m.set_shader_parameter("min_emission", min_emit)
+		m.set_shader_parameter("spiral_strength", spiral_str)
+		m.set_shader_parameter("spiral_color", spiral_col)
+		if outline_width > 0.0005:
+			m.next_pass = get_outline_mat(outline_width, outline_col)
+		_mat_template_cache[key] = m
+	return m if _shared_mat_mode else (m.duplicate(false) as ShaderMaterial)
 
 
 # ==============================================================================
@@ -730,6 +840,9 @@ static func build_curved_plate(
 	flare: float = 0.03,
 	heat_color: Color = Color(1.0, 1.0, 1.0, 1.0)
 ) -> ArrayMesh:
+	var ckey := "plate:%.4f:%.4f:%.2f:%.4f:%.4f:%d:%d:%.4f:%s" % [rad_x, rad_z, arc_deg, height, thickness, segs_u, segs_v, flare, heat_color.to_html()]
+	if _proc_mesh_cache.has(ckey):
+		return _proc_mesh_cache[ckey]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var half_arc: float = deg_to_rad(arc_deg * 0.5)
@@ -780,7 +893,9 @@ static func build_curved_plate(
 			st.set_uv(Vector2(u0, v1)); st.add_vertex(id_)
 			st.set_uv(Vector2(u1, v1)); st.add_vertex(ic)
 	st.generate_normals()
-	return st.commit()
+	var mesh_res := st.commit()
+	_proc_mesh_cache[ckey] = mesh_res
+	return mesh_res
 
 
 # Smooth hemispherical energy dome (Yata Mirror Shield) facing +Z with UV.y = 0 (apex) -> 1 (rim)
@@ -790,6 +905,9 @@ static func build_hemisphere_dome(
 	segs_u: int = 24,
 	segs_v: int = 10
 ) -> ArrayMesh:
+	var ckey := "dome:%.4f:%.4f:%d:%d" % [radius, depth, segs_u, segs_v]
+	if _proc_mesh_cache.has(ckey):
+		return _proc_mesh_cache[ckey]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rings: Array = []
@@ -821,7 +939,9 @@ static func build_hemisphere_dome(
 			st.set_uv(Vector2(u1, v1)); st.add_vertex(c)
 			st.set_uv(Vector2(u0, v1)); st.add_vertex(d)
 	st.generate_normals()
-	return st.commit()
+	var mesh_res := st.commit()
+	_proc_mesh_cache[ckey] = mesh_res
+	return mesh_res
 
 
 # Double-crossed 3D ribbon strip along arbitrary 3D points (never disappears edge-on!)
@@ -835,6 +955,9 @@ static func build_ribbon_strip(
 	var n := points.size()
 	if n < 2 or widths.size() < n:
 		return ArrayMesh.new()
+	var ckey := _v3_f32_key("rib", points, widths, "%d:%d" % [int(crossed), int(uv_along_y)])
+	if _proc_mesh_cache.has(ckey):
+		return _proc_mesh_cache[ckey]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
@@ -888,7 +1011,9 @@ static func build_ribbon_strip(
 			st.set_uv(uvd); st.add_vertex(d)
 
 	st.generate_normals()
-	return st.commit()
+	var mesh_res := st.commit()
+	_proc_mesh_cache[ckey] = mesh_res
+	return mesh_res
 
 
 # Tapered curved flame-blade sheet extending along +Z (UV.y = 0 root -> 1 tip, UV.x = 0..1 across width)
@@ -898,6 +1023,9 @@ static func build_flame_blade_sheet(
 	curve_y: float = 0.14,
 	segs: int = 14
 ) -> ArrayMesh:
+	var ckey := "fbs:%.4f:%.4f:%.4f:%d" % [length, width, curve_y, segs]
+	if _proc_mesh_cache.has(ckey):
+		return _proc_mesh_cache[ckey]
 	var pts := PackedVector3Array()
 	var wids := PackedFloat32Array()
 	for i in segs + 1:
@@ -907,7 +1035,9 @@ static func build_flame_blade_sheet(
 		pts.append(Vector3(0.0, y, z))
 		var w_env := sin(clampf(t, 0.04, 0.99) * PI * 0.88 + 0.12)
 		wids.append(maxf(0.02, width * (0.42 + 0.72 * w_env) * (1.0 - pow(t, 1.8) * 0.88)))
-	return build_ribbon_strip(pts, wids, true, true)
+	var mesh_res := build_ribbon_strip(pts, wids, true, true)
+	_proc_mesh_cache[ckey] = mesh_res
+	return mesh_res
 
 
 # Broad curved wing feather blade lying in the XY plane extending toward -Y (so wide face points +Z!),
@@ -920,6 +1050,9 @@ static func build_hanging_feather(
 	camber_z: float = 0.05,
 	segs: int = 10
 ) -> ArrayMesh:
+	var ckey := "feather:%.4f:%.4f:%.4f:%.4f:%.4f:%d" % [length, width, thickness, arch_x, camber_z, segs]
+	if _proc_mesh_cache.has(ckey):
+		return _proc_mesh_cache[ckey]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rings: Array = []
@@ -957,7 +1090,9 @@ static func build_hanging_feather(
 			st.set_uv(Vector2(u0, v1)); st.add_vertex(r1[s])
 
 	st.generate_normals()
-	return st.commit()
+	var mesh_res := st.commit()
+	_proc_mesh_cache[ckey] = mesh_res
+	return mesh_res
 
 
 # Authentic flat-shaded 8-sided (octagonal) Kanabo war club with spikes along +Y
@@ -1002,4 +1137,29 @@ static func build_kanabo_club(
 			sp_mi.rotate_object_local(Vector3.RIGHT, deg_to_rad(90.0))
 
 	return club
+
+
+static func get_all_rig_shaders() -> Array[Shader]:
+	return [
+		TOON_SHADER,
+		OUTLINE_SHADER,
+		SCALES_SHADER,
+		AURA_SHADER,
+		CHAKRA_CORE_SHADER,
+		FLAME_BLADE_SHADER,
+		DOME_SHIELD_SHADER,
+		HOMURAGUMO_SHADER,
+		OBSIDIAN_LAVA_SHADER,
+		BLACK_LIGHTNING_SHADER,
+		KURAMA_CHAKRA_SHADER,
+		CEL_HUE_SHADER,
+		SUSANOO_SPIRIT_SHADER,
+	]
+
+
+static func prewarm_core() -> void:
+	var _o := get_outline_mat()
+	var _o2 := get_outline_mat(0.022, Color(0.03, 0.04, 0.08, 1.0))
+	var _m := get_sphere_mesh(0.1)
+
 

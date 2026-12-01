@@ -63,7 +63,7 @@ void fragment() {
 	course_seam *= (1.0 - fluting_strength * 0.65) * vertical_face;
 
 	vec2 streak_uv = vec2((wp.x + wp.z) * 1.45, wp.y * 0.28);
-	float streaks = fbm2(streak_uv);
+	float streaks = vnoise(streak_uv);
 	float grain = fbm2(vec2(wp.x * 1.8 + wp.z * 1.3, wp.y * 1.5));
 
 	// Base travertine sandstone marble blend
@@ -73,7 +73,7 @@ void fragment() {
 	col = mix(col, marble_shadow.rgb * 0.60, course_seam * 0.68);
 
 	// 3) Moss & sky-azure crevice tinting along lower bases and horizontal seams
-	float base_moss = (1.0 - smoothstep(0.0, 1.85, max(0.0, wp.y))) * smoothstep(0.32, 0.76, fbm2(wp.xz * 1.2 + vec2(wp.y * 0.7)));
+	float base_moss = (1.0 - smoothstep(0.0, 1.85, max(0.0, wp.y))) * smoothstep(0.32, 0.76, vnoise(wp.xz * 1.2 + vec2(wp.y * 0.7)));
 	float seam_moss = course_seam * smoothstep(0.42, 0.75, grain);
 	float flute_crevice = (1.0 - flute_groove) * fluting_strength * vertical_face * 0.38;
 	float moss_mask = clamp((base_moss * 0.75 + seam_moss * 0.55 + flute_crevice) * moss_amount, 0.0, 0.72);

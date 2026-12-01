@@ -1180,6 +1180,9 @@ static func _build_open_collar_mesh(
 	half_arc_deg: float,
 	segs: int
 ) -> ArrayMesh:
+	var ckey := "emp_col:%.4f:%.4f:%.4f:%.4f:%.2f:%d" % [rad_bot, rad_top, height, thickness, half_arc_deg, segs]
+	if MB._proc_mesh_cache.has(ckey):
+		return MB._proc_mesh_cache[ckey]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
@@ -1233,7 +1236,9 @@ static func _build_open_collar_mesh(
 		st.set_uv(Vector2(t0, 1.0)); st.add_vertex(ot0)
 
 	st.generate_normals()
-	return st.commit()
+	var m_res := st.commit()
+	MB._proc_mesh_cache[ckey] = m_res
+	return m_res
 
 # Sculpted curved Marine Officer Cap peak visor curving forward (+Z) and dipping down over the brow.
 static func _build_cap_visor_mesh(
@@ -1243,6 +1248,9 @@ static func _build_cap_visor_mesh(
 	thickness: float,
 	segs: int
 ) -> ArrayMesh:
+	var ckey := "emp_vis:%.4f:%.4f:%.4f:%.4f:%d" % [inner_r, outer_r, dip_y, thickness, segs]
+	if MB._proc_mesh_cache.has(ckey):
+		return MB._proc_mesh_cache[ckey]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
@@ -1293,7 +1301,9 @@ static func _build_cap_visor_mesh(
 		st.set_uv(Vector2(t0, 1.0)); st.add_vertex(ob0)
 
 	st.generate_normals()
-	return st.commit()
+	var m_res := st.commit()
+	MB._proc_mesh_cache[ckey] = m_res
+	return m_res
 
 # Sculpted rounded contoured binocular sleep-mask cushion curving around the forehead.
 static func _build_sleep_mask_mesh(
@@ -1303,6 +1313,9 @@ static func _build_sleep_mask_mesh(
 	wrap_radius: float,
 	segs_x: int
 ) -> ArrayMesh:
+	var ckey := "emp_msk:%.4f:%.4f:%.4f:%.4f:%d" % [half_width, height, depth, wrap_radius, segs_x]
+	if MB._proc_mesh_cache.has(ckey):
+		return MB._proc_mesh_cache[ckey]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
@@ -1364,7 +1377,9 @@ static func _build_sleep_mask_mesh(
 			st.set_uv(Vector2(u1, v1)); st.add_vertex(br1[ix + 1])
 
 	st.generate_normals()
-	return st.commit()
+	var m_res := st.commit()
+	MB._proc_mesh_cache[ckey] = m_res
+	return m_res
 
 # Stylish slightly domed aviator teardrop-oval lens mesh.
 static func _build_curved_lens_mesh(
@@ -1373,6 +1388,9 @@ static func _build_curved_lens_mesh(
 	bulge_z: float,
 	segs: int
 ) -> ArrayMesh:
+	var ckey := "emp_lens:%.4f:%.4f:%.4f:%d" % [rad_x, rad_y, bulge_z, segs]
+	if MB._proc_mesh_cache.has(ckey):
+		return MB._proc_mesh_cache[ckey]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
@@ -1401,4 +1419,6 @@ static func _build_curved_lens_mesh(
 		st.set_uv(Vector2(1.0, 0.5)); st.add_vertex(p1)
 
 	st.generate_normals()
-	return st.commit()
+	var m_res := st.commit()
+	MB._proc_mesh_cache[ckey] = m_res
+	return m_res

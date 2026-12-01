@@ -5,6 +5,7 @@ extends RefCounted
 # Stage 1 `kaido_dragon` Full Azure Dragon -> Stage 2 `kaido_hybrid` Azure Dragon Hybrid).
 
 const CSD := preload("res://scripts/character_style_data.gd")
+const MB := preload("res://scripts/rig/rig_mesh_builder.gd")
 
 const AWK_KAIDO_DRAGON := preload("res://scripts/rig/awakening_kaido_dragon.gd")
 const AWK_KAIDO_HYBRID := preload("res://scripts/rig/awakening_kaido_hybrid.gd")
@@ -57,15 +58,19 @@ static func build_awakening(
 
 
 static func build_accessory(acc_id: int, color: Color, sockets: Dictionary) -> bool:
+	var prev_shared := MB._shared_mat_mode
+	MB._shared_mat_mode = true
+	var ok := false
 	if ACC_OP_STRAWHAT.build(acc_id, color, sockets):
-		return true
-	if ACC_OP_EMPEROR.build(acc_id, color, sockets):
-		return true
-	if ACC_NARUTO.build(acc_id, color, sockets):
-		return true
-	if ACC_LOL_CLASSIC.build(acc_id, color, sockets):
-		return true
-	return false
+		ok = true
+	elif ACC_OP_EMPEROR.build(acc_id, color, sockets):
+		ok = true
+	elif ACC_NARUTO.build(acc_id, color, sockets):
+		ok = true
+	elif ACC_LOL_CLASSIC.build(acc_id, color, sockets):
+		ok = true
+	MB._shared_mat_mode = prev_shared
+	return ok
 
 
 static func get_stage2_awakening_info(acc_id: int) -> Dictionary:

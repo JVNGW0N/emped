@@ -45,6 +45,9 @@ static func _build_arc_plate(
 	thickness: float,
 	segs: int = 10
 ) -> ArrayMesh:
+	var ckey := "nar_arc:%.4f:%.4f:%.4f:%.4f:%.4f:%d" % [radius_x, radius_z, arc_half_rad, height, thickness, segs]
+	if MB._proc_mesh_cache.has(ckey):
+		return MB._proc_mesh_cache[ckey]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var hh: float = height * 0.5
@@ -122,7 +125,9 @@ static func _build_arc_plate(
 			st.set_uv(Vector2(1.0, 0.0)); st.add_vertex(i_t1)
 
 	st.generate_normals()
-	return st.commit()
+	var m_res := st.commit()
+	MB._proc_mesh_cache[ckey] = m_res
+	return m_res
 
 
 # ==============================================================================

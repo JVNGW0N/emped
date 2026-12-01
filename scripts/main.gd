@@ -96,6 +96,10 @@ func _ready() -> void:
 	bgm.prewarm()
 	SfxHelper.prewarm()
 	_ensure_arena_built()
+	RigMeshBuilder.prewarm_core()
+	VfxHelper.prewarm(effects_node)
+	if DisplayServer.get_name() != "headless":
+		call_deferred("_start_shader_warmup_pass")
 
 	player.projectiles_parent = projectiles_node
 	player.vfx_parent = effects_node
@@ -180,8 +184,7 @@ func _clear_match_entities() -> void:
 	_pve_boss_fighter = null
 	for p in projectiles_node.get_children():
 		p.queue_free()
-	for fx in effects_node.get_children():
-		fx.queue_free()
+	VfxHelper.recycle_children(effects_node)
 	for f in _extra_fighters:
 		if is_instance_valid(f):
 			f.queue_free()
@@ -870,8 +873,7 @@ func _spawn_current_pve_wave() -> void:
 
 	for p in projectiles_node.get_children():
 		p.queue_free()
-	for fx in effects_node.get_children():
-		fx.queue_free()
+	VfxHelper.recycle_children(effects_node)
 	for f in _extra_fighters:
 		if is_instance_valid(f):
 			f.queue_free()
@@ -1366,3 +1368,46 @@ func _evaluate_match_winner() -> Dictionary:
 				return {"ended": true, "text": txt, "win_peer": w.net_peer_id, "win_team": -9}
 			return {"ended": true, "text": "DRAW!", "win_peer": -1, "win_team": -9}
 		return {"ended": false}
+
+
+func _start_shader_warmup_pass() -> void:
+	if not is_inside_tree() or effects_node == null or not is_instance_valid(effects_node):
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var warmup_root := Node3D.new()
+	warmup_root.name = "ShaderWarmupPass"
+	effects_node.add_child(warmup_root)
+	warmup_root.global_transform = cam.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -1.2))
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.002, 0.002)
+	var shaders: Array[Shader] = []
+	shaders.append_array(RigMeshBuilder.get_all_rig_shaders())
+	shaders.append_array([
+		VfxHelper.SLASH_SHADER,
+		VfxHelper.ELEMENT_SHADER,
+		VfxHelper.HAKI_SHADER,
+		VfxHelper.GROUND_DECAL_SHADER,
+		VfxHelper.CEL_SMOKE_SHADER,
+		VfxHelper.STARBURST_SHADER,
+	])
+	for idx in shaders.size():
+		var sh: Shader = shaders[idx]
+		if sh == null:
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mat := ShaderMaterial.new()
+		mat.shader = sh
+		mi.material_override = mat
+		mi.position = Vector3(float(idx - shaders.size() / 2) * 0.003, 0.0, 0.0)
+		warmup_root.add_child(mi)
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	await get_tree().process_frame
+	if is_instance_valid(warmup_root):
+		warmup_root.queue_free()
+

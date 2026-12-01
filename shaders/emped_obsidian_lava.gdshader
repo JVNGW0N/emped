@@ -38,12 +38,15 @@ void fragment() {
 	// Procedural jagged fissure veins (two domain-warped ridge noise octaves)
 	vec2 p = UV * crack_density;
 	float warp = vnoise(p * 0.75 + vec2(1.7, 3.1)) * 0.65;
-	float r1 = 1.0 - abs(vnoise(p + vec2(warp, -warp)) * 2.0 - 1.0);
+	float n1 = vnoise(p + vec2(warp, -warp));
+	float r1 = 1.0 - abs(n1 * 2.0 - 1.0);
 	float r2 = 1.0 - abs(vnoise(p * 2.1 - vec2(warp * 1.4, warp)) * 2.0 - 1.0);
-	float vein = pow(max(r1, r2 * 0.92), 5.0);
+	float v = max(r1, r2 * 0.92);
+	float v2 = v * v;
+	float vein = v2 * v2 * v;
 
 	float heat_bias = clamp(COLOR.r, 0.25, 1.0);
-	float pulse = 0.82 + 0.22 * sin(TIME * 3.4 + vnoise(p) * 4.0);
+	float pulse = 0.82 + 0.22 * sin(TIME * 3.4 + n1 * 4.0);
 	float crack = clamp(vein * crack_amount * heat_bias * pulse * 1.45, 0.0, 1.0);
 
 	float fres = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.2);

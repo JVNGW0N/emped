@@ -59,8 +59,8 @@ void fragment() {
 	float n2 = vnoise(flow_uv * 5.0 + TIME * scroll_speed * 1.65 + vec2(3.7, 1.9));
 	float flame_mask = mix(n1, n2, 0.42);
 
-	vec3 sun_dir = normalize(vec3(0.45, 0.82, 0.42));
-	float cel_lit = smoothstep(-0.20, 0.35, dot(normalize(v_world_normal), sun_dir));
+	const vec3 sun_dir = vec3(0.43888, 0.79974, 0.40962);
+	float cel_lit = smoothstep(-0.20, 0.35, dot(v_world_normal, sun_dir));
 
 	// Crisp Yoroi horizontal lamellar lines & highlight ridges
 	float band_crevice = 0.0;

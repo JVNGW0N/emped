@@ -28,6 +28,8 @@ enum State {
 const BASE_SPEED := 7.2
 const DASH_SPEED_MULT := 1.62
 const BRAKE_DURATION := 0.14
+const DASH_RELEASE_GRACE := 0.11
+const DASH_TURN_LAG_TIME := 0.055
 const BASE_JUMP := 11.2
 const GRAVITY := 22.0
 const SOFT_LOCK_RADIUS := 5.0
@@ -133,6 +135,8 @@ var _hitstop_shake_amp: float = 0.0
 var _hitstop_shake_axis: Vector3 = Vector3.RIGHT
 var _dash_dust_timer: float = 0.0
 var _dash_afterimage_timer: float = 0.0
+var _dash_release_grace: float = 0.0
+var _dash_turn_timer: float = 0.0
 var _guard_counter_timer: float = 0.0
 var _air_dash_momentum: float = 1.0
 
@@ -1529,6 +1533,10 @@ func _clear_combat_timers() -> void:
 	_wakeup_roll_dir = Vector3.ZERO
 	_guard_counter_timer = 0.0
 	_air_dash_momentum = 1.0
+	_dash_dust_timer = 0.0
+	_dash_afterimage_timer = 0.0
+	_dash_release_grace = 0.0
+	_dash_turn_timer = 0.0
 	_charge_elapsed = 0.0
 	_charge_ready_pinged = false
 	_grabbed_target = null
@@ -1746,7 +1754,7 @@ func _physics_process(delta: float) -> void:
 	if net_client_puppet:
 		if _net_has_snap:
 			global_position = global_position.lerp(_net_target_pos, clampf(delta * 20.0, 0.0, 1.0))
-			facing_dir = facing_dir.lerp(_net_target_facing, clampf(delta * 20.0, 0.0, 1.0)).normalized()
+			facing_dir = _turn_dir_toward(facing_dir, _net_target_facing, TAU * 6.0 * delta)
 		visible = not is_dead_or_respawning
 		guard_shield.visible = (state == State.GUARD)
 		_set_invincible_visual(invincible_timer > 0.0)
@@ -2092,34 +2100,13 @@ func _process_state(delta: float) -> void:
 				state = State.IDLE
 
 		State.DASH:
-			if _is_aiming() and is_on_floor():
-				state = State.BRAKE
-				_state_timer = BRAKE_DURATION
-				VfxHelper.spawn_dust(vfx_parent, global_position, 3)
-				return
-			var move_vec := _get_desired_move_vector()
-			if move_vec.length_squared() <= 0.01 or not _is_dash_held():
-				state = State.BRAKE
-				_state_timer = BRAKE_DURATION
-				VfxHelper.spawn_dust(vfx_parent, global_position, 3)
-				return
-			facing_dir = facing_dir.lerp(move_vec.normalized(), clampf(delta * 14.0, 0.0, 1.0)).normalized()
-			var dash_speed: float = BASE_SPEED * get_speed_mult() * DASH_SPEED_MULT
-			velocity.x = facing_dir.x * dash_speed + knockback_vel.x
-			velocity.z = facing_dir.z * dash_speed + knockback_vel.z
-			move_and_slide()
-
-			_dash_dust_timer -= delta
-			if _dash_dust_timer <= 0.0 and is_on_floor():
-				_dash_dust_timer = 0.075
-				VfxHelper.spawn_foot_dust(vfx_parent, global_position + Vector3(0.0, 0.14, 0.0), style_cfg.get("visor_color", Color(0.88, 0.92, 1.0)))
-			_dash_afterimage_timer -= delta
-			if _dash_afterimage_timer <= 0.0:
-				_dash_afterimage_timer = 0.085
-				var yaw := atan2(facing_dir.x, facing_dir.z)
-				VfxHelper.spawn_afterimage(vfx_parent, global_position + Vector3(0.0, style_cfg["capsule_height"] * 0.48, 0.0), style_cfg["capsule_radius"] * 0.78, style_cfg["capsule_height"] * 0.85, style_cfg["color"], yaw, 0.45)
+			_process_dash_state(delta)
 
 		State.BRAKE:
+			var move_vec := _get_desired_move_vector()
+			if _is_dash_held() and is_on_floor() and not _is_aiming() and move_vec.length_squared() > 0.01:
+				start_dash()
+				return
 			_state_timer -= delta
 			velocity.x = move_toward(velocity.x, knockback_vel.x, 64.0 * delta)
 			velocity.z = move_toward(velocity.z, knockback_vel.z, 64.0 * delta)
@@ -2368,6 +2355,100 @@ func _is_dash_held() -> bool:
 func _is_guard_held() -> bool:
 	return false
 
+func is_dashing() -> bool:
+	return state == State.DASH
+
+## Rotates a horizontal unit direction toward target_dir without 180-degree lerp singularities.
+static func _turn_dir_toward(cur_dir: Vector3, target_dir: Vector3, max_radians: float) -> Vector3:
+	var t := Vector3(target_dir.x, 0.0, target_dir.z)
+	if t.length_squared() <= 0.0001:
+		return cur_dir
+	t = t.normalized()
+	var c := Vector3(cur_dir.x, 0.0, cur_dir.z)
+	if c.length_squared() <= 0.0001:
+		return t
+	c = c.normalized()
+	var angle := c.signed_angle_to(t, Vector3.UP)
+	if absf(angle) <= max_radians:
+		return t
+	return c.rotated(Vector3.UP, signf(angle) * max_radians).normalized()
+
+func _enter_dash_brake() -> void:
+	state = State.BRAKE
+	_state_timer = BRAKE_DURATION
+	_dash_release_grace = 0.0
+	_dash_turn_timer = 0.0
+	VfxHelper.spawn_dust(vfx_parent, global_position, 3)
+
+func _emit_dash_trail_fx(delta: float) -> void:
+	_dash_dust_timer -= delta
+	if _dash_dust_timer <= 0.0 and is_on_floor():
+		_dash_dust_timer = 0.075
+		VfxHelper.spawn_foot_dust(vfx_parent, global_position + Vector3(0.0, 0.14, 0.0), style_cfg.get("visor_color", Color(0.88, 0.92, 1.0)))
+	_dash_afterimage_timer -= delta
+	if _dash_afterimage_timer <= 0.0:
+		_dash_afterimage_timer = 0.085
+		var yaw := atan2(facing_dir.x, facing_dir.z)
+		VfxHelper.spawn_afterimage(vfx_parent, global_position + Vector3(0.0, style_cfg["capsule_height"] * 0.48, 0.0), style_cfg["capsule_radius"] * 0.78, style_cfg["capsule_height"] * 0.85, style_cfg["color"], yaw, 0.45)
+
+func _process_dash_state(delta: float) -> void:
+	if _is_aiming() and is_on_floor():
+		_enter_dash_brake()
+		return
+
+	if _dash_turn_timer > 0.0:
+		_dash_turn_timer = maxf(0.0, _dash_turn_timer - delta)
+
+	var move_vec := _get_desired_move_vector()
+	var dash_speed: float = BASE_SPEED * get_speed_mult() * DASH_SPEED_MULT
+	var move_vel := Vector3(velocity.x - knockback_vel.x, 0.0, velocity.z - knockback_vel.z)
+
+	# Keep dashing through brief zero-input gaps (key swap / opposite overlap) before braking
+	if move_vec.length_squared() <= 0.01:
+		if _dash_release_grace > 0.0:
+			_dash_release_grace = maxf(0.0, _dash_release_grace - delta)
+		if _dash_release_grace <= 0.0:
+			_enter_dash_brake()
+			return
+		move_vel = move_vel.move_toward(Vector3.ZERO, 24.0 * delta)
+		velocity.x = move_vel.x + knockback_vel.x
+		velocity.z = move_vel.z + knockback_vel.z
+		move_and_slide()
+		_emit_dash_trail_fx(delta)
+		return
+
+	if not _is_dash_held():
+		_enter_dash_brake()
+		return
+
+	_dash_release_grace = DASH_RELEASE_GRACE
+
+	var target_dir := move_vec.normalized()
+	var align_dot := facing_dir.dot(target_dir)
+	if align_dot < -0.5:
+		# Sharp 180-degree reversal: keep State.DASH, snap facing immediately, apply brief turn skid
+		if _dash_turn_timer <= 0.0 and is_on_floor():
+			VfxHelper.spawn_foot_dust(vfx_parent, global_position + Vector3(0.0, 0.14, 0.0), style_cfg.get("visor_color", Color(0.88, 0.92, 1.0)))
+		facing_dir = target_dir
+		_dash_turn_timer = DASH_TURN_LAG_TIME
+	elif align_dot < 0.75:
+		facing_dir = _turn_dir_toward(facing_dir, target_dir, PI * 14.0 * delta)
+	else:
+		facing_dir = _turn_dir_toward(facing_dir, target_dir, PI * 18.0 * delta)
+
+	var target_vel := facing_dir * dash_speed
+	if _dash_turn_timer > 0.0:
+		move_vel = move_vel.move_toward(target_vel, dash_speed * 42.0 * delta)
+	elif align_dot < 0.75:
+		move_vel = move_vel.move_toward(target_vel, dash_speed * 48.0 * delta)
+	else:
+		move_vel = target_vel
+
+	velocity.x = move_vel.x + knockback_vel.x
+	velocity.z = move_vel.z + knockback_vel.z
+	move_and_slide()
+	_emit_dash_trail_fx(delta)
+
 func start_dash() -> void:
 	if is_dead_or_respawning or not is_on_floor() or _is_aiming():
 		return
@@ -2377,6 +2458,8 @@ func start_dash() -> void:
 	if mv.length_squared() > 0.01:
 		facing_dir = mv.normalized()
 	state = State.DASH
+	_dash_release_grace = DASH_RELEASE_GRACE
+	_dash_turn_timer = 0.0
 	_dash_dust_timer = 0.0
 	_dash_afterimage_timer = 0.02
 	VfxHelper.spawn_dust(vfx_parent, global_position, 4)

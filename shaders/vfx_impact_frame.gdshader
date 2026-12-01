@@ -16,6 +16,9 @@ float hash11(float p) {
 }
 
 void fragment() {
+	if (flash_alpha <= 0.001 && speedline_alpha <= 0.001) {
+		COLOR = vec4(0.0);
+	} else {
 	vec2 p = (UV - vec2(0.5)) * 2.0;
 	// Normalize roughly for 16:9 widescreen radial symmetry
 	vec2 p_rad = vec2(p.x * 1.15, p.y);
@@ -57,9 +60,9 @@ void fragment() {
 	// 2) Radial Manga Speedlines around screen edges (snapped to 24fps anime cadence)
 	float line_a = 0.0;
 	vec3 line_col = vec3(1.0);
-	if (speedline_alpha > 0.001) {
+	if (speedline_alpha > 0.001 && r > 0.52) {
 		float step_t = floor(TIME * 24.0);
-		float norm_a = (ang + 3.14159265) / 6.28318530;
+		float norm_a = (ang + 3.14159265) * 0.15915494;
 
 		// Primary bold spikes (48 sectors)
 		float seg1 = floor(norm_a * 48.0);
@@ -100,4 +103,5 @@ void fragment() {
 		out_rgb = (line_col * line_a + impact_col * flash_alpha * (1.0 - line_a)) / out_a;
 	}
 	COLOR = vec4(out_rgb, clamp(out_a, 0.0, 1.0));
+	}
 }

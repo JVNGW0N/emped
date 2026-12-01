@@ -47,7 +47,8 @@ void fragment() {
 	float n = mix(vnoise(uv1), vnoise(uv2), 0.45);
 
 	float center_dist = abs(UV.x - 0.5) * 2.0; // 0 at spine, 1 at edge
-	float fres = pow(1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0), 1.8);
+	float one_m_nv = 1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
+	float fres = one_m_nv * one_m_nv;
 
 	// Jagged fire silhouette cutout along edges & tip (sharp flame tongues!)
 	float tongue = sin(UV.y * 22.0 + TIME * scroll_speed.y * 3.5) * 0.16;

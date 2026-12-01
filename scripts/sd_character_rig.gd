@@ -57,6 +57,32 @@ const LEFT_HAND_BONE_CANDIDATES: PackedStringArray = [
 const LOOPING_CLIP_NAMES: PackedStringArray = [
 	"Idle", "Sword_Idle", "Jog_Fwd", "Walk", "Sprint", "Jump", "Crouch_Idle", "Spell_Simple_Idle", "Pistol_Idle",
 ]
+const ANIM_IDLE_AIR: PackedStringArray = ["Jump", "Idle"]
+const ANIM_IDLE_SWORD: PackedStringArray = ["Sword_Idle", "Idle"]
+const ANIM_IDLE_DEFAULT: PackedStringArray = ["Idle"]
+const ANIM_JUMP_START: PackedStringArray = ["Jump_Start", "Jump"]
+const ANIM_MOVE_GND: PackedStringArray = ["Jog_Fwd", "Walk", "Sprint"]
+const ANIM_DASH_AIR: PackedStringArray = ["Jump", "Sprint"]
+const ANIM_DASH_GND: PackedStringArray = ["Sprint", "Jog_Fwd"]
+const ANIM_BRAKE: PackedStringArray = ["Jump_Land", "Crouch_Idle", "Idle"]
+const ANIM_GUARD: PackedStringArray = ["Crouch_Idle", "Spell_Simple_Enter", "Idle"]
+const ANIM_STUN: PackedStringArray = ["Hit_Head", "Hit_Chest"]
+const ANIM_DOWN: PackedStringArray = ["Death01", "Hit_Head"]
+const ANIM_CHARGE: PackedStringArray = ["Spell_Simple_Enter", "Crouch_Idle", "Idle"]
+const ANIM_GRAB: PackedStringArray = ["PickUp_Table", "Punch_Cross", "Idle"]
+const ANIM_THROW: PackedStringArray = ["Punch_Cross", "PickUp_Table", "Punch_Jab"]
+const ANIM_ROLL: PackedStringArray = ["Roll", "Crouch_Fwd"]
+const ANIM_AIM: PackedStringArray = ["Spell_Simple_Idle", "Pistol_Aim_Neutral", "Idle"]
+const ANIM_ATK_THRUST: PackedStringArray = ["Spell_Simple_Shoot", "Punch_Cross"]
+const ANIM_ATK_SWORD: PackedStringArray = ["Sword_Attack", "Punch_Cross"]
+const ANIM_ATK_JAB: PackedStringArray = ["Punch_Jab", "Punch_Cross"]
+const ANIM_ATK_CROSS: PackedStringArray = ["Punch_Cross", "Punch_Jab"]
+
+static var _base_glb_scene: PackedScene = null
+static var _base_glb_checked: bool = false
+static var _shared_outline_mat: ShaderMaterial = null
+static var _rig_prim_cache: Dictionary = {}
+static var _rig_static_mat_cache: Dictionary = {}
 
 var _primary_mat: ShaderMaterial
 var _secondary_mat: ShaderMaterial
@@ -101,9 +127,35 @@ var _awakening_rig_scale: float = 1.0
 var _awakening_fx_mats: Array[ShaderMaterial] = []
 var _saved_style_id: CharacterStyleData.StyleId = CharacterStyleData.StyleId.BRAWLER
 var _saved_style_cfg: Dictionary = {}
+var _anim_clip_cache: Dictionary = {}
+var _built_ornament_style_id: int = -999
+var _ornament_is_glb: bool = false
+var _accessory_pool: Dictionary = {}
+var _active_acc_key: String = ""
+var _awakening_pool: Dictionary = {}
+var _active_awk_key: String = ""
 
 func _init() -> void:
 	name = "SDCharacterRig"
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for key in _accessory_pool.keys():
+			var entry: Dictionary = _accessory_pool[key]
+			var s_dict: Dictionary = entry.get("sockets", {})
+			for sname in s_dict.keys():
+				var arr: Array = s_dict[sname]
+				for n in arr:
+					if is_instance_valid(n) and (n as Node).get_parent() == null:
+						(n as Node).free()
+		_accessory_pool.clear()
+		for akey in _awakening_pool.keys():
+			var aentry: Dictionary = _awakening_pool[akey]
+			var nodes: Array = aentry.get("nodes", [])
+			for an in nodes:
+				if is_instance_valid(an) and (an as Node).get_parent() == null:
+					(an as Node).free()
+		_awakening_pool.clear()
 
 func is_using_glb() -> bool:
 	return _use_glb_model
@@ -118,10 +170,12 @@ func build() -> void:
 	if body_pivot != null:
 		return
 
-	_outline_mat = ShaderMaterial.new()
-	_outline_mat.shader = OUTLINE_SHADER
-	_outline_mat.set_shader_parameter("outline_color", Color(0.03, 0.04, 0.08, 1.0))
-	_outline_mat.set_shader_parameter("outline_width", 0.018)
+	if _shared_outline_mat == null:
+		_shared_outline_mat = ShaderMaterial.new()
+		_shared_outline_mat.shader = OUTLINE_SHADER
+		_shared_outline_mat.set_shader_parameter("outline_color", Color(0.03, 0.04, 0.08, 1.0))
+		_shared_outline_mat.set_shader_parameter("outline_width", 0.018)
+	_outline_mat = _shared_outline_mat
 
 	_primary_mat = _make_toon_mat(Color(0.18, 0.48, 0.96), Color(0.55, 0.85, 1.0))
 	_secondary_mat = _make_toon_mat(Color(0.14, 0.16, 0.24), Color(0.45, 0.55, 0.78))
@@ -161,10 +215,21 @@ func build() -> void:
 	_build_primitive_fallback()
 
 func _load_base_model() -> Node3D:
+	if _base_glb_checked:
+		if _base_glb_scene != null:
+			var c_inst: Node = _base_glb_scene.instantiate()
+			if c_inst is Node3D:
+				return c_inst as Node3D
+			if c_inst != null:
+				c_inst.queue_free()
+		return null
+
+	_base_glb_checked = true
 	if ResourceLoader.exists(BASE_MODEL_PATH):
 		var loaded_res: Resource = load(BASE_MODEL_PATH)
 		if loaded_res is PackedScene:
-			var inst: Node = (loaded_res as PackedScene).instantiate()
+			_base_glb_scene = loaded_res as PackedScene
+			var inst: Node = _base_glb_scene.instantiate()
 			if inst is Node3D:
 				return inst as Node3D
 			if inst != null:
@@ -178,6 +243,9 @@ func _load_base_model() -> Node3D:
 		if err == OK:
 			var gen_node: Node = gltf_doc.generate_scene(gltf_state)
 			if gen_node is Node3D:
+				var ps := PackedScene.new()
+				if ps.pack(gen_node) == OK:
+					_base_glb_scene = ps
 				return gen_node as Node3D
 			if gen_node != null:
 				gen_node.queue_free()
@@ -529,25 +597,35 @@ func _configure_animation_player() -> void:
 			if anim != null:
 				anim.loop_mode = Animation.LOOP_LINEAR
 
-func _pick_anim(candidates: PackedStringArray) -> String:
+func _pick_anim(candidates: PackedStringArray, cache_key: String = "") -> String:
 	if _anim_player == null:
 		return ""
+	if cache_key != "" and _anim_clip_cache.has(cache_key):
+		return _anim_clip_cache[cache_key]
+	var resolved := ""
 	for cand in candidates:
 		if cand.ends_with("_RM"):
 			continue
 		if _anim_player.has_animation(cand):
-			return cand
-	var all_anims: PackedStringArray = _anim_player.get_animation_list()
-	for cand in candidates:
-		if cand.ends_with("_RM"):
-			continue
-		var cand_l: String = cand.to_lower()
-		for aname in all_anims:
-			if aname.ends_with("_RM"):
+			resolved = cand
+			break
+	if resolved == "":
+		var all_anims: PackedStringArray = _anim_player.get_animation_list()
+		for cand in candidates:
+			if cand.ends_with("_RM"):
 				continue
-			if aname.to_lower() == cand_l:
-				return aname
-	return ""
+			var cand_l: String = cand.to_lower()
+			for aname in all_anims:
+				if aname.ends_with("_RM"):
+					continue
+				if aname.to_lower() == cand_l:
+					resolved = aname
+					break
+			if resolved != "":
+				break
+	if cache_key != "":
+		_anim_clip_cache[cache_key] = resolved
+	return resolved
 
 func _is_looping_clip(clip_name: String) -> bool:
 	if _anim_player == null or not _anim_player.has_animation(clip_name):
@@ -789,20 +867,36 @@ func _sync_glb_region_uniforms(forearm_skin: float = 0.0, trim_col: Color = Colo
 		pm.set_shader_parameter("region_trim_color", trim_col)
 
 
+func _get_cached_unshaded_mat(key: String, col: Color, emit_col: Color = Color(-1.0, 0.0, 0.0), emit_energy: float = 0.0) -> StandardMaterial3D:
+	if _rig_static_mat_cache.has(key):
+		return _rig_static_mat_cache[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	if emit_col.r >= 0.0:
+		m.emission_enabled = true
+		m.emission = emit_col
+		m.emission_energy_multiplier = emit_energy
+	else:
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_rig_static_mat_cache[key] = m
+	return m
+
+func _get_cached_torus(inner_r: float, outer_r: float) -> TorusMesh:
+	var key := "rt:%.4f:%.4f" % [inner_r, outer_r]
+	var tm: TorusMesh = _rig_prim_cache.get(key, null)
+	if tm == null:
+		tm = TorusMesh.new()
+		tm.inner_radius = inner_r
+		tm.outer_radius = outer_r
+		_rig_prim_cache[key] = tm
+	return tm
+
 func _build_glb_anime_face_and_hair(style_id: CharacterStyleData.StyleId) -> void:
 	# Exact calibration onto base_fighter.glb DEF-head front plane (z_orn ~ 0.236..0.248, eyes y=0.226)
 	# Sits safely behind acc_* Sharingan/Rinnegan/blindfold overlays (z_orn ~ 0.277) so accessories layer cleanly!
-	var sclera_mat := StandardMaterial3D.new()
-	sclera_mat.albedo_color = Color(0.96, 0.97, 0.99)
-	sclera_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var pupil_mat := StandardMaterial3D.new()
-	pupil_mat.albedo_color = Color(0.03, 0.04, 0.07)
-	pupil_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var catch_mat := StandardMaterial3D.new()
-	catch_mat.albedo_color = Color(0.98, 0.99, 1.0)
-	catch_mat.emission_enabled = true
-	catch_mat.emission = Color(0.92, 0.96, 1.0)
-	catch_mat.emission_energy_multiplier = 1.25
+	var sclera_mat := _get_cached_unshaded_mat("glb_sclera", Color(0.96, 0.97, 0.99))
+	var pupil_mat := _get_cached_unshaded_mat("glb_pupil", Color(0.03, 0.04, 0.07))
+	var catch_mat := _get_cached_unshaded_mat("glb_catch", Color(0.98, 0.99, 1.0), Color(0.92, 0.96, 1.0), 1.25)
 	var brow_mat := _make_ephemeral_toon(Color(0.08, 0.08, 0.12))
 
 	for sx: float in [-0.070, 0.070]:
@@ -854,17 +948,9 @@ func _build_glb_anime_face_and_hair(style_id: CharacterStyleData.StyleId) -> voi
 		fringe.rotation_degrees = Vector3(145.0, 0.0, -16.0)
 	elif style_id == CharacterStyleData.StyleId.ESPER:
 		var halo := MeshInstance3D.new()
-		var torus := TorusMesh.new()
-		torus.inner_radius = 0.19
-		torus.outer_radius = 0.23
-		halo.mesh = torus
+		halo.mesh = _get_cached_torus(0.19, 0.23)
 		halo.position = Vector3(0.0, 0.66, -0.02)
-		var hmat := StandardMaterial3D.new()
-		hmat.albedo_color = Color(0.84, 0.56, 1.0)
-		hmat.emission_enabled = true
-		hmat.emission = Color(0.68, 0.30, 0.96)
-		hmat.emission_energy_multiplier = 1.55
-		halo.material_override = hmat
+		halo.material_override = _get_cached_unshaded_mat("glb_esper_halo", Color(0.84, 0.56, 1.0), Color(0.68, 0.30, 0.96), 1.55)
 		style_ornament_root.add_child(halo)
 	elif style_id == CharacterStyleData.StyleId.WIND_SAMURAI:
 		var tuft := _add_taper_cyl(style_ornament_root, 0.006, 0.044, 0.14, Vector3(0.0, 0.41, -0.22), _hair_mat)
@@ -876,10 +962,7 @@ func _build_glb_anime_face_and_hair(style_id: CharacterStyleData.StyleId) -> voi
 			tuft.rotation_degrees = Vector3(-58.0, si * 18.0, -si * 16.0)
 
 
-func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictionary) -> void:
-	build()
-	_saved_style_id = style_id
-	_saved_style_cfg = style_cfg.duplicate()
+func _apply_style_uniforms_only(style_id: CharacterStyleData.StyleId, style_cfg: Dictionary) -> void:
 	var main_col: Color = style_cfg.get("color", Color(0.2, 0.48, 0.96))
 	var visor_col: Color = style_cfg.get("visor_color", Color(0.85, 0.94, 1.0))
 
@@ -892,9 +975,6 @@ func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictio
 	_visor_mat.emission = visor_col
 	_iris_mat.albedo_color = visor_col
 	_iris_mat.emission = visor_col * 0.72
-
-	for c in style_ornament_root.get_children():
-		c.queue_free()
 
 	var forearm_skin := 0.0
 	var trim_col := Color(0.14, 0.15, 0.22)
@@ -954,6 +1034,22 @@ func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictio
 			_iris_mat.emission = Color(0.90, 0.52, 0.10)
 
 	_sync_glb_region_uniforms(forearm_skin, trim_col)
+
+func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictionary) -> void:
+	build()
+	_saved_style_id = style_id
+	_saved_style_cfg = style_cfg.duplicate()
+	_apply_style_uniforms_only(style_id, style_cfg)
+
+	if _built_ornament_style_id == int(style_id) and _ornament_is_glb == _use_glb_model and style_ornament_root.get_child_count() > 0:
+		return
+	_built_ornament_style_id = int(style_id)
+	_ornament_is_glb = _use_glb_model
+
+	for c in style_ornament_root.get_children():
+		style_ornament_root.remove_child(c)
+		c.queue_free()
+
 	if _use_glb_model:
 		_build_glb_anime_face_and_hair(style_id)
 	else:
@@ -965,17 +1061,9 @@ func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictio
 				s_tail.rotation_degrees = Vector3(-58.0, 0.0, -12.0)
 			CharacterStyleData.StyleId.ESPER:
 				var halo := MeshInstance3D.new()
-				var torus := TorusMesh.new()
-				torus.inner_radius = 0.22
-				torus.outer_radius = 0.27
-				halo.mesh = torus
+				halo.mesh = _get_cached_torus(0.22, 0.27)
 				halo.position = Vector3(0.0, 0.72, 0.0)
-				var hmat := StandardMaterial3D.new()
-				hmat.albedo_color = Color(0.88, 0.55, 1.0)
-				hmat.emission_enabled = true
-				hmat.emission = Color(0.75, 0.32, 1.0)
-				hmat.emission_energy_multiplier = 1.65
-				halo.material_override = hmat
+				halo.material_override = _get_cached_unshaded_mat("prim_esper_halo", Color(0.88, 0.55, 1.0), Color(0.75, 0.32, 1.0), 1.65)
 				style_ornament_root.add_child(halo)
 			CharacterStyleData.StyleId.WIND_SAMURAI:
 				var pony_mat := _make_ephemeral_toon(Color(0.12, 0.16, 0.24))
@@ -1050,21 +1138,21 @@ func _update_glb_pose(
 	match state:
 		0: # IDLE
 			if not is_on_floor:
-				clip_name = _pick_anim(PackedStringArray(["Jump", "Idle"]))
+				clip_name = _pick_anim(ANIM_IDLE_AIR, "idle_air")
 				blend = 0.10
 				speed = 1.0
 			elif is_sword_wep:
-				clip_name = _pick_anim(PackedStringArray(["Sword_Idle", "Idle"]))
+				clip_name = _pick_anim(ANIM_IDLE_SWORD, "idle_sword")
 				blend = 0.12
 				speed = 1.0
 			else:
-				clip_name = _pick_anim(PackedStringArray(["Idle"]))
+				clip_name = _pick_anim(ANIM_IDLE_DEFAULT, "idle")
 				blend = 0.12
 				speed = 1.0
 		1: # MOVE
 			if not is_on_floor:
 				if not _was_airborne:
-					clip_name = _pick_anim(PackedStringArray(["Jump_Start", "Jump"]))
+					clip_name = _pick_anim(ANIM_JUMP_START, "jump_start")
 					blend = 0.08
 					speed = 2.0
 					restart = true
@@ -1073,63 +1161,63 @@ func _update_glb_pose(
 					blend = 0.08
 					speed = 2.0
 				else:
-					clip_name = _pick_anim(PackedStringArray(["Jump", "Idle"]))
+					clip_name = _pick_anim(ANIM_IDLE_AIR, "idle_air")
 					blend = 0.12
 					speed = 1.0
 			else:
-				clip_name = _pick_anim(PackedStringArray(["Jog_Fwd", "Walk", "Sprint"]))
+				clip_name = _pick_anim(ANIM_MOVE_GND, "move_gnd")
 				blend = 0.10
 				speed = clampf(move_speed_ratio * 1.25, 0.9, 1.55)
 		2, 5: # DASH / CHASE_DASH
 			if not is_on_floor:
-				clip_name = _pick_anim(PackedStringArray(["Jump", "Sprint"]))
+				clip_name = _pick_anim(ANIM_DASH_AIR, "dash_air")
 				blend = 0.08
 				speed = 1.15
 			else:
-				clip_name = _pick_anim(PackedStringArray(["Sprint", "Jog_Fwd"]))
+				clip_name = _pick_anim(ANIM_DASH_GND, "dash_gnd")
 				blend = 0.08
 				speed = 1.30
 		3: # BRAKE
-			clip_name = _pick_anim(PackedStringArray(["Jump_Land", "Crouch_Idle", "Idle"]))
+			clip_name = _pick_anim(ANIM_BRAKE, "brake")
 			blend = 0.08
 			speed = 1.40
 			restart = (_prev_state != 3)
 		8: # GUARD
-			clip_name = _pick_anim(PackedStringArray(["Crouch_Idle", "Spell_Simple_Enter", "Idle"]))
+			clip_name = _pick_anim(ANIM_GUARD, "guard")
 			blend = 0.08
 			speed = 1.0
 		9: # STUNNED
-			clip_name = _pick_anim(PackedStringArray(["Hit_Head", "Hit_Chest"]))
+			clip_name = _pick_anim(ANIM_STUN, "stun")
 			blend = 0.05
 			speed = 1.25
 			restart = (_prev_state != 9)
 		10: # DOWNED
-			clip_name = _pick_anim(PackedStringArray(["Death01", "Hit_Head"]))
+			clip_name = _pick_anim(ANIM_DOWN, "down")
 			blend = 0.08
 			speed = 1.60
 			restart = (_prev_state != 10)
 		11: # CHARGING
-			clip_name = _pick_anim(PackedStringArray(["Spell_Simple_Enter", "Crouch_Idle", "Idle"]))
+			clip_name = _pick_anim(ANIM_CHARGE, "charge")
 			blend = 0.08
 			speed = 1.15
 			restart = (_prev_state != 11)
 		12: # GRAB_HOLD
-			clip_name = _pick_anim(PackedStringArray(["PickUp_Table", "Punch_Cross", "Idle"]))
+			clip_name = _pick_anim(ANIM_GRAB, "grab")
 			blend = 0.08
 			speed = 1.50
 			restart = (_prev_state != 12)
 		6, 7: # THROW_WINDUP / THROW_RECOVERY
-			clip_name = _pick_anim(PackedStringArray(["Punch_Cross", "PickUp_Table", "Punch_Jab"]))
+			clip_name = _pick_anim(ANIM_THROW, "throw")
 			blend = 0.06
 			speed = 2.00
 			restart = (_prev_state != state)
 		14: # WAKEUP_ROLL (NEVER Roll_RM!)
-			clip_name = _pick_anim(PackedStringArray(["Roll", "Crouch_Fwd"]))
+			clip_name = _pick_anim(ANIM_ROLL, "roll")
 			blend = 0.06
 			speed = 2.20
 			restart = (_prev_state != 14)
 		15: # AIMING
-			clip_name = _pick_anim(PackedStringArray(["Spell_Simple_Idle", "Pistol_Aim_Neutral", "Idle"]))
+			clip_name = _pick_anim(ANIM_AIM, "aim")
 			blend = 0.10
 			speed = 1.0
 		4: # ATTACK (NEVER Sword_Attack_RM!)
@@ -1140,21 +1228,21 @@ func _update_glb_pose(
 			)
 			var is_jab: bool = (attack_id == "c1" or attack_id == "d_c" or attack_id == "air_c")
 			if is_thrust:
-				clip_name = _pick_anim(PackedStringArray(["Spell_Simple_Shoot", "Punch_Cross"]))
+				clip_name = _pick_anim(ANIM_ATK_THRUST, "atk_thrust")
 				speed = 2.20
 			elif is_sword_wep:
-				clip_name = _pick_anim(PackedStringArray(["Sword_Attack", "Punch_Cross"]))
+				clip_name = _pick_anim(ANIM_ATK_SWORD, "atk_sword")
 				speed = 2.60
 			elif is_jab:
-				clip_name = _pick_anim(PackedStringArray(["Punch_Jab", "Punch_Cross"]))
+				clip_name = _pick_anim(ANIM_ATK_JAB, "atk_jab")
 				speed = 2.50
 			else:
-				clip_name = _pick_anim(PackedStringArray(["Punch_Cross", "Punch_Jab"]))
+				clip_name = _pick_anim(ANIM_ATK_CROSS, "atk_cross")
 				speed = 2.50
 			blend = 0.05
 			restart = (_prev_state != 4 or _prev_attack_id != attack_id)
 		_:
-			clip_name = _pick_anim(PackedStringArray(["Idle"]))
+			clip_name = _pick_anim(ANIM_IDLE_DEFAULT, "idle")
 			blend = 0.12
 			speed = 1.0
 
@@ -1788,22 +1876,6 @@ func _set_human_body_visible(vis: bool) -> void:
 
 func apply_accessory_visuals(acc_id: int, acc_col: Color, held_item_visual: Node3D = null) -> bool:
 	build()
-	for child in left_hand_attach.get_children():
-		if child != held_item_visual:
-			child.queue_free()
-	for child in right_hand_attach.get_children():
-		if child != held_item_visual:
-			child.queue_free()
-	if accessory_head_attach:
-		for child in accessory_head_attach.get_children():
-			child.queue_free()
-	if accessory_back_attach:
-		for child in accessory_back_attach.get_children():
-			child.queue_free()
-	if accessory_torso_attach:
-		for child in accessory_torso_attach.get_children():
-			child.queue_free()
-
 	var sockets: Dictionary = {
 		"left_hand": left_hand_attach,
 		"right_hand": right_hand_attach,
@@ -1811,16 +1883,80 @@ func apply_accessory_visuals(acc_id: int, acc_col: Color, held_item_visual: Node
 		"back": accessory_back_attach,
 		"torso": accessory_torso_attach,
 	}
+
+	if _active_acc_key != "" and _accessory_pool.has(_active_acc_key):
+		var prev_entry: Dictionary = _accessory_pool[_active_acc_key]
+		var prev_s: Dictionary = prev_entry.get("sockets", {})
+		for sname in prev_s.keys():
+			var sock: Node3D = sockets.get(sname, null)
+			if sock == null:
+				continue
+			for pnode in prev_s[sname]:
+				if is_instance_valid(pnode) and pnode != held_item_visual and (pnode as Node).get_parent() == sock:
+					sock.remove_child(pnode as Node)
+		_active_acc_key = ""
+
+	for sname in sockets.keys():
+		var sock: Node3D = sockets[sname]
+		if sock == null:
+			continue
+		for child in sock.get_children():
+			if child != held_item_visual:
+				sock.remove_child(child)
+				child.queue_free()
+
+	var pool_key := "%d_%s" % [acc_id, acc_col.to_html()]
+	if _accessory_pool.has(pool_key):
+		var entry: Dictionary = _accessory_pool[pool_key]
+		var p_sockets: Dictionary = entry.get("sockets", {})
+		for sname in p_sockets.keys():
+			var sock: Node3D = sockets.get(sname, null)
+			if sock == null:
+				continue
+			for pnode in p_sockets[sname]:
+				if is_instance_valid(pnode):
+					var pn := pnode as Node
+					if pn.get_parent() != sock:
+						sock.add_child(pn)
+					if pn is Node3D:
+						(pn as Node3D).visible = true
+		_active_acc_key = pool_key
+		return bool(entry.get("built", true))
+
 	var built: bool = RIG_DISPATCHER.build_accessory(acc_id, acc_col, sockets)
-	_disable_shadows_recursive(left_hand_attach)
-	_disable_shadows_recursive(right_hand_attach)
-	_disable_shadows_recursive(accessory_head_attach)
-	_disable_shadows_recursive(accessory_back_attach)
-	_disable_shadows_recursive(accessory_torso_attach)
+	var cap_sockets: Dictionary = {}
+	for sname in sockets.keys():
+		var sock: Node3D = sockets[sname]
+		if sock == null:
+			continue
+		_disable_shadows_recursive(sock)
+		var arr: Array = []
+		for ch in sock.get_children():
+			if ch != held_item_visual and not ch.is_queued_for_deletion():
+				arr.append(ch)
+		cap_sockets[sname] = arr
+
+	_accessory_pool[pool_key] = {
+		"built": built,
+		"sockets": cap_sockets,
+	}
+	_active_acc_key = pool_key
 	return built
+
+func _capture_awk_xforms(node: Node, out: Array) -> void:
+	if node is Node3D:
+		var n3 := node as Node3D
+		out.append([n3, n3.position, n3.rotation, n3.scale, n3.visible])
+	for ch in node.get_children():
+		_capture_awk_xforms(ch, out)
 
 func set_awakening_form(form_id: String, accent_col: Color = Color(1.0, 0.55, 0.1), accessory_id: int = -1) -> void:
 	build()
+	for am in _awakening_fx_mats:
+		if is_instance_valid(am):
+			am.set_shader_parameter("flash_amount", 0.0)
+			am.set_shader_parameter("freeze_amount", 0.0)
+
 	_awakening_form = form_id
 	_awakening_chains.clear()
 	_awakening_orbiters.clear()
@@ -1831,8 +1967,16 @@ func set_awakening_form(form_id: String, accent_col: Color = Color(1.0, 0.55, 0.
 	_awakening_hide_human = false
 	_awakening_replace_human = false
 	_awakening_rig_scale = 1.0
+
 	if awakening_rig_root:
+		if _active_awk_key != "" and _awakening_pool.has(_active_awk_key):
+			var prev_nodes: Array = _awakening_pool[_active_awk_key].get("nodes", [])
+			for pn in prev_nodes:
+				if is_instance_valid(pn) and (pn as Node).get_parent() == awakening_rig_root:
+					awakening_rig_root.remove_child(pn as Node)
+			_active_awk_key = ""
 		for c in awakening_rig_root.get_children():
+			awakening_rig_root.remove_child(c)
 			c.queue_free()
 
 	if form_id == "":
@@ -1841,16 +1985,61 @@ func set_awakening_form(form_id: String, accent_col: Color = Color(1.0, 0.55, 0.
 			_skin_mat.set_shader_parameter("albedo_color", Color(0.92, 0.69, 0.54))
 			_skin_mat.set_shader_parameter("rim_color", Color(0.92, 0.62, 0.48))
 		if not _saved_style_cfg.is_empty():
-			apply_style_visuals(_saved_style_id, _saved_style_cfg)
+			_apply_style_uniforms_only(_saved_style_id, _saved_style_cfg)
 		return
 
 	# Reset base palette before applying new stage/form palette
 	if _skin_mat:
 		_skin_mat.set_shader_parameter("albedo_color", Color(0.92, 0.69, 0.54))
 	if not _saved_style_cfg.is_empty():
-		apply_style_visuals(_saved_style_id, _saved_style_cfg)
+		_apply_style_uniforms_only(_saved_style_id, _saved_style_cfg)
 
-	var res: Dictionary = RIG_DISPATCHER.build_awakening(awakening_rig_root, self, form_id, accent_col, accessory_id)
+	var awk_key := "%s_%d_%s" % [form_id, accessory_id, accent_col.to_html()]
+	var res: Dictionary
+	if _awakening_pool.has(awk_key):
+		var aentry: Dictionary = _awakening_pool[awk_key]
+		res = aentry["res"]
+		var xforms: Array = aentry["xforms"]
+		for xf_item in xforms:
+			var n3: Node3D = xf_item[0]
+			if is_instance_valid(n3):
+				n3.position = xf_item[1]
+				n3.rotation = xf_item[2]
+				n3.scale = xf_item[3]
+				n3.visible = xf_item[4]
+		if awakening_rig_root:
+			var nodes: Array = aentry["nodes"]
+			for an in nodes:
+				if is_instance_valid(an) and (an as Node).get_parent() != awakening_rig_root:
+					awakening_rig_root.add_child(an as Node)
+		for fm in aentry["fx_mats"]:
+			if is_instance_valid(fm):
+				var fsm := fm as ShaderMaterial
+				fsm.set_shader_parameter("flash_amount", 0.0)
+				fsm.set_shader_parameter("freeze_amount", 0.0)
+				_awakening_fx_mats.append(fsm)
+	else:
+		res = RIG_DISPATCHER.build_awakening(awakening_rig_root, self, form_id, accent_col, accessory_id)
+		var built_nodes: Array = []
+		var cap_xforms: Array = []
+		if awakening_rig_root:
+			_disable_shadows_recursive(awakening_rig_root)
+			_collect_awakening_shader_mats(awakening_rig_root)
+			for ch in awakening_rig_root.get_children():
+				if not ch.is_queued_for_deletion():
+					built_nodes.append(ch)
+					_capture_awk_xforms(ch, cap_xforms)
+		var saved_fx: Array = []
+		for am in _awakening_fx_mats:
+			saved_fx.append(am)
+		_awakening_pool[awk_key] = {
+			"res": res,
+			"nodes": built_nodes,
+			"xforms": cap_xforms,
+			"fx_mats": saved_fx,
+		}
+	_active_awk_key = awk_key
+
 	_awakening_hide_human = bool(res.get("hide_human_body", false))
 	_awakening_replace_human = bool(res.get("replace_human_visual", false))
 	_awakening_rig_scale = float(res.get("rig_scale", 1.06))
@@ -1894,8 +2083,6 @@ func set_awakening_form(form_id: String, accent_col: Color = Color(1.0, 0.55, 0.
 			head_pivot.visible = true
 	else:
 		_set_human_body_visible(true)
-	_disable_shadows_recursive(awakening_rig_root)
-	_collect_awakening_shader_mats(awakening_rig_root)
 
 func _collect_awakening_shader_mats(node: Node) -> void:
 	if node == null:
@@ -1935,11 +2122,15 @@ func _make_toon_mat(col: Color, rim_col: Color) -> ShaderMaterial:
 	return m
 
 func _make_ephemeral_toon(col: Color) -> ShaderMaterial:
+	var key := "eph:%s" % col.to_html()
+	if _rig_static_mat_cache.has(key):
+		return _rig_static_mat_cache[key]
 	var m := ShaderMaterial.new()
 	m.shader = TOON_SHADER
 	m.set_shader_parameter("albedo_color", col)
 	m.set_shader_parameter("rim_color", col.lightened(0.4))
-	m.next_pass = _outline_mat
+	m.next_pass = _shared_outline_mat if _shared_outline_mat != null else _outline_mat
+	_rig_static_mat_cache[key] = m
 	return m
 
 func _build_sculpted_fist(elbow_piv: Node3D, is_right: bool) -> void:
@@ -1964,9 +2155,13 @@ func _build_sculpted_fist(elbow_piv: Node3D, is_right: bool) -> void:
 	thumb_tip.rotation_degrees = Vector3(12.0, 0.0, side_in * 78.0)
 
 func _add_box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var key := "rb:%.4f:%.4f:%.4f" % [sz.x, sz.y, sz.z]
+	var bm: BoxMesh = _rig_prim_cache.get(key, null)
+	if bm == null:
+		bm = BoxMesh.new()
+		bm.size = sz
+		_rig_prim_cache[key] = bm
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = sz
 	mi.mesh = bm
 	mi.position = pos
 	mi.material_override = mat
@@ -1974,12 +2169,16 @@ func _add_box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material) -> MeshI
 	return mi
 
 func _add_sphere(parent: Node3D, rad: float, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var key := "rs:%.4f" % rad
+	var sm: SphereMesh = _rig_prim_cache.get(key, null)
+	if sm == null:
+		sm = SphereMesh.new()
+		sm.radius = rad
+		sm.height = rad * 2.0
+		sm.radial_segments = 12
+		sm.rings = 6
+		_rig_prim_cache[key] = sm
 	var mi := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = rad
-	sm.height = rad * 2.0
-	sm.radial_segments = 12
-	sm.rings = 6
 	mi.mesh = sm
 	mi.position = pos
 	mi.material_override = mat
@@ -1987,12 +2186,16 @@ func _add_sphere(parent: Node3D, rad: float, pos: Vector3, mat: Material) -> Mes
 	return mi
 
 func _add_capsule(parent: Node3D, rad: float, height: float, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var key := "rc:%.4f:%.4f" % [rad, height]
+	var cm: CapsuleMesh = _rig_prim_cache.get(key, null)
+	if cm == null:
+		cm = CapsuleMesh.new()
+		cm.radius = rad
+		cm.height = height
+		cm.radial_segments = 10
+		cm.rings = 4
+		_rig_prim_cache[key] = cm
 	var mi := MeshInstance3D.new()
-	var cm := CapsuleMesh.new()
-	cm.radius = rad
-	cm.height = height
-	cm.radial_segments = 10
-	cm.rings = 4
 	mi.mesh = cm
 	mi.position = pos
 	mi.material_override = mat
@@ -2000,12 +2203,16 @@ func _add_capsule(parent: Node3D, rad: float, height: float, pos: Vector3, mat: 
 	return mi
 
 func _add_taper_cyl(parent: Node3D, top_r: float, bot_r: float, height: float, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var key := "ry:%.4f:%.4f:%.4f" % [top_r, bot_r, height]
+	var cm: CylinderMesh = _rig_prim_cache.get(key, null)
+	if cm == null:
+		cm = CylinderMesh.new()
+		cm.top_radius = top_r
+		cm.bottom_radius = bot_r
+		cm.height = height
+		cm.radial_segments = 10
+		_rig_prim_cache[key] = cm
 	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = top_r
-	cm.bottom_radius = bot_r
-	cm.height = height
-	cm.radial_segments = 10
 	mi.mesh = cm
 	mi.position = pos
 	mi.material_override = mat

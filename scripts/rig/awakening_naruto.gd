@@ -346,7 +346,7 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 		"orbiters": orbiters,
 		"anim_parts": anim_parts,
 		"palette": {},
-		"custom_animate": Callable(load("res://scripts/rig/awakening_naruto.gd"), "animate"),
+		"custom_animate": animate,
 	}
 
 
@@ -1397,7 +1397,12 @@ static func _animate_rinnegan(
 # ==============================================================================
 # HELPER: Curved Convex Hexagonal Shield Dome for Susanoo's Yata Mirror
 # ==============================================================================
+static var _hex_mirror_cache: Dictionary = {}
+
 static func _build_hex_mirror_mesh(radius: float = 0.56, depth: float = 0.16) -> ArrayMesh:
+	var ckey := "hm:%.4f:%.4f" % [radius, depth]
+	if _hex_mirror_cache.has(ckey):
+		return _hex_mirror_cache[ckey]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
@@ -1438,4 +1443,6 @@ static func _build_hex_mirror_mesh(radius: float = 0.56, depth: float = 0.16) ->
 		st.set_uv(Vector2(u0, 1.0)); st.add_vertex(outer_ring[i])
 
 	st.generate_normals()
-	return st.commit()
+	var res := st.commit()
+	_hex_mirror_cache[ckey] = res
+	return res

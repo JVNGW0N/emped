@@ -41,7 +41,7 @@ float hex_border(vec2 uv) {
 	vec2 b = mod(uv - h_vec, r_vec) - h_vec;
 	vec2 gv = (dot(a, a) < dot(b, b)) ? a : b;
 	vec2 av = abs(gv);
-	float c = dot(av, normalize(vec2(1.0, 1.7320508)));
+	float c = dot(av, vec2(0.5, 0.8660254));
 	return max(c, av.x);
 }
 
@@ -96,8 +96,13 @@ void fragment() {
 		float n2 = vnoise(p * 9.6 + vec2(3.1, -1.9));
 		float ridge1 = 1.0 - abs(n1 * 2.0 - 1.0);
 		float ridge2 = 1.0 - abs(n2 * 2.0 - 1.0);
-		float radial_crack = pow(abs(sin(ang * 5.0 + n1 * 2.4)), 8.0) * (1.0 - smoothstep(0.15, 0.88, r));
-		float crack_field = max(pow(ridge1, 4.2) * 0.85 + pow(ridge2, 5.0) * 0.45, radial_crack * 0.95);
+		float s_rad = sin(ang * 5.0 + n1 * 2.4);
+		float s_r2 = s_rad * s_rad;
+		float s_r4 = s_r2 * s_r2;
+		float radial_crack = (s_r4 * s_r4) * (1.0 - smoothstep(0.15, 0.88, r));
+		float r1_2 = ridge1 * ridge1;
+		float r2_2 = ridge2 * ridge2;
+		float crack_field = max((r1_2 * r1_2) * 0.85 + (r2_2 * r2_2 * ridge2) * 0.45, radial_crack * 0.95);
 
 		// Molten heat pulses & cools/erodes as progress goes 0 -> 1
 		float pulse = 0.88 + 0.12 * sin(TIME * 5.0 + n1 * 6.0);
@@ -124,7 +129,10 @@ void fragment() {
 		// Hexagonal crystal lattice + 6-spoke snowflake star rays
 		float hx = hex_border(p * 4.4);
 		float hex_lines = smoothstep(0.41, 0.485, hx);
-		float star6 = pow(abs(cos(ang * 3.0)), 10.0) * (1.0 - smoothstep(0.10, 0.90, r));
+		float sc = cos(ang * 3.0);
+		float sc2 = sc * sc;
+		float sc4 = sc2 * sc2;
+		float star6 = (sc4 * sc4 * sc2) * (1.0 - smoothstep(0.10, 0.90, r));
 		float frost_rim = smoothstep(0.62, 0.86, r_ice) * ice_mask;
 		float shimmer = smoothstep(0.76, 0.94, vnoise(p * 11.0 + vec2(TIME * 0.35, -TIME * 0.25)));
 
@@ -195,7 +203,9 @@ void fragment() {
 		float outer_bound = 1.0 - smoothstep(0.90, 0.99, r + (n_scorch - 0.5) * 0.12);
 		float outer_ring = smoothstep(0.80, 0.84, r) * (1.0 - smoothstep(0.89, 0.93, r));
 		float inner_ring = smoothstep(0.44, 0.47, r) * (1.0 - smoothstep(0.51, 0.54, r)) * 0.65;
-		float streaks = pow(abs(cos(ang * 4.0 + n_scorch * 1.4)), 7.0) * (1.0 - smoothstep(0.15, 0.86, r)) * 0.65;
+		float st = abs(cos(ang * 4.0 + n_scorch * 1.4));
+		float st2 = st * st;
+		float streaks = (st2 * st2 * st2 * st) * (1.0 - smoothstep(0.15, 0.86, r)) * 0.65;
 		float fill_a = (1.0 - smoothstep(0.0, 0.85, r)) * 0.42;
 		float line_m = clamp(outer_ring + inner_ring + streaks * 0.55, 0.0, 1.0);
 		out_col = mix(secondary_color.rgb, primary_color.rgb * safe_i, clamp(line_m * 0.9 + 0.15, 0.0, 1.0));
