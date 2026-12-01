@@ -1,8 +1,8 @@
 extends RefCounted
 
 # Naruto-series Awakening Transformations for EMPED (Godot 4.7 WebGL2 / gl_compatibility)
-# 1. kurama_9tails : Naruto Kurama Chakra Mode (KCM2) — 9 sculpted 3-joint lofted fox tails,
-#                    golden chakra cloak mantle + Six Paths collar, twin fox-ear flares, 6 Truth-Seeking Orbs
+# 1. kurama_9tails : Kurama Nine-Tailed Chakra Beast — articulated quadruped spine/neck/head/jaw,
+#                    4x 3-joint legs/paws, 9 2-joint S-curved flame tails, Bijuu-dama orb, 6 TSO
 # 2. susanoo       : Itachi Mangekyo Armored Susanoo — arched 3D lofted ribcage + vertebral spine,
 #                    layered samurai shoulder pauldrons, tengu spirit crown, colossal arms gripping
 #                    Totsuka Spirit Blade (+X) & curved hexagonal Yata Mirror shield (-X)
@@ -18,10 +18,14 @@ const CSD := preload("res://scripts/character_style_data.gd")
 const STATE_IDLE := 0
 const STATE_MOVE := 1
 const STATE_DASH := 2
+const STATE_BRAKE := 3
 const STATE_ATTACK := 4
 const STATE_CHASE_DASH := 5
 const STATE_GUARD := 8
+const STATE_STUNNED := 9
+const STATE_DOWNED := 10
 const STATE_CHARGING := 11
+const STATE_AIMING := 15
 
 
 static func build(
@@ -94,6 +98,24 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 		col_seal_edge,
 		0.02
 	)
+	var mouth_mat: ShaderMaterial = MB.make_cel_mat(
+		Color.html("#3A0A0C"),
+		Color.html("#160304"),
+		Color.html("#9E1C14"),
+		0.45,
+		0.0,
+		Color.BLACK,
+		0.12
+	)
+	var fang_mat: ShaderMaterial = MB.make_cel_mat(
+		Color.html("#FFFBE6"),
+		Color.html("#D9BA6C"),
+		Color.WHITE,
+		0.55,
+		0.004,
+		col_seal,
+		0.28
+	)
 	var eye_glow: StandardMaterial3D = MB.make_glow_mat(col_rim, 3.6, 1.0)
 	var flame_fin_mat: ShaderMaterial = MB.make_flame_blade_mat(
 		Color(col_gold.r, col_gold.g, col_gold.b, 0.86),
@@ -119,64 +141,172 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 	)
 	tso_mat.set_shader_parameter("rim_power", 4.6)
 
+	var bijuu_core_mat: ShaderMaterial = MB.make_cel_mat(
+		Color.html("#1D0628"),
+		Color.html("#09020D"),
+		Color.html("#FF2A4A"),
+		1.65,
+		0.0,
+		Color.BLACK,
+		0.32
+	)
+	var bijuu_aura_mat: ShaderMaterial = MB.make_aura_mat(
+		Color.html("#7A1044"),
+		Color.html("#FFE4A8"),
+		0.82,
+		2.8,
+		4.0,
+		7.8
+	)
+
 	var fox_root := Node3D.new()
 	fox_root.name = "KuramaFoxBeastRoot"
 	root.add_child(fox_root)
 
-	# --- A) Sleek Crouching Predator Wolf/Fox Torso (length ~ 1.35x shoulder height) ---
-	var torso_piv := Node3D.new()
-	torso_piv.name = "KuramaTorso"
-	torso_piv.position = Vector3(0.0, -0.22, 0.04)
-	fox_root.add_child(torso_piv)
+	# --- A) Articulated Spine: spine_center -> spine_front (ribcage) + spine_rear (loins) ---
+	var spine_center := Node3D.new()
+	spine_center.name = "KuramaSpineCenter"
+	spine_center.position = Vector3(0.0, -0.22, 0.02)
+	fox_root.add_child(spine_center)
+	MB.add_sphere(spine_center, 0.172, Vector3.ZERO, body_chakra, Vector3(0.95, 1.02, 1.15))
 
-	var torso_pts := PackedVector3Array([
-		Vector3(0.0, -0.02, -0.52),
-		Vector3(0.0, 0.02, -0.26),
-		Vector3(0.0, 0.00, 0.02),
-		Vector3(0.0, 0.06, 0.28),
-		Vector3(0.0, 0.14, 0.46),
+	var spine_front := Node3D.new()
+	spine_front.name = "KuramaSpineFront"
+	spine_front.position = Vector3(0.0, 0.0, 0.02)
+	spine_center.add_child(spine_front)
+
+	var front_pts := PackedVector3Array([
+		Vector3(0.0, -0.01, -0.02),
+		Vector3(0.0, 0.02, 0.10),
+		Vector3(0.0, 0.06, 0.26),
+		Vector3(0.0, 0.14, 0.44),
 	])
-	var torso_rads := PackedFloat32Array([0.165, 0.215, 0.175, 0.265, 0.195])
-	MB.add_mesh(torso_piv, MB.build_lofted_tube(torso_pts, torso_rads, 14, true, true, Vector2(0.95, 1.05)), body_chakra)
+	var front_rads := PackedFloat32Array([0.176, 0.212, 0.268, 0.198])
+	MB.add_mesh(spine_front, MB.build_lofted_tube(front_pts, front_rads, 14, true, true, Vector2(0.95, 1.05)), body_chakra)
 
-	# Bold Black/Crimson Seal Stripes on Chest & Spine (exact ref_kurama.png anchor!)
+	# Bold Black/Crimson V-Seal on Chest & Front Back-Seal Bands
 	var chest_v_pts := PackedVector3Array([
-		Vector3(0.0, -0.04, 0.50),
-		Vector3(0.0, 0.14, 0.48),
-		Vector3(0.0, 0.24, 0.42),
+		Vector3(0.0, -0.04, 0.48),
+		Vector3(0.0, 0.12, 0.46),
+		Vector3(0.0, 0.22, 0.40),
 	])
-	MB.add_mesh(torso_piv, MB.build_lofted_tube(chest_v_pts, PackedFloat32Array([0.042, 0.058, 0.040]), 8, true, true, Vector2(1.4, 0.5)), seal_mat)
-	for bi in 3:
-		var bz: float = -0.08 - float(bi) * 0.14
-		var back_band := MB.build_curved_plate(0.18, 0.18, 120.0, 0.055, 0.015, 8, 2, 0.0)
-		MB.add_mesh(torso_piv, back_band, seal_mat, Vector3(0.0, 0.15, bz), Vector3(-90.0, 0.0, 0.0))
-
-	# --- B) Sculpted Fox Neck, Fierce Snarling Fox Head & Long Pointed Ears ---
-	var head_piv := Node3D.new()
-	head_piv.name = "KuramaHead"
-	head_piv.position = Vector3(0.0, 0.22, 0.46)
-	torso_piv.add_child(head_piv)
-
-	# Forward-angled muscular neck -> fox skull -> elongated fox snout!
-	var head_pts := PackedVector3Array([
-		Vector3(0.0, -0.04, -0.04),
-		Vector3(0.0, 0.10, 0.12),
-		Vector3(0.0, 0.14, 0.26),
-		Vector3(0.0, 0.09, 0.42),
-		Vector3(0.0, 0.06, 0.54),
-	])
-	var head_rads := PackedFloat32Array([0.165, 0.175, 0.135, 0.072, 0.036])
-	MB.add_mesh(head_piv, MB.build_lofted_tube(head_pts, head_rads, 14, true, true, Vector2(1.06, 0.92)), body_chakra)
-
-	# Snarling lower jaw + black fox nose tip
-	var jaw_pts := PackedVector3Array([Vector3(0.0, 0.06, 0.24), Vector3(0.0, 0.03, 0.40), Vector3(0.0, 0.03, 0.51)])
-	MB.add_mesh(head_piv, MB.build_lofted_tube(jaw_pts, PackedFloat32Array([0.085, 0.056, 0.028]), 10, true, true, Vector2(1.12, 0.56)), limb_chakra)
-	MB.add_sphere(head_piv, 0.026, Vector3(0.0, 0.070, 0.555), seal_mat)
-
-	# Fierce eyes, 3 cheek whisker-stripes, and tall swept-back Fox Ears (1.15x head length!)
-	var fox_ears: Array = []
+	MB.add_mesh(spine_front, MB.build_lofted_tube(chest_v_pts, PackedFloat32Array([0.040, 0.056, 0.038]), 8, true, true, Vector2(1.4, 0.5)), seal_mat)
 	for side_val in [-1.0, 1.0]:
 		var side: float = float(side_val)
+		var v_branch_pts := PackedVector3Array([
+			Vector3(0.0, 0.06, 0.47),
+			Vector3(side * 0.10, 0.16, 0.43),
+			Vector3(side * 0.16, 0.24, 0.36),
+		])
+		MB.add_mesh(spine_front, MB.build_lofted_tube(v_branch_pts, PackedFloat32Array([0.026, 0.032, 0.020]), 7, true, true, Vector2(1.2, 0.55)), seal_mat)
+	for fbi in 2:
+		var fbz: float = 0.08 + float(fbi) * 0.15
+		var fby: float = 0.18 + float(fbi) * 0.04
+		var front_band := MB.build_curved_plate(0.18, 0.18, 120.0, 0.052, 0.014, 8, 2, 0.0)
+		MB.add_mesh(spine_front, front_band, seal_mat, Vector3(0.0, fby, fbz), Vector3(-90.0, 0.0, 0.0))
+
+	var spine_rear := Node3D.new()
+	spine_rear.name = "KuramaSpineRear"
+	spine_rear.position = Vector3(0.0, 0.0, -0.02)
+	spine_center.add_child(spine_rear)
+
+	var rear_pts := PackedVector3Array([
+		Vector3(0.0, 0.00, 0.02),
+		Vector3(0.0, 0.015, -0.14),
+		Vector3(0.0, 0.02, -0.32),
+		Vector3(0.0, -0.02, -0.50),
+	])
+	var rear_rads := PackedFloat32Array([0.176, 0.195, 0.215, 0.165])
+	MB.add_mesh(spine_rear, MB.build_lofted_tube(rear_pts, rear_rads, 14, true, true, Vector2(0.95, 1.05)), body_chakra)
+
+	# Rear Back-Seal Bands along Loins
+	for rbi in 2:
+		var rbz: float = -0.10 - float(rbi) * 0.16
+		var rear_band := MB.build_curved_plate(0.18, 0.18, 120.0, 0.055, 0.015, 8, 2, 0.0)
+		MB.add_mesh(spine_rear, rear_band, seal_mat, Vector3(0.0, 0.15, rbz), Vector3(-90.0, 0.0, 0.0))
+
+	# --- B) Sculpted Articulated Fox Neck, Skull/Snout, Opening Jaw, Fangs & Bijuu-dama Orb ---
+	var neck_piv := Node3D.new()
+	neck_piv.name = "KuramaNeck"
+	neck_piv.position = Vector3(0.0, 0.14, 0.40)
+	spine_front.add_child(neck_piv)
+
+	var neck_pts := PackedVector3Array([
+		Vector3(0.0, -0.04, -0.04),
+		Vector3(0.0, 0.04, 0.06),
+		Vector3(0.0, 0.12, 0.16),
+	])
+	var neck_rads := PackedFloat32Array([0.182, 0.168, 0.156])
+	MB.add_mesh(neck_piv, MB.build_lofted_tube(neck_pts, neck_rads, 14, true, true, Vector2(1.02, 0.96)), body_chakra)
+
+	var head_piv := Node3D.new()
+	head_piv.name = "KuramaHead"
+	head_piv.position = Vector3(0.0, 0.10, 0.16)
+	neck_piv.add_child(head_piv)
+
+	# Upper fox skull -> elongated fox snout (slightly flattened ventral palate for clean open jaw!)
+	var head_pts := PackedVector3Array([
+		Vector3(0.0, 0.02, -0.02),
+		Vector3(0.0, 0.11, 0.12),
+		Vector3(0.0, 0.14, 0.26),
+		Vector3(0.0, 0.105, 0.42),
+		Vector3(0.0, 0.082, 0.54),
+	])
+	var head_rads := PackedFloat32Array([0.156, 0.175, 0.135, 0.072, 0.036])
+	MB.add_mesh(head_piv, MB.build_lofted_tube(head_pts, head_rads, 14, true, true, Vector2(1.06, 0.78)), body_chakra)
+	# Dark upper mouth palate + black fox nose tip
+	var palate_pts := PackedVector3Array([
+		Vector3(0.0, 0.062, 0.22),
+		Vector3(0.0, 0.065, 0.36),
+		Vector3(0.0, 0.068, 0.48),
+	])
+	MB.add_mesh(head_piv, MB.build_lofted_tube(palate_pts, PackedFloat32Array([0.076, 0.056, 0.032]), 8, true, true, Vector2(1.08, 0.36)), mouth_mat)
+	MB.add_sphere(head_piv, 0.026, Vector3(0.0, 0.090, 0.555), seal_mat)
+
+	# Articulated Lower Jaw + Lower Fangs (Positive rotation.x drops +Z downward to open wide!)
+	var jaw_piv := Node3D.new()
+	jaw_piv.name = "KuramaJaw"
+	jaw_piv.position = Vector3(0.0, 0.05, 0.18)
+	head_piv.add_child(jaw_piv)
+
+	var jaw_pts := PackedVector3Array([
+		Vector3(0.0, 0.0, -0.02),
+		Vector3(0.0, -0.012, 0.10),
+		Vector3(0.0, -0.020, 0.22),
+		Vector3(0.0, -0.015, 0.33),
+	])
+	var jaw_rads := PackedFloat32Array([0.088, 0.072, 0.050, 0.026])
+	MB.add_mesh(jaw_piv, MB.build_lofted_tube(jaw_pts, jaw_rads, 10, true, true, Vector2(1.12, 0.52)), limb_chakra)
+	var tongue_pts := PackedVector3Array([
+		Vector3(0.0, 0.008, 0.04),
+		Vector3(0.0, -0.002, 0.16),
+		Vector3(0.0, -0.005, 0.26),
+	])
+	MB.add_mesh(jaw_piv, MB.build_lofted_tube(tongue_pts, PackedFloat32Array([0.050, 0.040, 0.020]), 8, true, true, Vector2(1.10, 0.34)), mouth_mat)
+
+	# Bijuu-dama / Breath Charge Orb inside Mouth/Snout Front
+	var bijuu_orb := Node3D.new()
+	bijuu_orb.name = "KuramaBijuuOrb"
+	bijuu_orb.position = Vector3(0.0, 0.03, 0.36)
+	bijuu_orb.scale = Vector3.ONE * 0.12
+	bijuu_orb.visible = false
+	head_piv.add_child(bijuu_orb)
+	MB.add_sphere(bijuu_orb, 0.066, Vector3.ZERO, bijuu_core_mat)
+	MB.add_sphere(bijuu_orb, 0.096, Vector3.ZERO, bijuu_aura_mat)
+	MB.add_torus(bijuu_orb, 0.104, 0.120, Vector3.ZERO, bijuu_aura_mat, Vector3(72.0, 18.0, 0.0))
+
+	# Fierce eyes, 3 cheek whisker-stripes, upper & lower fangs, and tall swept-back Fox Ears
+	var fox_ears: Array = []
+	var upper_fang_mesh: ArrayMesh = MB.build_curved_horn(0.046, 0.010, 0.002, 0.0, -0.008, 5, 6)
+	var lower_fang_mesh: ArrayMesh = MB.build_curved_horn(0.040, 0.009, 0.002, 0.0, -0.006, 5, 6)
+	for side_val in [-1.0, 1.0]:
+		var side: float = float(side_val)
+		# Upper & lower canine fangs
+		MB.add_mesh(head_piv, upper_fang_mesh, fang_mat, Vector3(side * 0.036, 0.062, 0.45), Vector3(172.0, 0.0, side * 6.0))
+		MB.add_mesh(head_piv, lower_fang_mesh, fang_mat, Vector3(side * 0.046, 0.066, 0.35), Vector3(174.0, 0.0, side * 8.0))
+		MB.add_mesh(jaw_piv, lower_fang_mesh, fang_mat, Vector3(side * 0.026, -0.002, 0.27), Vector3(-10.0, 0.0, -side * 8.0))
+		MB.add_mesh(jaw_piv, lower_fang_mesh, fang_mat, Vector3(side * 0.038, -0.004, 0.18), Vector3(-8.0, 0.0, -side * 10.0), Vector3(0.85, 0.78, 0.85))
+
 		# Cheek fur ruff spikes
 		for ci in 2:
 			var ruff := MB.build_curved_horn(0.18 - float(ci) * 0.03, 0.036, 0.005, side * 0.06, -0.04, 5, 7)
@@ -211,49 +341,111 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 		MB.add_mesh(ear_piv, MB.build_curved_horn(0.34, 0.036, 0.005, side * 0.01, -0.02, 6, 7), seal_mat, Vector3(0.0, 0.02, 0.036))
 		fox_ears.append({"node": ear_piv, "base_rot": base_ear_rot, "side": side})
 
-	# --- C) 4 Muscular Fox Legs & 4-Toed Clawed Paws (grounded at y = -0.90!) ---
-	# torso_piv is at y=-0.22, so legs descend -0.68 down to -0.90!
+	# --- C) 4 Articulated Muscular Fox Legs (3 joints each, paws grounded at world y = -0.90!) ---
+	var f_claw_mesh: ArrayMesh = MB.build_curved_horn(0.055, 0.011, 0.002, 0.0, 0.012, 4, 5)
+	var h_claw_mesh: ArrayMesh = MB.build_curved_horn(0.048, 0.010, 0.002, 0.0, 0.010, 4, 5)
 	for side_val in [-1.0, 1.0]:
 		var side: float = float(side_val)
-		# Integrated sculpted shoulder-blade -> upper arm -> curved elbow -> foreleg (no protruding ball-joint!)
-		var f_leg_pts := PackedVector3Array([
-			Vector3(side * 0.19, 0.10, 0.28),
-			Vector3(side * 0.25, -0.06, 0.33),
-			Vector3(side * 0.27, -0.26, 0.38),
-			Vector3(side * 0.26, -0.45, 0.45),
-			Vector3(side * 0.24, -0.63, 0.54),
+		var f_prefix: String = "fl" if side < 0.0 else "fr"
+		var r_prefix: String = "rl" if side < 0.0 else "rr"
+
+		# Front Leg: spine_front (y=-0.22) -> upper (y=-0.17) -> lower (-0.47) -> paw (-0.84, pad -0.90)
+		var f_upper := Node3D.new()
+		f_upper.name = "Kurama%sUpper" % f_prefix.to_upper()
+		f_upper.position = Vector3(side * 0.21, 0.05, 0.28)
+		spine_front.add_child(f_upper)
+
+		var f_up_pts := PackedVector3Array([
+			Vector3(-side * 0.03, 0.05, -0.02),
+			Vector3(side * 0.02, -0.11, 0.02),
+			Vector3(side * 0.05, -0.30, 0.04),
 		])
-		MB.add_mesh(torso_piv, MB.build_lofted_tube(f_leg_pts, PackedFloat32Array([0.135, 0.118, 0.095, 0.072, 0.060]), 12, true, true, Vector2(0.92, 1.08)), limb_chakra)
+		MB.add_mesh(f_upper, MB.build_lofted_tube(f_up_pts, PackedFloat32Array([0.138, 0.116, 0.094]), 12, true, true, Vector2(0.92, 1.08)), limb_chakra)
 		# Bold circular shoulder seal ring hugged right onto upper shoulder!
-		MB.add_torus(torso_piv, 0.064, 0.088, Vector3(side * 0.28, 0.05, 0.31), seal_mat, Vector3(0.0, 0.0, 90.0))
-		# Forearm fluff & 2 dark forearm stripes
+		MB.add_torus(f_upper, 0.064, 0.088, Vector3(side * 0.07, 0.0, 0.03), seal_mat, Vector3(0.0, 0.0, 90.0))
+		# Elbow fluff projecting off elbow point
 		var elbow_fluff := MB.build_curved_horn(0.18, 0.036, 0.005, side * 0.03, -0.08, 6, 7)
-		MB.add_mesh(torso_piv, elbow_fluff, limb_chakra, Vector3(side * 0.26, -0.26, 0.34), Vector3(-68.0, 0.0, -side * 16.0))
+		MB.add_mesh(f_upper, elbow_fluff, limb_chakra, Vector3(side * 0.05, -0.29, 0.01), Vector3(-68.0, 0.0, -side * 16.0))
+
+		var f_lower := Node3D.new()
+		f_lower.name = "Kurama%sLower" % f_prefix.to_upper()
+		f_lower.position = Vector3(side * 0.05, -0.30, 0.04)
+		f_upper.add_child(f_lower)
+		MB.add_sphere(f_lower, 0.086, Vector3.ZERO, limb_chakra, Vector3(0.92, 1.0, 1.04))
+
+		var f_lo_pts := PackedVector3Array([
+			Vector3(0.0, 0.02, -0.01),
+			Vector3(-side * 0.01, -0.18, 0.06),
+			Vector3(-side * 0.02, -0.37, 0.14),
+		])
+		MB.add_mesh(f_lower, MB.build_lofted_tube(f_lo_pts, PackedFloat32Array([0.092, 0.072, 0.058]), 10, true, true, Vector2(0.92, 1.06)), limb_chakra)
 		for fi in 2:
-			var fy: float = -0.40 - float(fi) * 0.09
-			MB.add_torus(torso_piv, 0.054, 0.070, Vector3(side * 0.255, fy, 0.47 + float(fi) * 0.04), seal_mat, Vector3(28.0, 0.0, side * 16.0))
-		# 4-toed front paw resting on ground y = -0.90 (-0.22 + -0.68)
-		MB.add_sphere(torso_piv, 0.072, Vector3(side * 0.24, -0.64, 0.58), body_chakra, Vector3(1.18, 0.48, 1.45))
+			var fy: float = -0.14 - float(fi) * 0.10
+			var fz: float = 0.05 + float(fi) * 0.04
+			MB.add_torus(f_lower, 0.054, 0.069, Vector3(-side * 0.012, fy, fz), seal_mat, Vector3(22.0, 0.0, side * 6.0))
+
+		var f_paw := Node3D.new()
+		f_paw.name = "Kurama%sPaw" % f_prefix.to_upper()
+		f_paw.position = Vector3(-side * 0.02, -0.37, 0.14)
+		f_lower.add_child(f_paw)
+		MB.add_sphere(f_paw, 0.054, Vector3.ZERO, limb_chakra)
+		# Bottom pad sits at y_local = -0.0254 - 0.072*0.48 = -0.060 (world y = -0.90!)
+		MB.add_sphere(f_paw, 0.072, Vector3(0.0, -0.0254, 0.04), body_chakra, Vector3(1.18, 0.48, 1.45))
 		for ci in 4:
 			var cx: float = (float(ci) - 1.5) * 0.030
-			MB.add_mesh(torso_piv, MB.build_curved_horn(0.055, 0.011, 0.002, 0.0, 0.012, 4, 5), seal_mat, Vector3(side * 0.24 + cx, -0.66, 0.66), Vector3(84.0, 0.0, 0.0))
+			MB.add_mesh(f_paw, f_claw_mesh, seal_mat, Vector3(cx, -0.038, 0.115), Vector3(95.0, 0.0, 0.0))
 
-		# Anatomical digitigrade fox hind leg (muscular thigh -> backward-bent hock -> slender ankle -> paw!)
-		var h_leg_pts := PackedVector3Array([
-			Vector3(side * 0.16, 0.04, -0.32),
-			Vector3(side * 0.25, -0.14, -0.42),
-			Vector3(side * 0.28, -0.34, -0.58),
-			Vector3(side * 0.27, -0.48, -0.44),
-			Vector3(side * 0.26, -0.63, -0.32),
+		anim_parts[f_prefix + "_upper"] = f_upper
+		anim_parts[f_prefix + "_lower"] = f_lower
+		anim_parts[f_prefix + "_paw"] = f_paw
+
+		# Hind Leg: spine_rear (y=-0.22) -> upper (y=-0.19) -> lower (-0.51) -> paw (-0.84, pad -0.90)
+		var h_upper := Node3D.new()
+		h_upper.name = "Kurama%sUpper" % r_prefix.to_upper()
+		h_upper.position = Vector3(side * 0.18, 0.03, -0.30)
+		spine_rear.add_child(h_upper)
+
+		var h_up_pts := PackedVector3Array([
+			Vector3(-side * 0.03, 0.04, 0.03),
+			Vector3(side * 0.04, -0.14, -0.08),
+			Vector3(side * 0.08, -0.32, -0.18),
 		])
-		MB.add_mesh(torso_piv, MB.build_lofted_tube(h_leg_pts, PackedFloat32Array([0.148, 0.118, 0.078, 0.062, 0.056]), 12, true, true, Vector2(0.90, 1.12)), limb_chakra)
-		MB.add_sphere(torso_piv, 0.068, Vector3(side * 0.26, -0.64, -0.26), body_chakra, Vector3(1.12, 0.46, 1.38))
+		MB.add_mesh(h_upper, MB.build_lofted_tube(h_up_pts, PackedFloat32Array([0.148, 0.118, 0.078]), 12, true, true, Vector2(0.90, 1.12)), limb_chakra)
+
+		var h_lower := Node3D.new()
+		h_lower.name = "Kurama%sLower" % r_prefix.to_upper()
+		h_lower.position = Vector3(side * 0.08, -0.32, -0.18)
+		h_upper.add_child(h_lower)
+		MB.add_sphere(h_lower, 0.074, Vector3.ZERO, limb_chakra, Vector3(0.92, 1.0, 1.06))
+
+		var h_lo_pts := PackedVector3Array([
+			Vector3(0.0, 0.02, -0.01),
+			Vector3(0.0, -0.16, 0.09),
+			Vector3(0.0, -0.33, 0.20),
+		])
+		MB.add_mesh(h_lower, MB.build_lofted_tube(h_lo_pts, PackedFloat32Array([0.076, 0.062, 0.056]), 10, true, true, Vector2(0.92, 1.08)), limb_chakra)
+
+		var h_paw := Node3D.new()
+		h_paw.name = "Kurama%sPaw" % r_prefix.to_upper()
+		h_paw.position = Vector3(0.0, -0.33, 0.20)
+		h_lower.add_child(h_paw)
+		MB.add_sphere(h_paw, 0.050, Vector3.ZERO, limb_chakra)
+		# Bottom pad sits at y_local = -0.0287 - 0.068*0.46 = -0.060 (world y = -0.90!)
+		MB.add_sphere(h_paw, 0.068, Vector3(0.0, -0.0287, 0.03), body_chakra, Vector3(1.12, 0.46, 1.38))
 		for ci in 4:
 			var cx: float = (float(ci) - 1.5) * 0.026
-			MB.add_mesh(torso_piv, MB.build_curved_horn(0.048, 0.010, 0.002, 0.0, 0.010, 4, 5), seal_mat, Vector3(side * 0.26 + cx, -0.66, -0.19), Vector3(84.0, 0.0, 0.0))
+			MB.add_mesh(h_paw, h_claw_mesh, seal_mat, Vector3(cx, -0.040, 0.095), Vector3(94.0, 0.0, 0.0))
 
-	# --- D) 9 Lush S-Curved Tapered Flame Tails (3.6x shoulder width fan!) ---
-	# Staggered depth layers: center tail highest & slightly behind, outer pairs fanning dramatically!
+		anim_parts[r_prefix + "_upper"] = h_upper
+		anim_parts[r_prefix + "_lower"] = h_lower
+		anim_parts[r_prefix + "_paw"] = h_paw
+
+	# --- D) 9 Multi-Joint S-Curved Tapered Flame Tails (j0 base + j1 mid/tip, chains = []!) ---
+	var tail_fan_piv := Node3D.new()
+	tail_fan_piv.name = "KuramaTailFan"
+	tail_fan_piv.position = Vector3(0.0, 0.06, -0.46)
+	spine_rear.add_child(tail_fan_piv)
+
 	var tail_roots: Array = []
 	for ti in 9:
 		var t_norm: float = (float(ti) / 8.0) * 2.0 - 1.0 # -1.0 .. +1.0
@@ -274,17 +466,15 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 
 		var j0 := Node3D.new()
 		j0.name = "KuramaTail_%d" % ti
-		j0.position = Vector3(t_norm * 0.14, -0.18 + center_w * 0.08, -0.46)
-		# Fan out wide across X/Y so front & 3/4 view display the iconic 9-tail peacock flame fan!
+		j0.position = Vector3(t_norm * 0.14, -0.02 + center_w * 0.08, 0.0)
 		var r0 := Vector3(
 			deg_to_rad(-18.0 + center_w * 42.0),
 			deg_to_rad(-t_norm * 66.0),
 			deg_to_rad(-t_norm * 24.0)
 		)
 		j0.rotation = r0
-		fox_root.add_child(j0)
+		tail_fan_piv.add_child(j0)
 
-		# Smooth 10-point S-curved tapered flame fox tail (narrow root -> lush belly -> hooked flame tip!)
 		var tail_len: float = lerpf(1.22, 1.72, center_w)
 		var t_pts := PackedVector3Array()
 		var t_rads := PackedFloat32Array()
@@ -296,20 +486,40 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 			t_pts.append(Vector3(sx, sy, sz))
 			var bell: float = sin(clampf(u, 0.08, 0.96) * PI * 0.86 + 0.14)
 			t_rads.append(maxf(0.008, (0.048 + 0.145 * bell) * (1.0 - pow(u, 2.2) * 0.92)))
-		MB.add_mesh(j0, MB.build_lofted_tube(t_pts, t_rads, 10, true, true, Vector2(1.06, 0.96)), t_mat)
 
-		# Flame-tongue fin blade along outer tail spine for crisp fiery silhouette hooks!
+		# Base joint j0 (stations 0..4)
+		var base_pts := PackedVector3Array()
+		var base_rads := PackedFloat32Array()
+		for k in 5:
+			base_pts.append(t_pts[k])
+			base_rads.append(t_rads[k])
+		MB.add_mesh(j0, MB.build_lofted_tube(base_pts, base_rads, 10, true, true, Vector2(1.06, 0.96)), t_mat)
+
+		# Mid/tip joint j1 (stations 4..9 relative to t_pts[4]) + flame-tongue fin blade
+		var j1 := Node3D.new()
+		j1.name = "KuramaTailTip_%d" % ti
+		j1.position = t_pts[4]
+		j0.add_child(j1)
+		MB.add_sphere(j1, t_rads[4] * 0.96, Vector3.ZERO, t_mat, Vector3(1.04, 0.98, 0.96))
+
+		var tip_pts := PackedVector3Array()
+		var tip_rads := PackedFloat32Array()
+		for k in range(4, 10):
+			tip_pts.append(t_pts[k] - t_pts[4])
+			tip_rads.append(t_rads[k])
+		MB.add_mesh(j1, MB.build_lofted_tube(tip_pts, tip_rads, 10, true, true, Vector2(1.06, 0.96)), t_mat)
+
 		var fin_sheet: ArrayMesh = MB.build_flame_blade_sheet(tail_len * 0.62, 0.26, 0.16, 10)
-		MB.add_mesh(j0, fin_sheet, flame_fin_mat, t_pts[4], Vector3(-62.0, 0.0, 0.0))
+		MB.add_mesh(j1, fin_sheet, flame_fin_mat, Vector3.ZERO, Vector3(-62.0, 0.0, 0.0))
 
-		chains.append({
-			"nodes": [j0],
-			"base_rots": [r0],
-			"phase": float(ti) * 0.75,
-			"amp": 0.085,
-			"speed": 3.8,
+		tail_roots.append({
+			"j0": j0,
+			"j1": j1,
+			"base_rot": r0,
+			"t_norm": t_norm,
+			"center_w": center_w,
+			"index": ti,
 		})
-		tail_roots.append({"node": j0, "t_norm": t_norm, "base_rot": r0})
 
 	# --- E) EXACTLY 6 Matte Obsidian Truth-Seeking Orbs (symmetric semicircle ±18°, ±48°, ±78°!) ---
 	var tso_arc_pivot := Node3D.new()
@@ -329,11 +539,18 @@ static func _build_kurama_9tails(root: Node3D) -> Dictionary:
 		tso_arc_pivot.add_child(orb_piv)
 		# Pure matte obsidian sphere with crisp thin silver Fresnel rim (#C8D0DC), NO gold torus!
 		MB.add_sphere(orb_piv, 0.105, Vector3.ZERO, tso_mat)
-		tso_orbs.append({"node": orb_piv, "base_pos": base_pos, "index": oi})
+		tso_orbs.append({"node": orb_piv, "base_pos": base_pos, "angle": ang, "index": oi})
 
 	anim_parts["fox_root"] = fox_root
+	anim_parts["spine_center"] = spine_center
+	anim_parts["spine_front"] = spine_front
+	anim_parts["spine_rear"] = spine_rear
+	anim_parts["neck"] = neck_piv
 	anim_parts["head"] = head_piv
+	anim_parts["jaw"] = jaw_piv
+	anim_parts["bijuu_orb"] = bijuu_orb
 	anim_parts["fox_ears"] = fox_ears
+	anim_parts["tail_fan"] = tail_fan_piv
 	anim_parts["tso_arc"] = tso_arc_pivot
 	anim_parts["tso_orbs"] = tso_orbs
 	anim_parts["tail_roots"] = tail_roots
@@ -1027,7 +1244,8 @@ static func _build_rinnegan_six(root: Node3D, accent_col: Color) -> Dictionary:
 	grav_piv.name = "RinneGravityRing"
 	grav_piv.position = Vector3(0.0, -0.62, 0.0)
 	grav_piv.set_meta("orbit_spin", 1.6)
-	grav_piv.set_meta("hover_y", -0.62)
+	grav_piv.set_meta("orbit_axis", "y")
+	grav_piv.set_meta("base_hover_y", -0.62)
 	root.add_child(grav_piv)
 	var grav_ring: ArrayMesh = MB.build_band_ring(0.56, 0.56, 0.022, 0.026, 28)
 	MB.add_mesh(grav_piv, grav_ring, halo_outer_aura)
@@ -1039,6 +1257,7 @@ static func _build_rinnegan_six(root: Node3D, accent_col: Color) -> Dictionary:
 	anim_parts["tso_pivot"] = tso_pivot
 	anim_parts["tso_orbs"] = rinne_orbs
 	anim_parts["spears"] = spears
+	anim_parts["grav_ring"] = grav_piv
 
 	return {
 		"hide_human_body": false,
@@ -1056,6 +1275,60 @@ static func _build_rinnegan_six(root: Node3D, accent_col: Color) -> Dictionary:
 	}
 
 
+static func _lerp_rot(n: Node3D, target: Vector3, blend: float) -> void:
+	if is_instance_valid(n):
+		n.rotation = n.rotation.lerp(target, blend)
+
+
+static func _lerp_pos(n: Node3D, target: Vector3, blend: float) -> void:
+	if is_instance_valid(n):
+		n.position = n.position.lerp(target, blend)
+
+
+static func _lerp_scale(n: Node3D, target: Vector3, blend: float) -> void:
+	if is_instance_valid(n):
+		n.scale = n.scale.lerp(target, blend)
+
+
+static func _apply_kurama_gait_leg(
+	upper: Node3D,
+	lower: Node3D,
+	paw: Node3D,
+	phase: float,
+	spd: float,
+	is_gallop: bool,
+	is_hind: bool,
+	blend: float
+) -> void:
+	var swing: float = sin(phase)
+	var lift: float = maxf(0.0, cos(phase))
+	var push: float = maxf(0.0, -swing)
+	var ux: float = 0.0
+	var lx: float = 0.0
+	var px: float = 0.0
+	if is_gallop:
+		if not is_hind:
+			ux = -0.78 * swing - 0.10
+			lx = -0.68 * lift + 0.18 * push
+			px = -(ux + lx) * (1.0 - lift * 0.85) + 0.42 * lift
+		else:
+			ux = -0.68 * swing + 0.10
+			lx = -0.45 * lift + 0.34 * push
+			px = -(ux + lx) * (1.0 - lift * 0.85) + 0.38 * lift
+	else:
+		if not is_hind:
+			ux = (-0.44 * swing - 0.06) * spd
+			lx = (-0.52 * lift + 0.14 * push) * spd
+			px = -(ux + lx) * (1.0 - lift * 0.75) + 0.38 * spd * lift
+		else:
+			ux = (-0.44 * swing + 0.06) * spd
+			lx = (-0.38 * lift + 0.22 * push) * spd
+			px = -(ux + lx) * (1.0 - lift * 0.75) + 0.32 * spd * lift
+	_lerp_rot(upper, Vector3(ux, 0.0, 0.0), blend)
+	_lerp_rot(lower, Vector3(lx, 0.0, 0.0), blend)
+	_lerp_rot(paw, Vector3(px, 0.0, 0.0), blend)
+
+
 # ==============================================================================
 # CUSTOM STATE-AWARE ANIMATION FOR ALL 4 NARUTO AWAKENINGS
 # ==============================================================================
@@ -1069,13 +1342,13 @@ static func animate(
 ) -> void:
 	var form: String = str(anim_parts.get("form", ""))
 	if form == "kurama_9tails":
-		_animate_kurama(t, dt, state, attack_phase, anim_parts)
+		_animate_kurama(t, dt, state, attack_phase, attack_id, anim_parts)
 	elif form == "susanoo":
 		_animate_susanoo(t, dt, state, attack_phase, attack_id, anim_parts)
 	elif form == "curse_mark":
-		_animate_curse_mark(t, dt, state, attack_phase, anim_parts)
+		_animate_curse_mark(t, dt, state, attack_phase, attack_id, anim_parts)
 	elif form == "rinnegan_six":
-		_animate_rinnegan(t, dt, state, attack_phase, anim_parts)
+		_animate_rinnegan(t, dt, state, attack_phase, attack_id, anim_parts)
 
 
 static func _animate_kurama(
@@ -1083,40 +1356,519 @@ static func _animate_kurama(
 	dt: float,
 	state: int,
 	attack_phase: String,
+	attack_id: String,
 	anim_parts: Dictionary
 ) -> void:
-	var is_attacking: bool = (state == STATE_ATTACK)
-	var is_dashing: bool = (state == STATE_DASH or state == STATE_CHASE_DASH)
-	var is_moving: bool = (state == STATE_MOVE)
-	var blend: float = clampf(dt * 12.0, 0.0, 1.0)
+	var spd_ratio: float = float(anim_parts.get("_move_speed_ratio", 1.0 if state in [1, 2, 5] else 0.0))
+	var on_floor: bool = bool(anim_parts.get("_is_on_floor", true))
+	var _atk_prog: float = float(anim_parts.get("_attack_progress", 0.5))
+	var phase_prog: float = float(anim_parts.get("_phase_progress", 0.5))
+	var hit_t: float = float(anim_parts.get("_hit_reaction_timer", 0.0))
+
+	var blend: float = clampf(dt * 14.0, 0.0, 1.0)
+	var is_downed: bool = (state == STATE_DOWNED)
+	var is_stunned: bool = (state == STATE_STUNNED) or (hit_t > 0.0 and not is_downed)
+	var is_attacking: bool = (state == STATE_ATTACK) and not is_downed and not is_stunned
+	var is_guarding: bool = (state == STATE_GUARD) and not is_downed and not is_stunned
+	var is_dashing: bool = (state == STATE_DASH or state == STATE_CHASE_DASH) and not is_downed and not is_stunned
+	var is_moving: bool = (state == STATE_MOVE) and not is_downed and not is_stunned
+	var is_braking: bool = (state == STATE_BRAKE) and not is_downed and not is_stunned
+	var is_charging: bool = (state == STATE_CHARGING) and not is_downed and not is_stunned
+	var is_aiming: bool = (state == STATE_AIMING) and not is_downed and not is_stunned
+	var is_airborne: bool = (not on_floor) and not is_attacking and not is_downed and not is_stunned and not is_guarding
 
 	var fox_root: Node3D = anim_parts.get("fox_root") as Node3D
+	var spine_center: Node3D = anim_parts.get("spine_center") as Node3D
+	var spine_front: Node3D = anim_parts.get("spine_front") as Node3D
+	var spine_rear: Node3D = anim_parts.get("spine_rear") as Node3D
+	var neck: Node3D = anim_parts.get("neck") as Node3D
 	var head: Node3D = anim_parts.get("head") as Node3D
-	if is_instance_valid(fox_root):
-		var target_pos := Vector3(0.0, sin(t * 3.4) * 0.025, 0.0)
-		var target_rot := Vector3(0.0, 0.0, 0.0)
-		if is_dashing:
-			target_rot.x = 0.16
-			target_pos.y = 0.06 + absf(sin(t * 14.0)) * 0.05
-		elif is_moving:
-			target_rot.x = 0.08
-			target_pos.y = absf(sin(t * 10.0)) * 0.04
-		elif is_attacking:
-			if attack_phase == "windup":
-				target_rot.x = -0.16
-				target_pos.z = -0.10
-			elif attack_phase == "active":
-				target_rot.x = 0.22
-				target_pos.z = 0.22
-		fox_root.position = fox_root.position.lerp(target_pos, blend)
-		fox_root.rotation = fox_root.rotation.lerp(target_rot, blend)
-	if is_instance_valid(head):
-		var head_rot := Vector3(sin(t * 2.8) * 0.05, sin(t * 1.9) * 0.06, 0.0)
-		if is_attacking and attack_phase == "active":
-			head_rot = Vector3(-0.18, 0.0, 0.0)
-		head.rotation = head.rotation.lerp(head_rot, blend)
+	var jaw: Node3D = anim_parts.get("jaw") as Node3D
+	var bijuu_orb: Node3D = anim_parts.get("bijuu_orb") as Node3D
+	var tail_fan: Node3D = anim_parts.get("tail_fan") as Node3D
 
-	# Pulse & bob the 6 matte obsidian Truth-Seeking Orbs
+	var fl_up: Node3D = anim_parts.get("fl_upper") as Node3D
+	var fl_lo: Node3D = anim_parts.get("fl_lower") as Node3D
+	var fl_pw: Node3D = anim_parts.get("fl_paw") as Node3D
+	var fr_up: Node3D = anim_parts.get("fr_upper") as Node3D
+	var fr_lo: Node3D = anim_parts.get("fr_lower") as Node3D
+	var fr_pw: Node3D = anim_parts.get("fr_paw") as Node3D
+	var rl_up: Node3D = anim_parts.get("rl_upper") as Node3D
+	var rl_lo: Node3D = anim_parts.get("rl_lower") as Node3D
+	var rl_pw: Node3D = anim_parts.get("rl_paw") as Node3D
+	var rr_up: Node3D = anim_parts.get("rr_upper") as Node3D
+	var rr_lo: Node3D = anim_parts.get("rr_lower") as Node3D
+	var rr_pw: Node3D = anim_parts.get("rr_paw") as Node3D
+
+	var breath: float = sin(t * 2.8)
+	var tremor: float = sin(t * 42.0)
+
+	# Default resting targets (paws grounded cleanly at world y >= -0.90!)
+	var root_pos := Vector3(0.0, 0.02, 0.0)
+	var root_rot := Vector3.ZERO
+	var sc_pos := Vector3(0.0, -0.215 + breath * 0.014, 0.02)
+	var sc_rot := Vector3(0.0, sin(t * 1.4) * 0.03, 0.0)
+	var sf_rot := Vector3(-breath * 0.025, 0.0, 0.0)
+	var sr_rot := Vector3(breath * 0.020, 0.0, 0.0)
+	var neck_rot := Vector3(-0.04 + sin(t * 2.8 - 0.5) * 0.035, 0.0, 0.0)
+	var head_rot := Vector3(0.04 + sin(t * 2.8 - 0.9) * 0.04, sin(t * 1.6) * 0.07, 0.0)
+	var jaw_deg: float = 6.5 + sin(t * 3.4) * 2.5
+
+	var bijuu_vis: bool = false
+	var bijuu_scl: float = 0.10
+
+	var use_gait: bool = false
+	var gait_gallop: bool = false
+	var gait_spd: float = 1.0
+	var gait_p_fl: float = 0.0
+	var gait_p_fr: float = 0.0
+	var gait_p_rl: float = 0.0
+	var gait_p_rr: float = 0.0
+
+	var fl_u_rot := Vector3.ZERO; var fl_l_rot := Vector3.ZERO; var fl_p_rot := Vector3.ZERO
+	var fr_u_rot := Vector3.ZERO; var fr_l_rot := Vector3.ZERO; var fr_p_rot := Vector3.ZERO
+	var rl_u_rot := Vector3.ZERO; var rl_l_rot := Vector3.ZERO; var rl_p_rot := Vector3.ZERO
+	var rr_u_rot := Vector3.ZERO; var rr_l_rot := Vector3.ZERO; var rr_p_rot := Vector3.ZERO
+	var fl_paw_scl := Vector3.ONE
+	var fr_paw_scl := Vector3.ONE
+
+	var ear_dash_tilt: float = 0.0
+	var ear_twitch_amp: float = 0.06
+	var tail_mode: int = 0 # 0=idle, 1=move, 2=dash, 3=jump, 4=guard, 5=stun, 6=down, 7=bijuu, 8=tail_atk, 9=atk_flare
+	var tail_fan_rot := Vector3(sin(t * 2.2) * 0.03, sin(t * 1.4) * 0.04, 0.0)
+	var tso_mode: int = 0 # 0=idle, 1=atk_surge, 2=bijuu_blast, 3=guard_shield, 4=stun, 5=down
+
+	if is_downed:
+		blend = clampf(dt * 12.0, 0.0, 1.0)
+		root_pos = Vector3(0.0, -0.32, 0.0)
+		root_rot = Vector3(-0.08, 0.12, 1.18)
+		sc_pos = Vector3(0.0, -0.22, 0.02)
+		sc_rot = Vector3.ZERO
+		sf_rot = Vector3(0.08, 0.0, 0.0)
+		sr_rot = Vector3(-0.08, 0.0, 0.0)
+		neck_rot = Vector3(0.24, 0.0, -0.20)
+		head_rot = Vector3(0.18, 0.0, -0.45)
+		jaw_deg = 24.0
+		fl_u_rot = Vector3(-0.35, 0.0, -0.45); fl_l_rot = Vector3(-0.15, 0.0, 0.0); fl_p_rot = Vector3(0.25, 0.0, 0.0)
+		fr_u_rot = Vector3(-0.22, 0.0, 0.45);  fr_l_rot = Vector3(-0.12, 0.0, 0.0); fr_p_rot = Vector3(0.20, 0.0, 0.0)
+		rl_u_rot = Vector3(0.28, 0.0, -0.40);  rl_l_rot = Vector3(0.15, 0.0, 0.0);  rl_p_rot = Vector3(0.25, 0.0, 0.0)
+		rr_u_rot = Vector3(0.20, 0.0, 0.40);   rr_l_rot = Vector3(0.12, 0.0, 0.0);  rr_p_rot = Vector3(0.20, 0.0, 0.0)
+		ear_dash_tilt = -0.58
+		ear_twitch_amp = 0.0
+		tail_mode = 6
+		tail_fan_rot = Vector3(deg_to_rad(-48.0), 0.0, -0.25)
+		tso_mode = 5
+
+	elif is_stunned:
+		blend = clampf(dt * 24.0, 0.0, 1.0)
+		root_pos = Vector3(tremor * 0.032, 0.04, -0.10)
+		root_rot = Vector3(-0.16, tremor * 0.08, tremor * 0.06)
+		sf_rot = Vector3(-0.26, tremor * 0.08, 0.0)
+		sr_rot = Vector3(0.14, -tremor * 0.06, 0.0)
+		neck_rot = Vector3(-0.34 + tremor * 0.08, 0.0, 0.0)
+		head_rot = Vector3(-0.32, tremor * 0.16, tremor * 0.14)
+		jaw_deg = 30.0 + absf(tremor) * 6.0
+		fl_u_rot = Vector3(-0.46 + tremor * 0.10, 0.0, -0.16); fl_l_rot = Vector3(-0.40, 0.0, 0.0); fl_p_rot = Vector3(0.45, 0.0, 0.0)
+		fr_u_rot = Vector3(-0.42 - tremor * 0.10, 0.0, 0.16);  fr_l_rot = Vector3(-0.38, 0.0, 0.0); fr_p_rot = Vector3(0.42, 0.0, 0.0)
+		rl_u_rot = Vector3(-0.22, 0.0, -0.14); rl_l_rot = Vector3(-0.18, 0.0, 0.0); rl_p_rot = Vector3(0.35, 0.0, 0.0)
+		rr_u_rot = Vector3(-0.22, 0.0, 0.14);  rr_l_rot = Vector3(-0.18, 0.0, 0.0); rr_p_rot = Vector3(0.35, 0.0, 0.0)
+		ear_dash_tilt = -0.68
+		ear_twitch_amp = 0.08
+		tail_mode = 5
+		tail_fan_rot = Vector3(deg_to_rad(-22.0), tremor * 0.16, tremor * 0.12)
+		tso_mode = 4
+
+	elif is_attacking:
+		blend = clampf(dt * 22.0, 0.0, 1.0)
+		var is_bijuu: bool = attack_id in ["z_bijuu_beam", "a_b_rasengan", "z_rasenshuriken", "a_s_clone", "d_z_rasengan", "j_z_oodama"]
+		var is_tail_atk: bool = attack_id in ["c3", "x2", "cx_branch", "charge_break"]
+		var is_double_slam: bool = attack_id in ["x3", "c5", "air_x"]
+
+		if is_bijuu:
+			tail_mode = 7
+			if attack_phase == "windup":
+				root_pos = Vector3(0.0, -0.09, -0.14)
+				root_rot = Vector3(-0.14, 0.0, 0.0)
+				sf_rot = Vector3(-0.12, 0.0, 0.0)
+				sr_rot = Vector3(0.10, 0.0, 0.0)
+				neck_rot = Vector3(-0.14, 0.0, 0.0)
+				head_rot = Vector3(-0.12, 0.0, 0.0)
+				jaw_deg = lerpf(26.0, 42.0, phase_prog)
+				bijuu_vis = true
+				bijuu_scl = lerpf(0.38, 1.20, phase_prog)
+				fl_u_rot = Vector3(-0.36, 0.0, -0.18); fl_l_rot = Vector3(-0.42, 0.0, 0.0); fl_p_rot = Vector3(0.65, 0.0, 0.0)
+				fr_u_rot = Vector3(-0.36, 0.0, 0.18);  fr_l_rot = Vector3(-0.42, 0.0, 0.0); fr_p_rot = Vector3(0.65, 0.0, 0.0)
+				rl_u_rot = Vector3(-0.32, 0.0, -0.14); rl_l_rot = Vector3(-0.24, 0.0, 0.0); rl_p_rot = Vector3(0.48, 0.0, 0.0)
+				rr_u_rot = Vector3(-0.32, 0.0, 0.14);  rr_l_rot = Vector3(-0.24, 0.0, 0.0); rr_p_rot = Vector3(0.48, 0.0, 0.0)
+				tail_fan_rot = Vector3(deg_to_rad(10.0), 0.0, 0.0)
+				ear_dash_tilt = -0.30
+			elif attack_phase == "active":
+				root_pos = Vector3(tremor * 0.018, -0.02, 0.24)
+				root_rot = Vector3(0.08, 0.0, 0.0)
+				sf_rot = Vector3(0.08, 0.0, 0.0)
+				neck_rot = Vector3(0.26, 0.0, 0.0)
+				head_rot = Vector3(-0.24, 0.0, 0.0)
+				jaw_deg = 56.0 + sin(t * 34.0) * 3.0
+				bijuu_vis = true
+				bijuu_scl = 1.65 + sin(t * 38.0) * 0.22
+				fl_u_rot = Vector3(-0.32, 0.0, -0.24); fl_l_rot = Vector3(0.12, 0.0, 0.0); fl_p_rot = Vector3(0.16, 0.0, 0.0)
+				fr_u_rot = Vector3(-0.32, 0.0, 0.24);  fr_l_rot = Vector3(0.12, 0.0, 0.0); fr_p_rot = Vector3(0.16, 0.0, 0.0)
+				rl_u_rot = Vector3(0.28, 0.0, -0.18);  rl_l_rot = Vector3(0.18, 0.0, 0.0); rl_p_rot = Vector3(-0.42, 0.0, 0.0)
+				rr_u_rot = Vector3(0.28, 0.0, 0.18);   rr_l_rot = Vector3(0.18, 0.0, 0.0); rr_p_rot = Vector3(-0.42, 0.0, 0.0)
+				tail_fan_rot = Vector3(deg_to_rad(-16.0), 0.0, 0.0)
+				ear_dash_tilt = -0.45
+				tso_mode = 2
+			else:
+				root_pos = Vector3(0.0, 0.0, 0.06 * (1.0 - phase_prog))
+				jaw_deg = lerpf(40.0, 10.0, phase_prog)
+				bijuu_vis = phase_prog < 0.40
+				bijuu_scl = lerpf(0.75, 0.10, phase_prog)
+				tail_fan_rot = Vector3(deg_to_rad(-8.0), 0.0, 0.0)
+
+		elif is_tail_atk:
+			tail_mode = 8
+			if attack_phase == "windup":
+				root_pos = Vector3(0.0, 0.02, -0.08)
+				root_rot = Vector3(0.04, -0.48, 0.0)
+				sr_rot = Vector3(-0.14, -0.36, 0.0)
+				neck_rot = Vector3(0.08, 0.34, 0.0)
+				head_rot = Vector3(-0.08, 0.22, 0.0)
+				jaw_deg = 18.0
+				fl_u_rot = Vector3(-0.24, 0.0, -0.14); fl_l_rot = Vector3(-0.24, 0.0, 0.0); fl_p_rot = Vector3(0.42, 0.0, 0.0)
+				fr_u_rot = Vector3(-0.24, 0.0, 0.14);  fr_l_rot = Vector3(-0.24, 0.0, 0.0); fr_p_rot = Vector3(0.42, 0.0, 0.0)
+				rl_u_rot = Vector3(-0.26, 0.0, -0.14); rl_l_rot = Vector3(-0.24, 0.0, 0.0); rl_p_rot = Vector3(0.48, 0.0, 0.0)
+				rr_u_rot = Vector3(-0.26, 0.0, 0.14);  rr_l_rot = Vector3(-0.24, 0.0, 0.0); rr_p_rot = Vector3(0.48, 0.0, 0.0)
+				tail_fan_rot = Vector3(deg_to_rad(-28.0), -0.45, 0.0)
+			elif attack_phase == "active":
+				var lash_yaw: float = lerpf(-0.30, 0.72, phase_prog)
+				root_pos = Vector3(0.0, 0.06, 0.12)
+				root_rot = Vector3(0.10, lash_yaw, 0.0)
+				sr_rot = Vector3(0.38, 0.45, 0.0)
+				neck_rot = Vector3(0.16, -lash_yaw * 0.65, 0.0)
+				head_rot = Vector3(-0.18, -lash_yaw * 0.25, 0.0)
+				jaw_deg = 32.0
+				fl_u_rot = Vector3(-0.32, 0.0, -0.18); fl_l_rot = Vector3(0.10, 0.0, 0.0); fl_p_rot = Vector3(0.18, 0.0, 0.0)
+				fr_u_rot = Vector3(-0.32, 0.0, 0.18);  fr_l_rot = Vector3(0.10, 0.0, 0.0); fr_p_rot = Vector3(0.18, 0.0, 0.0)
+				rl_u_rot = Vector3(0.62, 0.0, -0.12);  rl_l_rot = Vector3(0.32, 0.0, 0.0); rl_p_rot = Vector3(-0.55, 0.0, 0.0)
+				rr_u_rot = Vector3(0.62, 0.0, 0.12);   rr_l_rot = Vector3(0.32, 0.0, 0.0); rr_p_rot = Vector3(-0.55, 0.0, 0.0)
+				tail_fan_rot = Vector3(deg_to_rad(52.0), lash_yaw * 0.65, 0.0)
+				ear_dash_tilt = -0.35
+				tso_mode = 1
+			else:
+				root_rot = Vector3(0.0, lerpf(0.45, 0.0, phase_prog), 0.0)
+				jaw_deg = 12.0
+
+		elif is_double_slam:
+			tail_mode = 9
+			if attack_phase == "windup":
+				# Rear high onto hind legs, raising BOTH colossal clawed front paws overhead!
+				root_pos = Vector3(0.0, 0.12, -0.10)
+				root_rot = Vector3(-0.48, 0.0, 0.0)
+				sf_rot = Vector3(-0.22, 0.0, 0.0)
+				sr_rot = Vector3(0.10, 0.0, 0.0)
+				neck_rot = Vector3(0.22, 0.0, 0.0)
+				head_rot = Vector3(0.12, 0.0, 0.0)
+				jaw_deg = 36.0
+				fl_u_rot = Vector3(-1.42, 0.0, -0.24); fl_l_rot = Vector3(-0.45, 0.0, 0.0); fl_p_rot = Vector3(0.32, 0.0, 0.0)
+				fr_u_rot = Vector3(-1.42, 0.0, 0.24);  fr_l_rot = Vector3(-0.45, 0.0, 0.0); fr_p_rot = Vector3(0.32, 0.0, 0.0)
+				rl_u_rot = Vector3(-0.16, 0.0, -0.16); rl_l_rot = Vector3(-0.22, 0.0, 0.0); rl_p_rot = Vector3(0.44, 0.0, 0.0)
+				rr_u_rot = Vector3(-0.16, 0.0, 0.16);  rr_l_rot = Vector3(-0.22, 0.0, 0.0); rr_p_rot = Vector3(0.44, 0.0, 0.0)
+				tail_fan_rot = Vector3(deg_to_rad(-22.0), 0.0, 0.0)
+			elif attack_phase == "active":
+				# Slam both colossal paws ONTO the arena floor without punching below y=0!
+				root_pos = Vector3(0.0, 0.08, 0.26)
+				root_rot = Vector3(0.14, 0.0, 0.0)
+				sf_rot = Vector3(0.12, 0.0, 0.0)
+				sr_rot = Vector3(-0.08, 0.0, 0.0)
+				neck_rot = Vector3(0.10, 0.0, 0.0)
+				head_rot = Vector3(-0.22, 0.0, 0.0)
+				jaw_deg = 44.0
+				fl_u_rot = Vector3(-0.56, 0.0, -0.16); fl_l_rot = Vector3(-0.18, 0.0, 0.0); fl_p_rot = Vector3(0.46, 0.0, 0.0)
+				fr_u_rot = Vector3(-0.56, 0.0, 0.16);  fr_l_rot = Vector3(-0.18, 0.0, 0.0); fr_p_rot = Vector3(0.46, 0.0, 0.0)
+				rl_u_rot = Vector3(0.28, 0.0, -0.14);  rl_l_rot = Vector3(0.14, 0.0, 0.0);  rl_p_rot = Vector3(-0.42, 0.0, 0.0)
+				rr_u_rot = Vector3(0.28, 0.0, 0.14);   rr_l_rot = Vector3(0.14, 0.0, 0.0);  rr_p_rot = Vector3(-0.42, 0.0, 0.0)
+				var slam_scl: float = 1.18 if phase_prog < 0.55 else 1.0
+				fl_paw_scl = Vector3.ONE * slam_scl
+				fr_paw_scl = Vector3.ONE * slam_scl
+				tail_fan_rot = Vector3(deg_to_rad(24.0), 0.0, 0.0)
+				ear_dash_tilt = -0.34
+				tso_mode = 1
+			else:
+				root_pos = Vector3(0.0, 0.02, lerpf(0.14, 0.0, phase_prog))
+				jaw_deg = 16.0
+
+		else:
+			# Alternating Front Claw Slashes (c1/d_c/air_c = fl, c2/c4/x1/d_x = fr)
+			tail_mode = 9
+			var use_left: bool = attack_id in ["c1", "d_c", "air_c"]
+			var s_dir: float = -1.0 if use_left else 1.0
+			if attack_phase == "windup":
+				root_pos = Vector3(0.0, 0.02, -0.10)
+				root_rot = Vector3(-0.08, s_dir * 0.16, 0.0)
+				sc_rot = Vector3(0.0, s_dir * 0.24, 0.0)
+				sf_rot = Vector3(-0.10, s_dir * 0.22, 0.0)
+				neck_rot = Vector3(-0.04, -s_dir * 0.22, 0.0)
+				head_rot = Vector3(-0.08, -s_dir * 0.18, 0.0)
+				jaw_deg = 26.0
+				var slash_up := Vector3(-1.45, s_dir * 0.42, s_dir * 0.34)
+				var slash_lo := Vector3(-0.55, 0.0, 0.0)
+				var slash_pw := Vector3(0.28, 0.0, 0.0)
+				var brace_up := Vector3(-0.22, 0.0, -s_dir * 0.14)
+				var brace_lo := Vector3(-0.26, 0.0, 0.0)
+				var brace_pw := Vector3(0.42, 0.0, 0.0)
+				if use_left:
+					fl_u_rot = slash_up; fl_l_rot = slash_lo; fl_p_rot = slash_pw
+					fr_u_rot = brace_up; fr_l_rot = brace_lo; fr_p_rot = brace_pw
+				else:
+					fr_u_rot = slash_up; fr_l_rot = slash_lo; fr_p_rot = slash_pw
+					fl_u_rot = brace_up; fl_l_rot = brace_lo; fl_p_rot = brace_pw
+				rl_u_rot = Vector3(-0.18, 0.0, -0.14); rl_l_rot = Vector3(-0.22, 0.0, 0.0); rl_p_rot = Vector3(0.42, 0.0, 0.0)
+				rr_u_rot = Vector3(-0.18, 0.0, 0.14);  rr_l_rot = Vector3(-0.22, 0.0, 0.0); rr_p_rot = Vector3(0.42, 0.0, 0.0)
+				tail_fan_rot = Vector3(deg_to_rad(-14.0), s_dir * 0.24, 0.0)
+			elif attack_phase == "active":
+				root_pos = Vector3(0.0, 0.06, 0.24)
+				root_rot = Vector3(0.08, -s_dir * 0.20, 0.0)
+				sc_rot = Vector3(0.0, -s_dir * 0.28, 0.0)
+				sf_rot = Vector3(0.06, -s_dir * 0.28, 0.0)
+				neck_rot = Vector3(0.16, s_dir * 0.22, 0.0)
+				head_rot = Vector3(-0.22, s_dir * 0.18, 0.0)
+				jaw_deg = 38.0
+				var sw_x: float = lerpf(-1.25, -0.30, phase_prog)
+				var sw_y: float = lerpf(s_dir * 0.45, -s_dir * 0.58, phase_prog)
+				var act_up := Vector3(sw_x, sw_y, s_dir * 0.18)
+				var act_lo := Vector3(0.18, 0.0, 0.0)
+				var act_pw := Vector3(-0.25, 0.0, 0.0)
+				var paw_flare: float = 1.24 if phase_prog < 0.65 else 1.0
+				var brace_up := Vector3(0.16, 0.0, -s_dir * 0.18)
+				var brace_lo := Vector3(0.06, 0.0, 0.0)
+				var brace_pw := Vector3(-0.26, 0.0, 0.0)
+				if use_left:
+					fl_u_rot = act_up; fl_l_rot = act_lo; fl_p_rot = act_pw; fl_paw_scl = Vector3.ONE * paw_flare
+					fr_u_rot = brace_up; fr_l_rot = brace_lo; fr_p_rot = brace_pw
+				else:
+					fr_u_rot = act_up; fr_l_rot = act_lo; fr_p_rot = act_pw; fr_paw_scl = Vector3.ONE * paw_flare
+					fl_u_rot = brace_up; fl_l_rot = brace_lo; fl_p_rot = brace_pw
+				rl_u_rot = Vector3(0.24, 0.0, -0.14); rl_l_rot = Vector3(0.14, 0.0, 0.0); rl_p_rot = Vector3(-0.38, 0.0, 0.0)
+				rr_u_rot = Vector3(0.24, 0.0, 0.14);  rr_l_rot = Vector3(0.14, 0.0, 0.0); rr_p_rot = Vector3(-0.38, 0.0, 0.0)
+				tail_fan_rot = Vector3(deg_to_rad(10.0), -s_dir * 0.30, 0.0)
+				ear_dash_tilt = -0.32
+				tso_mode = 1
+			else:
+				root_pos = Vector3(0.0, 0.02, lerpf(0.14, 0.0, phase_prog))
+				sc_rot = Vector3(0.0, lerpf(-s_dir * 0.18, 0.0, phase_prog), 0.0)
+				jaw_deg = 14.0
+
+	elif is_guarding:
+		blend = clampf(dt * 16.0, 0.0, 1.0)
+		root_pos = Vector3(0.0, 0.0, -0.04)
+		root_rot = Vector3(0.04, 0.0, 0.0)
+		sc_pos = Vector3(0.0, -0.22, 0.02)
+		sf_rot = Vector3(0.06, 0.0, 0.0)
+		sr_rot = Vector3(0.06, 0.0, 0.0)
+		neck_rot = Vector3(0.22, 0.0, 0.0)
+		head_rot = Vector3(0.08, 0.0, 0.0)
+		jaw_deg = 2.0
+		fl_u_rot = Vector3(-0.28, 0.0, -0.22); fl_l_rot = Vector3(-0.34, 0.0, 0.0); fl_p_rot = Vector3(0.52, 0.0, 0.0)
+		fr_u_rot = Vector3(-0.28, 0.0, 0.22);  fr_l_rot = Vector3(-0.34, 0.0, 0.0); fr_p_rot = Vector3(0.52, 0.0, 0.0)
+		rl_u_rot = Vector3(-0.28, 0.0, -0.18); rl_l_rot = Vector3(-0.22, 0.0, 0.0); rl_p_rot = Vector3(0.46, 0.0, 0.0)
+		rr_u_rot = Vector3(-0.28, 0.0, 0.18);  rr_l_rot = Vector3(-0.22, 0.0, 0.0); rr_p_rot = Vector3(0.46, 0.0, 0.0)
+		ear_dash_tilt = -0.52
+		tail_mode = 4
+		tail_fan_rot = Vector3(deg_to_rad(28.0), 0.0, 0.0)
+		tso_mode = 3
+
+	elif is_airborne:
+		blend = clampf(dt * 12.0, 0.0, 1.0)
+		root_pos = Vector3(0.0, 0.06, 0.0)
+		root_rot = Vector3(-0.10 + sin(t * 5.0) * 0.04, 0.0, 0.0)
+		sf_rot = Vector3(-0.14, 0.0, 0.0)
+		sr_rot = Vector3(0.16, 0.0, 0.0)
+		neck_rot = Vector3(0.12, 0.0, 0.0)
+		head_rot = Vector3(-0.08, 0.0, 0.0)
+		jaw_deg = 18.0
+		fl_u_rot = Vector3(-0.84, 0.0, -0.12); fl_l_rot = Vector3(-0.50, 0.0, 0.0); fl_p_rot = Vector3(0.36, 0.0, 0.0)
+		fr_u_rot = Vector3(-0.72, 0.0, 0.12);  fr_l_rot = Vector3(-0.44, 0.0, 0.0); fr_p_rot = Vector3(0.32, 0.0, 0.0)
+		rl_u_rot = Vector3(0.58, 0.0, -0.10);  rl_l_rot = Vector3(0.34, 0.0, 0.0);  rl_p_rot = Vector3(0.42, 0.0, 0.0)
+		rr_u_rot = Vector3(0.54, 0.0, 0.10);   rr_l_rot = Vector3(0.30, 0.0, 0.0);  rr_p_rot = Vector3(0.40, 0.0, 0.0)
+		ear_dash_tilt = -0.36
+		tail_mode = 3
+		tail_fan_rot = Vector3(deg_to_rad(-34.0), 0.0, 0.0)
+
+	elif is_dashing:
+		blend = clampf(dt * 18.0, 0.0, 1.0)
+		var g: float = t * 14.5
+		var ext: float = sin(g)
+		root_pos = Vector3(0.0, 0.05 + absf(ext) * 0.08, 0.08)
+		root_rot = Vector3(0.14, 0.0, 0.0)
+		sc_rot = Vector3(0.0, cos(g) * 0.05, 0.0)
+		sf_rot = Vector3(-0.16 * ext, 0.0, 0.0)
+		sr_rot = Vector3(0.18 * ext, 0.0, 0.0)
+		neck_rot = Vector3(0.20 - 0.08 * ext, 0.0, 0.0)
+		head_rot = Vector3(-0.24 + 0.06 * ext, 0.0, 0.0)
+		jaw_deg = 20.0 + sin(t * 16.0) * 3.0
+		use_gait = true
+		gait_gallop = true
+		gait_spd = 1.0
+		gait_p_fl = g
+		gait_p_fr = g + 0.55
+		gait_p_rl = g + PI
+		gait_p_rr = g + PI + 0.50
+		ear_dash_tilt = -0.42
+		tail_mode = 2
+		tail_fan_rot = Vector3(deg_to_rad(-42.0), 0.0, 0.0)
+
+	elif is_moving:
+		var spd: float = clampf(spd_ratio, 0.35, 1.35)
+		var cyc: float = t * 9.5
+		root_pos = Vector3(0.0, 0.03 * spd + absf(sin(cyc)) * 0.045 * spd, 0.0)
+		root_rot = Vector3(0.06 * spd, 0.0, 0.0)
+		sc_rot = Vector3(0.0, cos(cyc) * 0.07 * spd, 0.0)
+		sf_rot = Vector3((0.05 + sin(cyc * 2.0) * 0.04) * spd, -sin(cyc) * 0.09 * spd, 0.0)
+		sr_rot = Vector3(sin(cyc * 2.0 + 0.6) * 0.05 * spd, sin(cyc) * 0.09 * spd, 0.0)
+		neck_rot = Vector3((0.08 - sin(cyc * 2.0) * 0.03) * spd, 0.0, 0.0)
+		head_rot = Vector3(-0.10 * spd, 0.0, 0.0)
+		jaw_deg = 10.0 + 3.0 * spd
+		use_gait = true
+		gait_gallop = false
+		gait_spd = spd
+		gait_p_fl = cyc
+		gait_p_rr = cyc + 0.25
+		gait_p_fr = cyc + PI
+		gait_p_rl = cyc + PI + 0.25
+		ear_dash_tilt = -0.14 * spd
+		tail_mode = 1
+		tail_fan_rot = Vector3(deg_to_rad(-18.0 * spd), 0.0, 0.0)
+
+	elif is_braking:
+		blend = clampf(dt * 16.0, 0.0, 1.0)
+		root_pos = Vector3(0.0, 0.01, 0.04)
+		root_rot = Vector3(-0.12, 0.0, 0.0)
+		sf_rot = Vector3(-0.10, 0.0, 0.0)
+		neck_rot = Vector3(0.14, 0.0, 0.0)
+		head_rot = Vector3(-0.08, 0.0, 0.0)
+		jaw_deg = 14.0
+		fl_u_rot = Vector3(-0.46, 0.0, -0.14); fl_l_rot = Vector3(0.24, 0.0, 0.0); fl_p_rot = Vector3(0.22, 0.0, 0.0)
+		fr_u_rot = Vector3(-0.46, 0.0, 0.14);  fr_l_rot = Vector3(0.24, 0.0, 0.0); fr_p_rot = Vector3(0.22, 0.0, 0.0)
+		rl_u_rot = Vector3(-0.34, 0.0, -0.12); rl_l_rot = Vector3(-0.22, 0.0, 0.0); rl_p_rot = Vector3(0.50, 0.0, 0.0)
+		rr_u_rot = Vector3(-0.34, 0.0, 0.12);  rr_l_rot = Vector3(-0.22, 0.0, 0.0); rr_p_rot = Vector3(0.50, 0.0, 0.0)
+		ear_dash_tilt = -0.26
+		tail_mode = 7
+		tail_fan_rot = Vector3(deg_to_rad(8.0), 0.0, 0.0)
+
+	elif is_charging:
+		root_pos = Vector3(tremor * 0.014, 0.01, 0.0)
+		root_rot = Vector3(0.05, 0.0, 0.0)
+		sf_rot = Vector3(-0.08, tremor * 0.03, 0.0)
+		neck_rot = Vector3(-0.14, 0.0, 0.0)
+		head_rot = Vector3(-0.12, 0.0, 0.0)
+		jaw_deg = 22.0 + sin(t * 28.0) * 3.0
+		fl_u_rot = Vector3(-0.28, 0.0, -0.16); fl_l_rot = Vector3(-0.36, 0.0, 0.0); fl_p_rot = Vector3(0.58, 0.0, 0.0)
+		fr_u_rot = Vector3(-0.28, 0.0, 0.16);  fr_l_rot = Vector3(-0.36, 0.0, 0.0); fr_p_rot = Vector3(0.58, 0.0, 0.0)
+		rl_u_rot = Vector3(-0.28, 0.0, -0.14); rl_l_rot = Vector3(-0.28, 0.0, 0.0); rl_p_rot = Vector3(0.52, 0.0, 0.0)
+		rr_u_rot = Vector3(-0.28, 0.0, 0.14);  rr_l_rot = Vector3(-0.28, 0.0, 0.0); rr_p_rot = Vector3(0.52, 0.0, 0.0)
+		ear_dash_tilt = -0.22
+		tail_mode = 7
+		tail_fan_rot = Vector3(deg_to_rad(12.0), 0.0, 0.0)
+
+	elif is_aiming:
+		root_pos = Vector3(0.0, 0.02, 0.0)
+		sf_rot = Vector3(0.08, 0.0, 0.0)
+		neck_rot = Vector3(0.16, 0.0, 0.0)
+		head_rot = Vector3(-0.18, 0.0, 0.0)
+		jaw_deg = 12.0
+		fl_u_rot = Vector3(-0.22, 0.0, -0.14); fl_l_rot = Vector3(-0.24, 0.0, 0.0); fl_p_rot = Vector3(0.46, 0.0, 0.0)
+		fr_u_rot = Vector3(-0.22, 0.0, 0.14);  fr_l_rot = Vector3(-0.24, 0.0, 0.0); fr_p_rot = Vector3(0.46, 0.0, 0.0)
+		rl_u_rot = Vector3(-0.18, 0.0, -0.14); rl_l_rot = Vector3(-0.22, 0.0, 0.0); rl_p_rot = Vector3(0.42, 0.0, 0.0)
+		rr_u_rot = Vector3(-0.18, 0.0, 0.14);  rr_l_rot = Vector3(-0.22, 0.0, 0.0); rr_p_rot = Vector3(0.42, 0.0, 0.0)
+		ear_dash_tilt = 0.12
+		tail_fan_rot = Vector3(deg_to_rad(-18.0), 0.0, 0.0)
+
+	# --- Apply Body, Spine, Neck, Head, Jaw, Bijuu Orb ---
+	_lerp_pos(fox_root, root_pos, blend)
+	_lerp_rot(fox_root, root_rot, blend)
+	_lerp_pos(spine_center, sc_pos, blend)
+	_lerp_rot(spine_center, sc_rot, blend)
+	_lerp_rot(spine_front, sf_rot, blend)
+	_lerp_rot(spine_rear, sr_rot, blend)
+	_lerp_rot(neck, neck_rot, blend)
+	_lerp_rot(head, head_rot, blend)
+	_lerp_rot(jaw, Vector3(deg_to_rad(jaw_deg), 0.0, 0.0), blend)
+
+	if is_instance_valid(bijuu_orb):
+		bijuu_orb.visible = bijuu_vis or (bijuu_orb.scale.x > 0.16)
+		_lerp_scale(bijuu_orb, Vector3.ONE * bijuu_scl, clampf(dt * 20.0, 0.0, 1.0))
+		bijuu_orb.rotation.z += dt * (11.0 if bijuu_vis else 2.0)
+		bijuu_orb.rotation.y += dt * (7.5 if bijuu_vis else 1.2)
+
+	# --- Apply 4 Articulated Legs ---
+	if use_gait:
+		_apply_kurama_gait_leg(fl_up, fl_lo, fl_pw, gait_p_fl, gait_spd, gait_gallop, false, blend)
+		_apply_kurama_gait_leg(fr_up, fr_lo, fr_pw, gait_p_fr, gait_spd, gait_gallop, false, blend)
+		_apply_kurama_gait_leg(rl_up, rl_lo, rl_pw, gait_p_rl, gait_spd, gait_gallop, true, blend)
+		_apply_kurama_gait_leg(rr_up, rr_lo, rr_pw, gait_p_rr, gait_spd, gait_gallop, true, blend)
+	else:
+		_lerp_rot(fl_up, fl_u_rot, blend); _lerp_rot(fl_lo, fl_l_rot, blend); _lerp_rot(fl_pw, fl_p_rot, blend)
+		_lerp_rot(fr_up, fr_u_rot, blend); _lerp_rot(fr_lo, fr_l_rot, blend); _lerp_rot(fr_pw, fr_p_rot, blend)
+		_lerp_rot(rl_up, rl_u_rot, blend); _lerp_rot(rl_lo, rl_l_rot, blend); _lerp_rot(rl_pw, rl_p_rot, blend)
+		_lerp_rot(rr_up, rr_u_rot, blend); _lerp_rot(rr_lo, rr_l_rot, blend); _lerp_rot(rr_pw, rr_p_rot, blend)
+	_lerp_scale(fl_pw, fl_paw_scl, blend)
+	_lerp_scale(fr_pw, fr_paw_scl, blend)
+
+	# --- Apply 9 Multi-Joint Articulated Flame Tails ---
+	_lerp_rot(tail_fan, tail_fan_rot, blend)
+	var tail_roots: Array = anim_parts.get("tail_roots", [])
+	for t_item in tail_roots:
+		var td: Dictionary = t_item as Dictionary
+		var j0: Node3D = td.get("j0") as Node3D
+		var j1: Node3D = td.get("j1") as Node3D
+		var br0: Vector3 = td.get("base_rot", Vector3.ZERO)
+		var t_norm: float = float(td.get("t_norm", 0.0))
+		var center_w: float = float(td.get("center_w", 0.5))
+		var idx: int = int(td.get("index", 0))
+		var ph: float = float(idx) * 0.65
+
+		var j0_t := br0
+		var j1_t := Vector3.ZERO
+		if tail_mode == 1: # MOVE
+			var spd_m: float = clampf(spd_ratio, 0.35, 1.35)
+			j0_t = br0 + Vector3(-0.14 * spd_m + sin(t * 6.0 + ph) * 0.09 * spd_m, -t_norm * 0.12 * spd_m + sin(t * 5.2 + ph) * 0.12 * spd_m, 0.0)
+			j1_t = Vector3(-0.10 * spd_m + sin(t * 6.0 + ph - 1.0) * 0.22 * spd_m, sin(t * 5.2 + ph - 1.0) * 0.20 * spd_m, 0.0)
+		elif tail_mode == 2: # DASH gallop flame stream
+			j0_t = Vector3(br0.x * 0.72 + sin(t * 14.5 + ph) * 0.08, br0.y * 0.68 + sin(t * 11.0 + ph) * 0.08, br0.z * 0.75)
+			j1_t = Vector3(-0.18 + sin(t * 14.5 + ph - 0.9) * 0.28, sin(t * 11.0 + ph - 0.9) * 0.22, 0.0)
+		elif tail_mode == 3: # JUMP streaming
+			j0_t = Vector3(br0.x * 0.85, br0.y * 0.78, br0.z * 0.85) + Vector3(sin(t * 8.0 + ph) * 0.08, cos(t * 6.5 + ph) * 0.10, 0.0)
+			j1_t = Vector3(-0.16 + sin(t * 8.0 + ph - 0.9) * 0.24, cos(t * 6.5 + ph - 0.9) * 0.20, 0.0)
+		elif tail_mode == 4: # GUARD flank shield wrap
+			j0_t = Vector3(deg_to_rad(18.0 + center_w * 24.0), deg_to_rad(-t_norm * 92.0), deg_to_rad(-t_norm * 14.0))
+			j1_t = Vector3(0.52, -signf(t_norm) * 0.28, 0.0)
+		elif tail_mode == 5: # STUN / HIT scatter/droop
+			j0_t = br0 + Vector3(-0.32 + sin(float(idx) * 2.1) * 0.14, tremor * 0.18, cos(float(idx) * 1.7) * 0.12)
+			j1_t = Vector3(-0.42, tremor * 0.22, 0.0)
+		elif tail_mode == 6: # DOWNED limp
+			j0_t = Vector3(deg_to_rad(-34.0), br0.y * 0.90, br0.z)
+			j1_t = Vector3(-0.38, 0.0, 0.0)
+		elif tail_mode == 7: # Bijuu / Energy huge fan
+			j0_t = Vector3(br0.x + 0.16, br0.y * 1.24, br0.z * 1.15)
+			j1_t = Vector3(0.18 + sin(t * 16.0 + ph) * 0.14, sin(t * 12.0 + ph) * 0.16, 0.0)
+		elif tail_mode == 8: # Tail launcher lash
+			if attack_phase == "active":
+				j0_t = Vector3(br0.x + 0.45, br0.y * 1.18, br0.z)
+				j1_t = Vector3(0.62, -t_norm * 0.22, 0.0)
+			else:
+				j0_t = Vector3(br0.x - 0.25, br0.y * 0.90, br0.z)
+				j1_t = Vector3(-0.35, 0.0, 0.0)
+		elif tail_mode == 9: # Melee attack flare
+			j0_t = br0 + Vector3(0.08 + sin(t * 10.0 + ph) * 0.08, sin(t * 8.0 + ph) * 0.10, 0.0)
+			j1_t = Vector3(0.14 + sin(t * 10.0 + ph - 0.8) * 0.18, sin(t * 8.0 + ph - 0.8) * 0.16, 0.0)
+		else: # IDLE majestic S-wave fan
+			j0_t = br0 + Vector3(sin(t * 3.4 + ph) * 0.07, sin(t * 2.8 + ph) * 0.09, cos(t * 2.6 + ph) * 0.05)
+			j1_t = Vector3(sin(t * 3.4 + ph - 0.9) * 0.14, sin(t * 2.8 + ph - 0.9) * 0.16, cos(t * 2.6 + ph - 0.9) * 0.08)
+
+		_lerp_rot(j0, j0_t, blend)
+		_lerp_rot(j1, j1_t, blend)
+
+	# --- Pulse & Position 6 Matte Obsidian Truth-Seeking Orbs ---
 	var orbs: Array = anim_parts.get("tso_orbs", [])
 	for item in orbs:
 		var d: Dictionary = item as Dictionary
@@ -1125,18 +1877,25 @@ static func _animate_kurama(
 			continue
 		var idx: int = int(d.get("index", 0))
 		var bpos: Vector3 = d.get("base_pos", Vector3.ZERO)
+		var ang: float = float(d.get("angle", 0.0))
 		var pulse: float = 1.0 + sin(t * 4.8 + float(idx) * 1.05) * 0.08
-		if is_attacking and attack_phase == "active":
+		var target_pos := Vector3(bpos.x, bpos.y + sin(t * 3.8 + float(idx) * 0.9) * 0.045, bpos.z)
+		if tso_mode == 1:
 			pulse += 0.16
+			target_pos.z = bpos.z + 0.28
+		elif tso_mode == 2:
+			pulse += 0.24
+			target_pos = Vector3(bpos.x * 0.84, bpos.y * 0.88, bpos.z + 0.58)
+		elif tso_mode == 3:
+			target_pos = Vector3(sin(ang) * 0.54, cos(ang) * 0.44 - 0.10, 1.36)
+		elif tso_mode == 4:
+			target_pos = bpos * 1.18 + Vector3(sin(t * 31.0 + float(idx)) * 0.08, cos(t * 29.0 + float(idx)) * 0.08, -0.10)
+		elif tso_mode == 5:
+			target_pos = Vector3(bpos.x * 1.15, bpos.y * 0.45 - 0.18, bpos.z)
 		orb.scale = orb.scale.lerp(Vector3.ONE * pulse, blend)
-		var z_surge: float = 0.26 if (is_attacking and attack_phase == "active") else 0.0
-		var target_pos := Vector3(
-			bpos.x,
-			bpos.y + sin(t * 3.8 + float(idx) * 0.9) * 0.045,
-			bpos.z + z_surge
-		)
 		orb.position = orb.position.lerp(target_pos, blend)
 
+	# --- Fox Ears ---
 	var ears: Array = anim_parts.get("fox_ears", [])
 	for e_item in ears:
 		var ed: Dictionary = e_item as Dictionary
@@ -1145,9 +1904,10 @@ static func _animate_kurama(
 			continue
 		var brot: Vector3 = ed.get("base_rot", Vector3.ZERO)
 		var side: float = float(ed.get("side", 1.0))
-		var twitch: float = sin(t * 7.2 + side * 1.4) * 0.05
-		var dash_tilt: float = -0.24 if is_dashing else 0.0
-		ear.rotation = ear.rotation.lerp(Vector3(brot.x + dash_tilt, brot.y, brot.z + twitch), blend)
+		var twitch: float = sin(t * 6.5 + side * 1.8) * ear_twitch_amp
+		if tail_mode == 0:
+			twitch += pow(maxf(0.0, sin(t * 1.7 + side)), 8.0) * 0.14
+		ear.rotation = ear.rotation.lerp(Vector3(brot.x + ear_dash_tilt, brot.y, brot.z + twitch), blend)
 
 
 static func _animate_susanoo(
@@ -1237,14 +1997,31 @@ static func _animate_curse_mark(
 	dt: float,
 	state: int,
 	attack_phase: String,
+	attack_id: String,
 	anim_parts: Dictionary
 ) -> void:
-	var blend: float = clampf(dt * 12.0, 0.0, 1.0)
-	var is_dashing: bool = (state == STATE_DASH or state == STATE_CHASE_DASH)
-	var is_attacking: bool = (state == STATE_ATTACK)
-	var is_moving: bool = (state == STATE_MOVE)
+	var spd_ratio: float = float(anim_parts.get("_move_speed_ratio", 1.0 if state in [1, 2, 5] else 0.0))
+	var on_floor: bool = bool(anim_parts.get("_is_on_floor", true))
+	var _atk_prog: float = float(anim_parts.get("_attack_progress", 0.5))
+	var phase_prog: float = float(anim_parts.get("_phase_progress", 0.5))
+	var hit_t: float = float(anim_parts.get("_hit_reaction_timer", 0.0))
 
-	# Massive clawed demon-hand wings: dramatic flap on dash, wide predatory flare on attack
+	var blend: float = clampf(dt * 14.0, 0.0, 1.0)
+	var is_downed: bool = (state == STATE_DOWNED)
+	var is_stunned: bool = (state == STATE_STUNNED) or (hit_t > 0.0 and not is_downed)
+	var is_attacking: bool = (state == STATE_ATTACK) and not is_downed and not is_stunned
+	var is_guarding: bool = (state == STATE_GUARD) and not is_downed and not is_stunned
+	var is_dashing: bool = (state == STATE_DASH or state == STATE_CHASE_DASH) and not is_downed and not is_stunned
+	var is_moving: bool = (state == STATE_MOVE) and not is_downed and not is_stunned
+	var is_braking: bool = (state == STATE_BRAKE) and not is_downed and not is_stunned
+	var is_charging: bool = (state == STATE_CHARGING) and not is_downed and not is_stunned
+	var is_aiming: bool = (state == STATE_AIMING) and not is_downed and not is_stunned
+	var is_airborne: bool = (not on_floor) and not is_attacking and not is_downed and not is_stunned and not is_guarding
+
+	var is_lightning_atk: bool = is_attacking and (attack_id in ["z_kirin", "a_b_chidori", "d_z_lightning", "j_z_thunder", "a_s_hiraishin"])
+	var tremor: float = sin(t * 42.0)
+
+	# Massive clawed demon-hand wings: state-aware articulation
 	var wings: Array = anim_parts.get("wings", [])
 	for w_item in wings:
 		var wd: Dictionary = w_item as Dictionary
@@ -1256,41 +2033,102 @@ static func _animate_curse_mark(
 
 		var r_target: Vector3 = r_base
 		var p_target: Vector3 = p_base
+		var w_blend: float = blend
 
-		if is_attacking:
-			if attack_phase == "windup":
-				# Pull wings tight & coiled back
-				r_target = Vector3(r_base.x + 0.14, r_base.y - side * 0.34, r_base.z + side * 0.16)
-				p_target = Vector3(p_base.x, p_base.y - side * 0.28, p_base.z)
-			elif attack_phase == "active":
-				# Explosive wide predatory wing flare forward!
-				r_target = Vector3(r_base.x - 0.12, r_base.y + side * 0.48, r_base.z - side * 0.20)
-				p_target = Vector3(p_base.x + 0.10, p_base.y + side * 0.32, p_base.z - side * 0.14)
-				blend = clampf(dt * 20.0, 0.0, 1.0)
+		if is_downed:
+			r_target = Vector3(r_base.x + 0.35, r_base.y - side * 0.22, r_base.z - side * 0.35)
+			p_target = Vector3(p_base.x + 0.30, p_base.y, p_base.z - side * 0.24)
+		elif is_stunned:
+			w_blend = clampf(dt * 24.0, 0.0, 1.0)
+			r_target = Vector3(r_base.x + 0.22 + tremor * 0.12, r_base.y - side * 0.45 + tremor * 0.14, r_base.z + side * (0.24 + tremor * 0.10))
+			p_target = Vector3(p_base.x + tremor * 0.16, p_base.y - side * 0.28 + tremor * 0.18, p_base.z)
+		elif is_attacking:
+			if is_lightning_atk:
+				var is_kirin: bool = (attack_id == "z_kirin" or attack_id == "j_z_thunder")
+				if attack_phase == "windup":
+					var lift_z: float = -0.34 if is_kirin else 0.20
+					r_target = Vector3(r_base.x + (0.20 if not is_kirin else -0.18), r_base.y - side * 0.38, r_base.z + side * lift_z)
+					p_target = Vector3(p_base.x - (0.25 if is_kirin else 0.0), p_base.y - side * 0.28, p_base.z)
+				elif attack_phase == "active":
+					var flare_amt: float = 0.54 + 0.22 * sin(phase_prog * PI)
+					r_target = Vector3(r_base.x - 0.16, r_base.y + side * flare_amt, r_base.z - side * 0.24)
+					p_target = Vector3(p_base.x + 0.12, p_base.y + side * 0.38, p_base.z - side * 0.18)
+					w_blend = clampf(dt * 22.0, 0.0, 1.0)
+				else:
+					r_target = Vector3(r_base.x, r_base.y + side * lerpf(0.26, 0.06, phase_prog), r_base.z)
+					p_target = Vector3(p_base.x, p_base.y + side * lerpf(0.18, 0.04, phase_prog), p_base.z)
 			else:
-				r_target = Vector3(r_base.x, r_base.y + side * 0.14, r_base.z)
+				var is_heavy_slam: bool = attack_id in ["x3", "c5", "air_x"]
+				var left_lead: bool = (attack_id == "x2")
+				var lead_sgn: float = 1.0 if ((left_lead and side < 0.0) or (not left_lead and side > 0.0)) else -0.55
+				if attack_phase == "windup":
+					if is_heavy_slam:
+						r_target = Vector3(r_base.x - 0.22, r_base.y - side * 0.26, r_base.z - side * 0.34)
+						p_target = Vector3(p_base.x - 0.15, p_base.y - side * 0.20, p_base.z)
+					else:
+						r_target = Vector3(r_base.x + 0.14, r_base.y - side * 0.38 * lead_sgn, r_base.z + side * 0.18)
+						p_target = Vector3(p_base.x, p_base.y - side * 0.30 * lead_sgn, p_base.z)
+				elif attack_phase == "active":
+					w_blend = clampf(dt * 22.0, 0.0, 1.0)
+					var sweep: float = lerpf(-0.24, 0.62, phase_prog)
+					if is_heavy_slam:
+						r_target = Vector3(r_base.x + 0.14, r_base.y + side * 0.56, r_base.z + side * 0.22)
+						p_target = Vector3(p_base.x + 0.20, p_base.y + side * 0.36, p_base.z + side * 0.14)
+					else:
+						r_target = Vector3(r_base.x - 0.12, r_base.y + side * sweep * lead_sgn, r_base.z - side * 0.18 * lead_sgn)
+						p_target = Vector3(p_base.x + 0.10, p_base.y + side * 0.34 * lead_sgn, p_base.z - side * 0.12)
+				else:
+					r_target = Vector3(r_base.x, r_base.y + side * lerpf(0.18, 0.0, phase_prog), r_base.z)
+					p_target = Vector3(p_base.x, p_base.y + side * lerpf(0.12, 0.0, phase_prog), p_base.z)
+		elif is_guarding:
+			# Wrap giant clawed demon-hand wings forward across chest as protective shield!
+			w_blend = clampf(dt * 18.0, 0.0, 1.0)
+			r_target = Vector3(r_base.x - 0.16, r_base.y + side * 0.92, r_base.z - side * 0.14)
+			p_target = Vector3(p_base.x + 0.18, p_base.y + side * 0.68, p_base.z + side * 0.10)
+		elif is_airborne:
+			# Wide soaring demon-glider wing spread!
+			var glide: float = sin(t * 4.5) * 0.06
+			r_target = Vector3(r_base.x - 0.10, r_base.y + side * 0.18, r_base.z - side * (0.28 + glide))
+			p_target = Vector3(p_base.x - 0.08, p_base.y + side * 0.16, p_base.z - side * (0.14 + glide))
 		elif is_dashing:
-			# Powerful aerodynamic wingbeat flap!
 			var flap: float = sin(t * 13.5)
 			r_target = Vector3(r_base.x + 0.18, r_base.y - side * (0.26 - flap * 0.32), r_base.z + side * flap * 0.24)
 			p_target = Vector3(p_base.x, p_base.y + side * flap * 0.26, p_base.z + side * flap * 0.16)
 		elif is_moving:
-			var stride: float = sin(t * 7.2)
-			r_target = Vector3(r_base.x + 0.08, r_base.y + side * stride * 0.16, r_base.z + side * stride * 0.08)
-			p_target = Vector3(p_base.x, p_base.y + side * stride * 0.12, p_base.z)
+			var spd: float = clampf(spd_ratio, 0.35, 1.35)
+			var stride: float = sin(t * 8.2)
+			r_target = Vector3(r_base.x + 0.09 * spd, r_base.y - side * 0.10 * spd + side * stride * 0.18 * spd, r_base.z + side * stride * 0.10 * spd)
+			p_target = Vector3(p_base.x, p_base.y + side * stride * 0.14 * spd, p_base.z)
+		elif is_braking:
+			r_target = Vector3(r_base.x - 0.12, r_base.y + side * 0.26, r_base.z - side * 0.22)
+			p_target = Vector3(p_base.x, p_base.y + side * 0.22, p_base.z)
+		elif is_charging:
+			r_target = Vector3(r_base.x + 0.12, r_base.y - side * 0.30 + tremor * 0.05, r_base.z + side * 0.18)
+			p_target = Vector3(p_base.x, p_base.y - side * 0.18 + tremor * 0.06, p_base.z)
+		elif is_aiming:
+			r_target = Vector3(r_base.x - 0.06, r_base.y + side * 0.12, r_base.z - side * 0.16)
+			p_target = Vector3(p_base.x, p_base.y + side * 0.10, p_base.z)
 		else:
 			var sway: float = sin(t * 3.0)
 			r_target = Vector3(r_base.x + sway * 0.05, r_base.y + side * sway * 0.12, r_base.z + side * sway * 0.06)
 			p_target = Vector3(p_base.x, p_base.y + side * sin(t * 3.0 - 0.6) * 0.10, p_base.z)
 
-		if is_instance_valid(w_root):
-			w_root.rotation = w_root.rotation.lerp(r_target, blend)
-		if is_instance_valid(w_palm):
-			w_palm.rotation = w_palm.rotation.lerp(p_target, blend)
+		_lerp_rot(w_root, r_target, w_blend)
+		_lerp_rot(w_palm, p_target, w_blend)
 
 	# High-frequency electric Chidori lightning arc flicker & crackle
 	var arcs: Array = anim_parts.get("lightning_arcs", [])
-	var boost: float = 1.38 if (is_attacking or is_dashing) else 1.0
+	var boost: float = 1.0
+	if is_downed:
+		boost = 0.55
+	elif is_lightning_atk:
+		boost = (1.85 + sin(phase_prog * PI) * 0.85) if attack_phase == "active" else 1.55
+	elif is_attacking or is_dashing or is_charging:
+		boost = 1.42
+	elif is_airborne:
+		boost = 1.22
+	elif is_moving:
+		boost = 1.0 + clampf(spd_ratio, 0.0, 1.2) * 0.22
 	for a_item in arcs:
 		var ad: Dictionary = a_item as Dictionary
 		var arc: Node3D = ad.get("node") as Node3D
@@ -1299,7 +2137,7 @@ static func _animate_curse_mark(
 		var ph: float = float(ad.get("phase", 0.0))
 		var bpos: Vector3 = ad.get("base_pos", Vector3.ZERO)
 		var flick: float = sin(t * 26.0 + ph * 4.1) * cos(t * 17.0 - ph * 2.3)
-		arc.visible = flick > -0.35 or is_attacking
+		arc.visible = is_lightning_atk or is_attacking or is_charging or (flick > (-0.10 if is_downed else -0.35))
 		var scl: float = (0.78 + absf(flick) * 0.55) * boost
 		arc.scale = Vector3(scl, scl * 1.12, scl)
 		arc.rotation = Vector3(
@@ -1315,30 +2153,131 @@ static func _animate_rinnegan(
 	dt: float,
 	state: int,
 	attack_phase: String,
+	attack_id: String,
 	anim_parts: Dictionary
 ) -> void:
-	var blend: float = clampf(dt * 12.0, 0.0, 1.0)
-	var is_attacking: bool = (state == STATE_ATTACK)
-	var is_charging: bool = (state == STATE_CHARGING)
-	var is_dashing: bool = (state == STATE_DASH or state == STATE_CHASE_DASH)
+	var spd_ratio: float = float(anim_parts.get("_move_speed_ratio", 1.0 if state in [1, 2, 5] else 0.0))
+	var on_floor: bool = bool(anim_parts.get("_is_on_floor", true))
+	var _atk_prog: float = float(anim_parts.get("_attack_progress", 0.5))
+	var phase_prog: float = float(anim_parts.get("_phase_progress", 0.5))
+	var hit_t: float = float(anim_parts.get("_hit_reaction_timer", 0.0))
+
+	var blend: float = clampf(dt * 14.0, 0.0, 1.0)
+	var is_downed: bool = (state == STATE_DOWNED)
+	var is_stunned: bool = (state == STATE_STUNNED) or (hit_t > 0.0 and not is_downed)
+	var is_attacking: bool = (state == STATE_ATTACK) and not is_downed and not is_stunned
+	var is_guarding: bool = (state == STATE_GUARD) and not is_downed and not is_stunned
+	var is_charging: bool = (state == STATE_CHARGING) and not is_downed and not is_stunned
+	var is_dashing: bool = (state == STATE_DASH or state == STATE_CHASE_DASH) and not is_downed and not is_stunned
+	var is_moving: bool = (state == STATE_MOVE) and not is_downed and not is_stunned
+	var is_braking: bool = (state == STATE_BRAKE) and not is_downed and not is_stunned
+	var is_aiming: bool = (state == STATE_AIMING) and not is_downed and not is_stunned
+	var is_airborne: bool = (not on_floor) and not is_attacking and not is_downed and not is_stunned and not is_guarding
+
+	var is_shinra: bool = is_attacking and (attack_id == "a_b_shinra" or attack_id == "j_z_shinra" or attack_id == "c5" or attack_id == "x3")
+	var is_pull: bool = is_attacking and (attack_id == "a_s_bansho" or attack_id == "z_chibaku" or attack_id == "x2" or attack_id == "cx_branch")
+	var tremor: float = sin(t * 42.0)
 
 	# Counter-rotating double sacred Rinnegan chakra halos
 	var halo_outer: Node3D = anim_parts.get("halo_outer") as Node3D
 	var halo_inner: Node3D = anim_parts.get("halo_inner") as Node3D
 	var halo_center: Node3D = anim_parts.get("halo_center") as Node3D
-	var spin_mult: float = 2.6 if (is_attacking or is_charging) else 1.0
+	var grav_ring: Node3D = anim_parts.get("grav_ring") as Node3D
+
+	var spin_mult: float = 1.0
+	if is_downed:
+		spin_mult = 0.25
+	elif is_stunned:
+		spin_mult = -1.6
+	elif is_attacking or is_charging:
+		spin_mult = 2.8
+	elif is_dashing:
+		spin_mult = 1.9
+	elif is_moving:
+		spin_mult = 1.0 + clampf(spd_ratio, 0.0, 1.3) * 0.65
+
 	if is_instance_valid(halo_outer):
 		halo_outer.rotation.z += dt * 1.15 * spin_mult
 	if is_instance_valid(halo_inner):
 		halo_inner.rotation.z -= dt * 1.85 * spin_mult
-	if is_instance_valid(halo_center):
-		var halo_scl: float = 1.18 if (is_attacking and attack_phase == "active") else (1.0 + sin(t * 3.8) * 0.04)
-		halo_center.scale = halo_center.scale.lerp(Vector3.ONE * halo_scl, blend)
+
+	var halo_scl: float = 1.0 + sin(t * 3.8) * 0.04
+	var halo_rot := Vector3.ZERO
+	var grav_scl: float = 1.0 + sin(t * 3.8) * 0.04
+	var grav_y_off: float = 0.0
+
+	if is_downed:
+		halo_scl = 0.78
+		halo_rot = Vector3(0.55, 0.0, -0.20)
+		grav_scl = 0.65
+		grav_y_off = -0.14
+	elif is_stunned:
+		halo_scl = 0.92
+		halo_rot = Vector3(0.28 + tremor * 0.12, tremor * 0.10, tremor * 0.12)
+		grav_scl = 0.85
+	elif is_shinra:
+		if attack_phase == "windup":
+			halo_scl = lerpf(1.0, 0.74, phase_prog)
+			grav_scl = lerpf(1.0, 0.70, phase_prog)
+		elif attack_phase == "active":
+			halo_scl = 1.45 + sin(phase_prog * PI) * 0.35
+			grav_scl = 1.85
+		else:
+			halo_scl = lerpf(1.30, 1.0, phase_prog)
+			grav_scl = lerpf(1.40, 1.0, phase_prog)
+	elif is_pull:
+		if attack_phase == "windup":
+			halo_scl = 1.28
+			grav_scl = 1.35
+		elif attack_phase == "active":
+			halo_scl = lerpf(1.22, 0.74, phase_prog)
+			grav_scl = lerpf(1.25, 0.68, phase_prog)
+		else:
+			halo_scl = lerpf(0.84, 1.0, phase_prog)
+	elif is_attacking:
+		halo_scl = 1.22 if attack_phase == "active" else 1.06
+		grav_scl = 1.18 if attack_phase == "active" else 1.05
+	elif is_guarding:
+		halo_scl = 1.12
+		halo_rot = Vector3(0.10, 0.0, 0.0)
+		grav_scl = 1.16
+	elif is_airborne:
+		halo_scl = 1.16
+		halo_rot = Vector3(0.18, 0.0, 0.0)
+		grav_scl = 1.28 + sin(t * 4.5) * 0.08
+		grav_y_off = 0.10
+	elif is_dashing:
+		halo_scl = 1.04
+		halo_rot = Vector3(-0.32, 0.0, 0.0)
+		grav_scl = 1.12
+	elif is_moving:
+		var spd_h: float = clampf(spd_ratio, 0.0, 1.35)
+		halo_rot = Vector3(-0.14 * spd_h, 0.0, 0.0)
+		grav_scl = 1.0 + 0.08 * spd_h
+	elif is_braking:
+		halo_rot = Vector3(0.18, 0.0, 0.0)
+
+	_lerp_scale(halo_center, Vector3.ONE * halo_scl, blend)
+	_lerp_rot(halo_center, halo_rot, blend)
+	if is_instance_valid(grav_ring):
+		grav_ring.scale = grav_ring.scale.lerp(Vector3.ONE * grav_scl, blend)
+		var base_grav_y: float = float(grav_ring.get_meta("base_hover_y", -0.62))
+		grav_ring.position.y = lerpf(grav_ring.position.y, base_grav_y + sin(t * 4.2) * 0.045 + grav_y_off, blend)
 
 	# 6 Orbiting Glossy Obsidian Truth-Seeking Orbs
 	var tso_pivot: Node3D = anim_parts.get("tso_pivot") as Node3D
 	if is_instance_valid(tso_pivot):
-		tso_pivot.rotation.z += dt * (2.2 if is_attacking else 0.95)
+		var orb_spin: float = 0.95
+		if is_downed:
+			orb_spin = 0.2
+		elif is_stunned:
+			orb_spin = -1.4
+		elif is_attacking or is_charging:
+			orb_spin = 2.6
+		elif is_guarding:
+			orb_spin = 0.75
+		tso_pivot.rotation.z += dt * orb_spin
+
 	var tso_orbs: Array = anim_parts.get("tso_orbs", [])
 	for o_item in tso_orbs:
 		var od: Dictionary = o_item as Dictionary
@@ -1348,14 +2287,61 @@ static func _animate_rinnegan(
 		var ang: float = float(od.get("angle", 0.0))
 		var base_r: float = float(od.get("radius", 0.64))
 		var idx: int = int(od.get("index", 0))
-		var r_cur: float = base_r + (0.14 if is_attacking else sin(t * 3.4 + float(idx)) * 0.04)
-		var z_off: float = 0.28 if (is_attacking and attack_phase == "active") else sin(t * 2.8 + float(idx) * 1.1) * 0.07
-		var target_pos := Vector3(cos(ang) * r_cur, sin(ang) * r_cur, z_off)
-		orb.position = orb.position.lerp(target_pos, blend)
+		var r_cur: float = base_r + sin(t * 3.4 + float(idx)) * 0.04
+		var z_off: float = sin(t * 2.8 + float(idx) * 1.1) * 0.07
+		var y_shift: float = 0.0
 		var pulse: float = 1.0 + sin(t * 5.2 + float(idx)) * 0.10
+
+		if is_downed:
+			r_cur = base_r * 1.12
+			y_shift = -0.34
+			z_off = 0.10
+			pulse = 0.85
+		elif is_stunned:
+			r_cur = base_r * 1.26 + sin(float(idx) * 2.3) * 0.12
+			z_off = -0.14 + tremor * 0.10
+		elif is_shinra:
+			if attack_phase == "windup":
+				r_cur = lerpf(base_r, 0.34, phase_prog)
+				z_off = 0.08
+			elif attack_phase == "active":
+				r_cur = lerpf(0.60, 1.38, sqrt(phase_prog))
+				z_off = 0.14
+				pulse = 1.24
+			else:
+				r_cur = lerpf(1.10, base_r, phase_prog)
+		elif is_pull:
+			if attack_phase == "windup":
+				r_cur = 1.06
+				z_off = 0.24
+			elif attack_phase == "active":
+				r_cur = lerpf(0.95, 0.24, phase_prog)
+				z_off = 0.62
+				pulse = 1.18
+			else:
+				r_cur = lerpf(0.38, base_r, phase_prog)
+				z_off = lerpf(0.42, 0.0, phase_prog)
+		elif is_attacking:
+			r_cur = base_r + 0.14
+			z_off = 0.36 if attack_phase == "active" else 0.10
+		elif is_guarding:
+			# Converge 6 TSO orbs in front (+Z) defensive barrier!
+			r_cur = 0.44
+			z_off = 0.88
+			pulse = 1.14
+		elif is_airborne:
+			r_cur = base_r + 0.14
+			y_shift = 0.14
+			z_off = 0.04
+		elif is_dashing:
+			r_cur = base_r * 0.90
+			z_off = -0.10
+
+		var target_pos := Vector3(cos(ang) * r_cur, sin(ang) * r_cur + y_shift, z_off)
+		orb.position = orb.position.lerp(target_pos, blend)
 		orb.scale = orb.scale.lerp(Vector3.ONE * pulse, blend)
 
-	# 6 Floating Black Chakra Receiver Spears: hover around shoulders, snap & aim dead-forward on attack!
+	# 6 Floating Black Chakra Receiver Spears
 	var spears: Array = anim_parts.get("spears", [])
 	for s_item in spears:
 		var sd: Dictionary = s_item as Dictionary
@@ -1364,6 +2350,7 @@ static func _animate_rinnegan(
 			continue
 		var bpos: Vector3 = sd.get("base_pos", Vector3.ZERO)
 		var irot: Vector3 = sd.get("idle_rot", Vector3.ZERO)
+		var side: float = float(sd.get("side", 1.0))
 		var idx: int = int(sd.get("index", 0))
 		var tier: int = int(sd.get("tier", 0))
 
@@ -1372,23 +2359,76 @@ static func _animate_rinnegan(
 		var target_rot: Vector3 = irot + Vector3(sin(t * 3.0 + float(idx)) * 0.05, 0.0, 0.0)
 		var sp_blend: float = blend
 
-		if is_attacking:
+		if is_downed:
+			target_pos = Vector3(bpos.x * 1.12, bpos.y - 0.36, bpos.z + 0.12)
+			target_rot = Vector3(0.65, side * 0.35, -side * 0.45)
+		elif is_stunned:
+			sp_blend = clampf(dt * 24.0, 0.0, 1.0)
+			target_pos = bpos + Vector3(side * 0.18 + tremor * 0.06, hover_y + tremor * 0.06, -0.18)
+			target_rot = irot + Vector3(-0.35 + tremor * 0.18, side * 0.45, -side * 0.32 + tremor * 0.16)
+		elif is_shinra:
+			# 360-degree radial repulsion burst!
+			var rad_ang: float = (float(idx) / 6.0) * TAU + 0.35
 			if attack_phase == "windup":
-				# Aim dead-forward (+Z) and draw slightly back to coil!
+				sp_blend = clampf(dt * 18.0, 0.0, 1.0)
+				target_pos = Vector3(cos(rad_ang) * 0.34, 0.38 + sin(rad_ang) * 0.24, -0.18)
+				target_rot = Vector3(-sin(rad_ang) * 0.85, cos(rad_ang) * 0.85, 0.0)
+			elif attack_phase == "active":
+				sp_blend = clampf(dt * 24.0, 0.0, 1.0)
+				var burst_r: float = lerpf(0.55, 1.25, phase_prog)
+				target_pos = Vector3(cos(rad_ang) * burst_r, 0.38 + sin(rad_ang) * burst_r * 0.72, 0.12)
+				target_rot = Vector3(-sin(rad_ang) * 1.15, cos(rad_ang) * 1.15, 0.0)
+			else:
+				target_rot = irot * 0.5
+				target_pos = bpos + Vector3(0.0, hover_y, 0.06)
+		elif is_pull:
+			# Inward gravitational pull toward focal center!
+			if attack_phase == "windup":
+				sp_blend = clampf(dt * 18.0, 0.0, 1.0)
+				target_pos = Vector3(bpos.x * 1.42, bpos.y + 0.12, 0.04)
+				target_rot = Vector3(deg_to_rad(10.0 - float(tier) * 10.0), deg_to_rad(-side * 28.0), 0.0)
+			elif attack_phase == "active":
+				sp_blend = clampf(dt * 24.0, 0.0, 1.0)
+				target_pos = Vector3(side * lerpf(0.75, 0.22, phase_prog), lerpf(bpos.y, 0.42, phase_prog * 0.5), lerpf(0.05, 0.55, phase_prog))
+				target_rot = Vector3(deg_to_rad(6.0 - float(tier) * 6.0), deg_to_rad(-side * 16.0), 0.0)
+			else:
+				target_rot = irot * 0.4
+				target_pos = bpos + Vector3(0.0, hover_y, 0.10)
+		elif is_attacking:
+			# Forward spear barrage using phase_prog
+			if attack_phase == "windup":
 				target_rot = Vector3.ZERO
-				target_pos = bpos + Vector3(0.0, hover_y * 0.4, -0.14)
+				target_pos = bpos + Vector3(0.0, hover_y * 0.4, -0.18)
 				sp_blend = clampf(dt * 16.0, 0.0, 1.0)
 			elif attack_phase == "active":
-				# Launch all 6 spears dead-forward (+Z) in staggered barrage!
+				var wave_t: float = clampf(phase_prog * 1.5 - float(idx) * 0.07, 0.0, 1.0)
 				target_rot = Vector3.ZERO
-				target_pos = bpos + Vector3(0.0, hover_y * 0.2, 0.36 + float(tier) * 0.08)
+				target_pos = bpos + Vector3(0.0, hover_y * 0.2, lerpf(0.04, 0.58 + float(tier) * 0.10, wave_t))
 				sp_blend = clampf(dt * 24.0, 0.0, 1.0)
 			else:
 				target_rot = irot * 0.4
 				target_pos = bpos + Vector3(0.0, hover_y, 0.08)
+		elif is_guarding:
+			# Converge all 6 spears in front (+Z) interlocking defensive lattice!
+			sp_blend = clampf(dt * 18.0, 0.0, 1.0)
+			target_pos = Vector3(side * (0.28 + float(tier) * 0.11), 0.16 + float(tier) * 0.22, 0.46)
+			target_rot = Vector3(deg_to_rad(14.0 - float(tier) * 14.0), deg_to_rad(-side * 34.0), deg_to_rad(side * 24.0))
+		elif is_airborne:
+			target_pos = Vector3(bpos.x * 1.14, bpos.y + 0.12 + hover_y, bpos.z - 0.04)
+			target_rot = Vector3(irot.x - 0.14, irot.y * 1.2, irot.z)
 		elif is_dashing:
 			target_rot = Vector3(deg_to_rad(-6.0), 0.0, 0.0)
-			target_pos = bpos + Vector3(0.0, hover_y, 0.10)
+			target_pos = bpos + Vector3(0.0, hover_y, 0.14)
+		elif is_moving:
+			var spd_s: float = clampf(spd_ratio, 0.0, 1.35)
+			target_rot = irot.lerp(Vector3(deg_to_rad(-8.0), 0.0, 0.0), clampf(spd_s * 0.7, 0.0, 1.0))
+			target_pos = bpos + Vector3(0.0, hover_y, 0.08 * spd_s)
+		elif is_aiming:
+			target_rot = Vector3.ZERO
+			target_pos = bpos + Vector3(0.0, hover_y * 0.5, 0.10)
+		elif is_braking:
+			target_rot = irot + Vector3(0.22, side * 0.18, 0.0)
+			target_pos = bpos + Vector3(side * 0.08, hover_y, -0.06)
 
 		sp.position = sp.position.lerp(target_pos, sp_blend)
 		sp.rotation = sp.rotation.lerp(target_rot, sp_blend)

@@ -662,7 +662,8 @@ static func spawn_hit_sparks(
 	color: Color,
 	count: int = 10,
 	spread: float = 2.4,
-	duration: float = 0.22
+	duration: float = 0.22,
+	hit_dir: Vector3 = Vector3.ZERO
 ) -> void:
 	if parent == null:
 		return
@@ -712,6 +713,11 @@ static func spawn_hit_sparks(
 
 	var dirs: Array = []
 	var dists := PackedFloat32Array()
+	var has_dir := hit_dir.length_squared() > 0.0001
+	var hd := hit_dir.normalized() if has_dir else Vector3.FORWARD
+	var basis_up := Vector3.UP if absf(hd.y) < 0.92 else Vector3.RIGHT
+	var tangent := hd.cross(basis_up).normalized()
+	var bitangent := hd.cross(tangent).normalized()
 	parent.add_child(root)
 	root.global_position = world_pos
 	for i in 7:
@@ -725,8 +731,16 @@ static func spawn_hit_sparks(
 		var sm: MeshInstance3D = spark_meshes[i]
 		sm.scale = Vector3(1.0, randf_range(0.46, 0.74), 1.0)
 		var angle := (TAU * float(i) / float(maxi(1, spark_count))) + randf_range(-0.22, 0.22)
-		var elev := randf_range(-0.35, 0.65)
-		var dir := Vector3(cos(angle), elev, sin(angle)).normalized()
+		var dir: Vector3
+		if has_dir:
+			var radial := tangent * cos(angle) + bitangent * sin(angle)
+			if i % 4 != 0:
+				dir = (hd * randf_range(0.65, 1.35) + radial * randf_range(0.42, 0.85)).normalized()
+			else:
+				dir = (radial * randf_range(0.85, 1.1) + hd * randf_range(-0.18, 0.24)).normalized()
+		else:
+			var elev := randf_range(-0.35, 0.65)
+			dir = Vector3(cos(angle), elev, sin(angle)).normalized()
 		var up := Vector3.UP if absf(dir.y) < 0.92 else Vector3.RIGHT
 		piv.look_at(world_pos + dir, up)
 		dirs.append(dir)
@@ -750,7 +764,8 @@ static func spawn_shockwave_ring(
 	color: Color,
 	start_radius: float = 0.45,
 	end_scale: float = 4.2,
-	duration: float = 0.26
+	duration: float = 0.26,
+	hit_dir: Vector3 = Vector3.UP
 ) -> void:
 	if not _can_spawn_vfx(parent):
 		return
@@ -764,6 +779,13 @@ static func spawn_shockwave_ring(
 
 	parent.add_child(mi)
 	mi.global_position = world_pos
+	var n := hit_dir.normalized() if hit_dir.length_squared() > 0.0001 else Vector3.UP
+	if n.dot(Vector3.UP) > 0.995:
+		mi.basis = Basis.IDENTITY
+	elif n.dot(Vector3.UP) < -0.995:
+		mi.basis = Basis(Vector3.RIGHT, PI)
+	else:
+		mi.basis = Basis(Quaternion(Vector3.UP, n))
 	mi.scale = Vector3(start_radius, start_radius * 0.30, start_radius)
 
 	var tw := mi.create_tween()
@@ -771,6 +793,24 @@ static func spawn_shockwave_ring(
 	tw.tween_property(mi, "scale", Vector3(start_radius * end_scale, start_radius * 0.10, start_radius * end_scale), duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.tween_property(mat, "albedo_color:a", 0.0, duration)
 	tw.chain().tween_callback(Callable(VfxHelper, "_recycle_entry").bind(mi, _pool_ring, entry, 24))
+
+static func spawn_directional_impact(
+	parent: Node,
+	hit_pos: Vector3,
+	hit_dir: Vector3,
+	color: Color,
+	is_heavy: bool = false,
+	is_guard_broken: bool = false
+) -> void:
+	if parent == null:
+		return
+	var hd := hit_dir.normalized() if hit_dir.length_squared() > 0.0001 else Vector3.FORWARD
+	var col := Color(1.0, 0.78, 0.22) if is_guard_broken else (color.lightened(0.28) if is_heavy else color)
+	var cnt := 12 if is_guard_broken else (9 if is_heavy else 6)
+	var spread := 3.1 if is_guard_broken else (2.5 if is_heavy else 1.85)
+	spawn_hit_sparks(parent, hit_pos, col, cnt, spread, 0.22 if is_heavy else 0.17, hd)
+	if is_heavy or is_guard_broken:
+		spawn_shockwave_ring(parent, hit_pos, col, 0.38 if is_guard_broken else 0.30, 3.6 if is_guard_broken else 2.8, 0.22, hd)
 
 static func _create_dust_entry() -> Dictionary:
 	var mat := _make_cel_smoke_mat(Color(0.96, 0.96, 0.98), Color(0.58, 0.63, 0.74), Color(1.0, 1.0, 1.0), 0.07)

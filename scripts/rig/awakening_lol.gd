@@ -11,6 +11,7 @@ extends RefCounted
 
 const MB := preload("res://scripts/rig/rig_mesh_builder.gd")
 const CSD := preload("res://scripts/character_style_data.gd")
+const _EMPTY_ARR: Array = []
 
 
 static func build(root: Node3D, _rig: Node, _form_id: String, accent_col: Color, accessory_id: int) -> Dictionary:
@@ -209,30 +210,43 @@ static func _build_leesin_storm_dragon(root: Node3D, _rig: Node, _accent_col: Co
 	var leg_l := Node3D.new()
 	leg_l.name = "LeeLegL"
 	leg_l.position = Vector3(-0.135, -0.08, 0.03)
-	leg_l.rotation_degrees = Vector3(-12.0, -14.0, -10.0)
+	var leg_l_rot := Vector3(deg_to_rad(-12.0), deg_to_rad(-14.0), deg_to_rad(-10.0))
+	leg_l.rotation = leg_l_rot
 	body_root.add_child(leg_l)
 
 	var leg_r := Node3D.new()
 	leg_r.name = "LeeLegR"
 	leg_r.position = Vector3(0.145, -0.08, -0.03)
-	leg_r.rotation_degrees = Vector3(10.0, 16.0, 12.0)
+	var leg_r_rot := Vector3(deg_to_rad(10.0), deg_to_rad(16.0), deg_to_rad(12.0))
+	leg_r.rotation = leg_r_rot
 	body_root.add_child(leg_r)
 
+	var knee_l: Node3D = null
+	var knee_r: Node3D = null
 	for li in 2:
-		var leg_node: Node3D = leg_l if li == 0 else leg_r
-		# Loose martial pants upper-leg down to below knee (-0.42)
+		var is_right_leg: bool = (li == 1)
+		var leg_node: Node3D = leg_r if is_right_leg else leg_l
+		# Loose martial pants upper-leg down to below knee (-0.44)
 		MB.add_mesh(leg_node, MB.build_lofted_tube(
 			PackedVector3Array([Vector3(0.0, 0.04, 0.0), Vector3(0.0, -0.22, 0.01), Vector3(0.0, -0.44, 0.0)]),
 			PackedFloat32Array([0.098, 0.112, 0.086]), 12, true, true, Vector2(1.06, 1.0)
 		), gi_navy_mat)
-		# Tight glowing cyan-white shin wraps (-0.42 .. -0.75)
-		MB.add_mesh(leg_node, MB.build_lofted_tube(
-			PackedVector3Array([Vector3(0.0, -0.40, 0.0), Vector3(0.0, -0.58, 0.01), Vector3(0.0, -0.76, -0.01)]),
+		var knee_node := Node3D.new()
+		knee_node.name = "LeeKneeR" if is_right_leg else "LeeKneeL"
+		knee_node.position = Vector3(0.0, -0.41, 0.0)
+		leg_node.add_child(knee_node)
+		if is_right_leg:
+			knee_r = knee_node
+		else:
+			knee_l = knee_node
+		# Tight glowing cyan-white shin wraps (shifted +0.41 relative to knee at y=-0.41)
+		MB.add_mesh(knee_node, MB.build_lofted_tube(
+			PackedVector3Array([Vector3(0.0, 0.01, 0.0), Vector3(0.0, -0.17, 0.01), Vector3(0.0, -0.35, -0.01)]),
 			PackedFloat32Array([0.072, 0.062, 0.048]), 10, true, true
 		), bandage_glow_mat)
-		# Sleek navy & silver martial slipper (sole at ~-0.84 -> world -0.90)
-		MB.add_mesh(leg_node, MB.build_lofted_tube(
-			PackedVector3Array([Vector3(0.0, -0.785, -0.03), Vector3(0.0, -0.790, 0.07), Vector3(0.0, -0.795, 0.16)]),
+		# Sleek navy & silver martial slipper (shifted +0.41 so sole still rests at world y=-0.90)
+		MB.add_mesh(knee_node, MB.build_lofted_tube(
+			PackedVector3Array([Vector3(0.0, -0.375, -0.03), Vector3(0.0, -0.380, 0.07), Vector3(0.0, -0.385, 0.16)]),
 			PackedFloat32Array([0.048, 0.052, 0.036]), 10, true, true, Vector2(1.10, 0.72)
 		), gi_navy_mat)
 
@@ -251,6 +265,10 @@ static func _build_leesin_storm_dragon(root: Node3D, _rig: Node, _accent_col: Co
 	arm_r.rotation = arm_r_rot
 	body_root.add_child(arm_r)
 
+	var fore_l: Node3D = null
+	var fore_r: Node3D = null
+	var fore_l_rot := Vector3(deg_to_rad(-54.0), deg_to_rad(22.0), deg_to_rad(12.0))
+	var fore_r_rot := Vector3(deg_to_rad(-74.0), deg_to_rad(-18.0), deg_to_rad(-10.0))
 	var fist_glows: Array = []
 	for ai in 2:
 		var is_right: bool = (ai == 1)
@@ -262,10 +280,14 @@ static func _build_leesin_storm_dragon(root: Node3D, _rig: Node, _accent_col: Co
 			PackedFloat32Array([0.068, 0.058, 0.046]), 10, true, true
 		), skin_mat)
 		var fore := Node3D.new()
-		fore.name = "Forearm"
+		fore.name = "ForearmR" if is_right else "ForearmL"
 		fore.position = Vector3(0.0, -0.24, 0.0)
-		fore.rotation_degrees = Vector3(-74.0, -18.0, -10.0) if is_right else Vector3(-54.0, 22.0, 12.0)
+		fore.rotation = fore_r_rot if is_right else fore_l_rot
 		arm_node.add_child(fore)
+		if is_right:
+			fore_r = fore
+		else:
+			fore_l = fore
 		# Glowing cyan-white wrapped forearm + coiled lightning band
 		MB.add_mesh(fore, MB.build_lofted_tube(
 			PackedVector3Array([Vector3(0.0, 0.02, 0.0), Vector3(0.0, -0.14, 0.0), Vector3(0.0, -0.23, 0.0)]),
@@ -495,13 +517,28 @@ static func _build_leesin_storm_dragon(root: Node3D, _rig: Node, _accent_col: Co
 		"variant": "leesin",
 		"root": root,
 		"body_root": body_root,
+		"head_fx": head_fx,
+		"leg_l": leg_l,
+		"leg_r": leg_r,
+		"leg_l_rot": leg_l_rot,
+		"leg_r_rot": leg_r_rot,
+		"knee_l": knee_l,
+		"knee_r": knee_r,
 		"arm_l": arm_l,
 		"arm_r": arm_r,
 		"arm_l_rot": arm_l_rot,
 		"arm_r_rot": arm_r_rot,
+		"fore_l": fore_l,
+		"fore_r": fore_r,
+		"fore_l_rot": fore_l_rot,
+		"fore_r_rot": fore_r_rot,
 		"dragon_root": dragon_root,
 		"dragon_head": dragon_head,
 		"dragon_jaw": dragon_jaw,
+		"tail_p0": tail_p0,
+		"tail_p1": tail_p1,
+		"tail_p0_rot": t_r0,
+		"tail_p1_rot": t_r1,
 		"head_base_pos": head_base_pos,
 		"head_base_rot": head_base_rot,
 		"lightning_arcs": lightning_arcs,
@@ -509,6 +546,7 @@ static func _build_leesin_storm_dragon(root: Node3D, _rig: Node, _accent_col: Co
 	}
 	var palette: Dictionary = {
 		"primary": Color.html("#1B2642"),
+		"rim": Color.html("#3ED8FF"),
 		"primary_rim": Color.html("#3ED8FF"),
 		"secondary": Color.html("#D4DFEE"),
 		"hair": Color.html("#ECFFFF"),
@@ -529,85 +567,448 @@ static func _build_leesin_storm_dragon(root: Node3D, _rig: Node, _accent_col: Co
 
 
 static func _anim_leesin(t: float, dt: float, state: int, attack_phase: String, attack_id: String, anim_parts: Dictionary) -> void:
+	var spd_ratio: float = float(anim_parts.get("_move_speed_ratio", 1.0 if (state == 1 or state == 2 or state == 5) else 0.0))
+	var on_floor: bool = bool(anim_parts.get("_is_on_floor", true))
+	var atk_prog: float = float(anim_parts.get("_attack_progress", 0.5))
+	var phase_prog: float = float(anim_parts.get("_phase_progress", 0.5))
+	var hit_t: float = float(anim_parts.get("_hit_reaction_timer", 0.0))
+
+	var is_move: bool = (state == 1) and on_floor
 	var is_dash: bool = (state == 2 or state == 5)
+	var is_brake: bool = (state == 3)
 	var is_attack: bool = (state == 4)
-	var is_windup: bool = is_attack and attack_phase == "windup"
+	var is_windup: bool = is_attack and (attack_phase == "windup" or attack_phase == "startup")
 	var is_active: bool = is_attack and attack_phase == "active"
-	var is_dragon_ult: bool = attack_id in ["z_dragon_kick", "a_s_leesin_q", "d_x", "x1"]
-	var blend: float = clampf(dt * (20.0 if is_active else 10.0), 0.0, 1.0)
+	var is_recovery: bool = is_attack and not is_windup and not is_active
+	var is_guard: bool = (state == 8)
+	var is_stun: bool = (state == 9)
+	var is_down: bool = (state == 10)
+	var is_charge: bool = (state == 11)
+	var is_aim: bool = (state == 15)
+	var is_jump: bool = (not on_floor) and not is_attack and not is_dash and not is_stun and not is_down
+
+	var is_kick: bool = (attack_id == "z_dragon_kick" or attack_id == "a_s_leesin_q2" or attack_id == "j_z_tempest" or attack_id == "d_x" or attack_id == "c3" or attack_id == "c4" or attack_id == "c5" or attack_id == "air_c" or attack_id == "air_x" or attack_id == "x2")
+	var is_slam: bool = (attack_id == "a_b_leesin_e" or attack_id == "x3")
+	var is_dragon_ult: bool = (attack_id == "z_dragon_kick" or attack_id == "a_s_leesin_q2" or attack_id == "a_b_leesin_e")
+	var is_right_strike: bool = (attack_id == "c2" or attack_id == "x1" or attack_id == "d_z_safeguard")
+	var blend: float = clampf(dt * (26.0 if is_active else (18.0 if (is_windup or is_stun) else 12.0)), 0.0, 1.0)
+
+	var al_base: Vector3 = anim_parts.get("arm_l_rot", Vector3.ZERO)
+	var ar_base: Vector3 = anim_parts.get("arm_r_rot", Vector3.ZERO)
+	var fl_base: Vector3 = anim_parts.get("fore_l_rot", Vector3.ZERO)
+	var fr_base: Vector3 = anim_parts.get("fore_r_rot", Vector3.ZERO)
+	var ll_base: Vector3 = anim_parts.get("leg_l_rot", Vector3.ZERO)
+	var lr_base: Vector3 = anim_parts.get("leg_r_rot", Vector3.ZERO)
+
+	var bounce: float = sin(t * 4.8)
+	var body_pos := Vector3(0.0, -0.02 + bounce * 0.018, 0.0)
+	var body_rot := Vector3(0.03, 0.18 + sin(t * 2.4) * 0.05, 0.0)
+	var head_rot := Vector3(0.04, -body_rot.y * 0.75, 0.0)
+
+	var arm_l_t: Vector3 = al_base + Vector3(bounce * 0.05, 0.0, 0.0)
+	var arm_r_t: Vector3 = ar_base + Vector3(-bounce * 0.05, 0.0, 0.0)
+	var fore_l_t: Vector3 = fl_base + Vector3(bounce * 0.04, 0.0, 0.0)
+	var fore_r_t: Vector3 = fr_base - Vector3(bounce * 0.04, 0.0, 0.0)
+	var leg_l_t: Vector3 = ll_base + Vector3(-0.08 + bounce * 0.03, 0.0, 0.0)
+	var leg_r_t: Vector3 = lr_base + Vector3(0.06 - bounce * 0.03, 0.0, 0.0)
+	var knee_l_t := Vector3(0.24 - bounce * 0.04, 0.0, 0.0)
+	var knee_r_t := Vector3(0.22 - bounce * 0.04, 0.0, 0.0)
+
+	var base_p: Vector3 = anim_parts.get("head_base_pos", Vector3(0.42, 0.90, -0.06))
+	var base_r: Vector3 = anim_parts.get("head_base_rot", Vector3.ZERO)
+	var d_root_y: float = sin(t * 3.8) * 0.035
+	var d_root_rot := Vector3(0.0, sin(t * 2.4) * 0.06, 0.0)
+	var d_pos: Vector3 = base_p + Vector3(0.0, sin(t * 4.4) * 0.035, cos(t * 3.2) * 0.025)
+	var d_rot: Vector3 = base_r + Vector3(sin(t * 3.6) * 0.05, sin(t * 2.4) * 0.07, 0.0)
+	var d_scl := Vector3.ONE
+	var jaw_deg: float = 11.0 + sin(t * 4.6) * 3.0
+
+	if is_down:
+		body_pos = Vector3(0.0, -0.34, 0.0)
+		body_rot = Vector3(-1.26, 0.0, 0.10)
+		head_rot = Vector3(0.18, 0.0, 0.0)
+		arm_l_t = Vector3(-0.20, 0.0, -0.65)
+		arm_r_t = Vector3(-0.20, 0.0, 0.65)
+		fore_l_t = Vector3(-0.30, 0.0, 0.0)
+		fore_r_t = Vector3(-0.30, 0.0, 0.0)
+		leg_l_t = Vector3(-0.14, 0.0, -0.14)
+		leg_r_t = Vector3(-0.14, 0.0, 0.14)
+		knee_l_t = Vector3(0.28, 0.0, 0.0)
+		knee_r_t = Vector3(0.28, 0.0, 0.0)
+		d_root_y = -0.16
+		d_root_rot = Vector3(-0.18, 0.0, 0.0)
+		d_pos = base_p + Vector3(0.0, -0.10, -0.05)
+		d_rot = base_r + Vector3(deg_to_rad(18.0), 0.0, 0.0)
+		jaw_deg = 8.0
+	elif is_stun:
+		var shake: float = sin(t * 38.0) * 0.14
+		body_pos = Vector3(0.0, -0.04, -0.04)
+		body_rot = Vector3(-0.42, 0.0, shake)
+		head_rot = Vector3(-0.34, shake * 0.7, 0.0)
+		arm_l_t = Vector3(-0.35, 0.0, -0.68)
+		arm_r_t = Vector3(-0.35, 0.0, 0.68)
+		fore_l_t = Vector3(-0.65, 0.0, 0.0)
+		fore_r_t = Vector3(-0.65, 0.0, 0.0)
+		leg_l_t = Vector3(-0.32, -0.10, -0.14)
+		leg_r_t = Vector3(0.26, 0.10, 0.14)
+		knee_l_t = Vector3(0.48, 0.0, 0.0)
+		knee_r_t = Vector3(0.36, 0.0, 0.0)
+		d_pos = base_p + Vector3(0.06, 0.05, -0.14)
+		d_rot = base_r + Vector3(deg_to_rad(-18.0), 0.0, shake * 0.6)
+		jaw_deg = 26.0
+	elif is_attack:
+		var sp: float = 1.0 - pow(1.0 - clampf(phase_prog, 0.0, 1.0), 2.5)
+		var rec_p: float = clampf(phase_prog if phase_prog > 0.0 else atk_prog, 0.0, 1.0)
+		if is_kick:
+			if is_windup:
+				body_pos.y = -0.04
+				body_rot = Vector3(0.06, 0.52, -0.10)
+				head_rot = Vector3(0.04, -0.45, 0.0)
+				leg_r_t = Vector3(-0.75, 0.18, 0.24)
+				knee_r_t = Vector3(1.75, 0.0, 0.0)
+				leg_l_t = Vector3(-0.18, -0.22, -0.08)
+				knee_l_t = Vector3(0.42, 0.0, 0.0)
+				arm_l_t = Vector3(-0.72, 0.26, -0.20)
+				fore_l_t = Vector3(-1.45, 0.20, 0.0)
+				arm_r_t = Vector3(-0.45, -0.22, 0.28)
+				fore_r_t = Vector3(-1.55, -0.18, 0.0)
+				d_pos = base_p + Vector3(0.06, 0.06, -0.12)
+				d_rot = base_r + Vector3(deg_to_rad(-18.0), deg_to_rad(-10.0), 0.0)
+				jaw_deg = 26.0
+			elif is_active:
+				if attack_id == "air_x":
+					body_pos.y = 0.02
+					body_rot = Vector3(0.42, -0.35 * sp, 0.18)
+					head_rot = Vector3(-0.28, 0.28 * sp, 0.0)
+					leg_r_t = Vector3(lerpf(-0.95, -1.32, sp), 0.0, 0.22)
+					knee_r_t = Vector3(0.10, 0.0, 0.0)
+					leg_l_t = Vector3(0.32, -0.10, -0.12)
+					knee_l_t = Vector3(0.65, 0.0, 0.0)
+				else:
+					body_pos.y = 0.08 if attack_id in ["z_dragon_kick", "a_s_leesin_q2", "x2"] else 0.02
+					body_rot = Vector3(-0.16, lerpf(0.10, -0.82, sp), 0.34 * sp)
+					head_rot = Vector3(0.06, -body_rot.y * 0.85, -0.20 * sp)
+					leg_r_t = Vector3(lerpf(-0.90, -1.68, sp), 0.0, 0.42)
+					knee_r_t = Vector3(lerpf(1.20, 0.05, sp), 0.0, 0.0)
+					leg_l_t = Vector3(0.18, -0.25, -0.10)
+					knee_l_t = Vector3(0.30, 0.0, 0.0)
+				arm_l_t = Vector3(-0.75, 0.25, -0.35)
+				fore_l_t = Vector3(-1.35, 0.20, 0.0)
+				arm_r_t = Vector3(0.35, -0.20, 0.45)
+				fore_r_t = Vector3(-0.85, 0.0, 0.0)
+				d_pos = base_p + Vector3(-0.08, -0.02, 0.24 if is_dragon_ult else 0.18)
+				d_rot = Vector3(deg_to_rad(16.0), deg_to_rad(-6.0), 0.0)
+				d_scl = Vector3.ONE * (1.26 if is_dragon_ult else 1.16)
+				jaw_deg = 46.0 if is_dragon_ult else 38.0
+			else:
+				body_pos.y = lerpf(0.04, -0.02, rec_p)
+				body_rot = Vector3(0.04, lerpf(-0.42, 0.18, rec_p), lerpf(0.16, 0.0, rec_p))
+				head_rot = Vector3(0.04, -body_rot.y * 0.75, 0.0)
+				leg_r_t = lr_base.lerp(Vector3(-0.45, 0.10, 0.20), 1.0 - rec_p)
+				knee_r_t = Vector3(lerpf(0.55, 0.22, rec_p), 0.0, 0.0)
+				d_pos = base_p + Vector3(-0.04 * (1.0 - rec_p), 0.0, 0.12 * (1.0 - rec_p))
+				jaw_deg = lerpf(32.0, 12.0, rec_p)
+		elif is_slam:
+			if is_windup:
+				body_pos.y = 0.10
+				body_rot = Vector3(-0.22, 0.0, 0.0)
+				head_rot = Vector3(0.10, 0.0, 0.0)
+				arm_l_t = Vector3(-2.35, 0.15, -0.22)
+				arm_r_t = Vector3(-2.35, -0.15, 0.22)
+				fore_l_t = Vector3(-0.45, 0.0, 0.0)
+				fore_r_t = Vector3(-0.45, 0.0, 0.0)
+				leg_l_t = Vector3(-0.45, -0.10, -0.16)
+				leg_r_t = Vector3(-0.45, 0.10, 0.16)
+				knee_l_t = Vector3(0.85, 0.0, 0.0)
+				knee_r_t = Vector3(0.85, 0.0, 0.0)
+				d_pos = base_p + Vector3(0.0, 0.14, -0.10)
+				d_rot = base_r + Vector3(deg_to_rad(-22.0), 0.0, 0.0)
+				jaw_deg = 28.0
+			elif is_active:
+				body_pos = Vector3(0.0, -0.20, 0.10)
+				body_rot = Vector3(0.46, 0.0, 0.0)
+				head_rot = Vector3(-0.32, 0.0, 0.0)
+				arm_l_t = Vector3(-0.92, 0.24, -0.18)
+				arm_r_t = Vector3(-0.92, -0.24, 0.18)
+				fore_l_t = Vector3(-0.12, 0.0, 0.0)
+				fore_r_t = Vector3(-0.12, 0.0, 0.0)
+				leg_l_t = Vector3(-0.48, -0.18, -0.24)
+				leg_r_t = Vector3(-0.48, 0.18, 0.24)
+				knee_l_t = Vector3(1.05, 0.0, 0.0)
+				knee_r_t = Vector3(1.05, 0.0, 0.0)
+				d_pos = base_p + Vector3(-0.14, -0.16, 0.42)
+				d_rot = Vector3(deg_to_rad(28.0), deg_to_rad(-8.0), 0.0)
+				d_scl = Vector3.ONE * 1.22
+				jaw_deg = 44.0
+			else:
+				body_pos.y = lerpf(-0.14, -0.02, rec_p)
+				body_rot = Vector3(lerpf(0.28, 0.03, rec_p), 0.18 * rec_p, 0.0)
+				knee_l_t = Vector3(lerpf(0.80, 0.24, rec_p), 0.0, 0.0)
+				knee_r_t = Vector3(lerpf(0.80, 0.22, rec_p), 0.0, 0.0)
+		elif attack_id == "c3" and is_active:
+			var fl: float = sin(t * 42.0)
+			body_pos = Vector3(0.0, -0.04, 0.12)
+			body_rot = Vector3(0.24, fl * 0.42, 0.0)
+			head_rot = Vector3(-0.14, -fl * 0.36, 0.0)
+			arm_l_t = Vector3(-1.55 + fl * 0.20, deg_to_rad(10.0), deg_to_rad(-8.0))
+			fore_l_t = Vector3(lerpf(-1.40, -0.06, maxf(0.0, fl)), 0.0, 0.0)
+			arm_r_t = Vector3(-1.55 - fl * 0.20, deg_to_rad(-10.0), deg_to_rad(8.0))
+			fore_r_t = Vector3(lerpf(-1.40, -0.06, maxf(0.0, -fl)), 0.0, 0.0)
+			leg_l_t = Vector3(-0.42, -0.10, -0.10)
+			knee_l_t = Vector3(0.54, 0.0, 0.0)
+			leg_r_t = Vector3(0.38, 0.10, 0.10)
+			knee_r_t = Vector3(0.34, 0.0, 0.0)
+			d_pos = base_p + Vector3(-0.12, -0.02, 0.34)
+			d_rot = Vector3(deg_to_rad(14.0), deg_to_rad(-6.0), 0.0)
+			d_scl = Vector3.ONE * 1.15
+			jaw_deg = 36.0
+		else:
+			var r_atk: bool = is_right_strike
+			if is_windup:
+				body_pos.y = -0.06
+				body_rot = Vector3(0.06, 0.52 if r_atk else -0.48, 0.0)
+				head_rot = Vector3(0.04, -body_rot.y * 0.80, 0.0)
+				if r_atk:
+					arm_r_t = Vector3(0.28, -0.22, 0.28)
+					fore_r_t = Vector3(-1.82, -0.12, 0.0)
+					arm_l_t = Vector3(-0.78, 0.24, -0.20)
+					fore_l_t = Vector3(-1.35, 0.20, 0.0)
+				else:
+					arm_l_t = Vector3(0.24, 0.20, -0.26)
+					fore_l_t = Vector3(-1.80, 0.12, 0.0)
+					arm_r_t = Vector3(-0.72, -0.24, 0.20)
+					fore_r_t = Vector3(-1.35, -0.20, 0.0)
+				leg_l_t = Vector3(-0.32, -0.12, -0.10)
+				knee_l_t = Vector3(0.52, 0.0, 0.0)
+				leg_r_t = Vector3(0.30, 0.12, 0.10)
+				knee_r_t = Vector3(0.42, 0.0, 0.0)
+				d_pos = base_p + Vector3(0.05, 0.06, -0.12)
+				d_rot = base_r + Vector3(deg_to_rad(-16.0), deg_to_rad(-10.0), 0.0)
+				jaw_deg = 24.0
+			elif is_active:
+				body_pos = Vector3(0.0, -0.06, 0.12)
+				body_rot = Vector3(0.22, lerpf(0.20, -0.68, sp) if r_atk else lerpf(-0.18, 0.62, sp), 0.0)
+				head_rot = Vector3(-0.14, -body_rot.y * 0.80, 0.0)
+				if r_atk:
+					arm_r_t = Vector3(lerpf(-0.55, -1.58, sp), deg_to_rad(-10.0), deg_to_rad(8.0))
+					fore_r_t = Vector3(lerpf(-1.20, -0.06, sp), 0.0, 0.0)
+					arm_l_t = Vector3(0.22, 0.22, -0.28)
+					fore_l_t = Vector3(-1.55, 0.18, 0.0)
+					leg_l_t = Vector3(-0.48, -0.10, -0.08)
+					knee_l_t = Vector3(0.58, 0.0, 0.0)
+					leg_r_t = Vector3(0.45, 0.10, 0.08)
+					knee_r_t = Vector3(0.25, 0.0, 0.0)
+				else:
+					arm_l_t = Vector3(lerpf(-0.55, -1.58, sp), deg_to_rad(10.0), deg_to_rad(-8.0))
+					fore_l_t = Vector3(lerpf(-1.20, -0.06, sp), 0.0, 0.0)
+					arm_r_t = Vector3(0.22, -0.22, 0.28)
+					fore_r_t = Vector3(-1.55, -0.18, 0.0)
+					leg_r_t = Vector3(-0.45, 0.10, 0.08)
+					knee_r_t = Vector3(0.54, 0.0, 0.0)
+					leg_l_t = Vector3(0.42, -0.10, -0.08)
+					knee_l_t = Vector3(0.25, 0.0, 0.0)
+				d_pos = base_p + Vector3(-0.14, -0.04, 0.34)
+				d_rot = Vector3(deg_to_rad(14.0), deg_to_rad(-6.0), 0.0)
+				d_scl = Vector3.ONE * 1.15
+				jaw_deg = 36.0
+			else:
+				var from_ry: float = -0.52 if r_atk else 0.48
+				body_rot = Vector3(lerpf(0.14, 0.03, rec_p), lerpf(from_ry, 0.18, rec_p), 0.0)
+				head_rot = Vector3(0.04, -body_rot.y * 0.75, 0.0)
+				d_pos = base_p + Vector3(-0.04 * (1.0 - rec_p), 0.0, 0.12 * (1.0 - rec_p))
+				jaw_deg = lerpf(28.0, 12.0, rec_p)
+	elif is_guard:
+		body_pos = Vector3(0.0, -0.12, 0.0)
+		body_rot = Vector3(-0.06, 0.08, 0.0)
+		head_rot = Vector3(0.08, -0.06, 0.0)
+		leg_l_t = Vector3(-0.36, -0.12, -0.14)
+		knee_l_t = Vector3(0.68, 0.0, 0.0)
+		leg_r_t = Vector3(0.28, 0.12, 0.14)
+		knee_r_t = Vector3(0.62, 0.0, 0.0)
+		arm_l_t = Vector3(deg_to_rad(-68.0), deg_to_rad(32.0), deg_to_rad(-8.0))
+		fore_l_t = Vector3(deg_to_rad(-88.0), deg_to_rad(28.0), deg_to_rad(14.0))
+		arm_r_t = Vector3(deg_to_rad(-62.0), deg_to_rad(-32.0), deg_to_rad(8.0))
+		fore_r_t = Vector3(deg_to_rad(-92.0), deg_to_rad(-28.0), deg_to_rad(-14.0))
+		d_pos = base_p + Vector3(-0.08, -0.06, 0.06)
+		d_rot = base_r + Vector3(deg_to_rad(6.0), deg_to_rad(-14.0), 0.0)
+		jaw_deg = 22.0
+	elif is_dash:
+		var ds: float = sin(t * 16.0)
+		body_pos = Vector3(0.0, -0.04 + absf(ds) * 0.06, 0.0)
+		body_rot = Vector3(0.34, -ds * 0.14, 0.0)
+		head_rot = Vector3(-0.28, -body_rot.y * 0.70, 0.0)
+		leg_l_t = Vector3(-0.10 - ds * 0.98, 0.0, -0.05)
+		leg_r_t = Vector3(-0.10 + ds * 0.98, 0.0, 0.05)
+		knee_l_t = Vector3(clampf(0.32 + maxf(0.0, -ds) * 1.15, 0.18, 1.45), 0.0, 0.0)
+		knee_r_t = Vector3(clampf(0.32 + maxf(0.0, ds) * 1.15, 0.18, 1.45), 0.0, 0.0)
+		arm_l_t = Vector3(-0.42 + ds * 0.58, 0.16, -0.22)
+		arm_r_t = Vector3(-0.42 - ds * 0.58, -0.16, 0.22)
+		fore_l_t = Vector3(-1.42, 0.24, 0.0)
+		fore_r_t = Vector3(-1.42, -0.24, 0.0)
+		d_pos = base_p + Vector3(-0.08, -0.04, 0.24)
+		d_rot = Vector3(deg_to_rad(14.0), deg_to_rad(-8.0), 0.0)
+		jaw_deg = 22.0
+	elif is_move:
+		var freq: float = 11.5 * clampf(spd_ratio, 0.45, 1.35)
+		var s: float = sin(t * freq)
+		var amp: float = clampf(spd_ratio, 0.35, 1.2)
+		body_pos = Vector3(0.0, -0.05 + absf(s) * 0.055 * amp, 0.0)
+		body_rot = Vector3(0.20 * amp, -s * 0.16 * amp, 0.0)
+		head_rot = Vector3(-0.14 * amp, -body_rot.y * 0.65, 0.0)
+		leg_l_t = Vector3(-0.08 - s * 0.85 * amp, 0.0, -0.05)
+		leg_r_t = Vector3(-0.08 + s * 0.85 * amp, 0.0, 0.05)
+		knee_l_t = Vector3(clampf(0.28 + maxf(0.0, -s) * 1.10 * amp, 0.14, 1.38), 0.0, 0.0)
+		knee_r_t = Vector3(clampf(0.28 + maxf(0.0, s) * 1.10 * amp, 0.14, 1.38), 0.0, 0.0)
+		arm_l_t = Vector3(-0.36 + s * 0.56 * amp, 0.14, -0.18)
+		arm_r_t = Vector3(-0.36 - s * 0.56 * amp, -0.14, 0.18)
+		fore_l_t = Vector3(-1.35 + s * 0.22 * amp, 0.26, 0.0)
+		fore_r_t = Vector3(-1.35 - s * 0.22 * amp, -0.26, 0.0)
+		d_pos = base_p + Vector3(-0.03, -0.01, 0.08 * amp)
+		d_rot = base_r + Vector3(deg_to_rad(6.0 * amp), 0.0, 0.0)
+		jaw_deg = 16.0
+	elif is_jump:
+		body_pos = Vector3(0.0, 0.04, 0.0)
+		body_rot = Vector3(0.14, 0.12, 0.0)
+		head_rot = Vector3(-0.08, -0.10, 0.0)
+		leg_l_t = Vector3(-0.98, -0.08, -0.10)
+		knee_l_t = Vector3(1.58, 0.0, 0.0)
+		leg_r_t = Vector3(0.28, 0.08, 0.14)
+		knee_r_t = Vector3(0.32, 0.0, 0.0)
+		arm_l_t = Vector3(-1.15, 0.15, -0.45)
+		fore_l_t = Vector3(-1.05, 0.22, 0.0)
+		arm_r_t = Vector3(-0.65, -0.15, 0.52)
+		fore_r_t = Vector3(-1.15, -0.20, 0.0)
+		d_root_y = 0.08
+		d_pos = base_p + Vector3(0.0, 0.14, 0.04)
+		d_rot = base_r + Vector3(deg_to_rad(-12.0), 0.0, 0.0)
+		jaw_deg = 18.0
+	elif is_brake:
+		body_pos = Vector3(0.0, -0.10, 0.0)
+		body_rot = Vector3(-0.26, 0.18, 0.0)
+		head_rot = Vector3(0.18, -0.16, 0.0)
+		leg_l_t = Vector3(-0.58, 0.0, -0.10)
+		knee_l_t = Vector3(0.65, 0.0, 0.0)
+		leg_r_t = Vector3(0.42, 0.0, 0.10)
+		knee_r_t = Vector3(0.55, 0.0, 0.0)
+		arm_l_t = Vector3(-0.78, 0.0, -0.42)
+		arm_r_t = Vector3(-0.78, 0.0, 0.42)
+		fore_l_t = Vector3(-1.20, 0.0, 0.0)
+		fore_r_t = Vector3(-1.20, 0.0, 0.0)
+	elif is_charge:
+		body_pos = Vector3(sin(t * 24.0) * 0.015, -0.14, 0.0)
+		body_rot = Vector3(0.12, 0.16, 0.0)
+		head_rot = Vector3(-0.08, -0.14, 0.0)
+		leg_l_t = Vector3(-0.46, -0.16, -0.22)
+		leg_r_t = Vector3(-0.46, 0.16, 0.22)
+		knee_l_t = Vector3(0.92, 0.0, 0.0)
+		knee_r_t = Vector3(0.92, 0.0, 0.0)
+		arm_l_t = Vector3(0.26, 0.16, -0.28)
+		arm_r_t = Vector3(0.26, -0.16, 0.28)
+		fore_l_t = Vector3(-1.58, 0.10, 0.0)
+		fore_r_t = Vector3(-1.58, -0.10, 0.0)
+		d_pos = base_p + Vector3(-0.06, 0.10, 0.10)
+		d_scl = Vector3.ONE * 1.12
+		jaw_deg = 30.0
+	elif is_aim:
+		body_pos = Vector3(0.0, -0.06, 0.0)
+		body_rot = Vector3(0.10, 0.36, 0.0)
+		head_rot = Vector3(-0.06, -0.32, 0.0)
+		arm_l_t = Vector3(-1.38, 0.14, -0.08)
+		fore_l_t = Vector3(-0.22, 0.0, 0.0)
+		arm_r_t = Vector3(0.18, -0.18, 0.24)
+		fore_r_t = Vector3(-1.60, -0.16, 0.0)
+		leg_l_t = Vector3(-0.32, -0.10, -0.12)
+		leg_r_t = Vector3(0.30, 0.10, 0.12)
+		knee_l_t = Vector3(0.50, 0.0, 0.0)
+		knee_r_t = Vector3(0.46, 0.0, 0.0)
+
+	if hit_t > 0.0 and not is_down:
+		var h_amp: float = clampf(hit_t * 3.0, 0.0, 1.0)
+		var h_trem: float = sin(t * 46.0) * 0.10 * h_amp
+		head_rot.x -= 0.24 * h_amp
+		head_rot.z += h_trem
+		body_rot.x -= 0.16 * h_amp
+		body_rot.z += h_trem * 0.7
 
 	var body_root: Node3D = anim_parts.get("body_root") as Node3D
 	if is_instance_valid(body_root):
-		var breath: float = sin(t * 4.2) * 0.016
-		var target_rot := Vector3(0.14 if is_dash else 0.0, sin(t * 2.0) * 0.05, 0.0)
-		body_root.position.y = lerpf(body_root.position.y, breath, blend)
-		body_root.rotation = body_root.rotation.lerp(target_rot, blend)
+		body_root.position = body_root.position.lerp(body_pos, blend)
+		body_root.rotation = body_root.rotation.lerp(body_rot, blend)
+
+	var head_fx: Node3D = anim_parts.get("head_fx") as Node3D
+	if is_instance_valid(head_fx):
+		head_fx.rotation = head_fx.rotation.lerp(head_rot, blend)
 
 	var arm_l: Node3D = anim_parts.get("arm_l") as Node3D
 	var arm_r: Node3D = anim_parts.get("arm_r") as Node3D
-	var al_base: Vector3 = anim_parts.get("arm_l_rot", Vector3.ZERO)
-	var ar_base: Vector3 = anim_parts.get("arm_r_rot", Vector3.ZERO)
+	var fore_l: Node3D = anim_parts.get("fore_l") as Node3D
+	var fore_r: Node3D = anim_parts.get("fore_r") as Node3D
 	if is_instance_valid(arm_l):
-		var al_t: Vector3 = al_base + (Vector3(-0.35, 0.1, 0.0) if is_active else Vector3(sin(t * 4.2) * 0.05, 0.0, 0.0))
-		arm_l.rotation = arm_l.rotation.lerp(al_t, blend)
+		arm_l.rotation = arm_l.rotation.lerp(arm_l_t, blend)
 	if is_instance_valid(arm_r):
-		var ar_t: Vector3 = ar_base + (Vector3(-0.95, 0.15, -0.2) if is_active else Vector3(cos(t * 4.2) * 0.06, 0.0, 0.0))
-		arm_r.rotation = arm_r.rotation.lerp(ar_t, blend)
+		arm_r.rotation = arm_r.rotation.lerp(arm_r_t, blend)
+	if is_instance_valid(fore_l):
+		fore_l.rotation = fore_l.rotation.lerp(fore_l_t, blend)
+	if is_instance_valid(fore_r):
+		fore_r.rotation = fore_r.rotation.lerp(fore_r_t, blend)
+
+	var leg_l: Node3D = anim_parts.get("leg_l") as Node3D
+	var leg_r: Node3D = anim_parts.get("leg_r") as Node3D
+	var knee_l: Node3D = anim_parts.get("knee_l") as Node3D
+	var knee_r: Node3D = anim_parts.get("knee_r") as Node3D
+	if is_instance_valid(leg_l):
+		leg_l.rotation = leg_l.rotation.lerp(leg_l_t, blend)
+	if is_instance_valid(leg_r):
+		leg_r.rotation = leg_r.rotation.lerp(leg_r_t, blend)
+	if is_instance_valid(knee_l):
+		knee_l.rotation = knee_l.rotation.lerp(knee_l_t, blend)
+	if is_instance_valid(knee_r):
+		knee_r.rotation = knee_r.rotation.lerp(knee_r_t, blend)
 
 	var d_root: Node3D = anim_parts.get("dragon_root") as Node3D
 	if is_instance_valid(d_root):
-		d_root.position.y = sin(t * 3.8) * 0.035
-		d_root.rotation.y = sin(t * 2.4) * 0.06
+		d_root.position.y = lerpf(d_root.position.y, d_root_y, blend)
+		d_root.rotation = d_root.rotation.lerp(d_root_rot, blend)
 
 	var d_head: Node3D = anim_parts.get("dragon_head") as Node3D
 	var d_jaw: Node3D = anim_parts.get("dragon_jaw") as Node3D
-	var base_p: Vector3 = anim_parts.get("head_base_pos", Vector3(0.42, 0.90, -0.06))
-	var base_r: Vector3 = anim_parts.get("head_base_rot", Vector3.ZERO)
-
 	if is_instance_valid(d_head):
-		var target_pos: Vector3 = base_p + Vector3(0.0, sin(t * 4.4) * 0.035, cos(t * 3.2) * 0.025)
-		var target_rot: Vector3 = base_r + Vector3(sin(t * 3.6) * 0.05, sin(t * 2.4) * 0.07, 0.0)
-		var target_scl := Vector3.ONE
-		if is_windup:
-			target_pos = base_p + Vector3(0.05, 0.06, -0.12)
-			target_rot = base_r + Vector3(deg_to_rad(-16.0), deg_to_rad(-10.0), 0.0)
-		elif is_active:
-			var surge_z: float = 0.44 if is_dragon_ult else 0.30
-			target_pos = base_p + Vector3(-0.14, -0.05, surge_z)
-			target_rot = Vector3(deg_to_rad(14.0), deg_to_rad(-6.0), 0.0)
-			target_scl = Vector3.ONE * (1.22 if is_dragon_ult else 1.14)
-		elif is_dash:
-			target_pos = base_p + Vector3(-0.06, -0.04, 0.16)
-			target_rot = Vector3(deg_to_rad(12.0), deg_to_rad(-10.0), 0.0)
-		d_head.position = d_head.position.lerp(target_pos, blend)
-		d_head.rotation = d_head.rotation.lerp(target_rot, blend)
-		d_head.scale = d_head.scale.lerp(target_scl, blend)
-
+		d_head.position = d_head.position.lerp(d_pos, blend)
+		d_head.rotation = d_head.rotation.lerp(d_rot, blend)
+		d_head.scale = d_head.scale.lerp(d_scl, blend)
 	if is_instance_valid(d_jaw):
-		var jaw_deg: float = 10.0 + sin(t * 4.6) * 3.5
-		if is_windup:
-			jaw_deg = 24.0
-		elif is_active:
-			jaw_deg = 44.0 if is_dragon_ult else 34.0
-		elif is_dash:
-			jaw_deg = 18.0
 		d_jaw.rotation.x = lerpf(d_jaw.rotation.x, deg_to_rad(jaw_deg), blend)
 
+	var tail_p0: Node3D = anim_parts.get("tail_p0") as Node3D
+	var tail_p1: Node3D = anim_parts.get("tail_p1") as Node3D
+	var t_r0: Vector3 = anim_parts.get("tail_p0_rot", Vector3.ZERO)
+	var t_r1: Vector3 = anim_parts.get("tail_p1_rot", Vector3.ZERO)
+	var tail_spd: float = 11.0 if is_dash else (9.5 if is_active else (6.4 + 3.0 * clampf(spd_ratio, 0.0, 1.2) if is_move else 6.4))
+	var tail_amp: float = 0.38 if is_active else (0.32 if is_dash else 0.28)
+	var tail_pitch: float = 0.22 if is_dash else (-0.16 if is_active else (0.28 if is_down else 0.0))
+	if is_instance_valid(tail_p0):
+		var tw0: float = sin(t * tail_spd + 0.4) * tail_amp
+		tail_p0.rotation = Vector3(t_r0.x + tw0 * 0.45 + tail_pitch, t_r0.y + tw0, t_r0.z + tw0 * 0.25)
+	if is_instance_valid(tail_p1):
+		var tw1: float = sin(t * tail_spd + 0.4 - 0.85) * tail_amp
+		tail_p1.rotation = Vector3(t_r1.x + tw1 * 0.45 + tail_pitch * 0.7, t_r1.y + tw1, t_r1.z + tw1 * 0.25)
+
 	var step_t: float = floor(t * 14.0)
-	var arcs: Array = anim_parts.get("lightning_arcs", []) as Array
+	var arcs: Array = anim_parts.get("lightning_arcs", _EMPTY_ARR) as Array
 	for ai in arcs.size():
 		var ap: Node3D = arcs[ai] as Node3D
 		if is_instance_valid(ap):
 			var br: Vector3 = ap.get_meta("base_rot") as Vector3
 			var j: float = sin(step_t * 3.9 + float(ai) * 2.7)
 			ap.rotation = br + Vector3(j * 0.25, cos(step_t * 2.8 + float(ai)) * 0.30, j * 0.20)
-			ap.scale = Vector3.ONE * ((1.22 if is_active else 0.96) + absf(j) * 0.18)
+			var arc_scl: float = 1.32 if (is_active and is_slam) else (1.24 if is_active else (1.16 if is_charge else 0.96))
+			ap.scale = Vector3.ONE * (arc_scl + absf(j) * 0.18)
 
-	var fists: Array = anim_parts.get("fist_glows", []) as Array
+	var fists: Array = anim_parts.get("fist_glows", _EMPTY_ARR) as Array
 	for fi in fists.size():
 		var fg: Node3D = fists[fi] as Node3D
 		if is_instance_valid(fg):
-			var fs: float = 1.25 if is_active else (1.0 + sin(t * 9.0 + float(fi)) * 0.06)
+			var fs: float = 1.28 if is_active else (1.14 if is_charge else (1.0 + sin(t * 9.0 + float(fi)) * 0.06))
 			fg.scale = fg.scale.lerp(Vector3.ONE * fs, blend)
 
 
@@ -703,33 +1104,46 @@ static func _build_yasuo_nightbringer(root: Node3D, _rig: Node, _accent_col: Col
 	var leg_l := Node3D.new()
 	leg_l.name = "YasuoLegL"
 	leg_l.position = Vector3(-0.135, -0.08, 0.04)
-	leg_l.rotation_degrees = Vector3(-10.0, -14.0, -10.0)
+	var leg_l_rot := Vector3(deg_to_rad(-10.0), deg_to_rad(-14.0), deg_to_rad(-10.0))
+	leg_l.rotation = leg_l_rot
 	body_root.add_child(leg_l)
 
 	var leg_r := Node3D.new()
 	leg_r.name = "YasuoLegR"
 	leg_r.position = Vector3(0.145, -0.08, -0.04)
-	leg_r.rotation_degrees = Vector3(10.0, 14.0, 12.0)
+	var leg_r_rot := Vector3(deg_to_rad(10.0), deg_to_rad(14.0), deg_to_rad(12.0))
+	leg_r.rotation = leg_r_rot
 	body_root.add_child(leg_r)
 
+	var knee_l: Node3D = null
+	var knee_r: Node3D = null
 	for li in 2:
-		var leg_node: Node3D = leg_l if li == 0 else leg_r
+		var is_right_leg: bool = (li == 1)
+		var leg_node: Node3D = leg_r if is_right_leg else leg_l
 		MB.add_mesh(leg_node, MB.build_lofted_tube(
-			PackedVector3Array([Vector3(0.0, 0.04, 0.0), Vector3(0.0, -0.22, 0.01), Vector3(0.0, -0.43, 0.0)]),
+			PackedVector3Array([Vector3(0.0, 0.04, 0.0), Vector3(0.0, -0.22, 0.01), Vector3(0.0, -0.45, 0.0)]),
 			PackedFloat32Array([0.086, 0.072, 0.058]), 10, true, true
 		), steel_dark_mat)
-		# Obsidian Spiked Greaves + Knee Shard + Clawed Sabaton
+		var knee_node := Node3D.new()
+		knee_node.name = "YasuoKneeR" if is_right_leg else "YasuoKneeL"
+		knee_node.position = Vector3(0.0, -0.43, 0.0)
+		leg_node.add_child(knee_node)
+		if is_right_leg:
+			knee_r = knee_node
+		else:
+			knee_l = knee_node
+		# Obsidian Spiked Greaves + Knee Shard + Clawed Sabaton (shifted +0.43 relative to knee at y=-0.43)
 		var knee_plate := MB.build_curved_plate(0.082, 0.082, 120.0, 0.16, 0.020, 6, 3, 0.015, Color(0.42, 0.42, 0.42))
-		MB.add_mesh(leg_node, knee_plate, obsidian_armor, Vector3(0.0, -0.42, 0.01), Vector3(-6.0, 0.0, 0.0))
-		MB.add_mesh(leg_node, MB.build_curved_horn(0.13, 0.024, 0.004, 0.0, 0.04, 5, 7), steel_dark_mat, Vector3(0.0, -0.37, 0.07), Vector3(-16.0, 0.0, 0.0))
-		MB.add_mesh(leg_node, MB.build_lofted_tube(
-			PackedVector3Array([Vector3(0.0, -0.43, 0.0), Vector3(0.0, -0.64, 0.01), Vector3(0.0, -0.77, -0.01)]),
+		MB.add_mesh(knee_node, knee_plate, obsidian_armor, Vector3(0.0, 0.01, 0.01), Vector3(-6.0, 0.0, 0.0))
+		MB.add_mesh(knee_node, MB.build_curved_horn(0.13, 0.024, 0.004, 0.0, 0.04, 5, 7), steel_dark_mat, Vector3(0.0, 0.06, 0.07), Vector3(-16.0, 0.0, 0.0))
+		MB.add_mesh(knee_node, MB.build_lofted_tube(
+			PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(0.0, -0.21, 0.01), Vector3(0.0, -0.34, -0.01)]),
 			PackedFloat32Array([0.064, 0.056, 0.044]), 10, true, true
 		), steel_dark_mat)
 		var shin_plate := MB.build_curved_plate(0.070, 0.070, 115.0, 0.30, 0.018, 6, 4, 0.010, Color(0.34, 0.34, 0.34))
-		MB.add_mesh(leg_node, shin_plate, obsidian_armor, Vector3(0.0, -0.60, 0.015))
-		MB.add_mesh(leg_node, MB.build_lofted_tube(
-			PackedVector3Array([Vector3(0.0, -0.785, -0.03), Vector3(0.0, -0.790, 0.08), Vector3(0.0, -0.794, 0.18)]),
+		MB.add_mesh(knee_node, shin_plate, obsidian_armor, Vector3(0.0, -0.17, 0.015))
+		MB.add_mesh(knee_node, MB.build_lofted_tube(
+			PackedVector3Array([Vector3(0.0, -0.355, -0.03), Vector3(0.0, -0.360, 0.08), Vector3(0.0, -0.364, 0.18)]),
 			PackedFloat32Array([0.048, 0.052, 0.026]), 10, true, true, Vector2(1.08, 0.72)
 		), steel_dark_mat)
 
@@ -770,6 +1184,11 @@ static func _build_yasuo_nightbringer(root: Node3D, _rig: Node, _accent_col: Col
 	arm_r.rotation = arm_r_rot
 	body_root.add_child(arm_r)
 
+	var fore_l: Node3D = null
+	var fore_r: Node3D = null
+	var fore_l_rot := Vector3(deg_to_rad(-36.0), deg_to_rad(12.0), deg_to_rad(10.0))
+	var fore_r_rot := Vector3(deg_to_rad(-52.0), deg_to_rad(-14.0), deg_to_rad(-8.0))
+	var sword_base_rot := Vector3(deg_to_rad(44.0), deg_to_rad(-38.0), deg_to_rad(-14.0))
 	var sword_pivot: Node3D = null
 	for ai in 2:
 		var is_right: bool = (ai == 1)
@@ -780,10 +1199,14 @@ static func _build_yasuo_nightbringer(root: Node3D, _rig: Node, _accent_col: Col
 			PackedFloat32Array([0.056, 0.042]), 10, true, true
 		), steel_dark_mat)
 		var fore := Node3D.new()
-		fore.name = "Forearm"
+		fore.name = "ForearmR" if is_right else "ForearmL"
 		fore.position = Vector3(0.0, -0.23, 0.0)
-		fore.rotation_degrees = Vector3(-52.0, -14.0, -8.0) if is_right else Vector3(-36.0, 12.0, 10.0)
+		fore.rotation = fore_r_rot if is_right else fore_l_rot
 		arm_node.add_child(fore)
+		if is_right:
+			fore_r = fore
+		else:
+			fore_l = fore
 		MB.add_mesh(fore, MB.build_lofted_tube(
 			PackedVector3Array([Vector3(0.0, 0.02, 0.0), Vector3(0.0, -0.24, 0.0)]),
 			PackedFloat32Array([0.048, 0.040]), 10, true, true
@@ -799,7 +1222,7 @@ static func _build_yasuo_nightbringer(root: Node3D, _rig: Node, _accent_col: Col
 			sword_pivot = Node3D.new()
 			sword_pivot.name = "NightbringerGreatsword"
 			sword_pivot.position = Vector3(0.0, -0.27, 0.02)
-			sword_pivot.rotation_degrees = Vector3(36.0, -26.0, -8.0)
+			sword_pivot.rotation = sword_base_rot
 			fore.add_child(sword_pivot)
 
 			# Hilt & Molten Demon Handguard
@@ -809,7 +1232,6 @@ static func _build_yasuo_nightbringer(root: Node3D, _rig: Node, _accent_col: Col
 			), steel_dark_mat)
 			MB.add_mesh(sword_pivot, MB.build_faceted_shard(0.24, 0.036, 4, 0.35), magma_orange_mat, Vector3(-0.12, 0.0, 0.02), Vector3(0.0, 90.0, 0.0))
 			# Curved obsidian katana-greatsword blade extending along +Z (cleanly framed!)
-			sword_pivot.rotation_degrees = Vector3(44.0, -38.0, -14.0)
 			MB.add_mesh(sword_pivot, MB.build_blade_mesh(1.18, 0.084, 0.022, 0.13, 12, false), steel_dark_mat, Vector3(0.0, 0.0, 0.04))
 			MB.add_mesh(sword_pivot, MB.build_blade_mesh(1.10, 0.034, 0.014, 0.12, 12, false), magma_gold_mat, Vector3(0.0, -0.018, 0.06))
 			# Heavy dark smoke + magma orange blade aura trail
@@ -895,17 +1317,30 @@ static func _build_yasuo_nightbringer(root: Node3D, _rig: Node, _accent_col: Col
 		"variant": "yasuo",
 		"root": root,
 		"body_root": body_root,
+		"head_fx": head_fx,
+		"leg_l": leg_l,
+		"leg_r": leg_r,
+		"leg_l_rot": leg_l_rot,
+		"leg_r_rot": leg_r_rot,
+		"knee_l": knee_l,
+		"knee_r": knee_r,
 		"arm_l": arm_l,
 		"arm_r": arm_r,
 		"arm_l_rot": arm_l_rot,
 		"arm_r_rot": arm_r_rot,
+		"fore_l": fore_l,
+		"fore_r": fore_r,
+		"fore_l_rot": fore_l_rot,
+		"fore_r_rot": fore_r_rot,
 		"sword_pivot": sword_pivot,
+		"sword_base_rot": sword_base_rot,
 		"mane_root": mane_root,
 		"mane_blades": mane_blades,
 		"demonic_shoulders": demonic_shoulders,
 	}
 	var palette: Dictionary = {
 		"primary": Color.html("#18161B"),
+		"rim": Color.html("#FF5A14"),
 		"primary_rim": Color.html("#FF5A14"),
 		"secondary": Color.html("#46414F"),
 		"hair": Color.html("#FFE359"),
@@ -925,45 +1360,398 @@ static func _build_yasuo_nightbringer(root: Node3D, _rig: Node, _accent_col: Col
 	}
 
 
-static func _anim_yasuo(t: float, dt: float, state: int, attack_phase: String, _attack_id: String, anim_parts: Dictionary) -> void:
+static func _anim_yasuo(t: float, dt: float, state: int, attack_phase: String, attack_id: String, anim_parts: Dictionary) -> void:
+	var spd_ratio: float = float(anim_parts.get("_move_speed_ratio", 1.0 if (state == 1 or state == 2 or state == 5) else 0.0))
+	var on_floor: bool = bool(anim_parts.get("_is_on_floor", true))
+	var atk_prog: float = float(anim_parts.get("_attack_progress", 0.5))
+	var phase_prog: float = float(anim_parts.get("_phase_progress", 0.5))
+	var hit_t: float = float(anim_parts.get("_hit_reaction_timer", 0.0))
+
+	var is_move: bool = (state == 1) and on_floor
 	var is_dash: bool = (state == 2 or state == 5)
+	var is_brake: bool = (state == 3)
 	var is_attack: bool = (state == 4)
+	var is_windup: bool = is_attack and (attack_phase == "windup" or attack_phase == "startup")
 	var is_active: bool = is_attack and attack_phase == "active"
+	var is_guard: bool = (state == 8)
+	var is_stun: bool = (state == 9)
+	var is_down: bool = (state == 10)
 	var is_charge: bool = (state == 11)
-	var blend: float = clampf(dt * (18.0 if is_active else 10.0), 0.0, 1.0)
+	var is_aim: bool = (state == 15)
+	var is_jump: bool = (not on_floor) and not is_attack and not is_dash and not is_stun and not is_down
+
+	var is_uppercut: bool = (attack_id == "x2" or attack_id == "cx_branch" or attack_id == "charge_break")
+	var is_cleave: bool = (attack_id == "x3" or attack_id == "c5" or attack_id == "air_x" or attack_id == "z_last_breath" or attack_id == "x1" or attack_id.begins_with("a_b_"))
+	var is_thrust: bool = (attack_id == "c1" or attack_id == "c3" or attack_id == "a_s_yasuo_q" or attack_id == "a_s_yasuo_q3" or attack_id == "d_c")
+	var is_backhand: bool = (attack_id == "c2" or attack_id == "c4" or attack_id == "d_x" or attack_id == "air_c")
+	var blend: float = clampf(dt * (24.0 if is_active else (18.0 if (is_windup or is_stun) else 11.0)), 0.0, 1.0)
+
+	var al_base: Vector3 = anim_parts.get("arm_l_rot", Vector3.ZERO)
+	var ar_base: Vector3 = anim_parts.get("arm_r_rot", Vector3.ZERO)
+	var fl_base: Vector3 = anim_parts.get("fore_l_rot", Vector3.ZERO)
+	var fr_base: Vector3 = anim_parts.get("fore_r_rot", Vector3.ZERO)
+	var ll_base: Vector3 = anim_parts.get("leg_l_rot", Vector3.ZERO)
+	var lr_base: Vector3 = anim_parts.get("leg_r_rot", Vector3.ZERO)
+	var sw_base: Vector3 = anim_parts.get("sword_base_rot", Vector3.ZERO)
+
+	var breath: float = sin(t * 3.8)
+	var body_pos := Vector3(0.0, -0.02 + breath * 0.014, 0.0)
+	var body_rot := Vector3(0.04, 0.22 + sin(t * 1.8) * 0.04, 0.0)
+	var head_rot := Vector3(0.04, -body_rot.y * 0.75, 0.0)
+
+	var arm_l_t: Vector3 = al_base + Vector3(breath * 0.04, 0.0, 0.0)
+	var arm_r_t: Vector3 = ar_base + Vector3(cos(t * 3.8) * 0.04, 0.0, 0.0)
+	var fore_l_t: Vector3 = fl_base
+	var fore_r_t: Vector3 = fr_base
+	var sword_t: Vector3 = sw_base
+	var leg_l_t: Vector3 = ll_base + Vector3(-0.08 + breath * 0.02, 0.0, 0.0)
+	var leg_r_t: Vector3 = lr_base + Vector3(0.06 - breath * 0.02, 0.0, 0.0)
+	var knee_l_t := Vector3(0.24 - breath * 0.03, 0.0, 0.0)
+	var knee_r_t := Vector3(0.22 - breath * 0.03, 0.0, 0.0)
+
+	var m_scl := Vector3.ONE * (1.0 + sin(t * 5.0) * 0.04)
+	var m_rx: float = 0.0
+	var shoulder_flare: float = 0.0
+
+	if is_down:
+		body_pos = Vector3(0.0, -0.34, 0.0)
+		body_rot = Vector3(-1.26, 0.0, -0.10)
+		head_rot = Vector3(0.18, 0.0, 0.0)
+		arm_l_t = Vector3(-0.20, 0.0, -0.62)
+		arm_r_t = Vector3(-0.22, -0.18, 0.62)
+		fore_l_t = Vector3(-0.25, 0.0, 0.0)
+		fore_r_t = Vector3(-0.25, 0.0, 0.0)
+		sword_t = Vector3(deg_to_rad(68.0), 0.0, 0.0)
+		leg_l_t = Vector3(-0.14, 0.0, -0.14)
+		leg_r_t = Vector3(-0.14, 0.0, 0.14)
+		knee_l_t = Vector3(0.28, 0.0, 0.0)
+		knee_r_t = Vector3(0.28, 0.0, 0.0)
+		m_scl = Vector3(1.0, 0.85, 0.85)
+		m_rx = deg_to_rad(8.0)
+	elif is_stun:
+		var shake: float = sin(t * 38.0) * 0.14
+		body_pos = Vector3(0.0, -0.04, -0.04)
+		body_rot = Vector3(-0.44, 0.0, shake)
+		head_rot = Vector3(-0.30, shake * 0.6, 0.0)
+		arm_l_t = Vector3(-0.35, 0.0, -0.66)
+		arm_r_t = Vector3(-0.35, -0.20, 0.66)
+		fore_l_t = Vector3(-0.55, 0.0, 0.0)
+		fore_r_t = Vector3(-0.55, 0.0, 0.0)
+		sword_t = sw_base + Vector3(0.25, 0.15, 0.0)
+		leg_l_t = Vector3(-0.32, -0.10, -0.14)
+		leg_r_t = Vector3(0.26, 0.10, 0.14)
+		knee_l_t = Vector3(0.48, 0.0, 0.0)
+		knee_r_t = Vector3(0.36, 0.0, 0.0)
+		m_rx = deg_to_rad(14.0)
+	elif is_attack:
+		var sp: float = 1.0 - pow(1.0 - clampf(phase_prog, 0.0, 1.0), 2.3)
+		var rec_p: float = clampf(phase_prog if phase_prog > 0.0 else atk_prog, 0.0, 1.0)
+		leg_l_t = Vector3(-0.42, -0.12, -0.10)
+		knee_l_t = Vector3(0.54, 0.0, 0.0)
+		leg_r_t = Vector3(0.40, 0.12, 0.10)
+		knee_r_t = Vector3(0.32, 0.0, 0.0)
+		if is_uppercut:
+			if is_windup:
+				body_pos = Vector3(0.0, -0.10, 0.0)
+				body_rot = Vector3(0.10, 0.45, 0.0)
+				head_rot = Vector3(-0.04, -0.38, 0.0)
+				leg_l_t = Vector3(-0.48, -0.10, -0.12)
+				leg_r_t = Vector3(0.36, 0.10, 0.12)
+				knee_l_t = Vector3(0.82, 0.0, 0.0)
+				knee_r_t = Vector3(0.76, 0.0, 0.0)
+				arm_r_t = Vector3(deg_to_rad(28.0), deg_to_rad(-28.0), deg_to_rad(36.0))
+				fore_r_t = Vector3(-0.35, 0.0, 0.0)
+				sword_t = sw_base + Vector3(0.35, 0.20, 0.0)
+				arm_l_t = Vector3(-0.62, 0.24, -0.28)
+				fore_l_t = Vector3(-1.25, 0.18, 0.0)
+			elif is_active:
+				body_pos = Vector3(0.0, lerpf(-0.04, 0.16, sin(clampf(phase_prog, 0.0, 1.0) * PI)), 0.10 * sp)
+				body_rot = Vector3(lerpf(0.12, -0.18, sp), lerpf(0.28, -0.56, sp), 0.0)
+				head_rot = Vector3(0.08, -body_rot.y * 0.80, 0.0)
+				arm_r_t = Vector3(deg_to_rad(lerpf(-18.0, -155.0, sp)), deg_to_rad(lerpf(-24.0, 16.0, sp)), deg_to_rad(lerpf(28.0, 8.0, sp)))
+				fore_r_t = Vector3(deg_to_rad(lerpf(-28.0, -10.0, sp)), 0.0, 0.0)
+				sword_t = Vector3(deg_to_rad(lerpf(36.0, 12.0, sp)), deg_to_rad(-16.0), deg_to_rad(-8.0))
+				arm_l_t = Vector3(0.24, 0.16, -0.34)
+				fore_l_t = Vector3(-1.10, 0.0, 0.0)
+				m_scl = Vector3(1.22, 1.18, 1.16)
+				m_rx = deg_to_rad(14.0)
+				shoulder_flare = 1.0
+			else:
+				body_rot = Vector3(lerpf(-0.10, 0.04, rec_p), lerpf(-0.38, 0.22, rec_p), 0.0)
+				head_rot = Vector3(0.04, -body_rot.y * 0.75, 0.0)
+				arm_r_t = ar_base.lerp(Vector3(deg_to_rad(-128.0), 0.0, deg_to_rad(14.0)), 1.0 - rec_p)
+				sword_t = sw_base.lerp(Vector3(deg_to_rad(16.0), deg_to_rad(-16.0), 0.0), 1.0 - rec_p)
+		elif is_cleave:
+			var is_ult: bool = (attack_id == "z_last_breath")
+			if is_windup:
+				body_pos = Vector3(0.0, 0.08 if is_ult else -0.04, 0.0)
+				body_rot = Vector3(-0.14, 0.48, 0.0)
+				head_rot = Vector3(0.10, -0.40, 0.0)
+				arm_r_t = Vector3(deg_to_rad(-152.0), deg_to_rad(-18.0), deg_to_rad(22.0))
+				fore_r_t = Vector3(-0.45, 0.0, 0.0)
+				sword_t = Vector3(deg_to_rad(24.0), deg_to_rad(-10.0), 0.0)
+				arm_l_t = Vector3(deg_to_rad(-118.0), deg_to_rad(24.0), deg_to_rad(-18.0))
+				fore_l_t = Vector3(-0.55, 0.0, 0.0)
+				m_scl = Vector3(1.12, 1.12, 1.10)
+			elif is_active:
+				body_pos = Vector3(0.0, lerpf(0.10, -0.10, sp) if is_ult else -0.06, 0.14 * sp)
+				body_rot = Vector3(lerpf(-0.10, 0.34, sp), lerpf(0.34, -0.64, sp), 0.08 * sp)
+				head_rot = Vector3(-0.20, -body_rot.y * 0.80, 0.0)
+				arm_r_t = Vector3(deg_to_rad(lerpf(-145.0, -24.0, sp)), deg_to_rad(lerpf(-24.0, 34.0, sp)), deg_to_rad(lerpf(22.0, -16.0, sp)))
+				fore_r_t = Vector3(deg_to_rad(-10.0), 0.0, 0.0)
+				sword_t = Vector3(deg_to_rad(lerpf(34.0, 62.0, sp)), deg_to_rad(-16.0), deg_to_rad(-22.0))
+				arm_l_t = Vector3(0.32, 0.18, -0.36)
+				fore_l_t = Vector3(-1.20, 0.0, 0.0)
+				m_scl = Vector3(1.24, 1.20, 1.18) if is_ult else Vector3(1.18, 1.15, 1.14)
+				m_rx = deg_to_rad(12.0)
+				shoulder_flare = 1.2 if is_ult else 1.0
+			else:
+				body_rot = Vector3(lerpf(0.24, 0.04, rec_p), lerpf(-0.44, 0.22, rec_p), 0.0)
+				head_rot = Vector3(0.04, -body_rot.y * 0.75, 0.0)
+				arm_r_t = ar_base.lerp(Vector3(deg_to_rad(-26.0), deg_to_rad(28.0), deg_to_rad(-12.0)), 1.0 - rec_p)
+				sword_t = sw_base.lerp(Vector3(deg_to_rad(58.0), deg_to_rad(-16.0), deg_to_rad(-18.0)), 1.0 - rec_p)
+		elif attack_id == "a_s_yasuo_q3":
+			if is_windup:
+				body_pos.y = -0.08
+				body_rot = Vector3(0.10, 0.54, 0.0)
+				head_rot = Vector3(-0.04, -0.45, 0.0)
+				arm_r_t = Vector3(deg_to_rad(14.0), deg_to_rad(-34.0), deg_to_rad(30.0))
+				fore_r_t = Vector3(deg_to_rad(-95.0), 0.0, 0.0)
+				sword_t = Vector3(deg_to_rad(46.0), deg_to_rad(-12.0), 0.0)
+			elif is_active:
+				body_pos = Vector3(0.0, -0.04, 0.14 * sp)
+				body_rot = Vector3(0.18, lerpf(0.75, -0.95, sp), 0.0)
+				head_rot = Vector3(-0.10, -body_rot.y * 0.75, 0.0)
+				arm_r_t = Vector3(deg_to_rad(-84.0), deg_to_rad(lerpf(-54.0, 48.0, sp)), deg_to_rad(10.0))
+				fore_r_t = Vector3(-0.08, 0.0, 0.0)
+				sword_t = Vector3(deg_to_rad(68.0), deg_to_rad(-12.0), deg_to_rad(-18.0))
+				arm_l_t = Vector3(-0.45, 0.30, -0.42)
+				m_scl = Vector3(1.22, 1.18, 1.16)
+				m_rx = deg_to_rad(10.0)
+				shoulder_flare = 1.1
+			else:
+				body_rot = Vector3(lerpf(0.12, 0.04, rec_p), lerpf(-0.62, 0.22, rec_p), 0.0)
+				head_rot = Vector3(0.04, -body_rot.y * 0.75, 0.0)
+		elif is_thrust:
+			if is_windup:
+				body_pos.y = -0.08
+				body_rot = Vector3(0.08, 0.46, 0.0)
+				head_rot = Vector3(-0.04, -0.38, 0.0)
+				arm_r_t = Vector3(deg_to_rad(12.0), deg_to_rad(-28.0), deg_to_rad(28.0))
+				fore_r_t = Vector3(deg_to_rad(-118.0), deg_to_rad(-10.0), 0.0)
+				sword_t = Vector3(deg_to_rad(62.0), deg_to_rad(-10.0), 0.0)
+				arm_l_t = Vector3(-0.72, 0.28, -0.22)
+				fore_l_t = Vector3(-1.35, 0.14, 0.0)
+			elif is_active:
+				body_pos = Vector3(0.0, -0.06, 0.16 * sp)
+				body_rot = Vector3(0.24, lerpf(0.15, -0.56, sp), 0.0)
+				head_rot = Vector3(-0.18, -body_rot.y * 0.80, 0.0)
+				arm_r_t = Vector3(deg_to_rad(lerpf(-42.0, -90.0, sp)), deg_to_rad(12.0), deg_to_rad(4.0))
+				fore_r_t = Vector3(lerpf(-0.75, -0.04, sp), 0.0, 0.0)
+				sword_t = Vector3(deg_to_rad(lerpf(56.0, 82.0, sp)), deg_to_rad(-4.0), 0.0)
+				arm_l_t = Vector3(0.28, 0.20, -0.32)
+				fore_l_t = Vector3(-1.25, 0.0, 0.0)
+				m_scl = Vector3(1.18, 1.15, 1.14)
+				m_rx = deg_to_rad(10.0)
+				shoulder_flare = 1.0
+			else:
+				body_rot = Vector3(lerpf(0.16, 0.04, rec_p), lerpf(-0.38, 0.22, rec_p), 0.0)
+				head_rot = Vector3(0.04, -body_rot.y * 0.75, 0.0)
+		elif is_backhand:
+			if is_windup:
+				body_pos.y = -0.06
+				body_rot = Vector3(0.08, -0.45, 0.0)
+				head_rot = Vector3(-0.04, 0.38, 0.0)
+				arm_r_t = Vector3(deg_to_rad(-76.0), deg_to_rad(42.0), deg_to_rad(-12.0))
+				fore_r_t = Vector3(-0.48, 0.0, 0.0)
+				sword_t = Vector3(deg_to_rad(36.0), deg_to_rad(18.0), deg_to_rad(14.0))
+				arm_l_t = Vector3(0.18, 0.16, -0.34)
+			elif is_active:
+				body_pos = Vector3(0.0, -0.05, 0.12 * sp)
+				body_rot = Vector3(0.20, lerpf(-0.28, 0.56, sp), 0.0)
+				head_rot = Vector3(-0.14, -body_rot.y * 0.80, 0.0)
+				arm_r_t = Vector3(deg_to_rad(-74.0), deg_to_rad(lerpf(30.0, -54.0, sp)), deg_to_rad(lerpf(-10.0, 34.0, sp)))
+				fore_r_t = Vector3(-0.10, 0.0, 0.0)
+				sword_t = Vector3(deg_to_rad(64.0), deg_to_rad(22.0), deg_to_rad(18.0))
+				arm_l_t = Vector3(-0.38, 0.24, -0.38)
+				m_scl = Vector3(1.18, 1.15, 1.14)
+				m_rx = deg_to_rad(10.0)
+				shoulder_flare = 1.0
+			else:
+				body_rot = Vector3(lerpf(0.14, 0.04, rec_p), lerpf(0.42, 0.22, rec_p), 0.0)
+				head_rot = Vector3(0.04, -body_rot.y * 0.75, 0.0)
+		else:
+			if is_windup:
+				body_pos.y = -0.06
+				body_rot = Vector3(0.06, 0.45, 0.0)
+				head_rot = Vector3(-0.04, -0.38, 0.0)
+				arm_r_t = Vector3(deg_to_rad(-62.0), deg_to_rad(-58.0), deg_to_rad(32.0))
+				fore_r_t = Vector3(-0.42, 0.0, 0.0)
+				sword_t = Vector3(deg_to_rad(36.0), deg_to_rad(-22.0), 0.0)
+				arm_l_t = Vector3(-0.65, 0.26, -0.22)
+				fore_l_t = Vector3(-1.25, 0.14, 0.0)
+			elif is_active:
+				body_pos = Vector3(0.0, -0.05, 0.12 * sp)
+				body_rot = Vector3(0.20, lerpf(0.28, -0.58, sp), 0.0)
+				head_rot = Vector3(-0.14, -body_rot.y * 0.80, 0.0)
+				arm_r_t = Vector3(deg_to_rad(-78.0), deg_to_rad(lerpf(-42.0, 42.0, sp)), deg_to_rad(lerpf(24.0, -10.0, sp)))
+				fore_r_t = Vector3(-0.10, 0.0, 0.0)
+				sword_t = Vector3(deg_to_rad(62.0), deg_to_rad(-20.0), deg_to_rad(-18.0))
+				arm_l_t = Vector3(0.25, 0.18, -0.32)
+				fore_l_t = Vector3(-1.25, 0.0, 0.0)
+				m_scl = Vector3(1.18, 1.15, 1.14)
+				m_rx = deg_to_rad(10.0)
+				shoulder_flare = 1.0
+			else:
+				body_rot = Vector3(lerpf(0.14, 0.04, rec_p), lerpf(-0.42, 0.22, rec_p), 0.0)
+				head_rot = Vector3(0.04, -body_rot.y * 0.75, 0.0)
+	elif is_guard:
+		body_pos = Vector3(0.0, -0.10, 0.0)
+		body_rot = Vector3(-0.04, 0.16, 0.0)
+		head_rot = Vector3(0.06, -0.14, 0.0)
+		leg_l_t = Vector3(-0.38, -0.12, -0.14)
+		knee_l_t = Vector3(0.72, 0.0, 0.0)
+		leg_r_t = Vector3(0.30, 0.12, 0.14)
+		knee_r_t = Vector3(0.68, 0.0, 0.0)
+		arm_r_t = Vector3(deg_to_rad(-58.0), deg_to_rad(-40.0), deg_to_rad(10.0))
+		fore_r_t = Vector3(deg_to_rad(-72.0), deg_to_rad(-24.0), deg_to_rad(22.0))
+		sword_t = Vector3(deg_to_rad(28.0), deg_to_rad(-54.0), deg_to_rad(30.0))
+		arm_l_t = Vector3(deg_to_rad(-54.0), deg_to_rad(34.0), deg_to_rad(-14.0))
+		fore_l_t = Vector3(deg_to_rad(-76.0), deg_to_rad(16.0), deg_to_rad(-10.0))
+		m_rx = deg_to_rad(6.0)
+	elif is_dash:
+		var ds: float = sin(t * 16.0)
+		body_pos = Vector3(0.0, -0.04 + absf(ds) * 0.06, 0.0)
+		body_rot = Vector3(0.26, 0.16 - ds * 0.10, 0.0)
+		head_rot = Vector3(-0.24, -0.14, 0.0)
+		leg_l_t = Vector3(-0.08 - ds * 0.94, 0.0, -0.05)
+		leg_r_t = Vector3(-0.08 + ds * 0.94, 0.0, 0.05)
+		knee_l_t = Vector3(clampf(0.32 + maxf(0.0, -ds) * 1.12, 0.18, 1.42), 0.0, 0.0)
+		knee_r_t = Vector3(clampf(0.32 + maxf(0.0, ds) * 1.12, 0.18, 1.42), 0.0, 0.0)
+		arm_l_t = Vector3(deg_to_rad(-48.0), deg_to_rad(18.0), deg_to_rad(-24.0))
+		fore_l_t = Vector3(deg_to_rad(-72.0), deg_to_rad(14.0), 0.0)
+		arm_r_t = Vector3(deg_to_rad(52.0), deg_to_rad(-16.0), deg_to_rad(28.0))
+		fore_r_t = Vector3(deg_to_rad(-22.0), deg_to_rad(-6.0), deg_to_rad(-4.0))
+		sword_t = Vector3(deg_to_rad(152.0), deg_to_rad(16.0), deg_to_rad(8.0))
+		m_scl = Vector3(0.92, 1.04, 1.18)
+		m_rx = deg_to_rad(-22.0)
+	elif is_move:
+		var freq: float = 10.5 * clampf(spd_ratio, 0.45, 1.35)
+		var s: float = sin(t * freq)
+		var amp: float = clampf(spd_ratio, 0.35, 1.2)
+		body_pos = Vector3(0.0, -0.04 + absf(s) * 0.05 * amp, 0.0)
+		body_rot = Vector3(0.18 * amp, -s * 0.14 * amp, 0.0)
+		head_rot = Vector3(-0.14 * amp, -body_rot.y * 0.65, 0.0)
+		leg_l_t = Vector3(-0.08 - s * 0.80 * amp, 0.0, -0.05)
+		leg_r_t = Vector3(-0.08 + s * 0.80 * amp, 0.0, 0.05)
+		knee_l_t = Vector3(clampf(0.28 + maxf(0.0, -s) * 1.05 * amp, 0.14, 1.35), 0.0, 0.0)
+		knee_r_t = Vector3(clampf(0.28 + maxf(0.0, s) * 1.05 * amp, 0.14, 1.35), 0.0, 0.0)
+		arm_l_t = Vector3(-0.22 + s * 0.48 * amp, 0.12, -0.22)
+		fore_l_t = Vector3(-0.75 + s * 0.18 * amp, 0.10, 0.0)
+		arm_r_t = Vector3(deg_to_rad(32.0 * amp), deg_to_rad(-16.0), deg_to_rad(30.0))
+		fore_r_t = Vector3(deg_to_rad(-28.0), deg_to_rad(-8.0), 0.0)
+		sword_t = Vector3(deg_to_rad(lerpf(56.0, 128.0, clampf(amp, 0.0, 1.0))), deg_to_rad(10.0), deg_to_rad(6.0))
+		m_rx = deg_to_rad(-10.0 * amp)
+	elif is_jump:
+		body_pos = Vector3(0.0, 0.04, 0.0)
+		body_rot = Vector3(0.12, 0.16, 0.0)
+		head_rot = Vector3(-0.08, -0.14, 0.0)
+		leg_l_t = Vector3(-0.88, -0.08, -0.08)
+		knee_l_t = Vector3(1.45, 0.0, 0.0)
+		leg_r_t = Vector3(0.24, 0.08, 0.12)
+		knee_r_t = Vector3(0.45, 0.0, 0.0)
+		arm_r_t = Vector3(deg_to_rad(-118.0), deg_to_rad(-24.0), deg_to_rad(28.0))
+		fore_r_t = Vector3(deg_to_rad(-42.0), 0.0, 0.0)
+		sword_t = Vector3(deg_to_rad(22.0), deg_to_rad(-18.0), 0.0)
+		arm_l_t = Vector3(deg_to_rad(-45.0), deg_to_rad(20.0), deg_to_rad(-34.0))
+		fore_l_t = Vector3(deg_to_rad(-65.0), 0.0, 0.0)
+		m_rx = deg_to_rad(-8.0)
+	elif is_brake:
+		body_pos = Vector3(0.0, -0.10, 0.0)
+		body_rot = Vector3(-0.24, 0.28, 0.0)
+		head_rot = Vector3(0.16, -0.24, 0.0)
+		leg_l_t = Vector3(-0.56, 0.0, -0.10)
+		knee_l_t = Vector3(0.62, 0.0, 0.0)
+		leg_r_t = Vector3(0.40, 0.0, 0.10)
+		knee_r_t = Vector3(0.52, 0.0, 0.0)
+		arm_r_t = Vector3(deg_to_rad(20.0), deg_to_rad(-24.0), deg_to_rad(32.0))
+		fore_r_t = Vector3(-0.35, 0.0, 0.0)
+		sword_t = Vector3(deg_to_rad(95.0), 0.0, 0.0)
+	elif is_charge:
+		body_pos = Vector3(sin(t * 24.0) * 0.015, -0.12, 0.0)
+		body_rot = Vector3(0.14, 0.44, 0.0)
+		head_rot = Vector3(-0.08, -0.38, 0.0)
+		leg_l_t = Vector3(-0.44, -0.14, -0.18)
+		leg_r_t = Vector3(-0.44, 0.14, 0.18)
+		knee_l_t = Vector3(0.85, 0.0, 0.0)
+		knee_r_t = Vector3(0.85, 0.0, 0.0)
+		arm_r_t = Vector3(deg_to_rad(24.0), deg_to_rad(-22.0), deg_to_rad(28.0))
+		fore_r_t = Vector3(-1.05, 0.0, 0.0)
+		sword_t = sw_base + Vector3(0.24, 0.0, 0.0)
+		m_scl = Vector3(1.18, 1.18, 1.16)
+		shoulder_flare = 0.6
+	elif is_aim:
+		body_pos = Vector3(0.0, -0.06, 0.0)
+		body_rot = Vector3(0.08, -0.24, 0.0)
+		head_rot = Vector3(-0.04, 0.22, 0.0)
+		arm_r_t = Vector3(deg_to_rad(-82.0), deg_to_rad(10.0), deg_to_rad(6.0))
+		fore_r_t = Vector3(-0.18, 0.0, 0.0)
+		sword_t = Vector3(deg_to_rad(72.0), 0.0, 0.0)
+		arm_l_t = Vector3(-0.55, 0.22, -0.24)
+		fore_l_t = Vector3(-1.15, 0.0, 0.0)
+
+	if hit_t > 0.0 and not is_down:
+		var h_amp: float = clampf(hit_t * 3.0, 0.0, 1.0)
+		var h_trem: float = sin(t * 46.0) * 0.10 * h_amp
+		head_rot.x -= 0.22 * h_amp
+		head_rot.z += h_trem
+		body_rot.x -= 0.16 * h_amp
+		body_rot.z += h_trem * 0.7
 
 	var body_root: Node3D = anim_parts.get("body_root") as Node3D
 	if is_instance_valid(body_root):
-		body_root.position.y = lerpf(body_root.position.y, sin(t * 3.8) * 0.015, blend)
-		body_root.rotation = body_root.rotation.lerp(Vector3(0.16 if is_dash else 0.0, sin(t * 1.8) * 0.04, 0.0), blend)
+		body_root.position = body_root.position.lerp(body_pos, blend)
+		body_root.rotation = body_root.rotation.lerp(body_rot, blend)
+
+	var head_fx: Node3D = anim_parts.get("head_fx") as Node3D
+	if is_instance_valid(head_fx):
+		head_fx.rotation = head_fx.rotation.lerp(head_rot, blend)
 
 	var arm_l: Node3D = anim_parts.get("arm_l") as Node3D
 	var arm_r: Node3D = anim_parts.get("arm_r") as Node3D
-	var al_base: Vector3 = anim_parts.get("arm_l_rot", Vector3.ZERO)
-	var ar_base: Vector3 = anim_parts.get("arm_r_rot", Vector3.ZERO)
+	var fore_l: Node3D = anim_parts.get("fore_l") as Node3D
+	var fore_r: Node3D = anim_parts.get("fore_r") as Node3D
+	var sword_piv: Node3D = anim_parts.get("sword_pivot") as Node3D
 	if is_instance_valid(arm_l):
-		var al_t: Vector3 = al_base + Vector3(sin(t * 3.8) * 0.05, 0.0, 0.0)
-		arm_l.rotation = arm_l.rotation.lerp(al_t, blend)
+		arm_l.rotation = arm_l.rotation.lerp(arm_l_t, blend)
 	if is_instance_valid(arm_r):
-		var ar_t: Vector3 = ar_base + (Vector3(-0.78, -0.55, -0.18) if is_active else Vector3(cos(t * 3.8) * 0.04, 0.0, 0.0))
-		arm_r.rotation = arm_r.rotation.lerp(ar_t, blend)
+		arm_r.rotation = arm_r.rotation.lerp(arm_r_t, blend)
+	if is_instance_valid(fore_l):
+		fore_l.rotation = fore_l.rotation.lerp(fore_l_t, blend)
+	if is_instance_valid(fore_r):
+		fore_r.rotation = fore_r.rotation.lerp(fore_r_t, blend)
+	if is_instance_valid(sword_piv):
+		sword_piv.rotation = sword_piv.rotation.lerp(sword_t, blend)
+
+	var leg_l: Node3D = anim_parts.get("leg_l") as Node3D
+	var leg_r: Node3D = anim_parts.get("leg_r") as Node3D
+	var knee_l: Node3D = anim_parts.get("knee_l") as Node3D
+	var knee_r: Node3D = anim_parts.get("knee_r") as Node3D
+	if is_instance_valid(leg_l):
+		leg_l.rotation = leg_l.rotation.lerp(leg_l_t, blend)
+	if is_instance_valid(leg_r):
+		leg_r.rotation = leg_r.rotation.lerp(leg_r_t, blend)
+	if is_instance_valid(knee_l):
+		knee_l.rotation = knee_l.rotation.lerp(knee_l_t, blend)
+	if is_instance_valid(knee_r):
+		knee_r.rotation = knee_r.rotation.lerp(knee_r_t, blend)
 
 	var mane: Node3D = anim_parts.get("mane_root") as Node3D
 	if is_instance_valid(mane):
-		var m_scl := Vector3.ONE * (1.0 + sin(t * 5.0) * 0.04)
-		var m_rx: float = 0.0
-		if is_active:
-			m_scl = Vector3(1.18, 1.15, 1.14)
-			m_rx = deg_to_rad(10.0)
-		elif is_dash:
-			m_scl = Vector3(0.94, 1.04, 1.12)
-			m_rx = deg_to_rad(-16.0)
-		elif is_charge:
-			m_scl = Vector3(1.12, 1.12, 1.12)
 		mane.scale = mane.scale.lerp(m_scl, blend)
 		mane.rotation.x = lerpf(mane.rotation.x, m_rx, blend)
 
-	var blades: Array = anim_parts.get("mane_blades", []) as Array
+	var blades: Array = anim_parts.get("mane_blades", _EMPTY_ARR) as Array
 	for item in blades:
 		var entry: Dictionary = item
 		var piv: Node3D = entry.get("node") as Node3D
@@ -972,10 +1760,10 @@ static func _anim_yasuo(t: float, dt: float, state: int, attack_phase: String, _
 		var tier: int = int(entry.get("tier", 0))
 		var br: Vector3 = entry.get("base_rot", Vector3.ZERO)
 		var flutter: float = sin(t * 6.4 - float(tier) * 0.75) * 0.07
-		var lift_x: float = deg_to_rad(-10.0) if is_active else (deg_to_rad(10.0) if is_dash else 0.0)
+		var lift_x: float = deg_to_rad(-10.0) if is_active else (deg_to_rad(12.0) if is_dash else 0.0)
 		piv.rotation = piv.rotation.lerp(Vector3(br.x + lift_x + flutter * 0.5, br.y + flutter, br.z), blend)
 
-	var shoulders: Array = anim_parts.get("demonic_shoulders", []) as Array
+	var shoulders: Array = anim_parts.get("demonic_shoulders", _EMPTY_ARR) as Array
 	for item in shoulders:
 		var entry: Dictionary = item
 		var spiv: Node3D = entry.get("node") as Node3D
@@ -984,8 +1772,8 @@ static func _anim_yasuo(t: float, dt: float, state: int, attack_phase: String, _
 		var side: float = float(entry.get("side", 1.0))
 		var bp: Vector3 = entry.get("base_pos", Vector3.ZERO)
 		var br: Vector3 = entry.get("base_rot", Vector3.ZERO)
-		var t_pos: Vector3 = bp + (Vector3(side * 0.05, 0.04, 0.06) if is_active else Vector3(0.0, sin(t * 3.8) * 0.015, 0.0))
-		var t_rot: Vector3 = br + (Vector3(deg_to_rad(8.0), deg_to_rad(side * 10.0), 0.0) if is_active else Vector3.ZERO)
+		var t_pos: Vector3 = bp + (Vector3(side * 0.05 * shoulder_flare, 0.04 * shoulder_flare, 0.06 * shoulder_flare) if shoulder_flare > 0.0 else Vector3(0.0, breath * 0.015, 0.0))
+		var t_rot: Vector3 = br + (Vector3(deg_to_rad(8.0 * shoulder_flare), deg_to_rad(side * 10.0 * shoulder_flare), 0.0) if shoulder_flare > 0.0 else Vector3.ZERO)
 		spiv.position = spiv.position.lerp(t_pos, blend)
 		spiv.rotation = spiv.rotation.lerp(t_rot, blend)
 
@@ -1146,19 +1934,24 @@ static func _build_zed_galaxy_slayer(root: Node3D, _rig: Node, _accent_col: Colo
 			Vector3(0.0, 0.0, rad_to_deg(ang) - 90.0)
 		)
 
-	# 5) Glowing Cosmic Cyan-Magenta Visor Eyes (synced to head_pivot!)
-	var head_ref: Node3D = _rig.get("head_pivot") as Node3D if _rig != null else null
+	# 5) Glowing Cosmic Cyan-Magenta Visor Eyes (synced to animated DEF-head bone when GLB active!)
+	var use_glb_head: bool = bool(_rig.get("_use_glb_model")) if _rig != null else false
+	var head_ref: Node3D = _rig.get("_head_bone_attach") as Node3D if (_rig != null and use_glb_head) else (_rig.get("head_pivot") as Node3D if _rig != null else null)
+	if head_ref == null and _rig != null:
+		head_ref = _rig.get("head_pivot") as Node3D
 	var eyes_pivot := Node3D.new()
 	eyes_pivot.name = "GalaxySlayerEyes"
 	eyes_pivot.position = Vector3(0.0, 0.39, 0.0)
 	root.add_child(eyes_pivot)
+	var eye_y: float = 0.125 if use_glb_head else 0.205
+	var eye_z: float = 0.145 if use_glb_head else 0.214
 	var eye_trails: Array = []
 	var trail_mesh := MB.build_wing_feather(0.22, 0.036, 0.008, 0.03)
 	for side_i in 2:
 		var side: float = -1.0 if side_i == 0 else 1.0
-		MB.add_sphere(eyes_pivot, 0.028, Vector3(side * 0.072, 0.205, 0.214), star_edge_glow, Vector3(1.38, 0.56, 0.35))
+		MB.add_sphere(eyes_pivot, 0.028, Vector3(side * 0.072, eye_y, eye_z), star_edge_glow, Vector3(1.38, 0.56, 0.35))
 		var tpiv := Node3D.new()
-		tpiv.position = Vector3(side * 0.085, 0.208, 0.210)
+		tpiv.position = Vector3(side * 0.085, eye_y + 0.003, eye_z - 0.004)
 		tpiv.rotation_degrees = Vector3(-12.0, side * 116.0, 0.0)
 		eyes_pivot.add_child(tpiv)
 		MB.add_mesh(tpiv, trail_mesh, magenta_glow)
@@ -1179,6 +1972,7 @@ static func _build_zed_galaxy_slayer(root: Node3D, _rig: Node, _accent_col: Colo
 	}
 	var palette: Dictionary = {
 		"primary": void_indigo,
+		"rim": nebula_magenta,
 		"primary_rim": nebula_magenta,
 		"secondary": obsidian_exo,
 		"hair": Color(0.14, 0.08, 0.28),
@@ -1198,12 +1992,25 @@ static func _build_zed_galaxy_slayer(root: Node3D, _rig: Node, _accent_col: Colo
 
 
 static func _anim_zed(t: float, dt: float, state: int, attack_phase: String, _attack_id: String, anim_parts: Dictionary) -> void:
+	var spd_ratio: float = float(anim_parts.get("_move_speed_ratio", 1.0 if (state == 1 or state == 2 or state == 5) else 0.0))
+	var on_floor: bool = bool(anim_parts.get("_is_on_floor", true))
+	var atk_prog: float = float(anim_parts.get("_attack_progress", 0.5))
+	var phase_prog: float = float(anim_parts.get("_phase_progress", 0.5))
+	var hit_t: float = float(anim_parts.get("_hit_reaction_timer", 0.0))
+
+	var is_move: bool = (state == 1) and on_floor
 	var is_dash: bool = (state == 2 or state == 5)
+	var is_brake: bool = (state == 3)
 	var is_attack: bool = (state == 4)
-	var is_windup: bool = is_attack and attack_phase == "windup"
+	var is_windup: bool = is_attack and (attack_phase == "windup" or attack_phase == "startup")
 	var is_active: bool = is_attack and attack_phase == "active"
+	var is_recovery: bool = is_attack and not is_windup and not is_active
 	var is_guard: bool = (state == 8)
-	var blend: float = clampf(dt * (22.0 if is_active else 11.0), 0.0, 1.0)
+	var is_stun: bool = (state == 9)
+	var is_down: bool = (state == 10)
+	var is_charge: bool = (state == 11)
+	var is_jump: bool = (not on_floor) and not is_attack and not is_dash and not is_stun and not is_down
+	var blend: float = clampf(dt * (24.0 if is_active else (18.0 if (is_guard or is_stun) else 11.0)), 0.0, 1.0)
 
 	var root_node: Node3D = anim_parts.get("root") as Node3D
 	var head_ref: Node3D = anim_parts.get("head_ref") as Node3D
@@ -1212,11 +2019,15 @@ static func _anim_zed(t: float, dt: float, state: int, attack_phase: String, _at
 		if root_node.is_inside_tree() and head_ref.is_inside_tree():
 			eyes_piv.global_transform = head_ref.global_transform
 
-	var trails: Array = anim_parts.get("eye_trails", [])
+	var has_hit: bool = (hit_t > 0.0)
+	var h_amp: float = clampf(hit_t * 3.0, 0.0, 1.0) if has_hit else 0.0
+	var recoil_trem: float = sin(t * 44.0) * (0.14 if is_stun else (0.10 * h_amp if has_hit else 0.0))
+
+	var trails: Array = anim_parts.get("eye_trails", _EMPTY_ARR)
 	for tr_item in trails:
 		var tr_piv: Node3D = tr_item as Node3D
 		if is_instance_valid(tr_piv):
-			var tr_len: float = 1.48 if (is_active or is_dash) else (1.0 + sin(t * 7.8) * 0.12)
+			var tr_len: float = 1.56 if (is_active or is_dash) else (1.20 if is_move else (0.65 if is_down else (1.0 + sin(t * 7.8) * 0.12)))
 			tr_piv.scale = tr_piv.scale.lerp(Vector3(1.0, 1.0, tr_len), blend)
 
 	# Black-Hole Singularity Halo spin & gravitational pulse
@@ -1225,16 +2036,40 @@ static func _anim_zed(t: float, dt: float, state: int, attack_phase: String, _at
 	var acc_out: Node3D = anim_parts.get("accretion_outer") as Node3D
 	var acc_tilt: Node3D = anim_parts.get("accretion_tilt") as Node3D
 	if is_instance_valid(sing):
-		sing.position.y = sing_bp.y + sin(t * 3.6) * 0.04
-		var s_scl: float = 1.28 if is_active else (0.92 if is_dash else (1.0 + sin(t * 4.5) * 0.04))
+		var sing_off := Vector3(0.0, sin(t * 3.6) * 0.04, 0.0)
+		var s_scl: float = 1.0 + sin(t * 4.5) * 0.04
+		if is_down:
+			sing_off = Vector3(0.0, -0.32, -0.10)
+			s_scl = 0.68
+		elif is_stun or has_hit:
+			sing_off = Vector3(recoil_trem * 0.35, -0.04, -0.08)
+			s_scl = 0.86
+		elif is_active:
+			sing_off = Vector3(0.0, 0.06, 0.06)
+			s_scl = 1.32
+		elif is_dash:
+			sing_off = Vector3(0.0, -0.02, -0.08)
+			s_scl = 0.92
+		elif is_jump:
+			sing_off = Vector3(0.0, 0.07, 0.0)
+			s_scl = 1.08
+		elif is_charge:
+			s_scl = 1.18 + sin(t * 14.0) * 0.06
+		sing.position = sing.position.lerp(sing_bp + sing_off, blend)
 		sing.scale = sing.scale.lerp(Vector3.ONE * s_scl, blend)
 	if is_instance_valid(acc_out):
-		acc_out.rotation.z += dt * (6.4 if is_active else (3.6 if is_dash else 1.9))
+		var acc_spd: float = 7.2 if is_active else (4.2 if is_dash else (1.9 + spd_ratio * 1.4 if is_move else 1.9))
+		acc_out.rotation.z += dt * acc_spd
 	if is_instance_valid(acc_tilt):
-		acc_tilt.rotation.z -= dt * (8.2 if is_active else 2.8)
-		acc_tilt.rotation.y += dt * 1.6
+		acc_tilt.rotation.z -= dt * (8.6 if is_active else 2.8)
+		acc_tilt.rotation.y += dt * (2.6 if is_active else 1.6)
 
-	var pauldrons: Array = anim_parts.get("pauldrons", [])
+	var stride_freq: float = 10.5 * clampf(spd_ratio, 0.45, 1.4)
+	var stride: float = sin(t * stride_freq) * clampf(spd_ratio, 0.35, 1.2)
+	var slash_p: float = 1.0 - pow(1.0 - clampf(phase_prog, 0.0, 1.0), 2.2)
+	var rec_p: float = clampf(phase_prog if phase_prog > 0.0 else atk_prog, 0.0, 1.0)
+
+	var pauldrons: Array = anim_parts.get("pauldrons", _EMPTY_ARR)
 	for item in pauldrons:
 		var entry: Dictionary = item
 		var ppiv: Node3D = entry.get("node") as Node3D
@@ -1243,21 +2078,45 @@ static func _anim_zed(t: float, dt: float, state: int, attack_phase: String, _at
 		var side: float = float(entry.get("side", 1.0))
 		var bp: Vector3 = entry.get("base_pos", Vector3.ZERO)
 		var br: Vector3 = entry.get("base_rot", Vector3.ZERO)
-		var target_pos: Vector3 = bp + Vector3(0.0, sin(t * 4.2 + side) * 0.04, 0.0)
+		var target_pos: Vector3 = bp + Vector3(0.0, sin(t * 4.2 + side) * 0.035, 0.0)
 		var target_rot: Vector3 = br
-		if is_active:
-			target_pos = bp + Vector3(side * 0.12, 0.08, 0.14)
-			target_rot = br + Vector3(deg_to_rad(14.0), deg_to_rad(side * 16.0), deg_to_rad(-side * 10.0))
+		if is_down:
+			target_pos = bp + Vector3(side * 0.06, -0.38, -0.06)
+			target_rot = br + Vector3(deg_to_rad(-28.0), 0.0, deg_to_rad(side * 18.0))
+		elif is_stun:
+			target_pos = bp + Vector3(side * 0.04, 0.02, -0.08)
+			target_rot = br + Vector3(deg_to_rad(-20.0), 0.0, recoil_trem)
+		elif is_guard:
+			target_pos = bp + Vector3(-side * 0.14, 0.02, 0.24)
+			target_rot = br + Vector3(deg_to_rad(10.0), -side * deg_to_rad(28.0), deg_to_rad(side * 12.0))
+		elif is_windup:
+			target_pos = bp + Vector3(0.0, 0.04, -0.08)
+			target_rot = br + Vector3(deg_to_rad(-12.0), side * deg_to_rad(12.0), 0.0)
+		elif is_active:
+			target_pos = bp + Vector3(side * 0.12, 0.08, 0.16 * slash_p)
+			target_rot = br + Vector3(deg_to_rad(14.0), -side * deg_to_rad(18.0 * slash_p), deg_to_rad(-side * 10.0))
+		elif is_recovery:
+			target_pos = bp + Vector3(side * 0.06 * (1.0 - rec_p), 0.04 * (1.0 - rec_p), 0.08 * (1.0 - rec_p))
 		elif is_dash:
 			target_pos = bp + Vector3(side * 0.04, -0.02, -0.10)
-			target_rot = br + Vector3(deg_to_rad(-18.0), 0.0, 0.0)
-		elif is_guard:
-			target_pos = bp + Vector3(-side * 0.10, -0.02, 0.16)
+			target_rot = br + Vector3(deg_to_rad(-18.0), side * deg_to_rad(10.0), 0.0)
+		elif is_move:
+			target_pos = bp + Vector3(0.0, absf(stride) * 0.04, -side * stride * 0.05)
+			target_rot = br + Vector3(deg_to_rad(4.0 * clampf(spd_ratio, 0.0, 1.2)), side * stride * 0.10, 0.0)
+		elif is_jump:
+			target_pos = bp + Vector3(side * 0.05, 0.06, 0.0)
+			target_rot = br + Vector3(deg_to_rad(-14.0), 0.0, deg_to_rad(side * 12.0))
+		elif is_brake:
+			target_pos = bp + Vector3(side * 0.06, -0.04, -0.06)
+			target_rot = br + Vector3(deg_to_rad(-20.0), -side * deg_to_rad(12.0), 0.0)
+		if has_hit and not is_down and not is_stun:
+			target_pos.z -= 0.05 * h_amp
+			target_rot.z += recoil_trem * 0.7
 		ppiv.position = ppiv.position.lerp(target_pos, blend)
 		ppiv.rotation = ppiv.rotation.lerp(target_rot, blend)
 
-	# Symbiotic Starlight Blade Wings flaring outward on attack!
-	var blade_wings: Array = anim_parts.get("blade_wings", [])
+	# Symbiotic Starlight Blade Wings: move cadence, dash fold, jump flare, guard X-shield, cross-slash!
+	var blade_wings: Array = anim_parts.get("blade_wings", _EMPTY_ARR)
 	for item in blade_wings:
 		var entry: Dictionary = item
 		var bpiv: Node3D = entry.get("node") as Node3D
@@ -1271,16 +2130,53 @@ static func _anim_zed(t: float, dt: float, state: int, attack_phase: String, _at
 		var target_pos: Vector3 = bp + Vector3(0.0, sway * 0.5, 0.0)
 		var target_rot: Vector3 = br + Vector3(sway * 0.4, side * sway, 0.0)
 		var target_scl := Vector3.ONE
-		if is_windup:
-			target_pos = bp + Vector3(-side * 0.04, 0.04, -0.08)
-			target_rot = br + Vector3(0.0, side * deg_to_rad(18.0), 0.0)
+		if is_down:
+			target_pos = bp + Vector3(side * 0.05, -0.34, -0.06)
+			target_rot = br + Vector3(deg_to_rad(12.0), side * deg_to_rad(36.0), 0.0)
+			target_scl = Vector3(0.90, 0.90, 0.90)
+		elif is_stun:
+			target_pos = bp + Vector3(side * 0.04, -0.03, -0.10)
+			target_rot = br + Vector3(recoil_trem * (1.0 if tier == 0 else -1.0), side * deg_to_rad(32.0), recoil_trem * 0.8)
+		elif is_guard:
+			target_pos = bp + Vector3(-side * 0.06, 0.02 if tier == 0 else -0.06, 0.36)
+			target_rot = Vector3(
+				br.x + deg_to_rad(48.0 if tier == 0 else -38.0),
+				br.y - side * deg_to_rad(125.0),
+				br.z
+			)
+			target_scl = Vector3(1.06, 1.06, 1.10)
+		elif is_windup:
+			target_pos = bp + Vector3(-side * 0.04, 0.05, -0.10)
+			target_rot = br + Vector3(deg_to_rad(-8.0 if tier == 0 else 6.0), side * deg_to_rad(24.0), 0.0)
 		elif is_active:
-			target_pos = bp + Vector3(side * 0.26, 0.06 if tier == 0 else -0.04, 0.22)
-			target_rot = br + Vector3(deg_to_rad(-10.0 if tier == 0 else 10.0), -side * deg_to_rad(44.0), 0.0)
-			target_scl = Vector3(1.12, 1.12, 1.24)
+			target_pos = bp + Vector3(side * 0.24, 0.06 if tier == 0 else -0.04, 0.26 * slash_p)
+			target_rot = br + Vector3(deg_to_rad(-10.0 if tier == 0 else 10.0), -side * deg_to_rad(18.0 + 50.0 * slash_p), 0.0)
+			target_scl = Vector3(1.14, 1.14, 1.26)
+		elif is_recovery:
+			target_pos = bp + Vector3(side * 0.14 * (1.0 - rec_p), 0.0, 0.14 * (1.0 - rec_p))
+			target_rot = br + Vector3(0.0, -side * deg_to_rad(38.0 * (1.0 - rec_p)), 0.0)
 		elif is_dash:
-			target_pos = bp + Vector3(side * 0.04, 0.0, -0.10)
-			target_rot = br + Vector3(0.0, side * deg_to_rad(26.0), 0.0)
+			target_pos = bp + Vector3(side * 0.04, 0.0, -0.12)
+			target_rot = br + Vector3(deg_to_rad(6.0), side * deg_to_rad(30.0), 0.0)
+			target_scl = Vector3(0.95, 0.95, 1.15)
+		elif is_move:
+			var m_sway: float = stride * 0.08 * side
+			target_pos = bp + Vector3(0.0, absf(stride) * 0.035, -0.04 * clampf(spd_ratio, 0.0, 1.2))
+			target_rot = br + Vector3(m_sway * 0.4, side * (deg_to_rad(10.0) * clampf(spd_ratio, 0.0, 1.2) + m_sway), 0.0)
+		elif is_jump:
+			target_pos = bp + Vector3(side * 0.08, 0.08, -0.02)
+			target_rot = br + Vector3(deg_to_rad(-22.0), -side * deg_to_rad(14.0), 0.0)
+			target_scl = Vector3(1.10, 1.10, 1.10)
+		elif is_brake:
+			target_pos = bp + Vector3(side * 0.10, 0.02, 0.06)
+			target_rot = br + Vector3(0.0, -side * deg_to_rad(28.0), 0.0)
+		elif is_charge:
+			target_pos = bp + Vector3(side * 0.06, 0.04, -0.04)
+			target_rot = br + Vector3(deg_to_rad(-10.0), side * deg_to_rad(12.0), 0.0)
+			target_scl = Vector3.ONE * (1.08 + sin(t * 16.0) * 0.04)
+		if has_hit and not is_down and not is_stun:
+			target_rot.x += recoil_trem * 0.6
+			target_rot.y += side * deg_to_rad(14.0 * h_amp)
 		bpiv.position = bpiv.position.lerp(target_pos, blend)
 		bpiv.rotation = bpiv.rotation.lerp(target_rot, blend)
 		bpiv.scale = bpiv.scale.lerp(target_scl, blend)
@@ -1424,6 +2320,7 @@ static func _build_lux_cosmic(root: Node3D, _accent_col: Color) -> Dictionary:
 	}
 	var palette: Dictionary = {
 		"primary": pearl_white,
+		"rim": stardust_gold,
 		"primary_rim": stardust_gold,
 		"secondary": cosmic_royal,
 		"hair": Color(0.94, 0.96, 1.0),
@@ -1443,13 +2340,37 @@ static func _build_lux_cosmic(root: Node3D, _accent_col: Color) -> Dictionary:
 
 
 static func _anim_lux(t: float, dt: float, state: int, attack_phase: String, attack_id: String, anim_parts: Dictionary) -> void:
-	var is_dash: bool = (state == 2 or state == 5)
-	var is_attack: bool = (state == 4)
-	var is_active: bool = is_attack and attack_phase == "active"
-	var is_spark_ult: bool = (attack_id == "z_final_spark")
-	var blend: float = clampf(dt * (16.0 if is_active else 9.0), 0.0, 1.0)
+	var spd_ratio: float = float(anim_parts.get("_move_speed_ratio", 1.0 if (state == 1 or state == 2 or state == 5) else 0.0))
+	var on_floor: bool = bool(anim_parts.get("_is_on_floor", true))
+	var atk_prog: float = float(anim_parts.get("_attack_progress", 0.5))
+	var phase_prog: float = float(anim_parts.get("_phase_progress", 0.5))
+	var hit_t: float = float(anim_parts.get("_hit_reaction_timer", 0.0))
 
-	var wings: Array = anim_parts.get("wings", [])
+	var is_move: bool = (state == 1) and on_floor
+	var is_dash: bool = (state == 2 or state == 5)
+	var is_brake: bool = (state == 3)
+	var is_attack: bool = (state == 4)
+	var is_windup: bool = is_attack and (attack_phase == "windup" or attack_phase == "startup")
+	var is_active: bool = is_attack and attack_phase == "active"
+	var is_recovery: bool = is_attack and not is_windup and not is_active
+	var is_guard: bool = (state == 8)
+	var is_stun: bool = (state == 9)
+	var is_down: bool = (state == 10)
+	var is_charge: bool = (state == 11)
+	var is_jump: bool = (not on_floor) and not is_attack and not is_dash and not is_stun and not is_down
+	var is_big_spell: bool = (attack_id == "z_final_spark" or attack_id == "a_b_lux_e")
+	var blend: float = clampf(dt * (20.0 if is_active else (16.0 if (is_guard or is_stun) else 9.5)), 0.0, 1.0)
+
+	var has_hit: bool = (hit_t > 0.0)
+	var h_amp: float = clampf(hit_t * 3.0, 0.0, 1.0) if has_hit else 0.0
+	var jolt_trem: float = sin(t * 40.0) * (0.14 if is_stun else (0.10 * h_amp if has_hit else 0.0))
+
+	var flare_p: float = 1.0 - pow(1.0 - clampf(phase_prog, 0.0, 1.0), 2.0)
+	var rec_p: float = clampf(phase_prog if phase_prog > 0.0 else atk_prog, 0.0, 1.0)
+	var wing_freq: float = 6.2 * clampf(spd_ratio, 0.5, 1.4) if is_move else (7.5 if is_jump else 3.4)
+	var wing_amp: float = (0.10 + 0.05 * clampf(spd_ratio, 0.0, 1.2)) if is_move else (0.14 if is_jump else 0.11)
+
+	var wings: Array = anim_parts.get("wings", _EMPTY_ARR)
 	for item in wings:
 		var entry: Dictionary = item
 		var wpiv: Node3D = entry.get("node") as Node3D
@@ -1458,23 +2379,60 @@ static func _anim_lux(t: float, dt: float, state: int, attack_phase: String, att
 		var side: float = float(entry.get("side", 1.0))
 		var tier: int = int(entry.get("tier", 0))
 		var br: Vector3 = entry.get("base_rot", Vector3.ZERO)
-		var beat: float = sin(t * 3.4 - float(tier) * 0.55) * 0.11
+		var beat: float = sin(t * wing_freq - float(tier) * 0.55) * wing_amp
 		var target_rot := Vector3(br.x - beat * 0.45, br.y + side * beat, br.z)
 		var target_scl := Vector3.ONE * (1.0 + sin(t * 5.0 + float(tier) * 0.9) * 0.04)
 
-		if is_active:
-			var flare: float = 28.0 if is_spark_ult else 18.0
-			target_rot = Vector3(br.x - deg_to_rad(10.0), br.y - side * deg_to_rad(flare), br.z)
-			target_scl = Vector3.ONE * (1.28 if is_spark_ult else 1.18)
+		if is_down:
+			target_rot = Vector3(br.x + deg_to_rad(14.0), br.y + side * deg_to_rad(28.0), br.z)
+			target_scl = Vector3(0.88, 0.88, 0.88)
+		elif is_stun:
+			target_rot = Vector3(br.x + jolt_trem * (1.0 if tier != 1 else -1.0), br.y + side * deg_to_rad(24.0), br.z + jolt_trem * 0.7)
+		elif is_guard:
+			target_rot = Vector3(br.x + deg_to_rad(4.0), br.y - side * deg_to_rad(52.0), br.z)
+			target_scl = Vector3(1.06, 1.06, 1.06)
+		elif is_windup:
+			target_rot = Vector3(br.x - deg_to_rad(10.0), br.y + side * deg_to_rad(14.0), br.z)
+			target_scl = Vector3.ONE * 1.06
+		elif is_active:
+			var flare: float = (34.0 if is_big_spell else 22.0) * flare_p + 6.0
+			target_rot = Vector3(br.x - deg_to_rad(12.0), br.y - side * deg_to_rad(flare), br.z)
+			target_scl = Vector3.ONE * (1.32 if is_big_spell else 1.20)
+		elif is_recovery:
+			var rem: float = 1.0 - rec_p
+			target_rot = Vector3(br.x - deg_to_rad(8.0 * rem), br.y - side * deg_to_rad(18.0 * rem), br.z)
+			target_scl = Vector3.ONE * lerpf(1.16, 1.0, rec_p)
 		elif is_dash:
-			target_rot = Vector3(br.x + deg_to_rad(8.0), br.y + side * deg_to_rad(26.0), br.z)
-			target_scl = Vector3(0.95, 0.95, 1.08)
+			target_rot = Vector3(br.x + deg_to_rad(10.0), br.y + side * deg_to_rad(28.0), br.z)
+			target_scl = Vector3(0.95, 0.95, 1.12)
+		elif is_move:
+			target_rot = Vector3(br.x - beat * 0.40, br.y + side * (deg_to_rad(10.0) * clampf(spd_ratio, 0.0, 1.2) + beat), br.z)
+		elif is_jump:
+			target_rot = Vector3(br.x - deg_to_rad(22.0) - beat * 0.5, br.y - side * deg_to_rad(10.0) + side * beat, br.z)
+			target_scl = Vector3(1.10, 1.10, 1.10)
+		elif is_brake:
+			target_rot = Vector3(br.x - deg_to_rad(6.0), br.y - side * deg_to_rad(22.0), br.z)
+		elif is_charge:
+			target_rot = Vector3(br.x - deg_to_rad(12.0), br.y - side * deg_to_rad(12.0), br.z)
+			target_scl = Vector3.ONE * (1.10 + sin(t * 14.0) * 0.04)
+
+		if has_hit and not is_down and not is_stun:
+			target_rot.x += jolt_trem * 0.7
+			target_rot.y += side * deg_to_rad(12.0 * h_amp)
 
 		wpiv.rotation = wpiv.rotation.lerp(target_rot, blend)
 		wpiv.scale = wpiv.scale.lerp(target_scl, blend)
 
-	var wing_mats: Array = anim_parts.get("wing_mats", [])
-	var boost_val: float = (3.2 if is_spark_ult else 2.8) if is_active else (2.25 + sin(t * 4.5) * 0.25)
+	var wing_mats: Array = anim_parts.get("wing_mats", _EMPTY_ARR)
+	var boost_val: float = 2.25 + sin(t * 4.5) * 0.25
+	if is_down or is_stun:
+		boost_val = 1.45
+	elif is_active:
+		boost_val = 3.5 if is_big_spell else 2.9
+	elif is_windup:
+		boost_val = 2.9 if is_big_spell else 2.6
+	elif is_guard or is_charge:
+		boost_val = 2.75
 	for m_item in wing_mats:
 		var sm: ShaderMaterial = m_item as ShaderMaterial
 		if sm != null:
@@ -1484,20 +2442,35 @@ static func _anim_lux(t: float, dt: float, state: int, attack_phase: String, att
 	var gimbal: Node3D = anim_parts.get("astrolabe_gimbal") as Node3D
 	var halo_bp: Vector3 = anim_parts.get("halo_base_pos", Vector3(0.0, 0.68, -0.28))
 	if is_instance_valid(halo):
-		var halo_spd: float = 5.4 if is_active else (2.8 if is_dash else 1.25)
+		var halo_spd: float = 5.6 if is_active else (2.8 if is_dash else (1.25 + spd_ratio * 1.2 if is_move else 1.25))
 		halo.rotation.z += dt * halo_spd
-		halo.position.y = halo_bp.y + sin(t * 3.8) * 0.03
-		var h_scl: float = (1.24 if is_spark_ult else 1.14) if is_active else 1.0
+		var target_hy: float = halo_bp.y + (-0.28 if is_down else (0.08 if is_jump else sin(t * 3.8) * 0.03))
+		halo.position.y = lerpf(halo.position.y, target_hy, blend)
+		var wobble_x: float = jolt_trem * 1.6 if (is_stun or has_hit) else 0.0
+		var wobble_y: float = jolt_trem * 1.2 if (is_stun or has_hit) else 0.0
+		halo.rotation.x = lerpf(halo.rotation.x, wobble_x, blend)
+		halo.rotation.y = lerpf(halo.rotation.y, wobble_y, blend)
+		var h_scl: float = (1.28 if is_big_spell else 1.16) if is_active else (0.72 if is_down else (1.12 if is_guard else 1.0))
 		halo.scale = halo.scale.lerp(Vector3.ONE * h_scl, blend)
 	if is_instance_valid(gimbal):
-		gimbal.rotation.y += dt * (4.8 if is_active else 1.9)
-		gimbal.rotation.x += dt * 0.8
+		gimbal.rotation.y += dt * (5.2 if is_active else (0.6 if is_down else 1.9))
+		gimbal.rotation.x += dt * (2.4 if (is_stun or has_hit) else 0.8)
 
 	var orbit: Node3D = anim_parts.get("prism_orbit") as Node3D
 	if is_instance_valid(orbit):
-		orbit.rotation.y += dt * (4.2 if is_active else (2.6 if is_dash else 1.45))
+		if is_guard or is_windup:
+			orbit.rotation = Vector3(
+				lerp_angle(orbit.rotation.x, 0.0, blend),
+				lerp_angle(orbit.rotation.y, 0.0, blend),
+				lerp_angle(orbit.rotation.z, 0.0, blend)
+			)
+		else:
+			orbit.rotation.x = lerp_angle(orbit.rotation.x, deg_to_rad(12.0) + jolt_trem * 0.8, blend)
+			orbit.rotation.z = lerp_angle(orbit.rotation.z, deg_to_rad(-8.0) - jolt_trem * 0.6, blend)
+			orbit.rotation.y += dt * (4.6 if is_active else (2.8 if is_dash else (1.45 + spd_ratio * 1.4 if is_move else 1.45)))
 
-	var shards: Array = anim_parts.get("prism_shards", [])
+	var shards: Array = anim_parts.get("prism_shards", _EMPTY_ARR)
+	var aim_fwd_local := Vector3(-sin(0.0), 0.0, 1.0)
 	for item in shards:
 		var entry: Dictionary = item
 		var spiv: Node3D = entry.get("node") as Node3D
@@ -1506,11 +2479,41 @@ static func _anim_lux(t: float, dt: float, state: int, attack_phase: String, att
 		var ang: float = float(entry.get("angle", 0.0))
 		var base_r: float = float(entry.get("radius", 0.74))
 		var idx: int = int(entry.get("index", 0))
-		var rad: float = base_r * (1.26 if is_active else 1.0)
+		var rad: float = base_r
 		var target_pos := Vector3(cos(ang) * rad, sin(t * 4.0 + float(idx) * 1.05) * 0.14, sin(ang) * rad)
+		if is_guard:
+			var hex_a: float = float(idx) * (TAU / 6.0)
+			target_pos = Vector3(cos(hex_a) * 0.44, sin(hex_a) * 0.44, 0.56)
+			spiv.rotation = Vector3(
+				lerp_angle(wrapf(spiv.rotation.x, -PI, PI), 0.0, blend),
+				lerp_angle(wrapf(spiv.rotation.y, -PI, PI), 0.0, blend),
+				lerp_angle(wrapf(spiv.rotation.z, -PI, PI), hex_a, blend)
+			)
+		elif is_windup:
+			target_pos = Vector3(cos(ang) * 0.30, sin(ang) * 0.30, 0.54)
+			spiv.rotation.y = wrapf(spiv.rotation.y + dt * 4.8, -PI, PI)
+			spiv.rotation.x = sin(t * 6.0 + float(idx)) * 0.25
+		elif is_active:
+			rad = base_r * lerpf(0.75, 1.42 if is_big_spell else 1.26, flare_p)
+			target_pos = Vector3(cos(ang) * rad, sin(t * 6.0 + float(idx) * 1.05) * 0.18, sin(ang) * rad)
+			spiv.rotation.y = wrapf(spiv.rotation.y + dt * 5.8, -PI, PI)
+			spiv.rotation.x = sin(t * 4.0 + float(idx)) * 0.35
+		elif is_dash:
+			rad = base_r * 0.78
+			target_pos = Vector3(cos(ang) * rad, sin(t * 5.0 + float(idx)) * 0.10, sin(ang) * rad - 0.16)
+			spiv.rotation.y = wrapf(spiv.rotation.y + dt * 3.6, -PI, PI)
+		elif is_down:
+			target_pos = Vector3(cos(ang) * base_r * 0.65, -0.18, sin(ang) * base_r * 0.65)
+		elif is_stun or has_hit:
+			target_pos += Vector3(jolt_trem * 0.4, absf(jolt_trem) * 0.3, -0.10)
+			spiv.rotation.y = wrapf(spiv.rotation.y + dt * 2.0, -PI, PI)
+			spiv.rotation.x = jolt_trem * 1.5
+		else:
+			if is_jump:
+				target_pos.y += 0.10
+			spiv.rotation.y = wrapf(spiv.rotation.y + dt * (3.2 + spd_ratio * 1.2), -PI, PI)
+			spiv.rotation.x = sin(t * 3.0 + float(idx)) * 0.25
 		spiv.position = spiv.position.lerp(target_pos, blend)
-		spiv.rotation.y += dt * 3.2
-		spiv.rotation.x = sin(t * 3.0 + float(idx)) * 0.25
 
 
 # ==============================================================================
@@ -1636,6 +2639,7 @@ static func _build_cyber_overdrive(root: Node3D, accent_col: Color, accessory_id
 	}
 	var palette: Dictionary = {
 		"primary": titanium_col,
+		"rim": neon_bright,
 		"primary_rim": neon_bright,
 		"secondary": gunmetal_col,
 		"hair": Color(0.75, 0.96, 1.0),
@@ -1655,13 +2659,34 @@ static func _build_cyber_overdrive(root: Node3D, accent_col: Color, accessory_id
 
 
 static func _anim_cyber(t: float, dt: float, state: int, attack_phase: String, _attack_id: String, anim_parts: Dictionary) -> void:
-	var is_dash: bool = (state == 2 or state == 5)
-	var is_attack: bool = (state == 4)
-	var is_active: bool = is_attack and attack_phase == "active"
-	var is_guard: bool = (state == 8)
-	var blend: float = clampf(dt * (20.0 if is_active else 11.0), 0.0, 1.0)
+	var spd_ratio: float = float(anim_parts.get("_move_speed_ratio", 1.0 if (state == 1 or state == 2 or state == 5) else 0.0))
+	var on_floor: bool = bool(anim_parts.get("_is_on_floor", true))
+	var atk_prog: float = float(anim_parts.get("_attack_progress", 0.5))
+	var phase_prog: float = float(anim_parts.get("_phase_progress", 0.5))
+	var hit_t: float = float(anim_parts.get("_hit_reaction_timer", 0.0))
 
-	var wings: Array = anim_parts.get("wings", [])
+	var is_move: bool = (state == 1) and on_floor
+	var is_dash: bool = (state == 2 or state == 5)
+	var is_brake: bool = (state == 3)
+	var is_attack: bool = (state == 4)
+	var is_windup: bool = is_attack and (attack_phase == "windup" or attack_phase == "startup")
+	var is_active: bool = is_attack and attack_phase == "active"
+	var is_recovery: bool = is_attack and not is_windup and not is_active
+	var is_guard: bool = (state == 8)
+	var is_stun: bool = (state == 9)
+	var is_down: bool = (state == 10)
+	var is_charge: bool = (state == 11)
+	var is_jump: bool = (not on_floor) and not is_attack and not is_dash and not is_stun and not is_down
+	var blend: float = clampf(dt * (22.0 if is_active else (18.0 if (is_guard or is_stun) else 11.0)), 0.0, 1.0)
+
+	var has_hit: bool = (hit_t > 0.0)
+	var h_amp: float = clampf(hit_t * 3.0, 0.0, 1.0) if has_hit else 0.0
+	var recoil_jit: float = sin(t * 42.0) * (0.16 if is_stun else (0.11 * h_amp if has_hit else 0.0))
+	var surge: float = 1.0 - pow(1.0 - clampf(phase_prog, 0.0, 1.0), 2.2)
+	var rec_p: float = clampf(phase_prog if phase_prog > 0.0 else atk_prog, 0.0, 1.0)
+	var move_cadence: float = sin(t * (9.5 * clampf(spd_ratio, 0.5, 1.4))) * clampf(spd_ratio, 0.35, 1.2)
+
+	var wings: Array = anim_parts.get("wings", _EMPTY_ARR)
 	for item in wings:
 		var entry: Dictionary = item
 		var wpiv: Node3D = entry.get("node") as Node3D
@@ -1672,26 +2697,78 @@ static func _anim_cyber(t: float, dt: float, state: int, attack_phase: String, _
 		var hover_sway: float = sin(t * 4.6) * 0.055
 		var target_rot := Vector3(br.x + hover_sway * 0.4, br.y + side * hover_sway, br.z)
 		var target_scl := Vector3.ONE
-		if is_dash:
-			target_rot = Vector3(br.x + deg_to_rad(14.0), br.y + side * deg_to_rad(30.0), br.z)
-			target_scl = Vector3(0.95, 0.95, 1.16)
-		elif is_active:
-			target_rot = Vector3(br.x - deg_to_rad(12.0), br.y - side * deg_to_rad(24.0), br.z)
-			target_scl = Vector3(1.12, 1.12, 1.22)
+		if is_down:
+			target_rot = Vector3(br.x + deg_to_rad(16.0), br.y + side * deg_to_rad(32.0), br.z)
+			target_scl = Vector3(0.86, 0.86, 0.86)
+		elif is_stun:
+			target_rot = Vector3(br.x + recoil_jit * 1.1, br.y + side * deg_to_rad(28.0), br.z + recoil_jit * 0.7)
 		elif is_guard:
-			target_rot = Vector3(br.x, br.y - side * deg_to_rad(36.0), br.z)
+			target_rot = Vector3(br.x + deg_to_rad(6.0), br.y - side * deg_to_rad(42.0), br.z)
+			target_scl = Vector3(1.06, 1.06, 1.08)
+		elif is_windup:
+			target_rot = Vector3(br.x - deg_to_rad(10.0), br.y + side * deg_to_rad(16.0), br.z)
+			target_scl = Vector3(1.04, 1.04, 1.08)
+		elif is_active:
+			target_rot = Vector3(br.x - deg_to_rad(14.0), br.y - side * deg_to_rad(8.0 + 28.0 * surge), br.z)
+			target_scl = Vector3(1.14, 1.14, 1.24)
+		elif is_recovery:
+			var rem: float = 1.0 - rec_p
+			target_rot = Vector3(br.x - deg_to_rad(10.0 * rem), br.y - side * deg_to_rad(22.0 * rem), br.z)
+			target_scl = Vector3.ONE * lerpf(1.12, 1.0, rec_p)
+		elif is_dash:
+			target_rot = Vector3(br.x + deg_to_rad(14.0), br.y + side * deg_to_rad(32.0), br.z)
+			target_scl = Vector3(0.94, 0.94, 1.18)
+		elif is_move:
+			target_rot = Vector3(br.x + move_cadence * 0.06, br.y + side * (deg_to_rad(14.0) * clampf(spd_ratio, 0.0, 1.2) + move_cadence * 0.07), br.z)
+		elif is_jump:
+			target_rot = Vector3(br.x - deg_to_rad(24.0), br.y - side * deg_to_rad(12.0), br.z)
+			target_scl = Vector3(1.12, 1.12, 1.12)
+		elif is_brake:
+			target_rot = Vector3(br.x - deg_to_rad(8.0), br.y - side * deg_to_rad(26.0), br.z)
+		elif is_charge:
+			target_rot = Vector3(br.x - deg_to_rad(12.0), br.y - side * deg_to_rad(14.0), br.z)
+			target_scl = Vector3.ONE * (1.08 + sin(t * 16.0) * 0.04)
+		if has_hit and not is_down and not is_stun:
+			target_rot.x += recoil_jit * 0.8
+			target_rot.y += side * deg_to_rad(14.0 * h_amp)
 		wpiv.rotation = wpiv.rotation.lerp(target_rot, blend)
 		wpiv.scale = wpiv.scale.lerp(target_scl, blend)
 
-	var plumes: Array = anim_parts.get("plumes", [])
+	var holo_mat: ShaderMaterial = anim_parts.get("holo_wing_mat") as ShaderMaterial
+	if holo_mat != null:
+		var wing_boost: float = 2.3 + sin(t * 5.0) * 0.2
+		if is_down or is_stun:
+			wing_boost = 1.4
+		elif is_active or is_dash:
+			wing_boost = 3.1
+		elif is_guard or is_charge:
+			wing_boost = 2.7
+		holo_mat.set_shader_parameter("emission_boost", wing_boost)
+
+	var plumes: Array = anim_parts.get("plumes", _EMPTY_ARR)
 	for p_item in plumes:
 		var ppiv: Node3D = p_item as Node3D
 		if is_instance_valid(ppiv):
 			var flicker: float = 0.92 + sin(t * 28.0) * 0.14
-			var p_len: float = (1.78 if is_dash else (1.42 if is_active else 0.95)) * flicker
+			var base_len: float = 0.95
+			if is_down:
+				base_len = 0.20
+			elif is_stun or has_hit:
+				base_len = 0.45 + 0.35 * absf(sin(t * 30.0))
+			elif is_dash:
+				base_len = 2.00
+			elif is_active:
+				base_len = 1.65
+			elif is_jump:
+				base_len = 1.55
+			elif is_move:
+				base_len = 0.95 + 0.55 * clampf(spd_ratio, 0.0, 1.2) + absf(move_cadence) * 0.18
+			elif is_windup or is_charge:
+				base_len = 1.28
+			var p_len: float = base_len * flicker
 			ppiv.scale = ppiv.scale.lerp(Vector3(1.0, p_len, 1.0), blend)
 
-	var drones: Array = anim_parts.get("drones", [])
+	var drones: Array = anim_parts.get("drones", _EMPTY_ARR)
 	for item in drones:
 		var entry: Dictionary = item
 		var dpiv: Node3D = entry.get("node") as Node3D
@@ -1706,17 +2783,46 @@ static func _anim_cyber(t: float, dt: float, state: int, attack_phase: String, _
 		var target_pos: Vector3 = bp + Vector3(drift_x, bob, 0.0)
 		var target_rot := Vector3(br.x, br.y, sin(t * 3.0 + float(idx)) * 0.18)
 
-		if is_active:
-			target_pos = Vector3(bp.x * 1.22, bp.y + 0.04, bp.z + 0.28)
-			target_rot = Vector3(0.0, 0.0, dpiv.rotation.z + dt * 4.5)
+		if is_down:
+			target_pos = Vector3(bp.x * 0.80, bp.y - 0.32, bp.z - 0.08)
+			target_rot = Vector3(deg_to_rad(25.0), br.y, 0.0)
+		elif is_stun:
+			target_pos = Vector3(bp.x + recoil_jit * 0.5, bp.y + absf(recoil_jit) * 0.25, bp.z - 0.12)
+			target_rot = Vector3(br.x + recoil_jit * 1.6, br.y - recoil_jit, recoil_jit * 2.0)
 		elif is_guard:
-			target_pos = Vector3(bp.x * 0.72, bp.y - 0.06, bp.z + 0.42)
-			target_rot = Vector3(0.0, -side * deg_to_rad(18.0), 0.0)
+			target_pos = Vector3(bp.x * 0.65, bp.y - 0.08, bp.z + 0.48)
+			target_rot = Vector3(0.0, -side * deg_to_rad(12.0), 0.0)
+		elif is_windup:
+			target_pos = Vector3(bp.x * 0.95, bp.y + 0.08, bp.z + 0.12)
+			target_rot = Vector3(0.0, 0.0, sin(t * 8.0 + float(idx)) * 0.24)
+		elif is_active:
+			target_pos = Vector3(bp.x * (1.05 + 0.25 * surge), bp.y + 0.04, bp.z + 0.36 * surge)
+			target_rot = Vector3(0.0, 0.0, wrapf(dpiv.rotation.z + dt * 5.2, -PI, PI))
+		elif is_recovery:
+			var rem: float = 1.0 - rec_p
+			target_pos = Vector3(bp.x * lerpf(1.0, 1.18, rem), bp.y + 0.03 * rem, bp.z + 0.24 * rem)
 		elif is_dash:
-			target_pos = Vector3(bp.x * 0.92, bp.y, bp.z - 0.14)
+			target_pos = Vector3(bp.x * 0.88, bp.y - 0.02, bp.z - 0.18)
+			target_rot = Vector3(br.x + deg_to_rad(12.0), br.y, 0.0)
+		elif is_move:
+			target_pos = bp + Vector3(drift_x, bob + absf(move_cadence) * 0.035, 0.06 * clampf(spd_ratio, 0.0, 1.2))
+			target_rot = Vector3(br.x + deg_to_rad(6.0 * clampf(spd_ratio, 0.0, 1.2)), br.y, sin(t * 5.0 + float(idx)) * 0.20)
+		elif is_jump:
+			target_pos = Vector3(bp.x * 1.08, bp.y + 0.14, bp.z + 0.04)
+			target_rot = Vector3(br.x - deg_to_rad(14.0), br.y, sin(t * 4.0 + float(idx)) * 0.22)
+		elif is_charge:
+			target_pos = Vector3(bp.x * 1.14, bp.y + 0.06 + sin(t * 14.0 + float(idx)) * 0.03, bp.z + 0.06)
+			target_rot = Vector3(0.0, 0.0, wrapf(dpiv.rotation.z + dt * 3.8, -PI, PI))
+		if has_hit and not is_down and not is_stun:
+			target_pos += Vector3(recoil_jit * 0.35, 0.0, -0.08 * h_amp)
+			target_rot.z += recoil_jit * 1.5
 
 		dpiv.position = dpiv.position.lerp(target_pos, blend)
-		dpiv.rotation = dpiv.rotation.lerp(target_rot, blend)
+		dpiv.rotation = Vector3(
+			lerp_angle(wrapf(dpiv.rotation.x, -PI, PI), wrapf(target_rot.x, -PI, PI), blend),
+			lerp_angle(wrapf(dpiv.rotation.y, -PI, PI), wrapf(target_rot.y, -PI, PI), blend),
+			lerp_angle(wrapf(dpiv.rotation.z, -PI, PI), wrapf(target_rot.z, -PI, PI), blend)
+		)
 
 
 static func _lol_disable_shadows_recursive(node: Node) -> void:

@@ -52,7 +52,16 @@ static func build_awakening(
 		"lol_ascended":
 			result = AWK_LOL.build(root, rig, form_id, accent_col, accessory_id)
 		_:
-			result = AWK_ONEPIECE.build(root, rig, form_id, accent_col, accessory_id)
+			if accessory_id == CSD.AccessoryId.NARUTO_ITACHI:
+				result = AWK_SUSANOO.build(root, rig, form_id, accent_col, accessory_id)
+			elif accessory_id == CSD.AccessoryId.OP_KAIDO:
+				result = AWK_KAIDO_DRAGON.build(root, rig, form_id, accent_col, accessory_id)
+			elif accessory_id == CSD.AccessoryId.RASENGAN_SCROLL or accessory_id == CSD.AccessoryId.LIGHTNING_CLAW or accessory_id == CSD.AccessoryId.NARUTO_PAIN:
+				result = AWK_NARUTO.build(root, rig, form_id, accent_col, accessory_id)
+			elif accessory_id in [CSD.AccessoryId.LOL_YASUO, CSD.AccessoryId.LOL_LEESIN, CSD.AccessoryId.LOL_ZED, CSD.AccessoryId.LOL_LUX, CSD.AccessoryId.CYBER_BLADE]:
+				result = AWK_LOL.build(root, rig, form_id, accent_col, accessory_id)
+			else:
+				result = AWK_ONEPIECE.build(root, rig, form_id, accent_col, accessory_id)
 
 	return _ensure_awakening_defaults(result)
 

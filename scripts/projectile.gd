@@ -31,6 +31,7 @@ var breaks_guard: bool = false
 var causes_knockdown: bool = false
 var opens_chase: bool = false
 var sonic_mark_duration: float = 0.0
+var hit_reaction_kind: String = ""
 var homing_strength: float = 0.0
 var fx_color: Color = Color.WHITE
 var lifetime: float = 2.5
@@ -56,6 +57,7 @@ func setup(params: Dictionary) -> void:
 	causes_knockdown = bool(params.get("causes_knockdown", false))
 	opens_chase = bool(params.get("opens_chase", false))
 	sonic_mark_duration = float(params.get("sonic_mark_duration", 0.0))
+	hit_reaction_kind = str(params.get("hit_reaction_kind", ""))
 	homing_strength = params.get("homing", 0.0)
 	fx_color = params.get("color", Color(0.85, 0.35, 1.0))
 	lifetime = params.get("lifetime", 2.5)
@@ -309,7 +311,7 @@ func _physics_process(delta: float) -> void:
 				var dir := Vector3(velocity.x, 0.0, velocity.z).normalized()
 				if dir.length_squared() < 0.001:
 					dir = (node.global_position - prev_pos).normalized()
-				var landed: bool = node.receive_hit(owner_fighter, damage, dir, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, causes_knockdown, opens_chase, false, 8.0, true)
+				var landed: bool = node.receive_hit(owner_fighter, damage, dir, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, causes_knockdown, opens_chase, false, 8.0, true, hit_reaction_kind)
 				if landed and is_instance_valid(owner_fighter):
 					if sonic_mark_duration > 0.0 and owner_fighter.has_method("apply_sonic_mark"):
 						owner_fighter.apply_sonic_mark(node, sonic_mark_duration)
@@ -342,7 +344,7 @@ func _trigger_explosion(center: Vector3) -> void:
 			if dir.length_squared() < 0.01:
 				dir = Vector3.FORWARD
 			dir = dir.normalized()
-			var landed: bool = target.receive_hit(owner_fighter, damage, dir, kb_horiz, kb_vert, hitstun, Color(1.0, 0.45, 0.1), breaks_guard, true, false, false, 8.0, true)
+			var landed: bool = target.receive_hit(owner_fighter, damage, dir, kb_horiz, kb_vert, hitstun, Color(1.0, 0.45, 0.1), breaks_guard, true, false, false, 8.0, true, hit_reaction_kind)
 			if landed and is_instance_valid(owner_fighter) and owner_fighter.has_method("on_attack_landed"):
 				var allow_mp := gains_mp and not granted_mp
 				owner_fighter.on_attack_landed(is_strong_mp, node, false, allow_mp, true)

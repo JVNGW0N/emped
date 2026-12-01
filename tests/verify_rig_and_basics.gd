@@ -46,6 +46,9 @@ func _run() -> void:
 	var total_acc_meshes := 0
 	var total_awk_meshes := 0
 	var total_basic_checks := 0
+	var total_motion_slots_checked := 0
+	var valid_sockets := ["left_hand", "right_hand", "left_foot", "right_foot", "weapon_tip", "left_weapon_tip", "mouth", "chest"]
+	var valid_reacts := ["light", "heavy", "launch", "knockback", "wall_splat", "ground_bounce"]
 
 	for acc_id in all_accs:
 		p.equip_accessory(acc_id)
@@ -59,6 +62,42 @@ func _run() -> void:
 		)
 		assert(acc_meshes >= 4, "Accessory %d built too few meshes (%d)" % [int(acc_id), acc_meshes])
 		total_acc_meshes += acc_meshes
+
+		# Base 13-slot motion diversity + socket + hit reaction check (c1/c2/c3 must all differ!)
+		var style_cfg_b: Dictionary = p.style_cfg
+		var acc_col_b: Color = p.accessory_cfg.get("color", Color.WHITE)
+		var c_chain_b: Array = ACC_BASIC_MOVES.get_c_combo_chain(style_cfg_b["c_combo"], int(acc_id), false, 0, acc_col_b)
+		assert(c_chain_b.size() == 5, "Expected 5-hit C chain for acc %d base" % int(acc_id))
+		var ms_b1: String = str(c_chain_b[0].get("motion_style", ""))
+		var ms_b2: String = str(c_chain_b[1].get("motion_style", ""))
+		var ms_b3: String = str(c_chain_b[2].get("motion_style", ""))
+		assert(ms_b1 != "" and ms_b2 != "" and ms_b3 != "", "Empty c1..c3 motion_style for acc %d base" % int(acc_id))
+		assert(ms_b1 != ms_b2 and ms_b2 != ms_b3 and ms_b1 != ms_b3, "Repeated c1/c2/c3 motion_style for acc %d base (%s/%s/%s)" % [int(acc_id), ms_b1, ms_b2, ms_b3])
+		var x_chain_b: Array = ACC_BASIC_MOVES.get_x_combo_chain(style_cfg_b["x_combo"], int(acc_id), false, 0, acc_col_b)
+		var cx_mv_b: Dictionary = ACC_BASIC_MOVES.get_cx_branch_move(style_cfg_b["x_combo"][0], int(acc_id), 2, false, 0, acc_col_b)
+		var slots_b: Array = []
+		slots_b.append_array(c_chain_b)
+		slots_b.append_array(x_chain_b)
+		slots_b.append(cx_mv_b)
+		for sk_b in ["d_c", "d_x", "air_c", "air_x"]:
+			slots_b.append(ACC_BASIC_MOVES.customize_move(style_cfg_b[sk_b], int(acc_id), sk_b, 0, false, 0, acc_col_b))
+		for mv_b in slots_b:
+			assert(str(mv_b.get("motion_style", "")) != "", "Missing motion_style on acc %d base" % int(acc_id))
+			assert(str(mv_b.get("emit_socket", "")) in valid_sockets, "Invalid emit_socket '%s' on acc %d base" % [str(mv_b.get("emit_socket", "")), int(acc_id)])
+			assert(str(mv_b.get("hit_reaction_kind", "")) in valid_reacts, "Invalid hit_reaction_kind '%s' on acc %d base" % [str(mv_b.get("hit_reaction_kind", "")), int(acc_id)])
+			total_motion_slots_checked += 1
+
+		# Verify emit socket moves dynamically from windup -> active in Base form
+		var check_sock: String = str(c_chain_b[3].get("emit_socket", "right_hand"))
+		var check_style: String = str(c_chain_b[3].get("motion_style", "cross_right"))
+		p.sd_rig._choreographer._last_attack_id = ""
+		p.sd_rig.update_pose(0.016, FighterBase.State.ATTACK, true, 0.0, "windup", "c4", 0.15, p.get_weapon_archetype(), 0.5, check_style, 3)
+		var xf_wu: Transform3D = p.sd_rig.get_attack_emit_transform(check_sock)
+		for _f in 4:
+			p.sd_rig.update_pose(0.016, FighterBase.State.ATTACK, true, 0.0, "active", "c4", 0.55, p.get_weapon_archetype(), 0.5, check_style, 3)
+		var xf_act: Transform3D = p.sd_rig.get_attack_emit_transform(check_sock)
+		assert(xf_wu.origin.is_finite() and xf_act.origin.is_finite(), "Emit socket Transform3D must be finite for acc %d" % int(acc_id))
+		assert(xf_wu.origin.distance_to(xf_act.origin) >= 0.05, "Emit socket %s did not move between windup and active on acc %d" % [check_sock, int(acc_id)])
 
 		# Activate Stage 1 Awakening
 		p.awakening_gauge = 100.0
@@ -96,12 +135,49 @@ func _run() -> void:
 			assert(spirit_cnt >= 10, "Susanoo must use translucent spirit shader meshes (%d)" % spirit_cnt)
 			assert(skel_cnt >= 12, "Susanoo must include internal glowing spine/ribcage silhouette (%d)" % skel_cnt)
 			assert(has_pilot and has_yata and has_totsuka, "Susanoo must include ItachiPilotSilhouette, YataMirrorShield, and TotsukaBlade")
+			p.sd_rig.update_pose(0.016, FighterBase.State.ATTACK, true, 0.0, "active", "x3", 0.65, p.get_weapon_archetype(), 0.72, "overhead_slam", 2)
+			var sus_totsuka: Node3D = p.sd_rig._awakening_anim_parts.get("totsuka", null) as Node3D
+			var sus_emit: Transform3D = p.sd_rig.get_attack_emit_transform("weapon_tip")
+			assert(sus_totsuka != null and sus_emit.origin.distance_to(sus_totsuka.global_position) >= 0.8, "Susanoo weapon_tip must track Totsuka blade tip, not hidden hand")
+
+		if acc_id == CharacterStyleData.AccessoryId.RASENGAN_SCROLL:
+			# Verify Kurama 4-legged gallop articulates all 4 leg joints strongly & sockets match fl_paw / bijuu_orb
+			var fl_up := p.sd_rig._awakening_anim_parts.get("fl_upper", null) as Node3D
+			var fr_up := p.sd_rig._awakening_anim_parts.get("fr_upper", null) as Node3D
+			var rl_up := p.sd_rig._awakening_anim_parts.get("rl_upper", null) as Node3D
+			var rr_up := p.sd_rig._awakening_anim_parts.get("rr_upper", null) as Node3D
+			var fl_pw := p.sd_rig._awakening_anim_parts.get("fl_paw", null) as Node3D
+			var b_orb := p.sd_rig._awakening_anim_parts.get("bijuu_orb", null) as Node3D
+			assert(fl_up != null and fr_up != null and rl_up != null and rr_up != null, "Kurama must expose fl/fr/rl/rr upper leg joints")
+			assert(fl_pw != null and b_orb != null, "Kurama must expose fl_paw and bijuu_orb sockets")
+			var fl_min := 99.0; var fl_max := -99.0
+			var fr_min := 99.0; var fr_max := -99.0
+			var rl_min := 99.0; var rl_max := -99.0
+			var rr_min := 99.0; var rr_max := -99.0
+			p.sd_rig._anim_time = 0.0
+			for _g in 15:
+				p.sd_rig.update_pose(0.032, FighterBase.State.DASH, true, 1.2, "", "", 0.0, p.get_weapon_archetype(), 0.0)
+				fl_min = minf(fl_min, fl_up.rotation.x); fl_max = maxf(fl_max, fl_up.rotation.x)
+				fr_min = minf(fr_min, fr_up.rotation.x); fr_max = maxf(fr_max, fr_up.rotation.x)
+				rl_min = minf(rl_min, rl_up.rotation.x); rl_max = maxf(rl_max, rl_up.rotation.x)
+				rr_min = minf(rr_min, rr_up.rotation.x); rr_max = maxf(rr_max, rr_up.rotation.x)
+			assert((fl_max - fl_min) >= 0.45, "Kurama fl_upper gallop swing too small (%.2f)" % (fl_max - fl_min))
+			assert((fr_max - fr_min) >= 0.45, "Kurama fr_upper gallop swing too small (%.2f)" % (fr_max - fr_min))
+			assert((rl_max - rl_min) >= 0.45, "Kurama rl_upper gallop swing too small (%.2f)" % (rl_max - rl_min))
+			assert((rr_max - rr_min) >= 0.45, "Kurama rr_upper gallop swing too small (%.2f)" % (rr_max - rr_min))
+			p.sd_rig.update_pose(0.016, FighterBase.State.ATTACK, true, 0.0, "active", "c1", 0.55, p.get_weapon_archetype(), 0.55, "jab_left", 0)
+			var exp_fl_tip: Vector3 = (fl_pw.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.02, 0.16))).origin
+			assert(p.sd_rig.get_attack_emit_transform("left_hand").origin.distance_to(exp_fl_tip) < 0.05, "Kurama left_hand emit must match fl_paw claw tip")
+			p.sd_rig.update_pose(0.016, FighterBase.State.ATTACK, true, 0.0, "active", "naruto_bijuu_beam", 0.55, p.get_weapon_archetype(), 0.55, "beam_cast", 0)
+			assert(p.sd_rig.get_attack_emit_transform("mouth").origin.distance_to(b_orb.global_position) < 0.05, "Kurama mouth emit must match bijuu_orb")
 
 		if acc_id == CharacterStyleData.AccessoryId.OP_KAIDO:
 			# Stage 1 Kaido MUST hide human body (Colossal Full Azure Dragon)
 			assert(p.sd_rig.head_pivot.visible == false, "Kaido Stage 1 Full Dragon must hide human head")
 			assert(p.sd_rig.awakening_rig_root.visible == true, "Kaido Stage 1 Dragon rig root must stay visible")
 			assert(p.sd_rig.scale.x >= 1.65, "Kaido Stage 1 Full Dragon should be colossal (scale >= 1.65)")
+			var kd_bc: Node3D = p.sd_rig._awakening_anim_parts.get("breath_core", null) as Node3D
+			assert(kd_bc != null and p.sd_rig.get_attack_emit_transform("mouth").origin.distance_to(kd_bc.global_position) < 0.05, "Kaido Dragon mouth emit must match breath_core")
 
 			# Stage 2 Kaido: Azure Dragon Hybrid via second [Q]
 			p._awakening_stage_lock = 0.0
@@ -113,7 +189,16 @@ func _run() -> void:
 			assert(p.sd_rig.head_pivot.visible == true, "Kaido Stage 2 Hybrid must restore human head/body")
 			assert(p.sd_rig.scale.x >= 1.28, "Kaido Stage 2 Hybrid scale should be >= 1.28")
 			p.sd_rig.update_pose(0.016, 4, true, 0.0, "active", "x1", 0.5, p.get_weapon_archetype(), 0.5)
+			var c_chain_s2: Array = ACC_BASIC_MOVES.get_c_combo_chain(p.style_cfg["c_combo"], int(acc_id), true, 2, acc_col_b)
+			assert(str(c_chain_s2[0]["motion_style"]) != str(c_chain_s2[1]["motion_style"]) and str(c_chain_s2[1]["motion_style"]) != str(c_chain_s2[2]["motion_style"]), "Kaido S2 c1/c2/c3 must differ")
 			total_awk_meshes += awk2_meshes
+
+		# Awakened 5-hit C combo distinctness (c1/c2/c3 must differ!)
+		var c_chain_a: Array = ACC_BASIC_MOVES.get_c_combo_chain(style_cfg_b["c_combo"], int(acc_id), true, 1, acc_col_b)
+		var ms_a1: String = str(c_chain_a[0].get("motion_style", ""))
+		var ms_a2: String = str(c_chain_a[1].get("motion_style", ""))
+		var ms_a3: String = str(c_chain_a[2].get("motion_style", ""))
+		assert(ms_a1 != ms_a2 and ms_a2 != ms_a3 and ms_a1 != ms_a3, "Repeated c1/c2/c3 motion_style for acc %d awakened (%s/%s/%s)" % [int(acc_id), ms_a1, ms_a2, ms_a3])
 
 		# Verify GetAmped Epic 3-hit X combo chain (X1 stagger -> X2 launch -> X3 finisher) + C->X branch!
 		var x_chain: Array = ACC_BASIC_MOVES.get_x_combo_chain(p.style_cfg["x_combo"], int(acc_id), p.is_awakened, p.awakening_stage, p.accessory_cfg.get("color", Color.WHITE))
@@ -160,7 +245,52 @@ func _run() -> void:
 		assert(jak_diff > 0.25 and pants_diff > 0.25, "GLB regions must have distinct clothing vs skin colors")
 		assert(p.sd_rig.style_ornament_root.get_child_count() >= 10, "GLB rig must populate anime eyes/brows/hair on StyleOrnaments")
 
-	print("VERIFY_RIG_AND_BASICS_PASS: accs=%d acc_meshes=%d awk_meshes=%d basic_vfx_checks=%d" % [
-		all_accs.size(), total_acc_meshes, total_awk_meshes, total_basic_checks
+	# Verify all 6 hit-reaction types produce pairwise distinct poses + zero floor penetration
+	p._end_awakening()
+	p.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
+	await process_frame
+	var react_sigs: Array = []
+	for r_kind in valid_reacts:
+		var st_r: int = FighterBase.State.DOWNED if r_kind == "ground_bounce" else FighterBase.State.STUNNED
+		p.sd_rig.set_hit_reaction(r_kind, Vector3.BACK, 1.15)
+		for _rf in 6:
+			p.sd_rig.update_pose(0.016, st_r, r_kind != "launch", 0.0, "", "", 0.0, p.get_weapon_archetype(), 0.0)
+		assert(p.sd_rig.body_pivot.position.y >= -0.05, "Hit reaction %s clipped below floor (body_pivot.y=%.3f)" % [r_kind, p.sd_rig.body_pivot.position.y])
+		var sp_r := Quaternion.IDENTITY
+		var hd_r := Quaternion.IDENTITY
+		var ua_r := Quaternion.IDENTITY
+		var th_r := Quaternion.IDENTITY
+		if p.sd_rig._skeleton != null and p.sd_rig._choreographer != null:
+			var ch := p.sd_rig._choreographer
+			var mc := SDCharacterRig.MOTION_CHOREOGRAPHER
+			var si: int = ch._bone_idx[mc.BoneSlot.SPINE1]
+			var hi: int = ch._bone_idx[mc.BoneSlot.HEAD]
+			var ui: int = ch._bone_idx[mc.BoneSlot.UARM_R]
+			var ti: int = ch._bone_idx[mc.BoneSlot.THIGH_R]
+			if si >= 0: sp_r = p.sd_rig._skeleton.get_bone_pose_rotation(si)
+			if hi >= 0: hd_r = p.sd_rig._skeleton.get_bone_pose_rotation(hi)
+			if ui >= 0: ua_r = p.sd_rig._skeleton.get_bone_pose_rotation(ui)
+			if ti >= 0: th_r = p.sd_rig._skeleton.get_bone_pose_rotation(ti)
+		react_sigs.append({
+			"kind": r_kind,
+			"bpos": p.sd_rig.body_pivot.position,
+			"brot": p.sd_rig.body_pivot.rotation,
+			"sp": sp_r, "hd": hd_r, "ua": ua_r, "th": th_r,
+		})
+	for i in react_sigs.size():
+		for j in range(i + 1, react_sigs.size()):
+			var a: Dictionary = react_sigs[i]
+			var b: Dictionary = react_sigs[j]
+			var diff: float = (
+				(a["bpos"] as Vector3).distance_to(b["bpos"] as Vector3)
+				+ (a["brot"] as Vector3).distance_to(b["brot"] as Vector3)
+				+ ((a["sp"] as Quaternion).angle_to(b["sp"] as Quaternion))
+				+ ((a["ua"] as Quaternion).angle_to(b["ua"] as Quaternion))
+				+ ((a["th"] as Quaternion).angle_to(b["th"] as Quaternion))
+			)
+			assert(diff >= 0.15, "Hit reactions %s and %s too similar (diff=%.3f)" % [a["kind"], b["kind"], diff])
+
+	print("VERIFY_RIG_AND_BASICS_PASS: accs=%d acc_meshes=%d awk_meshes=%d basic_vfx_checks=%d motion_slots=%d hit_react_types=%d" % [
+		all_accs.size(), total_acc_meshes, total_awk_meshes, total_basic_checks, total_motion_slots_checked, react_sigs.size()
 	])
 	quit(0)

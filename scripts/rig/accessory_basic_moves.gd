@@ -4,6 +4,403 @@ const CSD := preload("res://scripts/character_style_data.gd")
 const VFX := preload("res://scripts/vfx_helper.gd")
 const SFX := preload("res://scripts/sfx_helper.gd")
 
+static var _motion_sync_cache: Dictionary = {}
+
+
+static func _get_motion_sync_table() -> Dictionary:
+	if not _motion_sync_cache.is_empty():
+		return _motion_sync_cache
+	# Per-accessory × 13-slot table: [motion_style, emit_socket, base_imp, awk_imp, hit_reaction_kind]
+	# Optional "_awk" / "_s1" / "_s2" keys override Awakened or Stage-1/Stage-2 forms.
+	_motion_sync_cache = {
+		CSD.AccessoryId.OP_KAIDO: {
+			"c1": ["cross_right", "weapon_tip", 6.5, 9.5, "light"],
+			"c1_s1": ["cross_right", "right_hand", 8.5, 8.5, "light"],
+			"c2": ["spin_slash_360", "weapon_tip", 7.5, 10.5, "light"],
+			"c2_s1": ["beam_cast", "mouth", 4.0, 4.0, "light"],
+			"c2_s2": ["rapid_flurry", "weapon_tip", 10.5, 10.5, "light"],
+			"c3": ["overhead_slam", "weapon_tip", 8.5, 11.0, "heavy"],
+			"c3_s1": ["rapid_flurry", "right_hand", 9.5, 9.5, "heavy"],
+			"c3_s2": ["spin_slash_360", "weapon_tip", 11.0, 11.0, "heavy"],
+			"c4": ["spin_slash_360", "weapon_tip", 9.5, 11.5, "heavy"],
+			"c4_s1": ["spin_slash_360", "chest", 10.5, 10.5, "heavy"],
+			"c4_s2": ["iaido_draw_slash", "weapon_tip", 11.5, 11.5, "heavy"],
+			"c5": ["overhead_slam", "weapon_tip", 10.5, 12.5, "knockback"],
+			"c5_s1": ["overhead_slam", "mouth", 11.0, 11.0, "knockback"],
+			"cx_branch": ["uppercut_launch", "weapon_tip", 8.0, 10.0, "launch"],
+			"cx_branch_s1": ["uppercut_launch", "chest", 9.0, 9.0, "launch"],
+			"x1": ["cross_right", "weapon_tip", 6.0, 8.5, "heavy"],
+			"x1_s1": ["cross_right", "right_hand", 7.5, 7.5, "heavy"],
+			"x2": ["uppercut_launch", "weapon_tip", 7.5, 9.5, "launch"],
+			"x2_s1": ["uppercut_launch", "chest", 8.5, 8.5, "launch"],
+			"x3": ["overhead_slam", "weapon_tip", 9.0, 11.0, "knockback"],
+			"x3_s1": ["beam_cast", "mouth", 6.0, 6.0, "knockback"],
+			"d_c": ["iaido_draw_slash", "weapon_tip", 11.5, 13.5, "light"],
+			"d_c_s1": ["dash_shoulder_ram", "mouth", 12.5, 12.5, "light"],
+			"d_x": ["dash_shoulder_ram", "weapon_tip", 14.5, 16.0, "knockback"],
+			"d_x_s1": ["dash_shoulder_ram", "chest", 15.5, 15.5, "knockback"],
+			"air_c": ["overhead_slam", "weapon_tip", 4.0, 5.0, "light"],
+			"air_c_s1": ["beam_cast", "mouth", 3.0, 3.0, "light"],
+			"air_x": ["overhead_slam", "weapon_tip", 5.0, 6.5, "ground_bounce"],
+			"air_x_s1": ["air_dive_kick", "chest", 6.0, 6.0, "ground_bounce"],
+		},
+		CSD.AccessoryId.RUBBER_FIST: {
+			"c1": ["jab_left", "left_hand", 6.6, 7.4, "light"],
+			"c2": ["cross_right", "right_hand", 7.8, 8.2, "light"],
+			"c3": ["rapid_flurry", "right_hand", 7.8, 8.4, "light"],
+			"c4": ["roundhouse_kick", "right_foot", 9.8, 10.2, "heavy"],
+			"c5": ["beam_cast", "chest", 10.0, 10.5, "knockback"],
+			"cx_branch": ["roundhouse_kick", "right_foot", 8.6, 9.2, "launch"],
+			"x1": ["cross_right", "right_hand", 9.2, 9.8, "heavy"],
+			"x2": ["uppercut_launch", "right_hand", 9.6, 10.2, "launch"],
+			"x3": ["beam_cast", "right_hand", 10.5, 11.0, "knockback"],
+			"x3_awk": ["overhead_slam", "right_hand", 11.0, 11.0, "knockback"],
+			"d_c": ["cross_right", "right_hand", 12.2, 13.0, "light"],
+			"d_x": ["dash_shoulder_ram", "chest", 14.5, 15.5, "knockback"],
+			"d_x_awk": ["overhead_slam", "right_hand", 15.5, 15.5, "knockback"],
+			"air_c": ["roundhouse_kick", "right_foot", 4.5, 5.0, "light"],
+			"air_x": ["air_dive_kick", "right_foot", 3.5, 4.0, "ground_bounce"],
+		},
+		CSD.AccessoryId.WIND_KATANA: {
+			"c1": ["iaido_draw_slash", "weapon_tip", 6.5, 7.5, "light"],
+			"c2": ["cross_right", "left_weapon_tip", 8.0, 8.5, "light"],
+			"c3": ["rapid_flurry", "weapon_tip", 8.5, 9.5, "light"],
+			"c4": ["spin_slash_360", "weapon_tip", 9.0, 10.0, "heavy"],
+			"c5": ["overhead_slam", "weapon_tip", 10.5, 12.0, "knockback"],
+			"c5_awk": ["iaido_draw_slash", "weapon_tip", 12.0, 12.0, "knockback"],
+			"cx_branch": ["uppercut_launch", "weapon_tip", 7.5, 8.5, "launch"],
+			"x1": ["cross_right", "weapon_tip", 8.0, 9.0, "heavy"],
+			"x2": ["uppercut_launch", "weapon_tip", 7.0, 8.0, "launch"],
+			"x3": ["iaido_draw_slash", "weapon_tip", 13.5, 15.0, "knockback"],
+			"d_c": ["iaido_draw_slash", "weapon_tip", 12.5, 14.0, "light"],
+			"d_x": ["spin_slash_360", "weapon_tip", 14.0, 15.5, "knockback"],
+			"d_x_awk": ["iaido_draw_slash", "weapon_tip", 15.5, 15.5, "knockback"],
+			"air_c": ["cross_right", "weapon_tip", 4.5, 5.5, "light"],
+			"air_x": ["overhead_slam", "weapon_tip", 10.5, 11.5, "ground_bounce"],
+		},
+		CSD.AccessoryId.FLAME_GAUNTLET: {
+			"c1": ["jab_left", "left_hand", 6.6, 7.2, "light"],
+			"c2": ["cross_right", "right_hand", 7.8, 8.4, "light"],
+			"c2_awk": ["rapid_flurry", "right_hand", 8.4, 8.4, "light"],
+			"c3": ["beam_cast", "right_hand", 5.5, 6.0, "light"],
+			"c4": ["rapid_flurry", "right_hand", 9.5, 10.2, "heavy"],
+			"c4_awk": ["spin_slash_360", "right_hand", 10.2, 10.2, "heavy"],
+			"c5": ["overhead_slam", "right_hand", 11.2, 12.0, "knockback"],
+			"cx_branch": ["roundhouse_kick", "right_foot", 8.8, 9.6, "launch"],
+			"x1": ["cross_right", "right_hand", 7.5, 8.2, "heavy"],
+			"x2": ["uppercut_launch", "right_hand", 8.6, 9.4, "launch"],
+			"x3": ["overhead_slam", "right_hand", 9.2, 10.0, "knockback"],
+			"d_c": ["jab_left", "left_hand", 12.5, 13.5, "light"],
+			"d_c_awk": ["rapid_flurry", "right_hand", 13.5, 13.5, "light"],
+			"d_x": ["dash_shoulder_ram", "chest", 14.0, 15.5, "knockback"],
+			"air_c": ["beam_cast", "right_hand", 3.5, 4.5, "light"],
+			"air_x": ["overhead_slam", "right_hand", 6.0, 7.5, "ground_bounce"],
+		},
+		CSD.AccessoryId.OP_SHANKS: {
+			"c1": ["iaido_draw_slash", "weapon_tip", 4.5, 5.5, "light"],
+			"c2": ["cross_right", "weapon_tip", 5.0, 6.0, "light"],
+			"c3": ["spin_slash_360", "weapon_tip", 6.5, 7.5, "light"],
+			"c3_awk": ["beam_cast", "weapon_tip", 7.5, 7.5, "heavy"],
+			"c4": ["uppercut_launch", "weapon_tip", 6.0, 7.0, "heavy"],
+			"c5": ["overhead_slam", "weapon_tip", 9.5, 11.0, "knockback"],
+			"cx_branch": ["uppercut_launch", "weapon_tip", 6.5, 7.5, "launch"],
+			"x1": ["iaido_draw_slash", "weapon_tip", 7.0, 8.0, "heavy"],
+			"x2": ["uppercut_launch", "weapon_tip", 7.5, 8.5, "launch"],
+			"x3": ["overhead_slam", "weapon_tip", 10.0, 11.5, "knockback"],
+			"d_c": ["iaido_draw_slash", "weapon_tip", 11.0, 12.5, "light"],
+			"d_x": ["iaido_draw_slash", "weapon_tip", 13.5, 15.0, "knockback"],
+			"air_c": ["cross_right", "weapon_tip", 3.5, 4.5, "light"],
+			"air_x": ["overhead_slam", "weapon_tip", 5.0, 6.0, "ground_bounce"],
+		},
+		CSD.AccessoryId.OP_LAW: {
+			"c1": ["iaido_draw_slash", "weapon_tip", 4.5, 5.5, "light"],
+			"c2": ["cross_right", "weapon_tip", 5.0, 6.5, "light"],
+			"c2_awk": ["rapid_flurry", "weapon_tip", 6.5, 6.5, "light"],
+			"c3": ["jab_left", "left_hand", 5.5, 5.0, "light"],
+			"c3_awk": ["beam_cast", "weapon_tip", 5.0, 5.0, "heavy"],
+			"c4": ["spin_slash_360", "weapon_tip", 6.5, 8.0, "heavy"],
+			"c5": ["overhead_slam", "weapon_tip", 8.5, 10.0, "knockback"],
+			"cx_branch": ["uppercut_launch", "weapon_tip", 5.0, 5.5, "launch"],
+			"x1": ["cross_right", "weapon_tip", 6.5, 7.5, "heavy"],
+			"x2": ["uppercut_launch", "weapon_tip", 6.5, 7.5, "launch"],
+			"x3": ["spin_slash_360", "weapon_tip", 9.0, 11.0, "knockback"],
+			"x3_awk": ["rapid_flurry", "weapon_tip", 11.0, 11.0, "knockback"],
+			"d_c": ["cross_right", "weapon_tip", 10.0, 11.5, "light"],
+			"d_x": ["iaido_draw_slash", "weapon_tip", 14.0, 15.5, "knockback"],
+			"air_c": ["spin_slash_360", "weapon_tip", 3.0, 3.5, "light"],
+			"air_x": ["overhead_slam", "weapon_tip", 4.0, 4.5, "ground_bounce"],
+		},
+		CSD.AccessoryId.ADMIRAL_MAGMA: {
+			"c1": ["jab_left", "left_hand", 4.2, 5.0, "light"],
+			"c2": ["cross_right", "right_hand", 4.8, 5.6, "light"],
+			"c2_awk": ["rapid_flurry", "right_hand", 5.6, 5.6, "light"],
+			"c3": ["rasengan_charge", "right_hand", 5.8, 4.5, "heavy"],
+			"c3_awk": ["beam_cast", "right_hand", 4.5, 4.5, "heavy"],
+			"c4": ["overhead_slam", "right_hand", 7.2, 8.2, "heavy"],
+			"c5": ["rasengan_charge", "right_hand", 9.5, 10.5, "knockback"],
+			"cx_branch": ["uppercut_launch", "right_hand", 6.4, 7.4, "launch"],
+			"x1": ["cross_right", "right_hand", 6.0, 7.0, "heavy"],
+			"x2": ["uppercut_launch", "right_hand", 6.8, 7.6, "launch"],
+			"x3": ["overhead_slam", "right_hand", 8.0, 9.0, "knockback"],
+			"d_c": ["cross_right", "right_hand", 10.5, 11.5, "heavy"],
+			"d_x": ["dash_shoulder_ram", "chest", 13.5, 14.5, "knockback"],
+			"air_c": ["cross_right", "right_hand", 4.0, 2.5, "light"],
+			"air_c_awk": ["beam_cast", "right_hand", 2.5, 2.5, "light"],
+			"air_x": ["overhead_slam", "right_hand", 6.5, 7.5, "ground_bounce"],
+		},
+		CSD.AccessoryId.ADMIRAL_ICE: {
+			"c1": ["jab_left", "left_hand", 5.5, 6.5, "light"],
+			"c1_awk": ["jab_left", "weapon_tip", 6.5, 6.5, "light"],
+			"c2": ["iaido_draw_slash", "weapon_tip", 7.0, 7.0, "light"],
+			"c3": ["cross_right", "right_hand", 7.5, 6.0, "heavy"],
+			"c3_awk": ["beam_cast", "weapon_tip", 6.0, 6.0, "heavy"],
+			"c4": ["spin_slash_360", "weapon_tip", 8.5, 8.5, "heavy"],
+			"c5": ["overhead_slam", "weapon_tip", 9.5, 10.5, "knockback"],
+			"cx_branch": ["uppercut_launch", "left_hand", 8.0, 8.0, "launch"],
+			"x1": ["iaido_draw_slash", "weapon_tip", 7.5, 7.5, "heavy"],
+			"x2": ["uppercut_launch", "weapon_tip", 8.0, 8.0, "launch"],
+			"x3": ["overhead_slam", "weapon_tip", 9.5, 9.5, "knockback"],
+			"d_c": ["iaido_draw_slash", "weapon_tip", 12.2, 13.2, "light"],
+			"d_c_awk": ["iaido_draw_slash", "weapon_tip", 13.2, 13.2, "heavy"],
+			"d_x": ["dash_shoulder_ram", "chest", 14.5, 14.5, "knockback"],
+			"air_c": ["iaido_draw_slash", "weapon_tip", 3.5, 2.5, "light"],
+			"air_c_awk": ["kunai_throw", "weapon_tip", 2.5, 2.5, "light"],
+			"air_x": ["overhead_slam", "weapon_tip", 3.5, 4.5, "ground_bounce"],
+			"air_x_awk": ["air_dive_kick", "right_foot", 4.5, 4.5, "ground_bounce"],
+		},
+		CSD.AccessoryId.ADMIRAL_LIGHT: {
+			"c1": ["roundhouse_kick", "right_foot", 4.0, 4.5, "light"],
+			"c2": ["iaido_draw_slash", "weapon_tip", 4.5, 5.0, "light"],
+			"c3": ["beam_cast", "left_hand", 1.5, 1.5, "light"],
+			"c4": ["spin_slash_360", "right_foot", 4.5, 5.5, "heavy"],
+			"c5": ["roundhouse_kick", "right_foot", 5.5, 6.5, "knockback"],
+			"cx_branch": ["uppercut_launch", "right_foot", 5.0, 5.5, "launch"],
+			"x1": ["iaido_draw_slash", "weapon_tip", 4.5, 5.5, "heavy"],
+			"x2": ["uppercut_launch", "right_foot", 5.5, 6.5, "launch"],
+			"x3": ["beam_cast", "left_hand", 1.5, 1.5, "knockback"],
+			"d_c": ["roundhouse_kick", "right_foot", 9.0, 10.5, "light"],
+			"d_x": ["air_dive_kick", "right_foot", 13.5, 15.0, "knockback"],
+			"air_c": ["beam_cast", "left_hand", 1.0, 1.0, "light"],
+			"air_x": ["air_dive_kick", "right_foot", 10.5, 12.0, "ground_bounce"],
+		},
+		CSD.AccessoryId.GRAVITY_HAMMER: {
+			"c1": ["iaido_draw_slash", "weapon_tip", 5.8, 6.6, "light"],
+			"c2": ["spin_slash_360", "weapon_tip", 5.8, 6.8, "light"],
+			"c3": ["overhead_slam", "weapon_tip", 6.0, 7.2, "heavy"],
+			"c4": ["cross_right", "weapon_tip", 8.6, 9.6, "heavy"],
+			"c5": ["overhead_slam", "weapon_tip", 9.2, 10.6, "knockback"],
+			"cx_branch": ["uppercut_launch", "weapon_tip", 7.0, 8.0, "launch"],
+			"x1": ["iaido_draw_slash", "weapon_tip", 6.5, 7.5, "heavy"],
+			"x2": ["uppercut_launch", "weapon_tip", 7.5, 8.5, "launch"],
+			"x3": ["overhead_slam", "weapon_tip", 9.0, 10.5, "knockback"],
+			"d_c": ["iaido_draw_slash", "weapon_tip", 11.5, 13.0, "light"],
+			"d_x": ["dash_shoulder_ram", "chest", 14.5, 16.0, "knockback"],
+			"air_c": ["spin_slash_360", "weapon_tip", 3.0, 4.0, "light"],
+			"air_x": ["overhead_slam", "weapon_tip", 2.0, 3.0, "ground_bounce"],
+		},
+		CSD.AccessoryId.RASENGAN_SCROLL: {
+			"c1": ["jab_left", "left_hand", 6.6, 7.2, "light"],
+			"c2": ["cross_right", "right_hand", 7.8, 8.4, "light"],
+			"c3": ["roundhouse_kick", "right_foot", 7.8, 8.4, "light"],
+			"c4": ["spin_slash_360", "right_foot", 9.8, 10.4, "heavy"],
+			"c4_awk": ["spin_slash_360", "right_hand", 10.4, 10.4, "heavy"],
+			"c5": ["rasengan_charge", "right_hand", 9.8, 10.4, "knockback"],
+			"cx_branch": ["uppercut_launch", "right_foot", 4.5, 5.0, "launch"],
+			"x1": ["cross_right", "right_hand", 9.2, 9.8, "heavy"],
+			"x2": ["uppercut_launch", "right_hand", 8.0, 8.5, "launch"],
+			"x3": ["rasengan_charge", "right_hand", 11.5, 12.5, "knockback"],
+			"d_c": ["roundhouse_kick", "right_foot", 13.0, 14.0, "light"],
+			"d_x": ["rasengan_charge", "right_hand", 15.0, 15.5, "knockback"],
+			"air_c": ["roundhouse_kick", "right_foot", 4.0, 4.5, "light"],
+			"air_x": ["air_dive_kick", "right_foot", 3.5, 4.0, "ground_bounce"],
+		},
+		CSD.AccessoryId.LIGHTNING_CLAW: {
+			"c1": ["iaido_draw_slash", "weapon_tip", 8.2, 9.0, "light"],
+			"c2": ["rapid_flurry", "right_hand", 9.6, 10.4, "light"],
+			"c3": ["kunai_throw", "right_hand", 9.6, 10.4, "light"],
+			"c4": ["roundhouse_kick", "right_foot", 11.2, 12.0, "heavy"],
+			"c4_awk": ["spin_slash_360", "chest", 12.0, 12.0, "heavy"],
+			"c5": ["cross_right", "right_hand", 12.8, 14.0, "knockback"],
+			"cx_branch": ["uppercut_launch", "right_foot", 7.2, 8.0, "launch"],
+			"x1": ["iaido_draw_slash", "weapon_tip", 6.8, 7.8, "heavy"],
+			"x2": ["uppercut_launch", "left_hand", 7.4, 8.4, "launch"],
+			"x3": ["overhead_slam", "weapon_tip", 9.6, 10.4, "knockback"],
+			"d_c": ["cross_right", "right_hand", 12.2, 13.4, "light"],
+			"d_x": ["iaido_draw_slash", "weapon_tip", 14.5, 15.5, "knockback"],
+			"air_c": ["iaido_draw_slash", "weapon_tip", 4.5, 4.5, "light"],
+			"air_c_awk": ["kunai_throw", "right_hand", 4.5, 4.5, "light"],
+			"air_x": ["air_dive_kick", "right_foot", 3.5, 4.5, "ground_bounce"],
+		},
+		CSD.AccessoryId.NARUTO_ITACHI: {
+			"c1": ["jab_left", "left_hand", 4.5, 6.0, "light"],
+			"c1_awk": ["iaido_draw_slash", "weapon_tip", 6.0, 6.0, "light"],
+			"c2": ["cross_right", "right_hand", 6.0, 7.5, "light"],
+			"c2_awk": ["spin_slash_360", "weapon_tip", 7.5, 7.5, "light"],
+			"c3": ["kunai_throw", "right_hand", 5.0, 4.5, "light"],
+			"c3_awk": ["beam_cast", "weapon_tip", 4.5, 4.5, "light"],
+			"c4": ["spin_slash_360", "right_hand", 7.5, 8.5, "heavy"],
+			"c4_awk": ["iaido_draw_slash", "weapon_tip", 8.5, 8.5, "heavy"],
+			"c5": ["beam_cast", "chest", 5.5, 9.0, "knockback"],
+			"c5_awk": ["overhead_slam", "weapon_tip", 9.0, 9.0, "knockback"],
+			"cx_branch": ["uppercut_launch", "right_foot", 7.0, 7.5, "launch"],
+			"cx_branch_awk": ["uppercut_launch", "left_hand", 7.5, 7.5, "launch"],
+			"x1": ["iaido_draw_slash", "right_hand", 8.5, 9.0, "heavy"],
+			"x1_awk": ["iaido_draw_slash", "weapon_tip", 9.0, 9.0, "heavy"],
+			"x2": ["beam_cast", "right_hand", 3.5, 8.0, "launch"],
+			"x2_awk": ["uppercut_launch", "weapon_tip", 8.0, 8.0, "launch"],
+			"x3": ["spin_slash_360", "right_hand", 9.5, 10.0, "knockback"],
+			"x3_awk": ["overhead_slam", "weapon_tip", 10.0, 10.0, "knockback"],
+			"d_c": ["dash_shoulder_ram", "chest", 12.5, 13.5, "light"],
+			"d_c_awk": ["iaido_draw_slash", "weapon_tip", 13.5, 13.5, "light"],
+			"d_x": ["iaido_draw_slash", "right_hand", 14.5, 15.5, "knockback"],
+			"d_x_awk": ["spin_slash_360", "weapon_tip", 15.5, 15.5, "knockback"],
+			"air_c": ["kunai_throw", "right_hand", 1.5, 3.5, "light"],
+			"air_c_awk": ["iaido_draw_slash", "weapon_tip", 3.5, 3.5, "light"],
+			"air_x": ["air_dive_kick", "right_foot", 11.0, 12.0, "ground_bounce"],
+			"air_x_awk": ["overhead_slam", "weapon_tip", 12.0, 12.0, "ground_bounce"],
+		},
+		CSD.AccessoryId.NARUTO_PAIN: {
+			"c1": ["jab_left", "left_hand", 6.6, 7.2, "light"],
+			"c2": ["cross_right", "right_hand", 7.8, 8.4, "light"],
+			"c3": ["beam_cast", "chest", 5.0, 5.5, "light"],
+			"c4": ["spin_slash_360", "weapon_tip", 9.8, 10.4, "heavy"],
+			"c5": ["overhead_slam", "weapon_tip", 9.8, 10.4, "knockback"],
+			"cx_branch": ["uppercut_launch", "right_hand", 4.5, 5.2, "launch"],
+			"x1": ["cross_right", "right_hand", 5.5, 6.2, "heavy"],
+			"x2": ["uppercut_launch", "left_hand", 4.0, 4.8, "launch"],
+			"x3": ["beam_cast", "chest", 2.5, 3.0, "knockback"],
+			"d_c": ["jab_left", "left_hand", 12.0, 13.5, "light"],
+			"d_c_awk": ["rapid_flurry", "weapon_tip", 13.5, 13.5, "light"],
+			"d_x": ["dash_shoulder_ram", "chest", 14.5, 16.0, "knockback"],
+			"air_c": ["spin_slash_360", "weapon_tip", 3.0, 2.0, "light"],
+			"air_c_awk": ["kunai_throw", "right_hand", 2.0, 2.0, "light"],
+			"air_x": ["overhead_slam", "right_hand", 2.5, 3.0, "ground_bounce"],
+		},
+		CSD.AccessoryId.LOL_YASUO: {
+			"c1": ["iaido_draw_slash", "weapon_tip", 7.6, 8.4, "light"],
+			"c2": ["cross_right", "weapon_tip", 9.0, 9.8, "light"],
+			"c3": ["rapid_flurry", "weapon_tip", 9.0, 9.8, "light"],
+			"c4": ["uppercut_launch", "weapon_tip", 11.2, 12.0, "launch"],
+			"c5": ["overhead_slam", "weapon_tip", 11.2, 12.2, "knockback"],
+			"cx_branch": ["uppercut_launch", "weapon_tip", 8.0, 8.8, "launch"],
+			"x1": ["iaido_draw_slash", "weapon_tip", 9.2, 10.0, "heavy"],
+			"x2": ["uppercut_launch", "weapon_tip", 9.2, 10.2, "launch"],
+			"x3": ["overhead_slam", "weapon_tip", 11.0, 12.0, "knockback"],
+			"d_c": ["iaido_draw_slash", "weapon_tip", 12.5, 13.5, "light"],
+			"d_x": ["spin_slash_360", "weapon_tip", 14.0, 15.0, "launch"],
+			"air_c": ["cross_right", "weapon_tip", 4.5, 5.5, "light"],
+			"air_x": ["overhead_slam", "weapon_tip", 6.0, 7.0, "ground_bounce"],
+		},
+		CSD.AccessoryId.LOL_LEESIN: {
+			"c1": ["jab_left", "left_hand", 4.5, 5.5, "light"],
+			"c2": ["cross_right", "right_hand", 5.5, 6.5, "light"],
+			"c3": ["spin_slash_360", "right_foot", 7.5, 8.5, "light"],
+			"c4": ["roundhouse_kick", "right_foot", 8.5, 9.5, "light"],
+			"c5": ["overhead_slam", "right_hand", 11.0, 12.5, "knockback"],
+			"cx_branch": ["uppercut_launch", "right_foot", 9.0, 10.0, "launch"],
+			"x1": ["cross_right", "right_hand", 8.0, 9.0, "heavy"],
+			"x2": ["uppercut_launch", "right_foot", 9.5, 10.5, "launch"],
+			"x3": ["overhead_slam", "right_hand", 10.5, 12.0, "knockback"],
+			"d_c": ["dash_shoulder_ram", "chest", 12.0, 13.5, "light"],
+			"d_x": ["roundhouse_kick", "right_foot", 14.5, 15.5, "knockback"],
+			"air_c": ["roundhouse_kick", "right_foot", 4.0, 5.0, "light"],
+			"air_x": ["air_dive_kick", "right_foot", 6.0, 7.0, "ground_bounce"],
+		},
+		CSD.AccessoryId.LOL_ZED: {
+			"c1": ["jab_left", "left_hand", 4.5, 5.5, "light"],
+			"c2": ["cross_right", "right_hand", 5.5, 6.5, "light"],
+			"c3": ["kunai_throw", "right_hand", 3.5, 4.0, "light"],
+			"c4": ["spin_slash_360", "weapon_tip", 7.5, 8.5, "heavy"],
+			"c5": ["overhead_slam", "weapon_tip", 9.5, 10.5, "knockback"],
+			"cx_branch": ["uppercut_launch", "weapon_tip", 6.5, 7.5, "launch"],
+			"x1": ["cross_right", "weapon_tip", 6.5, 7.5, "heavy"],
+			"x2": ["uppercut_launch", "weapon_tip", 7.0, 8.0, "launch"],
+			"x3": ["iaido_draw_slash", "weapon_tip", 8.5, 9.5, "knockback"],
+			"d_c": ["spin_slash_360", "weapon_tip", 11.5, 12.5, "light"],
+			"d_x": ["iaido_draw_slash", "weapon_tip", 13.5, 15.0, "knockback"],
+			"air_c": ["kunai_throw", "right_hand", 2.5, 3.0, "light"],
+			"air_x": ["air_dive_kick", "right_foot", 9.0, 10.0, "ground_bounce"],
+		},
+		CSD.AccessoryId.LOL_LUX: {
+			"c1": ["iaido_draw_slash", "weapon_tip", 3.0, 3.5, "light"],
+			"c2": ["cross_right", "weapon_tip", 5.8, 6.5, "light"],
+			"c2_awk": ["beam_cast", "weapon_tip", 6.5, 6.5, "light"],
+			"c3": ["kunai_throw", "weapon_tip", 3.5, 4.0, "light"],
+			"c4": ["spin_slash_360", "weapon_tip", 7.5, 8.0, "heavy"],
+			"c5": ["beam_cast", "weapon_tip", 6.5, 7.5, "knockback"],
+			"cx_branch": ["uppercut_launch", "weapon_tip", 5.5, 6.5, "launch"],
+			"x1": ["cross_right", "weapon_tip", 7.0, 8.0, "heavy"],
+			"x2": ["uppercut_launch", "weapon_tip", 6.0, 7.0, "launch"],
+			"x3": ["beam_cast", "weapon_tip", 3.5, 4.0, "knockback"],
+			"d_c": ["cross_right", "weapon_tip", 11.5, 12.5, "light"],
+			"d_c_awk": ["beam_cast", "weapon_tip", 12.5, 12.5, "light"],
+			"d_x": ["dash_shoulder_ram", "chest", 14.0, 15.5, "knockback"],
+			"air_c": ["beam_cast", "weapon_tip", 2.5, 3.0, "light"],
+			"air_x": ["overhead_slam", "weapon_tip", 3.5, 4.0, "ground_bounce"],
+		},
+		CSD.AccessoryId.CYBER_BLADE: {
+			"c1": ["iaido_draw_slash", "weapon_tip", 4.5, 5.5, "light"],
+			"c2": ["cross_right", "weapon_tip", 5.5, 6.5, "light"],
+			"c3": ["beam_cast", "weapon_tip", 6.0, 7.0, "light"],
+			"c4": ["spin_slash_360", "weapon_tip", 7.0, 8.0, "light"],
+			"c5": ["overhead_slam", "weapon_tip", 9.5, 11.0, "knockback"],
+			"cx_branch": ["uppercut_launch", "weapon_tip", 5.0, 6.0, "launch"],
+			"x1": ["iaido_draw_slash", "weapon_tip", 5.5, 6.5, "heavy"],
+			"x2": ["uppercut_launch", "weapon_tip", 6.0, 7.0, "launch"],
+			"x3": ["beam_cast", "weapon_tip", 7.5, 9.0, "knockback"],
+			"d_c": ["iaido_draw_slash", "weapon_tip", 11.5, 13.0, "light"],
+			"d_x": ["dash_shoulder_ram", "chest", 14.5, 16.0, "knockback"],
+			"air_c": ["cross_right", "weapon_tip", 3.5, 4.5, "light"],
+			"air_x": ["overhead_slam", "weapon_tip", 4.0, 5.0, "ground_bounce"],
+		},
+	}
+	return _motion_sync_cache
+
+
+static func _slot_key_from_parts(slot_kind: String, step: int) -> String:
+	match slot_kind:
+		"c":
+			return "c%d" % clampi(step + 1, 1, 5)
+		"x":
+			return "x%d" % clampi(step + 1, 1, 3)
+		"cx_branch":
+			return "cx_branch"
+		_:
+			return slot_kind
+
+
+static func resolve_motion_sync(
+	mv: Dictionary,
+	acc_id: int,
+	slot_key: String,
+	is_awakened: bool,
+	awakening_stage: int
+) -> void:
+	var all_tbl := _get_motion_sync_table()
+	if not all_tbl.has(acc_id):
+		return
+	var char_tbl: Dictionary = all_tbl[acc_id]
+	var rec: Array = []
+	if is_awakened:
+		if acc_id == CSD.AccessoryId.OP_KAIDO:
+			var stage_key := "%s_s2" % slot_key if awakening_stage >= 2 else "%s_s1" % slot_key
+			if char_tbl.has(stage_key):
+				rec = char_tbl[stage_key]
+		if rec.is_empty():
+			var awk_key := "%s_awk" % slot_key
+			if char_tbl.has(awk_key):
+				rec = char_tbl[awk_key]
+	if rec.is_empty() and char_tbl.has(slot_key):
+		rec = char_tbl[slot_key]
+	if rec.size() < 5:
+		return
+	var imp: float = float(rec[3] if is_awakened else rec[2])
+	mv["motion_style"] = str(rec[0])
+	mv["emit_socket"] = str(rec[1])
+	mv["step_in_impulse"] = imp
+	mv["lunge_speed"] = imp
+	mv["hit_reaction_kind"] = str(rec[4])
+
 
 static func _pick_label(labels: Array[String], step: int) -> String:
 	if labels.is_empty():
@@ -211,7 +608,7 @@ static func customize_move(
 				mv["acc_vfx_tag"] = "kaido_bagua"
 				_apply_slot_labels(
 					mv, slot_kind, step,
-					["팔재계 철봉 1타", "팔재계 철봉 2타", "뇌명 분쇄 연타!", "패기 꼬리 후리기!", "대위덕 팔재계 강타!"],
+					["팔재계 철봉 1타", "팔재계 철봉 2타", "뇌명 내리찍기!", "패기 꼬리 후리기!", "대위덕 팔재계 강타!"],
 					["뇌명 강타!", "대위덕 어퍼!"],
 					"뇌명 팔재계 돌진",
 					"대위덕 철봉 강습!",
@@ -483,7 +880,7 @@ static func customize_move(
 					["니카 자이언트 어퍼!", "하얀 도넛 자이언트 스탬프!"],
 					"기어5 하얀 로켓!",
 					"태양신 자이언트 스탬프!",
-					"공중 하얀 채찍 펀치",
+					"공중 하얀 채찍 킥",
 					"기어5 자이언트 풋 스탬프!"
 				)
 				_add_stats(mv, 2.0, 0.65, 0.92)
@@ -1190,8 +1587,6 @@ static func customize_move(
 				_add_stats(mv, 0.9, 0.28, 0.94)
 				if is_c and step == 1:
 					_apply_multi_hit(mv, 2, 0.6)
-				elif is_c and step == 2:
-					mv["spawns_projectile"] = true
 				elif is_c and step == 4:
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 8.0
@@ -1257,6 +1652,12 @@ static func customize_move(
 		_:
 			mv["acc_vfx_tag"] = "flame_punch"
 
+	# Projectile C3 casters shouldn't inherit 2-hit Brawler/Spy/Wind/Esper C3 wait unless multi-hit
+	if is_c and step == 2 and bool(mv.get("spawns_projectile", false)) and acc_id != CSD.AccessoryId.LOL_YASUO:
+		mv["hits"] = 1
+		mv["active"] = minf(float(mv.get("active", 0.16)), 0.17)
+
+	resolve_motion_sync(mv, acc_id, _slot_key_from_parts(slot_kind, step), is_awakened, awakening_stage)
 	return mv
 
 
@@ -1316,15 +1717,19 @@ static func spawn_basic_vfx(
 	var is_c3: bool = (slot_kind == "c" and step == 2)
 	var is_c4: bool = (slot_kind == "c" and step == 3)
 	var is_c5: bool = (slot_kind == "c" and step >= 4)
-	var is_heavy: bool = (slot_kind == "x" or slot_kind == "d_x" or slot_kind == "air_x" or is_c5)
-	var is_launcher: bool = (slot_kind == "x")
+	var is_heavy: bool = ((slot_kind == "x" and step >= 2) or slot_kind == "d_x" or slot_kind == "air_x" or is_c5 or slot_kind == "cx_branch")
+	var is_launcher: bool = (slot_kind == "cx_branch" or (slot_kind == "x" and step == 1))
 	var is_dash: bool = (slot_kind == "d_c" or slot_kind == "d_x")
 
 	var sc: float = clampf(reach_mult, 0.85, 1.75) * (1.20 if is_heavy else (1.10 if (is_c3 or is_c4) else (0.94 if is_c1 else 1.0)))
 	var tilt: float = _pick_tilt(slot_kind, step)
-	var front: Vector3 = origin + dir * (0.48 * sc)
-	var tip: Vector3 = origin + dir * (1.28 * sc)
-	var g_ring: Vector3 = Vector3(ground_pos.x, ground_pos.y + 0.14, ground_pos.z)
+	var sock: String = str(move.get("emit_socket", ""))
+	var is_tip_sock: bool = (sock == "weapon_tip")
+	var is_foot_sock: bool = (sock == "right_foot" or sock == "left_foot")
+	var front: Vector3 = origin + dir * (0.14 * sc if is_tip_sock else 0.36 * sc)
+	var tip: Vector3 = origin + dir * (0.28 * sc if is_tip_sock else 0.92 * sc)
+	var beam_start: Vector3 = origin + dir * (0.06 if is_tip_sock else 0.22)
+	var g_ring: Vector3 = Vector3(origin.x + dir.x * (0.18 if is_tip_sock else 0.38), ground_pos.y + 0.14, origin.z + dir.z * (0.18 if is_tip_sock else 0.38))
 	var yaw: float = atan2(dir.x, dir.z)
 
 	match vtag:
@@ -1364,7 +1769,11 @@ static func spawn_basic_vfx(
 
 		"leesin_strike":
 			var punch_dir: Vector3 = (dir * 0.48 + Vector3.UP).normalized() if is_launcher else dir
-			if is_c1:
+			if is_foot_sock:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(1.0, 0.64, 0.20), Vector3(2.40 * sc, 0.25, 1.05), 0.19, tilt)
+				VFX.spawn_shockwave_ring(vfx_parent, g_ring + dir * 0.35 if is_heavy else tip, Color(1.0, 0.68, 0.24), 0.28, (3.0 if is_heavy else 2.4) * sc, 0.20)
+				VFX.spawn_foot_dust(vfx_parent, g_ring, Color(1.0, 0.72, 0.32))
+			elif is_c1:
 				VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.25, dir, Color(1.0, 0.62, 0.22), 1.24 * sc, 0.16)
 			elif is_c2:
 				VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.25, dir, Color(1.0, 0.56, 0.16), 1.40 * sc, 0.19)
@@ -1382,7 +1791,11 @@ static func spawn_basic_vfx(
 
 		"storm_dragon_leesin":
 			var sd_dir: Vector3 = (dir * 0.46 + Vector3.UP).normalized() if is_launcher else dir
-			VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.25, sd_dir, Color(0.32, 0.88, 1.0), 1.55 * sc, 0.22)
+			if is_foot_sock:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.35, 0.90, 1.0), Vector3(2.55 * sc, 0.26, 1.12), 0.20, tilt)
+				VFX.spawn_foot_dust(vfx_parent, g_ring, Color(0.45, 0.92, 1.0))
+			else:
+				VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.25, sd_dir, Color(0.32, 0.88, 1.0), 1.55 * sc, 0.22)
 			if is_c2 or is_c3 or is_c4 or is_heavy:
 				VFX.spawn_lightning_bolt(vfx_parent, origin, tip + dir * (1.1 * sc), Color(0.55, 0.94, 1.0), 6, 0.20)
 			if is_c3 or is_c4 or is_heavy or is_dash:
@@ -1430,7 +1843,7 @@ static func spawn_basic_vfx(
 			elif is_c3:
 				VFX.spawn_hit_sparks(vfx_parent, origin + dir * 0.7, Color(0.94, 0.18, 0.50), 6, 2.0 * sc, 0.18)
 				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.92, 0.14, 0.46), Vector3(2.30 * sc, 0.20, 0.95), 0.18, 0.0)
-			elif is_c4 or is_heavy or is_dash:
+			else:
 				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.92, 0.14, 0.46), Vector3(2.50 * sc, 0.26, 1.08), 0.20, tilt)
 				VFX.spawn_afterimage(vfx_parent, origin - dir * 0.45, 0.34, 1.58, Color(0.88, 0.14, 0.44), yaw, 0.26)
 				if is_heavy:
@@ -1447,11 +1860,11 @@ static func spawn_basic_vfx(
 			return true
 
 		"lux_bolt":
-			if is_c1 or is_c3 or slot_kind == "air_c":
-				VFX.spawn_light_beam(vfx_parent, origin + dir * 0.35, origin + dir * (2.85 * sc), 0.13, 0.17)
-				VFX.spawn_shockwave_ring(vfx_parent, origin + dir * 0.55, Color(1.0, 0.94, 0.44), 0.18, 2.0 * sc, 0.18)
-			elif is_c5 or is_heavy:
-				VFX.spawn_final_spark_beam(vfx_parent, origin + dir * 0.3, dir, 3.2 * sc, 0.20, Color(1.0, 0.94, 0.44), 0.22)
+			if str(move.get("motion_style", "")) == "beam_cast" and not is_c5 and not is_heavy:
+				VFX.spawn_light_beam(vfx_parent, beam_start, origin + dir * (2.65 * sc), 0.13, 0.17)
+				VFX.spawn_shockwave_ring(vfx_parent, beam_start + dir * 0.18, Color(1.0, 0.94, 0.44), 0.18, 2.0 * sc, 0.18, dir)
+			elif is_c5 or (is_heavy and str(move.get("motion_style", "")) == "beam_cast"):
+				VFX.spawn_final_spark_beam(vfx_parent, beam_start, dir, 3.0 * sc, 0.20, Color(1.0, 0.94, 0.44), 0.22)
 				VFX.spawn_burst(vfx_parent, tip, Color(1.0, 0.96, 0.65), 0.26, 2.6 * sc, 0.20)
 			else:
 				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(1.0, 0.92, 0.36), Vector3(2.35 * sc, 0.24, 1.00), 0.20, tilt)
@@ -1460,49 +1873,59 @@ static func spawn_basic_vfx(
 			return true
 
 		"cosmic_lux":
-			if is_c1 or is_c3 or slot_kind == "air_c" or slot_kind == "d_c":
-				VFX.spawn_light_beam(vfx_parent, origin + dir * 0.35, origin + dir * (3.25 * sc), 0.18, 0.20)
-				VFX.spawn_hit_sparks(vfx_parent, tip, Color(0.98, 0.88, 1.0), 6, 2.0 * sc, 0.19)
-			elif is_heavy:
-				VFX.spawn_final_spark_beam(vfx_parent, origin + dir * 0.3, dir, 3.6 * sc, 0.24, Color(1.0, 0.90, 0.58), 0.24)
+			if str(move.get("motion_style", "")) == "beam_cast" and not is_heavy:
+				VFX.spawn_light_beam(vfx_parent, beam_start, origin + dir * (3.05 * sc), 0.18, 0.20)
+				VFX.spawn_hit_sparks(vfx_parent, tip, Color(0.98, 0.88, 1.0), 6, 2.0 * sc, 0.19, dir)
+			elif is_heavy and str(move.get("motion_style", "")) == "beam_cast":
+				VFX.spawn_final_spark_beam(vfx_parent, beam_start, dir, 3.4 * sc, 0.24, Color(1.0, 0.90, 0.58), 0.24)
 			else:
 				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(1.0, 0.88, 0.55), Vector3(2.55 * sc, 0.26, 1.10), 0.20, tilt)
-				VFX.spawn_shockwave_ring(vfx_parent, tip, Color(0.76, 0.62, 1.0), 0.24, 2.6 * sc, 0.20)
+				VFX.spawn_shockwave_ring(vfx_parent, tip, Color(0.76, 0.62, 1.0), 0.24, 2.6 * sc, 0.20, dir)
 			SFX.play(vfx_parent, "special" if is_heavy else "tag", -9.5, 1.32)
 			return true
 
 		"rubber_stretch":
 			var r_side := dir.cross(Vector3.UP).normalized()
-			if is_c2:
-				VFX.spawn_slash_arc(vfx_parent, front + dir * 0.3, dir, Color(1.0, 0.34, 0.24), Vector3(2.85 * sc, 0.22, 1.25), 0.20, -14.0)
+			if is_foot_sock:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(1.0, 0.34, 0.24), Vector3(2.65 * sc, 0.24, 1.15), 0.20, tilt)
+				VFX.spawn_dust(vfx_parent, g_ring + dir * 0.25, 3)
+				if is_heavy:
+					VFX.spawn_burst(vfx_parent, tip, Color(1.0, 0.36, 0.22), 0.32, 2.6 * sc, 0.22)
+			elif is_c2:
+				VFX.spawn_slash_arc(vfx_parent, front + dir * 0.15, dir, Color(1.0, 0.34, 0.24), Vector3(2.85 * sc, 0.22, 1.25), 0.20, -14.0)
 				VFX.spawn_rubber_arm(vfx_parent, origin, dir, 2.85 * sc, 0.34, 0.18)
 			elif is_c3:
 				VFX.spawn_gatling_fists(vfx_parent, origin, dir, 6, 3.0 * sc)
-			elif is_c4 or is_heavy:
+			elif is_heavy:
 				VFX.spawn_rubber_arm(vfx_parent, origin + r_side * 0.24, dir, 2.95 * sc, 0.38, 0.20)
 				VFX.spawn_rubber_arm(vfx_parent, origin - r_side * 0.24, dir, 2.95 * sc, 0.38, 0.20)
 				VFX.spawn_burst(vfx_parent, tip, Color(1.0, 0.36, 0.22), 0.32, 2.6 * sc, 0.22)
-				VFX.spawn_dust(vfx_parent, g_ring + dir * 0.4, 3)
+				VFX.spawn_dust(vfx_parent, g_ring + dir * 0.25, 3)
 			else:
 				VFX.spawn_rubber_arm(vfx_parent, origin, dir, 2.65 * sc, 0.34, 0.18)
-			VFX.spawn_shockwave_ring(vfx_parent, tip + dir * 0.4, Color(1.0, 0.32, 0.24), 0.22, 2.3 * sc, 0.18)
+			VFX.spawn_shockwave_ring(vfx_parent, tip, Color(1.0, 0.32, 0.24), 0.22, 2.3 * sc, 0.18, dir)
 			SFX.play(vfx_parent, "hit_light" if is_heavy else "dash", -10.5, 1.24)
 			return true
 
 		"gear5_punch":
 			var g_side := dir.cross(Vector3.UP).normalized()
-			if is_c3:
+			if is_foot_sock:
+				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(0.98, 0.99, 1.0), Vector3(2.90 * sc, 0.28, 1.24), 0.22, tilt)
+				VFX.spawn_dust(vfx_parent, g_ring + dir * 0.30, 4)
+				if is_heavy or is_c4:
+					VFX.spawn_burst(vfx_parent, tip, Color(0.98, 0.99, 1.0), 0.34, 2.8 * sc, 0.22)
+			elif is_c3:
 				VFX.spawn_gatling_fists(vfx_parent, origin, dir, 6, 3.3 * sc)
-			elif is_c4 or is_heavy:
+			elif is_heavy:
 				VFX.spawn_rubber_arm(vfx_parent, origin + g_side * 0.28, dir, 3.25 * sc, 0.48, 0.22)
 				VFX.spawn_rubber_arm(vfx_parent, origin - g_side * 0.28, dir, 3.25 * sc, 0.48, 0.22)
 				VFX.spawn_burst(vfx_parent, tip, Color(0.98, 0.99, 1.0), 0.34, 2.8 * sc, 0.22)
-				VFX.spawn_dust(vfx_parent, g_ring + dir * 0.45, 4)
+				VFX.spawn_dust(vfx_parent, g_ring + dir * 0.30, 4)
 			else:
 				VFX.spawn_rubber_arm(vfx_parent, origin, dir, 3.05 * sc, 0.46, 0.20)
-			VFX.spawn_shockwave_ring(vfx_parent, tip + dir * 0.4, Color(0.98, 0.99, 1.0), 0.28, 2.9 * sc, 0.20)
+			VFX.spawn_shockwave_ring(vfx_parent, tip, Color(0.98, 0.99, 1.0), 0.28, 2.9 * sc, 0.20, dir)
 			if is_heavy:
-				VFX.spawn_haki_lightning(vfx_parent, tip + dir * 0.5, 2.1 * sc, 4, 0.20)
+				VFX.spawn_haki_lightning(vfx_parent, tip + dir * 0.25, 2.1 * sc, 4, 0.20)
 			SFX.play(vfx_parent, "hit_heavy" if is_heavy else "dash", -9.5, 1.15)
 			return true
 
@@ -1548,7 +1971,8 @@ static func spawn_basic_vfx(
 				VFX.spawn_slash_arc(vfx_parent, front, dir, Color(1.0, 0.48, 0.10), Vector3(2.40 * sc, 0.26, 1.05), 0.20, 22.0)
 				VFX.spawn_burst(vfx_parent, tip, Color(1.0, 0.32, 0.06), 0.28, 2.5 * sc, 0.20)
 			else:
-				VFX.spawn_flame_pillar(vfx_parent, Vector3(tip.x, ground_pos.y, tip.z), 2.8 * sc, 0.90 * sc, Color(1.0, 0.34, 0.06), 0.26)
+				if slot_kind != "air_c":
+					VFX.spawn_flame_pillar(vfx_parent, Vector3(tip.x, ground_pos.y, tip.z), 2.8 * sc, 0.90 * sc, Color(1.0, 0.34, 0.06), 0.26)
 				VFX.spawn_punch_thrust(vfx_parent, origin + dir * 0.26, f_dir, Color(1.0, 0.38, 0.08), 1.62 * sc, 0.22)
 			SFX.play(vfx_parent, "special" if is_heavy else "dash", -10.5, 1.12)
 			return true
@@ -1735,12 +2159,13 @@ static func spawn_basic_vfx(
 			return true
 
 		"susanoo_blade":
-			VFX.spawn_slash_arc(vfx_parent, front + dir * 0.65 + Vector3(0.0, 0.85, 0.0), dir, Color(1.0, 0.36, 0.08), Vector3(4.8 * sc, 0.52, 1.95), 0.26, tilt)
+			var sus_lift := Vector3(0.0, 0.65, 0.0) if (origin.y - ground_pos.y) < 1.35 else Vector3.ZERO
+			VFX.spawn_slash_arc(vfx_parent, front + dir * 0.35 + sus_lift, dir, Color(1.0, 0.36, 0.08), Vector3(4.8 * sc, 0.52, 1.95), 0.26, tilt)
 			if is_heavy:
 				VFX.spawn_flame_pillar(vfx_parent, Vector3(tip.x, ground_pos.y, tip.z), 5.2 * sc, 1.65 * sc, Color(1.0, 0.38, 0.08), 0.34)
-				VFX.spawn_shockwave_ring(vfx_parent, g_ring + dir * 1.4, Color(1.0, 0.48, 0.12), 0.5, 4.8 * sc, 0.26)
+				VFX.spawn_shockwave_ring(vfx_parent, g_ring + dir * 0.9, Color(1.0, 0.48, 0.12), 0.5, 4.8 * sc, 0.26)
 			else:
-				VFX.spawn_burst(vfx_parent, tip + Vector3(0.0, 0.8, 0.0), Color(1.0, 0.42, 0.10), 0.42, 3.6 * sc, 0.24)
+				VFX.spawn_burst(vfx_parent, tip + sus_lift * 0.8, Color(1.0, 0.42, 0.10), 0.42, 3.6 * sc, 0.24)
 			SFX.play(vfx_parent, "hit_heavy" if is_heavy else "special", -8.0, 0.78)
 			return true
 
@@ -1992,12 +2417,15 @@ static func get_c_combo_chain(
 				tmpl = base_c_list[clampi(step, 0, base_c_list.size() - 1)]
 			else:
 				tmpl = mid_tmpl.duplicate()
+				tmpl["hits"] = 1
+				tmpl["active"] = 0.16
+				tmpl["hitstun"] = maxf(float(tmpl.get("hitstun", 0.44)), 0.50)
 		else:
 			tmpl = fin_tmpl.duplicate()
 		var mv: Dictionary = customize_move(tmpl, acc_id, "c", step, is_awakened, awakening_stage, acc_col)
 		mv["id"] = "c%d" % (step + 1)
 		if step < count - 1:
-			if not bool(mv.get("opens_chase", false)):
+			if not bool(mv.get("opens_chase", false)) or acc_id != CSD.AccessoryId.LOL_YASUO:
 				mv["kb_horiz"] = minf(float(mv.get("kb_horiz", 1.2)), 2.2)
 				mv["kb_vert"] = 0.0
 			mv["causes_knockdown"] = false
@@ -2084,7 +2512,7 @@ static func get_cx_branch_move(
 	var mv: Dictionary = customize_move(base_x, acc_id, "x", 1, is_awakened, awakening_stage, acc_col)
 	mv["id"] = "cx_branch"
 	mv["label"] = str(prof["cx"])
-	mv["acc_slot_kind"] = "x"
+	mv["acc_slot_kind"] = "cx_branch"
 	mv["acc_step"] = c_step
 	mv["damage"] = maxf(12.5, float(mv.get("damage", 13.0)))
 	mv["windup"] = 0.09
@@ -2094,9 +2522,7 @@ static func get_cx_branch_move(
 	mv["kb_vert"] = 9.2
 	mv["hitstun"] = 0.94
 	mv["opens_chase"] = true
-	if acc_id == CSD.AccessoryId.RUBBER_FIST:
-		mv["causes_bounce"] = true
-		mv["bounce_vy"] = 8.3
-	elif acc_id == CSD.AccessoryId.LOL_YASUO:
+	if acc_id == CSD.AccessoryId.LOL_YASUO:
 		mv["kb_vert"] = maxf(float(mv.get("kb_vert", 9.2)), 10.6)
+	resolve_motion_sync(mv, acc_id, "cx_branch", is_awakened, awakening_stage)
 	return mv

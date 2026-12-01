@@ -8,6 +8,7 @@ extends Node3D
 const TOON_SHADER := preload("res://shaders/toon_character.gdshader")
 const OUTLINE_SHADER := preload("res://shaders/toon_outline.gdshader")
 const RIG_DISPATCHER := preload("res://scripts/rig/rig_dispatcher.gd")
+const MOTION_CHOREOGRAPHER := preload("res://scripts/rig/combat_motion_choreographer.gd")
 const BASE_MODEL_PATH := "res://assets/models/base_fighter.glb"
 
 var body_pivot: Node3D
@@ -23,6 +24,8 @@ var left_knee_pivot: Node3D
 var right_knee_pivot: Node3D
 var left_hand_attach: Node3D
 var right_hand_attach: Node3D
+var left_foot_attach: Node3D
+var right_foot_attach: Node3D
 var accessory_head_attach: Node3D
 var accessory_back_attach: Node3D
 var accessory_torso_attach: Node3D
@@ -33,7 +36,7 @@ const ATTACK_C3_IDS := ["c4", "c5", "c_chase"]
 const ATTACK_UPPER_IDS := ["x2", "cx_branch", "charge_break"]
 const ATTACK_HEAVY_SWEEP_IDS := ["x1"]
 const ATTACK_HEAVY_SLAM_IDS := ["x3"]
-const ATTACK_KICK_IDS := ["c4", "d_x", "air_c", "air_x", "a_s_yata", "z_dragon_kick", "a_s_leesin_q"]
+const ATTACK_KICK_IDS := ["c3", "c4", "c5", "d_x", "air_c", "air_x", "x2", "x3", "a_s_yata", "z_dragon_kick", "a_s_leesin_q2", "j_z_tempest"]
 const ATTACK_KICK_SPECIAL_IDS := ["a_s_yata", "z_dragon_kick"]
 const ATTACK_THRUST_IDS := ["a_s_fireball", "a_s_pistol", "a_b_bazooka", "a_s_meigo", "a_b_eruption", "a_b_rasengan", "a_b_chidori", "z_final_spark", "a_b_laser", "a_s_kaido_bolo"]
 const SWORD_ARCHETYPES := ["sword", "dual_sword", "heavy"]
@@ -53,6 +56,12 @@ const RIGHT_HAND_BONE_CANDIDATES: PackedStringArray = [
 ]
 const LEFT_HAND_BONE_CANDIDATES: PackedStringArray = [
 	"DEF-hand.L", "LeftHand", "J_Bip_L_Hand", "mixamorig:LeftHand", "hand.L",
+]
+const RIGHT_FOOT_BONE_CANDIDATES: PackedStringArray = [
+	"DEF-foot.R", "RightFoot", "J_Bip_R_Foot", "mixamorig:RightFoot", "foot.R",
+]
+const LEFT_FOOT_BONE_CANDIDATES: PackedStringArray = [
+	"DEF-foot.L", "LeftFoot", "J_Bip_L_Foot", "mixamorig:LeftFoot", "foot.L",
 ]
 const LOOPING_CLIP_NAMES: PackedStringArray = [
 	"Idle", "Sword_Idle", "Jog_Fwd", "Walk", "Sprint", "Jump", "Crouch_Idle", "Spell_Simple_Idle", "Pistol_Idle",
@@ -107,12 +116,23 @@ var _chest_bone_attach: BoneAttachment3D = null
 var _hips_bone_attach: BoneAttachment3D = null
 var _right_hand_bone_attach: BoneAttachment3D = null
 var _left_hand_bone_attach: BoneAttachment3D = null
+var _right_foot_bone_attach: BoneAttachment3D = null
+var _left_foot_bone_attach: BoneAttachment3D = null
+var _choreographer: MOTION_CHOREOGRAPHER = null
+var _cached_weapon_tip_z: float = 0.24
+var _cached_left_weapon_tip_z: float = 0.24
 var _current_anim: String = ""
 var _prev_attack_id: String = ""
 var _was_airborne: bool = false
 
 var _anim_time: float = 0.0
 var _hit_flash_timer: float = 0.0
+var _hit_reaction_timer: float = 0.0
+var _hit_reaction_duration: float = 0.0
+var _hit_reaction_kind: String = ""
+var _hit_reaction_dir: Vector3 = Vector3(0.0, 0.0, -1.0)
+var _hit_reaction_intensity: float = 1.0
+var _hit_reaction_restart: bool = false
 var _prev_attack_phase: String = ""
 var _prev_state: int = 0
 var _awakening_form: String = ""
@@ -380,6 +400,8 @@ func _build_glb_rig(glb_instance: Node3D, skel: Skeleton3D) -> void:
 	_hips_bone_attach = _create_bone_attachment(_skeleton, "HipsBoneAttach", HIPS_BONE_CANDIDATES)
 	_right_hand_bone_attach = _create_bone_attachment(_skeleton, "RightHandBoneAttach", RIGHT_HAND_BONE_CANDIDATES)
 	_left_hand_bone_attach = _create_bone_attachment(_skeleton, "LeftHandBoneAttach", LEFT_HAND_BONE_CANDIDATES)
+	_right_foot_bone_attach = _create_bone_attachment(_skeleton, "RightFootBoneAttach", RIGHT_FOOT_BONE_CANDIDATES)
+	_left_foot_bone_attach = _create_bone_attachment(_skeleton, "LeftFootBoneAttach", LEFT_FOOT_BONE_CANDIDATES)
 
 	# Calibrated Head Sockets (DEF-head rest y=1.569, crown y=1.829, center +0.128, forehead +0.195)
 	var head_socket_parent: Node3D = _head_bone_attach if _head_bone_attach != null else head_pivot
@@ -424,11 +446,31 @@ func _build_glb_rig(glb_instance: Node3D, skel: Skeleton3D) -> void:
 	left_hand_attach.rotation = Vector3.ZERO
 	l_hand_parent.add_child(left_hand_attach)
 
+	# Calibrated Foot Sockets (DEF-foot.R / DEF-foot.L: +Y ankle->toe, -Z up off sole)
+	var r_foot_parent: Node3D = _right_foot_bone_attach if _right_foot_bone_attach != null else right_knee_pivot
+	right_foot_attach = Node3D.new()
+	right_foot_attach.name = "RightFootAttach"
+	right_foot_attach.position = Vector3(0.0, 0.12, -0.06) if _right_foot_bone_attach != null else Vector3(0.0, -0.35, 0.14)
+	right_foot_attach.rotation = Vector3.ZERO
+	r_foot_parent.add_child(right_foot_attach)
+
+	var l_foot_parent: Node3D = _left_foot_bone_attach if _left_foot_bone_attach != null else left_knee_pivot
+	left_foot_attach = Node3D.new()
+	left_foot_attach.name = "LeftFootAttach"
+	left_foot_attach.position = Vector3(0.0, 0.12, -0.06) if _left_foot_bone_attach != null else Vector3(0.0, -0.35, 0.14)
+	left_foot_attach.rotation = Vector3.ZERO
+	l_foot_parent.add_child(left_foot_attach)
+
+	_choreographer = MOTION_CHOREOGRAPHER.new()
+	_choreographer.bind_skeleton(_skeleton)
+
 	# Start in Idle immediately so frame 0 is never a T-pose
 	var idle_clip: String = _pick_anim(PackedStringArray(["Idle", "Sword_Idle"]))
 	if idle_clip != "" and _anim_player != null:
 		_anim_player.play(idle_clip)
+		_anim_player.advance(0.0)
 		_current_anim = idle_clip
+		_sync_bone_attachments()
 
 func _apply_glb_toon_materials(node: Node) -> void:
 	if node is MeshInstance3D:
@@ -596,6 +638,8 @@ func _configure_animation_player() -> void:
 			var anim: Animation = _anim_player.get_animation(cname)
 			if anim != null:
 				anim.loop_mode = Animation.LOOP_LINEAR
+	# Drive skeleton evaluation manually from update_pose() so AnimationPlayer never overwrites procedural bone overlays
+	_anim_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 
 func _pick_anim(candidates: PackedStringArray, cache_key: String = "") -> String:
 	if _anim_player == null:
@@ -851,6 +895,18 @@ func _build_primitive_fallback() -> void:
 	_add_box(right_knee_pivot, Vector3(0.165, 0.040, 0.29), Vector3(0.0, -0.382, 0.055), _inner_mat)
 	_add_sphere(right_knee_pivot, 0.066, Vector3(0.0, -0.345, 0.15), _inner_mat).scale = Vector3(1.05, 0.78, 0.75)
 
+	left_foot_attach = Node3D.new()
+	left_foot_attach.name = "LeftFootAttach"
+	left_foot_attach.position = Vector3(0.0, -0.35, 0.14)
+	left_knee_pivot.add_child(left_foot_attach)
+
+	right_foot_attach = Node3D.new()
+	right_foot_attach.name = "RightFootAttach"
+	right_foot_attach.position = Vector3(0.0, -0.35, 0.14)
+	right_knee_pivot.add_child(right_foot_attach)
+
+	_choreographer = MOTION_CHOREOGRAPHER.new()
+
 func _sync_glb_region_uniforms(forearm_skin: float = 0.0, trim_col: Color = Color(0.14, 0.14, 0.20)) -> void:
 	var skin_col := _skin_mat.get_shader_parameter("albedo_color") as Color
 	var pants_col := _pants_mat.get_shader_parameter("albedo_color") as Color
@@ -1087,6 +1143,270 @@ func set_invincible_alpha(alpha: float) -> void:
 	for m in _toon_mats:
 		m.set_shader_parameter("alpha_val", alpha)
 
+func set_hit_reaction(kind: String, local_hit_dir: Vector3 = Vector3(0.0, 0.0, -1.0), intensity: float = 1.0) -> void:
+	var norm_kind: String = MOTION_CHOREOGRAPHER.normalize_hit_kind(kind)
+	if norm_kind == "":
+		_hit_reaction_kind = ""
+		_hit_reaction_timer = 0.0
+		_hit_reaction_duration = 0.0
+		_hit_reaction_restart = false
+		return
+
+	_hit_reaction_kind = norm_kind
+	match norm_kind:
+		"light":
+			_hit_reaction_duration = 0.28
+		"heavy":
+			_hit_reaction_duration = 0.46
+		"launch":
+			_hit_reaction_duration = 0.72
+		"knockback":
+			_hit_reaction_duration = 0.62
+		"wall_splat":
+			_hit_reaction_duration = 0.56
+		"ground_bounce":
+			_hit_reaction_duration = 0.54
+		_:
+			_hit_reaction_duration = 0.34
+	_hit_reaction_timer = _hit_reaction_duration
+	_hit_reaction_dir = local_hit_dir.normalized() if local_hit_dir.length_squared() > 0.001 else Vector3(0.0, 0.0, -1.0)
+	_hit_reaction_intensity = clampf(intensity, 0.35, 2.2)
+	_hit_reaction_restart = true
+	if _choreographer != null:
+		_choreographer.notify_hit_reaction()
+
+func get_attack_emit_transform(socket_name: String = "right_hand") -> Transform3D:
+	if body_pivot == null:
+		return global_transform if is_inside_tree() else transform
+
+	# Dedicated Awakening rig sockets when human rig is hidden or replaced
+	if (_awakening_hide_human or _awakening_replace_human) and not _awakening_anim_parts.is_empty():
+		var awk_xf: Variant = _get_awakening_emit_transform(socket_name)
+		if awk_xf is Transform3D:
+			return awk_xf as Transform3D
+
+	match socket_name:
+		"left_hand":
+			if _left_hand_bone_attach != null:
+				_left_hand_bone_attach.on_skeleton_update()
+			var lh_node: Node3D = left_hand_attach if left_hand_attach != null else left_elbow_pivot
+			return _safe_node_global_transform(lh_node)
+		"left_weapon_tip":
+			if _left_hand_bone_attach != null:
+				_left_hand_bone_attach.on_skeleton_update()
+			var lwt_base: Node3D = left_hand_attach if left_hand_attach != null else left_elbow_pivot
+			return _safe_node_global_transform(lwt_base) * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, _cached_left_weapon_tip_z))
+		"right_foot":
+			if _right_foot_bone_attach != null:
+				_right_foot_bone_attach.on_skeleton_update()
+			var rf_node: Node3D = right_foot_attach if right_foot_attach != null else right_knee_pivot
+			return _safe_node_global_transform(rf_node)
+		"left_foot":
+			if _left_foot_bone_attach != null:
+				_left_foot_bone_attach.on_skeleton_update()
+			var lf_node: Node3D = left_foot_attach if left_foot_attach != null else left_knee_pivot
+			return _safe_node_global_transform(lf_node)
+		"weapon_tip":
+			if _right_hand_bone_attach != null:
+				_right_hand_bone_attach.on_skeleton_update()
+			var wt_base: Node3D = right_hand_attach if right_hand_attach != null else right_elbow_pivot
+			return _safe_node_global_transform(wt_base) * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, _cached_weapon_tip_z))
+		"mouth":
+			if _awakening_hide_human and _awakening_anim_parts.has("breath_core"):
+				var bc := _awakening_anim_parts["breath_core"] as Node3D
+				if is_instance_valid(bc):
+					return _safe_node_global_transform(bc)
+			if _head_bone_attach != null:
+				_head_bone_attach.on_skeleton_update()
+				return _safe_node_global_transform(_head_bone_attach) * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.055, 0.14))
+			return _safe_node_global_transform(head_pivot) * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.125, 0.21))
+		"chest":
+			if _chest_bone_attach != null:
+				_chest_bone_attach.on_skeleton_update()
+				return _safe_node_global_transform(_chest_bone_attach) * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.05, 0.16))
+			return _safe_node_global_transform(torso_pivot) * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.28, 0.22))
+		_:
+			if _right_hand_bone_attach != null:
+				_right_hand_bone_attach.on_skeleton_update()
+			var rh_node: Node3D = right_hand_attach if right_hand_attach != null else right_elbow_pivot
+			return _safe_node_global_transform(rh_node)
+
+func _get_awakening_emit_transform(socket_name: String) -> Variant:
+	var p := _awakening_anim_parts
+	if _awakening_form == "kurama_9tails":
+		var k_node: Node3D = null
+		var k_off := Vector3.ZERO
+		match socket_name:
+			"mouth":
+				k_node = p.get("bijuu_orb", null) as Node3D
+				if k_node == null:
+					k_node = p.get("head", null) as Node3D
+					k_off = Vector3(0.0, 0.03, 0.40)
+			"left_hand", "left_weapon_tip":
+				k_node = p.get("fl_paw", null) as Node3D
+				k_off = Vector3(0.0, 0.02, 0.16)
+			"right_hand", "weapon_tip":
+				k_node = p.get("fr_paw", null) as Node3D
+				k_off = Vector3(0.0, 0.02, 0.16)
+			"left_foot":
+				k_node = p.get("rl_paw", null) as Node3D
+				k_off = Vector3(0.0, 0.02, 0.14)
+			"right_foot":
+				k_node = p.get("rr_paw", null) as Node3D
+				k_off = Vector3(0.0, 0.02, 0.14)
+			"chest":
+				k_node = p.get("spine_front", null) as Node3D
+				if k_node == null:
+					k_node = p.get("spine_center", null) as Node3D
+				k_off = Vector3(0.0, 0.0, 0.18)
+		if is_instance_valid(k_node):
+			return _safe_node_global_transform(k_node) * Transform3D(Basis.IDENTITY, k_off)
+	elif _awakening_form == "susanoo" or p.has("totsuka"):
+		var s_node: Node3D = null
+		var s_off := Vector3.ZERO
+		match socket_name:
+			"weapon_tip":
+				s_node = p.get("totsuka", null) as Node3D
+				s_off = Vector3(0.0, 0.12, 1.48)
+			"right_hand":
+				s_node = p.get("totsuka", null) as Node3D
+				if s_node == null:
+					s_node = p.get("r_elbow", null) as Node3D
+			"left_hand", "left_weapon_tip":
+				s_node = p.get("yata", null) as Node3D
+				if s_node == null:
+					s_node = p.get("l_elbow", null) as Node3D
+			"mouth":
+				s_node = p.get("head", null) as Node3D
+				s_off = Vector3(0.0, 0.10, 0.30)
+			"chest":
+				s_node = p.get("heart_core", null) as Node3D
+				if s_node == null:
+					s_node = p.get("upper", null) as Node3D
+			"left_foot", "right_foot":
+				var legs_v: Variant = p.get("legs", null)
+				if legs_v is Array and (legs_v as Array).size() >= 2:
+					var l_arr := legs_v as Array
+					s_node = (l_arr[0] if socket_name == "left_foot" else l_arr[1]) as Node3D
+					s_off = Vector3(0.0, -0.68, 0.14)
+		if is_instance_valid(s_node):
+			return _safe_node_global_transform(s_node) * Transform3D(Basis.IDENTITY, s_off)
+	elif _awakening_form == "kaido_dragon":
+		var d_node: Node3D = null
+		var d_off := Vector3.ZERO
+		match socket_name:
+			"mouth":
+				d_node = p.get("breath_core", null) as Node3D
+			"left_hand", "left_weapon_tip":
+				d_node = p.get("front_fore_l", null) as Node3D
+				d_off = Vector3(0.0, -0.02, 0.28)
+			"right_hand", "weapon_tip":
+				d_node = p.get("front_fore_r", null) as Node3D
+				d_off = Vector3(0.0, -0.02, 0.30)
+			"left_foot":
+				d_node = p.get("hind_leg_l", null) as Node3D
+				d_off = Vector3(0.0, -0.28, 0.14)
+			"right_foot":
+				d_node = p.get("hind_leg_r", null) as Node3D
+				d_off = Vector3(0.0, -0.28, 0.14)
+			"chest":
+				d_node = p.get("dragon_root", null) as Node3D
+				d_off = Vector3(0.0, 0.0, 0.24)
+		if is_instance_valid(d_node):
+			return _safe_node_global_transform(d_node) * Transform3D(Basis.IDENTITY, d_off)
+	elif _awakening_form == "kaido_hybrid":
+		var h_node: Node3D = null
+		var h_off := Vector3.ZERO
+		match socket_name:
+			"weapon_tip":
+				h_node = p.get("kanabo", null) as Node3D
+				h_off = Vector3(0.0, 1.42, 0.0)
+			"right_hand":
+				h_node = p.get("r_elbow", null) as Node3D
+				h_off = Vector3(0.0, 0.02, 0.38)
+			"left_hand", "left_weapon_tip":
+				h_node = p.get("l_elbow", null) as Node3D
+				h_off = Vector3(0.0, 0.02, 0.38)
+			"mouth":
+				h_node = p.get("head", null) as Node3D
+				h_off = Vector3(0.0, 0.10, 0.24)
+			"chest":
+				h_node = p.get("upper", null) as Node3D
+				h_off = Vector3(0.0, 0.26, 0.22)
+			"left_foot", "right_foot":
+				var h_legs: Variant = p.get("legs", null)
+				if h_legs is Array and (h_legs as Array).size() >= 2:
+					var h_arr := h_legs as Array
+					h_node = (h_arr[0] if socket_name == "left_foot" else h_arr[1]) as Node3D
+					h_off = Vector3(0.0, -0.64, 0.10)
+		if is_instance_valid(h_node):
+			return _safe_node_global_transform(h_node) * Transform3D(Basis.IDENTITY, h_off)
+	elif _awakening_replace_human:
+		var r_node: Node3D = null
+		var r_off := Vector3.ZERO
+		match socket_name:
+			"weapon_tip":
+				if p.has("sword_pivot"):
+					r_node = p.get("sword_pivot", null) as Node3D
+					r_off = Vector3(0.0, 0.06, 1.22)
+				else:
+					r_node = p.get("fore_r", null) as Node3D
+					r_off = Vector3(0.0, -0.36, 0.08)
+			"right_hand":
+				r_node = p.get("fore_r", null) as Node3D
+				r_off = Vector3(0.0, -0.34, 0.05)
+			"left_hand", "left_weapon_tip":
+				r_node = p.get("fore_l", null) as Node3D
+				r_off = Vector3(0.0, -0.34, 0.05)
+			"right_foot":
+				r_node = p.get("knee_r", null) as Node3D
+				r_off = Vector3(0.0, -0.46, 0.08)
+			"left_foot":
+				r_node = p.get("knee_l", null) as Node3D
+				r_off = Vector3(0.0, -0.46, 0.08)
+			"chest":
+				r_node = p.get("body_root", null) as Node3D
+				r_off = Vector3(0.0, 0.26, 0.20)
+			"mouth":
+				r_node = p.get("head", null) as Node3D
+				if r_node == null:
+					r_node = p.get("dragon_head", null) as Node3D
+				r_off = Vector3(0.0, 0.06, 0.26)
+		if is_instance_valid(r_node):
+			return _safe_node_global_transform(r_node) * Transform3D(Basis.IDENTITY, r_off)
+	return null
+
+func _safe_node_global_transform(node: Node3D) -> Transform3D:
+	if node == null:
+		return global_transform if is_inside_tree() else transform
+	if node.is_inside_tree():
+		return node.global_transform
+	var xform := Transform3D.IDENTITY
+	var cur: Node = node
+	while cur != null and cur is Node3D:
+		var c3 := cur as Node3D
+		xform = Transform3D(c3.basis, c3.position) * xform
+		if cur == self:
+			break
+		cur = cur.get_parent()
+	return xform
+
+func _sync_bone_attachments() -> void:
+	if _head_bone_attach != null:
+		_head_bone_attach.on_skeleton_update()
+	if _chest_bone_attach != null:
+		_chest_bone_attach.on_skeleton_update()
+	if _hips_bone_attach != null:
+		_hips_bone_attach.on_skeleton_update()
+	if _right_hand_bone_attach != null:
+		_right_hand_bone_attach.on_skeleton_update()
+	if _left_hand_bone_attach != null:
+		_left_hand_bone_attach.on_skeleton_update()
+	if _right_foot_bone_attach != null:
+		_right_foot_bone_attach.on_skeleton_update()
+	if _left_foot_bone_attach != null:
+		_left_foot_bone_attach.on_skeleton_update()
+
 func update_pose(
 	delta: float,
 	state: int,
@@ -1096,7 +1416,9 @@ func update_pose(
 	attack_id: String,
 	attack_progress: float,
 	weapon_archetype: String = "fist",
-	phase_progress: float = 0.0
+	phase_progress: float = 0.0,
+	motion_style: String = "",
+	combo_step: int = 0
 ) -> void:
 	if body_pivot == null:
 		return
@@ -1107,18 +1429,51 @@ func update_pose(
 		if _hit_flash_timer <= 0.0:
 			_apply_flash_state(false)
 
+	if state == 4:
+		if _hit_reaction_timer > 0.0:
+			_hit_reaction_timer = 0.0
+			_hit_reaction_kind = ""
+			_hit_reaction_restart = false
+	elif _hit_reaction_timer > 0.0:
+		if not _hit_reaction_restart:
+			_hit_reaction_timer = maxf(0.0, _hit_reaction_timer - delta)
+			if _hit_reaction_timer <= 0.0:
+				_hit_reaction_kind = ""
+	else:
+		if state == 9 and _prev_state != 9:
+			set_hit_reaction("light" if is_on_floor else "launch", Vector3(0.0, 0.0, -1.0), 0.95)
+
 	if _use_glb_model:
-		_update_glb_pose(delta, state, is_on_floor, move_speed_ratio, attack_id, weapon_archetype)
+		_update_glb_pose(
+			delta,
+			state,
+			is_on_floor,
+			move_speed_ratio,
+			attack_phase,
+			attack_id,
+			attack_progress,
+			weapon_archetype,
+			phase_progress,
+			motion_style,
+			combo_step
+		)
 	else:
 		_update_primitive_pose(
 			delta, state, is_on_floor, move_speed_ratio, attack_phase, attack_id, attack_progress, weapon_archetype, phase_progress
 		)
 
+	_hit_reaction_restart = false
 	_prev_attack_phase = attack_phase
 	_prev_attack_id = attack_id
 	_prev_state = state
 	_was_airborne = not is_on_floor
 
+	_awakening_anim_parts["_move_speed_ratio"] = move_speed_ratio
+	_awakening_anim_parts["_is_on_floor"] = is_on_floor
+	_awakening_anim_parts["_attack_progress"] = attack_progress
+	_awakening_anim_parts["_phase_progress"] = phase_progress
+	_awakening_anim_parts["_hit_reaction_timer"] = _hit_reaction_timer
+	_awakening_anim_parts["_hit_reaction_kind"] = _hit_reaction_kind
 	_update_awakening_animations(delta, state, attack_phase, attack_id)
 
 func _update_glb_pose(
@@ -1126,143 +1481,186 @@ func _update_glb_pose(
 	state: int,
 	is_on_floor: bool,
 	move_speed_ratio: float,
+	attack_phase: String,
 	attack_id: String,
-	weapon_archetype: String
+	attack_progress: float,
+	weapon_archetype: String,
+	phase_progress: float,
+	motion_style: String,
+	combo_step: int
 ) -> void:
 	var clip_name: String = ""
 	var blend: float = 0.10
 	var speed: float = 1.0
 	var restart: bool = false
 	var is_sword_wep: bool = weapon_archetype in SWORD_ARCHETYPES
+	var resolved_style: String = ""
+	if state == 4:
+		resolved_style = MOTION_CHOREOGRAPHER.resolve_motion_style(motion_style, attack_id, weapon_archetype, combo_step, state)
+	elif state == 6 or state == 7 or state == 12:
+		resolved_style = "grab_throw"
 
-	match state:
-		0: # IDLE
-			if not is_on_floor:
-				clip_name = _pick_anim(ANIM_IDLE_AIR, "idle_air")
+	var active_hit_kind: String = _hit_reaction_kind if (_hit_reaction_timer > 0.0 and state != 4) else ""
+	var hit_prog: float = 0.0
+	if active_hit_kind != "":
+		hit_prog = clampf(1.0 - (_hit_reaction_timer / maxf(_hit_reaction_duration, 0.01)), 0.0, 1.0)
+		if _choreographer != null:
+			clip_name = _pick_anim(_choreographer.pick_base_clip_candidates(state, attack_phase, resolved_style, weapon_archetype, active_hit_kind))
+		else:
+			clip_name = _pick_anim(ANIM_STUN, "stun")
+		blend = 0.05
+		speed = 1.35
+		restart = _hit_reaction_restart
+	else:
+		match state:
+			0: # IDLE
+				if not is_on_floor:
+					clip_name = _pick_anim(ANIM_IDLE_AIR, "idle_air")
+					blend = 0.10
+					speed = 1.0
+				elif is_sword_wep:
+					clip_name = _pick_anim(ANIM_IDLE_SWORD, "idle_sword")
+					blend = 0.12
+					speed = 1.0
+				else:
+					clip_name = _pick_anim(ANIM_IDLE_DEFAULT, "idle")
+					blend = 0.12
+					speed = 1.0
+			1: # MOVE
+				if not is_on_floor:
+					if not _was_airborne:
+						clip_name = _pick_anim(ANIM_JUMP_START, "jump_start")
+						blend = 0.08
+						speed = 2.0
+						restart = true
+					elif _current_anim == "Jump_Start" and _anim_player != null and _anim_player.is_playing():
+						clip_name = "Jump_Start"
+						blend = 0.08
+						speed = 2.0
+					else:
+						clip_name = _pick_anim(ANIM_IDLE_AIR, "idle_air")
+						blend = 0.12
+						speed = 1.0
+				else:
+					clip_name = _pick_anim(ANIM_MOVE_GND, "move_gnd")
+					blend = 0.10
+					speed = clampf(move_speed_ratio * 1.25, 0.9, 1.55)
+			2, 5: # DASH / CHASE_DASH
+				if not is_on_floor:
+					clip_name = _pick_anim(ANIM_DASH_AIR, "dash_air")
+					blend = 0.08
+					speed = 1.15
+				else:
+					clip_name = _pick_anim(ANIM_DASH_GND, "dash_gnd")
+					blend = 0.08
+					speed = 1.30
+			3: # BRAKE
+				clip_name = _pick_anim(ANIM_BRAKE, "brake")
+				blend = 0.08
+				speed = 1.40
+				restart = (_prev_state != 3)
+			8: # GUARD
+				clip_name = _pick_anim(ANIM_GUARD, "guard")
+				blend = 0.08
+				speed = 1.0
+			9: # STUNNED
+				clip_name = _pick_anim(ANIM_STUN, "stun")
+				blend = 0.05
+				speed = 1.25
+				restart = (_prev_state != 9)
+			10: # DOWNED
+				clip_name = _pick_anim(ANIM_DOWN, "down")
+				blend = 0.08
+				speed = 1.60
+				restart = (_prev_state != 10)
+			11: # CHARGING
+				clip_name = _pick_anim(ANIM_CHARGE, "charge")
+				blend = 0.08
+				speed = 1.15
+				restart = (_prev_state != 11)
+			12: # GRAB_HOLD
+				clip_name = _pick_anim(ANIM_GRAB, "grab")
+				blend = 0.08
+				speed = 1.50
+				restart = (_prev_state != 12)
+			6, 7: # THROW_WINDUP / THROW_RECOVERY
+				clip_name = _pick_anim(ANIM_THROW, "throw")
+				blend = 0.06
+				speed = 2.00
+				restart = (_prev_state != state)
+			14: # WAKEUP_ROLL (NEVER Roll_RM!)
+				clip_name = _pick_anim(ANIM_ROLL, "roll")
+				blend = 0.06
+				speed = 2.20
+				restart = (_prev_state != 14)
+			15: # AIMING
+				clip_name = _pick_anim(ANIM_AIM, "aim")
 				blend = 0.10
 				speed = 1.0
-			elif is_sword_wep:
-				clip_name = _pick_anim(ANIM_IDLE_SWORD, "idle_sword")
-				blend = 0.12
-				speed = 1.0
-			else:
+			4: # ATTACK (NEVER Sword_Attack_RM!)
+				if _choreographer != null:
+					clip_name = _pick_anim(_choreographer.pick_base_clip_candidates(state, attack_phase, resolved_style, weapon_archetype, ""))
+				elif is_sword_wep:
+					clip_name = _pick_anim(ANIM_ATK_SWORD, "atk_sword")
+				else:
+					clip_name = _pick_anim(ANIM_ATK_CROSS, "atk_cross")
+				blend = 0.05
+				speed = 2.30 if (resolved_style == "jab_left" or resolved_style == "cross_right") else 1.40
+				restart = (_prev_state != 4 or _prev_attack_id != attack_id)
+			_:
 				clip_name = _pick_anim(ANIM_IDLE_DEFAULT, "idle")
 				blend = 0.12
 				speed = 1.0
-		1: # MOVE
-			if not is_on_floor:
-				if not _was_airborne:
-					clip_name = _pick_anim(ANIM_JUMP_START, "jump_start")
-					blend = 0.08
-					speed = 2.0
-					restart = true
-				elif _current_anim == "Jump_Start" and _anim_player != null and _anim_player.is_playing():
-					clip_name = "Jump_Start"
-					blend = 0.08
-					speed = 2.0
-				else:
-					clip_name = _pick_anim(ANIM_IDLE_AIR, "idle_air")
-					blend = 0.12
-					speed = 1.0
-			else:
-				clip_name = _pick_anim(ANIM_MOVE_GND, "move_gnd")
-				blend = 0.10
-				speed = clampf(move_speed_ratio * 1.25, 0.9, 1.55)
-		2, 5: # DASH / CHASE_DASH
-			if not is_on_floor:
-				clip_name = _pick_anim(ANIM_DASH_AIR, "dash_air")
-				blend = 0.08
-				speed = 1.15
-			else:
-				clip_name = _pick_anim(ANIM_DASH_GND, "dash_gnd")
-				blend = 0.08
-				speed = 1.30
-		3: # BRAKE
-			clip_name = _pick_anim(ANIM_BRAKE, "brake")
-			blend = 0.08
-			speed = 1.40
-			restart = (_prev_state != 3)
-		8: # GUARD
-			clip_name = _pick_anim(ANIM_GUARD, "guard")
-			blend = 0.08
-			speed = 1.0
-		9: # STUNNED
-			clip_name = _pick_anim(ANIM_STUN, "stun")
-			blend = 0.05
-			speed = 1.25
-			restart = (_prev_state != 9)
-		10: # DOWNED
-			clip_name = _pick_anim(ANIM_DOWN, "down")
-			blend = 0.08
-			speed = 1.60
-			restart = (_prev_state != 10)
-		11: # CHARGING
-			clip_name = _pick_anim(ANIM_CHARGE, "charge")
-			blend = 0.08
-			speed = 1.15
-			restart = (_prev_state != 11)
-		12: # GRAB_HOLD
-			clip_name = _pick_anim(ANIM_GRAB, "grab")
-			blend = 0.08
-			speed = 1.50
-			restart = (_prev_state != 12)
-		6, 7: # THROW_WINDUP / THROW_RECOVERY
-			clip_name = _pick_anim(ANIM_THROW, "throw")
-			blend = 0.06
-			speed = 2.00
-			restart = (_prev_state != state)
-		14: # WAKEUP_ROLL (NEVER Roll_RM!)
-			clip_name = _pick_anim(ANIM_ROLL, "roll")
-			blend = 0.06
-			speed = 2.20
-			restart = (_prev_state != 14)
-		15: # AIMING
-			clip_name = _pick_anim(ANIM_AIM, "aim")
-			blend = 0.10
-			speed = 1.0
-		4: # ATTACK (NEVER Sword_Attack_RM!)
-			var is_thrust: bool = (
-				(attack_id in ATTACK_THRUST_IDS)
-				or attack_id.begins_with("a_s_")
-				or attack_id.begins_with("a_b_")
-			)
-			var is_jab: bool = (attack_id == "c1" or attack_id == "d_c" or attack_id == "air_c")
-			if is_thrust:
-				clip_name = _pick_anim(ANIM_ATK_THRUST, "atk_thrust")
-				speed = 2.20
-			elif is_sword_wep:
-				clip_name = _pick_anim(ANIM_ATK_SWORD, "atk_sword")
-				speed = 2.60
-			elif is_jab:
-				clip_name = _pick_anim(ANIM_ATK_JAB, "atk_jab")
-				speed = 2.50
-			else:
-				clip_name = _pick_anim(ANIM_ATK_CROSS, "atk_cross")
-				speed = 2.50
-			blend = 0.05
-			restart = (_prev_state != 4 or _prev_attack_id != attack_id)
-		_:
-			clip_name = _pick_anim(ANIM_IDLE_DEFAULT, "idle")
-			blend = 0.12
-			speed = 1.0
 
 	_play_glb_clip(clip_name, blend, speed, restart)
+	if _anim_player != null:
+		_anim_player.advance(maxf(delta, 0.0))
 
-	# Keep feet grounded in normal combat; apply hover/pitch cleanly for hovering awakenings (e.g. Kaido Dragon)
 	var target_body_pos := Vector3.ZERO
 	var target_body_rot := Vector3.ZERO
-	if _awakening_hover_y > 0.001:
-		target_body_pos.y = _awakening_hover_y + sin(_anim_time * 3.4) * 0.05
-		if _awakening_form == "kaido_dragon" and state == 4:
-			target_body_rot.x = 0.16
-	if _awakening_form == "susanoo" or _awakening_replace_human:
-		target_body_pos = Vector3(0.0, _awakening_hover_y, 0.0)
-		target_body_rot = Vector3.ZERO
-
+	var target_body_scale := Vector3.ONE
 	var body_blend: float = clampf(delta * 18.0, 0.0, 1.0)
+
+	if _choreographer != null:
+		_choreographer.evaluate(
+			delta,
+			_anim_time,
+			state,
+			is_on_floor,
+			move_speed_ratio,
+			attack_phase,
+			attack_id,
+			attack_progress,
+			weapon_archetype,
+			phase_progress,
+			resolved_style,
+			active_hit_kind,
+			hit_prog,
+			_hit_reaction_dir,
+			_hit_reaction_intensity
+		)
+		target_body_pos = _choreographer.out_body_pos
+		target_body_rot = _choreographer.out_body_rot
+		target_body_scale = _choreographer.out_body_scale
+		if _choreographer.out_wrap_yaw_on_entry:
+			body_pivot.rotation.y = wrapf(body_pivot.rotation.y, -PI, PI)
+		body_blend = 0.90 if _choreographer.out_instant_snap else clampf(delta * _choreographer.out_blend_speed, 0.0, 1.0)
+
+	# Preserve colossal replacement awakening behavior cleanly (Susanoo / Full Dragon), lowering hover cleanly on DOWNED/STUNNED!
+	var allow_hover: bool = (_awakening_hover_y > 0.001 and state != 10 and state != 9)
+	if _awakening_form == "susanoo" or _awakening_replace_human or _awakening_hide_human:
+		target_body_pos = Vector3(0.0, _awakening_hover_y if allow_hover else 0.0, 0.0)
+		target_body_rot = Vector3.ZERO
+		target_body_scale = Vector3.ONE
+		if allow_hover:
+			target_body_pos.y = maxf(0.0, _awakening_hover_y + sin(_anim_time * 3.4) * 0.05)
+	elif allow_hover:
+		target_body_pos.y += maxf(0.0, _awakening_hover_y + sin(_anim_time * 3.4) * 0.05)
+
 	body_pivot.position = body_pivot.position.lerp(target_body_pos, body_blend)
 	body_pivot.rotation = body_pivot.rotation.lerp(target_body_rot, body_blend)
-	body_pivot.scale = body_pivot.scale.lerp(Vector3.ONE, body_blend)
+	body_pivot.scale = body_pivot.scale.lerp(target_body_scale, body_blend)
+	_sync_bone_attachments()
 
 func _update_primitive_pose(
 	delta: float,
@@ -1757,13 +2155,37 @@ func _update_primitive_pose(
 						l_elbow = Vector3(-1.35, 0.0, 0.0)
 						l_hand_rot = Vector3(lerpf(1.45, 1.05, rec), 0.0, 0.0)
 
-	if _awakening_hover_y > 0.001:
-		target_body_pos.y += _awakening_hover_y + sin(_anim_time * 3.4) * 0.07
-		if _awakening_form == "kaido_dragon" and state == 4:
-			target_body_rot.x += 0.16
+	if _hit_reaction_timer > 0.0 and state != 4 and _choreographer != null:
+		var hit_prog: float = clampf(1.0 - (_hit_reaction_timer / maxf(_hit_reaction_duration, 0.01)), 0.0, 1.0)
+		_choreographer.evaluate(
+			delta,
+			_anim_time,
+			state,
+			is_on_floor,
+			move_speed_ratio,
+			attack_phase,
+			attack_id,
+			attack_progress,
+			weapon_archetype,
+			phase_progress,
+			"",
+			_hit_reaction_kind,
+			hit_prog,
+			_hit_reaction_dir,
+			_hit_reaction_intensity
+		)
+		target_body_pos = _choreographer.out_body_pos
+		target_body_rot = _choreographer.out_body_rot
+		target_body_scale = _choreographer.out_body_scale
+		instant_snap = _choreographer.out_instant_snap
+		blend_spd = _choreographer.out_blend_speed
 
-	if _awakening_form == "susanoo" or _awakening_replace_human:
-		target_body_pos = Vector3(0.0, _awakening_hover_y, 0.0)
+	var allow_p_hover: bool = (_awakening_hover_y > 0.001 and state != 10 and state != 9)
+	if allow_p_hover:
+		target_body_pos.y += maxf(0.0, _awakening_hover_y + sin(_anim_time * 3.4) * 0.05)
+
+	if _awakening_form == "susanoo" or _awakening_replace_human or _awakening_hide_human:
+		target_body_pos = Vector3(0.0, _awakening_hover_y if allow_p_hover else 0.0, 0.0)
 		target_body_rot = Vector3.ZERO
 		target_torso_rot = Vector3.ZERO
 
@@ -1861,6 +2283,10 @@ func _set_human_body_visible(vis: bool) -> void:
 		left_hand_attach.visible = vis
 	if right_hand_attach:
 		right_hand_attach.visible = vis
+	if left_foot_attach:
+		left_foot_attach.visible = vis
+	if right_foot_attach:
+		right_foot_attach.visible = vis
 	if left_arm_pivot:
 		left_arm_pivot.visible = vis
 	if right_arm_pivot:
@@ -1921,6 +2347,8 @@ func apply_accessory_visuals(acc_id: int, acc_col: Color, held_item_visual: Node
 					if pn is Node3D:
 						(pn as Node3D).visible = true
 		_active_acc_key = pool_key
+		_cached_weapon_tip_z = float(entry.get("weapon_tip_z", 0.24))
+		_cached_left_weapon_tip_z = float(entry.get("left_weapon_tip_z", 0.24))
 		return bool(entry.get("built", true))
 
 	var built: bool = RIG_DISPATCHER.build_accessory(acc_id, acc_col, sockets)
@@ -1936,12 +2364,41 @@ func apply_accessory_visuals(acc_id: int, acc_col: Color, held_item_visual: Node
 				arr.append(ch)
 		cap_sockets[sname] = arr
 
+	_cached_weapon_tip_z = _collect_max_local_z(right_hand_attach, Transform3D.IDENTITY) if right_hand_attach != null else 0.24
+	_cached_left_weapon_tip_z = _collect_max_local_z(left_hand_attach, Transform3D.IDENTITY) if left_hand_attach != null else 0.24
 	_accessory_pool[pool_key] = {
 		"built": built,
 		"sockets": cap_sockets,
+		"weapon_tip_z": _cached_weapon_tip_z,
+		"left_weapon_tip_z": _cached_left_weapon_tip_z,
 	}
 	_active_acc_key = pool_key
 	return built
+
+func _collect_max_local_z(node: Node, rel_xform: Transform3D) -> float:
+	var max_z: float = 0.24
+	for ch in node.get_children():
+		if not (ch is Node3D) or ch.is_queued_for_deletion():
+			continue
+		var n3 := ch as Node3D
+		var ch_xform := rel_xform * Transform3D(n3.basis, n3.position)
+		if ch is MeshInstance3D:
+			var mi := ch as MeshInstance3D
+			if mi.mesh != null:
+				var aabb: AABB = mi.mesh.get_aabb()
+				var p0 := aabb.position
+				var sz := aabb.size
+				for ix in 2:
+					for iy in 2:
+						for iz in 2:
+							var corner := Vector3(
+								p0.x + (sz.x if ix == 1 else 0.0),
+								p0.y + (sz.y if iy == 1 else 0.0),
+								p0.z + (sz.z if iz == 1 else 0.0)
+							)
+							max_z = maxf(max_z, (ch_xform * corner).z)
+		max_z = maxf(max_z, _collect_max_local_z(n3, ch_xform))
+	return max_z
 
 func _capture_awk_xforms(node: Node, out: Array) -> void:
 	if node is Node3D:
@@ -2080,7 +2537,7 @@ func set_awakening_form(form_id: String, accent_col: Color = Color(1.0, 0.55, 0.
 	elif _awakening_replace_human:
 		_set_human_body_visible(false)
 		if head_pivot:
-			head_pivot.visible = true
+			head_pivot.visible = _use_glb_model
 	else:
 		_set_human_body_visible(true)
 

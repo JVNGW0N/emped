@@ -83,6 +83,7 @@ static func get_effective_stats(style_id: StyleId, acc_id: AccessoryId) -> Dicti
 static var _style_cache: Dictionary = {}
 static var _acc_cache: Dictionary = {}
 static var _flagship_cache: Dictionary = {}
+static var _ext_combo_cache: Dictionary = {}
 
 static func is_flagship_accessory(acc_id: AccessoryId) -> bool:
 	return acc_id in [
@@ -99,6 +100,16 @@ static func get_flagship_combo_profile(acc_id: AccessoryId) -> Dictionary:
 	var prof: Dictionary = _build_flagship_combo_profile(acc_id)
 	_flagship_cache[acc_id] = prof
 	return prof
+
+static func get_combo_tuning_profile(acc_id: AccessoryId) -> Dictionary:
+	var fp := get_flagship_combo_profile(acc_id)
+	if not fp.is_empty():
+		return fp
+	if _ext_combo_cache.has(acc_id):
+		return _ext_combo_cache[acc_id]
+	var ext := _build_extended_combo_profile(acc_id)
+	_ext_combo_cache[acc_id] = ext
+	return ext
 
 static func _build_flagship_combo_profile(acc_id: AccessoryId) -> Dictionary:
 	match acc_id:
@@ -153,7 +164,6 @@ static func _build_flagship_combo_profile(acc_id: AccessoryId) -> Dictionary:
 				"cx_kbh": 2.0,
 				"cx_kbv": 9.8,
 				"cx_hitstun": 0.98,
-				"cx_bounce": true,
 				"cx_breaks_guard_awk": true,
 				"x3_kbh": 16.0,
 				"x3_kbv": 5.4,
@@ -269,6 +279,48 @@ static func _build_flagship_combo_profile(acc_id: AccessoryId) -> Dictionary:
 			}
 	return {}
 
+static func _build_extended_combo_profile(acc_id: AccessoryId) -> Dictionary:
+	var table := {
+		AccessoryId.WIND_KATANA: {"hit_cancel_ratio": 0.10, "special_cancel_ratio": 0.08, "c_sticky_kbh": 0.95, "c_hitstun_min": 0.45, "c_speed_mult": 0.90, "c_finisher_kbh": 14.5, "c_finisher_kbv": 5.0, "bounce_vy": 8.1, "cx_kbv": 9.8},
+		AccessoryId.FLAME_GAUNTLET: {"hit_cancel_ratio": 0.10, "special_cancel_ratio": 0.08, "c_sticky_kbh": 0.95, "c_hitstun_min": 0.45, "c_speed_mult": 0.90, "c_finisher_kbh": 14.0, "c_finisher_kbv": 4.8, "bounce_vy": 8.0, "cx_kbv": 9.6},
+		AccessoryId.ADMIRAL_MAGMA: {"hit_cancel_ratio": 0.12, "special_cancel_ratio": 0.08, "c_sticky_kbh": 1.00, "c_hitstun_min": 0.46, "c_speed_mult": 0.92, "c_finisher_kbh": 14.8, "c_finisher_kbv": 5.0, "bounce_vy": 8.2, "cx_kbv": 9.6},
+		AccessoryId.ADMIRAL_ICE: {"hit_cancel_ratio": 0.11, "special_cancel_ratio": 0.08, "c_sticky_kbh": 0.95, "c_hitstun_min": 0.46, "c_speed_mult": 0.91, "c_finisher_kbh": 14.0, "c_finisher_kbv": 4.8, "bounce_vy": 8.0, "cx_kbv": 9.6},
+		AccessoryId.ADMIRAL_LIGHT: {"hit_cancel_ratio": 0.09, "special_cancel_ratio": 0.07, "c_sticky_kbh": 0.90, "c_hitstun_min": 0.45, "c_speed_mult": 0.88, "c_finisher_kbh": 14.2, "c_finisher_kbv": 4.8, "bounce_vy": 8.0, "cx_kbv": 9.6},
+		AccessoryId.OP_SHANKS: {"hit_cancel_ratio": 0.10, "special_cancel_ratio": 0.08, "c_sticky_kbh": 0.95, "c_hitstun_min": 0.45, "c_speed_mult": 0.90, "c_finisher_kbh": 14.5, "c_finisher_kbv": 5.0, "bounce_vy": 8.1, "cx_kbv": 9.8},
+		AccessoryId.OP_LAW: {"hit_cancel_ratio": 0.10, "special_cancel_ratio": 0.08, "c_sticky_kbh": 1.00, "c_hitstun_min": 0.46, "c_speed_mult": 0.90, "c_finisher_kbh": 14.5, "c_finisher_kbv": 5.0, "bounce_vy": 8.0, "cx_kbv": 9.8, "cx_breaks_guard_awk": true},
+		AccessoryId.GRAVITY_HAMMER: {"hit_cancel_ratio": 0.12, "special_cancel_ratio": 0.08, "c_sticky_kbh": 1.00, "c_hitstun_min": 0.46, "c_speed_mult": 0.92, "c_finisher_kbh": 14.2, "c_finisher_kbv": 4.8, "bounce_vy": 8.2, "dc_kbh": 3.8, "cx_kbv": 9.6},
+		AccessoryId.LIGHTNING_CLAW: {"hit_cancel_ratio": 0.10, "special_cancel_ratio": 0.08, "c_sticky_kbh": 0.90, "c_hitstun_min": 0.45, "c_speed_mult": 0.88, "c_finisher_kbh": 14.2, "c_finisher_kbv": 4.8, "bounce_vy": 8.0, "cx_windup": 0.082, "cx_recovery": 0.22, "cx_kbh": 2.0, "cx_kbv": 9.8},
+		AccessoryId.NARUTO_PAIN: {"hit_cancel_ratio": 0.12, "special_cancel_ratio": 0.08, "c_sticky_kbh": 0.95, "c_hitstun_min": 0.46, "c_speed_mult": 0.90, "c_finisher_kbh": 14.2, "c_finisher_kbv": 4.8, "bounce_vy": 8.0, "cx_kbv": 9.6},
+		AccessoryId.LOL_LEESIN: {"hit_cancel_ratio": 0.10, "special_cancel_ratio": 0.08, "c_sticky_kbh": 0.95, "c_hitstun_min": 0.44, "c_speed_mult": 0.90, "c_finisher_kbh": 14.5, "c_finisher_kbv": 5.0, "bounce_vy": 8.0, "cx_kbv": 9.6},
+		AccessoryId.LOL_ZED: {"hit_cancel_ratio": 0.09, "special_cancel_ratio": 0.07, "c_sticky_kbh": 0.90, "c_hitstun_min": 0.44, "c_speed_mult": 0.88, "c_finisher_kbh": 13.5, "c_finisher_kbv": 4.8, "bounce_vy": 8.0, "cx_kbv": 9.4, "cx_hitstun": 0.96},
+		AccessoryId.LOL_LUX: {"hit_cancel_ratio": 0.11, "special_cancel_ratio": 0.08, "c_sticky_kbh": 0.95, "c_hitstun_min": 0.45, "c_speed_mult": 0.90, "c_finisher_kbh": 13.8, "c_finisher_kbv": 4.8, "bounce_vy": 8.0, "cx_kbv": 9.4, "cx_hitstun": 0.96},
+		AccessoryId.CYBER_BLADE: {"hit_cancel_ratio": 0.09, "special_cancel_ratio": 0.07, "c_sticky_kbh": 0.90, "c_hitstun_min": 0.44, "c_speed_mult": 0.88, "c_finisher_kbh": 14.0, "c_finisher_kbv": 4.8, "bounce_vy": 8.0, "cx_kbv": 9.6},
+	}
+	if not table.has(acc_id):
+		return {}
+	var base := {
+		"air_x_cancel_ratio": 0.24,
+		"special_cancel_windup_mult": 0.76,
+		"c_finisher_bounce": true,
+		"cx_windup": 0.085,
+		"cx_recovery": 0.23,
+		"cx_kbh": 2.0,
+		"cx_hitstun": 0.98,
+		"cx_bounce": false,
+		"dc_kbh": 3.6,
+		"dc_hitstun": 0.62,
+		"dc_windup": 0.068,
+		"dx_kbh": 14.0,
+		"air_x_kbh": 4.6,
+		"air_x_bounce_vy": 8.2,
+		"air_x_hitstun": 0.82,
+		"heavy_hitstop_bonus": 0.012,
+		"finisher_hitstop_bonus": 0.018,
+		"tune_x_chain": false,
+	}
+	base.merge(table[acc_id], true)
+	return base
+
 static func get_style_config(style_id: StyleId) -> Dictionary:
 	if _style_cache.has(style_id):
 		return _style_cache[style_id]
@@ -298,23 +350,23 @@ static func _build_style_config(style_id: StyleId) -> Dictionary:
 				"reach_mult": 1.0,
 				"chase_speed": 30.0,
 				"c_combo": [
-					_make_move("c1", "좌 잽 연타", 6.0, 0.08, 0.13, 0.18, 0.8, 0.0, 0.34, 2.15, false, false, false, Color(0.35, 0.72, 1.0)),
-					_make_move("c2", "우 스트레이트", 7.0, 0.08, 0.13, 0.18, 0.9, 0.0, 0.36, 2.20, false, false, false, Color(0.35, 0.78, 1.0)),
-					_make_move("c3", "고속 더블 훅 (2타)", 5.5, 0.07, 0.22, 0.20, 0.9, 0.0, 0.40, 2.25, false, false, false, Color(0.28, 0.86, 1.0), 2),
-					_make_move("c4", "스피닝 미들킥", 8.0, 0.09, 0.15, 0.22, 1.2, 0.0, 0.44, 2.35, false, false, false, Color(0.25, 0.90, 1.0)),
-					_make_move("c5", "피니시 블로우", 12.0, 0.11, 0.18, 0.30, STANDARD_PUSH_KB, 1.8, 0.60, 2.45, false, true, false, Color(0.20, 0.95, 1.0)),
+					_make_move("c1", "좌 잽 연타", 6.0, 0.08, 0.13, 0.18, 0.8, 0.0, 0.36, 2.15, false, false, false, Color(0.35, 0.72, 1.0), 1, true, "jab_left", "left_hand", 5.8, "light"),
+					_make_move("c2", "우 스트레이트", 7.0, 0.08, 0.13, 0.18, 0.9, 0.0, 0.36, 2.20, false, false, false, Color(0.35, 0.78, 1.0), 1, true, "cross_right", "right_hand", 6.4, "light"),
+					_make_move("c3", "고속 더블 훅 (2타)", 5.5, 0.07, 0.22, 0.20, 0.9, 0.0, 0.40, 2.25, false, false, false, Color(0.28, 0.86, 1.0), 2, true, "rapid_flurry", "right_hand", 7.2, "light"),
+					_make_move("c4", "스피닝 미들킥", 8.0, 0.09, 0.15, 0.22, 1.2, 0.0, 0.44, 2.35, false, false, false, Color(0.25, 0.90, 1.0), 1, true, "roundhouse_kick", "right_foot", 8.0, "heavy"),
+					_make_move("c5", "피니시 블로우", 12.0, 0.11, 0.18, 0.30, STANDARD_PUSH_KB, 1.8, 0.60, 2.45, false, true, false, Color(0.20, 0.95, 1.0), 1, true, "cross_right", "right_hand", 9.5, "knockback"),
 				],
-				"c_chase": _make_move("c_chase", "추격 피니시", 18.0, 0.08, 0.20, 0.34, STANDARD_FINISHER_KB, 3.8, 0.68, 2.3, true, false, false, Color(1.0, 0.75, 0.2)),
+				"c_chase": _make_move("c_chase", "추격 피니시", 18.0, 0.08, 0.20, 0.34, STANDARD_FINISHER_KB, 3.8, 0.68, 2.3, true, false, false, Color(1.0, 0.75, 0.2), 1, true, "cross_right", "right_hand", 10.5, "knockback"),
 				"x_combo": [
-					_make_move("x1", "강타 경직 어퍼컷", 15.0, 0.14, 0.22, 0.32, 1.4, 9.5, 0.98, 2.35, true, true, false, Color(0.4, 0.92, 1.0)),
+					_make_move("x1", "강타 경직 어퍼컷", 15.0, 0.14, 0.22, 0.32, 1.4, 9.5, 0.98, 2.35, true, true, false, Color(0.4, 0.92, 1.0), 1, true, "uppercut_launch", "right_hand", 8.2, "launch"),
 				],
 				"x_chase": [
-					_make_move("x_chase", "공중 도약 스매시", 18.0, 0.08, 0.22, 0.34, 10.5, -2.5, 0.65, 2.3, true, false, false, Color(1.0, 0.6, 0.15)),
+					_make_move("x_chase", "공중 도약 스매시", 18.0, 0.08, 0.22, 0.34, 10.5, -2.5, 0.65, 2.3, true, false, false, Color(1.0, 0.6, 0.15), 1, true, "overhead_slam", "right_hand", 9.0, "ground_bounce"),
 				],
-				"air_c": _make_move("air_c", "공중 2연속 돌려차기", 8.0, 0.08, 0.28, 0.36, 5.8, 2.4, 0.48, 2.2, false, false, false, Color(0.45, 0.8, 1.0)),
-				"air_x": _make_move("air_x", "공중 급강하 내려찍기", 16.0, 0.10, 0.45, 0.36, 8.5, 3.6, 0.60, 2.7, true, false, false, Color(1.0, 0.55, 0.2)),
-				"d_c": _make_move("d_c", "대시 숄더 태클", 10.0, 0.08, 0.18, 0.24, 6.2, 1.8, 0.46, 2.1, false, false, false, Color(0.3, 0.85, 1.0)),
-				"d_x": _make_move("d_x", "폭풍 슬라이딩 킥", 15.0, 0.10, 0.22, 0.32, 9.5, 4.2, 0.68, 2.3, true, true, false, Color(1.0, 0.68, 0.2)),
+				"air_c": _make_move("air_c", "공중 2연속 돌려차기", 8.0, 0.08, 0.28, 0.36, 5.8, 2.4, 0.48, 2.2, false, false, false, Color(0.45, 0.8, 1.0), 1, true, "roundhouse_kick", "right_foot", 6.0, "light"),
+				"air_x": _make_move("air_x", "공중 급강하 내려찍기", 16.0, 0.10, 0.45, 0.36, 8.5, 3.6, 0.60, 2.7, true, false, false, Color(1.0, 0.55, 0.2), 1, true, "air_dive_kick", "right_foot", 8.5, "heavy"),
+				"d_c": _make_move("d_c", "대시 숄더 태클", 10.0, 0.08, 0.18, 0.24, 6.2, 1.8, 0.46, 2.1, false, false, false, Color(0.3, 0.85, 1.0), 1, true, "dash_shoulder_ram", "chest", 8.5, "heavy"),
+				"d_x": _make_move("d_x", "폭풍 슬라이딩 킥", 15.0, 0.10, 0.22, 0.32, 9.5, 4.2, 0.68, 2.3, true, true, false, Color(1.0, 0.68, 0.2), 1, true, "roundhouse_kick", "right_foot", 10.0, "launch"),
 			}
 
 		StyleId.SPY:
@@ -337,25 +389,25 @@ static func _build_style_config(style_id: StyleId) -> Dictionary:
 				"reach_mult": 1.0,
 				"chase_speed": 46.0,
 				"c_combo": [
-					_make_move("c1", "고속 단검 1타", 5.5, 0.07, 0.11, 0.16, 0.8, 0.0, 0.32, 2.05, false, false, false, Color(0.92, 0.22, 0.36)),
-					_make_move("c2", "고속 단검 2타", 5.5, 0.07, 0.11, 0.16, 0.9, 0.0, 0.34, 2.10, false, false, false, Color(0.95, 0.24, 0.38)),
-					_make_move("c3", "쌍수 연속 베기 (2타)", 4.8, 0.06, 0.20, 0.18, 0.9, 0.0, 0.36, 2.15, false, false, false, Color(0.98, 0.26, 0.42), 2),
-					_make_move("c4", "회전 발차기 4타", 7.5, 0.08, 0.14, 0.20, 1.2, 0.0, 0.42, 2.20, false, false, false, Color(1.0, 0.28, 0.44)),
-					_make_move("c5", "섬광 밀치기 5타", 11.0, 0.10, 0.18, 0.28, STANDARD_PUSH_KB, 1.8, 0.60, 2.30, false, true, false, Color(1.0, 0.32, 0.48)),
+					_make_move("c1", "고속 단검 1타", 5.5, 0.07, 0.11, 0.16, 0.8, 0.0, 0.32, 2.05, false, false, false, Color(0.92, 0.22, 0.36), 1, true, "jab_left", "left_hand", 6.2, "light"),
+					_make_move("c2", "고속 단검 2타", 5.5, 0.07, 0.11, 0.16, 0.9, 0.0, 0.34, 2.10, false, false, false, Color(0.95, 0.24, 0.38), 1, true, "cross_right", "right_hand", 6.6, "light"),
+					_make_move("c3", "쌍수 연속 베기 (2타)", 4.8, 0.06, 0.20, 0.18, 0.9, 0.0, 0.36, 2.15, false, false, false, Color(0.98, 0.26, 0.42), 2, true, "rapid_flurry", "right_hand", 7.5, "light"),
+					_make_move("c4", "회전 발차기 4타", 7.5, 0.08, 0.14, 0.20, 1.2, 0.0, 0.42, 2.20, false, false, false, Color(1.0, 0.28, 0.44), 1, true, "roundhouse_kick", "right_foot", 8.2, "heavy"),
+					_make_move("c5", "섬광 밀치기 5타", 11.0, 0.10, 0.18, 0.28, STANDARD_PUSH_KB, 1.8, 0.60, 2.30, false, true, false, Color(1.0, 0.32, 0.48), 1, true, "cross_right", "right_hand", 9.4, "knockback"),
 				],
-				"c_chase": _make_move("c_chase", "순간이동급 추격 베기", 17.0, 0.06, 0.18, 0.30, STANDARD_FINISHER_KB, 3.2, 0.65, 2.2, true, false, false, Color(1.0, 0.15, 0.45)),
+				"c_chase": _make_move("c_chase", "순간이동급 추격 베기", 17.0, 0.06, 0.18, 0.30, STANDARD_FINISHER_KB, 3.2, 0.65, 2.2, true, false, false, Color(1.0, 0.15, 0.45), 1, true, "iaido_draw_slash", "weapon_tip", 10.5, "knockback"),
 				"x_combo": [
-					_make_move("x1", "급소 경직 킥", 10.0, 0.11, 0.16, 0.24, 0.9, 1.8, 0.78, 2.20, true, false, false, Color(1.0, 0.35, 0.35)),
-					_make_move("x2", "서머솔트 띄우기", 12.0, 0.11, 0.18, 0.30, 1.4, 9.6, 1.00, 2.30, true, true, false, Color(1.0, 0.2, 0.4)),
+					_make_move("x1", "급소 경직 킥", 10.0, 0.11, 0.16, 0.24, 0.9, 1.8, 0.78, 2.20, true, false, false, Color(1.0, 0.35, 0.35), 1, true, "roundhouse_kick", "left_foot", 7.4, "heavy"),
+					_make_move("x2", "서머솔트 띄우기", 12.0, 0.11, 0.18, 0.30, 1.4, 9.6, 1.00, 2.30, true, true, false, Color(1.0, 0.2, 0.4), 1, true, "uppercut_launch", "right_foot", 8.2, "launch"),
 				],
 				"x_chase": [
-					_make_move("x_chase_1", "공중 난무 1타", 9.0, 0.05, 0.16, 0.24, 1.2, 4.8, 0.60, 2.1, false, true, false, Color(1.0, 0.3, 0.5)),
-					_make_move("x_chase_2", "공중 난무 피니시", 14.0, 0.06, 0.18, 0.30, 10.5, 2.5, 0.65, 2.3, true, false, false, Color(1.0, 0.1, 0.35)),
+					_make_move("x_chase_1", "공중 난무 1타", 9.0, 0.05, 0.16, 0.24, 1.2, 4.8, 0.60, 2.1, false, true, false, Color(1.0, 0.3, 0.5), 1, true, "rapid_flurry", "right_hand", 7.8, "launch"),
+					_make_move("x_chase_2", "공중 난무 피니시", 14.0, 0.06, 0.18, 0.30, 10.5, 2.5, 0.65, 2.3, true, false, false, Color(1.0, 0.1, 0.35), 1, true, "spin_slash_360", "weapon_tip", 9.2, "knockback"),
 				],
-				"air_c": _make_move("air_c", "공중 암기 투척/베기", 11.0, 0.07, 0.18, 0.24, 5.8, 1.8, 0.42, 2.0, false, false, true, Color(0.9, 0.25, 0.4)),
-				"air_x": _make_move("air_x", "대각선 급강하 드릴 킥", 16.0, 0.08, 0.45, 0.30, 8.5, 2.4, 0.58, 2.3, true, false, false, Color(1.0, 0.2, 0.2)),
-				"d_c": _make_move("d_c", "질풍 단검 돌진", 9.0, 0.06, 0.16, 0.20, 6.2, 1.6, 0.40, 2.0, false, false, false, Color(1.0, 0.28, 0.45)),
-				"d_x": _make_move("d_x", "그림자 관통 킥", 14.0, 0.08, 0.20, 0.28, 9.5, 4.4, 0.66, 2.2, true, true, false, Color(1.0, 0.15, 0.35)),
+				"air_c": _make_move("air_c", "공중 암기 투척/베기", 11.0, 0.07, 0.18, 0.24, 5.8, 1.8, 0.42, 2.0, false, false, true, Color(0.9, 0.25, 0.4), 1, true, "kunai_throw", "right_hand", 4.0, "light"),
+				"air_x": _make_move("air_x", "대각선 급강하 드릴 킥", 16.0, 0.08, 0.45, 0.30, 8.5, 2.4, 0.58, 2.3, true, false, false, Color(1.0, 0.2, 0.2), 1, true, "air_dive_kick", "right_foot", 9.0, "heavy"),
+				"d_c": _make_move("d_c", "질풍 단검 돌진", 9.0, 0.06, 0.16, 0.20, 6.2, 1.6, 0.40, 2.0, false, false, false, Color(1.0, 0.28, 0.45), 1, true, "dash_shoulder_ram", "right_hand", 8.8, "heavy"),
+				"d_x": _make_move("d_x", "그림자 관통 킥", 14.0, 0.08, 0.20, 0.28, 9.5, 4.4, 0.66, 2.2, true, true, false, Color(1.0, 0.15, 0.35), 1, true, "roundhouse_kick", "right_foot", 10.2, "launch"),
 			}
 
 		StyleId.ESPER:
@@ -378,22 +430,22 @@ static func _build_style_config(style_id: StyleId) -> Dictionary:
 				"reach_mult": 1.40,
 				"chase_speed": 28.0,
 				"c_combo": [
-					_make_move("c1", "염동 파동 1타", 7.0, 0.10, 0.15, 0.20, 0.9, 0.0, 0.36, 2.6, false, false, false, Color(0.75, 0.4, 1.0)),
-					_make_move("c2", "염동 파동 2타", 7.5, 0.10, 0.15, 0.20, 1.0, 0.0, 0.38, 2.7, false, false, false, Color(0.80, 0.38, 1.0)),
-					_make_move("c3", "염동 연파 (2연타)", 6.0, 0.08, 0.24, 0.22, 1.1, 0.0, 0.42, 2.75, false, false, false, Color(0.85, 0.35, 1.0), 2),
-					_make_move("c4", "초염동 밀치기 4타", 12.5, 0.11, 0.20, 0.30, STANDARD_FINISHER_KB, 1.8, 0.62, 2.9, false, true, false, Color(0.90, 0.32, 1.0)),
+					_make_move("c1", "염동 파동 1타", 7.0, 0.10, 0.15, 0.20, 0.9, 0.0, 0.40, 2.6, false, false, false, Color(0.75, 0.4, 1.0), 1, true, "jab_left", "left_hand", 5.4, "light"),
+					_make_move("c2", "염동 파동 2타", 7.5, 0.10, 0.15, 0.20, 1.0, 0.0, 0.42, 2.7, false, false, false, Color(0.80, 0.38, 1.0), 1, true, "cross_right", "right_hand", 5.8, "light"),
+					_make_move("c3", "염동 연파 (2연타)", 6.0, 0.08, 0.24, 0.22, 1.1, 0.0, 0.45, 2.75, false, false, false, Color(0.85, 0.35, 1.0), 2, true, "rapid_flurry", "right_hand", 6.4, "light"),
+					_make_move("c4", "초염동 밀치기 4타", 12.5, 0.11, 0.20, 0.30, STANDARD_FINISHER_KB, 1.8, 0.62, 2.9, false, true, false, Color(0.90, 0.32, 1.0), 1, true, "beam_cast", "right_hand", 7.6, "knockback"),
 				],
-				"c_chase": _make_move("c_chase", "원거리 염동 충격파", 16.0, 0.10, 0.20, 0.32, 10.5, 3.2, 0.62, 2.2, true, false, true, Color(0.9, 0.45, 1.0)),
+				"c_chase": _make_move("c_chase", "원거리 염동 충격파", 16.0, 0.10, 0.20, 0.32, 10.5, 3.2, 0.62, 2.2, true, false, true, Color(0.9, 0.45, 1.0), 1, true, "beam_cast", "right_hand", 5.0, "knockback"),
 				"x_combo": [
-					_make_move("x1", "염동 경직 부양 띄우기", 17.0, 0.16, 0.24, 0.36, 1.6, 9.4, 1.00, 3.2, true, true, false, Color(0.85, 0.25, 1.0)),
+					_make_move("x1", "염동 경직 부양 띄우기", 17.0, 0.16, 0.24, 0.36, 1.6, 9.4, 1.00, 3.2, true, true, false, Color(0.85, 0.25, 1.0), 1, true, "uppercut_launch", "right_hand", 6.8, "launch"),
 				],
 				"x_chase": [
-					_make_move("x_chase", "염동 공중 파쇄", 16.0, 0.09, 0.22, 0.32, 10.5, -2.5, 0.65, 2.8, true, false, false, Color(0.90, 0.40, 1.0)),
+					_make_move("x_chase", "염동 공중 파쇄", 16.0, 0.09, 0.22, 0.32, 10.5, -2.5, 0.65, 2.8, true, false, false, Color(0.90, 0.40, 1.0), 1, true, "overhead_slam", "right_hand", 7.5, "ground_bounce"),
 				],
-				"air_c": _make_move("air_c", "공중 부유 염동 충격파", 13.0, 0.10, 0.22, 0.28, 6.8, 2.0, 0.48, 2.2, false, false, true, Color(0.8, 0.45, 1.0)),
-				"air_x": _make_move("air_x", "지면 염동 폭발 투하", 18.0, 0.12, 0.28, 0.38, 9.5, 4.2, 0.68, 3.8, true, false, false, Color(0.95, 0.3, 1.0)),
-				"d_c": _make_move("d_c", "염동 충격 돌진", 10.0, 0.09, 0.18, 0.24, 6.8, 1.8, 0.48, 2.4, false, false, false, Color(0.82, 0.42, 1.0)),
-				"d_x": _make_move("d_x", "사이코 웨이브 태클", 15.0, 0.12, 0.22, 0.34, 10.5, 3.8, 0.70, 2.6, true, false, false, Color(0.92, 0.3, 1.0)),
+				"air_c": _make_move("air_c", "공중 부유 염동 충격파", 13.0, 0.10, 0.22, 0.28, 6.8, 2.0, 0.48, 2.2, false, false, true, Color(0.8, 0.45, 1.0), 1, true, "beam_cast", "right_hand", 3.5, "heavy"),
+				"air_x": _make_move("air_x", "지면 염동 폭발 투하", 18.0, 0.12, 0.28, 0.38, 9.5, 4.2, 0.68, 3.8, true, false, false, Color(0.95, 0.3, 1.0), 1, true, "overhead_slam", "chest", 6.5, "heavy"),
+				"d_c": _make_move("d_c", "염동 충격 돌진", 10.0, 0.09, 0.18, 0.24, 6.8, 1.8, 0.48, 2.4, false, false, false, Color(0.82, 0.42, 1.0), 1, true, "dash_shoulder_ram", "chest", 8.2, "heavy"),
+				"d_x": _make_move("d_x", "사이코 웨이브 태클", 15.0, 0.12, 0.22, 0.34, 10.5, 3.8, 0.70, 2.6, true, false, false, Color(0.92, 0.3, 1.0), 1, true, "rasengan_charge", "right_hand", 9.4, "knockback"),
 			}
 
 		StyleId.WIND_SAMURAI:
@@ -416,23 +468,23 @@ static func _build_style_config(style_id: StyleId) -> Dictionary:
 				"reach_mult": 1.18,
 				"chase_speed": 42.0,
 				"c_combo": [
-					_make_move("c1", "강철 찌르기 1타", 6.5, 0.08, 0.14, 0.18, 0.9, 0.0, 0.34, 2.30, false, false, false, Color(0.45, 0.92, 1.0)),
-					_make_move("c2", "질풍 가로베기 2타", 7.0, 0.08, 0.14, 0.18, 1.1, 0.0, 0.36, 2.40, false, false, false, Color(0.35, 0.88, 1.0)),
-					_make_move("c3", "십자 이연참 (2타)", 5.5, 0.07, 0.22, 0.20, 1.1, 0.0, 0.42, 2.50, false, false, false, Color(0.40, 0.95, 1.0), 2),
-					_make_move("c4", "회오리 올려베기", 12.0, 0.10, 0.18, 0.28, 1.6, 9.2, 0.90, 2.60, false, true, false, Color(0.55, 0.98, 1.0)),
+					_make_move("c1", "강철 찌르기 1타", 6.5, 0.08, 0.14, 0.18, 0.9, 0.0, 0.34, 2.30, false, false, false, Color(0.45, 0.92, 1.0), 1, true, "cross_right", "weapon_tip", 6.5, "light"),
+					_make_move("c2", "질풍 가로베기 2타", 7.0, 0.08, 0.14, 0.18, 1.1, 0.0, 0.36, 2.40, false, false, false, Color(0.35, 0.88, 1.0), 1, true, "iaido_draw_slash", "weapon_tip", 7.0, "light"),
+					_make_move("c3", "십자 이연참 (2타)", 5.5, 0.07, 0.22, 0.20, 1.1, 0.0, 0.42, 2.50, false, false, false, Color(0.40, 0.95, 1.0), 2, true, "rapid_flurry", "weapon_tip", 7.8, "light"),
+					_make_move("c4", "회오리 올려베기", 12.0, 0.10, 0.18, 0.28, 1.6, 9.2, 0.90, 2.60, false, true, false, Color(0.55, 0.98, 1.0), 1, true, "uppercut_launch", "weapon_tip", 8.6, "launch"),
 				],
-				"c_chase": _make_move("c_chase", "최후의 질풍 참격!", 20.0, 0.06, 0.22, 0.34, 10.5, -2.5, 0.78, 2.6, true, false, false, Color(0.30, 0.96, 1.0)),
+				"c_chase": _make_move("c_chase", "최후의 질풍 참격!", 20.0, 0.06, 0.22, 0.34, 10.5, -2.5, 0.78, 2.6, true, false, false, Color(0.30, 0.96, 1.0), 1, true, "overhead_slam", "weapon_tip", 9.5, "ground_bounce"),
 				"x_combo": [
-					_make_move("x1", "경직 발도 올려베기", 15.0, 0.13, 0.20, 0.30, 1.5, 9.6, 1.00, 2.65, true, true, false, Color(0.50, 0.95, 1.0)),
+					_make_move("x1", "경직 발도 올려베기", 15.0, 0.13, 0.20, 0.30, 1.5, 9.6, 1.00, 2.65, true, true, false, Color(0.50, 0.95, 1.0), 1, true, "iaido_draw_slash", "weapon_tip", 8.8, "launch"),
 				],
 				"x_chase": [
-					_make_move("x_chase_1", "공중 일섬 1타", 10.0, 0.05, 0.16, 0.22, 1.2, 4.6, 0.62, 2.3, false, true, false, Color(0.45, 0.95, 1.0)),
-					_make_move("x_chase_2", "최후의 숨결 피니시", 16.0, 0.06, 0.20, 0.30, 10.5, -3.0, 0.72, 2.6, true, false, false, Color(0.20, 0.98, 1.0)),
+					_make_move("x_chase_1", "공중 일섬 1타", 10.0, 0.05, 0.16, 0.22, 1.2, 4.6, 0.62, 2.3, false, true, false, Color(0.45, 0.95, 1.0), 1, true, "iaido_draw_slash", "weapon_tip", 8.5, "launch"),
+					_make_move("x_chase_2", "최후의 숨결 피니시", 16.0, 0.06, 0.20, 0.30, 10.5, -3.0, 0.72, 2.6, true, false, false, Color(0.20, 0.98, 1.0), 1, true, "overhead_slam", "weapon_tip", 9.5, "ground_bounce"),
 				],
-				"air_c": _make_move("air_c", "공중 초승달 베기", 10.0, 0.07, 0.20, 0.26, 5.8, 2.0, 0.45, 2.3, false, false, false, Color(0.45, 0.92, 1.0)),
-				"air_x": _make_move("air_x", "질풍 급강하 찌르기", 16.0, 0.09, 0.42, 0.32, 8.5, 3.2, 0.62, 2.6, true, false, false, Color(0.30, 0.95, 1.0)),
-				"d_c": _make_move("d_c", "질풍검 돌진", 10.0, 0.06, 0.16, 0.22, 6.2, 1.6, 0.44, 2.3, false, false, false, Color(0.40, 0.94, 1.0)),
-				"d_x": _make_move("d_x", "회전 폭풍 베기", 15.0, 0.09, 0.20, 0.30, 9.5, 5.2, 0.74, 2.5, true, true, false, Color(0.35, 0.98, 1.0)),
+				"air_c": _make_move("air_c", "공중 초승달 베기", 10.0, 0.07, 0.20, 0.26, 5.8, 2.0, 0.45, 2.3, false, false, false, Color(0.45, 0.92, 1.0), 1, true, "spin_slash_360", "weapon_tip", 6.2, "light"),
+				"air_x": _make_move("air_x", "질풍 급강하 찌르기", 16.0, 0.09, 0.42, 0.32, 8.5, 3.2, 0.62, 2.6, true, false, false, Color(0.30, 0.95, 1.0), 1, true, "air_dive_kick", "weapon_tip", 9.0, "heavy"),
+				"d_c": _make_move("d_c", "질풍검 돌진", 10.0, 0.06, 0.16, 0.22, 6.2, 1.6, 0.44, 2.3, false, false, false, Color(0.40, 0.94, 1.0), 1, true, "dash_shoulder_ram", "weapon_tip", 9.0, "heavy"),
+				"d_x": _make_move("d_x", "회전 폭풍 베기", 15.0, 0.09, 0.20, 0.30, 9.5, 5.2, 0.74, 2.5, true, true, false, Color(0.35, 0.98, 1.0), 1, true, "spin_slash_360", "weapon_tip", 9.8, "launch"),
 			}
 
 		_: # AI_ENEMY
@@ -454,19 +506,19 @@ static func _build_style_config(style_id: StyleId) -> Dictionary:
 				"reach_mult": 1.0,
 				"chase_speed": 26.0,
 				"c_combo": [
-					_make_move("c1", "AI 약공격 1", 7.0, 0.12, 0.16, 0.24, 1.0, 0.0, 0.32, 1.9, false, false, false, Color(1.0, 0.35, 0.3)),
-					_make_move("c2", "AI 약공격 2", 8.0, 0.12, 0.16, 0.24, 1.2, 0.0, 0.34, 2.0, false, false, false, Color(1.0, 0.35, 0.3)),
-					_make_move("c3", "AI 약공격 3", 11.0, 0.14, 0.18, 0.34, STANDARD_PUSH_KB, 1.6, 0.52, 2.1, false, false, false, Color(1.0, 0.5, 0.2)),
+					_make_move("c1", "AI 약공격 1", 7.0, 0.12, 0.16, 0.24, 1.0, 0.0, 0.40, 1.9, false, false, false, Color(1.0, 0.35, 0.3), 1, true, "jab_left", "left_hand", 5.6, "light"),
+					_make_move("c2", "AI 약공격 2", 8.0, 0.12, 0.16, 0.24, 1.2, 0.0, 0.42, 2.0, false, false, false, Color(1.0, 0.35, 0.3), 1, true, "cross_right", "right_hand", 6.2, "light"),
+					_make_move("c3", "AI 약공격 3", 11.0, 0.14, 0.18, 0.34, STANDARD_PUSH_KB, 1.6, 0.52, 2.1, false, false, false, Color(1.0, 0.5, 0.2), 1, true, "roundhouse_kick", "right_foot", 7.8, "knockback"),
 				],
 				"c_chase": {},
 				"x_combo": [
-					_make_move("x1", "AI 강공격", 14.0, 0.20, 0.20, 0.40, 1.8, 5.2, 0.68, 2.2, true, false, false, Color(1.0, 0.2, 0.15)),
+					_make_move("x1", "AI 강공격", 14.0, 0.20, 0.20, 0.40, 1.8, 5.2, 0.68, 2.2, true, false, false, Color(1.0, 0.2, 0.15), 1, true, "uppercut_launch", "right_hand", 8.0, "launch"),
 				],
 				"x_chase": [],
-				"air_c": _make_move("air_c", "AI 공중 킥", 10.0, 0.10, 0.20, 0.30, 5.8, 1.8, 0.42, 2.0, false, false, false, Color(1.0, 0.4, 0.3)),
-				"air_x": _make_move("air_x", "AI 공중 찍기", 14.0, 0.12, 0.40, 0.35, 8.5, 3.0, 0.55, 2.4, true, false, false, Color(1.0, 0.3, 0.2)),
-				"d_c": _make_move("d_c", "AI 대시 태클", 9.0, 0.10, 0.18, 0.26, 6.2, 1.6, 0.42, 2.0, false, false, false, Color(1.0, 0.45, 0.25)),
-				"d_x": _make_move("d_x", "AI 대시 강킥", 13.0, 0.12, 0.20, 0.32, 9.5, 3.4, 0.60, 2.2, true, false, false, Color(1.0, 0.25, 0.18)),
+				"air_c": _make_move("air_c", "AI 공중 킥", 10.0, 0.10, 0.20, 0.30, 5.8, 1.8, 0.42, 2.0, false, false, false, Color(1.0, 0.4, 0.3), 1, true, "roundhouse_kick", "right_foot", 5.8, "light"),
+				"air_x": _make_move("air_x", "AI 공중 찍기", 14.0, 0.12, 0.40, 0.35, 8.5, 3.0, 0.55, 2.4, true, false, false, Color(1.0, 0.3, 0.2), 1, true, "air_dive_kick", "right_foot", 8.2, "heavy"),
+				"d_c": _make_move("d_c", "AI 대시 태클", 9.0, 0.10, 0.18, 0.26, 6.2, 1.6, 0.42, 2.0, false, false, false, Color(1.0, 0.45, 0.25), 1, true, "dash_shoulder_ram", "chest", 8.0, "heavy"),
+				"d_x": _make_move("d_x", "AI 대시 강킥", 13.0, 0.12, 0.20, 0.32, 9.5, 3.4, 0.60, 2.2, true, false, false, Color(1.0, 0.25, 0.18), 1, true, "roundhouse_kick", "right_foot", 9.0, "knockback"),
 			}
 
 static func get_accessory_config(acc_id: AccessoryId) -> Dictionary:
@@ -860,7 +912,11 @@ static func _make_move(
 	spawns_projectile: bool,
 	fx_color: Color,
 	hits: int = 1,
-	gains_mp: bool = true
+	gains_mp: bool = true,
+	motion_style: String = "",
+	emit_socket: String = "right_hand",
+	step_in_impulse: float = -1.0,
+	hit_reaction_kind: String = "light"
 ) -> Dictionary:
 	return {
 		"id": id,
@@ -879,4 +935,8 @@ static func _make_move(
 		"fx_color": fx_color,
 		"hits": hits,
 		"gains_mp": gains_mp,
+		"motion_style": motion_style,
+		"emit_socket": emit_socket,
+		"step_in_impulse": step_in_impulse,
+		"hit_reaction_kind": hit_reaction_kind,
 	}

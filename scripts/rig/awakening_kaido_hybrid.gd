@@ -357,7 +357,7 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 		tail_base_rots.append(base_rot)
 		tail_parent = jp
 
-	chains.append({"nodes": tail_nodes, "base_rots": tail_base_rots, "phase": 0.0, "amp": 0.24, "speed": 4.6})
+	# Driven directly per-state in animate() via tail_nodes + tail_base_rots
 
 	# =========================================================================
 	# 7. CONQUEROR'S HAKI BLACK-CORE CRIMSON LIGHTNING RIBBONS (blend_mix!)
@@ -388,7 +388,11 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 		haki_bolts.append(bp)
 
 	anim_parts["body_root"] = body_root
+	anim_parts["pelvis"] = pelvis
 	anim_parts["upper"] = upper
+	anim_parts["head"] = head_piv
+	anim_parts["kanabo"] = kanabo_root
+	anim_parts["kanabo_base"] = kanabo_root.rotation
 	anim_parts["r_arm"] = r_arm
 	anim_parts["r_arm_base"] = r_arm_base
 	anim_parts["r_elbow"] = r_elbow
@@ -419,16 +423,21 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 
 
 static func animate(t: float, dt: float, state: int, attack_phase: String, attack_id: String, anim_parts: Dictionary) -> void:
+	var spd_ratio: float = float(anim_parts.get("_move_speed_ratio", 1.0 if state in [1, 2, 5] else 0.0))
+	var on_floor: bool = bool(anim_parts.get("_is_on_floor", true))
+	var atk_prog: float = float(anim_parts.get("_attack_progress", 0.5))
+	var phase_prog: float = float(anim_parts.get("_phase_progress", 0.5))
+	var hit_t: float = float(anim_parts.get("_hit_reaction_timer", 0.0))
+
 	var blend: float = clampf(dt * 14.0, 0.0, 1.0)
-	var is_move: bool = (state == 1)
-	var is_dash: bool = (state == 2 or state == 5)
-	var is_attack: bool = (state == 4)
-	var is_active: bool = is_attack and (attack_phase == "active")
-	var is_windup: bool = is_attack and (attack_phase == "windup" or attack_phase == "startup")
 	var breath: float = sin(t * 3.0)
+	var p: float = clampf(phase_prog, 0.0, 1.0)
 
 	var body_root: Node3D = anim_parts.get("body_root") as Node3D
+	var pelvis: Node3D = anim_parts.get("pelvis") as Node3D
 	var upper: Node3D = anim_parts.get("upper") as Node3D
+	var head: Node3D = anim_parts.get("head") as Node3D
+	var kanabo: Node3D = anim_parts.get("kanabo") as Node3D
 	var r_arm: Node3D = anim_parts.get("r_arm") as Node3D
 	var r_elbow: Node3D = anim_parts.get("r_elbow") as Node3D
 	var l_arm: Node3D = anim_parts.get("l_arm") as Node3D
@@ -437,40 +446,459 @@ static func animate(t: float, dt: float, state: int, attack_phase: String, attac
 	var r_ebase: Vector3 = anim_parts.get("r_elbow_base", Vector3.ZERO)
 	var l_base: Vector3 = anim_parts.get("l_arm_base", Vector3.ZERO)
 	var l_ebase: Vector3 = anim_parts.get("l_elbow_base", Vector3.ZERO)
+	var k_base: Vector3 = anim_parts.get("kanabo_base", Vector3.ZERO)
 
+	# --- Default Targets: IDLE (0) - Heavy Yonko breathing & subtle Kanabo sway ---
+	var root_pos := Vector3(0.0, breath * 0.030, 0.0)
 	var root_rot := Vector3.ZERO
-	var upper_rot := Vector3(breath * 0.02, 0.0, 0.0)
-	var r_target: Vector3 = r_base + Vector3(breath * 0.04, 0.0, 0.0)
-	var r_etarget: Vector3 = r_ebase
-	var l_target: Vector3 = l_base + Vector3(-breath * 0.04, 0.0, 0.0)
+	var pelvis_rot := Vector3.ZERO
+	var upper_rot := Vector3(breath * 0.04, 0.08 + sin(t * 1.4) * 0.04, 0.0)
+	var head_rot := Vector3(-0.04 + breath * 0.025, -0.06, 0.0)
+	var r_target: Vector3 = r_base + Vector3(breath * 0.05, 0.0, 0.0)
+	var r_etarget: Vector3 = r_ebase + Vector3(breath * 0.03, 0.0, 0.0)
+	var l_target: Vector3 = l_base + Vector3(-breath * 0.05, 0.0, 0.0)
 	var l_etarget: Vector3 = l_ebase
+	var kanabo_target: Vector3 = k_base + Vector3(breath * 0.04, 0.0, sin(t * 2.1) * 0.05)
 
-	if is_move:
-		var st: float = sin(t * 10.0)
-		root_rot.x = 0.10
-		upper_rot = Vector3(0.08, -st * 0.14, 0.0)
-		r_target = r_base + Vector3(-st * 0.25, 0.0, 0.0)
-		l_target = l_base + Vector3(st * 0.28, 0.0, 0.0)
-	elif is_dash:
-		root_rot.x = 0.24
-		upper_rot = Vector3(0.14, 0.18, 0.0)
-		r_target = r_base + Vector3(deg_to_rad(32.0), deg_to_rad(18.0), deg_to_rad(10.0))
-		l_target = l_base + Vector3(deg_to_rad(-28.0), deg_to_rad(-16.0), deg_to_rad(-10.0))
-	elif is_windup:
-		upper_rot = Vector3(-0.18, 0.45, 0.0)
-		r_target = Vector3(deg_to_rad(-95.0), deg_to_rad(30.0), deg_to_rad(25.0))
-		r_etarget = Vector3(deg_to_rad(-28.0), 0.0, 0.0)
-	elif is_active:
-		blend = clampf(dt * 24.0, 0.0, 1.0)
-		upper_rot = Vector3(0.24, -0.58, 0.0)
-		r_target = Vector3(deg_to_rad(-42.0), deg_to_rad(-42.0), deg_to_rad(-14.0))
-		r_etarget = Vector3(deg_to_rad(8.0), deg_to_rad(-22.0), 0.0)
-		l_target = l_base + Vector3(deg_to_rad(-24.0), deg_to_rad(18.0), 0.0)
+	var tail_root_rot := Vector3(0.0, sin(t * 2.2) * 0.10, 0.0)
+	var tail_wave_freq: float = 2.4
+	var tail_wave_amp: float = 0.16
+	var tail_phase_step: float = 0.72
+	var tail_pitch_bias: float = 0.0
+	var tail_yaw_bias: float = 0.0
 
+	var haki_spin: float = 1.4
+	var haki_scale: float = 1.0
+	var keep_spin_angle: bool = false
+
+	# Leg mode overrides for non-gait poses
+	var leg_mode: String = "idle"
+	var gait_freq: float = 9.2
+
+	if state == 10: # DOWNED: collapses onto floor
+		blend = clampf(dt * 12.0, 0.0, 1.0)
+		root_pos = Vector3(0.0, -0.45, 0.0)
+		root_rot = Vector3(-1.25, 0.0, 0.10)
+		upper_rot = Vector3(0.08, 0.0, 0.0)
+		head_rot = Vector3(0.22, 0.18, 0.12)
+		r_target = Vector3(0.18, 0.35, 0.55)
+		r_etarget = Vector3(0.20, 0.0, 0.0)
+		l_target = Vector3(0.18, -0.35, -0.55)
+		l_etarget = Vector3(0.20, 0.0, 0.0)
+		kanabo_target = k_base + Vector3(0.35, 0.0, 0.25)
+		tail_root_rot = Vector3(-0.18, 0.10, 0.0)
+		tail_wave_freq = 0.6
+		tail_wave_amp = 0.02
+		tail_pitch_bias = -0.10
+		leg_mode = "downed"
+		haki_spin = 0.4
+		haki_scale = 0.65
+
+	elif state == 9 or (hit_t > 0.0 and state != 4): # STUNNED / HIT REACTION
+		blend = clampf(dt * 22.0, 0.0, 1.0)
+		var tremor: float = sin(t * 38.0)
+		var hit_amp: float = clampf(hit_t * 4.0, 0.80, 1.35) if hit_t > 0.0 else 1.0
+		root_pos = Vector3(tremor * 0.045 * hit_amp, -0.05, -0.08)
+		root_rot = Vector3(-0.28, tremor * 0.08, tremor * 0.12)
+		upper_rot = Vector3(-0.26, tremor * 0.10, tremor * 0.08)
+		head_rot = Vector3(-0.42, tremor * 0.16, tremor * 0.12)
+		# Arms stagger wide outward
+		r_target = Vector3(-0.25, 0.52, 0.65)
+		r_etarget = Vector3(0.15, 0.25, 0.0)
+		l_target = Vector3(-0.25, -0.52, -0.65)
+		l_etarget = Vector3(0.15, -0.25, 0.0)
+		tail_root_rot = Vector3(-0.12, tremor * 0.18, 0.0)
+		tail_wave_freq = 22.0
+		tail_wave_amp = 0.22 * hit_amp
+		leg_mode = "stun"
+		haki_spin = 2.6
+		haki_scale = 0.90
+
+	elif state == 4: # ATTACK (differentiated by attack_id + attack_phase + phase_prog)
+		blend = clampf(dt * 22.0, 0.0, 1.0)
+		var is_windup: bool = (attack_phase == "windup" or attack_phase == "startup")
+		var is_active: bool = (attack_phase == "active")
+		var is_slam: bool = (
+			attack_id == "d_z_kaido_ragnaraku"
+			or attack_id == "x3"
+			or attack_id == "c5"
+			or attack_id == "air_c"
+			or attack_id == "air_x"
+			or attack_id == "x_chase"
+		)
+		var is_bagua_sweep: bool = (
+			attack_id == "c1"
+			or attack_id == "c4"
+			or attack_id == "x1"
+			or attack_id == "d_c"
+			or attack_id == "d_x"
+			or attack_id == "a_b_kaido_gust"
+			or attack_id == "c_chase"
+			or attack_id == "guard_counter"
+		)
+		var is_upper: bool = (
+			attack_id == "x2"
+			or attack_id == "cx_branch"
+			or attack_id == "charge_break"
+		)
+		var is_roar: bool = (
+			attack_id == "a_s_kaido_bolo"
+			or attack_id == "z_kaido_flaming_dragon"
+			or attack_id == "z_kaido_flame_dragon"
+		)
+		var is_twister: bool = (attack_id == "j_z_kaido_twister" or attack_id == "c3")
+
+		if is_slam:
+			haki_spin = 4.2
+			if is_windup:
+				root_pos = Vector3(0.0, lerpf(0.0, 0.18, p), -0.04)
+				root_rot = Vector3(lerpf(-0.04, -0.14, p), 0.0, 0.0)
+				upper_rot = Vector3(lerpf(-0.08, -0.28, p), lerpf(0.08, 0.24, p), 0.0)
+				head_rot = Vector3(-0.22, 0.0, 0.0)
+				r_target = Vector3(deg_to_rad(lerpf(-85.0, -148.0, p)), deg_to_rad(12.0), deg_to_rad(20.0))
+				r_etarget = Vector3(deg_to_rad(92.0), 0.0, 0.0)
+				kanabo_target = k_base + Vector3(deg_to_rad(-24.0), deg_to_rad(12.0), deg_to_rad(42.0))
+				l_target = Vector3(deg_to_rad(-135.0), -0.15, -0.20)
+				l_etarget = Vector3(deg_to_rad(85.0), 0.0, 0.0)
+				tail_root_rot = Vector3(0.18, -0.22, 0.0)
+				tail_wave_freq = 7.0
+				tail_wave_amp = 0.16
+				leg_mode = "brace"
+			elif is_active:
+				blend = clampf(dt * 28.0, 0.0, 1.0)
+				root_pos = Vector3(0.0, lerpf(0.16, -0.02, p), lerpf(0.02, 0.24, p))
+				root_rot = Vector3(lerpf(-0.10, 0.34, p), 0.0, 0.0)
+				upper_rot = Vector3(lerpf(-0.22, 0.44, p), lerpf(0.20, -0.28, p), 0.0)
+				head_rot = Vector3(lerpf(-0.18, 0.12, p), 0.0, 0.0)
+				r_target = Vector3(lerpf(-2.45, -0.45, p), lerpf(0.20, -0.24, p), lerpf(0.32, -0.08, p))
+				r_etarget = Vector3(lerpf(1.48, 0.92, p), 0.0, 0.0)
+				kanabo_target = k_base + Vector3(lerpf(-0.35, 0.78, p), 0.0, lerpf(0.68, 0.42, p))
+				l_target = Vector3(lerpf(-2.20, -0.40, p), 0.15, -0.24)
+				l_etarget = Vector3(0.65, 0.0, 0.0)
+				tail_root_rot = Vector3(lerpf(-0.10, 0.38, p), 0.18, 0.0)
+				tail_wave_freq = 12.0
+				tail_wave_amp = 0.26
+				tail_pitch_bias = lerpf(0.08, 0.20, p)
+				leg_mode = "slam_drop"
+				haki_scale = 1.24 + sin(p * PI) * 0.12
+			else:
+				root_pos = Vector3(0.0, lerpf(-0.14, 0.0, p), lerpf(0.16, 0.0, p))
+				upper_rot = Vector3(lerpf(0.26, 0.04, p), lerpf(-0.22, 0.08, p), 0.0)
+				leg_mode = "brace"
+
+		elif is_bagua_sweep:
+			haki_spin = 4.0
+			if is_windup:
+				root_pos = Vector3(0.0, -0.06, -0.04)
+				upper_rot = Vector3(-0.08, lerpf(0.25, 0.78, p), 0.0)
+				head_rot = Vector3(-0.06, -0.32, 0.0)
+				r_target = Vector3(deg_to_rad(-42.0), deg_to_rad(72.0), deg_to_rad(48.0))
+				r_etarget = Vector3(deg_to_rad(32.0), deg_to_rad(18.0), 0.0)
+				kanabo_target = k_base + Vector3(0.0, 0.0, deg_to_rad(-22.0))
+				l_target = l_base + Vector3(-0.25, 0.28, 0.10)
+				tail_root_rot = Vector3(0.0, -0.44, 0.0)
+				tail_wave_freq = 8.0
+				tail_yaw_bias = -0.18
+				leg_mode = "lunge"
+			elif is_active:
+				blend = clampf(dt * 28.0, 0.0, 1.0)
+				root_pos = Vector3(0.0, -0.06, lerpf(0.02, 0.24, p))
+				root_rot = Vector3(0.18, 0.0, 0.0)
+				upper_rot = Vector3(0.22, lerpf(0.72, -0.92, p), 0.0)
+				head_rot = Vector3(-0.12, lerpf(-0.35, 0.45, p), 0.0)
+				r_target = Vector3(lerpf(-0.74, -1.32, p), lerpf(0.95, -1.08, p), lerpf(0.68, -0.22, p))
+				r_etarget = Vector3(lerpf(0.55, 1.08, p), lerpf(0.25, -0.42, p), 0.0)
+				kanabo_target = k_base + Vector3(deg_to_rad(28.0), deg_to_rad(-18.0), deg_to_rad(-20.0))
+				l_target = l_base + Vector3(0.28, -0.22, -0.20)
+				tail_root_rot = Vector3(0.08, lerpf(-0.42, 0.78, p), 0.0)
+				tail_wave_freq = 14.0
+				tail_wave_amp = 0.28
+				tail_yaw_bias = lerpf(-0.20, 0.28, p)
+				leg_mode = "lunge"
+				haki_scale = 1.24
+			else:
+				upper_rot = Vector3(lerpf(0.16, 0.04, p), lerpf(-0.68, 0.08, p), 0.0)
+				leg_mode = "lunge"
+
+		elif is_upper:
+			haki_spin = 3.8
+			if is_windup:
+				root_pos = Vector3(0.0, lerpf(0.0, -0.02, p), -0.04)
+				upper_rot = Vector3(0.28, lerpf(0.15, 0.52, p), 0.0)
+				head_rot = Vector3(-0.16, -0.20, 0.0)
+				r_target = Vector3(deg_to_rad(22.0), deg_to_rad(26.0), deg_to_rad(28.0))
+				r_etarget = Vector3(deg_to_rad(40.0), 0.0, 0.0)
+				l_target = l_base + Vector3(0.15, -0.15, -0.15)
+				tail_root_rot = Vector3(-0.15, -0.35, 0.0)
+				leg_mode = "crouch"
+			elif is_active:
+				blend = clampf(dt * 28.0, 0.0, 1.0)
+				root_pos = Vector3(0.0, lerpf(-0.16, 0.24, p), lerpf(0.02, 0.18, p))
+				root_rot = Vector3(lerpf(0.16, -0.18, p), 0.0, 0.0)
+				upper_rot = Vector3(lerpf(0.24, -0.26, p), lerpf(0.48, -0.62, p), 0.0)
+				head_rot = Vector3(-0.24, 0.18, 0.0)
+				r_target = Vector3(lerpf(0.20, -2.25, p), lerpf(0.32, -0.22, p), lerpf(0.38, 0.10, p))
+				r_etarget = Vector3(lerpf(0.60, 0.96, p), 0.0, 0.0)
+				kanabo_target = k_base + Vector3(lerpf(0.24, -0.28, p), 0.0, deg_to_rad(20.0))
+				l_target = Vector3(lerpf(-0.25, -1.92, p), 0.18, -0.18)
+				l_etarget = Vector3(lerpf(0.25, 0.78, p), 0.0, 0.0)
+				tail_root_rot = Vector3(0.25, 0.42, 0.0)
+				tail_wave_freq = 12.0
+				tail_wave_amp = 0.26
+				leg_mode = "upper_drive"
+				haki_scale = 1.22
+			else:
+				root_pos = Vector3(0.0, lerpf(0.16, 0.0, p), 0.04)
+				leg_mode = "brace"
+
+		elif is_roar:
+			haki_spin = 4.4
+			if is_windup:
+				root_pos = Vector3(0.0, -0.06, -0.06)
+				upper_rot = Vector3(-0.24, 0.0, 0.0)
+				head_rot = Vector3(-0.30, 0.0, 0.0)
+				r_target = Vector3(-0.35, 0.48, 0.48)
+				l_target = Vector3(-0.35, -0.48, -0.48)
+				tail_wave_freq = 10.0
+				tail_wave_amp = 0.20
+				leg_mode = "brace"
+			elif is_active:
+				root_pos = Vector3(0.0, -0.04, 0.20)
+				root_rot = Vector3(0.14, 0.0, 0.0)
+				upper_rot = Vector3(0.26, 0.0, 0.0)
+				head_rot = Vector3(-0.36 + sin(t * 28.0) * 0.05, 0.0, sin(t * 32.0) * 0.04)
+				r_target = Vector3(-0.32, 0.68, 0.62)
+				r_etarget = Vector3(0.12, 0.25, 0.0)
+				l_target = Vector3(-0.32, -0.68, -0.62)
+				l_etarget = Vector3(0.12, -0.25, 0.0)
+				tail_wave_freq = 15.0
+				tail_wave_amp = 0.30
+				leg_mode = "brace"
+				haki_scale = 1.32
+			else:
+				upper_rot = Vector3(lerpf(0.18, 0.04, p), 0.0, 0.0)
+				leg_mode = "brace"
+
+		elif is_twister:
+			haki_spin = 5.4
+			if is_windup:
+				upper_rot = Vector3(-0.08, lerpf(0.18, 0.68, p), 0.0)
+				r_target = Vector3(-0.55, 0.55, 0.48)
+				tail_root_rot = Vector3(0.0, -0.45, 0.0)
+				leg_mode = "brace"
+			elif is_active:
+				keep_spin_angle = true
+				root_pos = Vector3(0.0, 0.06 + sin(p * PI) * 0.12, 0.08)
+				root_rot = Vector3(0.12, p * TAU * 2.0, 0.0)
+				upper_rot = Vector3(0.14, -0.35, 0.0)
+				head_rot = Vector3(-0.10, 0.20, 0.0)
+				r_target = Vector3(-1.35, 0.10, 0.95)
+				r_etarget = Vector3(1.22, 0.0, 0.0)
+				kanabo_target = k_base + Vector3(0.25, 0.0, -0.45)
+				l_target = Vector3(-1.15, -0.25, -0.85)
+				l_etarget = Vector3(0.85, 0.0, 0.0)
+				tail_root_rot = Vector3(0.12, 0.55, 0.0)
+				tail_wave_freq = 20.0
+				tail_wave_amp = 0.36
+				tail_yaw_bias = 0.20
+				leg_mode = "brace"
+				haki_scale = 1.35
+			else:
+				leg_mode = "brace"
+
+		else:
+			# Left Scaled Claw Jab & Flurry (c2)
+			var is_flurry: bool = (attack_id == "c2")
+			haki_spin = 3.6
+			if is_windup:
+				root_pos = Vector3(0.0, -0.04, -0.04)
+				upper_rot = Vector3(0.08, lerpf(-0.15, -0.58, p), 0.0)
+				head_rot = Vector3(-0.04, 0.26, 0.0)
+				l_target = Vector3(deg_to_rad(24.0), deg_to_rad(-18.0), deg_to_rad(-18.0))
+				l_etarget = Vector3(deg_to_rad(-42.0), 0.0, 0.0)
+				r_target = r_base + Vector3(0.28, 0.25, 0.15)
+				tail_root_rot = Vector3(0.0, 0.35, 0.0)
+				leg_mode = "lunge"
+			elif is_active:
+				blend = clampf(dt * 28.0, 0.0, 1.0)
+				if is_flurry:
+					var fl: float = sin(t * 36.0)
+					root_pos = Vector3(0.0, -0.04, 0.18)
+					root_rot = Vector3(0.16, 0.0, 0.0)
+					upper_rot = Vector3(0.18, fl * 0.54, 0.0)
+					head_rot = Vector3(-0.10, -fl * 0.24, 0.0)
+					# Alternate left claw straight jab and right Kanabo strike
+					l_target = Vector3(lerpf(0.15, deg_to_rad(-82.0), maxf(0.0, fl)), 0.16, -0.06)
+					l_etarget = Vector3(lerpf(-0.35, deg_to_rad(80.0), maxf(0.0, fl)), 0.0, 0.0)
+					r_target = Vector3(lerpf(-0.30, -1.25, maxf(0.0, -fl)), lerpf(0.45, -0.65, maxf(0.0, -fl)), 0.20)
+					r_etarget = Vector3(lerpf(-0.20, 0.95, maxf(0.0, -fl)), 0.0, 0.0)
+					tail_root_rot = Vector3(0.08, -fl * 0.45, 0.0)
+					tail_wave_freq = 16.0
+					tail_wave_amp = 0.30
+				else:
+					# Left clawed fist extends straight forward along +Z (-82 deg + 80 deg = -2 deg!)
+					root_pos = Vector3(0.0, -0.04, lerpf(0.02, 0.22, p))
+					root_rot = Vector3(0.18, 0.0, 0.0)
+					upper_rot = Vector3(0.16, lerpf(-0.48, 0.72, p), 0.0)
+					head_rot = Vector3(-0.10, lerpf(0.24, -0.32, p), 0.0)
+					l_target = Vector3(lerpf(0.25, deg_to_rad(-82.0), p), lerpf(-0.20, 0.16, p), -0.06)
+					l_etarget = Vector3(lerpf(-0.38, deg_to_rad(80.0), p), 0.0, 0.0)
+					r_target = r_base + Vector3(0.32, 0.28, 0.16)
+					tail_root_rot = Vector3(0.08, lerpf(0.32, -0.52, p), 0.0)
+					tail_wave_freq = 12.0
+					tail_wave_amp = 0.26
+				leg_mode = "lunge"
+				haki_scale = 1.18 + atk_prog * 0.08
+			else:
+				upper_rot = Vector3(lerpf(0.12, 0.04, p), lerpf(0.42, 0.08, p), 0.0)
+				leg_mode = "lunge"
+
+		if hit_t > 0.0:
+			var ht: float = sin(t * 40.0) * 0.05
+			head_rot.z += ht
+			upper_rot.z += ht * 0.5
+
+	elif state == 2 or state == 5: # DASH / CHASE_DASH: ferocious full-speed bull-charge sprint!
+		blend = clampf(dt * 18.0, 0.0, 1.0)
+		var ds: float = sin(t * 14.5)
+		var dc: float = cos(t * 14.5)
+		root_pos = Vector3(0.0, -0.05 + absf(dc) * 0.055, 0.06)
+		root_rot = Vector3(0.26, 0.0, 0.0)
+		pelvis_rot = Vector3(0.0, ds * 0.12, -ds * 0.08)
+		upper_rot = Vector3(0.16, 0.24 - ds * 0.12, 0.0)
+		head_rot = Vector3(-0.18, -0.14, 0.0)
+		r_target = r_base + Vector3(deg_to_rad(38.0), deg_to_rad(22.0), deg_to_rad(14.0))
+		r_etarget = r_ebase + Vector3(deg_to_rad(24.0), 0.0, 0.0)
+		kanabo_target = k_base + Vector3(deg_to_rad(-18.0), 0.0, deg_to_rad(-16.0))
+		l_target = l_base + Vector3(ds * 0.55 - 0.15, 0.0, -0.10)
+		l_etarget = Vector3(-0.35, 0.0, 0.0)
+		tail_root_rot = Vector3(-0.10, -ds * 0.14, 0.0)
+		tail_wave_freq = 14.5
+		tail_wave_amp = 0.26
+		tail_pitch_bias = -0.06
+		leg_mode = "dash"
+		haki_spin = 3.2
+		haki_scale = 1.14
+
+	elif state == 8: # GUARD: massive shield wall with crossed Kanabo & forearm, knees bent low
+		blend = clampf(dt * 16.0, 0.0, 1.0)
+		root_pos = Vector3(0.0, -0.01, -0.04)
+		root_rot = Vector3(-0.06, 0.0, 0.0)
+		upper_rot = Vector3(0.14, 0.0, 0.0)
+		head_rot = Vector3(0.12, 0.0, 0.0)
+		# +Y/+Z on left (-X), -Y/-Z on right (+X) crosses arms squarely in front of chest!
+		l_target = Vector3(-1.05, 0.72, 0.22)
+		l_etarget = Vector3(-0.58, 0.34, 0.0)
+		r_target = Vector3(-1.05, -0.72, -0.22)
+		r_etarget = Vector3(-0.52, -0.36, 0.0)
+		kanabo_target = k_base + Vector3(deg_to_rad(-18.0), deg_to_rad(25.0), deg_to_rad(32.0))
+		tail_root_rot = Vector3(0.08, 0.28, 0.0)
+		tail_wave_freq = 3.6
+		tail_wave_amp = 0.06
+		tail_yaw_bias = 0.14
+		leg_mode = "guard"
+		haki_spin = 2.0
+		haki_scale = 0.96
+
+	elif state == 11: # CHARGING: Conqueror's Haki power build-up
+		blend = clampf(dt * 16.0, 0.0, 1.0)
+		var vib: float = sin(t * 40.0) * 0.025
+		root_pos = Vector3(vib, -0.02, 0.0)
+		root_rot = Vector3(0.12, 0.0, vib * 0.8)
+		upper_rot = Vector3(0.16, 0.52, 0.0)
+		head_rot = Vector3(-0.18, -0.28, 0.0)
+		r_target = r_base + Vector3(0.32, 0.36, 0.24)
+		r_etarget = r_ebase + Vector3(0.24, 0.0, 0.0)
+		l_target = l_base + Vector3(-0.45, 0.20, -0.24)
+		l_etarget = Vector3(-0.52, 0.0, 0.0)
+		tail_wave_freq = 18.0
+		tail_wave_amp = 0.18
+		leg_mode = "crouch"
+		haki_spin = 3.8
+		haki_scale = 1.24
+
+	elif state == 15: # AIMING: focused predator target lock
+		blend = clampf(dt * 16.0, 0.0, 1.0)
+		root_pos = Vector3(0.0, -0.06 + breath * 0.02, 0.0)
+		root_rot = Vector3(0.10, 0.0, 0.0)
+		upper_rot = Vector3(0.08, -0.24, 0.0)
+		head_rot = Vector3(-0.06, 0.24, 0.0)
+		l_target = Vector3(deg_to_rad(-80.0), 0.12, 0.0)
+		l_etarget = Vector3(deg_to_rad(78.0), 0.0, 0.0)
+		r_target = r_base + Vector3(0.20, 0.22, 0.12)
+		tail_wave_freq = 4.6
+		tail_wave_amp = 0.14
+		leg_mode = "brace"
+		haki_spin = 2.2
+
+	elif not on_floor: # JUMP / AIRBORNE: high-knee beast leap, Kanabo poised overhead
+		blend = clampf(dt * 14.0, 0.0, 1.0)
+		root_pos = Vector3(0.0, 0.08, 0.0)
+		root_rot = Vector3(0.12, 0.0, 0.0)
+		upper_rot = Vector3(0.10, 0.18, 0.0)
+		head_rot = Vector3(-0.12, -0.10, 0.0)
+		r_target = Vector3(deg_to_rad(-124.0), deg_to_rad(14.0), deg_to_rad(28.0))
+		r_etarget = Vector3(deg_to_rad(75.0), 0.0, 0.0)
+		kanabo_target = k_base + Vector3(deg_to_rad(-18.0), 0.0, deg_to_rad(28.0))
+		l_target = Vector3(-0.75, 0.15, -0.35)
+		l_etarget = Vector3(-0.45, 0.0, 0.0)
+		tail_wave_freq = 5.0
+		tail_wave_amp = 0.22
+		tail_pitch_bias = 0.06
+		leg_mode = "airborne"
+		haki_spin = 2.2
+		haki_scale = 1.08
+
+	elif state == 3: # BRAKE: leans back digging heels in
+		blend = clampf(dt * 16.0, 0.0, 1.0)
+		root_pos = Vector3(0.0, 0.0, -0.04)
+		root_rot = Vector3(-0.28, 0.0, 0.0)
+		upper_rot = Vector3(-0.14, 0.16, 0.0)
+		head_rot = Vector3(0.18, 0.0, 0.0)
+		l_target = Vector3(-0.68, -0.25, -0.38)
+		l_etarget = Vector3(0.25, 0.0, 0.0)
+		r_target = Vector3(-0.52, 0.28, 0.38)
+		r_etarget = Vector3(0.18, 0.0, 0.0)
+		tail_wave_freq = 5.5
+		tail_wave_amp = 0.20
+		leg_mode = "brake"
+		haki_spin = 2.0
+
+	elif state == 1: # MOVE: massive grounded juggernaut walk
+		gait_freq = 9.2 * clampf(spd_ratio, 0.5, 1.3)
+		var st: float = sin(t * gait_freq)
+		var ct: float = cos(t * gait_freq)
+		root_pos = Vector3(0.0, -0.03 + absf(ct) * 0.045, 0.0)
+		root_rot = Vector3(0.11, 0.0, 0.0)
+		pelvis_rot = Vector3(0.0, st * 0.08, -st * 0.07)
+		upper_rot = Vector3(0.08, -st * 0.18, st * 0.04)
+		head_rot = Vector3(-0.08, st * 0.10, 0.0)
+		r_target = r_base + Vector3(-st * 0.34, 0.0, 0.06)
+		r_etarget = r_ebase + Vector3(0.12 + st * 0.14, 0.0, 0.0)
+		kanabo_target = k_base + Vector3(-st * 0.12, 0.0, 0.0)
+		l_target = l_base + Vector3(st * 0.42, 0.0, -0.06)
+		l_etarget = l_ebase + Vector3(-0.18 - maxf(0.0, -st) * 0.20, 0.0, 0.0)
+		tail_root_rot = Vector3(0.0, -st * 0.14, 0.0)
+		tail_wave_freq = gait_freq
+		tail_wave_amp = 0.24
+		tail_yaw_bias = -st * 0.06
+		leg_mode = "move"
+		haki_spin = 1.9
+
+	# --- Apply Smooth Interpolations ---
 	if is_instance_valid(body_root):
-		body_root.rotation = body_root.rotation.lerp(root_rot, blend)
+		body_root.position = body_root.position.lerp(root_pos, blend)
+		if keep_spin_angle:
+			body_root.rotation = body_root.rotation.lerp(root_rot, blend)
+		else:
+			body_root.rotation.y = wrapf(body_root.rotation.y, -PI, PI)
+			body_root.rotation = body_root.rotation.lerp(root_rot, blend)
+	if is_instance_valid(pelvis):
+		pelvis.rotation = pelvis.rotation.lerp(pelvis_rot, blend)
 	if is_instance_valid(upper):
 		upper.rotation = upper.rotation.lerp(upper_rot, blend)
+	if is_instance_valid(head):
+		head.rotation = head.rotation.lerp(head_rot, blend)
 	if is_instance_valid(r_arm):
 		r_arm.rotation = r_arm.rotation.lerp(r_target, blend)
 	if is_instance_valid(r_elbow):
@@ -479,6 +907,8 @@ static func animate(t: float, dt: float, state: int, attack_phase: String, attac
 		l_arm.rotation = l_arm.rotation.lerp(l_target, blend)
 	if is_instance_valid(l_elbow):
 		l_elbow.rotation = l_elbow.rotation.lerp(l_etarget, blend)
+	if is_instance_valid(kanabo):
+		kanabo.rotation = kanabo.rotation.lerp(kanabo_target, blend)
 
 	var legs: Array = anim_parts.get("legs", [])
 	var knees: Array = anim_parts.get("knees", [])
@@ -490,13 +920,64 @@ static func animate(t: float, dt: float, state: int, attack_phase: String, attac
 		var side: float = float(ld.get("side", 1.0))
 		var lt: Vector3 = ld.get("base", Vector3.ZERO)
 		var kt: Vector3 = kd.get("base", Vector3.ZERO)
-		if is_move:
-			var ph: float = sin(t * 10.0) * side
-			lt.x = -0.06 + ph * 0.42
-			kt.x = maxf(0.08, 0.30 - ph * 0.34)
-		elif is_dash:
-			lt.x = 0.28 * side
+		if leg_mode == "move":
+			var ph: float = sin(t * gait_freq) * side
+			lt.x = -0.08 + ph * 0.48
+			kt.x = clampf(0.24 + maxf(0.0, ph) * 0.46 + maxf(0.0, -ph) * 0.34, 0.15, 1.05)
+		elif leg_mode == "dash":
+			var ph: float = sin(t * 14.5) * side
+			lt.x = -0.12 + ph * 0.65
+			kt.x = clampf(0.34 + maxf(0.0, ph) * 0.65 + maxf(0.0, -ph) * 0.45, 0.24, 1.25)
+		elif leg_mode == "guard":
+			lt.x = -0.32
+			kt.x = 0.55
+		elif leg_mode == "crouch":
+			lt.x = -0.45
+			kt.x = 0.78
+		elif leg_mode == "airborne":
+			if side < 0.0:
+				lt.x = -0.86
+				kt.x = 1.12
+			else:
+				lt.x = 0.34
+				kt.x = 0.56
+		elif leg_mode == "brake":
+			if side < 0.0:
+				lt.x = -0.58
+				kt.x = 0.62
+			else:
+				lt.x = 0.36
+				kt.x = 0.44
+		elif leg_mode == "lunge":
+			if side < 0.0:
+				lt.x = -0.46
+				kt.x = 0.60
+			else:
+				lt.x = 0.38
+				kt.x = 0.42
+		elif leg_mode == "slam_drop":
+			if side < 0.0:
+				lt.x = lerpf(-0.25, -0.52, p)
+				kt.x = lerpf(0.35, 0.88, p)
+			else:
+				lt.x = lerpf(0.15, 0.42, p)
+				kt.x = lerpf(0.35, 0.72, p)
+		elif leg_mode == "upper_drive":
+			if side > 0.0:
+				lt.x = lerpf(0.10, -0.95, p)
+				kt.x = lerpf(0.65, 1.15, p)
+			else:
+				lt.x = 0.28
+				kt.x = 0.24
+		elif leg_mode == "brace":
+			lt.x = -0.24
 			kt.x = 0.44
+		elif leg_mode == "stun":
+			lt.x = -0.22 * side
+			kt.x = 0.40
+		elif leg_mode == "downed":
+			lt.x = 0.05
+			kt.x = 0.12
 		if is_instance_valid(l_node):
 			l_node.rotation = l_node.rotation.lerp(lt, blend)
 		if is_instance_valid(k_node):
@@ -504,12 +985,26 @@ static func animate(t: float, dt: float, state: int, attack_phase: String, attac
 
 	var tail_root: Node3D = anim_parts.get("tail_whip_root") as Node3D
 	if is_instance_valid(tail_root):
-		var whip: float = 0.72 if is_active else (-0.42 if is_windup else sin(t * 2.6) * 0.14)
-		var dir: float = -1.0 if (attack_id == "c2" or attack_id == "x1") else 1.0
-		tail_root.rotation = tail_root.rotation.lerp(Vector3(0.0, whip * dir, 0.0), blend)
+		tail_root.rotation = tail_root.rotation.lerp(tail_root_rot, blend)
+
+	# State-driven propagating wave across all 8 dragon tail segments
+	var tail_nodes: Array = anim_parts.get("tail_nodes", [])
+	var tail_base_rots: Array = anim_parts.get("tail_base_rots", [])
+	for si in mini(tail_nodes.size(), tail_base_rots.size()):
+		var seg: Node3D = tail_nodes[si] as Node3D
+		if is_instance_valid(seg):
+			var br: Vector3 = tail_base_rots[si] as Vector3
+			var wave_u: float = 0.55 + 0.65 * (float(si) / 7.0)
+			var w_sin: float = sin(t * tail_wave_freq - float(si) * tail_phase_step)
+			var w_cos: float = cos(t * tail_wave_freq - float(si) * tail_phase_step)
+			var seg_target := Vector3(
+				br.x + tail_pitch_bias + w_cos * tail_wave_amp * 0.35 * wave_u,
+				br.y + tail_yaw_bias + w_sin * tail_wave_amp * wave_u,
+				br.z + w_sin * tail_wave_amp * 0.20 * wave_u
+			)
+			seg.rotation = seg.rotation.lerp(seg_target, blend)
 
 	var haki_orbit: Node3D = anim_parts.get("haki_orbit") as Node3D
 	if is_instance_valid(haki_orbit):
-		haki_orbit.rotation.y += dt * (3.6 if is_attack else 1.4)
-		var s: float = 1.18 if is_active else 1.0
-		haki_orbit.scale = haki_orbit.scale.lerp(Vector3.ONE * s, blend)
+		haki_orbit.rotation.y += dt * haki_spin
+		haki_orbit.scale = haki_orbit.scale.lerp(Vector3.ONE * haki_scale, blend)

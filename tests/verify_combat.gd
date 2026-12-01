@@ -1476,5 +1476,45 @@ func _run_all() -> void:
 		]
 	)
 
+	# 55) Exhaustive 19-accessory combo/motion/socket/hit-reaction synchronization regression
+	var sync_failures := []
+	for acc_id_sync in CharacterStyleData.AccessoryId.values():
+		player.reset_for_match(Vector3(-0.45, 0.05, 0.0), Vector3.RIGHT)
+		enemy.reset_for_match(Vector3(0.45, 0.05, 0.0), Vector3.LEFT)
+		enemy._ai_attack_cooldown = 999.0
+		player.equip_accessory(acc_id_sync)
+		await _step(2)
+		var cc: Array = player._get_c_combo_chain()
+		if cc.size() != 5:
+			sync_failures.append("acc%d:c_len=%d" % [int(acc_id_sync), cc.size()])
+			continue
+		var s0: String = str(cc[0].get("motion_style", ""))
+		var s1: String = str(cc[1].get("motion_style", ""))
+		var s2: String = str(cc[2].get("motion_style", ""))
+		if s0 == "" or s0 == s1 or s1 == s2 or s0 == s2:
+			sync_failures.append("acc%d:c1_c3=%s/%s/%s" % [int(acc_id_sync), s0, s1, s2])
+		# Live C1 hit -> verify defender hit_reaction syncs to c1.hit_reaction_kind
+		player._start_move(cc[0], "c")
+		var xf_c1: Transform3D = player._get_attack_emit_transform()
+		if not xf_c1.origin.is_finite():
+			sync_failures.append("acc%d:c1_emit_nan" % int(acc_id_sync))
+		await _step(6)
+		enemy.receive_hit(player, float(cc[0].get("damage", 10.0)), Vector3.RIGHT, float(cc[0].get("kb_horiz", 2.0)), float(cc[0].get("kb_vert", 0.0)), float(cc[0].get("hitstun", 0.45)), Color.WHITE, false, false, false, false, 8.0, false)
+		var got_r1: String = str(enemy.sd_rig._hit_reaction_kind)
+		var exp_r1: String = str(cc[0].get("hit_reaction_kind", "light"))
+		if got_r1 != exp_r1:
+			sync_failures.append("acc%d:c1_react=%s!=%s" % [int(acc_id_sync), got_r1, exp_r1])
+		# Live X2 launch hit -> verify defender hit_reaction syncs to launch
+		enemy.reset_for_match(Vector3(0.45, 0.05, 0.0), Vector3.LEFT)
+		enemy._ai_attack_cooldown = 999.0
+		var xc: Array = player._get_x_combo_chain()
+		player._start_move(xc[1], "x")
+		await _step(6)
+		enemy.receive_hit(player, float(xc[1].get("damage", 13.0)), Vector3.RIGHT, 1.6, 9.6, 0.98, Color.WHITE, false, false, true, false, 8.0, false)
+		var got_x2: String = str(enemy.sd_rig._hit_reaction_kind)
+		if got_x2 != "launch":
+			sync_failures.append("acc%d:x2_react=%s!=launch" % [int(acc_id_sync), got_x2])
+	_assert(sync_failures.is_empty(), "all_19_chars_combo_and_hit_sync", ", ".join(sync_failures))
+
 	print("=== VERIFY SUMMARY: %d passed, %d failed ===" % [_passed, _failures.size()])
 	quit(0 if _failures.is_empty() else 1)

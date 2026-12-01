@@ -17,10 +17,14 @@ const SPIRIT_SHADER := preload("res://shaders/emped_susanoo_spirit.gdshader")
 const STATE_IDLE := 0
 const STATE_MOVE := 1
 const STATE_DASH := 2
+const STATE_BRAKE := 3
 const STATE_ATTACK := 4
 const STATE_CHASE_DASH := 5
 const STATE_GUARD := 8
+const STATE_STUNNED := 9
+const STATE_DOWNED := 10
 const STATE_CHARGING := 11
+const STATE_AIMING := 15
 
 
 static var _spirit_mat_templates: Dictionary = {}
@@ -701,7 +705,10 @@ static func build(
 
 	anim_parts["susanoo_root"] = susanoo_root
 	anim_parts["pelvis"] = pelvis_piv
+	anim_parts["pelvis_base_y"] = pelvis_piv.position.y
 	anim_parts["upper"] = upper_piv
+	anim_parts["head"] = head_piv
+	anim_parts["head_base"] = head_piv.rotation
 	anim_parts["heart_core"] = heart_core
 	anim_parts["pilot_root"] = pilot_root
 	anim_parts["pilot_base_y"] = pilot_root.position.y
@@ -713,10 +720,14 @@ static func build(
 	anim_parts["r_arm_base"] = r_arm_base
 	anim_parts["r_elbow"] = r_elbow_piv
 	anim_parts["r_elbow_base"] = r_elbow_base
+	anim_parts["totsuka"] = totsuka_root
+	anim_parts["totsuka_base"] = totsuka_root.rotation
 	anim_parts["l_arm"] = l_arm_piv
 	anim_parts["l_arm_base"] = l_arm_base
 	anim_parts["l_elbow"] = l_elbow_piv
 	anim_parts["l_elbow_base"] = l_elbow_base
+	anim_parts["yata"] = yata_root
+	anim_parts["yata_base"] = yata_root.rotation
 
 	return {
 		"hide_human_body": true,
@@ -743,92 +754,653 @@ static func animate(
 	anim_parts: Dictionary
 ) -> void:
 	var blend: float = clampf(dt * 14.0, 0.0, 1.0)
+	var default_spd: float = 1.0 if (state == STATE_MOVE or state == STATE_DASH or state == STATE_CHASE_DASH) else 0.0
+	var spd_ratio: float = float(anim_parts.get("_move_speed_ratio", default_spd))
+	var on_floor: bool = bool(anim_parts.get("_is_on_floor", true))
+	var atk_prog: float = float(anim_parts.get("_attack_progress", 0.5))
+	var phase_prog: float = float(anim_parts.get("_phase_progress", 0.5))
+	var hit_t: float = float(anim_parts.get("_hit_reaction_timer", 0.0))
+
 	var is_moving: bool = (state == STATE_MOVE)
 	var is_dashing: bool = (state == STATE_DASH or state == STATE_CHASE_DASH)
 	var is_attacking: bool = (state == STATE_ATTACK)
 	var is_guarding: bool = (state == STATE_GUARD)
-	var breath: float = sin(t * 2.8)
+	var breath: float = sin(t * 2.4)
+	var breath_lag: float = sin(t * 2.4 - 0.55)
 
 	var susanoo_root: Node3D = anim_parts.get("susanoo_root") as Node3D
+	var pelvis: Node3D = anim_parts.get("pelvis") as Node3D
 	var upper: Node3D = anim_parts.get("upper") as Node3D
+	var head: Node3D = anim_parts.get("head") as Node3D
 	var heart_core: MeshInstance3D = anim_parts.get("heart_core") as MeshInstance3D
 	var pilot_root: Node3D = anim_parts.get("pilot_root") as Node3D
 	var r_arm: Node3D = anim_parts.get("r_arm") as Node3D
 	var r_elbow: Node3D = anim_parts.get("r_elbow") as Node3D
+	var totsuka: Node3D = anim_parts.get("totsuka") as Node3D
 	var l_arm: Node3D = anim_parts.get("l_arm") as Node3D
 	var l_elbow: Node3D = anim_parts.get("l_elbow") as Node3D
+	var yata: Node3D = anim_parts.get("yata") as Node3D
+
+	var pelvis_base_y: float = float(anim_parts.get("pelvis_base_y", -0.02))
+	var head_base: Vector3 = anim_parts.get("head_base", Vector3.ZERO)
 	var r_base: Vector3 = anim_parts.get("r_arm_base", Vector3.ZERO)
 	var r_ebase: Vector3 = anim_parts.get("r_elbow_base", Vector3.ZERO)
+	var totsuka_base: Vector3 = anim_parts.get("totsuka_base", Vector3.ZERO)
 	var l_base: Vector3 = anim_parts.get("l_arm_base", Vector3.ZERO)
 	var l_ebase: Vector3 = anim_parts.get("l_elbow_base", Vector3.ZERO)
+	var yata_base: Vector3 = anim_parts.get("yata_base", Vector3.ZERO)
+
+	# Default IDLE (State 0): Heavy intimidating giant breathing & menacing scan
+	var root_pos := Vector3(0.0, -0.012 + breath * 0.014, 0.0)
+	var root_rot := Vector3.ZERO
+	var pelvis_dy: float = -breath * 0.008
+	var pelvis_rot := Vector3(0.0, 0.04 + sin(t * 1.2) * 0.025, 0.0)
+	var upper_rot := Vector3(0.02 - breath * 0.028, -0.04 + sin(t * 1.2) * 0.035, 0.0)
+	var head_target: Vector3 = head_base + Vector3(0.04 - breath * 0.024, sin(t * 0.95) * 0.14, cos(t * 0.95) * 0.025)
+	var r_target: Vector3 = r_base + Vector3(breath * 0.045, 0.0, breath * 0.035)
+	var r_etarget: Vector3 = r_ebase + Vector3(-breath * 0.035, 0.0, 0.0)
+	var totsuka_target: Vector3 = totsuka_base + Vector3(breath_lag * 0.03, 0.0, 0.0)
+	var l_target: Vector3 = l_base + Vector3(-breath * 0.03, 0.0, -breath * 0.035)
+	var l_etarget: Vector3 = l_ebase + Vector3(-breath * 0.025, 0.0, 0.0)
+	var yata_target: Vector3 = yata_base + Vector3(0.0, sin(t * 1.6) * 0.04, 0.0)
+	var wing_sweep: float = -0.04 + sin(t * 1.9) * 0.05
+	var wing_flare: float = 0.06 + breath * 0.08
+	var wing_lift: float = 0.04 + breath_lag * 0.07
+	var wing_x_pitch: float = 0.0
+	var sode_flare: float = breath * 0.04
+	var l_leg_x: float = -0.10
+	var r_leg_x: float = 0.02
+	var l_knee_x: float = 0.16
+	var r_knee_x: float = 0.14
+	var leg_splay_z: float = 0.03
+	var heart_pulse: float = 1.0 + sin(t * 4.4) * 0.10
+	var heart_energy: float = 1.45 + sin(t * 4.4) * 0.12
+
+	if state == STATE_DOWNED:
+		var down_tremor: float = sin(t * 36.0) if hit_t > 0.0 else 0.0
+		root_pos = Vector3(0.0, -0.22, 0.0)
+		root_rot = Vector3(-0.58, down_tremor * 0.03, 0.05 + down_tremor * 0.04)
+		pelvis_dy = -0.02
+		pelvis_rot = Vector3(-0.18, 0.0, 0.0)
+		upper_rot = Vector3(0.18, 0.0, down_tremor * 0.04)
+		head_target = head_base + Vector3(0.32, 0.08, down_tremor * 0.06)
+		r_target = Vector3(deg_to_rad(16.0), deg_to_rad(18.0), deg_to_rad(46.0))
+		r_etarget = Vector3(deg_to_rad(36.0), 0.0, 0.0)
+		totsuka_target = totsuka_base + Vector3(deg_to_rad(28.0), 0.0, 0.0)
+		l_target = Vector3(deg_to_rad(16.0), deg_to_rad(-18.0), deg_to_rad(-46.0))
+		l_etarget = Vector3(deg_to_rad(36.0), 0.0, 0.0)
+		yata_target = yata_base
+		l_leg_x = -0.35
+		r_leg_x = -0.35
+		l_knee_x = 1.25
+		r_knee_x = 1.25
+		leg_splay_z = 0.06
+		wing_sweep = 0.08
+		wing_flare = -0.14
+		wing_lift = -0.46
+		sode_flare = 0.08
+		if hit_t > 0.0:
+			heart_pulse = 0.72 + absf(sin(t * 46.0)) * 0.44
+			heart_energy = 0.35 + absf(sin(t * 52.0)) * 2.1
+		else:
+			heart_pulse = 0.88 + sin(t * 2.6) * 0.04
+			heart_energy = 0.92
+	elif state == STATE_STUNNED or (hit_t > 0.0 and state != STATE_ATTACK and state != STATE_GUARD):
+		var tremor: float = sin(t * 36.0)
+		root_pos = Vector3(0.0, -0.04, 0.0)
+		root_rot = Vector3(-0.24, tremor * 0.04, tremor * 0.06)
+		pelvis_dy = -0.02
+		pelvis_rot = Vector3(-0.08, 0.0, tremor * 0.04)
+		upper_rot = Vector3(-0.14, tremor * 0.08, tremor * 0.05)
+		head_target = head_base + Vector3(-0.30, tremor * 0.10, tremor * 0.08)
+		r_target = Vector3(deg_to_rad(-18.0), deg_to_rad(28.0 + tremor * 8.0), deg_to_rad(54.0 + tremor * 6.0))
+		r_etarget = Vector3(deg_to_rad(24.0), deg_to_rad(10.0), 0.0)
+		totsuka_target = totsuka_base + Vector3(deg_to_rad(14.0), 0.0, 0.0)
+		l_target = Vector3(deg_to_rad(-18.0), deg_to_rad(-28.0 - tremor * 8.0), deg_to_rad(-54.0 - tremor * 6.0))
+		l_etarget = Vector3(deg_to_rad(24.0), deg_to_rad(-10.0), 0.0)
+		yata_target = yata_base
+		l_leg_x = -0.22
+		r_leg_x = 0.18
+		l_knee_x = 0.44
+		r_knee_x = 0.44
+		leg_splay_z = 0.06
+		wing_sweep = 0.24 + tremor * 0.06
+		wing_flare = 0.36 + tremor * 0.08
+		wing_lift = 0.22 + tremor * 0.06
+		sode_flare = 0.22
+		heart_pulse = 0.72 + absf(sin(t * 46.0)) * 0.46
+		heart_energy = 0.35 + absf(sin(t * 52.0)) * 2.2
+		blend = clampf(dt * 26.0, 0.0, 1.0)
+	elif is_attacking:
+		var p: float = clampf(phase_prog if phase_prog >= 0.0 else atk_prog, 0.0, 1.0)
+		var ease_p: float = p * p * (3.0 - 2.0 * p)
+		var is_windup: bool = (attack_phase == "windup" or attack_phase == "startup")
+		var is_active: bool = (attack_phase == "active")
+		var is_overhead: bool = (attack_id == "x3" or attack_id == "c5" or attack_id == "air_x" or attack_id == "x_chase" or attack_id == "z_susanoo" or attack_id == "j_z_crows")
+		var is_upper: bool = (attack_id == "x2" or attack_id == "charge_break")
+		var is_yata_bash: bool = (attack_id == "cx_branch")
+		var is_thrust: bool = (attack_id == "c3" or attack_id == "air_c")
+		var is_burst: bool = (attack_id == "a_s_itachi_fireball" or attack_id == "a_b_amaterasu" or attack_id == "guard_counter")
+
+		leg_splay_z = 0.06
+		sode_flare = 0.18
+		if is_windup:
+			blend = clampf(dt * 20.0, 0.0, 1.0)
+		elif is_active:
+			blend = clampf(dt * 34.0, 0.0, 1.0)
+		else:
+			blend = clampf(dt * 14.0, 0.0, 1.0)
+
+		if is_overhead:
+			if is_windup:
+				root_pos = Vector3(0.0, 0.05, 0.0)
+				root_rot = Vector3(-0.08, 0.0, 0.0)
+				pelvis_rot = Vector3(-0.04, 0.12, 0.0)
+				upper_rot = Vector3(-0.22, 0.14, 0.0)
+				head_target = head_base + Vector3(-0.14, -0.10, 0.0)
+				r_target = Vector3(deg_to_rad(-142.0), deg_to_rad(8.0), deg_to_rad(14.0))
+				r_etarget = Vector3(deg_to_rad(24.0), deg_to_rad(6.0), deg_to_rad(-6.0))
+				totsuka_target = Vector3(deg_to_rad(-42.0), deg_to_rad(10.0), deg_to_rad(-8.0))
+				l_target = Vector3(deg_to_rad(-28.0), deg_to_rad(-20.0), deg_to_rad(-20.0))
+				l_etarget = Vector3(deg_to_rad(28.0), deg_to_rad(14.0), 0.0)
+				l_leg_x = -0.20
+				r_leg_x = 0.16
+				l_knee_x = 0.44
+				r_knee_x = 0.44
+				wing_sweep = 0.16
+				wing_flare = 0.34
+				wing_lift = 0.26
+			elif is_active:
+				root_pos = Vector3(0.0, lerpf(0.04, -0.08, ease_p), 0.0)
+				root_rot = Vector3(lerpf(-0.04, 0.14, ease_p), 0.0, 0.0)
+				pelvis_rot = Vector3(lerpf(0.0, 0.12, ease_p), lerpf(0.10, -0.14, ease_p), 0.0)
+				upper_rot = Vector3(lerpf(-0.12, 0.28, ease_p), lerpf(0.10, -0.18, ease_p), 0.0)
+				head_target = head_base + Vector3(lerpf(-0.08, -0.24, ease_p), -upper_rot.y * 0.75, 0.0)
+				r_target = Vector3(deg_to_rad(lerpf(-135.0, -18.0, ease_p)), deg_to_rad(lerpf(8.0, -14.0, ease_p)), deg_to_rad(lerpf(14.0, 8.0, ease_p)))
+				r_etarget = Vector3(deg_to_rad(lerpf(24.0, 34.0, ease_p)), deg_to_rad(lerpf(6.0, -8.0, ease_p)), deg_to_rad(-4.0))
+				totsuka_target = Vector3(deg_to_rad(lerpf(-40.0, -22.0, ease_p)), deg_to_rad(lerpf(8.0, 0.0, ease_p)), deg_to_rad(-6.0))
+				l_target = Vector3(deg_to_rad(lerpf(-32.0, 12.0, ease_p)), deg_to_rad(-18.0), deg_to_rad(-24.0))
+				l_etarget = Vector3(deg_to_rad(32.0), deg_to_rad(10.0), 0.0)
+				l_leg_x = lerpf(-0.22, -0.46, ease_p)
+				r_leg_x = lerpf(0.18, 0.36, ease_p)
+				l_knee_x = lerpf(0.42, 0.64, ease_p)
+				r_knee_x = 0.26
+				wing_sweep = 0.22
+				wing_flare = 0.36
+				wing_lift = 0.22
+			else:
+				root_pos = Vector3(0.0, lerpf(-0.07, -0.02, p), 0.0)
+				root_rot = Vector3(lerpf(0.12, 0.02, p), 0.0, 0.0)
+				upper_rot = Vector3(lerpf(0.24, 0.04, p), lerpf(-0.16, -0.06, p), 0.0)
+				head_target = head_base + Vector3(lerpf(-0.20, 0.02, p), -upper_rot.y * 0.75, 0.0)
+				r_target = Vector3(deg_to_rad(lerpf(-18.0, -12.0, p)), deg_to_rad(lerpf(-12.0, 6.0, p)), deg_to_rad(lerpf(10.0, 22.0, p)))
+				r_etarget = Vector3(deg_to_rad(lerpf(34.0, 28.0, p)), deg_to_rad(lerpf(-6.0, 10.0, p)), 0.0)
+				totsuka_target = totsuka_base.lerp(Vector3(deg_to_rad(-24.0), 0.0, deg_to_rad(-6.0)), 1.0 - p)
+				l_leg_x = lerpf(-0.42, -0.16, p)
+				r_leg_x = lerpf(0.32, 0.12, p)
+				l_knee_x = lerpf(0.58, 0.28, p)
+				r_knee_x = 0.26
+				wing_sweep = lerpf(0.20, 0.04, p)
+				wing_flare = lerpf(0.30, 0.10, p)
+				wing_lift = lerpf(0.18, 0.06, p)
+		elif is_upper:
+			if is_windup:
+				root_pos = Vector3(0.0, 0.0, 0.0)
+				root_rot = Vector3(0.10, 0.0, 0.0)
+				pelvis_dy = -0.02
+				pelvis_rot = Vector3(0.06, 0.18, 0.0)
+				upper_rot = Vector3(0.14, 0.38, 0.0)
+				head_target = head_base + Vector3(-0.20, -0.30, 0.0)
+				r_target = Vector3(deg_to_rad(18.0), deg_to_rad(28.0), deg_to_rad(28.0))
+				r_etarget = Vector3(deg_to_rad(44.0), deg_to_rad(14.0), deg_to_rad(-8.0))
+				totsuka_target = Vector3(deg_to_rad(-8.0), deg_to_rad(18.0), deg_to_rad(-12.0))
+				l_target = Vector3(deg_to_rad(-36.0), deg_to_rad(18.0), deg_to_rad(-18.0))
+				l_etarget = Vector3(deg_to_rad(36.0), deg_to_rad(22.0), 0.0)
+				l_leg_x = -0.36
+				r_leg_x = 0.26
+				l_knee_x = 0.68
+				r_knee_x = 0.68
+				wing_sweep = 0.06
+				wing_flare = -0.10
+				wing_lift = -0.06
+			elif is_active:
+				root_pos = Vector3(0.0, lerpf(-0.08, 0.12, ease_p), 0.0)
+				root_rot = Vector3(lerpf(0.10, -0.14, ease_p), 0.0, 0.0)
+				pelvis_rot = Vector3(0.0, lerpf(0.14, -0.20, ease_p), 0.0)
+				upper_rot = Vector3(lerpf(0.12, -0.22, ease_p), lerpf(0.34, -0.46, ease_p), 0.0)
+				head_target = head_base + Vector3(lerpf(-0.14, 0.12, ease_p), -upper_rot.y * 0.78, 0.0)
+				r_target = Vector3(deg_to_rad(lerpf(12.0, -132.0, ease_p)), deg_to_rad(lerpf(28.0, -30.0, ease_p)), deg_to_rad(lerpf(26.0, 12.0, ease_p)))
+				r_etarget = Vector3(deg_to_rad(lerpf(44.0, 66.0, ease_p)), deg_to_rad(lerpf(14.0, -12.0, ease_p)), deg_to_rad(-6.0))
+				totsuka_target = Vector3(deg_to_rad(lerpf(-8.0, -10.0, ease_p)), deg_to_rad(lerpf(18.0, -10.0, ease_p)), deg_to_rad(-10.0))
+				l_target = Vector3(deg_to_rad(lerpf(-32.0, 20.0, ease_p)), deg_to_rad(-24.0), deg_to_rad(-28.0))
+				l_etarget = Vector3(deg_to_rad(28.0), deg_to_rad(12.0), 0.0)
+				l_leg_x = lerpf(-0.30, 0.16, ease_p)
+				r_leg_x = lerpf(0.22, -0.38, ease_p)
+				l_knee_x = lerpf(0.60, 0.18, ease_p)
+				r_knee_x = lerpf(0.62, 0.56, ease_p)
+				wing_sweep = 0.20
+				wing_flare = 0.42
+				wing_lift = 0.34
+			else:
+				root_pos = Vector3(0.0, lerpf(0.10, -0.01, p), 0.0)
+				root_rot = Vector3(lerpf(-0.10, 0.0, p), 0.0, 0.0)
+				upper_rot = Vector3(lerpf(-0.18, 0.02, p), lerpf(-0.40, -0.06, p), 0.0)
+				head_target = head_base + Vector3(0.04, -upper_rot.y * 0.78, 0.0)
+				r_target = r_base.lerp(Vector3(deg_to_rad(-118.0), deg_to_rad(-24.0), deg_to_rad(14.0)), 1.0 - p)
+				r_etarget = r_ebase.lerp(Vector3(deg_to_rad(56.0), deg_to_rad(-10.0), 0.0), 1.0 - p)
+				totsuka_target = totsuka_base.lerp(Vector3(deg_to_rad(-14.0), deg_to_rad(-8.0), deg_to_rad(-8.0)), 1.0 - p)
+				l_leg_x = lerpf(0.12, -0.14, p)
+				r_leg_x = lerpf(-0.30, 0.08, p)
+				l_knee_x = 0.22
+				r_knee_x = lerpf(0.46, 0.22, p)
+				wing_sweep = lerpf(0.16, 0.04, p)
+				wing_flare = lerpf(0.34, 0.10, p)
+				wing_lift = lerpf(0.26, 0.06, p)
+		elif is_yata_bash:
+			if is_windup:
+				root_pos = Vector3(0.0, -0.02, 0.0)
+				root_rot = Vector3(-0.04, 0.0, 0.0)
+				pelvis_rot = Vector3(0.0, -0.10, 0.0)
+				upper_rot = Vector3(-0.07, -0.24, 0.0)
+				head_target = head_base + Vector3(0.06, 0.20, 0.0)
+				l_target = Vector3(deg_to_rad(-26.0), deg_to_rad(-18.0), deg_to_rad(-16.0))
+				l_etarget = Vector3(deg_to_rad(26.0), deg_to_rad(16.0), 0.0)
+				yata_target = Vector3(0.0, deg_to_rad(-40.0), 0.0)
+				r_target = Vector3(deg_to_rad(12.0), deg_to_rad(20.0), deg_to_rad(28.0))
+				r_etarget = Vector3(deg_to_rad(32.0), deg_to_rad(14.0), 0.0)
+				l_leg_x = -0.16
+				r_leg_x = 0.16
+				l_knee_x = 0.38
+				r_knee_x = 0.38
+				wing_sweep = 0.10
+				wing_flare = 0.22
+				wing_lift = 0.12
+			elif is_active:
+				root_pos = Vector3(0.0, -0.04, 0.0)
+				root_rot = Vector3(lerpf(-0.02, 0.14, ease_p), 0.0, 0.0)
+				pelvis_rot = Vector3(0.04, lerpf(-0.06, 0.18, ease_p), 0.0)
+				upper_rot = Vector3(lerpf(-0.04, 0.18, ease_p), lerpf(-0.18, 0.38, ease_p), 0.0)
+				head_target = head_base + Vector3(-0.04, -upper_rot.y * 0.78, 0.0)
+				l_target = Vector3(deg_to_rad(lerpf(-32.0, -78.0, ease_p)), deg_to_rad(lerpf(-10.0, 22.0, ease_p)), deg_to_rad(lerpf(-14.0, 2.0, ease_p)))
+				l_etarget = Vector3(deg_to_rad(lerpf(32.0, 76.0, ease_p)), deg_to_rad(lerpf(20.0, 48.0, ease_p)), 0.0)
+				yata_target = Vector3(deg_to_rad(lerpf(4.0, 24.0, ease_p)), deg_to_rad(lerpf(-42.0, -68.0, ease_p)), 0.0)
+				r_target = Vector3(deg_to_rad(14.0), deg_to_rad(22.0), deg_to_rad(28.0))
+				r_etarget = Vector3(deg_to_rad(28.0), deg_to_rad(12.0), 0.0)
+				l_leg_x = lerpf(-0.18, -0.38, ease_p)
+				r_leg_x = lerpf(0.18, 0.32, ease_p)
+				l_knee_x = lerpf(0.38, 0.54, ease_p)
+				r_knee_x = 0.26
+				wing_sweep = 0.22
+				wing_flare = 0.30
+				wing_lift = 0.18
+			else:
+				root_pos = Vector3(0.0, lerpf(-0.04, -0.01, p), 0.0)
+				root_rot = Vector3(lerpf(0.10, 0.0, p), 0.0, 0.0)
+				upper_rot = Vector3(lerpf(0.14, 0.02, p), lerpf(0.32, 0.04, p), 0.0)
+				head_target = head_base + Vector3(0.02, -upper_rot.y * 0.78, 0.0)
+				l_target = l_base.lerp(Vector3(deg_to_rad(-72.0), deg_to_rad(20.0), 0.0), 1.0 - p)
+				l_etarget = l_ebase.lerp(Vector3(deg_to_rad(68.0), deg_to_rad(42.0), 0.0), 1.0 - p)
+				yata_target = yata_base.lerp(Vector3(deg_to_rad(22.0), deg_to_rad(-64.0), 0.0), 1.0 - p)
+				l_leg_x = lerpf(-0.32, -0.14, p)
+				r_leg_x = lerpf(0.28, 0.08, p)
+				l_knee_x = 0.30
+				r_knee_x = 0.24
+				wing_sweep = lerpf(0.18, 0.04, p)
+				wing_flare = lerpf(0.26, 0.08, p)
+				wing_lift = lerpf(0.14, 0.05, p)
+		elif is_thrust:
+			if is_windup:
+				root_pos = Vector3(0.0, -0.04, 0.0)
+				root_rot = Vector3(-0.06, 0.0, 0.0)
+				pelvis_rot = Vector3(0.0, 0.14, 0.0)
+				upper_rot = Vector3(-0.06, 0.34, 0.0)
+				head_target = head_base + Vector3(0.06, -0.28, 0.0)
+				r_target = Vector3(deg_to_rad(-32.0), deg_to_rad(36.0), deg_to_rad(20.0))
+				r_etarget = Vector3(deg_to_rad(40.0), deg_to_rad(24.0), deg_to_rad(-8.0))
+				totsuka_target = Vector3(deg_to_rad(-16.0), deg_to_rad(18.0), deg_to_rad(-10.0))
+				l_target = Vector3(deg_to_rad(-44.0), deg_to_rad(18.0), deg_to_rad(-10.0))
+				l_etarget = Vector3(deg_to_rad(48.0), deg_to_rad(38.0), 0.0)
+				yata_target = Vector3(deg_to_rad(20.0), deg_to_rad(-62.0), 0.0)
+				l_leg_x = -0.18
+				r_leg_x = 0.18
+				l_knee_x = 0.42
+				r_knee_x = 0.42
+				wing_sweep = 0.14
+				wing_flare = 0.20
+				wing_lift = 0.14
+			elif is_active:
+				root_pos = Vector3(0.0, -0.03, 0.0)
+				root_rot = Vector3(lerpf(-0.02, 0.12, ease_p), 0.0, 0.0)
+				pelvis_rot = Vector3(0.04, lerpf(0.10, -0.18, ease_p), 0.0)
+				upper_rot = Vector3(lerpf(-0.02, 0.12, ease_p), lerpf(0.24, -0.42, ease_p), 0.0)
+				head_target = head_base + Vector3(-0.06, -upper_rot.y * 0.80, 0.0)
+				r_target = Vector3(deg_to_rad(-76.0), deg_to_rad(lerpf(24.0, -8.0, ease_p)), deg_to_rad(10.0))
+				r_etarget = Vector3(deg_to_rad(74.0), deg_to_rad(16.0), deg_to_rad(-6.0))
+				totsuka_target = Vector3(deg_to_rad(-8.0), deg_to_rad(12.0), deg_to_rad(-8.0))
+				l_target = Vector3(deg_to_rad(-42.0), deg_to_rad(-28.0), deg_to_rad(-28.0))
+				l_etarget = Vector3(deg_to_rad(42.0), deg_to_rad(-10.0), 0.0)
+				yata_target = yata_base
+				l_leg_x = lerpf(-0.20, -0.40, ease_p)
+				r_leg_x = lerpf(0.18, 0.34, ease_p)
+				l_knee_x = lerpf(0.42, 0.54, ease_p)
+				r_knee_x = 0.26
+				wing_sweep = 0.24
+				wing_flare = 0.34
+				wing_lift = 0.22
+			else:
+				root_pos = Vector3(0.0, lerpf(-0.03, -0.01, p), 0.0)
+				upper_rot = Vector3(lerpf(0.10, 0.02, p), lerpf(-0.36, -0.04, p), 0.0)
+				head_target = head_base + Vector3(0.02, -upper_rot.y * 0.80, 0.0)
+				r_target = r_base.lerp(Vector3(deg_to_rad(-70.0), deg_to_rad(-6.0), deg_to_rad(14.0)), 1.0 - p)
+				r_etarget = r_ebase.lerp(Vector3(deg_to_rad(68.0), deg_to_rad(14.0), 0.0), 1.0 - p)
+				totsuka_target = totsuka_base.lerp(Vector3(deg_to_rad(-12.0), deg_to_rad(12.0), deg_to_rad(-8.0)), 1.0 - p)
+				l_leg_x = lerpf(-0.34, -0.14, p)
+				r_leg_x = lerpf(0.28, 0.08, p)
+				l_knee_x = 0.28
+				r_knee_x = 0.22
+				wing_sweep = lerpf(0.20, 0.04, p)
+				wing_flare = lerpf(0.28, 0.08, p)
+				wing_lift = lerpf(0.18, 0.05, p)
+		elif is_burst:
+			if is_windup:
+				root_pos = Vector3(0.0, -0.04, 0.0)
+				root_rot = Vector3(0.04, 0.0, 0.0)
+				upper_rot = Vector3(0.16, 0.0, 0.0)
+				head_target = head_base + Vector3(0.12, 0.0, 0.0)
+				r_target = Vector3(deg_to_rad(-46.0), deg_to_rad(-24.0), deg_to_rad(8.0))
+				r_etarget = Vector3(deg_to_rad(38.0), deg_to_rad(-12.0), 0.0)
+				totsuka_target = Vector3(deg_to_rad(-54.0), deg_to_rad(10.0), deg_to_rad(-10.0))
+				l_target = Vector3(deg_to_rad(-46.0), deg_to_rad(24.0), deg_to_rad(-8.0))
+				l_etarget = Vector3(deg_to_rad(38.0), deg_to_rad(12.0), 0.0)
+				yata_target = Vector3(deg_to_rad(12.0), deg_to_rad(-48.0), 0.0)
+				l_leg_x = -0.22
+				r_leg_x = 0.16
+				l_knee_x = 0.44
+				r_knee_x = 0.44
+				wing_sweep = -0.04
+				wing_flare = -0.18
+				wing_lift = -0.04
+			elif is_active:
+				root_pos = Vector3(0.0, 0.02, 0.0)
+				root_rot = Vector3(-0.07, 0.0, 0.0)
+				upper_rot = Vector3(lerpf(0.08, -0.18, ease_p), 0.0, 0.0)
+				head_target = head_base + Vector3(lerpf(-0.08, 0.22, ease_p), 0.0, 0.0)
+				r_target = Vector3(deg_to_rad(-48.0), deg_to_rad(lerpf(-10.0, 36.0, ease_p)), deg_to_rad(lerpf(14.0, 34.0, ease_p)))
+				r_etarget = Vector3(deg_to_rad(48.0), deg_to_rad(14.0), 0.0)
+				totsuka_target = Vector3(deg_to_rad(-42.0), deg_to_rad(24.0), deg_to_rad(-14.0))
+				l_target = Vector3(deg_to_rad(-48.0), deg_to_rad(lerpf(10.0, -36.0, ease_p)), deg_to_rad(lerpf(-14.0, -34.0, ease_p)))
+				l_etarget = Vector3(deg_to_rad(48.0), deg_to_rad(-14.0), 0.0)
+				yata_target = Vector3(deg_to_rad(4.0), deg_to_rad(-40.0), 0.0)
+				l_leg_x = -0.26
+				r_leg_x = 0.22
+				l_knee_x = 0.34
+				r_knee_x = 0.34
+				wing_sweep = 0.16
+				wing_flare = 0.50
+				wing_lift = 0.36
+				heart_pulse = 1.24 + sin(t * 22.0) * 0.12
+				heart_energy = 2.35
+			else:
+				root_pos = Vector3(0.0, lerpf(0.02, -0.01, p), 0.0)
+				root_rot = Vector3(lerpf(-0.05, 0.0, p), 0.0, 0.0)
+				upper_rot = Vector3(lerpf(-0.14, 0.02, p), 0.0, 0.0)
+				head_target = head_base + Vector3(lerpf(0.16, 0.04, p), 0.0, 0.0)
+				r_target = r_base.lerp(Vector3(deg_to_rad(-40.0), deg_to_rad(30.0), deg_to_rad(30.0)), 1.0 - p)
+				l_target = l_base.lerp(Vector3(deg_to_rad(-40.0), deg_to_rad(-30.0), deg_to_rad(-30.0)), 1.0 - p)
+				wing_sweep = lerpf(0.12, 0.0, p)
+				wing_flare = lerpf(0.40, 0.10, p)
+				wing_lift = lerpf(0.28, 0.06, p)
+		else:
+			# Wide Diagonal / Horizontal Sweep (x1, c2, c4, d_x, d_z_crow_dash)
+			var is_diag: bool = (attack_id == "c4" or attack_id == "d_x")
+			var w_arm_x: float = -96.0 if is_diag else -68.0
+			var a_arm_x_end: float = -48.0 if is_diag else -68.0
+			var w_elb_x: float = 56.0 if is_diag else 62.0
+			var a_elb_x: float = 52.0 if is_diag else 68.0
+			if is_windup:
+				root_pos = Vector3(0.0, -0.02, 0.0)
+				pelvis_rot = Vector3(0.0, 0.16, 0.0)
+				upper_rot = Vector3(-0.07, 0.58, 0.0)
+				head_target = head_base + Vector3(0.04, -0.44, 0.0)
+				r_target = Vector3(deg_to_rad(w_arm_x), deg_to_rad(46.0), deg_to_rad(22.0))
+				r_etarget = Vector3(deg_to_rad(w_elb_x), deg_to_rad(16.0), deg_to_rad(-10.0))
+				totsuka_target = Vector3(deg_to_rad(-10.0), deg_to_rad(12.0), deg_to_rad(-8.0))
+				l_target = Vector3(deg_to_rad(-36.0), deg_to_rad(14.0), deg_to_rad(-18.0))
+				l_etarget = Vector3(deg_to_rad(38.0), deg_to_rad(28.0), 0.0)
+				l_leg_x = -0.18
+				r_leg_x = 0.18
+				l_knee_x = 0.40
+				r_knee_x = 0.40
+				wing_sweep = 0.14
+				wing_flare = 0.28
+				wing_lift = 0.18
+			elif is_active:
+				root_pos = Vector3(0.0, -0.04, 0.0)
+				root_rot = Vector3(lerpf(0.02, 0.10, ease_p), 0.0, 0.0)
+				pelvis_rot = Vector3(0.04, lerpf(0.14, -0.22, ease_p), 0.0)
+				upper_rot = Vector3(lerpf(-0.04, 0.14, ease_p), lerpf(0.50, -0.62, ease_p), 0.0)
+				head_target = head_base + Vector3(-0.04, -upper_rot.y * 0.80, 0.0)
+				r_target = Vector3(deg_to_rad(lerpf(w_arm_x + 10.0, a_arm_x_end, ease_p)), deg_to_rad(lerpf(40.0, -64.0, ease_p)), deg_to_rad(lerpf(18.0, 8.0, ease_p)))
+				r_etarget = Vector3(deg_to_rad(lerpf(w_elb_x, a_elb_x, ease_p)), deg_to_rad(lerpf(16.0, -22.0, ease_p)), deg_to_rad(-6.0))
+				totsuka_target = Vector3(deg_to_rad(-10.0), deg_to_rad(lerpf(12.0, -18.0, ease_p)), deg_to_rad(-8.0))
+				l_target = Vector3(deg_to_rad(lerpf(-32.0, 14.0, ease_p)), deg_to_rad(-24.0), deg_to_rad(-24.0))
+				l_etarget = Vector3(deg_to_rad(30.0), deg_to_rad(10.0), 0.0)
+				l_leg_x = lerpf(-0.20, -0.36, ease_p)
+				r_leg_x = lerpf(0.18, 0.30, ease_p)
+				l_knee_x = lerpf(0.40, 0.48, ease_p)
+				r_knee_x = 0.26
+				wing_sweep = 0.22
+				wing_flare = 0.34
+				wing_lift = 0.22
+			else:
+				root_pos = Vector3(0.0, lerpf(-0.04, -0.01, p), 0.0)
+				root_rot = Vector3(lerpf(0.08, 0.0, p), 0.0, 0.0)
+				pelvis_rot = Vector3(0.0, lerpf(-0.18, 0.02, p), 0.0)
+				upper_rot = Vector3(lerpf(0.10, 0.02, p), lerpf(-0.56, -0.06, p), 0.0)
+				head_target = head_base + Vector3(0.02, -upper_rot.y * 0.80, 0.0)
+				r_target = r_base.lerp(Vector3(deg_to_rad(a_arm_x_end), deg_to_rad(-56.0), deg_to_rad(10.0)), 1.0 - p)
+				r_etarget = r_ebase.lerp(Vector3(deg_to_rad(a_elb_x), deg_to_rad(-18.0), 0.0), 1.0 - p)
+				totsuka_target = totsuka_base.lerp(Vector3(deg_to_rad(-12.0), deg_to_rad(-14.0), deg_to_rad(-8.0)), 1.0 - p)
+				l_leg_x = lerpf(-0.32, -0.12, p)
+				r_leg_x = lerpf(0.26, 0.06, p)
+				l_knee_x = 0.28
+				r_knee_x = 0.22
+				wing_sweep = lerpf(0.18, 0.02, p)
+				wing_flare = lerpf(0.28, 0.08, p)
+				wing_lift = lerpf(0.16, 0.05, p)
+	elif is_dashing:
+		var dash_s: float = sin(t * 14.0)
+		var d_ph_l: float = -dash_s * 0.56
+		var d_ph_r: float = dash_s * 0.56
+		root_pos = Vector3(0.0, 0.06 + absf(dash_s) * 0.05, 0.0)
+		root_rot = Vector3(0.22, 0.0, dash_s * 0.025)
+		pelvis_rot = Vector3(0.06, dash_s * 0.16, dash_s * 0.05)
+		upper_rot = Vector3(0.14, 0.14 - dash_s * 0.16, 0.0)
+		head_target = head_base + Vector3(-0.26, -upper_rot.y * 0.85, 0.0)
+		r_target = Vector3(deg_to_rad(28.0), deg_to_rad(34.0), deg_to_rad(24.0))
+		r_etarget = Vector3(deg_to_rad(18.0), deg_to_rad(40.0), deg_to_rad(-8.0))
+		totsuka_target = Vector3(deg_to_rad(6.0), deg_to_rad(78.0), deg_to_rad(-10.0))
+		l_target = Vector3(deg_to_rad(-54.0), deg_to_rad(14.0), deg_to_rad(-10.0))
+		l_etarget = Vector3(deg_to_rad(48.0), deg_to_rad(28.0), 0.0)
+		yata_target = Vector3(0.0, deg_to_rad(-36.0), 0.0)
+		l_leg_x = -0.10 + d_ph_l
+		r_leg_x = -0.10 + d_ph_r
+		l_knee_x = clampf(0.30 + maxf(0.0, -d_ph_l) * 1.15 + maxf(0.0, d_ph_l) * 0.24, 0.22, 1.02)
+		r_knee_x = clampf(0.30 + maxf(0.0, -d_ph_r) * 1.15 + maxf(0.0, d_ph_r) * 0.24, 0.22, 1.02)
+		wing_sweep = 0.50
+		wing_flare = 0.08 + sin(t * 22.0) * 0.07
+		wing_lift = 0.06 + cos(t * 22.0) * 0.06
+		wing_x_pitch = 0.04
+		sode_flare = 0.12
+	elif not on_floor:
+		var air_beat: float = sin(t * 8.4)
+		root_pos = Vector3(0.0, sin(t * 4.2) * 0.03, 0.0)
+		root_rot = Vector3(0.12, 0.0, 0.0)
+		pelvis_rot = Vector3(0.06, 0.10, 0.04)
+		upper_rot = Vector3(0.08, -0.08, 0.0)
+		head_target = head_base + Vector3(-0.14, 0.06, 0.0)
+		r_target = Vector3(deg_to_rad(-36.0), deg_to_rad(22.0), deg_to_rad(30.0))
+		r_etarget = Vector3(deg_to_rad(24.0), deg_to_rad(14.0), 0.0)
+		totsuka_target = totsuka_base + Vector3(deg_to_rad(10.0), 0.0, 0.0)
+		l_target = Vector3(deg_to_rad(-44.0), deg_to_rad(10.0), deg_to_rad(-24.0))
+		l_etarget = Vector3(deg_to_rad(36.0), deg_to_rad(22.0), 0.0)
+		yata_target = yata_base + Vector3(deg_to_rad(12.0), deg_to_rad(-16.0), 0.0)
+		l_leg_x = -0.58
+		l_knee_x = 0.95
+		r_leg_x = 0.26
+		r_knee_x = 0.36
+		wing_sweep = 0.14 + air_beat * 0.08
+		wing_flare = 0.32 + air_beat * 0.14
+		wing_lift = 0.28 + cos(t * 8.4) * 0.14
+		sode_flare = 0.14
+	elif state == STATE_BRAKE:
+		root_pos = Vector3(0.0, -0.06, 0.0)
+		root_rot = Vector3(-0.18, 0.0, 0.0)
+		pelvis_dy = -0.02
+		pelvis_rot = Vector3(-0.08, 0.16, 0.0)
+		upper_rot = Vector3(-0.10, 0.32, 0.0)
+		head_target = head_base + Vector3(0.22, -0.26, 0.0)
+		l_target = Vector3(deg_to_rad(-58.0), deg_to_rad(22.0), deg_to_rad(-6.0))
+		l_etarget = Vector3(deg_to_rad(64.0), deg_to_rad(32.0), 0.0)
+		yata_target = Vector3(deg_to_rad(24.0), deg_to_rad(-50.0), 0.0)
+		r_target = Vector3(deg_to_rad(18.0), deg_to_rad(24.0), deg_to_rad(26.0))
+		r_etarget = Vector3(deg_to_rad(20.0), deg_to_rad(12.0), 0.0)
+		totsuka_target = totsuka_base + Vector3(deg_to_rad(12.0), 0.0, 0.0)
+		l_leg_x = -0.52
+		l_knee_x = 0.42
+		r_leg_x = 0.36
+		r_knee_x = 0.56
+		leg_splay_z = 0.06
+		wing_sweep = 0.18
+		wing_flare = 0.28
+		wing_lift = 0.18
+		sode_flare = 0.10
+	elif is_guarding:
+		root_pos = Vector3(0.0, 0.01, 0.0)
+		root_rot = Vector3(-0.04, 0.0, 0.0)
+		pelvis_dy = -0.01
+		pelvis_rot = Vector3(0.04, 0.14, 0.0)
+		upper_rot = Vector3(0.04, 0.32, 0.0)
+		head_target = head_base + Vector3(0.06, -0.28, 0.0)
+		l_target = Vector3(deg_to_rad(-46.0), deg_to_rad(22.0), deg_to_rad(-4.0))
+		l_etarget = Vector3(deg_to_rad(48.0), deg_to_rad(52.0), 0.0)
+		yata_target = Vector3(deg_to_rad(28.0), deg_to_rad(-74.0), 0.0)
+		r_target = Vector3(deg_to_rad(-32.0), deg_to_rad(12.0), deg_to_rad(14.0))
+		r_etarget = Vector3(deg_to_rad(-12.0), deg_to_rad(26.0), deg_to_rad(-8.0))
+		totsuka_target = Vector3(deg_to_rad(-64.0), deg_to_rad(18.0), deg_to_rad(-24.0))
+		l_leg_x = -0.26
+		r_leg_x = 0.18
+		l_knee_x = 0.54
+		r_knee_x = 0.54
+		leg_splay_z = 0.08
+		wing_sweep = 0.0
+		wing_flare = -0.28
+		wing_lift = -0.08
+		sode_flare = 0.08
+	elif is_moving:
+		var walk_spd: float = clampf(spd_ratio, 0.45, 1.25)
+		var walk_s: float = sin(t * 7.6)
+		var stride: float = walk_s * walk_spd
+		var ph_l: float = -stride
+		var ph_r: float = stride
+		root_pos = Vector3(0.0, absf(walk_s) * 0.045 * spd_ratio, 0.0)
+		root_rot = Vector3(0.08 * walk_spd, 0.0, 0.0)
+		pelvis_dy = -0.015
+		pelvis_rot = Vector3(0.03, stride * 0.14, stride * 0.055)
+		upper_rot = Vector3(0.06 * walk_spd, -stride * 0.15, -stride * 0.025)
+		head_target = head_base + Vector3(-0.04 * walk_spd, stride * 0.12, 0.0)
+		r_target = r_base + Vector3(-stride * 0.28, 0.0, 0.02)
+		r_etarget = r_ebase + Vector3(-stride * 0.12, 0.0, 0.0)
+		totsuka_target = totsuka_base + Vector3(stride * 0.08, 0.0, 0.0)
+		l_target = l_base + Vector3(stride * 0.22, 0.0, -0.02)
+		l_etarget = l_ebase + Vector3(stride * 0.10, 0.0, 0.0)
+		yata_target = yata_base + Vector3(0.0, stride * 0.06, 0.0)
+		l_leg_x = -0.02 + ph_l * 0.42
+		r_leg_x = -0.02 + ph_r * 0.42
+		l_knee_x = lerpf(0.21, 0.73, pow(clampf(-ph_l / walk_spd, 0.0, 1.0), 0.50)) - clampf(ph_l / walk_spd, 0.0, 1.0) * 0.11
+		r_knee_x = lerpf(0.21, 0.73, pow(clampf(-ph_r / walk_spd, 0.0, 1.0), 0.50)) - clampf(ph_r / walk_spd, 0.0, 1.0) * 0.11
+		wing_sweep = 0.12 * walk_spd
+		wing_flare = 0.08 + cos(t * 7.6) * 0.08 * walk_spd
+		wing_lift = 0.06 + sin(t * 15.2) * 0.08 * walk_spd
+		sode_flare = 0.06
+	elif state == STATE_CHARGING:
+		var vib: float = sin(t * 42.0)
+		root_pos = Vector3(vib * 0.012, 0.0, 0.0)
+		root_rot = Vector3(0.06, 0.0, vib * 0.015)
+		pelvis_dy = -0.01
+		pelvis_rot = Vector3(0.04, 0.16, 0.0)
+		upper_rot = Vector3(0.10, -0.24, 0.0)
+		head_target = head_base + Vector3(-0.14, 0.20, 0.0)
+		r_target = Vector3(deg_to_rad(14.0), deg_to_rad(28.0), deg_to_rad(30.0))
+		r_etarget = Vector3(deg_to_rad(28.0), deg_to_rad(20.0), 0.0)
+		totsuka_target = totsuka_base + Vector3(deg_to_rad(8.0), 0.0, 0.0)
+		l_target = Vector3(deg_to_rad(-44.0), deg_to_rad(18.0), deg_to_rad(-12.0))
+		l_etarget = Vector3(deg_to_rad(46.0), deg_to_rad(36.0), 0.0)
+		yata_target = Vector3(deg_to_rad(18.0), deg_to_rad(-62.0), 0.0)
+		l_leg_x = -0.32
+		r_leg_x = 0.24
+		l_knee_x = 0.64
+		r_knee_x = 0.64
+		leg_splay_z = 0.08
+		wing_sweep = 0.14
+		wing_flare = 0.38 + sin(t * 16.0) * 0.08
+		wing_lift = 0.26 + cos(t * 16.0) * 0.06
+		sode_flare = 0.16
+		heart_pulse = 1.18 + sin(t * 18.0) * 0.16
+		heart_energy = 2.20
+	elif state == STATE_AIMING:
+		root_pos = Vector3(0.0, -0.03 + sin(t * 5.0) * 0.01, 0.0)
+		root_rot = Vector3(0.04, 0.0, 0.0)
+		pelvis_rot = Vector3(0.0, 0.12, 0.0)
+		upper_rot = Vector3(0.04, 0.22, 0.0)
+		head_target = head_base + Vector3(0.0, -0.20, 0.0)
+		l_target = Vector3(deg_to_rad(-52.0), deg_to_rad(20.0), deg_to_rad(-6.0))
+		l_etarget = Vector3(deg_to_rad(52.0), deg_to_rad(42.0), 0.0)
+		yata_target = Vector3(deg_to_rad(20.0), deg_to_rad(-64.0), 0.0)
+		r_target = Vector3(deg_to_rad(-54.0), deg_to_rad(24.0), deg_to_rad(18.0))
+		r_etarget = Vector3(deg_to_rad(46.0), deg_to_rad(14.0), 0.0)
+		totsuka_target = Vector3(deg_to_rad(-28.0), deg_to_rad(14.0), deg_to_rad(-10.0))
+		l_leg_x = -0.22
+		r_leg_x = 0.18
+		l_knee_x = 0.36
+		r_knee_x = 0.34
+		leg_splay_z = 0.05
+		wing_sweep = 0.08
+		wing_flare = 0.18
+		wing_lift = 0.12
+		sode_flare = 0.08
 
 	if is_instance_valid(heart_core):
-		var pulse: float = 1.0 + sin(t * 4.4) * 0.10
-		heart_core.scale = Vector3(1.05 * pulse, 1.25 * pulse, 0.88 * pulse)
+		heart_core.scale = Vector3(1.05 * heart_pulse, 1.25 * heart_pulse, 0.88 * heart_pulse)
+		var hmat: StandardMaterial3D = heart_core.material_override as StandardMaterial3D
+		if hmat != null:
+			hmat.emission_energy_multiplier = heart_energy
 	if is_instance_valid(pilot_root):
 		var base_py: float = float(anim_parts.get("pilot_base_y", pilot_root.position.y))
-		pilot_root.position.y = base_py + sin(t * 3.1) * 0.006
-
-	var root_rot := Vector3.ZERO
-	var upper_rot := Vector3(breath * 0.018, 0.0, 0.0)
-	var r_target: Vector3 = r_base + Vector3(breath * 0.04, 0.0, -breath * 0.03)
-	var r_etarget: Vector3 = r_ebase + Vector3(breath * 0.03, 0.0, 0.0)
-	var l_target: Vector3 = l_base + Vector3(-breath * 0.03, 0.0, breath * 0.03)
-	var l_etarget: Vector3 = l_ebase + Vector3(-breath * 0.02, 0.0, 0.0)
-	var wing_flare: float = breath * 0.06
-	var wing_sweep: float = 0.0
-
-	if is_moving:
-		var stride: float = sin(t * 9.5)
-		root_rot.x = 0.08
-		upper_rot = Vector3(0.06, -stride * 0.12, 0.0)
-		r_target = r_base + Vector3(-stride * 0.24, 0.0, 0.0)
-		l_target = l_base + Vector3(stride * 0.18, 0.0, 0.0)
-		wing_sweep = 0.14
-	elif is_dashing:
-		root_rot.x = 0.20
-		upper_rot = Vector3(0.12, 0.14, 0.0)
-		r_target = r_base + Vector3(deg_to_rad(28.0), deg_to_rad(24.0), deg_to_rad(12.0))
-		l_target = l_base + Vector3(deg_to_rad(-28.0), deg_to_rad(-22.0), deg_to_rad(-10.0))
-		wing_sweep = 0.42
-	elif is_guarding:
-		upper_rot = Vector3(-0.04, 0.36, 0.0)
-		l_target = Vector3(deg_to_rad(-48.0), deg_to_rad(42.0), deg_to_rad(-6.0))
-		l_etarget = Vector3(deg_to_rad(-12.0), deg_to_rad(38.0), 0.0)
-		r_target = Vector3(deg_to_rad(-36.0), deg_to_rad(24.0), deg_to_rad(18.0))
-		wing_flare = -0.20
-	elif is_attacking:
-		var is_heavy: bool = attack_id.begins_with("x") or attack_id.begins_with("z_") or attack_id.begins_with("a_b_")
-		if attack_phase == "windup" or attack_phase == "startup":
-			upper_rot = Vector3(-0.16, 0.46, 0.0)
-			r_target = Vector3(deg_to_rad(-96.0), deg_to_rad(36.0), deg_to_rad(24.0))
-			r_etarget = Vector3(deg_to_rad(-32.0), deg_to_rad(-14.0), 0.0)
-			l_target = Vector3(deg_to_rad(-28.0), deg_to_rad(-24.0), deg_to_rad(-20.0))
-			wing_flare = 0.28
-		elif attack_phase == "active":
-			var slash_yaw: float = -48.0 if is_heavy else -32.0
-			upper_rot = Vector3(0.20, -0.52 if is_heavy else -0.40, 0.0)
-			r_target = Vector3(deg_to_rad(-44.0), deg_to_rad(slash_yaw), deg_to_rad(-12.0))
-			r_etarget = Vector3(deg_to_rad(10.0), deg_to_rad(-22.0), 0.0)
-			l_target = Vector3(deg_to_rad(-44.0), deg_to_rad(18.0), deg_to_rad(-12.0))
-			wing_flare = 0.34
-			blend = clampf(dt * 24.0, 0.0, 1.0)
-		else:
-			upper_rot = Vector3(0.06, -0.20, 0.0)
-			r_target = Vector3(deg_to_rad(-26.0), deg_to_rad(-14.0), deg_to_rad(8.0))
+		pilot_root.position.y = base_py + sin(t * 3.1) * 0.008
 
 	if is_instance_valid(susanoo_root):
+		susanoo_root.position = susanoo_root.position.lerp(root_pos, blend)
 		susanoo_root.rotation = susanoo_root.rotation.lerp(root_rot, blend)
+	if is_instance_valid(pelvis):
+		pelvis.position = pelvis.position.lerp(Vector3(0.0, pelvis_base_y + pelvis_dy, 0.0), blend)
+		pelvis.rotation = pelvis.rotation.lerp(pelvis_rot, blend)
 	if is_instance_valid(upper):
 		upper.rotation = upper.rotation.lerp(upper_rot, blend)
+	if is_instance_valid(head):
+		head.rotation = head.rotation.lerp(head_target, blend)
 	if is_instance_valid(r_arm):
 		r_arm.rotation = r_arm.rotation.lerp(r_target, blend)
 	if is_instance_valid(r_elbow):
 		r_elbow.rotation = r_elbow.rotation.lerp(r_etarget, blend)
+	if is_instance_valid(totsuka):
+		totsuka.rotation = totsuka.rotation.lerp(totsuka_target, blend)
 	if is_instance_valid(l_arm):
 		l_arm.rotation = l_arm.rotation.lerp(l_target, blend)
 	if is_instance_valid(l_elbow):
 		l_elbow.rotation = l_elbow.rotation.lerp(l_etarget, blend)
+	if is_instance_valid(yata):
+		yata.rotation = yata.rotation.lerp(yata_target, blend)
 
 	var legs: Array = anim_parts.get("legs", [])
 	var knees: Array = anim_parts.get("knees", [])
@@ -842,16 +1414,9 @@ static func animate(
 		var kbase: Vector3 = kd.get("base", Vector3.ZERO)
 		var lt: Vector3 = lbase
 		var kt: Vector3 = kbase
-		if is_moving:
-			var ph: float = sin(t * 9.5) * side
-			lt.x = -0.06 + ph * 0.36
-			kt.x = maxf(0.06, 0.28 - ph * 0.30)
-		elif is_dashing:
-			lt.x = 0.24 * side
-			kt.x = 0.40
-		elif is_attacking:
-			lt.x = -0.18 if side < 0.0 else 0.20
-			kt.x = 0.28
+		lt.x = l_leg_x if side < 0.0 else r_leg_x
+		lt.z = lbase.z + side * leg_splay_z
+		kt.x = l_knee_x if side < 0.0 else r_knee_x
 		if is_instance_valid(l_node):
 			l_node.rotation = l_node.rotation.lerp(lt, blend)
 		if is_instance_valid(k_node):
@@ -864,7 +1429,11 @@ static func animate(
 		if is_instance_valid(w_node):
 			var wbase: Vector3 = wd.get("base", Vector3.ZERO)
 			var wside: float = float(wd.get("side", 1.0))
-			var wt := Vector3(wbase.x + wing_sweep * 0.28, wbase.y - wside * (wing_sweep + wing_flare), wbase.z - wside * wing_flare * 0.35)
+			var wt := Vector3(
+				wbase.x + wing_sweep * 0.24 + wing_x_pitch,
+				wbase.y + wside * (wing_sweep + wing_flare),
+				wbase.z + wside * wing_lift
+			)
 			w_node.rotation = w_node.rotation.lerp(wt, blend)
 
 	var pauldrons: Array = anim_parts.get("pauldrons", [])
@@ -874,7 +1443,7 @@ static func animate(
 		if is_instance_valid(p_node):
 			var pbase: Vector3 = pd.get("base", Vector3.ZERO)
 			var pside: float = float(pd.get("side", 1.0))
-			p_node.rotation = p_node.rotation.lerp(Vector3(pbase.x, pbase.y, pbase.z - pside * (0.14 if is_attacking else breath * 0.04)), blend)
+			p_node.rotation = p_node.rotation.lerp(Vector3(pbase.x, pbase.y, pbase.z + pside * sode_flare), blend)
 
 
 static func _build_kabuto_dome(radius: float = 0.155, height: float = 0.165) -> ArrayMesh:

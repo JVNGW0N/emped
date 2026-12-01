@@ -506,13 +506,9 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 		tail_rots.append(base_rot)
 		parent_seg = jp
 
-	chains.append({
-		"nodes": tail_nodes,
-		"base_rots": tail_rots,
-		"phase": 0.0,
-		"amp": 0.22,
-		"speed": 4.6,
-	})
+	# Driven directly per-state in animate() via tail_nodes + tail_rots
+	anim_parts["tail_nodes"] = tail_nodes
+	anim_parts["tail_rots"] = tail_rots
 
 	# =========================================================================
 	# 5. FOUR ARTICULATED DRAGON LIMBS (2 FRONT ARMS + 2 HIND LEGS)
@@ -606,7 +602,7 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 		var tag: String = "r" if side > 0.0 else "l"
 		var ribbon := Node3D.new()
 		ribbon.name = "HomuragumoRibbon_%s" % tag
-		root.add_child(ribbon)
+		dragon_root.add_child(ribbon)
 
 		# Sculpted organic curling flame-cloud clusters trailing cleanly from front shoulders & mid flanks!
 		var cloud_anchors: Array = [
@@ -721,6 +717,12 @@ static func animate(
 	attack_id: String,
 	anim_parts: Dictionary
 ) -> void:
+	var spd_ratio: float = float(anim_parts.get("_move_speed_ratio", 1.0 if state in [1, 2, 5] else 0.0))
+	var on_floor: bool = bool(anim_parts.get("_is_on_floor", true))
+	var atk_prog: float = float(anim_parts.get("_attack_progress", 0.5))
+	var phase_prog: float = float(anim_parts.get("_phase_progress", 0.5))
+	var hit_t: float = float(anim_parts.get("_hit_reaction_timer", 0.0))
+
 	var dragon_root: Node3D = anim_parts.get("dragon_root") as Node3D
 	var neck_0: Node3D = anim_parts.get("neck_0") as Node3D
 	var neck_1: Node3D = anim_parts.get("neck_1") as Node3D
@@ -729,6 +731,8 @@ static func animate(
 	var jaw_pivot: Node3D = anim_parts.get("jaw_pivot") as Node3D
 	var breath_core: Node3D = anim_parts.get("breath_core") as Node3D
 	var tail_root: Node3D = anim_parts.get("tail_root_pivot") as Node3D
+	var tail_nodes: Array = anim_parts.get("tail_nodes", [])
+	var tail_rots: Array = anim_parts.get("tail_rots", [])
 	var f_arm_l: Node3D = anim_parts.get("front_arm_l") as Node3D
 	var f_arm_r: Node3D = anim_parts.get("front_arm_r") as Node3D
 	var f_fore_l: Node3D = anim_parts.get("front_fore_l") as Node3D
@@ -741,177 +745,584 @@ static func animate(
 
 	var blend: float = clampf(dt * 12.0, 0.0, 1.0)
 	var breath_wave: float = sin(t * 2.8)
-	var sway_wave: float = sin(t * 2.2)
+	var fig_wave: float = sin(t * 1.4)
+	var fig_cos: float = cos(t * 1.4)
+	var p: float = clampf(phase_prog, 0.0, 1.0)
 
-	# --- Target transforms (default: regal hovering serpentine idle/move) ---
-	var root_pos := Vector3(0.0, breath_wave * 0.055, 0.0)
-	var root_rot := Vector3(0.04 + breath_wave * 0.03, sway_wave * 0.05, sway_wave * 0.04)
+	# --- Target transforms (default: IDLE 0 - regal hovering figure-8 serpentine float) ---
+	var root_pos := Vector3(fig_wave * 0.065, breath_wave * 0.065, fig_cos * 0.025)
+	var root_rot := Vector3(0.03 + breath_wave * 0.03, fig_wave * 0.065, fig_cos * 0.045)
 
-	var n0_rot := Vector3(breath_wave * 0.05, sway_wave * 0.08, 0.0)
-	var n1_rot := Vector3(sin(t * 2.8 - 0.7) * 0.06, sin(t * 2.2 - 0.7) * 0.10, 0.0)
-	var n2_rot := Vector3(sin(t * 2.8 - 1.4) * 0.05, sin(t * 2.2 - 1.4) * 0.08, 0.0)
-	var head_rot := Vector3(-0.06 + breath_wave * 0.04, -sway_wave * 0.06, 0.0)
+	var n0_rot := Vector3(breath_wave * 0.055, fig_wave * 0.085, 0.0)
+	var n1_rot := Vector3(sin(t * 2.8 - 0.7) * 0.065, sin(t * 1.4 - 0.7) * 0.10, 0.0)
+	var n2_rot := Vector3(sin(t * 2.8 - 1.4) * 0.055, sin(t * 1.4 - 1.4) * 0.085, 0.0)
+	var head_rot := Vector3(-0.07 + breath_wave * 0.04, -fig_wave * 0.06, -fig_cos * 0.03)
 
-	var jaw_deg: float = 9.0 + breath_wave * 4.5
+	var jaw_deg: float = 10.5 + breath_wave * 3.5 # 7..14 deg gentle breathing
 	var breath_scale: float = 0.03
 	var breath_vis: bool = false
 
-	var tail_rot := Vector3(0.0, 0.0, 0.0)
-	var arm_l_rot := Vector3(-0.10 + breath_wave * 0.08, 0.12, 0.08)
-	var arm_r_rot := Vector3(-0.10 - breath_wave * 0.08, -0.12, -0.08)
-	var fore_l_rot := Vector3(-0.14, 0.08, 0.0)
-	var fore_r_rot := Vector3(-0.14, -0.08, 0.0)
-	var hind_l_rot := Vector3(0.18 + sin(t * 2.4) * 0.10, 0.0, 0.10)
-	var hind_r_rot := Vector3(0.18 - sin(t * 2.4) * 0.10, 0.0, -0.10)
-	var whisker_sweep: float = 0.0
+	var tail_rot := Vector3.ZERO
+	var tail_wave_freq: float = 2.8
+	var tail_wave_amp_y: float = 0.20
+	var tail_wave_amp_x: float = 0.08
+	var tail_phase_step: float = 0.72
+	var tail_pitch_bias: float = 0.0
+	var tail_yaw_bias: float = 0.0
+	var tail_roll_bias: float = 0.0
+	var is_guard_coil: bool = false
+	var keep_spin_angle: bool = false
+
+	# Idle claw curl: -rot.x lifts forward, +side.y/+side.z flares outward, -side inward
+	var arm_l_rot := Vector3(-0.06 + breath_wave * 0.07, 0.14, -0.10)
+	var arm_r_rot := Vector3(-0.06 - breath_wave * 0.07, -0.14, 0.10)
+	var fore_l_rot := Vector3(0.18 + sin(t * 2.4) * 0.06, 0.12, 0.0)
+	var fore_r_rot := Vector3(0.18 - sin(t * 2.4) * 0.06, -0.12, 0.0)
+	var hind_l_rot := Vector3(0.20 + sin(t * 2.4) * 0.09, 0.0, -0.10)
+	var hind_r_rot := Vector3(0.20 - sin(t * 2.4) * 0.09, 0.0, 0.10)
+	var whisker_sweep: float = 0.08
 	var cloud_speed: float = 2.6
 	var cloud_spread: float = 1.0
 
-	if state == 1: # MOVE: eager forward glide
-		root_rot.x = 0.10 + breath_wave * 0.03
-		n0_rot.x = 0.10
-		n1_rot.x = 0.06
-		head_rot.x = -0.12
-		jaw_deg = 14.0 + breath_wave * 4.0
-		whisker_sweep = 0.16
+	if state == 10: # DOWNED: drop down onto floor rolled slightly onto side, limp tail
+		blend = clampf(dt * 12.0, 0.0, 1.0)
+		root_pos = Vector3(0.0, -0.58, -0.06)
+		root_rot = Vector3(0.14, 0.12, 0.52)
+		n0_rot = Vector3(0.32, 0.14, 0.12)
+		n1_rot = Vector3(0.24, 0.10, 0.10)
+		n2_rot = Vector3(0.16, 0.0, 0.0)
+		head_rot = Vector3(0.20, 0.15, 0.22)
+		jaw_deg = 20.0
+		tail_rot = Vector3(-0.10, 0.08, 0.10)
+		tail_wave_freq = 0.6
+		tail_wave_amp_y = 0.02
+		tail_wave_amp_x = 0.01
+		tail_pitch_bias = -0.08
+		tail_yaw_bias = 0.06
+		tail_roll_bias = 0.04
+		arm_l_rot = Vector3(0.35, -0.42, -0.45)
+		arm_r_rot = Vector3(0.28, 0.36, 0.48)
+		fore_l_rot = Vector3(0.22, 0.0, 0.0)
+		fore_r_rot = Vector3(0.22, 0.0, 0.0)
+		hind_l_rot = Vector3(0.45, 0.0, -0.28)
+		hind_r_rot = Vector3(0.45, 0.0, 0.28)
+		cloud_speed = 0.9
+		cloud_spread = 1.10
 
-	elif state == 2 or state == 5: # DASH / CHASE_DASH: streamlined forward dragon charge!
-		blend = clampf(dt * 16.0, 0.0, 1.0)
-		root_pos = Vector3(0.0, 0.02 + sin(t * 9.0) * 0.03, 0.18)
-		root_rot = Vector3(0.16, 0.0, sway_wave * 0.06)
-		n0_rot = Vector3(0.28, sway_wave * 0.04, 0.0)
-		n1_rot = Vector3(0.20, -sway_wave * 0.04, 0.0)
-		n2_rot = Vector3(-0.12, 0.0, 0.0)
-		head_rot = Vector3(-0.32, 0.0, 0.0)
-		jaw_deg = 24.0 + sin(t * 14.0) * 4.0
-		tail_rot = Vector3(-0.14, 0.0, 0.0)
-		arm_l_rot = Vector3(0.58, -0.22, -0.18)
-		arm_r_rot = Vector3(0.58, 0.22, 0.18)
-		fore_l_rot = Vector3(0.28, 0.0, 0.0)
-		fore_r_rot = Vector3(0.28, 0.0, 0.0)
-		hind_l_rot = Vector3(0.62, 0.0, -0.06)
-		hind_r_rot = Vector3(0.62, 0.0, 0.06)
-		whisker_sweep = 0.45
-		cloud_speed = 6.2
-		cloud_spread = 0.92
+	elif state == 9 or (hit_t > 0.0 and state != 4): # STUNNED / HIT REACTION
+		blend = clampf(dt * 22.0, 0.0, 1.0)
+		var tremor: float = sin(t * 38.0)
+		var hit_amp: float = clampf(hit_t * 4.0, 0.80, 1.35) if hit_t > 0.0 else 1.0
+		root_pos = Vector3(tremor * 0.06 * hit_amp, 0.08, -0.18)
+		root_rot = Vector3(-0.32, tremor * 0.10, tremor * 0.14)
+		n0_rot = Vector3(-0.42, tremor * 0.14, 0.0)
+		n1_rot = Vector3(-0.30, -tremor * 0.12, 0.0)
+		n2_rot = Vector3(-0.20, tremor * 0.10, 0.0)
+		head_rot = Vector3(-0.38, tremor * 0.18, tremor * 0.14)
+		jaw_deg = 42.0 + absf(tremor) * 6.0
+		tail_rot = Vector3(-0.22, tremor * 0.12, 0.0)
+		tail_wave_freq = 24.0
+		tail_wave_amp_y = 0.22 * hit_amp
+		tail_wave_amp_x = 0.14 * hit_amp
+		tail_phase_step = 0.65
+		tail_pitch_bias = -0.05
+		# Claws splayed outward (-Y/-Z on left, +Y/+Z on right)
+		arm_l_rot = Vector3(0.22, -0.58, -0.52)
+		arm_r_rot = Vector3(0.22, 0.58, 0.52)
+		fore_l_rot = Vector3(-0.22, -0.24, 0.0)
+		fore_r_rot = Vector3(-0.22, 0.24, 0.0)
+		hind_l_rot = Vector3(0.42, 0.0, -0.30)
+		hind_r_rot = Vector3(0.42, 0.0, 0.30)
+		whisker_sweep = 0.15
+		cloud_speed = 6.0
 
-	elif state == 4: # ATTACK
-		blend = clampf(dt * 20.0, 0.0, 1.0)
-		var is_breath: bool = (attack_id == "a_s_kaido_bolo" or attack_id == "z_kaido_flame_dragon")
+	elif state == 4: # ATTACK (differentiated by attack_id + attack_phase + phase_prog)
+		blend = clampf(dt * 22.0, 0.0, 1.0)
+		var is_breath: bool = (
+			attack_id == "c2"
+			or attack_id == "x3"
+			or attack_id == "air_c"
+			or attack_id == "a_s_kaido_bolo"
+			or attack_id == "z_kaido_flaming_dragon"
+			or attack_id == "z_kaido_flame_dragon"
+		)
+		var is_flame_dragon: bool = (
+			attack_id == "z_kaido_flaming_dragon"
+			or attack_id == "z_kaido_flame_dragon"
+		)
+		var is_twister_gust: bool = (
+			attack_id == "j_z_kaido_twister"
+			or attack_id == "a_b_kaido_gust"
+		)
+		var is_ragnaraku_slam: bool = (
+			attack_id == "d_z_kaido_ragnaraku"
+			or attack_id == "c5"
+			or attack_id == "air_x"
+			or attack_id == "x_chase"
+		)
+		var is_tail_kick: bool = (attack_id == "c4" or attack_id == "x2" or attack_id == "cx_branch" or attack_id == "c_chase")
+
 		if is_breath:
 			breath_vis = true
-			if attack_phase == "windup":
-				# Coil back & charge blazing Boro Breath plasma core
-				root_pos = Vector3(0.0, 0.08, -0.10)
-				root_rot = Vector3(-0.14, 0.0, 0.0)
-				n0_rot = Vector3(-0.24, 0.0, 0.0)
-				n1_rot = Vector3(-0.16, 0.0, 0.0)
-				n2_rot = Vector3(-0.08, 0.0, 0.0)
+			if attack_phase == "windup" or attack_phase == "startup":
+				root_pos = Vector3(0.0, lerpf(0.04, 0.12, p), lerpf(-0.04, -0.16, p))
+				root_rot = Vector3(lerpf(-0.06, -0.22, p), 0.0, 0.0)
+				n0_rot = Vector3(lerpf(-0.12, -0.34, p), 0.0, 0.0)
+				n1_rot = Vector3(lerpf(-0.08, -0.22, p), 0.0, 0.0)
+				n2_rot = Vector3(-0.10, 0.0, 0.0)
 				head_rot = Vector3(-0.14, 0.0, 0.0)
-				jaw_deg = 42.0 + sin(t * 26.0) * 3.0
-				breath_scale = 1.05 + sin(t * 30.0) * 0.18
-				arm_l_rot = Vector3(-0.42, 0.45, 0.34)
-				arm_r_rot = Vector3(-0.42, -0.45, -0.34)
-				cloud_speed = 7.0
-				cloud_spread = 1.18
+				jaw_deg = lerpf(24.0, 44.0, p) + sin(t * 28.0) * 2.5
+				breath_scale = lerpf(0.50, 1.18, p) + sin(t * 32.0) * 0.14
+				arm_l_rot = Vector3(-0.38, -0.48, -0.38)
+				arm_r_rot = Vector3(-0.38, 0.48, 0.38)
+				fore_l_rot = Vector3(-0.20, -0.18, 0.0)
+				fore_r_rot = Vector3(-0.20, 0.18, 0.0)
+				tail_wave_freq = 8.5
+				tail_wave_amp_y = 0.18
+				tail_pitch_bias = 0.05
+				cloud_speed = 7.2
+				cloud_spread = 1.20
 			elif attack_phase == "recovery":
-				root_pos = Vector3(0.0, 0.02, 0.06)
-				n0_rot = Vector3(0.10, 0.0, 0.0)
-				head_rot = Vector3(-0.08, 0.0, 0.0)
-				jaw_deg = 22.0
-				breath_scale = 0.32
+				root_pos = Vector3(0.0, lerpf(0.05, 0.02, p), lerpf(0.14, 0.02, p))
+				root_rot = Vector3(lerpf(0.08, 0.02, p), 0.0, 0.0)
+				n0_rot = Vector3(lerpf(0.18, 0.04, p), 0.0, 0.0)
+				head_rot = Vector3(lerpf(-0.16, -0.06, p), 0.0, 0.0)
+				jaw_deg = lerpf(32.0, 14.0, p)
+				breath_scale = lerpf(0.45, 0.04, p)
+				tail_wave_freq = 4.5
 				cloud_speed = 4.0
 			else:
-				# ACTIVE BORO BREATH: Snap head forward, jaw wide open 52 deg, flare breath_core!
-				root_pos = Vector3(0.0, 0.04, 0.18)
-				root_rot = Vector3(0.08, 0.0, sin(t * 24.0) * 0.03)
-				n0_rot = Vector3(0.28, 0.0, 0.0)
-				n1_rot = Vector3(0.14, 0.0, 0.0)
+				# ACTIVE BREATH / FLAME DRAGON: snap neck forward, 56 deg jaw roar, flare breath_core
+				var snap: float = clampf(p * 3.0, 0.0, 1.0)
+				var roll_z: float = p * TAU if is_flame_dragon else sin(t * 26.0) * 0.04
+				if is_flame_dragon:
+					keep_spin_angle = true
+				root_pos = Vector3(0.0, 0.06 + (sin(p * PI) * 0.18 if is_flame_dragon else 0.0), lerpf(0.08, 0.24, snap))
+				root_rot = Vector3(0.10, 0.0, roll_z)
+				n0_rot = Vector3(lerpf(-0.12, 0.30, snap), 0.0, 0.0)
+				n1_rot = Vector3(lerpf(-0.08, 0.16, snap), 0.0, 0.0)
 				n2_rot = Vector3(-0.10, 0.0, 0.0)
-				head_rot = Vector3(-0.26, 0.0, 0.0)
-				jaw_deg = 52.0 + sin(t * 32.0) * 3.5
-				breath_scale = 1.65 + sin(t * 36.0) * 0.24
-				arm_l_rot = Vector3(-0.24, 0.62, 0.42)
-				arm_r_rot = Vector3(-0.24, -0.62, -0.42)
-				fore_l_rot = Vector3(-0.26, 0.20, 0.0)
-				fore_r_rot = Vector3(-0.26, -0.20, 0.0)
-				whisker_sweep = 0.36
-				cloud_speed = 8.4
-				cloud_spread = 1.28
-		else:
-			# Melee dragon attacks: lunge head forward + aggressive claw swipes!
-			var swipe_osc: float = sin(t * 18.0)
-			if attack_phase == "windup":
-				root_pos = Vector3(0.0, 0.06, -0.10)
-				root_rot = Vector3(-0.10, -0.16, 0.0)
-				n0_rot = Vector3(-0.20, -0.10, 0.0)
-				n1_rot = Vector3(-0.12, -0.08, 0.0)
-				head_rot = Vector3(-0.10, 0.12, 0.0)
-				jaw_deg = 26.0
-				arm_l_rot = Vector3(-0.78, 0.36, 0.28)
-				arm_r_rot = Vector3(-0.55, -0.42, -0.22)
-				fore_l_rot = Vector3(-0.48, 0.0, 0.0)
-				fore_r_rot = Vector3(-0.36, 0.0, 0.0)
+				head_rot = Vector3(-0.28, 0.0, 0.0)
+				jaw_deg = 56.0 + sin(t * 34.0) * 3.0
+				breath_scale = (1.68 + sin(t * 38.0) * 0.24) * (0.95 + atk_prog * 0.20)
+				arm_l_rot = Vector3(-0.26, -0.62, -0.44)
+				arm_r_rot = Vector3(-0.26, 0.62, 0.44)
+				fore_l_rot = Vector3(-0.26, -0.22, 0.0)
+				fore_r_rot = Vector3(-0.26, 0.22, 0.0)
+				hind_l_rot = Vector3(0.65, 0.0, -0.18)
+				hind_r_rot = Vector3(0.65, 0.0, 0.18)
+				tail_wave_freq = 15.0 if is_flame_dragon else 10.0
+				tail_wave_amp_y = 0.28 if is_flame_dragon else 0.20
+				tail_wave_amp_x = 0.16 if is_flame_dragon else 0.09
+				tail_roll_bias = 0.16 if is_flame_dragon else 0.0
+				whisker_sweep = 0.46
+				cloud_speed = 9.2
+				cloud_spread = 1.32
+
+		elif is_twister_gust:
+			var is_twister: bool = (attack_id == "j_z_kaido_twister")
+			if attack_phase == "windup" or attack_phase == "startup":
+				root_pos = Vector3(0.0, lerpf(0.04, 0.12, p), -0.08)
+				root_rot = Vector3(-0.08, lerpf(-0.14, -0.58, p), -0.14)
+				n0_rot = Vector3(-0.16, lerpf(-0.10, -0.26, p), 0.0)
+				n1_rot = Vector3(-0.10, lerpf(-0.08, -0.20, p), 0.0)
+				head_rot = Vector3(-0.10, 0.22, 0.0)
+				jaw_deg = 28.0
+				arm_l_rot = Vector3(-0.45, 0.32, 0.22)
+				arm_r_rot = Vector3(-0.45, -0.32, -0.22)
+				tail_wave_freq = 7.5
+				tail_wave_amp_y = 0.18
+				tail_yaw_bias = lerpf(0.10, 0.24, p)
+				cloud_speed = 6.0
 			elif attack_phase == "recovery":
-				root_pos = Vector3(0.0, 0.02, 0.06)
-				n0_rot = Vector3(0.08, 0.04, 0.0)
+				root_pos = Vector3(0.0, lerpf(0.08, 0.02, p), 0.04)
+				root_rot = Vector3(0.04, lerpf(0.28, 0.0, p), 0.0)
+				jaw_deg = lerpf(24.0, 12.0, p)
+				tail_wave_freq = 5.5
+				cloud_speed = 4.2
+			else:
+				if is_twister:
+					keep_spin_angle = true
+					root_pos = Vector3(0.0, 0.16 + sin(p * PI) * 0.18, 0.08)
+					root_rot = Vector3(0.14, p * TAU * 2.0, 0.26)
+					n0_rot = Vector3(0.20, 0.26, 0.08)
+					n1_rot = Vector3(0.12, 0.20, 0.06)
+					n2_rot = Vector3(-0.08, 0.12, 0.0)
+					head_rot = Vector3(-0.18, 0.10, 0.0)
+					jaw_deg = 40.0 + sin(t * 24.0) * 4.0
+					arm_l_rot = Vector3(-0.48, -0.78, -0.58)
+					arm_r_rot = Vector3(-0.48, 0.78, 0.58)
+					fore_l_rot = Vector3(-0.20, -0.26, 0.0)
+					fore_r_rot = Vector3(-0.20, 0.26, 0.0)
+					hind_l_rot = Vector3(0.45, 0.0, -0.32)
+					hind_r_rot = Vector3(0.45, 0.0, 0.32)
+					tail_wave_freq = 20.0
+					tail_wave_amp_y = 0.36
+					tail_wave_amp_x = 0.16
+					tail_phase_step = 0.60
+					tail_yaw_bias = -0.18
+					tail_roll_bias = 0.14
+					whisker_sweep = 0.44
+					cloud_speed = 10.5
+					cloud_spread = 1.35
+				else:
+					# a_b_kaido_gust: explosive cyclonic lash across front
+					root_pos = Vector3(lerpf(-0.08, 0.08, p), 0.08, lerpf(0.0, 0.22, p))
+					root_rot = Vector3(0.10, lerpf(-0.56, 0.74, p), lerpf(-0.18, 0.18, p))
+					n0_rot = Vector3(0.18, lerpf(-0.28, 0.36, p), 0.0)
+					n1_rot = Vector3(0.10, lerpf(-0.22, 0.30, p), 0.0)
+					head_rot = Vector3(-0.18, -0.14, 0.0)
+					jaw_deg = 42.0
+					arm_l_rot = Vector3(-0.62, -0.55, -0.42)
+					arm_r_rot = Vector3(-0.62, 0.55, 0.42)
+					tail_wave_freq = 16.0
+					tail_wave_amp_y = 0.34
+					tail_yaw_bias = lerpf(0.24, -0.26, p)
+					whisker_sweep = 0.38
+					cloud_speed = 8.4
+					cloud_spread = 1.24
+
+		elif is_ragnaraku_slam:
+			if attack_phase == "windup" or attack_phase == "startup":
+				root_pos = Vector3(0.0, lerpf(0.08, 0.34, p), lerpf(-0.02, -0.12, p))
+				root_rot = Vector3(lerpf(-0.10, -0.46, p), 0.0, 0.0)
+				n0_rot = Vector3(-0.28, 0.0, 0.0)
+				n1_rot = Vector3(-0.20, 0.0, 0.0)
+				head_rot = Vector3(-0.18, 0.0, 0.0)
+				jaw_deg = 32.0
+				arm_l_rot = Vector3(lerpf(-0.45, -1.28, p), -0.32, -0.32)
+				arm_r_rot = Vector3(lerpf(-0.45, -1.28, p), 0.32, 0.32)
+				fore_l_rot = Vector3(-0.36, -0.14, 0.0)
+				fore_r_rot = Vector3(-0.36, 0.14, 0.0)
+				tail_wave_freq = 7.0
+				tail_pitch_bias = 0.10
+				cloud_speed = 5.8
+			elif attack_phase == "recovery":
+				root_pos = Vector3(0.0, lerpf(-0.12, 0.02, p), lerpf(0.26, 0.04, p))
+				root_rot = Vector3(lerpf(0.28, 0.04, p), 0.0, 0.0)
+				n0_rot = Vector3(lerpf(0.24, 0.04, p), 0.0, 0.0)
+				head_rot = Vector3(-0.10, 0.0, 0.0)
+				jaw_deg = 16.0
+			else:
+				# Massive double-claw + head lunge slam downward/forward
+				root_pos = Vector3(0.0, lerpf(0.30, -0.16, p), lerpf(-0.04, 0.38, p))
+				root_rot = Vector3(lerpf(-0.34, 0.42, p), 0.0, 0.0)
+				n0_rot = Vector3(lerpf(-0.18, 0.40, p), 0.0, 0.0)
+				n1_rot = Vector3(lerpf(-0.10, 0.24, p), 0.0, 0.0)
+				n2_rot = Vector3(-0.14, 0.0, 0.0)
+				head_rot = Vector3(-0.24, 0.0, 0.0)
+				jaw_deg = lerpf(44.0, 18.0, p)
+				arm_l_rot = Vector3(lerpf(-1.26, 0.34, p), 0.12, -0.18)
+				arm_r_rot = Vector3(lerpf(-1.26, 0.34, p), -0.12, 0.18)
+				fore_l_rot = Vector3(lerpf(-0.32, 0.32, p), 0.14, 0.0)
+				fore_r_rot = Vector3(lerpf(-0.32, 0.32, p), -0.14, 0.0)
+				hind_l_rot = Vector3(lerpf(-0.15, 0.65, p), 0.0, -0.14)
+				hind_r_rot = Vector3(lerpf(-0.15, 0.65, p), 0.0, 0.14)
+				tail_wave_freq = 12.0
+				tail_wave_amp_x = 0.18
+				tail_pitch_bias = lerpf(0.10, -0.12, p)
+				whisker_sweep = 0.38
+				cloud_speed = 7.4
+				cloud_spread = 1.22
+
+		elif is_tail_kick:
+			var is_rise: bool = (attack_id == "x2")
+			if attack_phase == "windup" or attack_phase == "startup":
+				root_pos = Vector3(0.0, 0.02, -0.10)
+				root_rot = Vector3(0.08 if is_rise else -0.06, lerpf(0.14, 0.56, p), 0.14)
+				n0_rot = Vector3(-0.14, 0.22, 0.0)
+				head_rot = Vector3(-0.12, -0.18, 0.0)
+				jaw_deg = 24.0
+				tail_wave_freq = 8.0
+				tail_yaw_bias = -0.20
+			elif attack_phase == "recovery":
+				root_pos = Vector3(0.0, 0.02, 0.04)
+				root_rot = Vector3(0.04, lerpf(-0.42, 0.0, p), 0.0)
+				jaw_deg = 14.0
+			else:
+				root_pos = Vector3(0.0, lerpf(-0.04, 0.28, p) if is_rise else 0.06, lerpf(0.02, 0.22, p))
+				root_rot = Vector3(lerpf(0.16, -0.36, p) if is_rise else 0.12, lerpf(0.52, -0.92, p), lerpf(0.16, -0.22, p))
+				n0_rot = Vector3(0.14, lerpf(0.20, -0.34, p), 0.0)
+				n1_rot = Vector3(0.08, -0.18, 0.0)
+				head_rot = Vector3(-0.18, 0.24, 0.0)
+				jaw_deg = 36.0
+				arm_l_rot = Vector3(-0.55, -0.42, -0.34)
+				arm_r_rot = Vector3(-0.55, 0.42, 0.34)
+				hind_l_rot = Vector3(-0.58, 0.0, -0.24)
+				hind_r_rot = Vector3(-0.58, 0.0, 0.24)
+				tail_rot = Vector3(0.12, lerpf(-0.30, 0.42, p), 0.0)
+				tail_wave_freq = 15.0
+				tail_wave_amp_y = 0.35
+				tail_yaw_bias = lerpf(-0.22, 0.28, p)
+				whisker_sweep = 0.34
+				cloud_speed = 6.8
+
+		else:
+			# Alternating left/right front claw slashes & lunges (c1, c3, x1, d_c, d_x)
+			var is_twin_flurry: bool = (attack_id == "c3" or attack_id == "x1")
+			var is_upper_rip: bool = (attack_id == "charge_break")
+			var claw_side: float = 1.0 if (attack_id == "c1" or attack_id == "d_x") else -1.0
+
+			if attack_phase == "windup" or attack_phase == "startup":
+				root_pos = Vector3(0.0, -0.04 if is_upper_rip else 0.05, -0.10)
+				root_rot = Vector3(0.14 if is_upper_rip else -0.08, claw_side * lerpf(0.12, 0.42, p), 0.0)
+				n0_rot = Vector3(-0.18, claw_side * 0.14, 0.0)
+				n1_rot = Vector3(-0.12, claw_side * 0.10, 0.0)
+				head_rot = Vector3(-0.12, -claw_side * 0.16, 0.0)
+				jaw_deg = 26.0
+				if is_upper_rip or is_twin_flurry:
+					arm_l_rot = Vector3(0.15, -0.35, -0.28)
+					arm_r_rot = Vector3(0.15, 0.35, 0.28)
+					fore_l_rot = Vector3(-0.35, 0.0, 0.0)
+					fore_r_rot = Vector3(-0.35, 0.0, 0.0)
+				elif claw_side < 0.0:
+					arm_l_rot = Vector3(-0.96, -0.52, -0.42)
+					fore_l_rot = Vector3(-0.42, -0.18, 0.0)
+					arm_r_rot = Vector3(0.24, 0.18, 0.18)
+				else:
+					arm_r_rot = Vector3(-0.96, 0.52, 0.42)
+					fore_r_rot = Vector3(-0.42, 0.18, 0.0)
+					arm_l_rot = Vector3(0.24, -0.18, -0.18)
+				tail_wave_freq = 7.0
+			elif attack_phase == "recovery":
+				root_pos = Vector3(0.0, 0.02, lerpf(0.18, 0.04, p))
+				root_rot = Vector3(0.04, lerpf(-claw_side * 0.26, 0.0, p), 0.0)
+				n0_rot = Vector3(0.08, 0.0, 0.0)
 				head_rot = Vector3(-0.06, 0.0, 0.0)
 				jaw_deg = 16.0
 			else:
-				# Active lunge & rending claw swipe!
-				root_pos = Vector3(0.0, -0.02, 0.26)
-				root_rot = Vector3(0.18, swipe_osc * 0.20, -swipe_osc * 0.08)
-				n0_rot = Vector3(0.32, swipe_osc * 0.14, 0.0)
-				n1_rot = Vector3(0.18, swipe_osc * 0.10, 0.0)
-				n2_rot = Vector3(-0.12, 0.0, 0.0)
-				head_rot = Vector3(-0.22, -swipe_osc * 0.12, 0.0)
-				jaw_deg = 36.0 + absf(swipe_osc) * 6.0
-				arm_l_rot = Vector3(-0.88 - swipe_osc * 0.32, -0.34, -0.18)
-				arm_r_rot = Vector3(-0.88 + swipe_osc * 0.32, 0.34, 0.18)
-				fore_l_rot = Vector3(0.24, -0.22, 0.0)
-				fore_r_rot = Vector3(0.24, 0.22, 0.0)
-				tail_rot = Vector3(0.12, -swipe_osc * 0.24, 0.0)
-				whisker_sweep = 0.28
-				cloud_speed = 5.4
+				if is_twin_flurry:
+					var swipe_osc: float = sin(t * 26.0)
+					root_pos = Vector3(0.0, 0.0, 0.26)
+					root_rot = Vector3(0.16, swipe_osc * 0.24, -swipe_osc * 0.10)
+					n0_rot = Vector3(0.26, swipe_osc * 0.16, 0.0)
+					n1_rot = Vector3(0.14, swipe_osc * 0.12, 0.0)
+					n2_rot = Vector3(-0.10, 0.0, 0.0)
+					head_rot = Vector3(-0.22, -swipe_osc * 0.14, 0.0)
+					jaw_deg = 38.0 + absf(swipe_osc) * 6.0
+					arm_l_rot = Vector3(-0.78 - swipe_osc * 0.48, 0.20 + swipe_osc * 0.36, -0.18)
+					arm_r_rot = Vector3(-0.78 + swipe_osc * 0.48, -0.20 + swipe_osc * 0.36, 0.18)
+					fore_l_rot = Vector3(0.20, 0.20, 0.0)
+					fore_r_rot = Vector3(0.20, -0.20, 0.0)
+					tail_rot = Vector3(0.10, -swipe_osc * 0.26, 0.0)
+					tail_wave_freq = 14.0
+					tail_wave_amp_y = 0.28
+				elif is_upper_rip:
+					root_pos = Vector3(0.0, lerpf(-0.04, 0.24, p), lerpf(0.04, 0.24, p))
+					root_rot = Vector3(lerpf(0.18, -0.34, p), 0.0, 0.0)
+					n0_rot = Vector3(lerpf(0.16, -0.26, p), 0.0, 0.0)
+					n1_rot = Vector3(-0.14, 0.0, 0.0)
+					head_rot = Vector3(-0.22, 0.0, 0.0)
+					jaw_deg = 38.0
+					arm_l_rot = Vector3(lerpf(-0.10, -1.26, p), -0.24, -0.24)
+					arm_r_rot = Vector3(lerpf(-0.10, -1.26, p), 0.24, 0.24)
+					fore_l_rot = Vector3(-0.26, 0.12, 0.0)
+					fore_r_rot = Vector3(-0.26, -0.12, 0.0)
+					tail_wave_freq = 11.0
+					tail_pitch_bias = -0.06
+				else:
+					# Single dominant front claw slash across body!
+					root_pos = Vector3(0.0, 0.0, lerpf(0.04, 0.30, p))
+					root_rot = Vector3(0.16, lerpf(claw_side * 0.40, -claw_side * 0.54, p), claw_side * 0.14)
+					n0_rot = Vector3(0.26, lerpf(claw_side * 0.16, -claw_side * 0.22, p), 0.0)
+					n1_rot = Vector3(0.16, -claw_side * 0.12, 0.0)
+					n2_rot = Vector3(-0.12, 0.0, 0.0)
+					head_rot = Vector3(-0.22, claw_side * 0.16, 0.0)
+					jaw_deg = 38.0
+					if claw_side < 0.0:
+						arm_l_rot = Vector3(lerpf(-0.96, 0.26, p), lerpf(-0.54, 0.66, p), lerpf(-0.40, 0.28, p))
+						fore_l_rot = Vector3(lerpf(-0.34, 0.22, p), 0.24, 0.0)
+						arm_r_rot = Vector3(0.46, 0.22, 0.22)
+						fore_r_rot = Vector3(0.24, 0.0, 0.0)
+					else:
+						arm_r_rot = Vector3(lerpf(-0.96, 0.26, p), lerpf(0.54, -0.66, p), lerpf(0.40, -0.28, p))
+						fore_r_rot = Vector3(lerpf(-0.34, 0.22, p), -0.24, 0.0)
+						arm_l_rot = Vector3(0.46, -0.22, -0.22)
+						fore_l_rot = Vector3(0.24, 0.0, 0.0)
+					tail_rot = Vector3(0.08, claw_side * lerpf(-0.14, 0.28, p), 0.0)
+					tail_wave_freq = 12.0
+					tail_wave_amp_y = 0.26
+				whisker_sweep = 0.32
+				cloud_speed = 5.8
 
-	elif state == 8: # GUARD: coil claws & head defensively
-		blend = clampf(dt * 15.0, 0.0, 1.0)
-		root_pos = Vector3(0.0, -0.06, -0.12)
-		root_rot = Vector3(-0.08, 0.0, 0.0)
-		n0_rot = Vector3(-0.26, 0.0, 0.0)
-		n1_rot = Vector3(0.32, 0.0, 0.0)
-		n2_rot = Vector3(0.16, 0.0, 0.0)
-		head_rot = Vector3(0.14, 0.0, 0.0)
-		jaw_deg = 4.0
-		tail_rot = Vector3(0.26, 0.14, 0.0)
-		arm_l_rot = Vector3(-0.56, -0.68, -0.24)
-		arm_r_rot = Vector3(-0.56, 0.68, 0.24)
-		fore_l_rot = Vector3(-0.52, -0.45, 0.0)
-		fore_r_rot = Vector3(-0.52, 0.45, 0.0)
-		hind_l_rot = Vector3(-0.34, 0.0, -0.16)
-		hind_r_rot = Vector3(-0.34, 0.0, 0.16)
-		cloud_spread = 0.84
+		# Subtle hyper-armor hit tremor if hit during attack
+		if hit_t > 0.0:
+			var ht: float = sin(t * 40.0) * 0.05
+			head_rot.z += ht
+			root_rot.z += ht * 0.5
 
-	elif state == 9 or state == 10: # STUNNED / DOWNED: recoil head upward
-		blend = clampf(dt * 14.0, 0.0, 1.0)
-		var jolt: float = sin(t * 28.0) * 0.07
-		root_pos = Vector3(0.0, 0.02, -0.15)
-		root_rot = Vector3(-0.24, jolt, jolt * 1.2)
-		n0_rot = Vector3(-0.36, jolt * 1.4, 0.0)
-		n1_rot = Vector3(-0.26, -jolt, 0.0)
+	elif state == 2 or state == 5: # DASH / CHASE_DASH: high-velocity streamlined dragon bullet charge
+		blend = clampf(dt * 18.0, 0.0, 1.0)
+		var dash_w: float = sin(t * 14.0)
+		root_pos = Vector3(0.0, 0.03 + sin(t * 11.0) * 0.035, 0.22)
+		root_rot = Vector3(0.15, dash_w * 0.05, dash_w * 0.06)
+		n0_rot = Vector3(0.34, dash_w * 0.04, 0.0)
+		n1_rot = Vector3(0.24, -dash_w * 0.04, 0.0)
 		n2_rot = Vector3(-0.18, 0.0, 0.0)
-		head_rot = Vector3(-0.30, jolt * 1.6, jolt)
-		jaw_deg = 38.0
-		tail_rot = Vector3(-0.22, 0.0, 0.0)
-		arm_l_rot = Vector3(0.26, 0.48, 0.42)
-		arm_r_rot = Vector3(0.26, -0.48, -0.42)
-		hind_l_rot = Vector3(0.42, 0.0, 0.24)
-		hind_r_rot = Vector3(0.42, 0.0, -0.24)
+		head_rot = Vector3(-0.42, 0.0, 0.0)
+		jaw_deg = 26.0 + sin(t * 18.0) * 3.5
+		tail_rot = Vector3(-0.10, 0.0, 0.0)
+		tail_wave_freq = 13.5
+		tail_wave_amp_y = 0.24
+		tail_wave_amp_x = 0.09
+		tail_phase_step = 0.92
+		tail_pitch_bias = -0.04
+		# All 4 limbs tucked tight back along flanks
+		arm_l_rot = Vector3(1.32, 0.06, -0.14)
+		arm_r_rot = Vector3(1.32, -0.06, 0.14)
+		fore_l_rot = Vector3(0.38, 0.10, 0.0)
+		fore_r_rot = Vector3(0.38, -0.10, 0.0)
+		hind_l_rot = Vector3(0.95, 0.0, -0.06)
+		hind_r_rot = Vector3(0.95, 0.0, 0.06)
+		whisker_sweep = 0.56
+		cloud_speed = 7.6
+		cloud_spread = 0.88
+
+	elif state == 8: # GUARD: tight armored defensive dragon coil
+		blend = clampf(dt * 16.0, 0.0, 1.0)
+		is_guard_coil = true
+		root_pos = Vector3(0.0, -0.06, -0.10)
+		root_rot = Vector3(-0.06, 0.0, 0.0)
+		n0_rot = Vector3(-0.22, 0.0, 0.0)
+		n1_rot = Vector3(0.36, 0.0, 0.0)
+		n2_rot = Vector3(0.24, 0.0, 0.0)
+		head_rot = Vector3(0.18, 0.0, 0.0)
+		jaw_deg = 3.0
+		# Front claws crossed tightly over chest (+Y/+Z on left, -Y/-Z on right)
+		arm_l_rot = Vector3(-0.46, 0.64, 0.34)
+		arm_r_rot = Vector3(-0.46, -0.64, -0.34)
+		fore_l_rot = Vector3(-0.36, 0.42, 0.0)
+		fore_r_rot = Vector3(-0.36, -0.42, 0.0)
+		hind_l_rot = Vector3(-0.36, 0.0, 0.16)
+		hind_r_rot = Vector3(-0.36, 0.0, -0.16)
+		# Tail curled tightly forward around flanks
+		tail_rot = Vector3(0.18, 0.24, 0.0)
+		tail_wave_freq = 4.0
+		tail_wave_amp_y = 0.05
+		tail_wave_amp_x = 0.03
+		tail_pitch_bias = -0.04
+		tail_yaw_bias = 0.22
+		cloud_speed = 3.2
+		cloud_spread = 0.80
+
+	elif state == 11: # CHARGING: coiled breath-building tremor
+		blend = clampf(dt * 16.0, 0.0, 1.0)
+		var vib: float = sin(t * 36.0) * 0.035
+		root_pos = Vector3(vib, -0.06 + sin(t * 16.0) * 0.025, -0.12)
+		root_rot = Vector3(-0.14, vib * 0.8, vib)
+		n0_rot = Vector3(-0.28, vib, 0.0)
+		n1_rot = Vector3(-0.18, -vib, 0.0)
+		n2_rot = Vector3(-0.08, 0.0, 0.0)
+		head_rot = Vector3(-0.16, 0.0, 0.0)
+		jaw_deg = 24.0 + sin(t * 28.0) * 3.0
+		breath_vis = true
+		breath_scale = 0.48 + sin(t * 28.0) * 0.12
+		arm_l_rot = Vector3(-0.28, -0.36, -0.32)
+		arm_r_rot = Vector3(-0.28, 0.36, 0.32)
+		tail_wave_freq = 18.0
+		tail_wave_amp_y = 0.10
+		tail_wave_amp_x = 0.06
+		tail_pitch_bias = 0.06
+		cloud_speed = 7.0
+		cloud_spread = 1.18
+
+	elif state == 15: # AIMING: focused snake-like targeting lock
+		blend = clampf(dt * 16.0, 0.0, 1.0)
+		root_pos = Vector3(0.0, 0.05 + sin(t * 5.0) * 0.02, 0.06)
+		root_rot = Vector3(0.06, 0.0, 0.0)
+		n0_rot = Vector3(-0.18, 0.0, 0.0)
+		n1_rot = Vector3(0.28, 0.0, 0.0)
+		n2_rot = Vector3(-0.08, 0.0, 0.0)
+		head_rot = Vector3(-0.08, 0.0, 0.0)
+		jaw_deg = 16.0
+		breath_vis = true
+		breath_scale = 0.24 + sin(t * 14.0) * 0.04
+		arm_l_rot = Vector3(-0.34, -0.44, -0.32)
+		arm_r_rot = Vector3(-0.34, 0.44, 0.32)
+		tail_wave_freq = 5.0
+		tail_wave_amp_y = 0.12
+		tail_wave_amp_x = 0.05
+		whisker_sweep = 0.24
+		cloud_speed = 4.2
+
+	elif not on_floor: # JUMP / AIRBORNE: ascending coiled spiral arch
+		blend = clampf(dt * 14.0, 0.0, 1.0)
+		var air_swirl: float = sin(t * 4.5)
+		root_pos = Vector3(air_swirl * 0.06, 0.28 + sin(t * 3.8) * 0.06, -0.04)
+		root_rot = Vector3(-0.24, air_swirl * 0.14, air_swirl * 0.10)
+		n0_rot = Vector3(-0.22, air_swirl * 0.08, 0.0)
+		n1_rot = Vector3(-0.18, -air_swirl * 0.06, 0.0)
+		n2_rot = Vector3(0.08, 0.0, 0.0)
+		head_rot = Vector3(-0.12, 0.0, 0.0)
+		jaw_deg = 18.0 + sin(t * 6.0) * 4.0
+		arm_l_rot = Vector3(-0.42, -0.45, -0.42)
+		arm_r_rot = Vector3(-0.42, 0.45, 0.42)
+		fore_l_rot = Vector3(-0.20, -0.18, 0.0)
+		fore_r_rot = Vector3(-0.20, 0.18, 0.0)
+		hind_l_rot = Vector3(-0.22, 0.0, -0.28)
+		hind_r_rot = Vector3(-0.22, 0.0, 0.28)
+		tail_wave_freq = 5.5
+		tail_wave_amp_y = 0.26
+		tail_wave_amp_x = 0.14
+		tail_phase_step = 0.82
+		tail_pitch_bias = 0.08
+		tail_yaw_bias = sin(t * 2.0) * 0.06
+		whisker_sweep = 0.26
+		cloud_speed = 4.8
+		cloud_spread = 1.15
+
+	elif state == 3: # BRAKE: air-brake flare
+		blend = clampf(dt * 16.0, 0.0, 1.0)
+		root_pos = Vector3(0.0, 0.06, -0.12)
+		root_rot = Vector3(-0.24, 0.0, 0.0)
+		n0_rot = Vector3(0.12, 0.0, 0.0)
+		n1_rot = Vector3(0.10, 0.0, 0.0)
+		head_rot = Vector3(-0.14, 0.0, 0.0)
+		jaw_deg = 22.0
+		arm_l_rot = Vector3(-0.68, -0.42, -0.36)
+		arm_r_rot = Vector3(-0.68, 0.42, 0.36)
+		hind_l_rot = Vector3(-0.40, 0.0, -0.18)
+		hind_r_rot = Vector3(-0.40, 0.0, 0.18)
+		tail_wave_freq = 6.0
+		tail_wave_amp_y = 0.24
+		whisker_sweep = 0.12
+		cloud_speed = 4.5
+
+	elif state == 1: # MOVE: active Eastern dragon serpentine swimming
+		var spd_c: float = clampf(spd_ratio, 0.4, 1.4)
+		var swim_f: float = 5.4 * spd_c
+		var swim_s: float = sin(t * swim_f)
+		var swim_c: float = cos(t * swim_f)
+		root_pos = Vector3(swim_s * 0.075 * spd_c, sin(t * swim_f * 2.0) * 0.05, 0.08)
+		root_rot = Vector3(0.11 + cos(t * swim_f * 2.0) * 0.04, swim_s * 0.12, -swim_s * 0.08)
+		n0_rot = Vector3(0.16 + sin(t * swim_f * 2.0) * 0.06, sin(t * swim_f - 0.6) * 0.14, 0.0)
+		n1_rot = Vector3(0.10 + sin(t * swim_f * 2.0 - 0.7) * 0.06, sin(t * swim_f - 1.2) * 0.14, 0.0)
+		n2_rot = Vector3(-0.08, sin(t * swim_f - 1.8) * 0.10, 0.0)
+		head_rot = Vector3(-0.16 - sin(t * swim_f * 2.0) * 0.04, -swim_s * 0.10, swim_s * 0.05)
+		jaw_deg = 15.0 + sin(t * swim_f * 2.0) * 4.0
+		# Front arms & hind legs paddle alternately like a sky-dragon swimming through clouds
+		arm_l_rot = Vector3(0.10 + swim_s * 0.42, -0.10 + swim_c * 0.12, -0.18)
+		arm_r_rot = Vector3(0.10 - swim_s * 0.42, 0.10 + swim_c * 0.12, 0.18)
+		fore_l_rot = Vector3(0.12 - swim_c * 0.24, 0.08, 0.0)
+		fore_r_rot = Vector3(0.12 + swim_c * 0.24, -0.08, 0.0)
+		hind_l_rot = Vector3(0.32 - swim_s * 0.42, 0.0, -0.12)
+		hind_r_rot = Vector3(0.32 + swim_s * 0.42, 0.0, 0.12)
+		tail_wave_freq = 6.2 * spd_c
+		tail_wave_amp_y = 0.28 * clampf(spd_ratio, 0.6, 1.3)
+		tail_wave_amp_x = 0.11
+		tail_phase_step = 0.80
+		whisker_sweep = 0.22 * spd_c
+		cloud_speed = 4.2 * spd_c
 
 	# --- Apply Smooth Interpolations ---
 	if is_instance_valid(dragon_root):
 		dragon_root.position = dragon_root.position.lerp(root_pos, blend)
-		dragon_root.rotation = dragon_root.rotation.lerp(root_rot, blend)
+		if keep_spin_angle:
+			dragon_root.rotation = dragon_root.rotation.lerp(root_rot, blend)
+		else:
+			dragon_root.rotation.y = wrapf(dragon_root.rotation.y, -PI, PI)
+			dragon_root.rotation.z = wrapf(dragon_root.rotation.z, -PI, PI)
+			dragon_root.rotation = dragon_root.rotation.lerp(root_rot, blend)
 	if is_instance_valid(neck_0):
 		neck_0.rotation = neck_0.rotation.lerp(n0_rot, blend)
 	if is_instance_valid(neck_1):
@@ -931,6 +1342,23 @@ static func animate(
 		breath_core.rotation.y += dt * (6.0 if breath_vis else 1.0)
 	if is_instance_valid(tail_root):
 		tail_root.rotation = tail_root.rotation.lerp(tail_rot, blend)
+
+	# State-driven propagating serpentine wave across all 10 tail segments
+	for si in mini(tail_nodes.size(), tail_rots.size()):
+		var seg: Node3D = tail_nodes[si] as Node3D
+		if is_instance_valid(seg):
+			var br: Vector3 = tail_rots[si] as Vector3
+			var wave_u: float = 0.55 + 0.65 * (float(si) / 9.0)
+			var w_sin: float = sin(t * tail_wave_freq - float(si) * tail_phase_step)
+			var w_cos: float = cos(t * tail_wave_freq - float(si) * tail_phase_step)
+			var bias_mask: float = 1.0 if (not is_guard_coil or si >= 3) else 0.35
+			var seg_target := Vector3(
+				br.x + tail_pitch_bias * bias_mask + w_cos * tail_wave_amp_x * wave_u,
+				br.y + tail_yaw_bias * bias_mask + w_sin * tail_wave_amp_y * wave_u,
+				br.z + tail_roll_bias * bias_mask + w_sin * tail_wave_amp_y * 0.22 * wave_u
+			)
+			seg.rotation = seg.rotation.lerp(seg_target, blend)
+
 	if is_instance_valid(f_arm_l):
 		f_arm_l.rotation = f_arm_l.rotation.lerp(arm_l_rot, blend)
 	if is_instance_valid(f_arm_r):
@@ -944,13 +1372,13 @@ static func animate(
 	if is_instance_valid(h_leg_r):
 		h_leg_r.rotation = h_leg_r.rotation.lerp(hind_r_rot, blend)
 
-	# Whisker wind-flutter
+	# Whisker wind-flutter (+side sweeps whiskers backward -Z and inward)
 	for wi in whiskers.size():
 		var w_node: Node3D = whiskers[wi] as Node3D
 		if is_instance_valid(w_node):
 			var side: float = float(w_node.get_meta("side", 1.0))
-			var w_flutter: float = sin(t * 4.4 + side * 1.1) * 0.16
-			var target_w := Vector3(w_flutter * 0.45, -side * whisker_sweep + w_flutter * 0.65, side * w_flutter * 0.50)
+			var w_flutter: float = sin(t * 4.4 + side * 1.1) * 0.14
+			var target_w := Vector3(w_flutter * 0.45, side * whisker_sweep + w_flutter * 0.65, side * w_flutter * 0.50)
 			w_node.rotation = w_node.rotation.lerp(target_w, blend)
 
 	# Homuragumo cloud ribbon mystical billowing
