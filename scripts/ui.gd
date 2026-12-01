@@ -104,6 +104,8 @@ var _p_awk_val_lbl: Label
 var _p_awk_btn: Button
 var _p_item_chip: PanelContainer
 var _p_item_lbl: Label
+var _p_pve_chip: PanelContainer
+var _p_pve_lbl: Label
 var _p_badge_style: StyleBoxFlat = null
 var _last_p_style_id: int = -1
 var _last_p_acc_id: int = -1
@@ -117,9 +119,13 @@ var _dummy_btn: Button
 var _match_menu_btn: Button
 var _boss_panel: PanelContainer
 var _boss_name_lbl: Label
+var _boss_phase_lbl: Label
 var _boss_hp_bar: ProgressBar
 var _boss_hp_trail: ProgressBar
 var _boss_hp_lbl: Label
+var _boss_stagger_bar: ProgressBar
+var _boss_stagger_fill: StyleBoxFlat
+var _boss_stagger_lbl: Label
 var _boss_fighter: FighterBase = null
 
 # Top-Right Dynamic Opponents / Allies Stack
@@ -191,6 +197,16 @@ var _lobby_normal_container: VBoxContainer
 var _lobby_challenge_container: VBoxContainer
 var _lobby_challenge_stage: ArenaBuilder.StageId = ArenaBuilder.StageId.SKY_ARENA
 var _lobby_chal_stage_btns: Dictionary = {}
+var _chal_dynamic_vbox: VBoxContainer
+var _lobby_rank_lbl: Label
+var _lobby_currency_lbl: Label
+var _lobby_enh_title_lbl: Label
+var _lobby_enh_bonus_lbl: Label
+var _lobby_enh_pity_bar: ProgressBar
+var _lobby_enh_rate_lbl: Label
+var _lobby_enh_cost_lbl: Label
+var _lobby_enh_btn: Button
+var _lobby_enh_feedback_lbl: Label
 var _lobby_preview: Dictionary = {}
 var _lobby_loadout_lbl: Label
 var _lobby_univ_lbl: Label
@@ -263,6 +279,44 @@ var _myroom_acc_grid: GridContainer
 var _myroom_acc_btns: Dictionary = {}
 var _myroom_active_univ: String = "전체"
 var _myroom_done_btn: Button
+var _myroom_currency_lbl: Label
+var _myroom_enh_title_lbl: Label
+var _myroom_enh_aura_lbl: Label
+var _myroom_enh_bonus_lbl: Label
+var _myroom_enh_pity_bar: ProgressBar
+var _myroom_enh_pity_lbl: Label
+var _myroom_enh_cost_lbl: Label
+var _myroom_enh_btn: Button
+var _myroom_enh_feedback_lbl: Label
+
+# Screen 4: In-Game PVE 3-Choice Roguelite Buff Modal (_pve_buff_overlay)
+var _pve_buff_overlay: ColorRect
+var _pve_buff_title_lbl: Label
+var _pve_buff_sub_lbl: Label
+var _pve_buff_card_btns: Array[Button] = []
+var _pve_buff_card_titles: Array[Label] = []
+var _pve_buff_card_rarities: Array[Label] = []
+var _pve_buff_card_descs: Array[Label] = []
+var _pve_buff_card_stacks: Array[Label] = []
+var _pve_buff_card_stripes: Array[ColorRect] = []
+var _pve_buff_choices_cache: Array[Dictionary] = []
+var _pve_buff_cashout_btn: Button
+
+# Screen 5: PVE S/A/B/C Rank & Reward Settlement Modal (_pve_result_overlay)
+var _pve_result_overlay: ColorRect
+var _pve_res_banner_lbl: Label
+var _pve_res_mode_lbl: Label
+var _pve_res_rank_lbl: Label
+var _pve_res_rank_title_lbl: Label
+var _pve_res_score_lbl: Label
+var _pve_res_record_lbl: Label
+var _pve_res_rewards_lbl: Label
+var _pve_res_level_lbl: Label
+var _pve_res_buffs_lbl: Label
+var _pve_res_retry_btn: Button
+var _pve_res_lobby_btn: Button
+var _pve_res_train_btn: Button
+var _last_pve_summary: Dictionary = {}
 
 func _ready() -> void:
 	_ui_theme = _build_theme()
@@ -301,6 +355,28 @@ func bind_main(main_ref: MainGame) -> void:
 			_refresh_room_overlay()
 		)
 		_main.net.host_migrated.connect(_on_net_host_migrated)
+
+	if _main and _main.progression:
+		var prog := _main.progression
+		if not prog.currencies_changed.is_connected(_on_progression_currencies_changed):
+			prog.currencies_changed.connect(_on_progression_currencies_changed)
+		if not prog.leveled_up.is_connected(_on_progression_leveled_up):
+			prog.leveled_up.connect(_on_progression_leveled_up)
+		if not prog.accessory_enhanced.is_connected(_on_progression_accessory_enhanced):
+			prog.accessory_enhanced.connect(_on_progression_accessory_enhanced)
+		if not prog.mission_updated.is_connected(_on_progression_mission_event):
+			prog.mission_updated.connect(_on_progression_mission_event)
+		if not prog.mission_claimed.is_connected(_on_progression_mission_claimed):
+			prog.mission_claimed.connect(_on_progression_mission_claimed)
+		if not prog.profile_loaded.is_connected(_on_progression_profile_loaded):
+			prog.profile_loaded.connect(_on_progression_profile_loaded)
+	if _main and _main.pve:
+		if not _main.pve.buff_applied.is_connected(_on_pve_buff_applied_refresh):
+			_main.pve.buff_applied.connect(_on_pve_buff_applied_refresh)
+
+	_refresh_currency_bar()
+	_refresh_enhancement_panels()
+	_rebuild_challenge_pve_list()
 
 	if NetManager.get_web_query_param("room") != "":
 		if _room_overlay and not _room_overlay.visible:
@@ -362,7 +438,19 @@ func refresh_mode_ui() -> void:
 			MainGame.GameMode.TEAM_2V2:
 				_mode_pill_lbl.text = "2:2 팀전  |  %s  |  %d스톡" % [_short_stage_name(_main.selected_stage), _main.match_stocks]
 			MainGame.GameMode.CHALLENGE:
-				_mode_pill_lbl.text = "챌린지 W%d/%d  |  %d점  |  %s" % [_main.challenge_wave, MainGame.MAX_CHALLENGE_WAVES, _main.challenge_score, _short_stage_name(_main.selected_stage)]
+				var ch_tag := "스토리 W%d/%d" % [_main.challenge_wave, MainGame.MAX_CHALLENGE_WAVES]
+				if _main.pve and _main.pve.run_active:
+					var wcfg := _main.pve.get_current_wave_config()
+					var wt := str(wcfg.get("title", ""))
+					if wt != "":
+						ch_tag = "W%d/%d %s" % [_main.challenge_wave, MainGame.MAX_CHALLENGE_WAVES, wt]
+				_mode_pill_lbl.text = "%s  |  %d점  |  %s" % [ch_tag, _main.challenge_score, _short_stage_name(_main.selected_stage)]
+			MainGame.GameMode.TOWER:
+				var fl := _main.pve.current_floor if (_main.pve and _main.pve.current_floor > 0) else maxi(1, _main.challenge_wave)
+				var best_f := _main.progression.best_tower_floor if _main.progression else 0
+				_mode_pill_lbl.text = "무한의 탑 %d층  |  최고 %d층  |  %s" % [fl, best_f, _short_stage_name(_main.selected_stage)]
+			MainGame.GameMode.RAID:
+				_mode_pill_lbl.text = "보스 레이드  |  %s" % _short_stage_name(_main.selected_stage)
 		if _main.is_online_match and _main.net and _main.net.current_ping_ms >= 0:
 			_mode_pill_lbl.text += "  |  %dms" % _main.net.current_ping_ms
 	_update_dummy_btn_label()
@@ -469,6 +557,10 @@ func show_lobby() -> void:
 		return
 	_room_overlay.visible = false
 	_myroom_overlay.visible = false
+	if _pve_buff_overlay:
+		_pve_buff_overlay.visible = false
+	if _pve_result_overlay:
+		_pve_result_overlay.visible = false
 	_lobby_overlay.visible = true
 	if _hud_layer:
 		_hud_layer.visible = false
@@ -488,6 +580,10 @@ func toggle_waiting_room() -> void:
 		return
 	_lobby_overlay.visible = false
 	_myroom_overlay.visible = false
+	if _pve_buff_overlay:
+		_pve_buff_overlay.visible = false
+	if _pve_result_overlay:
+		_pve_result_overlay.visible = false
 	_room_overlay.visible = true
 	if _hud_layer:
 		_hud_layer.visible = false
@@ -509,6 +605,10 @@ func toggle_myroom() -> void:
 		return
 	_lobby_overlay.visible = false
 	_room_overlay.visible = false
+	if _pve_buff_overlay:
+		_pve_buff_overlay.visible = false
+	if _pve_result_overlay:
+		_pve_result_overlay.visible = false
 	_myroom_overlay.visible = true
 	if _hud_layer:
 		_hud_layer.visible = false
@@ -525,6 +625,10 @@ func close_all_modals() -> void:
 		_room_overlay.visible = false
 	if _myroom_overlay:
 		_myroom_overlay.visible = false
+	if _pve_buff_overlay:
+		_pve_buff_overlay.visible = false
+	if _pve_result_overlay:
+		_pve_result_overlay.visible = false
 	if _hud_layer:
 		_hud_layer.visible = true
 	if _main:
@@ -541,6 +645,11 @@ func handle_escape() -> bool:
 		if foc is LineEdit:
 			vp.gui_release_focus()
 			return true
+	if _pve_buff_overlay != null and _pve_buff_overlay.visible:
+		return true
+	if _pve_result_overlay != null and _pve_result_overlay.visible:
+		show_lobby()
+		return true
 	if _lobby_overlay != null and _lobby_overlay.visible:
 		return true
 	return false
@@ -565,10 +674,24 @@ func _sync_preview_viewports() -> void:
 		room_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if want_room else SubViewport.UPDATE_DISABLED
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _hud_layer == null or not _hud_layer.visible:
-		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var kc: Key = event.keycode
+		if _pve_buff_overlay != null and _pve_buff_overlay.visible:
+			var picked_idx := -1
+			if kc == KEY_1 or kc == KEY_KP_1:
+				picked_idx = 0
+			elif kc == KEY_2 or kc == KEY_KP_2:
+				picked_idx = 1
+			elif kc == KEY_3 or kc == KEY_KP_3:
+				picked_idx = 2
+			if picked_idx >= 0 and picked_idx < _pve_buff_choices_cache.size():
+				_on_pve_buff_card_pressed(picked_idx)
+				var vp_b := get_viewport()
+				if vp_b:
+					vp_b.set_input_as_handled()
+			return
+		if _hud_layer == null or not _hud_layer.visible:
+			return
 		if kc == KEY_TAB or kc == KEY_H:
 			var vp := get_viewport()
 			if vp and vp.gui_get_focus_owner() is LineEdit:
@@ -834,13 +957,17 @@ func show_event_banner(text: String, duration: float = 1.5, color: Color = COL_G
 func show_match_result(player_won: bool) -> void:
 	show_match_result_custom("YOU WIN!" if player_won else "YOU LOSE!", player_won)
 
-func show_match_result_custom(title: String, player_won: bool) -> void:
+func show_match_result_custom(title: String, player_won: bool, reward_subtitle: String = "") -> void:
 	_match_ended = true
 	_banner_timer = 0.0
 	_banner_lbl.text = title
 	_banner_lbl.add_theme_color_override("font_color", COL_GREEN if player_won else COL_CRIMSON)
 	var is_guest_online := (_main != null and _main.net != null and _main.net.is_online() and not _main.net.is_host())
-	_sub_banner_lbl.text = "방장이 재경기를 시작하거나 대기방으로 이동할 때까지 대기하세요" if is_guest_online else "R 키로 즉시 재경기하거나 아래 버튼을 선택하세요"
+	var base_sub := "방장이 재경기를 시작하거나 대기방으로 이동할 때까지 대기하세요" if is_guest_online else "R 키로 즉시 재경기하거나 아래 버튼을 선택하세요"
+	if reward_subtitle != "":
+		_sub_banner_lbl.text = "%s\n%s" % [reward_subtitle, base_sub]
+	else:
+		_sub_banner_lbl.text = base_sub
 	_sub_banner_lbl.visible = true
 	_result_btn_row.visible = true
 	_banner_panel.visible = true
@@ -852,6 +979,10 @@ func reset_banners() -> void:
 	_banner_panel.visible = false
 	_sub_banner_lbl.visible = false
 	_result_btn_row.visible = false
+	if _pve_buff_overlay:
+		_pve_buff_overlay.visible = false
+	if _pve_result_overlay:
+		_pve_result_overlay.visible = false
 	_cutin_timer = 0.0
 	if _cutin_root:
 		_cutin_root.visible = false
@@ -1029,6 +1160,29 @@ func _refresh_hud() -> void:
 		else:
 			_p_item_chip.visible = false
 
+		if _p_pve_chip and _p_pve_lbl:
+			var is_pve_now := (_main != null and (_main.current_mode in [MainGame.GameMode.CHALLENGE, MainGame.GameMode.TOWER, MainGame.GameMode.RAID]))
+			if is_pve_now and _main.pve != null:
+				var mods := _main.pve.get_aggregated_modifiers()
+				var enh_lv := _main.progression.get_enhance_level(_player.accessory_id) if _main.progression else 0
+				var sh_i := int(ceil(_player.pve_shield_hp)) if "pve_shield_hp" in _player else 0
+				var b_cnt := int(mods.get("buff_count", 0))
+				var atk_m := float(mods.get("atk_mult", 1.0)) * (_player.pve_atk_mult if "pve_atk_mult" in _player else 1.0)
+				var parts: Array[String] = []
+				if enh_lv > 0:
+					parts.append("강화+%d" % enh_lv)
+				if sh_i > 0:
+					parts.append("실드 %d" % sh_i)
+				if b_cnt > 0:
+					parts.append("버프 %d종" % b_cnt)
+				if atk_m > 1.01:
+					parts.append("ATK×%.2f" % atk_m)
+				_p_pve_chip.visible = not parts.is_empty()
+				if _p_pve_chip.visible:
+					_p_pve_lbl.text = "PVE | " + " · ".join(parts)
+			else:
+				_p_pve_chip.visible = false
+
 		if style_changed or acc_changed or awk_changed:
 			_last_p_style_id = int(_player.style_id)
 			_last_p_acc_id = int(_player.accessory_id)
@@ -1058,6 +1212,7 @@ func _refresh_hud() -> void:
 		_boss_hp_bar.value = _boss_fighter.hp
 		_boss_hp_trail.max_value = _boss_fighter.max_hp
 		_boss_hp_lbl.text = "%d / %d" % [int(ceil(_boss_fighter.hp)), int(_boss_fighter.max_hp)]
+		refresh_pve_boss_hud()
 
 	var max_s := _main.match_stocks if _main else 3
 	var hq_flag := (_main != null and _main.current_mode == MainGame.GameMode.HQ_TRAINING)
@@ -1075,6 +1230,55 @@ func _refresh_hud() -> void:
 		refs["gd_bar"].value = f.guard_hp
 		refs["gd_fill"].bg_color = _guard_color(f_gd_ratio)
 		refs["stocks_lbl"].text = "∞" if hq_flag else _format_stocks(f.stocks, max_s)
+
+func refresh_pve_boss_hud() -> void:
+	if _boss_panel == null:
+		return
+	var has_boss := is_instance_valid(_boss_fighter) and not _boss_fighter.is_dead_or_respawning
+	if not has_boss:
+		_boss_panel.visible = false
+		return
+	_boss_panel.visible = true
+	_boss_hp_bar.max_value = _boss_fighter.max_hp
+	_boss_hp_bar.value = _boss_fighter.hp
+	_boss_hp_trail.max_value = _boss_fighter.max_hp
+	_boss_hp_lbl.text = "%d / %d" % [int(ceil(_boss_fighter.hp)), int(_boss_fighter.max_hp)]
+
+	var bstate: Dictionary = _main.pve.get_boss_state() if (_main and _main.pve) else {}
+	var has_pve_boss := (not bstate.is_empty() and str(bstate.get("id", "")) != "")
+	if _boss_phase_lbl:
+		_boss_phase_lbl.visible = has_pve_boss
+		if has_pve_boss:
+			if bool(bstate.get("is_staggered", false)):
+				_boss_phase_lbl.text = "GROGGY!! ×1.65"
+				_boss_phase_lbl.add_theme_color_override("font_color", COL_GOLD)
+			elif bool(bstate.get("is_invulnerable", false)):
+				_boss_phase_lbl.text = "각성 무적!"
+				_boss_phase_lbl.add_theme_color_override("font_color", COL_ORANGE)
+			elif bool(bstate.get("is_phase2", false)):
+				_boss_phase_lbl.text = "PHASE 2"
+				_boss_phase_lbl.add_theme_color_override("font_color", COL_CRIMSON.lightened(0.25))
+			else:
+				_boss_phase_lbl.text = "PHASE 1"
+				_boss_phase_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
+	if _boss_stagger_bar and _boss_stagger_lbl:
+		var st_row := _boss_stagger_bar.get_parent() as Control
+		if st_row:
+			st_row.visible = has_pve_boss
+		if has_pve_boss:
+			var cur_st := float(bstate.get("stagger", 0.0))
+			var max_st := maxf(1.0, float(bstate.get("max_stagger", 100.0)))
+			_boss_stagger_bar.max_value = max_st
+			_boss_stagger_bar.value = cur_st
+			var ratio := clampf(cur_st / max_st, 0.0, 1.0)
+			if bool(bstate.get("is_staggered", false)):
+				_boss_stagger_lbl.text = "BREAK!"
+				if _boss_stagger_fill:
+					_boss_stagger_fill.bg_color = COL_CRIMSON
+			else:
+				_boss_stagger_lbl.text = "%d%%" % int(round(ratio * 100.0))
+				if _boss_stagger_fill:
+					_boss_stagger_fill.bg_color = COL_ORANGE if ratio >= 0.75 else COL_GOLD
 
 func _guard_color(ratio: float) -> Color:
 	if ratio >= 0.70:
@@ -1122,6 +1326,8 @@ func _build_ui() -> void:
 	_build_lobby_screen(_root)
 	_build_waiting_room_screen(_root)
 	_build_myroom_screen(_root)
+	_build_pve_buff_modal(_root)
+	_build_pve_result_modal(_root)
 
 # ==============================================================================
 # IN-MATCH HUD (Naruto Storm Angled Gauges + Universe-Switched 18-Accessory Dock)
@@ -1224,6 +1430,22 @@ func _build_in_match_hud(parent: Control) -> void:
 	UIShonenTheme.style_bold_label(_p_item_lbl, 11, COL_GOLD, 2)
 	_p_item_chip.add_child(_p_item_lbl)
 
+	_p_pve_chip = PanelContainer.new()
+	_p_pve_chip.visible = false
+	var pve_st := StyleBoxFlat.new()
+	pve_st.bg_color = Color(0.10, 0.18, 0.28, 0.92)
+	pve_st.border_color = COL_CYAN
+	pve_st.set_border_width_all(2)
+	pve_st.set_corner_radius_all(2)
+	pve_st.set_content_margin_all(4)
+	_p_pve_chip.add_theme_stylebox_override("panel", pve_st)
+	lv.add_child(_p_pve_chip)
+	_p_pve_lbl = Label.new()
+	_p_pve_lbl.clip_text = true
+	_p_pve_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UIShonenTheme.style_bold_label(_p_pve_lbl, 10, COL_CYAN.lightened(0.25), 1)
+	_p_pve_chip.add_child(_p_pve_lbl)
+
 	# 2) Top-Center Stack: Mode Pill + HQ Dock / Match Button + Boss Bar
 	var top_center := VBoxContainer.new()
 	top_center.anchor_left = 0.5
@@ -1311,12 +1533,19 @@ func _build_in_match_hud(parent: Control) -> void:
 	bv.add_theme_constant_override("separation", 4)
 	_boss_panel.add_child(bv)
 	var b_top := HBoxContainer.new()
+	b_top.add_theme_constant_override("separation", 6)
 	bv.add_child(b_top)
 	_boss_name_lbl = Label.new()
 	_boss_name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_boss_name_lbl.clip_text = true
+	_boss_name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_boss_name_lbl.add_theme_font_size_override("font_size", 14)
 	_boss_name_lbl.add_theme_color_override("font_color", COL_GOLD)
 	b_top.add_child(_boss_name_lbl)
+	_boss_phase_lbl = Label.new()
+	_boss_phase_lbl.visible = false
+	UIShonenTheme.style_bold_label(_boss_phase_lbl, 11, COL_ORANGE, 2)
+	b_top.add_child(_boss_phase_lbl)
 	_boss_hp_lbl = Label.new()
 	_boss_hp_lbl.add_theme_font_size_override("font_size", 13)
 	_boss_hp_lbl.add_theme_color_override("font_color", COL_TEXT)
@@ -1325,6 +1554,12 @@ func _build_in_match_hud(parent: Control) -> void:
 	_boss_hp_bar = b_hp["bar"]
 	_boss_hp_trail = b_hp["trail"]
 	bv.add_child(b_hp["container"])
+	var b_st := _make_slim_bar_row("BRK", COL_GOLD, 7, true, 30, true, 54)
+	_boss_stagger_bar = b_st["bar"]
+	_boss_stagger_fill = b_st["fill"]
+	_boss_stagger_lbl = b_st["val"]
+	(b_st["container"] as Control).visible = false
+	bv.add_child(b_st["container"])
 
 	# 3) Top-Right Dynamic Opponents / Allies Stack (offset_right = -24 keeps skewed gauges inside!)
 	_others_container = VBoxContainer.new()
@@ -2453,10 +2688,21 @@ func _build_lobby_screen(parent: Control) -> void:
 	rank_panel.add_theme_stylebox_override("panel", rst)
 	top_h.add_child(rank_panel)
 
-	var rank_lbl := Label.new()
-	rank_lbl.text = "LV.12 에이스  //  12,400 GM"
-	UIShonenTheme.style_bold_label(rank_lbl, 12, COL_GOLD, 2)
-	rank_panel.add_child(rank_lbl)
+	var rank_v := VBoxContainer.new()
+	rank_v.add_theme_constant_override("separation", 1)
+	rank_panel.add_child(rank_v)
+
+	_lobby_rank_lbl = Label.new()
+	_lobby_rank_lbl.text = "LV.1 루키  (XP 0 / 100)"
+	_lobby_rank_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	UIShonenTheme.style_bold_label(_lobby_rank_lbl, 11, COL_GOLD, 2)
+	rank_v.add_child(_lobby_rank_lbl)
+
+	_lobby_currency_lbl = Label.new()
+	_lobby_currency_lbl.text = "500 GM · 강화석 5 · 보스코어 0 · 크리스탈 50"
+	_lobby_currency_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	UIShonenTheme.style_bold_label(_lobby_currency_lbl, 11, UIShonenTheme.COL_IVORY, 2)
+	rank_v.add_child(_lobby_currency_lbl)
 
 	# --- MIDDLE 2-COLUMN BODY ---
 	var mid_h := HBoxContainer.new()
@@ -2539,6 +2785,67 @@ func _build_lobby_screen(parent: Control) -> void:
 		sv.add_child(srow["container"])
 		_lobby_stat_bars[key] = bar
 		_lobby_stat_vals[key] = srow["val"]
+
+	# Compact Accessory Enhancement Strip (PVE Stats + Pity + PVP Fair Play Badge)
+	var l_enh_box := _make_sub_panel(COL_GOLD)
+	lv.add_child(l_enh_box)
+	var l_enh_v := VBoxContainer.new()
+	l_enh_v.add_theme_constant_override("separation", 3)
+	l_enh_box.add_child(l_enh_v)
+
+	var l_enh_r1 := HBoxContainer.new()
+	l_enh_r1.add_theme_constant_override("separation", 6)
+	l_enh_v.add_child(l_enh_r1)
+	_lobby_enh_title_lbl = Label.new()
+	_lobby_enh_title_lbl.text = "장비 +0 (기본)"
+	_lobby_enh_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lobby_enh_title_lbl.clip_text = true
+	_lobby_enh_title_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UIShonenTheme.style_bold_label(_lobby_enh_title_lbl, 11, COL_GOLD, 1)
+	l_enh_r1.add_child(_lobby_enh_title_lbl)
+
+	_lobby_enh_bonus_lbl = Label.new()
+	_lobby_enh_bonus_lbl.text = "PVE +0%"
+	UIShonenTheme.style_bold_label(_lobby_enh_bonus_lbl, 10, COL_CYAN, 1)
+	l_enh_r1.add_child(_lobby_enh_bonus_lbl)
+
+	var l_fp_lbl := Label.new()
+	l_fp_lbl.text = "[PVP 공정 평준화]"
+	UIShonenTheme.style_bold_label(l_fp_lbl, 9, COL_GREEN, 1)
+	l_enh_r1.add_child(l_fp_lbl)
+
+	var l_enh_r2 := HBoxContainer.new()
+	l_enh_r2.add_theme_constant_override("separation", 6)
+	l_enh_v.add_child(l_enh_r2)
+	var l_pity_row := _make_slim_bar_row("기운", COL_GOLD, 8, false, 28, false, 0)
+	_lobby_enh_pity_bar = l_pity_row["bar"]
+	_lobby_enh_pity_bar.max_value = 100.0
+	l_enh_r2.add_child(l_pity_row["container"])
+	(l_pity_row["container"] as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lobby_enh_rate_lbl = Label.new()
+	_lobby_enh_rate_lbl.text = "0% | 100%"
+	UIShonenTheme.style_bold_label(_lobby_enh_rate_lbl, 10, COL_TEXT, 1)
+	l_enh_r2.add_child(_lobby_enh_rate_lbl)
+	_lobby_enh_btn = _make_compact_pill_btn("⚡ 강화", COL_ORANGE)
+	_lobby_enh_btn.custom_minimum_size = Vector2(76, 22)
+	_lobby_enh_btn.pressed.connect(func() -> void: _on_enhance_pressed(false))
+	l_enh_r2.add_child(_lobby_enh_btn)
+
+	var l_enh_r3 := HBoxContainer.new()
+	l_enh_r3.add_theme_constant_override("separation", 6)
+	l_enh_v.add_child(l_enh_r3)
+	_lobby_enh_cost_lbl = Label.new()
+	_lobby_enh_cost_lbl.text = "비용: 100 GM · 강화석 1"
+	_lobby_enh_cost_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lobby_enh_cost_lbl.clip_text = true
+	_lobby_enh_cost_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UIShonenTheme.style_bold_label(_lobby_enh_cost_lbl, 10, COL_SUBTEXT, 1)
+	l_enh_r3.add_child(_lobby_enh_cost_lbl)
+	_lobby_enh_feedback_lbl = Label.new()
+	_lobby_enh_feedback_lbl.text = ""
+	_lobby_enh_feedback_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	UIShonenTheme.style_bold_label(_lobby_enh_feedback_lbl, 10, COL_GREEN, 1)
+	l_enh_r3.add_child(_lobby_enh_feedback_lbl)
 
 	# Inline Class Style Row (F1~F4)
 	var style_row := HBoxContainer.new()
@@ -2765,65 +3072,11 @@ func _build_lobby_screen(parent: Control) -> void:
 	chal_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_lobby_challenge_container.add_child(chal_scroll)
 
-	var chal_vbox := VBoxContainer.new()
-	chal_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	chal_vbox.add_theme_constant_override("separation", 10)
-	chal_scroll.add_child(chal_vbox)
-
-	chal_vbox.add_child(_make_challenge_card(
-		"연습장  (자유 훈련 모드)",
-		"[연습모드 · 무한 MP]",
-		"무한 MP · 연습 샌드백(대기/가드/반격 전환) · [내 정보]에서 고른 19종 액세서리 & Q각성 자유 테스트!",
-		COL_GREEN,
-		"연습장 입장",
-		func() -> void:
-			if _main:
-				_main.selected_stage = _lobby_challenge_stage
-				close_all_modals()
-				_main.start_mode(MainGame.GameMode.HQ_TRAINING),
-		"대기방 설정",
-		func() -> void:
-			if _main:
-				_main.current_mode = MainGame.GameMode.HQ_TRAINING
-				_main.selected_stage = _lobby_challenge_stage
-			_room_selected_title = "[연습장] 자유 훈련 모드"
-			toggle_waiting_room()
-	))
-
-	chal_vbox.add_child(_make_challenge_card(
-		"챌린지 : 3-WAVE 보스 러시",
-		"[3-WAVE BOSS]",
-		"WAVE 1 수련생 → WAVE 2 뇌전 암부×밀짚 해적 → FINAL BOSS 백수 카이도우 (HP 230 · 청룡 각성) 연속 토벌!",
-		COL_GOLD,
-		"챌린지 시작",
-		func() -> void:
-			if _main:
-				_main.selected_stage = _lobby_challenge_stage
-				close_all_modals()
-				_main.start_mode(MainGame.GameMode.CHALLENGE),
-		"대기방 설정",
-		func() -> void:
-			if _main:
-				_main.current_mode = MainGame.GameMode.CHALLENGE
-				_main.selected_stage = _lobby_challenge_stage
-			_room_selected_title = "[챌린지] 3-WAVE 보스 러시"
-			toggle_waiting_room()
-	))
-
-	chal_vbox.add_child(_make_challenge_card(
-		"챌린지 : 네온 옥상 링아웃 서바이벌",
-		"[고난도 · 옥상 아레나]",
-		"좁은 네온 타워 옥상 무대에서 3-WAVE 보스 군단과 스릴 넘치는 초고속 링아웃 승부!",
-		COL_CRIMSON,
-		"옥상 챌린지 시작",
-		func() -> void:
-			if _main:
-				_main.selected_stage = ArenaBuilder.StageId.ROOFTOP_RING
-				close_all_modals()
-				_main.start_mode(MainGame.GameMode.CHALLENGE),
-		"",
-		Callable()
-	))
+	_chal_dynamic_vbox = VBoxContainer.new()
+	_chal_dynamic_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_chal_dynamic_vbox.add_theme_constant_override("separation", 8)
+	chal_scroll.add_child(_chal_dynamic_vbox)
+	_rebuild_challenge_pve_list()
 
 	# --- BOTTOM AREA: Persistent-Cursor Lobby Chat + Shonen Arcade CTAs ---
 	var bot_h := HBoxContainer.new()
@@ -2893,7 +3146,7 @@ func _build_lobby_screen(parent: Control) -> void:
 	_lobby_quick_btn.pressed.connect(func() -> void:
 		if _main:
 			var target := MainGame.GameMode.CHALLENGE if _lobby_main_tab == "challenge" else _main.current_mode
-			if _lobby_main_tab == "normal" and target in [MainGame.GameMode.HQ_TRAINING, MainGame.GameMode.CHALLENGE]:
+			if _lobby_main_tab == "normal" and target in [MainGame.GameMode.HQ_TRAINING, MainGame.GameMode.CHALLENGE, MainGame.GameMode.TOWER, MainGame.GameMode.RAID]:
 				target = MainGame.GameMode.DUEL_1V1
 			if _lobby_main_tab == "challenge":
 				_main.selected_stage = _lobby_challenge_stage
@@ -2915,6 +3168,8 @@ func set_lobby_main_tab(tab_key: String) -> void:
 		_lobby_normal_container.visible = not is_chal
 	if _lobby_challenge_container:
 		_lobby_challenge_container.visible = is_chal
+		if is_chal:
+			_rebuild_challenge_pve_list()
 	if _lobby_tab_normal_btn:
 		_style_nav_tab_btn(_lobby_tab_normal_btn, not is_chal, COL_ORANGE)
 	if _lobby_tab_challenge_btn:
@@ -3267,11 +3522,14 @@ func _refresh_lobby_loadout_display() -> void:
 		_set_card_btn_active(_lobby_acc_btns[a_id], a_id == _player.accessory_id, acfg.get("color", COL_GOLD), true)
 
 	_sync_preview_rig(_lobby_preview)
+	_refresh_enhancement_panels()
+	_refresh_currency_bar()
 
 func _refresh_lobby_overlay() -> void:
 	if _lobby_overlay == null:
 		return
 	_refresh_lobby_loadout_display()
+	_rebuild_challenge_pve_list()
 
 # ==============================================================================
 # SCREEN 2: FULL-SCREEN GETAMPED RED/BLUE WAITING ROOM (_room_overlay)
@@ -4270,8 +4528,16 @@ func _build_myroom_screen(parent: Control) -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.clip_text = true
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	UIShonenTheme.style_title_label(title, 19, COL_GOLD, 3)
+	UIShonenTheme.style_title_label(title, 18, COL_GOLD, 3)
 	hdr_h.add_child(title)
+
+	var m_cur_panel := _make_sub_panel(COL_GOLD)
+	hdr_h.add_child(m_cur_panel)
+	_myroom_currency_lbl = Label.new()
+	_myroom_currency_lbl.text = "LV.1 | 500 GM · 강화석 5 · 코어 0 · 크리스탈 50"
+	_myroom_currency_lbl.clip_text = true
+	UIShonenTheme.style_bold_label(_myroom_currency_lbl, 11, COL_GOLD, 1)
+	m_cur_panel.add_child(_myroom_currency_lbl)
 
 	var to_room := _make_pill_btn("게임 대기방", COL_BLUE, true)
 	to_room.pressed.connect(toggle_waiting_room)
@@ -4316,13 +4582,13 @@ func _build_myroom_screen(parent: Control) -> void:
 	_myroom_univ_chip.add_theme_color_override("font_color", COL_CRIMSON)
 	head_row.add_child(_myroom_univ_chip)
 
-	_myroom_preview = _create_3d_preview_stage(true, Vector2(270, 195))
+	_myroom_preview = _create_3d_preview_stage(true, Vector2(270, 152))
 	lv.add_child(_myroom_preview["frame"])
 
 	var stat_box := _make_sub_panel(COL_BORDER)
 	lv.add_child(stat_box)
 	var sv := VBoxContainer.new()
-	sv.add_theme_constant_override("separation", 3)
+	sv.add_theme_constant_override("separation", 2)
 	stat_box.add_child(sv)
 
 	var stat_defs := [
@@ -4334,7 +4600,7 @@ func _build_myroom_screen(parent: Control) -> void:
 	]
 	for sd in stat_defs:
 		var key: String = sd[0]
-		var row := _make_slim_bar_row(sd[1], sd[2], 11, true, 66, true)
+		var row := _make_slim_bar_row(sd[1], sd[2], 10, true, 66, true)
 		var bar: ProgressBar = row["bar"]
 		bar.max_value = 10
 		sv.add_child(row["container"])
@@ -4342,13 +4608,78 @@ func _build_myroom_screen(parent: Control) -> void:
 		_myroom_stat_vals[key] = row["val"]
 
 	var desc_box := _make_sub_panel(COL_PURPLE)
-	desc_box.custom_minimum_size = Vector2(0, 92)
+	desc_box.custom_minimum_size = Vector2(0, 62)
 	lv.add_child(desc_box)
 	_myroom_desc_lbl = Label.new()
 	_myroom_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_myroom_desc_lbl.add_theme_font_size_override("font_size", 11)
 	_myroom_desc_lbl.add_theme_color_override("font_color", COL_TEXT)
 	desc_box.add_child(_myroom_desc_lbl)
+
+	# MyRoom PVE Enhancement Panel (+0 ~ +10, Pity, Cost, PVP Fair Play Badge)
+	var m_enh_box := _make_sub_panel(COL_GOLD)
+	lv.add_child(m_enh_box)
+	var m_enh_v := VBoxContainer.new()
+	m_enh_v.add_theme_constant_override("separation", 4)
+	m_enh_box.add_child(m_enh_v)
+
+	var m_enh_top := HBoxContainer.new()
+	m_enh_top.add_theme_constant_override("separation", 6)
+	m_enh_v.add_child(m_enh_top)
+	_myroom_enh_title_lbl = Label.new()
+	_myroom_enh_title_lbl.text = "액세서리 강화 +0 / +10"
+	_myroom_enh_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_myroom_enh_title_lbl.clip_text = true
+	UIShonenTheme.style_bold_label(_myroom_enh_title_lbl, 12, COL_GOLD, 2)
+	m_enh_top.add_child(_myroom_enh_title_lbl)
+
+	_myroom_enh_aura_lbl = Label.new()
+	_myroom_enh_aura_lbl.text = "PVP 공정 평준화"
+	UIShonenTheme.style_bold_label(_myroom_enh_aura_lbl, 10, COL_GREEN, 1)
+	m_enh_top.add_child(_myroom_enh_aura_lbl)
+
+	_myroom_enh_bonus_lbl = Label.new()
+	_myroom_enh_bonus_lbl.text = "PVE 공격 +0% · 피해감소 0% · HP +0 · MP +0"
+	_myroom_enh_bonus_lbl.clip_text = true
+	_myroom_enh_bonus_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UIShonenTheme.style_bold_label(_myroom_enh_bonus_lbl, 10, COL_CYAN, 1)
+	m_enh_v.add_child(_myroom_enh_bonus_lbl)
+
+	var m_pity_h := HBoxContainer.new()
+	m_pity_h.add_theme_constant_override("separation", 6)
+	m_enh_v.add_child(m_pity_h)
+	var m_pity_row := _make_slim_bar_row("장인의 기운", COL_GOLD, 9, false, 68, false, 0)
+	_myroom_enh_pity_bar = m_pity_row["bar"]
+	_myroom_enh_pity_bar.max_value = 100.0
+	(m_pity_row["container"] as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m_pity_h.add_child(m_pity_row["container"])
+	_myroom_enh_pity_lbl = Label.new()
+	_myroom_enh_pity_lbl.text = "0% | 성공 100%"
+	UIShonenTheme.style_bold_label(_myroom_enh_pity_lbl, 10, COL_TEXT, 1)
+	m_pity_h.add_child(_myroom_enh_pity_lbl)
+
+	var m_act_h := HBoxContainer.new()
+	m_act_h.add_theme_constant_override("separation", 6)
+	m_enh_v.add_child(m_act_h)
+	var m_cost_v := VBoxContainer.new()
+	m_cost_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m_cost_v.add_theme_constant_override("separation", 1)
+	m_act_h.add_child(m_cost_v)
+	_myroom_enh_cost_lbl = Label.new()
+	_myroom_enh_cost_lbl.text = "필요: 100 GM · 강화석 1"
+	_myroom_enh_cost_lbl.clip_text = true
+	UIShonenTheme.style_bold_label(_myroom_enh_cost_lbl, 10, COL_SUBTEXT, 1)
+	m_cost_v.add_child(_myroom_enh_cost_lbl)
+	_myroom_enh_feedback_lbl = Label.new()
+	_myroom_enh_feedback_lbl.text = "PVE/무한의 탑에서만 강화 스탯 적용"
+	_myroom_enh_feedback_lbl.clip_text = true
+	UIShonenTheme.style_bold_label(_myroom_enh_feedback_lbl, 10, COL_SUBTEXT, 1)
+	m_cost_v.add_child(_myroom_enh_feedback_lbl)
+
+	_myroom_enh_btn = _make_pill_btn("⚡ 강화", COL_ORANGE, true)
+	_myroom_enh_btn.custom_minimum_size = Vector2(96, 32)
+	_myroom_enh_btn.pressed.connect(func() -> void: _on_enhance_pressed(true))
+	m_act_h.add_child(_myroom_enh_btn)
 
 	# RIGHT COLUMN: 4 Base Styles + Universe Filter Tabs + Scrollable 18-Accessory 2-Col Grid
 	var right_panel := _make_screen_panel(COL_CYAN)
@@ -4494,6 +4825,754 @@ func _refresh_myroom_overlay() -> void:
 	var a_desc := str(_player.accessory_cfg.get("desc", ""))
 	_myroom_desc_lbl.text = "▶ 커맨드: %s\n▶ 클래스: %s" % [a_desc, s_desc]
 	_sync_preview_rig(_myroom_preview)
+	_refresh_enhancement_panels()
+	_refresh_currency_bar()
+
+# ==============================================================================
+# PROGRESSION · ENHANCEMENT · PVE ROGUELITE UI CONTROLLERS
+# ==============================================================================
+
+func _on_progression_currencies_changed(_cur: Dictionary) -> void:
+	_refresh_currency_bar()
+	_refresh_enhancement_panels()
+
+func _on_progression_leveled_up(_old_lv: int, _new_lv: int) -> void:
+	_refresh_currency_bar()
+
+func _on_progression_accessory_enhanced(_acc_id: int, _res: Dictionary) -> void:
+	_refresh_currency_bar()
+	_refresh_enhancement_panels()
+
+func _on_progression_mission_event(_mission_id: String, _prog: int, _target: int) -> void:
+	_rebuild_challenge_pve_list()
+
+func _on_progression_mission_claimed(_mission_id: String, _rw: Dictionary) -> void:
+	_refresh_currency_bar()
+	_rebuild_challenge_pve_list()
+
+func _on_progression_profile_loaded() -> void:
+	_refresh_currency_bar()
+	_refresh_enhancement_panels()
+	_rebuild_challenge_pve_list()
+
+func _on_pve_buff_applied_refresh(_buff_id: String, _stacks: int, _modifiers: Dictionary = {}) -> void:
+	_refresh_hud()
+
+func _refresh_currency_bar() -> void:
+	if _main == null or _main.progression == null:
+		return
+	var prog := _main.progression
+	var cur := prog.get_currencies()
+	var lv := int(cur.get("level", 1))
+	var xp := int(cur.get("xp", 0))
+	var xp_need := int(cur.get("xp_needed", 100))
+	var title := prog.get_player_rank_title(lv)
+	var gold := int(cur.get("gold", 0))
+	var stones := int(cur.get("enhance_stones", 0))
+	var cores := int(cur.get("boss_cores", 0))
+	var crystals := int(cur.get("crystals", 0))
+
+	if _lobby_rank_lbl:
+		_lobby_rank_lbl.text = "LV.%d %s  (XP %d / %d)" % [lv, title, xp, xp_need]
+	if _lobby_currency_lbl:
+		_lobby_currency_lbl.text = "%d GM · 강화석 %d · 보스코어 %d · 크리스탈 %d" % [gold, stones, cores, crystals]
+	if _myroom_currency_lbl:
+		_myroom_currency_lbl.text = "LV.%d | %d GM · 강화석 %d · 코어 %d · 크리스탈 %d" % [lv, gold, stones, cores, crystals]
+
+func _aura_tier_label(tier: int) -> String:
+	match tier:
+		1:
+			return "불꽃 오라 (+5)"
+		2:
+			return "패기 오라 (+8)"
+		3:
+			return "초월 왕관 (+10)"
+		_:
+			return "기본"
+
+func _refresh_enhancement_panels() -> void:
+	if _main == null or _main.progression == null or not is_instance_valid(_player):
+		return
+	var prog := _main.progression
+	var acc_id := int(_player.accessory_id)
+	var info := prog.get_next_enhance_info(acc_id)
+	var bonus := prog.get_pve_stat_bonus(acc_id)
+	var cur_lv := int(info.get("current_level", 0))
+	var is_max := bool(info.get("is_max", false))
+	var aura := _aura_tier_label(int(bonus.get("aura_tier", 0)))
+	var atk_pct := int(round((float(bonus.get("atk_mult", 1.0)) - 1.0) * 100.0))
+	var def_pct := int(round((1.0 - float(bonus.get("incoming_damage_mult", 1.0))) * 100.0))
+	var hp_add := int(bonus.get("hp_bonus", 0))
+	var mp_add := int(bonus.get("mp_bonus", 0))
+	var pity := float(info.get("pity", 0.0))
+	var eff_rate := int(round(float(info.get("effective_rate", 1.0)) * 100.0))
+	var guar := bool(info.get("pity_guaranteed", false))
+	var cost: Dictionary = info.get("cost", {})
+	var can_aff := bool(info.get("can_afford", false))
+
+	var cost_txt := "최대 강화 달성 (+10 초월)"
+	if not is_max:
+		var cp: Array[String] = [
+			"%d GM" % int(cost.get("gold", 0)),
+			"강화석 %d" % int(cost.get("enhance_stones", 0)),
+		]
+		var c_core := int(cost.get("boss_cores", 0))
+		if c_core > 0:
+			cp.append("코어 %d" % c_core)
+		cost_txt = "비용: " + " · ".join(cp)
+
+	if _lobby_enh_title_lbl:
+		_lobby_enh_title_lbl.text = "장비 +%d (%s)" % [cur_lv, aura]
+	if _lobby_enh_bonus_lbl:
+		_lobby_enh_bonus_lbl.text = "PVE ATK+%d%% DEF+%d%%" % [atk_pct, def_pct]
+	if _lobby_enh_pity_bar:
+		_lobby_enh_pity_bar.value = 100.0 if is_max else clampf(pity, 0.0, 100.0)
+	if _lobby_enh_rate_lbl:
+		_lobby_enh_rate_lbl.text = "MAX" if is_max else ("기운 %d%% · %s" % [int(round(pity)), "100% 확정!" if guar else ("성공 %d%%" % eff_rate)])
+	if _lobby_enh_cost_lbl:
+		_lobby_enh_cost_lbl.text = cost_txt
+	if _lobby_enh_btn:
+		_lobby_enh_btn.disabled = is_max or not can_aff
+		_lobby_enh_btn.text = "MAX" if is_max else "⚡ 강화"
+
+	if _myroom_enh_title_lbl:
+		_myroom_enh_title_lbl.text = "액세서리 강화 +%d / +10 (%s)" % [cur_lv, aura]
+	if _myroom_enh_aura_lbl:
+		_myroom_enh_aura_lbl.text = "PVP 공정 평준화"
+	if _myroom_enh_bonus_lbl:
+		_myroom_enh_bonus_lbl.text = "PVE ATK+%d%% · 피해감소 %d%% · HP+%d · MP+%d" % [atk_pct, def_pct, hp_add, mp_add]
+	if _myroom_enh_pity_bar:
+		_myroom_enh_pity_bar.value = 100.0 if is_max else clampf(pity, 0.0, 100.0)
+	if _myroom_enh_pity_lbl:
+		_myroom_enh_pity_lbl.text = "MAX" if is_max else ("기운 %d%% | %s" % [int(round(pity)), "100% 확정" if guar else ("성공 %d%%" % eff_rate)])
+	if _myroom_enh_cost_lbl:
+		_myroom_enh_cost_lbl.text = cost_txt
+	if _myroom_enh_btn:
+		_myroom_enh_btn.disabled = is_max or not can_aff
+		_myroom_enh_btn.text = "MAX +10" if is_max else "⚡ 강화"
+
+func _on_enhance_pressed(from_myroom: bool) -> void:
+	if _main == null or _main.progression == null or not is_instance_valid(_player):
+		return
+	var acc_id := int(_player.accessory_id)
+	var res := _main.progression.try_enhance_accessory(acc_id)
+	var msg := ""
+	var col := COL_GREEN
+	if not bool(res.get("ok", false)):
+		msg = "재화 부족 / 강화 불가 (%s)" % str(res.get("reason", ""))
+		col = COL_CRIMSON
+	elif bool(res.get("success", false)):
+		var nl := int(res.get("new_level", 0))
+		msg = "강화 성공! +%d%s" % [nl, " (마일스톤!)" if bool(res.get("milestone_unlocked", false)) else ""]
+		col = COL_GOLD if nl >= 5 else COL_GREEN
+	else:
+		var np := int(round(float(res.get("new_pity", 0.0))))
+		msg = "강화 실패 (기운 %d%% 축적)" % np
+		col = COL_ORANGE
+	if _lobby_enh_feedback_lbl:
+		_lobby_enh_feedback_lbl.text = msg
+		_lobby_enh_feedback_lbl.add_theme_color_override("font_color", col)
+	if _myroom_enh_feedback_lbl:
+		_myroom_enh_feedback_lbl.text = msg
+		_myroom_enh_feedback_lbl.add_theme_color_override("font_color", col)
+	_refresh_currency_bar()
+	_refresh_enhancement_panels()
+	if _main != null and (_main.current_mode in [MainGame.GameMode.CHALLENGE, MainGame.GameMode.TOWER, MainGame.GameMode.RAID]):
+		_refresh_hud()
+	if from_myroom:
+		_sync_preview_rig(_myroom_preview)
+	else:
+		_sync_preview_rig(_lobby_preview)
+
+func _rebuild_challenge_pve_list() -> void:
+	if _chal_dynamic_vbox == null:
+		return
+	for c in _chal_dynamic_vbox.get_children():
+		c.queue_free()
+
+	var prog := _main.progression if _main else null
+	var best_floor := prog.best_tower_floor if prog else 0
+
+	# 1) Practice Arena Card (No "3D 연습장" wording)
+	_chal_dynamic_vbox.add_child(_make_challenge_card(
+		"연습장  (자유 훈련 모드)",
+		"[연습모드 · 무한 MP]",
+		"무한 MP · 연습 샌드백(대기/가드/반격 전환) · [내 정보]에서 고른 19종 액세서리 & Q각성 자유 테스트!",
+		COL_GREEN,
+		"연습장 입장",
+		func() -> void:
+			if _main:
+				_main.selected_stage = _lobby_challenge_stage
+				close_all_modals()
+				_main.start_mode(MainGame.GameMode.HQ_TRAINING),
+		"대기방 설정",
+		func() -> void:
+			if _main:
+				_main.current_mode = MainGame.GameMode.HQ_TRAINING
+				_main.selected_stage = _lobby_challenge_stage
+			_room_selected_title = "[연습장] 자유 훈련 모드"
+			toggle_waiting_room()
+	))
+
+	# 2) Endless Tower Card
+	_chal_dynamic_vbox.add_child(_make_challenge_card(
+		"무한의 탑  //  로그라이트 무한 챌린지",
+		"[최고 기록 %d층]" % best_floor,
+		"매 층 돌파 후 3택1 로그라이트 버프 선택! 3층마다 보스 격파 + 크리스탈/보스코어 마일스톤 보상!",
+		COL_PURPLE,
+		"무한의 탑 도전",
+		func() -> void:
+			if _main:
+				_main.selected_stage = _lobby_challenge_stage
+				close_all_modals()
+				_main.start_endless_tower(1),
+		"",
+		Callable()
+	))
+
+	# 3) 4 Story Chapters
+	_chal_dynamic_vbox.add_child(_make_panel_header_strip("스토리 챌린지 4대 챕터  //  4-WAVE STORY BOSS", "FIRST CLEAR BONUS", COL_GOLD))
+	var ch_colors: Array[Color] = [COL_ORANGE, COL_CRIMSON, COL_CYAN, COL_PURPLE]
+	var chapters := PveManager.get_all_chapters()
+	for idx in chapters.size():
+		var ch: Dictionary = chapters[idx]
+		var ch_id := str(ch.get("id", ""))
+		var ch_num := int(ch.get("chapter_num", idx + 1))
+		var ch_title := str(ch.get("title", ""))
+		var ch_sub := str(ch.get("subtitle", ""))
+		var rec_pw := int(ch.get("recommended_power", 100))
+		var par_s := int(ch.get("par_time_sec", 90))
+		var accent: Color = ch_colors[idx % ch_colors.size()]
+
+		var rec_badge := "[미클리어 · 권장 %d]" % rec_pw
+		if prog and prog.chapter_clears.has(ch_id):
+			var rec: Dictionary = prog.chapter_clears[ch_id]
+			var clears := int(rec.get("clears", 0))
+			var brank := str(rec.get("best_rank", "-"))
+			if clears > 0:
+				rec_badge = "[클리어 %d회 · 최고 %s]" % [clears, brank]
+
+		var desc_line := "%s (권장 전투력 %d · 기준 %d초 · 4-WAVE 보스 토벌 + 3택1 버프)" % [ch_sub, rec_pw, par_s]
+		var captured_id := ch_id
+		_chal_dynamic_vbox.add_child(_make_challenge_card(
+			"CH.%d  %s" % [ch_num, ch_title],
+			rec_badge,
+			desc_line,
+			accent,
+			"챕터 도전",
+			func() -> void:
+				if _main:
+					_main.selected_stage = _lobby_challenge_stage
+					close_all_modals()
+					_main.start_story_chapter(captured_id, int(_lobby_challenge_stage)),
+			"대기방 설정",
+			func() -> void:
+				if _main:
+					_main.current_mode = MainGame.GameMode.CHALLENGE
+					_main.selected_stage = _lobby_challenge_stage
+				_room_selected_title = "[스토리] CH.%d %s" % [ch_num, ch_title]
+				toggle_waiting_room()
+		))
+
+	# 4) Daily Missions 4종
+	_chal_dynamic_vbox.add_child(_make_panel_header_strip("일일 미션 4종  //  DAILY MISSIONS", "REWARDS", COL_CYAN))
+	var missions: Array = prog.get_daily_missions() if prog != null else []
+	for m in missions:
+		var m_id := str(m.get("id", ""))
+		var m_title := str(m.get("title", ""))
+		var m_desc := str(m.get("desc", ""))
+		var cur_p := int(m.get("progress", 0))
+		var tgt_p := maxi(1, int(m.get("target", 1)))
+		var claimed := bool(m.get("claimed", false))
+		var claimable := bool(m.get("claimable", false))
+		var rw: Dictionary = m.get("rewards", {})
+		var rw_parts: Array[String] = []
+		if int(rw.get("gold", 0)) > 0:
+			rw_parts.append("%d GM" % int(rw.get("gold", 0)))
+		if int(rw.get("enhance_stones", 0)) > 0:
+			rw_parts.append("강화석 %d" % int(rw.get("enhance_stones", 0)))
+		if int(rw.get("boss_cores", 0)) > 0:
+			rw_parts.append("코어 %d" % int(rw.get("boss_cores", 0)))
+		if int(rw.get("crystals", 0)) > 0:
+			rw_parts.append("크리스탈 %d" % int(rw.get("crystals", 0)))
+		if int(rw.get("xp", 0)) > 0:
+			rw_parts.append("%d XP" % int(rw.get("xp", 0)))
+
+		var m_card := _make_sub_panel(COL_GREEN if claimable else (COL_BORDER if claimed else COL_CYAN))
+		var m_row := HBoxContainer.new()
+		m_row.add_theme_constant_override("separation", 8)
+		m_card.add_child(m_row)
+
+		var m_info_v := VBoxContainer.new()
+		m_info_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		m_info_v.add_theme_constant_override("separation", 2)
+		m_row.add_child(m_info_v)
+
+		var m_head_h := HBoxContainer.new()
+		m_head_h.add_theme_constant_override("separation", 6)
+		m_info_v.add_child(m_head_h)
+		var mt_lbl := Label.new()
+		mt_lbl.text = "%s (%d / %d)" % [m_title, mini(cur_p, tgt_p), tgt_p]
+		mt_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mt_lbl.clip_text = true
+		UIShonenTheme.style_bold_label(mt_lbl, 12, COL_GOLD if claimable else COL_TEXT, 1)
+		m_head_h.add_child(mt_lbl)
+
+		var md_lbl := Label.new()
+		md_lbl.text = "%s  |  보상: %s" % [m_desc, ", ".join(rw_parts)]
+		md_lbl.clip_text = true
+		md_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		UIShonenTheme.style_bold_label(md_lbl, 10, COL_SUBTEXT, 1)
+		m_info_v.add_child(md_lbl)
+
+		var btn_txt := "수령 완료" if claimed else ("보상 수령!" if claimable else "진행 중")
+		var btn_col := Color(0.24, 0.22, 0.24) if not claimable else COL_GREEN
+		var claim_btn := _make_compact_pill_btn(btn_txt, btn_col)
+		claim_btn.custom_minimum_size = Vector2(96, 30)
+		claim_btn.disabled = not claimable
+		var cap_mid := m_id
+		claim_btn.pressed.connect(func() -> void:
+			if _main and _main.progression:
+				_main.progression.claim_mission(cap_mid)
+				_refresh_currency_bar()
+				_refresh_enhancement_panels()
+				_rebuild_challenge_pve_list()
+		)
+		m_row.add_child(claim_btn)
+		_chal_dynamic_vbox.add_child(m_card)
+
+# ==============================================================================
+# SCREEN 4: PVE 3-CHOICE ROGUELITE BUFF MODAL (_pve_buff_overlay)
+# ==============================================================================
+
+func _build_pve_buff_modal(parent: Control) -> void:
+	_pve_buff_overlay = ColorRect.new()
+	_pve_buff_overlay.name = "PveBuffChoiceModal"
+	_pve_buff_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pve_buff_overlay.color = Color(0.04, 0.03, 0.06, 0.86)
+	_pve_buff_overlay.visible = false
+	parent.add_child(_pve_buff_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pve_buff_overlay.add_child(center)
+
+	var frame := _make_screen_panel(COL_GOLD)
+	frame.custom_minimum_size = Vector2(980, 0)
+	center.add_child(frame)
+
+	var root_v := VBoxContainer.new()
+	root_v.add_theme_constant_override("separation", 12)
+	frame.add_child(root_v)
+
+	var hdr := _make_header_bar_panel(COL_GOLD)
+	root_v.add_child(hdr)
+	var hv := VBoxContainer.new()
+	hv.add_theme_constant_override("separation", 2)
+	hdr.add_child(hv)
+
+	_pve_buff_title_lbl = Label.new()
+	_pve_buff_title_lbl.text = "WAVE CLEAR!!  //  로그라이트 버프 선택 (3택1)"
+	_pve_buff_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIShonenTheme.style_title_label(_pve_buff_title_lbl, 20, COL_GOLD, 3)
+	hv.add_child(_pve_buff_title_lbl)
+
+	_pve_buff_sub_lbl = Label.new()
+	_pve_buff_sub_lbl.text = "카드 클릭 또는 키보드 [1] [2] [3] 으로 즉시 버프를 선택하세요"
+	_pve_buff_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIShonenTheme.style_bold_label(_pve_buff_sub_lbl, 12, UIShonenTheme.COL_IVORY, 1)
+	hv.add_child(_pve_buff_sub_lbl)
+
+	var cards_row := HBoxContainer.new()
+	cards_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	cards_row.add_theme_constant_override("separation", 14)
+	root_v.add_child(cards_row)
+
+	_pve_buff_card_btns.clear()
+	_pve_buff_card_titles.clear()
+	_pve_buff_card_rarities.clear()
+	_pve_buff_card_descs.clear()
+	_pve_buff_card_stacks.clear()
+	_pve_buff_card_stripes.clear()
+
+	for i in 3:
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(304, 278)
+		btn.focus_mode = Control.FOCUS_ALL
+		var st := UIShonenTheme.make_panel_box(COL_GOLD, 6, 12, 12)
+		var hov := UIShonenTheme.make_panel_box(COL_GOLD, 6, 12, 12, Color(0.24, 0.17, 0.12, 0.99), Color(0.16, 0.11, 0.08, 0.99))
+		var prs := UIShonenTheme.make_panel_box(COL_ORANGE, 6, 12, 12, Color(0.30, 0.21, 0.14, 0.99), Color(0.20, 0.13, 0.09, 0.99))
+		btn.add_theme_stylebox_override("normal", st)
+		btn.add_theme_stylebox_override("hover", hov)
+		btn.add_theme_stylebox_override("pressed", prs)
+		btn.add_theme_stylebox_override("focus", hov)
+		var cap_i := i
+		btn.pressed.connect(func() -> void: _on_pve_buff_card_pressed(cap_i))
+		cards_row.add_child(btn)
+
+		var stripe := ColorRect.new()
+		stripe.anchor_left = 0.0
+		stripe.anchor_right = 1.0
+		stripe.anchor_top = 0.0
+		stripe.offset_left = 4
+		stripe.offset_right = -4
+		stripe.offset_top = 4
+		stripe.offset_bottom = 10
+		stripe.color = COL_GOLD
+		stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		btn.add_child(stripe)
+
+		var cv := VBoxContainer.new()
+		cv.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		cv.offset_left = 14
+		cv.offset_right = -14
+		cv.offset_top = 18
+		cv.offset_bottom = -14
+		cv.add_theme_constant_override("separation", 8)
+		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		btn.add_child(cv)
+
+		var c_top := HBoxContainer.new()
+		c_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cv.add_child(c_top)
+		var key_lbl := Label.new()
+		key_lbl.text = "[%d]" % (i + 1)
+		key_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UIShonenTheme.style_title_label(key_lbl, 16, COL_GOLD, 2)
+		c_top.add_child(key_lbl)
+
+		var r_lbl := Label.new()
+		r_lbl.text = "RARE"
+		r_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		r_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UIShonenTheme.style_bold_label(r_lbl, 11, COL_CYAN, 1)
+		c_top.add_child(r_lbl)
+
+		var t_lbl := Label.new()
+		t_lbl.text = "버프 카드"
+		t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UIShonenTheme.style_title_label(t_lbl, 16, UIShonenTheme.COL_IVORY, 2)
+		cv.add_child(t_lbl)
+
+		var d_lbl := Label.new()
+		d_lbl.text = ""
+		d_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UIShonenTheme.style_bold_label(d_lbl, 12, COL_TEXT, 1)
+		cv.add_child(d_lbl)
+
+		var s_lbl := Label.new()
+		s_lbl.text = "보유 0 / 3"
+		s_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		s_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UIShonenTheme.style_bold_label(s_lbl, 11, COL_SUBTEXT, 1)
+		cv.add_child(s_lbl)
+
+		_pve_buff_card_btns.append(btn)
+		_pve_buff_card_stripes.append(stripe)
+		_pve_buff_card_rarities.append(r_lbl)
+		_pve_buff_card_titles.append(t_lbl)
+		_pve_buff_card_descs.append(d_lbl)
+		_pve_buff_card_stacks.append(s_lbl)
+
+	var bot_row := HBoxContainer.new()
+	bot_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	root_v.add_child(bot_row)
+
+	_pve_buff_cashout_btn = _make_pill_btn("현재 층 보상 정산 후 귀환", COL_CRIMSON, true)
+	_pve_buff_cashout_btn.visible = false
+	_pve_buff_cashout_btn.pressed.connect(func() -> void:
+		if _pve_buff_overlay:
+			_pve_buff_overlay.visible = false
+		if _main:
+			_main.finish_endless_tower_early()
+	)
+	bot_row.add_child(_pve_buff_cashout_btn)
+
+func show_pve_buff_modal(choices: Array, is_tower: bool, floor_num: int, wave_num: int) -> void:
+	if _pve_buff_overlay == null:
+		return
+	_pve_buff_choices_cache.clear()
+	for c in choices:
+		if c is Dictionary:
+			_pve_buff_choices_cache.append(c)
+
+	if is_tower:
+		_pve_buff_title_lbl.text = "%d층 돌파!!  //  무한의 탑 로그라이트 버프 선택" % floor_num
+	else:
+		_pve_buff_title_lbl.text = "WAVE %d CLEAR!!  //  로그라이트 버프 선택 (3택1)" % wave_num
+
+	for i in _pve_buff_card_btns.size():
+		var btn := _pve_buff_card_btns[i]
+		if i >= _pve_buff_choices_cache.size():
+			btn.visible = false
+			continue
+		btn.visible = true
+		var card: Dictionary = _pve_buff_choices_cache[i]
+		var col: Color = card.get("color", COL_GOLD) if card.get("color", COL_GOLD) is Color else COL_GOLD
+		var rarity := str(card.get("rarity", "common")).to_upper()
+		var cat := str(card.get("category", "")).to_upper()
+		var cur_st := int(card.get("current_stacks", 0))
+		var max_st := int(card.get("max_stacks", 3))
+		_pve_buff_card_stripes[i].color = col
+		_pve_buff_card_rarities[i].text = "%s · %s" % [rarity, cat]
+		_pve_buff_card_rarities[i].add_theme_color_override("font_color", col.lightened(0.25))
+		_pve_buff_card_titles[i].text = str(card.get("name", "강화 버프"))
+		_pve_buff_card_descs[i].text = str(card.get("desc", ""))
+		_pve_buff_card_stacks[i].text = "현재 중첩 %d / %d  →  클릭/[%d]" % [cur_st, max_st, i + 1]
+
+	if _pve_buff_cashout_btn:
+		_pve_buff_cashout_btn.visible = is_tower and floor_num >= 1
+	_pve_buff_overlay.visible = true
+	if _pve_buff_card_btns.size() > 0 and _pve_buff_card_btns[0].visible:
+		_focus_control(_pve_buff_card_btns[0])
+
+func _on_pve_buff_card_pressed(idx: int) -> void:
+	if _pve_buff_overlay == null or not _pve_buff_overlay.visible:
+		return
+	if idx < 0 or idx >= _pve_buff_choices_cache.size():
+		return
+	var buff_id := str(_pve_buff_choices_cache[idx].get("id", ""))
+	_pve_buff_overlay.visible = false
+	if _main:
+		_main.select_pve_buff(buff_id)
+
+# ==============================================================================
+# SCREEN 5: PVE S/A/B/C RANK & REWARD SETTLEMENT MODAL (_pve_result_overlay)
+# ==============================================================================
+
+func _build_pve_result_modal(parent: Control) -> void:
+	_pve_result_overlay = ColorRect.new()
+	_pve_result_overlay.name = "PveResultModal"
+	_pve_result_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pve_result_overlay.color = Color(0.04, 0.03, 0.06, 0.88)
+	_pve_result_overlay.visible = false
+	parent.add_child(_pve_result_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pve_result_overlay.add_child(center)
+
+	var panel := _make_screen_panel(COL_GOLD)
+	panel.custom_minimum_size = Vector2(760, 0)
+	center.add_child(panel)
+
+	var root_v := VBoxContainer.new()
+	root_v.add_theme_constant_override("separation", 10)
+	panel.add_child(root_v)
+
+	var hdr := _make_header_bar_panel(COL_GOLD)
+	root_v.add_child(hdr)
+	var hv := VBoxContainer.new()
+	hv.add_theme_constant_override("separation", 2)
+	hdr.add_child(hv)
+
+	_pve_res_banner_lbl = Label.new()
+	_pve_res_banner_lbl.text = "STAGE CLEAR!!"
+	_pve_res_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIShonenTheme.style_title_label(_pve_res_banner_lbl, 24, COL_GOLD, 3)
+	hv.add_child(_pve_res_banner_lbl)
+
+	_pve_res_mode_lbl = Label.new()
+	_pve_res_mode_lbl.text = "스토리 챌린지 정산"
+	_pve_res_mode_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIShonenTheme.style_bold_label(_pve_res_mode_lbl, 12, UIShonenTheme.COL_IVORY, 1)
+	hv.add_child(_pve_res_mode_lbl)
+
+	var mid_h := HBoxContainer.new()
+	mid_h.add_theme_constant_override("separation", 12)
+	root_v.add_child(mid_h)
+
+	var rank_box := _make_sub_panel(COL_GOLD)
+	rank_box.custom_minimum_size = Vector2(240, 0)
+	mid_h.add_child(rank_box)
+	var rv := VBoxContainer.new()
+	rv.alignment = BoxContainer.ALIGNMENT_CENTER
+	rv.add_theme_constant_override("separation", 4)
+	rank_box.add_child(rv)
+
+	var r_cap := Label.new()
+	r_cap.text = "CLEAR RANK"
+	r_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIShonenTheme.style_bold_label(r_cap, 11, COL_SUBTEXT, 1)
+	rv.add_child(r_cap)
+
+	_pve_res_rank_lbl = Label.new()
+	_pve_res_rank_lbl.text = "S"
+	_pve_res_rank_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIShonenTheme.style_title_label(_pve_res_rank_lbl, 52, COL_GOLD, 4)
+	rv.add_child(_pve_res_rank_lbl)
+
+	_pve_res_rank_title_lbl = Label.new()
+	_pve_res_rank_title_lbl.text = "전설의 전사"
+	_pve_res_rank_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIShonenTheme.style_bold_label(_pve_res_rank_title_lbl, 13, COL_GOLD, 2)
+	rv.add_child(_pve_res_rank_title_lbl)
+
+	_pve_res_score_lbl = Label.new()
+	_pve_res_score_lbl.text = "총점 950"
+	_pve_res_score_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_pve_res_score_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIShonenTheme.style_bold_label(_pve_res_score_lbl, 11, COL_TEXT, 1)
+	rv.add_child(_pve_res_score_lbl)
+
+	var reward_box := _make_sub_panel(COL_CYAN)
+	reward_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid_h.add_child(reward_box)
+	var rw_v := VBoxContainer.new()
+	rw_v.add_theme_constant_override("separation", 6)
+	reward_box.add_child(rw_v)
+
+	_pve_res_record_lbl = Label.new()
+	_pve_res_record_lbl.text = "도달 기록"
+	_pve_res_record_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UIShonenTheme.style_bold_label(_pve_res_record_lbl, 13, COL_CYAN, 2)
+	rw_v.add_child(_pve_res_record_lbl)
+
+	_pve_res_rewards_lbl = Label.new()
+	_pve_res_rewards_lbl.text = "보상: +0 GM"
+	_pve_res_rewards_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UIShonenTheme.style_bold_label(_pve_res_rewards_lbl, 13, COL_GOLD, 2)
+	rw_v.add_child(_pve_res_rewards_lbl)
+
+	_pve_res_level_lbl = Label.new()
+	_pve_res_level_lbl.text = ""
+	_pve_res_level_lbl.visible = false
+	_pve_res_level_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UIShonenTheme.style_bold_label(_pve_res_level_lbl, 12, COL_GREEN, 2)
+	rw_v.add_child(_pve_res_level_lbl)
+
+	_pve_res_buffs_lbl = Label.new()
+	_pve_res_buffs_lbl.text = "선택 버프: 없음"
+	_pve_res_buffs_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UIShonenTheme.style_bold_label(_pve_res_buffs_lbl, 11, COL_SUBTEXT, 1)
+	rw_v.add_child(_pve_res_buffs_lbl)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 10)
+	root_v.add_child(btn_row)
+
+	_pve_res_retry_btn = _make_pill_btn("다시 도전", COL_ORANGE, true)
+	_pve_res_retry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pve_res_retry_btn.pressed.connect(func() -> void:
+		close_all_modals()
+		if _main:
+			var md := int(_last_pve_summary.get("mode", PveManager.PveMode.STORY_CHALLENGE))
+			var rid := str(_last_pve_summary.get("run_id", "ch1_pirate_raid"))
+			if md == PveManager.PveMode.ENDLESS_TOWER:
+				_main.start_endless_tower(1)
+			elif md == PveManager.PveMode.BOSS_RAID:
+				_main.start_boss_raid(rid)
+			else:
+				_main.start_story_chapter(rid)
+	)
+	btn_row.add_child(_pve_res_retry_btn)
+
+	_pve_res_lobby_btn = _make_pill_btn("로비 · 강화", COL_BLUE, true)
+	_pve_res_lobby_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pve_res_lobby_btn.pressed.connect(show_lobby)
+	btn_row.add_child(_pve_res_lobby_btn)
+
+	_pve_res_train_btn = _make_pill_btn("연습장", COL_GREEN, true)
+	_pve_res_train_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pve_res_train_btn.pressed.connect(func() -> void:
+		close_all_modals()
+		if _main:
+			_main.start_mode(MainGame.GameMode.HQ_TRAINING)
+	)
+	btn_row.add_child(_pve_res_train_btn)
+
+func show_pve_result_modal(summary: Dictionary, reward_res: Dictionary) -> void:
+	if _pve_result_overlay == null:
+		return
+	_last_pve_summary = summary.duplicate(true)
+	if _pve_buff_overlay:
+		_pve_buff_overlay.visible = false
+	if _banner_panel:
+		_banner_panel.visible = false
+
+	var cleared := bool(summary.get("cleared", false))
+	var md := int(summary.get("mode", PveManager.PveMode.STORY_CHALLENGE))
+	var rid := str(summary.get("run_id", ""))
+	var wave := int(summary.get("reached_wave", 1))
+	var floor_num := int(summary.get("reached_floor", 0))
+	var rk: Dictionary = summary.get("rank_result", {})
+	var rank_char := str(rk.get("rank", "C"))
+	var score := int(rk.get("score", 0))
+	var grade_title := str(rk.get("grade_title", "루키 도전"))
+	var bd: Dictionary = rk.get("breakdown", {})
+	var rw: Dictionary = reward_res.get("rewards", {})
+	var lvup: Dictionary = reward_res.get("level_up", {})
+
+	var rank_col := COL_GOLD if rank_char == "S" else (COL_CYAN if rank_char == "A" else (COL_ORANGE if rank_char == "B" else COL_CRIMSON))
+	_pve_res_banner_lbl.text = "CHALLENGE CLEAR!!" if cleared else "DEFEAT  //  도전 종료"
+	_pve_res_banner_lbl.add_theme_color_override("font_color", COL_GOLD if cleared else COL_CRIMSON)
+
+	var ch_cfg := PveManager.get_chapter(rid)
+	var mode_title := str(ch_cfg.get("title", "스토리 챌린지"))
+	if md == PveManager.PveMode.ENDLESS_TOWER:
+		mode_title = "무한의 탑 (%d층 도달)" % floor_num
+	elif md == PveManager.PveMode.BOSS_RAID:
+		mode_title = "보스 레이드 (%s)" % rid
+	_pve_res_mode_lbl.text = mode_title
+
+	_pve_res_rank_lbl.text = rank_char
+	_pve_res_rank_lbl.add_theme_color_override("font_color", rank_col)
+	_pve_res_rank_title_lbl.text = grade_title
+	_pve_res_rank_title_lbl.add_theme_color_override("font_color", rank_col)
+	_pve_res_score_lbl.text = "종합 %d점\n시간 %d · 생존 %d\n콤보 %d · KO %d" % [
+		score,
+		int(bd.get("time_score", 0)),
+		int(bd.get("survival_score", 0)),
+		int(bd.get("combo_score", 0)),
+		int(bd.get("ko_score", 0)),
+	]
+
+	var rec_txt := "도달: 무한의 탑 %d층" % floor_num if md == PveManager.PveMode.ENDLESS_TOWER else ("도달: WAVE %d / %d" % [wave, MainGame.MAX_CHALLENGE_WAVES])
+	if bool(reward_res.get("new_record", false)):
+		rec_txt += "  [NEW RECORD!]"
+	_pve_res_record_lbl.text = rec_txt
+
+	var rw_lines: Array[String] = []
+	rw_lines.append("+%d GM" % int(rw.get("gold", 0)))
+	rw_lines.append("+%d 강화석" % int(rw.get("enhance_stones", 0)))
+	if int(rw.get("boss_cores", 0)) > 0:
+		rw_lines.append("+%d 보스코어" % int(rw.get("boss_cores", 0)))
+	if int(rw.get("crystals", 0)) > 0:
+		rw_lines.append("+%d 크리스탈" % int(rw.get("crystals", 0)))
+	rw_lines.append("+%d XP" % int(rw.get("xp", 0)))
+	if int(rw.get("first_clear_crystals", 0)) > 0:
+		rw_lines.append("첫 클리어 보너스 포함!")
+	_pve_res_rewards_lbl.text = "획득 보상: " + "  ·  ".join(rw_lines)
+
+	var leveled := bool(lvup.get("leveled_up", false))
+	_pve_res_level_lbl.visible = leveled
+	if leveled:
+		_pve_res_level_lbl.text = "LEVEL UP!!  LV.%d → LV.%d  (+%d GM / +%d 크리스탈)" % [
+			int(lvup.get("old_level", 1)),
+			int(lvup.get("new_level", 1)),
+			int(lvup.get("bonus_gold", 0)),
+			int(lvup.get("bonus_crystals", 0)),
+		]
+
+	var buffs: Array = summary.get("active_buffs", [])
+	if buffs.is_empty():
+		_pve_res_buffs_lbl.text = "선택 로그라이트 버프: 없음"
+	else:
+		var b_names: Array[String] = []
+		for b in buffs:
+			if b is Dictionary:
+				b_names.append("%s ×%d" % [str(b.get("name", "")), int(b.get("stacks", 1))])
+		_pve_res_buffs_lbl.text = "획득 버프 (%d): %s" % [b_names.size(), ", ".join(b_names)]
+
+	_pve_result_overlay.visible = true
+	_refresh_currency_bar()
+	_refresh_enhancement_panels()
+	_rebuild_challenge_pve_list()
+	_focus_control(_pve_res_lobby_btn)
 
 # ==============================================================================
 # NARUTO STORM SHONEN FIGHTING ARCADE STYLE BUILDERS (powered by UIShonenTheme)

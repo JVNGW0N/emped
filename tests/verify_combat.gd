@@ -1025,5 +1025,98 @@ func _run_all() -> void:
 		"pick=%s stat=%s esp=%s zoro=%s kai=%s ls=%s y=%s/%s mp=%s" % [str(combo_no_steal), str(spd_jmp_ok), str(esper_x_chase_ok), str(zoro_ok), str(kaido_bible_ok), str(leesin_ok), str(yasuo_stacked), str(yasuo_q3_consumed), str(mp_tiered_ok)]
 	)
 
+	# 47) Enhancement + PVE bonus vs PVP 1.0x Fair Play neutralization
+	var mg: MainGame = main as MainGame
+	mg.progression.add_currencies({"gold": 5000, "enhance_stones": 50, "boss_cores": 20}, false)
+	var acc_for_enh := int(player.accessory_id)
+	while mg.progression.get_enhance_level(acc_for_enh) < 4:
+		var er: Dictionary = mg.progression.try_enhance_accessory(acc_for_enh, 0.0, false)
+		if not bool(er.get("ok", false)):
+			break
+	var enh_lv: int = mg.progression.get_enhance_level(acc_for_enh)
+	mg.start_mode(MainGame.GameMode.DUEL_1V1)
+	await _step(2)
+	var base_duel_hp := player.max_hp
+	var pvp_fair_ok: bool = (enh_lv == 4 and is_equal_approx(player.pve_atk_mult, 1.0) and is_equal_approx(player.pve_incoming_dmg_mult, 1.0))
+	mg.start_story_chapter("ch1_pirate_raid")
+	await _step(2)
+	var pve_boost_ok: bool = (mg.pve.run_active and player.pve_atk_mult > 1.08 and player.max_hp > base_duel_hp)
+	_assert(
+		pvp_fair_ok and pve_boost_ok,
+		"pve_enhancement_and_pvp_fair_play_contract",
+		"enh=%d fair=%s atk=%.2f hp=%.1f>%.1f" % [enh_lv, str(pvp_fair_ok), player.pve_atk_mult, player.max_hp, base_duel_hp]
+	)
+
+	# 48) All 4 story chapters spawn Wave 4 Boss + Phase 2 transition + stagger cleanly
+	var chapters_ok := true
+	var ch_fail := ""
+	for cid in ["ch1_pirate_raid", "ch2_kaido_descent", "ch3_akatsuki_susanoo", "ch4_lol_rift"]:
+		mg.start_story_chapter(cid)
+		await _step(2)
+		for _w in 3:
+			mg.pve.advance_story_wave()
+		mg._spawn_current_pve_wave()
+		await _step(2)
+		var bs: Dictionary = mg.pve.get_boss_state()
+		if not is_instance_valid(mg._pve_boss_fighter) or not mg._pve_boss_fighter.fighter_name.begins_with("[BOSS]") or str(bs.get("id", "")) == "":
+			chapters_ok = false
+			ch_fail = "%s:no_boss" % cid
+			break
+		if cid == "ch4_lol_rift":
+			mg._pve_boss_fighter.hp = mg._pve_boss_fighter.max_hp * 0.45
+			mg.pve.apply_boss_hit(mg._pve_boss_fighter.max_hp * 0.55, 18.0)
+			mg._pve_boss_fighter.invincible_timer = 0.0
+			await _step(2)
+			var bs2: Dictionary = mg.pve.get_boss_state()
+			if not bool(bs2.get("is_phase2", false)):
+				chapters_ok = false
+				ch_fail = "ch4:phase2_not_triggered"
+				break
+	_assert(chapters_ok, "pve_chapters_4_boss_and_phase2_stagger", ch_fail)
+
+	# 49) Endless Tower wave clear -> 3-choice roguelite buff modal -> KEY_1 hotkey -> Floor 2 -> early cashout settlement
+	var pre_gold: int = mg.progression.gold
+	mg.start_endless_tower(1)
+	await _step(3)
+	for f in mg._all_fighters:
+		if f != player and is_instance_valid(f):
+			f.invincible_timer = 0.0
+			f.stocks = 1
+			f.hp = 1.0
+			f.receive_hit(player, 50.0, Vector3.RIGHT, 8.0, 2.0, 0.5, Color.RED, true, true)
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 2800:
+		await process_frame
+		if mg._pve_awaiting_buff and mg.hud._pve_buff_overlay.visible:
+			break
+		OS.delay_msec(15)
+	var modal_shown: bool = (mg._pve_awaiting_buff and mg.hud._pve_buff_overlay.visible and mg.hud._pve_buff_choices_cache.size() >= 1)
+	var ev_k1 := InputEventKey.new()
+	ev_k1.keycode = KEY_1
+	ev_k1.pressed = true
+	mg.hud._unhandled_input(ev_k1)
+	await _step(3)
+	var floor2_ok: bool = (not mg._pve_awaiting_buff and not mg.hud._pve_buff_overlay.visible and mg.pve.current_floor == 2 and int(mg.pve.get_aggregated_modifiers().get("buff_count", 0)) >= 1)
+	for f in mg._all_fighters:
+		if f != player and is_instance_valid(f):
+			f.invincible_timer = 0.0
+			f.stocks = 1
+			f.hp = 1.0
+			f.receive_hit(player, 50.0, Vector3.RIGHT, 8.0, 2.0, 0.5, Color.RED, true, true)
+	var t1 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t1 < 2200:
+		await process_frame
+		if mg._pve_awaiting_buff:
+			break
+		OS.delay_msec(15)
+	mg.finish_endless_tower_early()
+	await _step(3)
+	var settled_ok: bool = (mg.hud._pve_result_overlay.visible and mg.progression.gold > pre_gold and mg.progression.best_tower_floor >= 2)
+	_assert(
+		modal_shown and floor2_ok and settled_ok,
+		"pve_tower_buff_choice_hotkey_and_settlement",
+		"modal=%s f2=%s settle=%s floor=%d gold=%d->%d best=%d" % [str(modal_shown), str(floor2_ok), str(settled_ok), mg.pve.current_floor, pre_gold, mg.progression.gold, mg.progression.best_tower_floor]
+	)
+
 	print("=== VERIFY SUMMARY: %d passed, %d failed ===" % [_passed, _failures.size()])
 	quit(0 if _failures.is_empty() else 1)

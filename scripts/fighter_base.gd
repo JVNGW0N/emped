@@ -213,6 +213,88 @@ var _aim_locked_target: FighterBase = null
 var _aim_anim_t: float = 0.0
 var _aim_switch_cd: float = 0.0
 
+# PVE / Enhancement Runtime Modifiers (strictly 1.0x / 0.0 neutral in standard PVP & HQ Training!)
+var pve_atk_mult: float = 1.0
+var pve_incoming_dmg_mult: float = 1.0
+var pve_hp_mult: float = 1.0
+var pve_hp_flat_bonus: float = 0.0
+var pve_mp_mult: float = 1.0
+var pve_mp_flat_bonus: float = 0.0
+var pve_guard_hp_bonus: float = 0.0
+var pve_mp_regen_mult: float = 1.0
+var pve_mp_on_hit_mult: float = 1.0
+var pve_mp_cost_mult: float = 1.0
+var pve_cdr: float = 0.0
+var pve_awk_dur_bonus: float = 0.0
+var pve_awk_gain_mult: float = 1.0
+var pve_move_speed_mult: float = 1.0
+var pve_jump_mult: float = 1.0
+var pve_gravity_mult: float = 1.0
+var pve_kb_mult: float = 1.0
+var pve_shield_hp: float = 0.0
+var pve_max_shield_hp: float = 0.0
+var pve_counter_mp_mult: float = 1.0
+var pve_has_transcendent_crown: bool = false
+var pve_crisis_cd: float = 0.0
+var pve_damage_hook: Callable = Callable()
+var boss_hit_hook: Callable = Callable()
+var damage_taken_hook: Callable = Callable()
+
+func reset_pve_modifiers(preserve_ratios: bool = true) -> void:
+	pve_atk_mult = 1.0
+	pve_incoming_dmg_mult = 1.0
+	pve_hp_mult = 1.0
+	pve_hp_flat_bonus = 0.0
+	pve_mp_mult = 1.0
+	pve_mp_flat_bonus = 0.0
+	pve_guard_hp_bonus = 0.0
+	pve_mp_regen_mult = 1.0
+	pve_mp_on_hit_mult = 1.0
+	pve_mp_cost_mult = 1.0
+	pve_cdr = 0.0
+	pve_awk_dur_bonus = 0.0
+	pve_awk_gain_mult = 1.0
+	pve_move_speed_mult = 1.0
+	pve_jump_mult = 1.0
+	pve_gravity_mult = 1.0
+	pve_kb_mult = 1.0
+	pve_shield_hp = 0.0
+	pve_max_shield_hp = 0.0
+	pve_counter_mp_mult = 1.0
+	pve_has_transcendent_crown = false
+	pve_crisis_cd = 0.0
+	pve_damage_hook = Callable()
+	boss_hit_hook = Callable()
+	damage_taken_hook = Callable()
+	recompute_resource_caps(not preserve_ratios, preserve_ratios)
+
+func recompute_resource_caps(reset_resources: bool = false, preserve_ratios: bool = true) -> void:
+	if style_cfg.is_empty():
+		return
+	var hp_ratio := clampf(hp / max_hp, 0.0, 1.0) if max_hp > 0.0 else 1.0
+	var old_max_hp := max_hp
+	var base_hp := float(style_cfg.get("max_hp", 100.0))
+	var base_mp := float(style_cfg.get("max_mp", 100.0))
+	max_hp = maxf(10.0, roundf(base_hp * pve_hp_mult + pve_hp_flat_bonus))
+	max_mp = maxf(20.0, roundf(base_mp * pve_mp_mult + pve_mp_flat_bonus))
+	max_guard_hp = MAX_GUARD_HP + pve_guard_hp_bonus
+	if reset_resources:
+		hp = max_hp
+		mp = max_mp * 0.5
+		guard_hp = max_guard_hp
+	elif preserve_ratios:
+		hp = maxf(1.0, roundf(hp_ratio * max_hp)) if hp > 0.0 else 0.0
+		mp = minf(mp, max_mp)
+		guard_hp = minf(guard_hp, max_guard_hp)
+	else:
+		if max_hp > old_max_hp and hp > 0.0:
+			hp = minf(max_hp, hp + (max_hp - old_max_hp))
+		else:
+			hp = minf(hp, max_hp)
+		mp = minf(mp, max_mp)
+		guard_hp = minf(guard_hp, max_guard_hp)
+	stats_changed.emit()
+
 func is_allied_with(other: Node) -> bool:
 	if other == null or other == self:
 		return true
@@ -230,21 +312,21 @@ func get_str_mult() -> float:
 	var m := 0.65 + 0.07 * float(st)
 	if is_awakened:
 		m *= 1.38 if awakening_stage >= 2 else 1.25
-	return m
+	return m * pve_atk_mult
 
 func get_speed_mult() -> float:
 	var spd: int = int(get_effective_stats()["spd"])
 	var spd_m := float(style_cfg.get("speed_mult", 1.0)) * (0.85 + 0.03 * float(spd))
 	if is_awakened:
 		spd_m *= 1.24 if awakening_stage >= 2 else 1.18
-	return spd_m
+	return spd_m * pve_move_speed_mult
 
 func get_jump_mult() -> float:
 	var jmp: int = int(get_effective_stats()["jmp"])
 	var jmp_m := float(style_cfg.get("jump_mult", 1.0)) * (0.875 + 0.025 * float(jmp))
 	if is_awakened:
 		jmp_m *= 1.06
-	return jmp_m
+	return jmp_m * pve_jump_mult
 
 func get_def_mult() -> float:
 	var df: int = int(get_effective_stats()["def"])
@@ -255,17 +337,21 @@ func get_aim_range() -> float:
 	return 7.5 + 0.9 * float(tc)
 
 func _get_special_cost(is_dash: bool = false, is_air: bool = false) -> float:
+	var base := float(accessory_cfg.get("mp_cost", 30.0))
 	if is_dash:
-		return float(accessory_cfg.get("dash_mp_cost", 24.0))
-	if is_air:
-		return float(accessory_cfg.get("air_mp_cost", 22.0))
-	return float(accessory_cfg.get("mp_cost", 30.0))
+		base = float(accessory_cfg.get("dash_mp_cost", 24.0))
+	elif is_air:
+		base = float(accessory_cfg.get("air_mp_cost", 22.0))
+	return base * pve_mp_cost_mult
 
 func _get_aim_weak_cost() -> float:
-	return float(accessory_cfg.get("aim_weak_mp_cost", 12.0))
+	return float(accessory_cfg.get("aim_weak_mp_cost", 12.0)) * pve_mp_cost_mult
 
 func _get_aim_strong_cost() -> float:
-	return float(accessory_cfg.get("aim_strong_mp_cost", 20.0))
+	return float(accessory_cfg.get("aim_strong_mp_cost", 20.0)) * pve_mp_cost_mult
+
+func _get_guard_counter_cost() -> float:
+	return GUARD_COUNTER_MP_COST * pve_mp_cost_mult * pve_counter_mp_mult
 
 func _has_enough_mp(cost: float) -> bool:
 	if training_infinite_mp:
@@ -486,22 +572,10 @@ func try_tag_style(new_style: CharacterStyleData.StyleId) -> bool:
 	return false
 
 func apply_style(new_style: CharacterStyleData.StyleId, reset_resources: bool = false) -> void:
-	var hp_ratio := 1.0
-	if max_hp > 0.0:
-		hp_ratio = clampf(hp / max_hp, 0.0, 1.0)
-
 	style_id = new_style
 	style_cfg = CharacterStyleData.get_style_config(style_id)
 	fighter_name = style_cfg["name"]
-	max_hp = style_cfg["max_hp"]
-	max_mp = style_cfg["max_mp"]
-
-	if reset_resources:
-		hp = max_hp
-		mp = max_mp * 0.5
-	else:
-		hp = maxf(1.0, round(hp_ratio * max_hp)) if hp > 0.0 else 0.0
-		mp = minf(mp, max_mp)
+	recompute_resource_caps(reset_resources, not reset_resources)
 
 	var radius: float = style_cfg["capsule_radius"]
 	var height: float = style_cfg["capsule_height"]
@@ -1671,6 +1745,8 @@ func _physics_process(delta: float) -> void:
 	_hud_emit_accum += delta
 	if _no_mp_feedback_cd > 0.0:
 		_no_mp_feedback_cd = maxf(0.0, _no_mp_feedback_cd - delta)
+	if pve_crisis_cd > 0.0:
+		pve_crisis_cd = maxf(0.0, pve_crisis_cd - delta)
 	if _grab_cooldown > 0.0:
 		_grab_cooldown = maxf(0.0, _grab_cooldown - delta)
 	if _last_mp_spent_amount > 0.0:
@@ -1689,15 +1765,15 @@ func _physics_process(delta: float) -> void:
 			awakening_gauge = 100.0
 			_hud_dirty = true
 	elif mp < max_mp and state != State.DEAD:
-		mp = minf(max_mp, mp + PASSIVE_MP_REGEN * delta)
+		mp = minf(max_mp, mp + PASSIVE_MP_REGEN * pve_mp_regen_mult * delta)
 		_hud_dirty = true
 
 	if is_awakened:
 		if _awakening_stage_lock > 0.0:
 			_awakening_stage_lock = maxf(0.0, _awakening_stage_lock - delta)
 		awakening_timer -= delta
-		var dur_ref: float = 16.0 if awakening_stage >= 2 else AWAKENING_DURATION
-		awakening_gauge = clampf((awakening_timer / dur_ref) * 100.0, 0.0, 100.0)
+		var dur_ref: float = (16.0 if awakening_stage >= 2 else AWAKENING_DURATION) + pve_awk_dur_bonus
+		awakening_gauge = clampf((awakening_timer / maxf(dur_ref, 0.01)) * 100.0, 0.0, 100.0)
 		_hud_dirty = true
 		if awakening_timer <= 0.0:
 			_end_awakening()
@@ -1778,11 +1854,11 @@ func _physics_process(delta: float) -> void:
 	if state == State.CHASE_DASH:
 		pass
 	elif state == State.ATTACK and (_special_mode == "esper_air_c" or _special_mode == "cyber_rain" or _special_mode == "yasuo_last_breath"):
-		velocity.y = maxf(velocity.y - GRAVITY * 0.2 * delta, -1.5)
+		velocity.y = maxf(velocity.y - GRAVITY * pve_gravity_mult * 0.2 * delta, -1.5)
 	elif state == State.STUNNED and _airborne_chase_grace_timer > 0.0 and not is_on_floor():
-		velocity.y -= GRAVITY * 0.45 * delta
+		velocity.y -= GRAVITY * pve_gravity_mult * 0.45 * delta
 	elif not is_on_floor():
-		velocity.y -= GRAVITY * delta
+		velocity.y -= GRAVITY * pve_gravity_mult * delta
 	else:
 		if velocity.y < 0.0:
 			velocity.y = 0.0
@@ -1798,10 +1874,10 @@ func _physics_process(delta: float) -> void:
 		var atk_prog := 0.0
 		var phase_prog := 0.0
 		if state == State.ATTACK and not _active_move.is_empty():
-			var spd_m: float = style_cfg["atk_speed_mult"]
-			var wind_t: float = float(_active_move["windup"]) / spd_m
-			var act_t: float = float(_active_move["active"]) / spd_m
-			var rec_t: float = float(_active_move["recovery"]) / spd_m
+			var t := _get_attack_timings()
+			var wind_t: float = t.x
+			var act_t: float = t.y
+			var rec_t: float = t.z
 			var total_t: float = wind_t + act_t + rec_t
 			atk_prog = clampf(_attack_elapsed / maxf(total_t, 0.01), 0.0, 1.0)
 			if _attack_phase == "windup":
@@ -1829,7 +1905,7 @@ func try_activate_awakening() -> bool:
 		var s2_title: String = str(s2.get("title", "2단계 최종 각성!!"))
 		var s2_col: Color = s2.get("color", Color(0.58, 0.18, 0.98))
 		awakening_stage = 2
-		awakening_timer = float(s2.get("duration", 16.0))
+		awakening_timer = float(s2.get("duration", 16.0)) + pve_awk_dur_bonus
 		awakening_gauge = 100.0
 		_awakening_stage_lock = 0.45
 		invincible_timer = maxf(invincible_timer, 0.70)
@@ -1861,7 +1937,7 @@ func try_activate_awakening() -> bool:
 	is_awakened = true
 	awakening_stage = 1
 	_awakening_stage_lock = 0.35
-	awakening_timer = AWAKENING_DURATION
+	awakening_timer = AWAKENING_DURATION + pve_awk_dur_bonus
 	awakening_gauge = 100.0
 	invincible_timer = maxf(invincible_timer, 0.65)
 	hp = minf(max_hp, hp + max_hp * 0.15)
@@ -2293,8 +2369,9 @@ func try_guard_counter() -> bool:
 		return false
 	if not (state in [State.GUARD, State.IDLE, State.MOVE]):
 		return false
-	if not _has_enough_mp(GUARD_COUNTER_MP_COST):
-		_notify_insufficient_mp(GUARD_COUNTER_MP_COST)
+	var gc_cost := _get_guard_counter_cost()
+	if not _has_enough_mp(gc_cost):
+		_notify_insufficient_mp(gc_cost)
 		return false
 	_start_guard_counter()
 	return true
@@ -2406,7 +2483,7 @@ func try_weak_attack() -> void:
 
 	# 0) Guard Counter if blocked an attack within GUARD_COUNTER_WINDOW!
 	# Works both while holding guard (V) OR right after releasing X+C guard!
-	if _guard_counter_timer > 0.0 and _has_enough_mp(GUARD_COUNTER_MP_COST) and state in [State.GUARD, State.IDLE, State.MOVE]:
+	if _guard_counter_timer > 0.0 and _has_enough_mp(_get_guard_counter_cost()) and state in [State.GUARD, State.IDLE, State.MOVE]:
 		_start_guard_counter()
 		return
 
@@ -2474,7 +2551,7 @@ func try_strong_attack() -> void:
 		return
 
 	# 0) Guard Counter on X as well (works while holding V or right after releasing X+C guard)!
-	if _guard_counter_timer > 0.0 and _has_enough_mp(GUARD_COUNTER_MP_COST) and state in [State.GUARD, State.IDLE, State.MOVE]:
+	if _guard_counter_timer > 0.0 and _has_enough_mp(_get_guard_counter_cost()) and state in [State.GUARD, State.IDLE, State.MOVE]:
 		_start_guard_counter()
 		return
 
@@ -2651,7 +2728,7 @@ func _is_cancelable_for_special(is_ultimate_special: bool) -> bool:
 func _get_attack_timings() -> Vector3:
 	if _active_move.is_empty():
 		return Vector3(0.1, 0.15, 0.2)
-	var spd_mult: float = maxf(float(style_cfg.get("atk_speed_mult", 1.0)), 0.1)
+	var spd_mult: float = maxf(float(style_cfg.get("atk_speed_mult", 1.0)) * (1.0 + pve_cdr * 0.45), 0.1)
 	return Vector3(
 		float(_active_move.get("windup", 0.1)) / spd_mult,
 		float(_active_move.get("active", 0.15)) / spd_mult,
@@ -2719,7 +2796,7 @@ func _get_accessory_basic_move(base_move: Dictionary, kind: String, step: int) -
 	return _apply_flagship_move_tuning(mv, kind, step)
 
 func _start_guard_counter() -> void:
-	_consume_mp(GUARD_COUNTER_MP_COST)
+	_consume_mp(_get_guard_counter_cost())
 	_guard_counter_timer = 0.0
 	invincible_timer = maxf(invincible_timer, 0.36)
 	_soft_lock_on(4.0)
@@ -5255,7 +5332,7 @@ func on_attack_landed(is_strong_mp: bool, target: FighterBase, opens_chase: bool
 	if can_grant_mp:
 		if not from_projectile:
 			_mp_gained_this_move = true
-		var gain := 6.0 if is_strong_mp else 3.0
+		var gain := (6.0 if is_strong_mp else 3.0) * pve_mp_on_hit_mult
 		mp = minf(max_mp, mp + gain)
 		if accessory_id == CharacterStyleData.AccessoryId.LOL_YASUO and not from_projectile and move_id in ["c1", "c2", "d_c", "air_c"]:
 			_yasuo_q_stacks = mini(2, _yasuo_q_stacks + 1)
@@ -5267,7 +5344,7 @@ func on_attack_landed(is_strong_mp: bool, target: FighterBase, opens_chase: bool
 	if not is_awakened and (from_projectile or not _awk_gained_this_move):
 		if not from_projectile:
 			_awk_gained_this_move = true
-		var awk_gain := 8.0 if (is_basic_move and is_strong_mp) else (6.0 if is_basic_move else 5.0)
+		var awk_gain := (8.0 if (is_basic_move and is_strong_mp) else (6.0 if is_basic_move else 5.0)) * pve_awk_gain_mult
 		awakening_gauge = minf(100.0, awakening_gauge + awk_gain)
 
 	# Open Lost Saga-style Hit-Cancel Tag window!
@@ -5360,7 +5437,17 @@ func receive_hit(
 		guard_hp = maxf(0.0, guard_hp - damage)
 		_update_guard_shield_visual()
 		if guard_hp <= 0.0:
-			hp = maxf(0.0, hp - damage * 0.25)
+			var crush_dmg := damage * 0.25 * pve_incoming_dmg_mult
+			if boss_hit_hook.is_valid():
+				var bres_gc: Dictionary = boss_hit_hook.call(crush_dmg, true, false)
+				if bool(bres_gc.get("invulnerable", false)):
+					return false
+				if bres_gc.has("boss_state"):
+					hp = float((bres_gc["boss_state"] as Dictionary).get("hp", hp))
+				else:
+					hp = maxf(0.0, hp - crush_dmg)
+			else:
+				hp = maxf(0.0, hp - crush_dmg)
 			_trigger_guard_crush(flat_dir, kb_horiz * 0.25, attacker)
 			if hp <= 0.0:
 				_trigger_death("K.O.!")
@@ -5388,8 +5475,8 @@ func receive_hit(
 	if was_frozen:
 		dmg_mult *= 1.25
 	var stat_scale := (attacker.get_str_mult() if is_instance_valid(attacker) else 1.0) * get_def_mult()
-	var final_dmg := damage * dmg_mult * (1.0 if is_guarding else stat_scale)
-	var final_kbh := kb_horiz * (0.15 if is_guarding else (0.65 if is_down_hit else 1.0))
+	var final_dmg := damage * dmg_mult * (1.0 if is_guarding else stat_scale * pve_incoming_dmg_mult)
+	var final_kbh := kb_horiz * (0.15 if is_guarding else (0.65 if is_down_hit else 1.0)) * (attacker.pve_kb_mult if is_instance_valid(attacker) else 1.0)
 	var final_kbv := kb_vert * (0.1 if is_guarding else 1.0)
 	if not is_guard_broken and kb_horiz < 25.0:
 		if is_ultimate_move or kb_horiz >= 20.0:
@@ -5404,14 +5491,47 @@ func receive_hit(
 	if is_down_hit:
 		final_kbv = maxf(final_kbv, 5.8)
 
-	if not is_awakened:
-		awakening_gauge = minf(100.0, awakening_gauge + (4.0 if is_guarding else 10.0))
+	var is_pve_crit := false
+	if not is_guarding and is_instance_valid(attacker) and attacker.pve_damage_hook.is_valid():
+		var is_air_atk := (not attacker.is_on_floor() or attacker.state == State.CHASE_DASH or atk_move_id.begins_with("air_") or atk_move_id.begins_with("j_z_") or atk_move_id.ends_with("_chase"))
+		var is_spec_atk := is_ultimate_move or atk_move_id.begins_with("a_") or attacker.is_awakened
+		var is_cnt_atk := (atk_move_id == "guard_counter")
+		var calc: Dictionary = attacker.pve_damage_hook.call(final_dmg, self, is_air_atk, is_spec_atk, is_cnt_atk)
+		final_dmg = float(calc.get("damage", final_dmg))
+		is_pve_crit = bool(calc.get("is_crit", false))
+		if is_pve_crit:
+			is_critical = true
+		var heal_amt := float(calc.get("lifesteal_heal", 0.0))
+		if heal_amt > 0.0 and not attacker.is_dead_or_respawning:
+			attacker.hp = minf(attacker.max_hp, attacker.hp + heal_amt)
+			attacker.stats_changed.emit()
 
-	if not is_guarding and not is_guard_broken and not causes_knockdown and not is_down_hit and damage < 14.0:
+	if boss_hit_hook.is_valid():
+		var bres: Dictionary = boss_hit_hook.call(final_dmg, is_heavy or is_ultimate_move or is_guard_broken, is_guarding)
+		if bool(bres.get("invulnerable", false)):
+			VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.2, 0.0), "각성 전환 무적!", Color(1.0, 0.78, 0.22), 0.95)
+			return false
+		if not is_guarding and bres.has("applied_damage"):
+			final_dmg = float(bres["applied_damage"])
+
+	if not is_awakened:
+		awakening_gauge = minf(100.0, awakening_gauge + (4.0 if is_guarding else 10.0) * pve_awk_gain_mult)
+
+	var allow_sa_boss := (not boss_hit_hook.is_valid()) or (state != State.STUNNED)
+	if allow_sa_boss and not is_guarding and not is_guard_broken and not causes_knockdown and not is_down_hit and damage < 14.0:
 		if is_awakened and (accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO or state == State.ATTACK):
 			# Hell Kite / Awakening Super Armor against light hits: no stun or knockback!
-			var sa_dmg := damage * 0.75 * get_def_mult()
+			var sa_dmg := damage * 0.75 * get_def_mult() * pve_incoming_dmg_mult
+			if is_instance_valid(attacker) and attacker.pve_damage_hook.is_valid():
+				var sa_calc: Dictionary = attacker.pve_damage_hook.call(sa_dmg, self, false, attacker.is_awakened, false)
+				sa_dmg = float(sa_calc.get("damage", sa_dmg))
+			if pve_shield_hp > 0.0:
+				var sa_abs := minf(pve_shield_hp, sa_dmg)
+				pve_shield_hp -= sa_abs
+				sa_dmg -= sa_abs
 			hp = maxf(0.0, hp - sa_dmg)
+			if damage_taken_hook.is_valid() and sa_dmg > 0.0:
+				damage_taken_hook.call(sa_dmg)
 			var sa_pos := global_position + Vector3(0.0, 1.0, 0.0)
 			VfxHelper.spawn_hit_sparks(vfx_parent, sa_pos, Color(0.35, 0.92, 1.0), 8, 2.0)
 			VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.15, 0.0), "SUPER ARMOR!", Color(0.35, 0.92, 1.0), 0.75)
@@ -5421,11 +5541,28 @@ func receive_hit(
 				_trigger_death("K.O.!")
 			return true
 
+	var shield_absorbed := 0.0
+	if not is_guarding and pve_shield_hp > 0.0:
+		shield_absorbed = minf(pve_shield_hp, final_dmg)
+		pve_shield_hp -= shield_absorbed
+		final_dmg -= shield_absorbed
+
 	if is_guarding:
 		hp = maxf(1.0, hp - final_dmg)
 		_guard_counter_timer = GUARD_COUNTER_WINDOW
 	else:
 		hp = maxf(0.0, hp - final_dmg)
+		if damage_taken_hook.is_valid() and final_dmg > 0.0:
+			damage_taken_hook.call(final_dmg)
+
+	if not is_guarding and pve_has_transcendent_crown and pve_crisis_cd <= 0.0 and hp > 0.0 and hp <= max_hp * 0.30:
+		pve_crisis_cd = 45.0
+		invincible_timer = maxf(invincible_timer, 1.5)
+		mp = max_mp
+		pve_shield_hp = maxf(pve_shield_hp, max_hp * 0.25)
+		pve_max_shield_hp = maxf(pve_max_shield_hp, pve_shield_hp)
+		VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.6, 0.0), Color(1.0, 0.85, 0.22), 0.4, 4.8, 0.32)
+		VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.5, 0.0), "초월 왕관! MP FULL + 실드", Color(1.0, 0.88, 0.25), 1.15)
 
 	knockback_vel = flat_dir * final_kbh
 	if final_kbv > 0.0:
@@ -5534,7 +5671,10 @@ func receive_hit(
 			VfxHelper.spawn_shockwave_ring(vfx_parent, hit_pos, Color(1.0, 0.85, 0.2) if is_guard_broken else fx_color, 0.35, 4.4 if is_guard_broken else 3.6, 0.24)
 		var pop_txt := "-%d" % int(round(final_dmg))
 		var pop_col := Color(1.0, 0.98, 0.92)
-		if was_frozen:
+		if shield_absorbed > 0.5 and final_dmg <= 0.5:
+			pop_txt = "SHIELD! (-%d)" % int(round(shield_absorbed))
+			pop_col = Color(0.45, 0.88, 1.0)
+		elif was_frozen:
 			pop_txt = "ICE SHATTER! -%d" % int(round(final_dmg))
 			pop_col = Color(0.58, 0.96, 1.0)
 		elif is_guard_broken:
@@ -5549,6 +5689,9 @@ func receive_hit(
 		elif triggered_instant_bounce:
 			pop_txt = "BOUNCE! -%d" % int(round(final_dmg))
 			pop_col = Color(1.0, 0.82, 0.22)
+		elif is_pve_crit:
+			pop_txt = "CRIT! -%d" % int(round(final_dmg))
+			pop_col = Color(1.0, 0.78, 0.14)
 		elif is_heavy:
 			pop_col = Color(1.0, 0.88, 0.22)
 		VfxHelper.spawn_damage_popup(vfx_parent, global_position, pop_txt, pop_col)

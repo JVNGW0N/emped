@@ -1,8 +1,10 @@
 extends SceneTree
 
 # Multi-resolution headless UI layout & behavior verification (based on godot-ui-control skill!)
-# Checks ALL 4 UI states (In-Match HUD, Lobby Normal + Inline My Info, Lobby Challenge/Training,
-# Full-Screen Waiting Room) across 16:9 (1280x720), Ultrawide (1600x720), and 4:3 (1152x864) = 12 screens!
+# Checks ALL UI states (In-Match HUD, BattleFX, Lobby Normal + Inline Enhancement,
+# Lobby Challenge/PVE/Missions, Full-Screen Waiting Room, MyRoom Armory+Enhancement,
+# PVE 3-Choice Buff Modal, PVE S/A/B/C Result Settlement Modal) across
+# 16:9 (1280x720), Ultrawide (1600x720), and 4:3 (1152x864)!
 
 const SIZES: Array[Vector2i] = [
 	Vector2i(1280, 720),
@@ -81,7 +83,7 @@ func _run() -> void:
 		main.hud._on_player_combo_updated(0, "")
 		main.hud.set_command_sheet_open(true)
 
-		# 2) Check Main Lobby (Normal Game tab + Inline My Info 19 accessories + persistent chat focus)
+		# 2) Check Main Lobby (Normal Game tab + Currency Bar + Enhancement Panel + 19 accessories + chat focus)
 		main.hud.show_lobby()
 		main.hud.set_lobby_main_tab("normal")
 		await process_frame
@@ -89,6 +91,12 @@ func _run() -> void:
 		if main.hud._lobby_acc_btns.size() != 19:
 			failed += 1
 			printerr("[LOBBY INLINE ACC COUNT] Expected 19 accessories in My Info, got %d" % main.hud._lobby_acc_btns.size())
+		if main.hud._lobby_currency_lbl == null or not main.hud._lobby_currency_lbl.text.contains("GM"):
+			failed += 1
+			printerr("[LOBBY CURRENCY BAR] Missing currency text at %s" % str(sz))
+		if main.hud._lobby_enh_btn == null:
+			failed += 1
+			printerr("[LOBBY ENH PANEL] Missing _lobby_enh_btn at %s" % str(sz))
 		main.hud._lobby_chat_edit.grab_focus()
 		main.hud._lobby_chat_edit.text = "테스트 채팅"
 		main.hud._on_lobby_chat_submitted("테스트 채팅")
@@ -100,13 +108,20 @@ func _run() -> void:
 		failed += _check_visible_controls(main.hud, screen, "LobbyNormal@%s" % str(sz))
 		checked += 1
 
-		# 3) Check Main Lobby (Challenge & Training tab)
+		# 3) Check Main Lobby (Challenge & PVE tab: Practice + Endless Tower + 4 Story Chapters + 4 Daily Missions)
 		main.hud.set_lobby_main_tab("challenge")
 		await process_frame
 		await process_frame
 		if not main.hud._lobby_challenge_container.visible:
 			failed += 1
 			printerr("[LOBBY CHALLENGE TAB] Expected _lobby_challenge_container visible at %s" % str(sz))
+		var chal_txt := _collect_visible_text(main.hud._lobby_challenge_container)
+		if not chal_txt.contains("연습장") or not chal_txt.contains("무한의 탑") or not chal_txt.contains("CH.1") or not chal_txt.contains("CH.4") or not chal_txt.contains("일일 미션"):
+			failed += 1
+			printerr("[LOBBY CHALLENGE PVE] Missing Practice/Tower/4Chapters/Missions in Challenge tab at %s" % str(sz))
+		if chal_txt.contains("3D 연습장") or chal_txt.contains("3D 본부"):
+			failed += 1
+			printerr("[LOBBY CHALLENGE WORDING] Found forbidden '3D 연습장' text at %s" % str(sz))
 		failed += _check_visible_controls(main.hud, screen, "LobbyChallenge@%s" % str(sz))
 		checked += 1
 
@@ -117,11 +132,84 @@ func _run() -> void:
 		failed += _check_visible_controls(main.hud, screen, "WaitingRoom@%s" % str(sz))
 		checked += 1
 
+		# 5) Check Full-Screen MyRoom Armory & Enhancement Panel (and Currency live update)
+		main.hud.toggle_myroom()
+		await process_frame
+		await process_frame
+		if not main.hud._myroom_overlay.visible or main.hud._myroom_enh_btn == null or main.hud._myroom_currency_lbl == null:
+			failed += 1
+			printerr("[MYROOM] Overlay or enhancement/currency panel missing at %s" % str(sz))
+		if sz == SIZES[0]:
+			var test_acc := int(main.player.accessory_id)
+			main.progression.accessories[str(test_acc)] = {"unlocked": true, "level": 0, "pity": 0.0}
+			var pre_lv := main.progression.get_enhance_level(test_acc)
+			main.progression.add_currencies({"gold": 500, "enhance_stones": 10}, false)
+			main.hud._on_enhance_pressed(true)
+			await process_frame
+			var post_lv := main.progression.get_enhance_level(test_acc)
+			if post_lv != pre_lv + 1:
+				failed += 1
+				printerr("[MYROOM ENHANCE] Expected enhance %d -> %d, got %d" % [pre_lv, pre_lv + 1, post_lv])
+		failed += _check_visible_controls(main.hud, screen, "MyRoom@%s" % str(sz))
+		checked += 1
+
+		# 6) Check PVE 3-Choice Roguelite Buff Modal (+ Key 1 selection test)
+		main.hud.close_all_modals()
+		var dummy_choices := main.pve.roll_buff_choices(3)
+		main.hud.show_pve_buff_modal(dummy_choices, true, 2, 2)
+		await process_frame
+		await process_frame
+		if not main.hud._pve_buff_overlay.visible:
+			failed += 1
+			printerr("[PVE BUFF MODAL] Overlay not visible at %s" % str(sz))
+		failed += _check_visible_controls(main.hud, screen, "PveBuffModal@%s" % str(sz))
+		checked += 1
+		main.hud.close_all_modals()
+
+		# 7) Check PVE S/A/B/C Rank & Reward Settlement Modal
+		var mock_summary := {
+			"cleared": true,
+			"mode": PveManager.PveMode.STORY_CHALLENGE,
+			"run_id": "ch1_pirate_raid",
+			"reached_wave": 4,
+			"reached_floor": 0,
+			"active_buffs": [{"id": "berserk_core", "name": "광전사의 투지", "stacks": 2}],
+			"rank_result": {
+				"rank": "S",
+				"score": 960,
+				"grade_title": "전설의 전사",
+				"breakdown": {"time_score": 250, "survival_score": 240, "combo_score": 230, "ko_score": 240},
+			},
+		}
+		var mock_reward := {
+			"rewards": {"gold": 480, "enhance_stones": 6, "boss_cores": 2, "crystals": 50, "xp": 320, "first_clear_crystals": 50},
+			"level_up": {"leveled_up": true, "old_level": 1, "new_level": 2, "bonus_gold": 100, "bonus_crystals": 15},
+			"new_record": true,
+		}
+		main.hud.show_pve_result_modal(mock_summary, mock_reward)
+		await process_frame
+		await process_frame
+		if not main.hud._pve_result_overlay.visible or main.hud._pve_res_rank_lbl.text != "S":
+			failed += 1
+			printerr("[PVE RESULT MODAL] Not visible or wrong rank at %s" % str(sz))
+		failed += _check_visible_controls(main.hud, screen, "PveResultModal@%s" % str(sz))
+		checked += 1
+
 		vp.queue_free()
 		await process_frame
 
 	print("=== UI LAYOUT VERIFY: %d screens checked, %d off-screen violations ===" % [checked, failed])
 	quit(0 if failed == 0 else 1)
+
+func _collect_visible_text(node: Node) -> String:
+	var out := ""
+	if node is Label:
+		out += (node as Label).text + "\n"
+	elif node is Button:
+		out += (node as Button).text + "\n"
+	for ch in node.get_children():
+		out += _collect_visible_text(ch)
+	return out
 
 func _check_visible_controls(hud: Node, screen: Rect2, tag: String) -> int:
 	var result := {"errs": 0, "count": 0}

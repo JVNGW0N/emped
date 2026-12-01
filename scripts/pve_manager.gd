@@ -1,0 +1,1506 @@
+class_name PveManager
+extends RefCounted
+
+## Standalone PVE Challenge, Boss Raid, Endless Tower, Roguelite Buff & Rank Engine.
+## Read-only references CharacterStyleData StyleId / AccessoryId; zero scene dependencies.
+
+const CSD := preload("res://scripts/character_style_data.gd")
+
+enum PveMode {
+	STORY_CHALLENGE,
+	BOSS_RAID,
+	ENDLESS_TOWER,
+	TIME_ATTACK,
+}
+
+enum BossState {
+	INACTIVE,
+	PHASE_1,
+	PHASE_TRANSITION,
+	PHASE_2,
+	STAGGERED,
+	DEFEATED,
+}
+
+signal run_started(mode: int, run_id: String)
+signal wave_changed(wave_num: int, wave_data: Dictionary)
+signal buff_applied(buff_id: String, stack_count: int, modifiers: Dictionary)
+signal boss_phase_changed(new_phase: int, awakening_form: String, awakening_title: String)
+signal boss_staggered(duration_sec: float, stagger_damage_mult: float)
+signal boss_stagger_recovered(new_max_stagger: float)
+signal boss_telegraph_started(telegraph: Dictionary)
+signal boss_telegraph_detonated(telegraph: Dictionary)
+signal boss_defeated(boss_id: String)
+signal run_completed(result: Dictionary)
+
+const BUFF_POOL_SIZE := 18
+const DEFAULT_PAR_TIME_SEC := 120.0
+const STAGGER_DAMAGE_MULT := 1.65
+const TELEGRAPH_INTERRUPT_STAGGER_MULT := 1.35
+const PHASE2_HP_THRESHOLD := 0.50
+const PHASE_TRANSITION_DURATION := 1.4
+const DEFAULT_STAGGER_DURATION := 4.5
+const STAGGER_DECAY_IDLE_DELAY := 4.0
+const STAGGER_DECAY_PER_SEC := 8.0
+
+const RANK_THRESHOLDS := {
+	"S": 820,
+	"A": 640,
+	"B": 440,
+}
+
+const RANK_REWARDS := {
+	"S": {"reward_mult": 2.00, "gold_mult": 2.00, "exp_mult": 1.75, "title": "S · 완벽한 정복!"},
+	"A": {"reward_mult": 1.50, "gold_mult": 1.50, "exp_mult": 1.35, "title": "A · 탁월한 공략"},
+	"B": {"reward_mult": 1.15, "gold_mult": 1.15, "exp_mult": 1.10, "title": "B · 안정적 돌파"},
+	"C": {"reward_mult": 1.00, "gold_mult": 1.00, "exp_mult": 1.00, "title": "C · 임무 완수"},
+}
+
+static var _chapters_cache: Array[Dictionary] = []
+static var _buff_pool_cache: Array[Dictionary] = []
+static var _raid_presets_cache: Array[Dictionary] = []
+
+var _rng := RandomNumberGenerator.new()
+var _run_seed: int = 20261201
+
+# Active Run State
+var active_mode: PveMode = PveMode.STORY_CHALLENGE
+var active_run_id: String = ""
+var active_party_size: int = 1
+var current_wave: int = 1
+var current_floor: int = 1
+var run_active: bool = false
+var run_elapsed_sec: float = 0.0
+var run_damage_taken: float = 0.0
+var run_max_combo: int = 0
+var run_ko_count: int = 0
+
+# Roguelite Buff State
+var _active_buff_stacks: Dictionary = {} # buff_id -> int
+var _buff_pick_history: Array[String] = []
+
+# Boss Stagger / Phase / Telegraph State Machine
+var _boss_id: String = ""
+var _boss_name: String = ""
+var _boss_state: BossState = BossState.INACTIVE
+var _boss_phase: int = 1
+var _boss_phase2_triggered: bool = false
+var _boss_phase2_hp_ratio: float = PHASE2_HP_THRESHOLD
+var _boss_hp: float = 0.0
+var _boss_max_hp: float = 1.0
+var _boss_stagger: float = 0.0
+var _boss_base_max_stagger: float = 100.0
+var _boss_max_stagger: float = 100.0
+var _boss_stagger_duration: float = DEFAULT_STAGGER_DURATION
+var _boss_stagger_dmg_mult: float = STAGGER_DAMAGE_MULT
+var _boss_stagger_timer: float = 0.0
+var _boss_transition_timer: float = 0.0
+var _boss_stagger_count: int = 0
+var _boss_since_last_hit_t: float = 0.0
+var _boss_awakening_form: String = ""
+var _boss_awakening_title: String = ""
+var _boss_phase2_atk_mult: float = 1.18
+var _boss_telegraph_defs: Array[Dictionary] = []
+var _boss_active_telegraphs: Array[Dictionary] = []
+var _boss_telegraph_seq: int = 0
+
+
+func _init() -> void:
+	_rng.randomize()
+	_run_seed = int(_rng.randi())
+
+
+## Sets deterministic seed for reproducible floor generation and buff card rolls.
+func set_seed(seed_value: int) -> void:
+	_run_seed = seed_value
+	_rng.seed = seed_value
+
+
+## Resets run metrics, active buffs, and boss state for a clean PVE session.
+func reset_run() -> void:
+	run_active = false
+	active_run_id = ""
+	active_party_size = 1
+	current_wave = 1
+	current_floor = 1
+	run_elapsed_sec = 0.0
+	run_damage_taken = 0.0
+	run_max_combo = 0
+	run_ko_count = 0
+	_active_buff_stacks.clear()
+	_buff_pick_history.clear()
+	_reset_boss_state()
+
+
+# ==============================================================================
+# 1. STORY / EPISODE CHALLENGE (4 CHAPTERS x 4 WAVES)
+# ==============================================================================
+
+## Returns all 4 story challenge chapters (cached read-only descriptors).
+static func get_all_chapters() -> Array[Dictionary]:
+	if _chapters_cache.is_empty():
+		_chapters_cache = _build_chapters()
+	return _chapters_cache.duplicate(true)
+
+
+## Returns chapter IDs in progression order.
+static func get_chapter_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for ch in get_all_chapters():
+		ids.append(str(ch["id"]))
+	return ids
+
+
+## Looks up a single chapter by string ID (returns empty Dictionary if missing).
+static func get_chapter(chapter_id: String) -> Dictionary:
+	for ch in get_all_chapters():
+		if str(ch["id"]) == chapter_id:
+			return ch
+	return {}
+
+
+## Looks up a chapter by 0-based index.
+static func get_chapter_by_index(index: int) -> Dictionary:
+	var all_ch := get_all_chapters()
+	if index < 0 or index >= all_ch.size():
+		return {}
+	return all_ch[index]
+
+
+## Returns wave data (1-based wave_num) for the given chapter, or empty Dictionary.
+static func get_chapter_wave(chapter_id: String, wave_num: int) -> Dictionary:
+	var ch := get_chapter(chapter_id)
+	if ch.is_empty():
+		return {}
+	var waves: Array = ch.get("waves", [])
+	var idx := wave_num - 1
+	if idx < 0 or idx >= waves.size():
+		return {}
+	return (waves[idx] as Dictionary).duplicate(true)
+
+
+## Starts a Story Challenge run for the specified chapter and party size (1..4).
+func start_story_chapter(chapter_id: String, party_size: int = 1) -> Dictionary:
+	var ch := get_chapter(chapter_id)
+	if ch.is_empty():
+		return {}
+	reset_run()
+	active_mode = PveMode.STORY_CHALLENGE
+	active_run_id = chapter_id
+	active_party_size = clampi(party_size, 1, 4)
+	current_wave = 1
+	run_active = true
+	var wave_data := get_current_wave_config()
+	run_started.emit(int(active_mode), active_run_id)
+	wave_changed.emit(current_wave, wave_data)
+	return wave_data
+
+
+## Advances to the next wave in an active Story Challenge run, initializing Boss if present.
+func advance_story_wave() -> Dictionary:
+	if not run_active or active_mode != PveMode.STORY_CHALLENGE:
+		return {}
+	var ch := get_chapter(active_run_id)
+	var total_waves := (ch.get("waves", []) as Array).size()
+	if current_wave >= total_waves:
+		return {}
+	current_wave += 1
+	var wave_data := get_current_wave_config()
+	wave_changed.emit(current_wave, wave_data)
+	return wave_data
+
+
+# ==============================================================================
+# 2. BOSS RAID PRESETS (1P SOLO / 2~4P CO-OP)
+# ==============================================================================
+
+## Returns standalone Boss Raid presets (Kaido, Susanoo Itachi, Shanks, Runeterra Duo).
+static func get_boss_raid_presets() -> Array[Dictionary]:
+	if _raid_presets_cache.is_empty():
+		_raid_presets_cache = _build_raid_presets()
+	return _raid_presets_cache.duplicate(true)
+
+
+static func get_boss_raid_preset(raid_id: String) -> Dictionary:
+	for r in get_boss_raid_presets():
+		if str(r["id"]) == raid_id:
+			return r
+	return {}
+
+
+## Starts a Boss Raid run (1P or 2~4P online co-op) and initializes the Boss state machine.
+func start_boss_raid(raid_id: String, party_size: int = 1) -> Dictionary:
+	var preset := get_boss_raid_preset(raid_id)
+	if preset.is_empty():
+		return {}
+	reset_run()
+	active_mode = PveMode.BOSS_RAID
+	active_run_id = raid_id
+	active_party_size = clampi(party_size, 1, 4)
+	current_wave = 1
+	run_active = true
+	var raid_data := get_current_wave_config()
+	run_started.emit(int(active_mode), active_run_id)
+	wave_changed.emit(1, raid_data)
+	return raid_data
+
+
+## Starts a Time Attack challenge run (tighter 0.80x par time against a chapter or boss preset).
+func start_time_attack(chapter_id: String = "ch1_pirate_raid", party_size: int = 1) -> Dictionary:
+	var ch := get_chapter(chapter_id)
+	if ch.is_empty():
+		return {}
+	reset_run()
+	active_mode = PveMode.TIME_ATTACK
+	active_run_id = chapter_id
+	active_party_size = clampi(party_size, 1, 4)
+	current_wave = 1
+	run_active = true
+	var wave_data := get_current_wave_config()
+	run_started.emit(int(active_mode), active_run_id)
+	wave_changed.emit(current_wave, wave_data)
+	return wave_data
+
+
+## Returns the party-scaled wave configuration for the active PVE mode and initializes boss if present.
+func get_current_wave_config() -> Dictionary:
+	var scaled_wave: Dictionary = {}
+	if active_mode == PveMode.ENDLESS_TOWER:
+		scaled_wave = _scale_wave_for_party(build_endless_floor(current_floor), active_party_size)
+	elif active_mode == PveMode.BOSS_RAID:
+		var preset := get_boss_raid_preset(active_run_id)
+		if preset.is_empty():
+			return {}
+		scaled_wave = _scale_wave_for_party(preset, active_party_size)
+	else:
+		var raw_wave := get_chapter_wave(active_run_id, current_wave)
+		if raw_wave.is_empty():
+			return {}
+		scaled_wave = _scale_wave_for_party(raw_wave, active_party_size)
+
+	if scaled_wave.has("boss_config") and not (scaled_wave["boss_config"] as Dictionary).is_empty():
+		init_boss(scaled_wave["boss_config"], active_party_size)
+	else:
+		_reset_boss_state()
+	return scaled_wave
+
+
+# ==============================================================================
+# 3. ENDLESS TOWER DYNAMIC FLOOR GENERATOR
+# ==============================================================================
+
+## Starts an Endless Tower run from start_floor (default 1).
+func start_endless_run(start_floor: int = 1, party_size: int = 1) -> Dictionary:
+	reset_run()
+	active_mode = PveMode.ENDLESS_TOWER
+	active_run_id = "endless_tower"
+	active_party_size = clampi(party_size, 1, 4)
+	current_floor = maxi(1, start_floor)
+	current_wave = current_floor
+	run_active = true
+	var floor_data := get_current_wave_config()
+	run_started.emit(int(active_mode), active_run_id)
+	wave_changed.emit(current_floor, floor_data)
+	return floor_data
+
+
+## Advances to the next Endless Tower floor and initializes boss state if it is a boss floor.
+func advance_endless_floor() -> Dictionary:
+	if not run_active or active_mode != PveMode.ENDLESS_TOWER:
+		return {}
+	current_floor += 1
+	current_wave = current_floor
+	var floor_data := get_current_wave_config()
+	wave_changed.emit(current_floor, floor_data)
+	return floor_data
+
+
+## Dynamically generates an Endless Tower floor definition with monotonic scaling (1..N).
+func build_endless_floor(floor_num: int) -> Dictionary:
+	var f := maxi(1, floor_num)
+	var is_boss := (f % 5 == 0)
+	var is_elite := (not is_boss) and (f % 3 == 0)
+	var floor_type := "boss" if is_boss else ("elite" if is_elite else "normal")
+
+	# Strictly monotonic base scaling so floor N+1 is always stronger than floor N
+	var hp_scale := 1.0 + float(f - 1) * 0.14
+	var atk_scale := 1.0 + float(f - 1) * 0.06
+	var reaction_scale := clampf(0.75 + float(f - 1) * 0.055, 0.75, 1.95)
+	var type_hp_bonus := 1.45 if is_boss else (1.20 if is_elite else 1.0)
+	var stage_name := "ROOFTOP_RING" if (f % 4 == 0) else "SKY_ARENA"
+
+	var floor_rng := RandomNumberGenerator.new()
+	floor_rng.seed = int(_run_seed ^ (f * 7919))
+
+	var mutator := _pick_floor_mutator(f, floor_type, floor_rng)
+	var enemies: Array[Dictionary] = []
+	var boss_cfg: Dictionary = {}
+
+	if is_boss:
+		var boss_cycle_idx := maxi(0, floori(float(f) / 5.0) - 1) % 4
+		var boss_cycle := _get_endless_boss_template(boss_cycle_idx, f, hp_scale, atk_scale, reaction_scale)
+		boss_cfg = boss_cycle["boss_config"]
+		enemies.assign(boss_cycle["enemies"])
+	else:
+		var enemy_count := 2 if f < 7 else 3
+		if is_elite and f >= 6:
+			enemy_count = 3
+		var pool := _get_endless_enemy_pool(f)
+		var spawn_offsets: Array[Vector3] = [
+			Vector3(5.8, 1.5, -2.6),
+			Vector3(5.8, 1.5, 2.6),
+			Vector3(7.2, 1.8, 0.0),
+		]
+		var diff_str := "HARD" if (is_elite or f >= 7) else ("NORMAL" if f >= 3 else "EASY")
+		for i in enemy_count:
+			var tmpl: Dictionary = pool[(f + i + floor_rng.randi_range(0, pool.size() - 1)) % pool.size()]
+			var base_hp := float(tmpl.get("base_hp", 82.0))
+			var final_hp := roundf(base_hp * hp_scale * type_hp_bonus)
+			var prefix := "[정예] " if (is_elite and i == 0) else ""
+			enemies.append({
+				"name": "%s%s" % [prefix, str(tmpl["name"])],
+				"style_id": tmpl["style_id"],
+				"accessory_id": tmpl["accessory_id"],
+				"hp": final_hp,
+				"atk_mult": snappedf(atk_scale * (1.12 if is_elite else 1.0), 0.01),
+				"reaction_scale": snappedf(reaction_scale, 0.01),
+				"difficulty": diff_str,
+				"stocks": 1,
+				"is_boss": false,
+				"is_escort": false,
+				"spawn_pos": spawn_offsets[i % spawn_offsets.size()],
+			})
+
+	var title := "무한의 탑 %d층" % f
+	if is_boss:
+		title += " · [BOSS] %s" % str(boss_cfg.get("name", "차원 보스"))
+	elif is_elite:
+		title += " · [정예 시험] %s" % str(mutator.get("name", "변칙 구역"))
+
+	return {
+		"floor": f,
+		"floor_type": floor_type,
+		"title": title,
+		"stage": stage_name,
+		"hp_scale": snappedf(hp_scale, 0.001),
+		"atk_scale": snappedf(atk_scale, 0.001),
+		"effective_hp_mult": snappedf(hp_scale * type_hp_bonus, 0.001),
+		"reaction_scale": snappedf(reaction_scale, 0.001),
+		"par_time_sec": 60.0 + float(f) * 3.0 + (35.0 if is_boss else 0.0),
+		"reward_tier": 1 + floori(float(f - 1) / 5.0) + (1 if is_boss else 0),
+		"mutator": mutator,
+		"enemies": enemies,
+		"boss_config": boss_cfg,
+		"buff_choices_on_clear": 3,
+	}
+
+
+# ==============================================================================
+# 4. ROGUELITE WAVE BUFF POOL (18 CARDS) & MODIFIER AGGREGATOR
+# ==============================================================================
+
+## Returns all 18 roguelite buff card definitions.
+static func get_all_buffs() -> Array[Dictionary]:
+	if _buff_pool_cache.is_empty():
+		_buff_pool_cache = _build_buff_pool()
+	return _buff_pool_cache.duplicate(true)
+
+
+static func get_buff_definition(buff_id: String) -> Dictionary:
+	for b in get_all_buffs():
+		if str(b["id"]) == buff_id:
+			return b
+	return {}
+
+
+## Rolls `count` unique (non-duplicate) buff choices from cards not yet at max stacks.
+func roll_buff_choices(count: int = 3, include_categories: Array = []) -> Array[Dictionary]:
+	if count <= 0:
+		return []
+	var candidates: Array[Dictionary] = []
+	for card in get_all_buffs():
+		var bid := str(card["id"])
+		var cur_stacks := int(_active_buff_stacks.get(bid, 0))
+		var max_stacks := int(card.get("max_stacks", 3))
+		if cur_stacks >= max_stacks:
+			continue
+		if not include_categories.is_empty() and not (str(card.get("category", "")) in include_categories):
+			continue
+		var entry := card.duplicate(true)
+		entry["current_stacks"] = cur_stacks
+		candidates.append(entry)
+
+	var picked: Array[Dictionary] = []
+	var seen_ids: Dictionary = {}
+	var target_count := mini(count, candidates.size())
+
+	while picked.size() < target_count and not candidates.is_empty():
+		var total_w := 0.0
+		for c in candidates:
+			total_w += _rarity_weight(str(c.get("rarity", "Common")))
+		var roll := _rng.randf() * maxf(total_w, 0.001)
+		var accum := 0.0
+		var chosen_idx := 0
+		for i in candidates.size():
+			accum += _rarity_weight(str(candidates[i].get("rarity", "Common")))
+			if roll <= accum:
+				chosen_idx = i
+				break
+		var chosen: Dictionary = candidates[chosen_idx]
+		candidates.remove_at(chosen_idx)
+		var cid := str(chosen["id"])
+		if not seen_ids.has(cid):
+			seen_ids[cid] = true
+			picked.append(chosen)
+
+	return picked
+
+
+## Applies a chosen buff card to the current run and returns updated modifier summary.
+func apply_buff(buff_id: String) -> Dictionary:
+	var def := get_buff_definition(buff_id)
+	if def.is_empty():
+		return {"ok": false, "reason": "unknown_buff", "buff_id": buff_id}
+	var cur_stacks := int(_active_buff_stacks.get(buff_id, 0))
+	var max_stacks := int(def.get("max_stacks", 3))
+	if cur_stacks >= max_stacks:
+		return {"ok": false, "reason": "max_stacks_reached", "buff_id": buff_id, "stacks": cur_stacks}
+
+	var next_stacks := cur_stacks + 1
+	_active_buff_stacks[buff_id] = next_stacks
+	_buff_pick_history.append(buff_id)
+	var mods := get_aggregated_modifiers()
+	buff_applied.emit(buff_id, next_stacks, mods)
+	return {
+		"ok": true,
+		"buff_id": buff_id,
+		"name": str(def["name"]),
+		"stacks": next_stacks,
+		"modifiers": mods,
+	}
+
+
+## Returns currently active buff cards with stack counts.
+func get_active_buffs() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for card in get_all_buffs():
+		var bid := str(card["id"])
+		var stacks := int(_active_buff_stacks.get(bid, 0))
+		if stacks > 0:
+			var entry := card.duplicate(true)
+			entry["stacks"] = stacks
+			list.append(entry)
+	return list
+
+
+## Aggregates all active roguelite buff effects into normalized combat modifiers.
+func get_aggregated_modifiers() -> Dictionary:
+	var atk_bonus := 0.0
+	var dmg_reduction := 0.0
+	var mp_regen_bonus := 0.0
+	var mp_on_hit_bonus := 0.0
+	var mp_cost_reduction := 0.0
+	var cdr := 0.0
+	var awk_dur_bonus := 0.0
+	var awk_gain_bonus := 0.0
+	var lifesteal := 0.0
+	var crit_chance := 0.0
+	var crit_dmg_bonus := 0.0
+	var kb_bonus := 0.0
+	var wave_shield := 0.0
+	var stagger_bonus := 0.0
+	var max_hp_bonus := 0.0
+	var max_mp_bonus := 0.0
+	var move_spd_bonus := 0.0
+	var jump_bonus := 0.0
+	var guard_hp_bonus := 0.0
+	var counter_dmg_bonus := 0.0
+	var execute_dmg_bonus := 0.0
+	var air_dmg_bonus := 0.0
+	var special_dmg_bonus := 0.0
+	var wave_heal_pct := 0.0
+	var total_stacks := 0
+	var active_ids: Array[String] = []
+
+	for bid in _active_buff_stacks.keys():
+		var stacks := int(_active_buff_stacks[bid])
+		if stacks <= 0:
+			continue
+		var def := get_buff_definition(str(bid))
+		if def.is_empty():
+			continue
+		total_stacks += stacks
+		active_ids.append(str(bid))
+		var eff: Dictionary = def.get("effects", {})
+		var fs := float(stacks)
+		atk_bonus += float(eff.get("atk_pct", 0.0)) * fs
+		dmg_reduction += float(eff.get("damage_reduction", 0.0)) * fs
+		mp_regen_bonus += float(eff.get("mp_regen_bonus", 0.0)) * fs
+		mp_on_hit_bonus += float(eff.get("mp_on_hit_pct", 0.0)) * fs
+		mp_cost_reduction += float(eff.get("mp_cost_reduction", 0.0)) * fs
+		cdr += float(eff.get("cooldown_reduction", 0.0)) * fs
+		awk_dur_bonus += float(eff.get("awakening_duration_bonus", 0.0)) * fs
+		awk_gain_bonus += float(eff.get("awakening_gain_pct", 0.0)) * fs
+		lifesteal += float(eff.get("lifesteal_pct", 0.0)) * fs
+		crit_chance += float(eff.get("crit_chance", 0.0)) * fs
+		crit_dmg_bonus += float(eff.get("crit_damage_bonus", 0.0)) * fs
+		kb_bonus += float(eff.get("knockback_pct", 0.0)) * fs
+		wave_shield += float(eff.get("wave_shield", 0.0)) * fs
+		stagger_bonus += float(eff.get("stagger_damage_pct", 0.0)) * fs
+		max_hp_bonus += float(eff.get("max_hp_bonus", 0.0)) * fs
+		max_mp_bonus += float(eff.get("max_mp_bonus", 0.0)) * fs
+		move_spd_bonus += float(eff.get("move_speed_pct", 0.0)) * fs
+		jump_bonus += float(eff.get("jump_pct", 0.0)) * fs
+		guard_hp_bonus += float(eff.get("guard_hp_bonus", 0.0)) * fs
+		counter_dmg_bonus += float(eff.get("counter_damage_pct", 0.0)) * fs
+		execute_dmg_bonus += float(eff.get("execute_damage_pct", 0.0)) * fs
+		air_dmg_bonus += float(eff.get("air_damage_pct", 0.0)) * fs
+		special_dmg_bonus += float(eff.get("special_damage_pct", 0.0)) * fs
+		wave_heal_pct += float(eff.get("wave_heal_pct", 0.0)) * fs
+
+	var capped_dr := clampf(dmg_reduction, 0.0, 0.65)
+	return {
+		"atk_mult": snappedf(1.0 + atk_bonus, 0.001),
+		"damage_reduction": snappedf(capped_dr, 0.001),
+		"def_mult": snappedf(1.0 - capped_dr, 0.001),
+		"mp_regen_mult": snappedf(1.0 + mp_regen_bonus, 0.001),
+		"mp_on_hit_mult": snappedf(1.0 + mp_on_hit_bonus, 0.001),
+		"mp_cost_mult": snappedf(clampf(1.0 - mp_cost_reduction, 0.40, 1.0), 0.001),
+		"cooldown_reduction": snappedf(clampf(cdr, 0.0, 0.50), 0.001),
+		"awakening_duration_bonus": snappedf(awk_dur_bonus, 0.01),
+		"awakening_gain_mult": snappedf(1.0 + awk_gain_bonus, 0.001),
+		"lifesteal_pct": snappedf(clampf(lifesteal, 0.0, 0.50), 0.001),
+		"crit_chance": snappedf(clampf(crit_chance, 0.0, 0.85), 0.001),
+		"crit_damage_mult": snappedf(1.50 + crit_dmg_bonus, 0.001),
+		"knockback_mult": snappedf(1.0 + kb_bonus, 0.001),
+		"wave_shield": snappedf(wave_shield, 0.1),
+		"stagger_damage_mult": snappedf(1.0 + stagger_bonus, 0.001),
+		"max_hp_bonus": snappedf(max_hp_bonus, 0.1),
+		"max_mp_bonus": snappedf(max_mp_bonus, 0.1),
+		"move_speed_mult": snappedf(1.0 + move_spd_bonus, 0.001),
+		"jump_mult": snappedf(1.0 + jump_bonus, 0.001),
+		"guard_hp_bonus": snappedf(guard_hp_bonus, 0.1),
+		"counter_damage_mult": snappedf(1.0 + counter_dmg_bonus, 0.001),
+		"execute_damage_bonus": snappedf(execute_dmg_bonus, 0.001),
+		"air_damage_mult": snappedf(1.0 + air_dmg_bonus, 0.001),
+		"special_damage_mult": snappedf(1.0 + special_dmg_bonus, 0.001),
+		"wave_heal_pct": snappedf(clampf(wave_heal_pct, 0.0, 1.0), 0.001),
+		"buff_count": total_stacks,
+		"active_buff_ids": active_ids,
+	}
+
+
+# ==============================================================================
+# 5. BOSS STAGGER (GROGGY), PHASE TRANSITION & TELEGRAPH STATE MACHINE
+# ==============================================================================
+
+func _reset_boss_state() -> void:
+	_boss_id = ""
+	_boss_name = ""
+	_boss_state = BossState.INACTIVE
+	_boss_phase = 1
+	_boss_phase2_triggered = false
+	_boss_phase2_hp_ratio = PHASE2_HP_THRESHOLD
+	_boss_hp = 0.0
+	_boss_max_hp = 1.0
+	_boss_stagger = 0.0
+	_boss_base_max_stagger = 100.0
+	_boss_max_stagger = 100.0
+	_boss_stagger_duration = DEFAULT_STAGGER_DURATION
+	_boss_stagger_dmg_mult = STAGGER_DAMAGE_MULT
+	_boss_stagger_timer = 0.0
+	_boss_transition_timer = 0.0
+	_boss_stagger_count = 0
+	_boss_since_last_hit_t = 0.0
+	_boss_awakening_form = ""
+	_boss_awakening_title = ""
+	_boss_phase2_atk_mult = 1.18
+	_boss_telegraph_defs.clear()
+	_boss_active_telegraphs.clear()
+	_boss_telegraph_seq = 0
+
+
+## Initializes the Boss Stagger / Phase 2 / Telegraph state machine from a boss_config Dictionary.
+func init_boss(boss_config: Dictionary, party_size: int = 1) -> Dictionary:
+	_reset_boss_state()
+	if boss_config.is_empty():
+		return get_boss_state()
+
+	var p_size := clampi(party_size, 1, 4)
+	var hp_party_mult := 1.0 + 0.65 * float(p_size - 1)
+	var stagger_party_mult := 1.0 + 0.45 * float(p_size - 1)
+
+	_boss_id = str(boss_config.get("id", "raid_boss"))
+	_boss_name = str(boss_config.get("name", "레이드 보스"))
+	_boss_max_hp = roundf(maxf(50.0, float(boss_config.get("max_hp", 260.0)) * hp_party_mult))
+	_boss_hp = _boss_max_hp
+	_boss_base_max_stagger = roundf(maxf(40.0, float(boss_config.get("max_stagger", 100.0)) * stagger_party_mult))
+	_boss_max_stagger = _boss_base_max_stagger
+	_boss_stagger = 0.0
+	_boss_phase2_hp_ratio = clampf(float(boss_config.get("phase2_hp_ratio", PHASE2_HP_THRESHOLD)), 0.15, 0.85)
+	_boss_stagger_duration = maxf(1.5, float(boss_config.get("stagger_duration", DEFAULT_STAGGER_DURATION)))
+	_boss_stagger_dmg_mult = maxf(1.1, float(boss_config.get("stagger_damage_mult", STAGGER_DAMAGE_MULT)))
+	_boss_awakening_form = str(boss_config.get("awakening_form", "haki_emperor"))
+	_boss_awakening_title = str(boss_config.get("awakening_title", "페이즈 2 · 각성!!"))
+	_boss_phase2_atk_mult = maxf(1.0, float(boss_config.get("phase2_atk_mult", 1.18)))
+
+	var raw_tels: Array = boss_config.get("telegraphs", [])
+	for t in raw_tels:
+		if t is Dictionary:
+			_boss_telegraph_defs.append((t as Dictionary).duplicate(true))
+
+	_boss_state = BossState.PHASE_1
+	_boss_phase = 1
+	return get_boss_state()
+
+
+## Applies HP and Stagger damage to the active boss, handling Groggy Break and HP<=50% Phase 2 Awakening.
+func apply_boss_hit(hp_damage: float, stagger_damage: float = 0.0, is_heavy_or_special: bool = false) -> Dictionary:
+	if _boss_state in [BossState.INACTIVE, BossState.DEFEATED]:
+		return {"applied_damage": 0.0, "invulnerable": false, "phase_changed": false, "stagger_triggered": false, "defeated": _boss_state == BossState.DEFEATED}
+
+	if _boss_state == BossState.PHASE_TRANSITION:
+		return {"applied_damage": 0.0, "invulnerable": true, "phase_changed": false, "stagger_triggered": false, "defeated": false}
+
+	_boss_since_last_hit_t = 0.0
+	var dmg_mult := _boss_stagger_dmg_mult if _boss_state == BossState.STAGGERED else 1.0
+	var final_hp_dmg := maxf(0.0, hp_damage) * dmg_mult
+	_boss_hp = maxf(0.0, _boss_hp - final_hp_dmg)
+
+	var phase_changed := false
+	var stagger_triggered := false
+	var defeated := false
+
+	if _boss_hp <= 0.0:
+		_boss_state = BossState.DEFEATED
+		_boss_active_telegraphs.clear()
+		defeated = true
+		boss_defeated.emit(_boss_id)
+	elif not _boss_phase2_triggered and (_boss_hp / maxf(_boss_max_hp, 1.0)) <= _boss_phase2_hp_ratio:
+		_boss_phase2_triggered = true
+		_boss_phase = 2
+		_boss_state = BossState.PHASE_TRANSITION
+		_boss_transition_timer = PHASE_TRANSITION_DURATION
+		_boss_active_telegraphs.clear()
+		_boss_stagger = minf(_boss_stagger, _boss_max_stagger * 0.5)
+		phase_changed = true
+		boss_phase_changed.emit(2, _boss_awakening_form, _boss_awakening_title)
+	elif _boss_state != BossState.STAGGERED and stagger_damage > 0.0:
+		var mods := get_aggregated_modifiers()
+		var interrupt_mult := TELEGRAPH_INTERRUPT_STAGGER_MULT if not _boss_active_telegraphs.is_empty() else 1.0
+		var heavy_mult := 1.15 if is_heavy_or_special else 1.0
+		var final_stagger := stagger_damage * float(mods["stagger_damage_mult"]) * interrupt_mult * heavy_mult
+		_boss_stagger = minf(_boss_max_stagger, _boss_stagger + final_stagger)
+		if _boss_stagger >= _boss_max_stagger:
+			_boss_state = BossState.STAGGERED
+			_boss_stagger_timer = _boss_stagger_duration
+			_boss_stagger_count += 1
+			_boss_active_telegraphs.clear()
+			stagger_triggered = true
+			boss_staggered.emit(_boss_stagger_duration, _boss_stagger_dmg_mult)
+
+	return {
+		"applied_damage": snappedf(final_hp_dmg, 0.01),
+		"invulnerable": false,
+		"phase_changed": phase_changed,
+		"stagger_triggered": stagger_triggered,
+		"defeated": defeated,
+		"boss_state": get_boss_state(),
+	}
+
+
+## Advances boss transition, stagger recovery, passive stagger decay, and telegraph timers.
+func tick_boss(delta: float) -> Dictionary:
+	var dt := maxf(0.0, delta)
+	var recovered_stagger := false
+	var finished_transition := false
+	var detonated: Array[Dictionary] = []
+
+	if _boss_state in [BossState.INACTIVE, BossState.DEFEATED]:
+		return {"boss_state": get_boss_state(), "detonated_telegraphs": detonated, "recovered_stagger": false, "finished_transition": false}
+
+	if _boss_state == BossState.PHASE_TRANSITION:
+		_boss_transition_timer -= dt
+		if _boss_transition_timer <= 0.0:
+			_boss_transition_timer = 0.0
+			_boss_state = BossState.PHASE_2
+			finished_transition = true
+	elif _boss_state == BossState.STAGGERED:
+		_boss_stagger_timer -= dt
+		if _boss_stagger_timer <= 0.0:
+			_boss_stagger_timer = 0.0
+			_boss_stagger = 0.0
+			_boss_max_stagger = roundf(minf(_boss_base_max_stagger * 2.0, _boss_max_stagger * 1.15))
+			_boss_state = BossState.PHASE_2 if _boss_phase2_triggered else BossState.PHASE_1
+			recovered_stagger = true
+			boss_stagger_recovered.emit(_boss_max_stagger)
+	else:
+		_boss_since_last_hit_t += dt
+		if _boss_since_last_hit_t >= STAGGER_DECAY_IDLE_DELAY and _boss_stagger > 0.0:
+			_boss_stagger = maxf(0.0, _boss_stagger - STAGGER_DECAY_PER_SEC * dt)
+
+		var remaining: Array[Dictionary] = []
+		for tel in _boss_active_telegraphs:
+			var next_t := tel.duplicate(true)
+			next_t["elapsed"] = float(next_t["elapsed"]) + dt
+			var charge_s := maxf(0.1, float(next_t["charge_sec"]))
+			next_t["progress"] = clampf(float(next_t["elapsed"]) / charge_s, 0.0, 1.0)
+			if float(next_t["elapsed"]) >= charge_s:
+				next_t["triggered"] = true
+				detonated.append(next_t)
+				boss_telegraph_detonated.emit(next_t)
+			else:
+				remaining.append(next_t)
+		_boss_active_telegraphs = remaining
+
+	return {
+		"boss_state": get_boss_state(),
+		"detonated_telegraphs": detonated,
+		"recovered_stagger": recovered_stagger,
+		"finished_transition": finished_transition,
+	}
+
+
+## Spawns a boss floor telegraph hazard from the boss's configured pattern pool.
+func spawn_boss_telegraph(origin: Vector3, target_pos: Vector3, pattern_index: int = -1) -> Dictionary:
+	if not (_boss_state in [BossState.PHASE_1, BossState.PHASE_2]):
+		return {}
+	var eligible: Array[Dictionary] = []
+	for t in _boss_telegraph_defs:
+		if int(t.get("phase_min", 1)) <= _boss_phase:
+			eligible.append(t)
+	if eligible.is_empty():
+		return {}
+
+	var idx := pattern_index if (pattern_index >= 0 and pattern_index < eligible.size()) else (_boss_telegraph_seq % eligible.size())
+	_boss_telegraph_seq += 1
+	var spec: Dictionary = eligible[idx]
+
+	var to_tgt := target_pos - origin
+	to_tgt.y = 0.0
+	var dir := to_tgt.normalized() if to_tgt.length_squared() > 0.001 else Vector3.LEFT
+	var charge_sec := float(spec.get("charge_sec", 1.4)) * (0.85 if _boss_phase >= 2 else 1.0)
+
+	var tel := {
+		"uid": _boss_telegraph_seq,
+		"id": str(spec.get("id", "telegraph")),
+		"label": str(spec.get("label", "위험 장판")),
+		"shape": str(spec.get("shape", "circle")),
+		"origin": origin if str(spec.get("anchor", "self")) == "self" else target_pos,
+		"dir": dir,
+		"radius": float(spec.get("radius", 3.5)),
+		"length": float(spec.get("length", 10.0)),
+		"width": float(spec.get("width", 2.2)),
+		"charge_sec": snappedf(charge_sec, 0.01),
+		"elapsed": 0.0,
+		"progress": 0.0,
+		"damage": roundf(float(spec.get("damage", 22.0)) * (_boss_phase2_atk_mult if _boss_phase >= 2 else 1.0)),
+		"kb_horiz": float(spec.get("kb_horiz", 12.0)),
+		"color": spec.get("color", Color(1.0, 0.25, 0.12)),
+		"triggered": false,
+	}
+	_boss_active_telegraphs.append(tel)
+	boss_telegraph_started.emit(tel)
+	return tel.duplicate(true)
+
+
+## Returns a complete snapshot of the active Boss state for HUD / AI / VFX binding.
+func get_boss_state() -> Dictionary:
+	return {
+		"id": _boss_id,
+		"name": _boss_name,
+		"state": _boss_state,
+		"state_name": _boss_state_to_str(_boss_state),
+		"phase": _boss_phase,
+		"hp": snappedf(_boss_hp, 0.1),
+		"max_hp": snappedf(_boss_max_hp, 0.1),
+		"hp_ratio": clampf(_boss_hp / maxf(_boss_max_hp, 1.0), 0.0, 1.0),
+		"stagger": snappedf(_boss_stagger, 0.1),
+		"max_stagger": snappedf(_boss_max_stagger, 0.1),
+		"stagger_ratio": clampf(_boss_stagger / maxf(_boss_max_stagger, 1.0), 0.0, 1.0),
+		"is_staggered": _boss_state == BossState.STAGGERED,
+		"is_phase2": _boss_phase >= 2,
+		"is_invulnerable": _boss_state == BossState.PHASE_TRANSITION,
+		"stagger_timer": snappedf(_boss_stagger_timer, 0.01),
+		"transition_timer": snappedf(_boss_transition_timer, 0.01),
+		"stagger_count": _boss_stagger_count,
+		"awakening_form": _boss_awakening_form if _boss_phase >= 2 else "",
+		"awakening_title": _boss_awakening_title if _boss_phase >= 2 else "",
+		"atk_mult": _boss_phase2_atk_mult if _boss_phase >= 2 else 1.0,
+		"telegraphs": _boss_active_telegraphs.duplicate(true),
+	}
+
+
+# ==============================================================================
+# 6. COMBAT MODIFIER HELPER, RUN METRICS & CLEAR RANK EVALUATOR (S / A / B / C)
+# ==============================================================================
+
+## Computes player hit damage and lifesteal after applying all active roguelite buffs.
+func compute_player_hit_damage(
+	base_damage: float,
+	target_hp_ratio: float = 1.0,
+	is_air: bool = false,
+	is_special: bool = false,
+	is_counter: bool = false,
+	combo_count: int = 0,
+	force_crit: bool = false
+) -> Dictionary:
+	var mods := get_aggregated_modifiers()
+	var mult := float(mods["atk_mult"])
+	if is_air:
+		mult *= float(mods["air_damage_mult"])
+	if is_special:
+		mult *= float(mods["special_damage_mult"])
+	if is_counter:
+		mult *= float(mods["counter_damage_mult"])
+	if target_hp_ratio <= 0.40:
+		mult *= (1.0 + float(mods["execute_damage_bonus"]))
+
+	var crit_p := float(mods["crit_chance"])
+	if combo_count >= 5 and crit_p > 0.0:
+		crit_p = clampf(crit_p + 0.08, 0.0, 0.90)
+	var is_crit := force_crit or (crit_p > 0.0 and _rng.randf() < crit_p)
+	if is_crit:
+		mult *= float(mods["crit_damage_mult"])
+
+	var final_dmg := maxf(0.0, base_damage) * mult
+	var heal_hp := final_dmg * float(mods["lifesteal_pct"])
+	return {
+		"damage": snappedf(final_dmg, 0.01),
+		"lifesteal_heal": snappedf(heal_hp, 0.01),
+		"is_crit": is_crit,
+		"total_mult": snappedf(mult, 0.001),
+	}
+
+
+## Records incremental combat metrics during an active PVE run.
+func record_combat_metrics(elapsed_delta: float, damage_taken_delta: float = 0.0, combo_now: int = 0, ko_delta: int = 0) -> void:
+	run_elapsed_sec += maxf(0.0, elapsed_delta)
+	run_damage_taken += maxf(0.0, damage_taken_delta)
+	run_max_combo = maxi(run_max_combo, maxi(0, combo_now))
+	run_ko_count += maxi(0, ko_delta)
+
+
+## Evaluates S / A / B / C clear rank and reward multipliers from run performance.
+func evaluate_run_rank(
+	elapsed_sec: float,
+	damage_taken: float,
+	max_combo: int,
+	ko_count: int,
+	par_time_sec: float = DEFAULT_PAR_TIME_SEC
+) -> Dictionary:
+	var clean_elapsed := maxf(0.0, elapsed_sec)
+	var clean_dmg := maxf(0.0, damage_taken)
+	var clean_combo := maxi(0, max_combo)
+	var clean_ko := maxi(0, ko_count)
+	var clean_par := maxf(10.0, par_time_sec)
+
+	var time_ratio := clean_elapsed / clean_par
+	var time_score := 400.0 if time_ratio <= 0.75 else clampf(400.0 - (time_ratio - 0.75) * 260.0, 60.0, 400.0)
+	var survival_score := clampf(300.0 - clean_dmg * 1.1, 0.0, 300.0)
+	var combo_score := clampf(float(clean_combo) * 10.0, 0.0, 200.0)
+	var ko_score := clampf(float(clean_ko) * 16.0, 0.0, 140.0)
+
+	var total_score := int(roundf(time_score + survival_score + combo_score + ko_score))
+	var rank := "C"
+	if total_score >= int(RANK_THRESHOLDS["S"]):
+		rank = "S"
+	elif total_score >= int(RANK_THRESHOLDS["A"]):
+		rank = "A"
+	elif total_score >= int(RANK_THRESHOLDS["B"]):
+		rank = "B"
+
+	var reward_cfg: Dictionary = RANK_REWARDS[rank]
+	return {
+		"rank": rank,
+		"score": total_score,
+		"reward_mult": float(reward_cfg["reward_mult"]),
+		"gold_mult": float(reward_cfg["gold_mult"]),
+		"exp_mult": float(reward_cfg["exp_mult"]),
+		"grade_title": str(reward_cfg["title"]),
+		"breakdown": {
+			"time_score": int(roundf(time_score)),
+			"survival_score": int(roundf(survival_score)),
+			"combo_score": int(roundf(combo_score)),
+			"ko_score": int(roundf(ko_score)),
+		},
+		"inputs": {
+			"elapsed_sec": snappedf(clean_elapsed, 0.01),
+			"damage_taken": snappedf(clean_dmg, 0.1),
+			"max_combo": clean_combo,
+			"ko_count": clean_ko,
+			"par_time_sec": clean_par,
+		},
+	}
+
+
+## Finalizes the active run, computing rank evaluation and emitting run_completed.
+func finish_run(cleared: bool, override_elapsed_sec: float = -1.0) -> Dictionary:
+	var final_elapsed := override_elapsed_sec if override_elapsed_sec >= 0.0 else run_elapsed_sec
+	var par := DEFAULT_PAR_TIME_SEC
+	if active_mode == PveMode.STORY_CHALLENGE:
+		var ch := get_chapter(active_run_id)
+		par = float(ch.get("par_time_sec", DEFAULT_PAR_TIME_SEC))
+	elif active_mode == PveMode.TIME_ATTACK:
+		var ch := get_chapter(active_run_id)
+		par = float(ch.get("par_time_sec", DEFAULT_PAR_TIME_SEC)) * 0.80
+	elif active_mode == PveMode.BOSS_RAID:
+		var raid := get_boss_raid_preset(active_run_id)
+		par = float(raid.get("par_time_sec", 110.0))
+	elif active_mode == PveMode.ENDLESS_TOWER:
+		par = 65.0 + float(current_floor) * 20.0
+
+	var eval := evaluate_run_rank(final_elapsed, run_damage_taken, run_max_combo, run_ko_count, par)
+	if not cleared:
+		eval["rank"] = "C"
+		eval["reward_mult"] = 0.50
+		eval["gold_mult"] = 0.50
+		eval["exp_mult"] = 0.60
+		eval["grade_title"] = "FAILED · 재도전 필요"
+
+	var summary := {
+		"cleared": cleared,
+		"mode": active_mode,
+		"run_id": active_run_id,
+		"party_size": active_party_size,
+		"reached_wave": current_wave,
+		"reached_floor": current_floor,
+		"active_buffs": _buff_pick_history.duplicate(),
+		"modifiers": get_aggregated_modifiers(),
+		"rank_result": eval,
+	}
+	run_active = false
+	run_completed.emit(summary)
+	return summary
+
+
+# ==============================================================================
+# INTERNAL DATA BUILDERS & HELPERS
+# ==============================================================================
+
+static func _boss_state_to_str(st: BossState) -> String:
+	match st:
+		BossState.PHASE_1:
+			return "PHASE_1"
+		BossState.PHASE_TRANSITION:
+			return "PHASE_TRANSITION"
+		BossState.PHASE_2:
+			return "PHASE_2"
+		BossState.STAGGERED:
+			return "STAGGERED"
+		BossState.DEFEATED:
+			return "DEFEATED"
+		_:
+			return "INACTIVE"
+
+
+static func _rarity_weight(rarity: String) -> float:
+	match rarity:
+		"Epic":
+			return 0.55
+		"Rare":
+			return 0.85
+		_:
+			return 1.25
+
+
+func _scale_wave_for_party(raw_wave: Dictionary, party_size: int) -> Dictionary:
+	var wave := raw_wave.duplicate(true)
+	if party_size <= 1:
+		return wave
+	var minion_hp_mult := 1.0 + 0.35 * float(party_size - 1)
+	var atk_party_mult := 1.0 + 0.05 * float(party_size - 1)
+	var scaled_enemies: Array[Dictionary] = []
+	for e in wave.get("enemies", []):
+		if not (e is Dictionary):
+			continue
+		var copy := (e as Dictionary).duplicate(true)
+		if bool(copy.get("is_boss", false)):
+			copy["hp"] = roundf(float(copy.get("hp", 200.0)) * (1.0 + 0.65 * float(party_size - 1)))
+		else:
+			copy["hp"] = roundf(float(copy.get("hp", 80.0)) * minion_hp_mult)
+		copy["atk_mult"] = snappedf(float(copy.get("atk_mult", 1.0)) * atk_party_mult, 0.01)
+		scaled_enemies.append(copy)
+	wave["enemies"] = scaled_enemies
+	return wave
+
+
+static func _make_enemy(
+	enemy_name: String,
+	style_id: CSD.StyleId,
+	acc_id: CSD.AccessoryId,
+	hp: float,
+	diff: String,
+	spawn_pos: Vector3,
+	atk_mult: float = 1.0,
+	is_boss: bool = false,
+	is_escort: bool = false,
+	scale_mult: float = 1.0
+) -> Dictionary:
+	return {
+		"name": enemy_name,
+		"style_id": style_id,
+		"accessory_id": acc_id,
+		"hp": hp,
+		"atk_mult": atk_mult,
+		"difficulty": diff,
+		"stocks": 1,
+		"is_boss": is_boss,
+		"is_escort": is_escort,
+		"scale_mult": scale_mult,
+		"spawn_pos": spawn_pos,
+	}
+
+
+static func _make_telegraph(
+	id: String,
+	label: String,
+	shape: String,
+	radius: float,
+	charge_sec: float,
+	damage: float,
+	color: Color,
+	phase_min: int = 1,
+	anchor: String = "target",
+	length: float = 10.0,
+	width: float = 2.2,
+	kb_horiz: float = 13.0
+) -> Dictionary:
+	return {
+		"id": id,
+		"label": label,
+		"shape": shape,
+		"radius": radius,
+		"length": length,
+		"width": width,
+		"charge_sec": charge_sec,
+		"damage": damage,
+		"kb_horiz": kb_horiz,
+		"color": color,
+		"phase_min": phase_min,
+		"anchor": anchor,
+	}
+
+
+static func _build_chapters() -> Array[Dictionary]:
+	# Chapter 1: Pirate Raid
+	var ch1_waves: Array[Dictionary] = [
+		{
+			"wave": 1,
+			"title": "해적 선봉대 소탕",
+			"stage": "SKY_ARENA",
+			"gimmick": "없음 (기본 다대일 콤보 워밍업)",
+			"enemies": [
+				_make_enemy("견습 해적 에이스", CSD.StyleId.BRAWLER, CSD.AccessoryId.FLAME_GAUNTLET, 76.0, "EASY", Vector3(5.5, 1.5, -2.5), 0.90),
+				_make_enemy("견습 해적 루피", CSD.StyleId.BRAWLER, CSD.AccessoryId.RUBBER_FIST, 78.0, "EASY", Vector3(5.5, 1.5, 2.5), 0.90),
+			],
+			"boss_config": {},
+		},
+		{
+			"wave": 2,
+			"title": "검호와 외과의의 협공",
+			"stage": "SKY_ARENA",
+			"gimmick": "ROOM 샴블즈 배후 강습 주의",
+			"enemies": [
+				_make_enemy("삼도류 조로", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.WIND_KATANA, 102.0, "NORMAL", Vector3(6.2, 1.8, -3.0), 1.00),
+				_make_enemy("외과의 로우", CSD.StyleId.ESPER, CSD.AccessoryId.OP_LAW, 96.0, "NORMAL", Vector3(6.2, 1.8, 3.0), 1.00),
+			],
+			"boss_config": {},
+		},
+		{
+			"wave": 3,
+			"title": "해군 3대장 전초선",
+			"stage": "SKY_ARENA",
+			"gimmick": "마그마 화상 & 절대영도 빙결 교차 공격",
+			"enemies": [
+				_make_enemy("아카이누 대장", CSD.StyleId.BRAWLER, CSD.AccessoryId.ADMIRAL_MAGMA, 128.0, "HARD", Vector3(6.5, 2.0, -3.2), 1.08),
+				_make_enemy("아오키지 대장", CSD.StyleId.ESPER, CSD.AccessoryId.ADMIRAL_ICE, 122.0, "HARD", Vector3(6.5, 2.0, 3.2), 1.08),
+			],
+			"boss_config": {},
+		},
+		{
+			"wave": 4,
+			"title": "FINAL BOSS · 붉은 머리 샹크스",
+			"stage": "SKY_ARENA",
+			"gimmick": "패왕색 원형 텔레그래프 & HP 50% 패왕색 각성",
+			"enemies": [
+				_make_enemy("[BOSS] 사황 샹크스", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.OP_SHANKS, 260.0, "BOSS", Vector3(7.0, 2.5, 0.0), 1.15, true, false, 1.22),
+				_make_enemy("[호위] 화권 에이스", CSD.StyleId.BRAWLER, CSD.AccessoryId.FLAME_GAUNTLET, 105.0, "HARD", Vector3(5.2, 2.0, -3.8), 1.02, false, true),
+			],
+			"boss_config": {
+				"id": "boss_shanks",
+				"name": "사황 붉은 머리 샹크스",
+				"max_hp": 260.0,
+				"max_stagger": 110.0,
+				"stagger_duration": 4.5,
+				"stagger_damage_mult": 1.65,
+				"awakening_form": "haki_emperor",
+				"awakening_title": "패왕색 극의 각성 · 하늘 가르기!!",
+				"phase2_atk_mult": 1.18,
+				"telegraphs": [
+					_make_telegraph("shanks_haki_burst", "패왕색 위압 파동", "circle", 4.6, 1.35, 22.0, Color(0.95, 0.12, 0.25), 1, "self"),
+					_make_telegraph("shanks_kamusari", "신피 · 카무사리 일섬", "line", 2.4, 1.25, 28.0, Color(1.0, 0.22, 0.28), 2, "self", 12.0, 2.6, 16.0),
+				],
+			},
+		},
+	]
+
+	# Chapter 2: Kaido Descent
+	var ch2_waves: Array[Dictionary] = [
+		{
+			"wave": 1,
+			"title": "백수해적단 선봉대",
+			"stage": "SKY_ARENA",
+			"gimmick": "중력 해머 슈퍼아머 돌파",
+			"enemies": [
+				_make_enemy("백수 기프터즈 중력병", CSD.StyleId.BRAWLER, CSD.AccessoryId.GRAVITY_HAMMER, 95.0, "NORMAL", Vector3(5.8, 1.5, -2.8), 1.00),
+				_make_enemy("백수 화염 포격수", CSD.StyleId.SPY, CSD.AccessoryId.FLAME_GAUNTLET, 88.0, "NORMAL", Vector3(5.8, 1.5, 2.8), 1.00),
+			],
+			"boss_config": {},
+		},
+		{
+			"wave": 2,
+			"title": "최악의 세대 삼선장 난입",
+			"stage": "SKY_ARENA",
+			"gimmick": "3인 동시 태그 압박",
+			"enemies": [
+				_make_enemy("밀짚모자 루피", CSD.StyleId.BRAWLER, CSD.AccessoryId.RUBBER_FIST, 108.0, "HARD", Vector3(6.0, 1.8, -3.5), 1.05),
+				_make_enemy("트라팔가 로우", CSD.StyleId.ESPER, CSD.AccessoryId.OP_LAW, 100.0, "HARD", Vector3(7.2, 1.8, 0.0), 1.05),
+				_make_enemy("롤로노아 조로", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.WIND_KATANA, 106.0, "HARD", Vector3(6.0, 1.8, 3.5), 1.05),
+			],
+			"boss_config": {},
+		},
+		{
+			"wave": 3,
+			"title": "오니가시마 성문 방어선",
+			"stage": "SKY_ARENA",
+			"gimmick": "고방어 브레이크 요구 웨이브",
+			"enemies": [
+				_make_enemy("재앙의 중력 거인", CSD.StyleId.BRAWLER, CSD.AccessoryId.GRAVITY_HAMMER, 145.0, "HARD", Vector3(6.4, 2.0, -2.5), 1.12),
+				_make_enemy("작열의 마그마 정예", CSD.StyleId.BRAWLER, CSD.AccessoryId.ADMIRAL_MAGMA, 138.0, "HARD", Vector3(6.4, 2.0, 2.5), 1.12),
+			],
+			"boss_config": {},
+		},
+		{
+			"wave": 4,
+			"title": "FINAL BOSS · 사황 백수 카이도우",
+			"stage": "SKY_ARENA",
+			"gimmick": "HP 50% 완전 청룡 각성(kaido_dragon) & 보로브레스/화룡대거 장판",
+			"enemies": [
+				_make_enemy("[BOSS] 백수 카이도우", CSD.StyleId.BRAWLER, CSD.AccessoryId.OP_KAIDO, 340.0, "BOSS", Vector3(7.0, 2.5, 0.0), 1.20, true, false, 1.35),
+				_make_enemy("[호위] 사황 샹크스", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.OP_SHANKS, 118.0, "HARD", Vector3(5.0, 2.2, -4.0), 1.08, false, true),
+			],
+			"boss_config": {
+				"id": "boss_kaido",
+				"name": "사황 백수 카이도우",
+				"max_hp": 340.0,
+				"max_stagger": 130.0,
+				"stagger_duration": 4.8,
+				"stagger_damage_mult": 1.70,
+				"awakening_form": "kaido_dragon",
+				"awakening_title": "1단계 각성 · 완전 청룡 용폼 강림!!",
+				"phase2_atk_mult": 1.22,
+				"telegraphs": [
+					_make_telegraph("kaido_bolo_breath", "열식 · 보로 브레스", "line", 2.5, 1.45, 28.0, Color(1.0, 0.38, 0.08), 1, "self", 13.5, 2.8, 15.0),
+					_make_telegraph("kaido_homuragumo", "호무라구모 화염구름 낙하", "circle", 4.4, 1.50, 26.0, Color(0.96, 0.24, 0.12), 1, "target"),
+					_make_telegraph("kaido_flaming_dragon", "화룡대거 · 승룡화염팔괘", "ring", 6.2, 1.65, 36.0, Color(0.72, 0.18, 0.96), 2, "self", 12.0, 3.0, 18.0),
+				],
+			},
+		},
+	]
+
+	# Chapter 3: Akatsuki & Perfect Susanoo
+	var ch3_waves: Array[Dictionary] = [
+		{
+			"wave": 1,
+			"title": "나뭇잎 정찰조 충돌",
+			"stage": "SKY_ARENA",
+			"gimmick": "고속 분신 & 비뢰신 배후 이동",
+			"enemies": [
+				_make_enemy("치도리 사스케", CSD.StyleId.SPY, CSD.AccessoryId.LIGHTNING_CLAW, 92.0, "NORMAL", Vector3(5.8, 1.6, -2.8), 1.02),
+				_make_enemy("나선환 나루토", CSD.StyleId.BRAWLER, CSD.AccessoryId.RASENGAN_SCROLL, 98.0, "NORMAL", Vector3(5.8, 1.6, 2.8), 1.02),
+			],
+			"boss_config": {},
+		},
+		{
+			"wave": 2,
+			"title": "뇌전과 그림자 암살조",
+			"stage": "SKY_ARENA",
+			"gimmick": "양면 암습(가드 방향 교란 주의)",
+			"enemies": [
+				_make_enemy("주인 사스케", CSD.StyleId.SPY, CSD.AccessoryId.LIGHTNING_CLAW, 112.0, "HARD", Vector3(6.4, 1.8, -3.2), 1.10),
+				_make_enemy("그림자 제드", CSD.StyleId.SPY, CSD.AccessoryId.LOL_ZED, 108.0, "HARD", Vector3(6.4, 1.8, 3.2), 1.10),
+			],
+			"boss_config": {},
+		},
+		{
+			"wave": 3,
+			"title": "윤회안 육도 · 신라천정",
+			"stage": "SKY_ARENA",
+			"gimmick": "만상천인 인력 후 신라천정 링아웃 콤보",
+			"enemies": [
+				_make_enemy("페인 천도", CSD.StyleId.ESPER, CSD.AccessoryId.NARUTO_PAIN, 155.0, "HARD", Vector3(6.8, 2.0, 0.0), 1.14),
+				_make_enemy("선인 나루토", CSD.StyleId.BRAWLER, CSD.AccessoryId.RASENGAN_SCROLL, 115.0, "HARD", Vector3(5.2, 2.0, 3.6), 1.08),
+			],
+			"boss_config": {},
+		},
+		{
+			"wave": 4,
+			"title": "FINAL BOSS · 만화경 이타치 & 완성체 스사노오",
+			"stage": "SKY_ARENA",
+			"gimmick": "HP 50% 거대 스사노오(susanoo) 2.4x 변신 & 아마테라스 흑염 장판",
+			"enemies": [
+				_make_enemy("[BOSS] 만화경 이타치", CSD.StyleId.ESPER, CSD.AccessoryId.NARUTO_ITACHI, 310.0, "BOSS", Vector3(7.0, 2.5, 0.0), 1.18, true, false, 1.25),
+				_make_enemy("[호위] 윤회안 페인", CSD.StyleId.ESPER, CSD.AccessoryId.NARUTO_PAIN, 118.0, "HARD", Vector3(5.4, 2.0, -3.8), 1.08, false, true),
+			],
+			"boss_config": {
+				"id": "boss_itachi_susanoo",
+				"name": "만화경 이타치 · 스사노오",
+				"max_hp": 310.0,
+				"max_stagger": 120.0,
+				"stagger_duration": 4.6,
+				"stagger_damage_mult": 1.65,
+				"awakening_form": "susanoo",
+				"awakening_title": "만화경 · 완성체 스사노오 강림!!",
+				"phase2_atk_mult": 1.20,
+				"telegraphs": [
+					_make_telegraph("itachi_amaterasu", "아마테라스 흑염 지대", "circle", 4.0, 1.35, 24.0, Color(0.22, 0.12, 0.28), 1, "target"),
+					_make_telegraph("itachi_totsuka", "스사노오 · 토츠카의 검", "cone", 6.5, 1.50, 34.0, Color(1.0, 0.36, 0.08), 2, "self", 8.0, 4.5, 16.0),
+				],
+			},
+		},
+	]
+
+	# Chapter 4: LoL Legendary Skin Rift
+	var ch4_waves: Array[Dictionary] = [
+		{
+			"wave": 1,
+			"title": "아이오니아 & 데마시아 척후대",
+			"stage": "ROOFTOP_RING",
+			"gimmick": "4면 개방 옥상 아레나 · 에어본 + 레이저 연계",
+			"enemies": [
+				_make_enemy("방랑검객 야스오", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.LOL_YASUO, 102.0, "NORMAL", Vector3(5.4, 1.6, -2.5), 1.06),
+				_make_enemy("광명의 럭스", CSD.StyleId.ESPER, CSD.AccessoryId.LOL_LUX, 96.0, "NORMAL", Vector3(5.4, 1.6, 2.5), 1.06),
+			],
+			"boss_config": {},
+		},
+		{
+			"wave": 2,
+			"title": "그림자단 & 수도승 번지 협공",
+			"stage": "ROOFTOP_RING",
+			"gimmick": "리 신 용의 분노 링아웃 저격 경계!",
+			"enemies": [
+				_make_enemy("은하계 제드", CSD.StyleId.SPY, CSD.AccessoryId.LOL_ZED, 118.0, "HARD", Vector3(5.8, 1.8, -3.0), 1.12),
+				_make_enemy("폭풍용 리 신", CSD.StyleId.BRAWLER, CSD.AccessoryId.LOL_LEESIN, 124.0, "HARD", Vector3(5.8, 1.8, 3.0), 1.14),
+			],
+			"boss_config": {},
+		},
+		{
+			"wave": 3,
+			"title": "차원 균열 수호자",
+			"stage": "ROOFTOP_RING",
+			"gimmick": "14m 관통 최후의 섬광 & 사이버 레이저 교차",
+			"enemies": [
+				_make_enemy("원소술사 럭스", CSD.StyleId.ESPER, CSD.AccessoryId.LOL_LUX, 132.0, "HARD", Vector3(6.4, 2.0, -3.0), 1.16),
+				_make_enemy("사이버 오버드라이브", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.CYBER_BLADE, 126.0, "HARD", Vector3(6.4, 2.0, 3.0), 1.14),
+				_make_enemy("그림자 군주 제드", CSD.StyleId.SPY, CSD.AccessoryId.LOL_ZED, 118.0, "HARD", Vector3(7.4, 2.0, 0.0), 1.14),
+			],
+			"boss_config": {},
+		},
+		{
+			"wave": 4,
+			"title": "FINAL BOSS · 어둠의 인도자 야스오 & 폭풍용 리 신",
+			"stage": "ROOFTOP_RING",
+			"gimmick": "전설 스킨 차원 각성(lol_ascended) · 강풍 에어본 + 장외 넉백 강화",
+			"enemies": [
+				_make_enemy("[BOSS] 어둠의 인도자 야스오", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.LOL_YASUO, 325.0, "BOSS", Vector3(6.6, 2.2, 0.0), 1.22, true, false, 1.24),
+				_make_enemy("[호위] 폭풍용 리 신", CSD.StyleId.BRAWLER, CSD.AccessoryId.LOL_LEESIN, 135.0, "HARD", Vector3(4.8, 2.0, -3.6), 1.14, false, true),
+			],
+			"boss_config": {
+				"id": "boss_yasuo_nightbringer",
+				"name": "어둠의 인도자 야스오",
+				"max_hp": 325.0,
+				"max_stagger": 125.0,
+				"stagger_duration": 4.4,
+				"stagger_damage_mult": 1.65,
+				"awakening_form": "lol_ascended",
+				"awakening_title": "전설 스킨 각성 · 어둠의 인도자!!",
+				"phase2_atk_mult": 1.22,
+				"telegraphs": [
+					_make_telegraph("yasuo_night_tornado", "어둠의 강철 폭풍 회오리", "circle", 4.2, 1.25, 24.0, Color(1.0, 0.30, 0.12), 1, "target"),
+					_make_telegraph("yasuo_rift_spark", "차원 균열 · 최후의 숨결 폭풍", "line", 2.4, 1.35, 34.0, Color(0.95, 0.25, 0.18), 2, "self", 13.0, 2.8, 17.5),
+				],
+			},
+		},
+	]
+
+	return [
+		{
+			"id": "ch1_pirate_raid",
+			"chapter_num": 1,
+			"title": "Ch.1 해적단 소탕 — 위대한 항로의 관문",
+			"subtitle": "해적 선봉대 · 해군 3대장 · 사황 샹크스",
+			"recommended_power": 100,
+			"par_time_sec": 140.0,
+			"stage": "SKY_ARENA",
+			"waves": ch1_waves,
+		},
+		{
+			"id": "ch2_kaido_descent",
+			"chapter_num": 2,
+			"title": "Ch.2 사황 카이도우 강림 — 오니가시마 결전",
+			"subtitle": "2단계 청룡 변신 레이드 · 화룡대거",
+			"recommended_power": 180,
+			"par_time_sec": 165.0,
+			"stage": "SKY_ARENA",
+			"waves": ch2_waves,
+		},
+		{
+			"id": "ch3_akatsuki_susanoo",
+			"chapter_num": 3,
+			"title": "Ch.3 아카츠키 & 완성체 스사노오",
+			"subtitle": "윤회안 페인 & 거신 스사노오 이타치 토벌",
+			"recommended_power": 220,
+			"par_time_sec": 170.0,
+			"stage": "SKY_ARENA",
+			"waves": ch3_waves,
+		},
+		{
+			"id": "ch4_lol_rift",
+			"chapter_num": 4,
+			"title": "Ch.4 롤 전설 스킨 차원 균열 — 룬테라 초월전",
+			"subtitle": "어둠의 인도자 야스오 & 폭풍용 리 신",
+			"recommended_power": 260,
+			"par_time_sec": 175.0,
+			"stage": "ROOFTOP_RING",
+			"waves": ch4_waves,
+		},
+	]
+
+
+static func _build_raid_presets() -> Array[Dictionary]:
+	var presets: Array[Dictionary] = []
+	for ch in _build_chapters():
+		var waves: Array = ch["waves"]
+		var boss_wave: Dictionary = (waves[waves.size() - 1] as Dictionary).duplicate(true)
+		var bcfg: Dictionary = boss_wave.get("boss_config", {})
+		boss_wave["id"] = "raid_%s" % str(ch["id"])
+		boss_wave["chapter_id"] = str(ch["id"])
+		boss_wave["par_time_sec"] = 115.0
+		boss_wave["title"] = "보스 레이드 · %s" % str(bcfg.get("name", ch["title"]))
+		presets.append(boss_wave)
+	return presets
+
+
+static func _get_endless_enemy_pool(floor_num: int) -> Array[Dictionary]:
+	if floor_num <= 4:
+		return [
+			{"name": "해적 견습 에이스", "style_id": CSD.StyleId.BRAWLER, "accessory_id": CSD.AccessoryId.FLAME_GAUNTLET, "base_hp": 74.0},
+			{"name": "사이버 척후병", "style_id": CSD.StyleId.SPY, "accessory_id": CSD.AccessoryId.CYBER_BLADE, "base_hp": 70.0},
+			{"name": "나선 수련생", "style_id": CSD.StyleId.BRAWLER, "accessory_id": CSD.AccessoryId.RASENGAN_SCROLL, "base_hp": 76.0},
+			{"name": "질풍 검객 야스오", "style_id": CSD.StyleId.WIND_SAMURAI, "accessory_id": CSD.AccessoryId.LOL_YASUO, "base_hp": 76.0},
+		]
+	elif floor_num <= 11:
+		return [
+			{"name": "삼도류 귀기 조로", "style_id": CSD.StyleId.WIND_SAMURAI, "accessory_id": CSD.AccessoryId.WIND_KATANA, "base_hp": 86.0},
+			{"name": "수술수술 로우", "style_id": CSD.StyleId.ESPER, "accessory_id": CSD.AccessoryId.OP_LAW, "base_hp": 84.0},
+			{"name": "뇌전 사스케", "style_id": CSD.StyleId.SPY, "accessory_id": CSD.AccessoryId.LIGHTNING_CLAW, "base_hp": 82.0},
+			{"name": "그림자 제드", "style_id": CSD.StyleId.SPY, "accessory_id": CSD.AccessoryId.LOL_ZED, "base_hp": 84.0},
+			{"name": "폭풍용 리 신", "style_id": CSD.StyleId.BRAWLER, "accessory_id": CSD.AccessoryId.LOL_LEESIN, "base_hp": 88.0},
+		]
+	return [
+		{"name": "아카이누 대장", "style_id": CSD.StyleId.BRAWLER, "accessory_id": CSD.AccessoryId.ADMIRAL_MAGMA, "base_hp": 96.0},
+		{"name": "아오키지 대장", "style_id": CSD.StyleId.ESPER, "accessory_id": CSD.AccessoryId.ADMIRAL_ICE, "base_hp": 94.0},
+		{"name": "키자루 대장", "style_id": CSD.StyleId.SPY, "accessory_id": CSD.AccessoryId.ADMIRAL_LIGHT, "base_hp": 90.0},
+		{"name": "윤회안 페인", "style_id": CSD.StyleId.ESPER, "accessory_id": CSD.AccessoryId.NARUTO_PAIN, "base_hp": 96.0},
+		{"name": "원소술사 럭스", "style_id": CSD.StyleId.ESPER, "accessory_id": CSD.AccessoryId.LOL_LUX, "base_hp": 92.0},
+		{"name": "사황 중력 해머", "style_id": CSD.StyleId.BRAWLER, "accessory_id": CSD.AccessoryId.GRAVITY_HAMMER, "base_hp": 98.0},
+	]
+
+
+static func _get_endless_boss_template(
+	cycle_idx: int,
+	floor_num: int,
+	hp_scale: float,
+	atk_scale: float,
+	reaction_scale: float
+) -> Dictionary:
+	var chapters := _build_chapters()
+	var ch: Dictionary = chapters[cycle_idx % chapters.size()]
+	var waves: Array = ch["waves"]
+	var boss_wave: Dictionary = (waves[waves.size() - 1] as Dictionary).duplicate(true)
+	var bcfg: Dictionary = (boss_wave["boss_config"] as Dictionary).duplicate(true)
+	var boss_hp_scale := hp_scale * 1.15
+	bcfg["max_hp"] = roundf(float(bcfg.get("max_hp", 260.0)) * boss_hp_scale * 0.72)
+	bcfg["max_stagger"] = roundf(float(bcfg.get("max_stagger", 110.0)) * (1.0 + float(floor_num - 1) * 0.05))
+	bcfg["id"] = "%s_f%d" % [str(bcfg.get("id", "endless_boss")), floor_num]
+
+	var scaled_enemies: Array[Dictionary] = []
+	for e in boss_wave["enemies"]:
+		var ec := (e as Dictionary).duplicate(true)
+		if bool(ec.get("is_boss", false)):
+			ec["hp"] = bcfg["max_hp"]
+		else:
+			ec["hp"] = roundf(float(ec.get("hp", 95.0)) * hp_scale * 0.85)
+		ec["atk_mult"] = snappedf(atk_scale * (1.10 if bool(ec.get("is_boss", false)) else 1.0), 0.01)
+		ec["reaction_scale"] = snappedf(reaction_scale, 0.01)
+		scaled_enemies.append(ec)
+
+	return {"boss_config": bcfg, "enemies": scaled_enemies}
+
+
+static func _pick_floor_mutator(floor_num: int, floor_type: String, rng: RandomNumberGenerator) -> Dictionary:
+	if floor_num < 3 and floor_type == "normal":
+		return {"id": "none", "name": "표준 아레나", "desc": "변칙 규칙 없는 정정당당 승부", "effects": {}}
+	var mutators: Array[Dictionary] = [
+		{"id": "low_gravity", "name": "저중력 공중전", "desc": "점프력 +20%, 체공 추격 콤보 강화", "effects": {"gravity_mult": 0.78}},
+		{"id": "chakra_surge", "name": "과충전 차크라", "desc": "피아 MP 회복 속도 1.5배", "effects": {"global_mp_regen_mult": 1.5}},
+		{"id": "bungee_hell", "name": "번지 위험 지대", "desc": "수평 넉백 +25% (장외 주의!)", "effects": {"global_kb_mult": 1.25}},
+		{"id": "crimson_frenzy", "name": "광란의 투기장", "desc": "치명타 및 각성 게이지 획득 +25%", "effects": {"global_awk_mult": 1.25}},
+	]
+	return mutators[(floor_num + rng.randi_range(0, mutators.size() - 1)) % mutators.size()]
+
+
+static func _make_buff(
+	id: String,
+	name: String,
+	category: String,
+	rarity: String,
+	max_stacks: int,
+	desc: String,
+	accent: Color,
+	effects: Dictionary
+) -> Dictionary:
+	return {
+		"id": id,
+		"name": name,
+		"category": category,
+		"rarity": rarity,
+		"max_stacks": max_stacks,
+		"desc": desc,
+		"color": accent,
+		"effects": effects,
+	}
+
+
+static func _build_buff_pool() -> Array[Dictionary]:
+	return [
+		_make_buff("berserker_blood", "광전사의 피", "화력", "Rare", 3, "모든 공격력 +28% 증가", Color(0.95, 0.22, 0.22), {"atk_pct": 0.28}),
+		_make_buff("infinite_chakra", "무한 차크라", "차크라", "Epic", 2, "초당 MP 자동 회복량 2배 (+100%)", Color(0.24, 0.78, 1.0), {"mp_regen_bonus": 1.0}),
+		_make_buff("hyper_awakening", "초각성 지속", "각성", "Rare", 3, "[Q] 각성 변신 지속시간 +6초 연장", Color(1.0, 0.72, 0.16), {"awakening_duration_bonus": 6.0}),
+		_make_buff("vampiric_fists", "흡혈의 투기", "생존", "Rare", 3, "적에게 입힌 피해의 14% HP 흡수", Color(0.84, 0.14, 0.36), {"lifesteal_pct": 0.14}),
+		_make_buff("combo_critical", "콤보 크리티컬", "화력", "Rare", 3, "치명타 확률 +22% · 치명타 피해 +35%", Color(1.0, 0.48, 0.14), {"crit_chance": 0.22, "crit_damage_bonus": 0.35}),
+		_make_buff("bungee_knockback", "번지 넉백 강화", "유틸", "Common", 3, "수평 넉백 +28% (링아웃 제압 특화)", Color(0.32, 0.92, 0.72), {"knockback_pct": 0.28}),
+		_make_buff("aegis_shield", "에이지스 실드", "생존", "Common", 3, "매 웨이브/층 시작 시 피해 흡수 실드 +35 부여", Color(0.45, 0.85, 1.0), {"wave_shield": 35.0}),
+		_make_buff("tactical_haste", "전술 쿨다운 가속", "차크라", "Rare", 3, "스킬 쿨다운 -18% · 필살기 MP 소모 -15%", Color(0.42, 0.95, 0.92), {"cooldown_reduction": 0.18, "mp_cost_reduction": 0.15}),
+		_make_buff("stagger_breaker", "브레이크 파괴자", "화력", "Rare", 3, "보스 그로기(Stagger) 게이지 피해 +40%", Color(1.0, 0.62, 0.18), {"stagger_damage_pct": 0.40}),
+		_make_buff("iron_bastion", "강철 수호", "생존", "Common", 3, "받는 피해 -16% · 최대 HP +25", Color(0.62, 0.74, 0.86), {"damage_reduction": 0.16, "max_hp_bonus": 25.0}),
+		_make_buff("gale_step", "질풍 스텝", "유틸", "Common", 3, "이동/대시 속도 +18% · 점프력 +10%", Color(0.28, 0.94, 0.58), {"move_speed_pct": 0.18, "jump_pct": 0.10}),
+		_make_buff("awakening_surge", "각성 폭주 충전", "각성", "Common", 3, "적중/피격 시 각성 게이지 획득량 +45%", Color(0.98, 0.82, 0.22), {"awakening_gain_pct": 0.45}),
+		_make_buff("guard_counter_master", "간파의 달인", "유틸", "Common", 3, "최대 가드 HP +40 · 가드 반격 피해 +45%", Color(0.54, 0.68, 1.0), {"guard_hp_bonus": 40.0, "counter_damage_pct": 0.45}),
+		_make_buff("executioner_edge", "처형자의 일격", "화력", "Epic", 2, "HP 40% 이하 적/보스 공격 시 추가 피해 +30%", Color(0.92, 0.18, 0.56), {"execute_damage_pct": 0.30}),
+		_make_buff("chakra_overflow", "차크라 과부하", "차크라", "Common", 3, "최대 MP +40 · 공격 적중 시 MP 회복 +50%", Color(0.28, 0.64, 1.0), {"max_mp_bonus": 40.0, "mp_on_hit_pct": 0.50}),
+		_make_buff("air_juggle_master", "공중 지배자", "유틸", "Common", 3, "공중 공격 및 추격(Chase) 피해 +32%", Color(0.46, 0.88, 1.0), {"air_damage_pct": 0.32}),
+		_make_buff("revitalizing_meat", "해적의 고기 만찬", "생존", "Common", 3, "웨이브 클리어마다 최대 HP 25% 회복 · 최대 HP +15", Color(1.0, 0.52, 0.32), {"wave_heal_pct": 0.25, "max_hp_bonus": 15.0}),
+		_make_buff("ultimate_overdrive", "궁극 오의 증폭", "각성", "Epic", 2, "Z+XC 궁극기 및 각성 중 기술 피해 +25%", Color(0.74, 0.32, 1.0), {"special_damage_pct": 0.25}),
+	]

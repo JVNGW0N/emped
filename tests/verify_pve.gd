@@ -1,0 +1,381 @@
+extends SceneTree
+
+# Headless verification suite for EMPED PveManager & PVE core logic.
+# Run with: godot --headless --path <emped> -s tests/verify_pve.gd
+
+const PveMgrScript := preload("res://scripts/pve_manager.gd")
+const StyleDataScript := preload("res://scripts/character_style_data.gd")
+const ArenaScript := preload("res://scripts/arena_builder.gd")
+
+var _passed: int = 0
+var _failures: Array[String] = []
+
+
+func _initialize() -> void:
+	call_deferred("_run_all")
+
+
+func _assert(cond: bool, label: String, detail: String = "") -> void:
+	if cond:
+		_passed += 1
+		print("[PASS] %s" % label)
+	else:
+		var msg := "[FAIL] %s%s" % [label, (": " + detail) if detail != "" else ""]
+		_failures.append(msg)
+		printerr(msg)
+
+
+func _run_all() -> void:
+	var pve = PveMgrScript.new()
+	pve.set_seed(424242)
+
+	# ------------------------------------------------------------------
+	# 1. Story Challenge Chapters (4 Chapters x 4 Waves + CharacterStyleData integrity)
+	# ------------------------------------------------------------------
+	var chapters: Array = pve.get_all_chapters()
+	_assert(chapters.size() == 4, "story_chapters_count_is_4", "got=%d" % chapters.size())
+
+	var expected_ids := ["ch1_pirate_raid", "ch2_kaido_descent", "ch3_akatsuki_susanoo", "ch4_lol_rift"]
+	var all_style_refs_ok := true
+	var style_ref_detail := ""
+	var all_boss_waves_ok := true
+
+	for idx in expected_ids.size():
+		var cid: String = expected_ids[idx]
+		var ch: Dictionary = pve.get_chapter(cid)
+		var waves: Array = ch.get("waves", [])
+		if ch.is_empty() or waves.size() != 4:
+			all_boss_waves_ok = false
+			style_ref_detail += "[missing/waves!=4:%s] " % cid
+			continue
+		for w in waves:
+			var wd: Dictionary = w
+			for e in wd.get("enemies", []):
+				var ed: Dictionary = e
+				var st_cfg: Dictionary = StyleDataScript.get_style_config(ed["style_id"])
+				var ac_cfg: Dictionary = StyleDataScript.get_accessory_config(ed["accessory_id"])
+				if st_cfg.is_empty() or ac_cfg.is_empty():
+					all_style_refs_ok = false
+					style_ref_detail += "[bad_ref:%s/%s] " % [str(ed.get("name", "")), cid]
+		var final_wave: Dictionary = waves[3]
+		var bcfg: Dictionary = final_wave.get("boss_config", {})
+		if bcfg.is_empty() or (bcfg.get("telegraphs", []) as Array).is_empty():
+			all_boss_waves_ok = false
+			style_ref_detail += "[missing_boss:%s] " % cid
+
+	_assert(all_style_refs_ok and all_boss_waves_ok, "story_chapters_waves_and_style_refs_valid", style_ref_detail)
+
+	# Story flow wave 1 -> 4 + 4P co-op scaling
+	var ch1_w1: Dictionary = pve.start_story_chapter("ch1_pirate_raid", 1)
+	_assert(pve.current_wave == 1 and (ch1_w1.get("enemies", []) as Array).size() == 2, "story_start_wave_1")
+	pve.advance_story_wave()
+	pve.advance_story_wave()
+	var ch1_w4: Dictionary = pve.advance_story_wave()
+	var w4_boss_state: Dictionary = pve.get_boss_state()
+	_assert(pve.current_wave == 4 and int(w4_boss_state["state"]) == PveMgrScript.BossState.PHASE_1 and float(w4_boss_state["max_hp"]) == 260.0, "story_wave4_auto_inits_boss", "state=%s hp=%.1f" % [str(w4_boss_state["state_name"]), float(w4_boss_state["max_hp"])])
+
+	var raid_4p: Dictionary = pve.start_boss_raid("raid_ch2_kaido_descent", 4)
+	var raid_4p_boss: Dictionary = pve.get_boss_state()
+	_assert(not raid_4p.is_empty() and float(raid_4p_boss["max_hp"]) > 900.0 and float(raid_4p_boss["max_stagger"]) > 250.0, "boss_raid_4p_coop_scaling", "hp=%.1f stag=%.1f" % [float(raid_4p_boss["max_hp"]), float(raid_4p_boss["max_stagger"])])
+
+	# ------------------------------------------------------------------
+	# 2. Endless Tower Dynamic Floor Generator (Floors 1..20 scaling & types)
+	# ------------------------------------------------------------------
+	pve.start_endless_run(1, 1)
+	var prev_hp_scale := 0.0
+	var prev_atk_scale := 0.0
+	var prev_react_scale := 0.0
+	var scaling_ok := true
+	var types_ok := true
+	var endless_refs_ok := true
+	var endless_detail := ""
+
+	for f in range(1, 21):
+		var fd: Dictionary = pve.build_endless_floor(f)
+		var hs := float(fd["hp_scale"])
+		var aks := float(fd["atk_scale"])
+		var rs := float(fd["reaction_scale"])
+		if hs <= prev_hp_scale or aks <= prev_atk_scale or rs < prev_react_scale:
+			scaling_ok = false
+			endless_detail += "[scale_fail@F%d] " % f
+		prev_hp_scale = hs
+		prev_atk_scale = aks
+		prev_react_scale = rs
+
+		var ftype := str(fd["floor_type"])
+		var exp_type := "boss" if (f % 5 == 0) else ("elite" if (f % 3 == 0) else "normal")
+		if ftype != exp_type:
+			types_ok = false
+			endless_detail += "[type_fail@F%d:%s!=%s] " % [f, ftype, exp_type]
+		if ftype == "boss" and (fd.get("boss_config", {}) as Dictionary).is_empty():
+			types_ok = false
+			endless_detail += "[boss_cfg_missing@F%d] " % f
+
+		for e in fd.get("enemies", []):
+			var ed: Dictionary = e
+			if StyleDataScript.get_style_config(ed["style_id"]).is_empty() or StyleDataScript.get_accessory_config(ed["accessory_id"]).is_empty():
+				endless_refs_ok = false
+				endless_detail += "[bad_ref@F%d] " % f
+
+	# Advance to floor 5 boss floor and verify boss auto-initialization
+	pve.start_endless_run(4, 1)
+	var f5: Dictionary = pve.advance_endless_floor()
+	var f5_boss: Dictionary = pve.get_boss_state()
+	_assert(
+		scaling_ok and types_ok and endless_refs_ok and str(f5["floor_type"]) == "boss" and int(f5_boss["state"]) == PveMgrScript.BossState.PHASE_1,
+		"endless_tower_floors_1_to_20_scaling_and_boss",
+		endless_detail
+	)
+
+	# ------------------------------------------------------------------
+	# 3. 18 Roguelite Buff Cards, 3-Choice Deduplication & Aggregated Modifiers
+	# ------------------------------------------------------------------
+	pve.reset_run()
+	var pool: Array = pve.get_all_buffs()
+	var pool_ids := {}
+	for b in pool:
+		pool_ids[str((b as Dictionary)["id"])] = true
+	_assert(pool.size() == 18 and pool_ids.size() == 18, "buff_pool_has_18_unique_cards", "size=%d uniq=%d" % [pool.size(), pool_ids.size()])
+
+	var no_dups_across_50 := true
+	for _i in 50:
+		var choices: Array = pve.roll_buff_choices(3)
+		if choices.size() != 3:
+			no_dups_across_50 = false
+			break
+		var c0 := str((choices[0] as Dictionary)["id"])
+		var c1 := str((choices[1] as Dictionary)["id"])
+		var c2 := str((choices[2] as Dictionary)["id"])
+		if c0 == c1 or c1 == c2 or c0 == c2:
+			no_dups_across_50 = false
+			break
+	_assert(no_dups_across_50, "roll_buff_choices_3_no_duplicates_50_trials")
+
+	# Stack & aggregate core modifiers
+	pve.apply_buff("berserker_blood")
+	pve.apply_buff("berserker_blood")
+	pve.apply_buff("infinite_chakra")
+	pve.apply_buff("hyper_awakening")
+	pve.apply_buff("vampiric_fists")
+	pve.apply_buff("combo_critical")
+	pve.apply_buff("bungee_knockback")
+	pve.apply_buff("aegis_shield")
+	pve.apply_buff("aegis_shield")
+	pve.apply_buff("tactical_haste")
+	pve.apply_buff("stagger_breaker")
+
+	var mods: Dictionary = pve.get_aggregated_modifiers()
+	var mods_ok := (
+		is_equal_approx(float(mods["atk_mult"]), 1.56)
+		and is_equal_approx(float(mods["mp_regen_mult"]), 2.0)
+		and is_equal_approx(float(mods["awakening_duration_bonus"]), 6.0)
+		and is_equal_approx(float(mods["lifesteal_pct"]), 0.14)
+		and is_equal_approx(float(mods["crit_chance"]), 0.22)
+		and is_equal_approx(float(mods["crit_damage_mult"]), 1.85)
+		and is_equal_approx(float(mods["knockback_mult"]), 1.28)
+		and is_equal_approx(float(mods["wave_shield"]), 70.0)
+		and is_equal_approx(float(mods["cooldown_reduction"]), 0.18)
+		and is_equal_approx(float(mods["mp_cost_mult"]), 0.85)
+		and is_equal_approx(float(mods["stagger_damage_mult"]), 1.40)
+		and int(mods["buff_count"]) == 11
+	)
+	_assert(mods_ok, "roguelite_buff_aggregated_modifiers_exact", "mods=%s" % str(mods))
+
+	var hit_calc: Dictionary = pve.compute_player_hit_damage(100.0, 1.0, false, false, false, 6, true)
+	# 100 * 1.56 (ATK) * 1.85 (CRIT) = 288.6, lifesteal 14% = 40.4
+	_assert(is_equal_approx(float(hit_calc["damage"]), 288.6) and is_equal_approx(float(hit_calc["lifesteal_heal"]), 40.4), "compute_player_hit_damage_crit_and_lifesteal", str(hit_calc))
+
+	# Verify max_stacks cap excludes maxed buff from future rolls
+	var max_res: Dictionary = pve.apply_buff("infinite_chakra") # stack 2 of 2
+	var over_res: Dictionary = pve.apply_buff("infinite_chakra") # should reject
+	var never_rolled_maxed := true
+	for _j in 30:
+		for c in pve.roll_buff_choices(3):
+			if str((c as Dictionary)["id"]) == "infinite_chakra":
+				never_rolled_maxed = false
+	_assert(bool(max_res["ok"]) and (not bool(over_res["ok"])) and never_rolled_maxed, "buff_max_stack_cap_and_roll_exclusion")
+
+	# ------------------------------------------------------------------
+	# 4. Boss Stagger (Groggy), Telegraph Interrupt & HP 50% Phase 2 Awakening
+	# ------------------------------------------------------------------
+	pve.reset_run()
+	pve.start_story_chapter("ch2_kaido_descent", 1)
+	pve.advance_story_wave()
+	pve.advance_story_wave()
+	pve.advance_story_wave() # Wave 4 -> Boss Kaido (max_hp=340, max_stagger=130, stagger_dmg_mult=1.70)
+
+	var tel1: Dictionary = pve.spawn_boss_telegraph(Vector3(7.0, 0.0, 0.0), Vector3.ZERO, 0)
+	var tick_mid: Dictionary = pve.tick_boss(0.5)
+	var tel_progress_ok := not tel1.is_empty() and float((tick_mid["boss_state"]["telegraphs"][0] as Dictionary)["progress"]) > 0.25
+
+	# Interrupt active telegraph with heavy stagger hits: 130 / (1.35 * 1.15) ~= 83.7 -> 90 stagger triggers STAGGERED immediately!
+	var hit_stag: Dictionary = pve.apply_boss_hit(40.0, 90.0, true)
+	var st_staggered: Dictionary = pve.get_boss_state()
+	var staggered_ok := (
+		bool(hit_stag["stagger_triggered"])
+		and int(st_staggered["state"]) == PveMgrScript.BossState.STAGGERED
+		and (st_staggered["telegraphs"] as Array).is_empty()
+	)
+
+	# Burst damage during Staggered gets 1.70x multiplier (20 * 1.70 = 34.0)
+	var hit_burst: Dictionary = pve.apply_boss_hit(20.0, 0.0, false)
+	var burst_ok := is_equal_approx(float(hit_burst["applied_damage"]), 34.0)
+
+	# Recover from stagger -> returns to PHASE_1 and bumps max_stagger
+	var tick_rec: Dictionary = pve.tick_boss(5.0)
+	var st_rec: Dictionary = tick_rec["boss_state"]
+	var rec_ok := bool(tick_rec["recovered_stagger"]) and int(st_rec["state"]) == PveMgrScript.BossState.PHASE_1 and float(st_rec["max_stagger"]) > 130.0
+
+	# Drop HP <= 50% (currently 340 - 40 - 34 = 266; hitting 100 drops to 166 <= 170) -> PHASE_TRANSITION
+	var hit_p2: Dictionary = pve.apply_boss_hit(100.0, 10.0, true)
+	var st_trans: Dictionary = pve.get_boss_state()
+	var hit_invuln: Dictionary = pve.apply_boss_hit(50.0, 50.0, true)
+	var tick_p2: Dictionary = pve.tick_boss(1.5)
+	var st_p2: Dictionary = tick_p2["boss_state"]
+
+	# Spawn Phase 2 exclusive telegraph (index 2: kaido_flaming_dragon) and detonate it
+	var tel_p2: Dictionary = pve.spawn_boss_telegraph(Vector3.ZERO, Vector3.ZERO, 2)
+	var tick_det: Dictionary = pve.tick_boss(2.0)
+	var detonated_list: Array = tick_det["detonated_telegraphs"]
+
+	var phase2_ok := (
+		bool(hit_p2["phase_changed"])
+		and int(st_trans["state"]) == PveMgrScript.BossState.PHASE_TRANSITION
+		and bool(hit_invuln["invulnerable"])
+		and float(hit_invuln["applied_damage"]) == 0.0
+		and bool(tick_p2["finished_transition"])
+		and int(st_p2["state"]) == PveMgrScript.BossState.PHASE_2
+		and str(st_p2["awakening_form"]) == "kaido_dragon"
+		and str(tel_p2.get("id", "")) == "kaido_flaming_dragon"
+		and detonated_list.size() == 1
+	)
+
+	# Defeat boss
+	var hit_kill: Dictionary = pve.apply_boss_hit(200.0, 0.0, true)
+	var st_dead: Dictionary = pve.get_boss_state()
+	_assert(
+		tel_progress_ok and staggered_ok and burst_ok and rec_ok and phase2_ok and bool(hit_kill["defeated"]) and int(st_dead["state"]) == PveMgrScript.BossState.DEFEATED,
+		"boss_stagger_telegraph_and_phase2_state_machine",
+		"tel=%s stag=%s burst=%s rec=%s p2=%s dead=%s" % [str(tel_progress_ok), str(staggered_ok), str(burst_ok), str(rec_ok), str(phase2_ok), str(hit_kill.get("defeated", false))]
+	)
+
+	# ------------------------------------------------------------------
+	# 5. Run Rank Evaluator (S / A / B / C) & Time Attack / Finish Run
+	# ------------------------------------------------------------------
+	var r_s: Dictionary = pve.evaluate_run_rank(65.0, 10.0, 22, 8)
+	var r_a: Dictionary = pve.evaluate_run_rank(110.0, 70.0, 12, 6)
+	var r_b: Dictionary = pve.evaluate_run_rank(155.0, 150.0, 7, 5)
+	var r_c: Dictionary = pve.evaluate_run_rank(260.0, 280.0, 2, 2)
+
+	var ranks_ok := (
+		str(r_s["rank"]) == "S" and is_equal_approx(float(r_s["reward_mult"]), 2.0)
+		and str(r_a["rank"]) == "A" and is_equal_approx(float(r_a["reward_mult"]), 1.5)
+		and str(r_b["rank"]) == "B" and is_equal_approx(float(r_b["reward_mult"]), 1.15)
+		and str(r_c["rank"]) == "C" and is_equal_approx(float(r_c["reward_mult"]), 1.0)
+	)
+	_assert(
+		ranks_ok,
+		"evaluate_run_rank_S_A_B_C_and_multipliers",
+		"S=%s(%d) A=%s(%d) B=%s(%d) C=%s(%d)" % [r_s["rank"], r_s["score"], r_a["rank"], r_a["score"], r_b["rank"], r_b["score"], r_c["rank"], r_c["score"]]
+	)
+
+	pve.start_time_attack("ch1_pirate_raid", 1)
+	pve.record_combat_metrics(78.0, 12.0, 20, 8)
+	var ta_res: Dictionary = pve.finish_run(true)
+	_assert(
+		bool(ta_res["cleared"]) and str(ta_res["rank_result"]["rank"]) == "S" and not pve.run_active,
+		"time_attack_and_finish_run_summary",
+		str(ta_res.get("rank_result", {}))
+	)
+
+	# ------------------------------------------------------------------
+	# 6. Arena Spawn Safety, Full 18-Buff Exhaustion, Stagger Decay & Signals
+	# ------------------------------------------------------------------
+	var spawn_safe_ok := true
+	var spawn_detail := ""
+	var prev_stage: int = ArenaScript.current_stage
+	for ch in pve.get_all_chapters():
+		for w in (ch as Dictionary).get("waves", []):
+			var wd: Dictionary = w
+			ArenaScript.current_stage = ArenaScript.StageId.ROOFTOP_RING if str(wd.get("stage", "")) == "ROOFTOP_RING" else ArenaScript.StageId.SKY_ARENA
+			for e in wd.get("enemies", []):
+				var pos: Vector3 = (e as Dictionary)["spawn_pos"]
+				if ArenaScript.is_position_near_open_edge(pos, 1.5):
+					spawn_safe_ok = false
+					spawn_detail += "[ch_edge:%s@%s] " % [str((e as Dictionary)["name"]), str(pos)]
+	for f in range(1, 21):
+		var fd: Dictionary = pve.build_endless_floor(f)
+		ArenaScript.current_stage = ArenaScript.StageId.ROOFTOP_RING if str(fd.get("stage", "")) == "ROOFTOP_RING" else ArenaScript.StageId.SKY_ARENA
+		for e in fd.get("enemies", []):
+			var pos: Vector3 = (e as Dictionary)["spawn_pos"]
+			if ArenaScript.is_position_near_open_edge(pos, 1.5):
+				spawn_safe_ok = false
+				spawn_detail += "[f%d_edge:%s@%s] " % [f, str((e as Dictionary)["name"]), str(pos)]
+	ArenaScript.current_stage = prev_stage as ArenaScript.StageId
+	_assert(spawn_safe_ok, "all_pve_spawns_safe_inside_arena_bounds", spawn_detail)
+
+	# Exhaust nearly all buff stacks and verify <3 remaining returns gracefully without duplicates
+	pve.reset_run()
+	var applied_all_18 := true
+	for b in pve.get_all_buffs():
+		var bid := str((b as Dictionary)["id"])
+		var m_stacks := int((b as Dictionary)["max_stacks"])
+		for _s in m_stacks:
+			var res: Dictionary = pve.apply_buff(bid)
+			if not bool(res["ok"]):
+				applied_all_18 = false
+	var empty_roll: Array = pve.roll_buff_choices(3)
+	_assert(applied_all_18 and empty_roll.is_empty(), "all_18_buffs_stackable_to_max_and_exhaust_cleanly")
+
+	# Verify all 10 signals fire + failed run handling + stagger idle decay
+	var sig_counts := {
+		"run_started": 0,
+		"wave_changed": 0,
+		"buff_applied": 0,
+		"boss_phase_changed": 0,
+		"boss_staggered": 0,
+		"boss_stagger_recovered": 0,
+		"boss_telegraph_started": 0,
+		"boss_telegraph_detonated": 0,
+		"boss_defeated": 0,
+		"run_completed": 0,
+	}
+	var spve = PveMgrScript.new()
+	spve.run_started.connect(func(_m, _id): sig_counts["run_started"] += 1)
+	spve.wave_changed.connect(func(_w, _d): sig_counts["wave_changed"] += 1)
+	spve.buff_applied.connect(func(_bid, _st, _mods): sig_counts["buff_applied"] += 1)
+	spve.boss_phase_changed.connect(func(_ph, _fm, _tt): sig_counts["boss_phase_changed"] += 1)
+	spve.boss_staggered.connect(func(_dur, _mult): sig_counts["boss_staggered"] += 1)
+	spve.boss_stagger_recovered.connect(func(_ns): sig_counts["boss_stagger_recovered"] += 1)
+	spve.boss_telegraph_started.connect(func(_t): sig_counts["boss_telegraph_started"] += 1)
+	spve.boss_telegraph_detonated.connect(func(_t): sig_counts["boss_telegraph_detonated"] += 1)
+	spve.boss_defeated.connect(func(_bid): sig_counts["boss_defeated"] += 1)
+	spve.run_completed.connect(func(_res): sig_counts["run_completed"] += 1)
+
+	spve.start_boss_raid("raid_ch3_akatsuki_susanoo", 2)
+	spve.apply_buff("stagger_breaker")
+	spve.apply_boss_hit(20.0, 50.0, false)
+	var stag_before_decay: float = float(spve.get_boss_state()["stagger"])
+	spve.tick_boss(5.5) # 4.0s delay + 1.5s decay
+	var stag_after_decay: float = float(spve.get_boss_state()["stagger"])
+	spve.spawn_boss_telegraph(Vector3.ZERO, Vector3.LEFT, 0)
+	spve.tick_boss(2.0) # detonates telegraph
+	spve.apply_boss_hit(10.0, 300.0, true) # triggers stagger
+	spve.tick_boss(5.0) # recovers stagger
+	spve.apply_boss_hit(350.0, 0.0, true) # drops <=50% -> Phase 2 transition
+	spve.tick_boss(2.0) # completes transition
+	spve.apply_boss_hit(999.0, 0.0, true) # defeats boss
+	var fail_res: Dictionary = spve.finish_run(false, 95.0)
+
+	var all_sigs_fired := true
+	for k in sig_counts.keys():
+		if int(sig_counts[k]) < 1:
+			all_sigs_fired = false
+	_assert(
+		all_sigs_fired and stag_after_decay < stag_before_decay and not bool(fail_res["cleared"]) and is_equal_approx(float(fail_res["rank_result"]["reward_mult"]), 0.50),
+		"signals_stagger_decay_and_failed_run_handling",
+		"sigs=%s decay=%.1f->%.1f" % [str(sig_counts), stag_before_decay, stag_after_decay]
+	)
+
+	print("=== PVE VERIFY SUMMARY: %d passed, %d failed ===" % [_passed, _failures.size()])
+	quit(0 if _failures.is_empty() else 1)

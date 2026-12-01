@@ -85,7 +85,7 @@ func _flush_xc_pending(was_released: bool = false) -> void:
 	elif key == "x":
 		if use_aim and is_on_floor():
 			try_aim_strong()
-		elif _guard_counter_timer > 0.0 and _has_enough_mp(GUARD_COUNTER_MP_COST) and state in [State.GUARD, State.IDLE, State.MOVE]:
+		elif _guard_counter_timer > 0.0 and _has_enough_mp(_get_guard_counter_cost()) and state in [State.GUARD, State.IDLE, State.MOVE]:
 			try_strong_attack()
 		elif not strong_rel and can_start_charge_strong():
 			start_charge_strong()

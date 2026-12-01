@@ -7,6 +7,8 @@ enum GameMode {
 	FFA_4P,
 	TEAM_2V2,
 	CHALLENGE,
+	TOWER,
+	RAID,
 }
 
 @onready var arena_node: Node3D = $Arena
@@ -18,13 +20,17 @@ enum GameMode {
 @onready var effects_node: Node3D = $Effects
 @onready var hud: GameHUD = $UI
 
-const MAX_CHALLENGE_WAVES := 3
+const MAX_CHALLENGE_WAVES := 4
 const RIG_DISPATCHER := preload("res://scripts/rig/rig_dispatcher.gd")
 
 var net: NetManager
 var bgm: BgmManager
+var pve: PveManager
+var progression: ProgressionManager
 var current_mode: GameMode = GameMode.HQ_TRAINING
 var selected_stage: ArenaBuilder.StageId = ArenaBuilder.StageId.SKY_ARENA
+var selected_pve_chapter_id: String = "ch1_pirate_raid"
+var selected_pve_raid_id: String = "raid_ch2_kaido_descent"
 var match_stocks: int = 3
 var items_enabled: bool = true
 var dummy_mode: EnemyAIFighter.BrainMode = EnemyAIFighter.BrainMode.DUMMY_IDLE
@@ -45,6 +51,18 @@ var _local_hud_fighter: FighterBase = null
 var _fighter_awakening_stage: Dictionary = {}
 var _wave3_boss_awakened: bool = false
 
+var _pve_stage_override: int = -1
+var _pve_awaiting_buff: bool = false
+var _pve_boss_fighter: EnemyAIFighter = null
+var _pve_boss_base_atk_mult: float = 1.0
+var _pve_boss_telegraph_cd: float = 2.6
+var _pve_telegraph_nodes: Dictionary = {}
+var _pve_reward_granted: bool = false
+var _pvp_reward_granted: bool = false
+var _pve_ko_lifesteal_pct: float = 0.0
+var _pve_boss_break_mult: float = 1.0
+var _last_pve_acc_id: int = -1
+
 func _ensure_arena_built() -> void:
 	var sid := int(selected_stage)
 	if _built_stage_id == sid and arena_node != null and arena_node.get_child_count() > 0:
@@ -61,6 +79,19 @@ func _ready() -> void:
 	net.host_migrated.connect(_on_net_host_migrated)
 	net.peers_updated.connect(_on_net_peers_updated)
 
+	pve = PveManager.new()
+	pve.run_completed.connect(_on_pve_run_completed)
+	pve.boss_phase_changed.connect(_on_pve_boss_phase_changed)
+	pve.boss_staggered.connect(_on_pve_boss_staggered)
+	pve.boss_stagger_recovered.connect(_on_pve_boss_stagger_recovered)
+	pve.boss_telegraph_started.connect(_on_pve_boss_telegraph_started)
+	pve.boss_telegraph_detonated.connect(_on_pve_boss_telegraph_detonated)
+	pve.boss_defeated.connect(_on_pve_boss_defeated)
+
+	var save_path := "user://emped_profile_headless_tmp.json" if DisplayServer.get_name() == "headless" else ProgressionManager.DEFAULT_SAVE_PATH
+	progression = ProgressionManager.new(save_path, true)
+	progression.load_profile(save_path)
+
 	bgm = BgmManager.attach(self)
 	bgm.prewarm()
 	SfxHelper.prewarm()
@@ -72,6 +103,7 @@ func _ready() -> void:
 	player.ko_or_ringout.connect(_on_fighter_ko_or_ringout)
 	player.net_input_packet.connect(_on_local_net_input)
 	player.stats_changed.connect(_on_any_fighter_stats_changed)
+	player.combo_updated.connect(_on_player_combo_metrics)
 
 	enemy_ai.projectiles_parent = projectiles_node
 	enemy_ai.vfx_parent = effects_node
@@ -83,14 +115,33 @@ func _ready() -> void:
 
 	_local_hud_fighter = player
 	hud.bind_main(self)
+	progression.currencies_changed.emit(progression.get_currencies())
 	start_mode(GameMode.HQ_TRAINING)
 
+func _is_pve_mode(mode: GameMode = current_mode) -> bool:
+	return mode in [GameMode.CHALLENGE, GameMode.TOWER, GameMode.RAID]
+
+func _on_player_combo_metrics(count: int, _tag: String) -> void:
+	if _is_pve_mode() and pve != null and pve.run_active and count > 0:
+		pve.record_combat_metrics(0.0, 0.0, count, 0)
+
 func _physics_process(delta: float) -> void:
-	if current_mode == GameMode.CHALLENGE and challenge_wave == 3 and not _wave3_boss_awakened and is_instance_valid(enemy_ai) and not enemy_ai.is_dead_or_respawning:
-		if enemy_ai.accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO and not enemy_ai.is_awakened and enemy_ai.hp <= enemy_ai.max_hp * 0.60:
-			enemy_ai.awakening_gauge = 100.0
-			if enemy_ai.try_activate_awakening():
-				_wave3_boss_awakened = true
+	if _is_pve_mode() and pve != null and pve.run_active and not _match_over and not _pve_awaiting_buff:
+		pve.record_combat_metrics(delta, 0.0, player._hit_combo_count, 0)
+		var bstate := pve.get_boss_state()
+		var b_enum := int(bstate.get("state", PveManager.BossState.INACTIVE))
+		if b_enum != PveManager.BossState.INACTIVE and b_enum != PveManager.BossState.DEFEATED:
+			var tick_res := pve.tick_boss(delta)
+			bstate = tick_res["boss_state"]
+			_sync_pve_telegraph_visuals(bstate.get("telegraphs", []))
+			if is_instance_valid(_pve_boss_fighter) and not _pve_boss_fighter.is_dead_or_respawning:
+				if b_enum in [PveManager.BossState.PHASE_1, PveManager.BossState.PHASE_2]:
+					_pve_boss_telegraph_cd -= delta
+					if _pve_boss_telegraph_cd <= 0.0 and not (_pve_boss_fighter.state in [FighterBase.State.STUNNED, FighterBase.State.DOWNED]):
+						_pve_boss_telegraph_cd = 3.6 if bool(bstate.get("is_phase2", false)) else 4.6
+						pve.spawn_boss_telegraph(_pve_boss_fighter.global_position, player.global_position)
+			if is_instance_valid(hud):
+				hud.refresh_pve_boss_hud()
 	if is_online_match and net.is_host():
 		_snap_accum += delta
 		if _snap_accum >= 0.033:
@@ -98,7 +149,7 @@ func _physics_process(delta: float) -> void:
 			_broadcast_snapshot()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("restart") and not player.input_blocked:
+	if event.is_action_pressed("restart") and not player.input_blocked and not _pve_awaiting_buff:
 		if is_online_match and net.is_host():
 			start_online_match(current_mode)
 		elif not is_online_match:
@@ -125,6 +176,8 @@ func cycle_dummy_mode() -> EnemyAIFighter.BrainMode:
 	return dummy_mode
 
 func _clear_match_entities() -> void:
+	_clear_pve_telegraph_visuals()
+	_pve_boss_fighter = null
 	for p in projectiles_node.get_children():
 		p.queue_free()
 	for fx in effects_node.get_children():
@@ -145,6 +198,8 @@ func _clear_match_entities() -> void:
 	enemy_ai.net_peer_id = 0
 	enemy_ai.visible = true
 	enemy_ai.scale = Vector3.ONE
+	enemy_ai.boss_hit_hook = Callable()
+	enemy_ai.reset_pve_modifiers(false)
 	enemy_ai.set_physics_process(true)
 
 func _mode_to_net_str(mode: GameMode) -> String:
@@ -210,6 +265,9 @@ func _on_any_fighter_stats_changed() -> void:
 		var ac_i := int(player.accessory_id)
 		if net.my_style != st_i or net.my_acc != ac_i:
 			net.set_loadout(st_i, ac_i)
+		if _is_pve_mode() and pve != null and pve.run_active and _last_pve_acc_id != ac_i:
+			_last_pve_acc_id = ac_i
+			_apply_player_pve_modifiers(false)
 
 	var local_f: FighterBase = _local_hud_fighter if is_instance_valid(_local_hud_fighter) else player
 	var aw_changed := false
@@ -223,17 +281,49 @@ func _on_any_fighter_stats_changed() -> void:
 			_fighter_awakening_stage[fid] = cur_stage
 			aw_changed = true
 			if cur_stage > prev_stage and f != local_f and is_instance_valid(hud):
+				if _is_pve_mode() and f == _pve_boss_fighter and cur_stage == 1:
+					continue
 				var disp := _get_awakening_display(f, cur_stage)
 				hud.show_awakening_cutin(str(disp["title"]), disp["color"] as Color, f.fighter_name)
 
 	if aw_changed:
 		_sync_bgm(0.35)
 
+func start_story_chapter(chapter_id: String = "", force_stage: int = -1) -> void:
+	if chapter_id != "":
+		selected_pve_chapter_id = chapter_id
+	_pve_stage_override = force_stage
+	start_mode(GameMode.CHALLENGE)
+
+func start_endless_tower(_start_floor: int = 1) -> void:
+	_pve_stage_override = -1
+	start_mode(GameMode.TOWER)
+
+func start_boss_raid(raid_id: String = "") -> void:
+	if raid_id != "":
+		selected_pve_raid_id = raid_id
+	_pve_stage_override = -1
+	start_mode(GameMode.RAID)
+
 func start_mode(mode: GameMode) -> void:
 	# If currently Host of a multi-player room, launch online match for everyone!
-	if net != null and net.is_host() and net.peers.size() >= 2:
+	if net != null and net.is_host() and net.peers.size() >= 2 and not _is_pve_mode(mode):
 		start_online_match(mode)
 		return
+
+	_pve_awaiting_buff = false
+	_pve_reward_granted = false
+	_pvp_reward_granted = false
+	player.input_blocked = _menu_open
+
+	if _is_pve_mode(mode):
+		_start_pve_mode(mode)
+		return
+
+	if pve != null:
+		pve.reset_run()
+	_pve_stage_override = -1
+	_last_pve_acc_id = -1
 
 	is_online_match = false
 	current_mode = mode
@@ -249,16 +339,13 @@ func start_mode(mode: GameMode) -> void:
 
 	var is_hq := (mode == GameMode.HQ_TRAINING)
 	player.training_infinite_mp = is_hq
-	player.team_id = 0 if mode in [GameMode.TEAM_2V2, GameMode.CHALLENGE] else -1
-
-	if mode == GameMode.CHALLENGE:
-		challenge_wave = 1
-		challenge_score = 0
-		_challenge_start_ms = Time.get_ticks_msec()
-		player.reset_for_match(Vector3(-4.5, 0.25, 0.0), Vector3.RIGHT)
-		player.stocks = match_stocks
-		_setup_challenge_wave(1)
-		return
+	player.team_id = 0 if mode == GameMode.TEAM_2V2 else -1
+	player.reset_pve_modifiers(false)
+	# Enforce Fair Play 1.0x stat neutralization on standard PVP & HQ Training
+	if progression != null:
+		var _fair_chk := progression.get_match_stat_bonus(player.accessory_id, mode)
+		player.pve_atk_mult = float(_fair_chk.get("atk_mult", 1.0))
+		player.pve_incoming_dmg_mult = float(_fair_chk.get("incoming_damage_mult", 1.0))
 
 	if mode == GameMode.HQ_TRAINING:
 		enemy_ai.team_id = -1
@@ -375,8 +462,13 @@ func _apply_online_start(pkt: Dictionary, host_authority: bool) -> void:
 	items_enabled = bool(pkt.get("items", true))
 	_match_generation += 1
 	_match_over = false
+	_pve_awaiting_buff = false
+	_pve_reward_granted = false
+	_pvp_reward_granted = false
 	_wave3_boss_awakened = false
 	_snap_accum = 0.0
+	if pve != null:
+		pve.reset_run()
 
 	_ensure_arena_built()
 	_clear_match_entities()
@@ -429,6 +521,7 @@ func _apply_online_start(pkt: Dictionary, host_authority: bool) -> void:
 
 		f.team_id = t_id
 		f.training_infinite_mp = is_hq
+		f.reset_pve_modifiers(false)
 		f.apply_style(st_id, true)
 		f.equip_accessory(ac_id)
 		f.fighter_name = fname
@@ -506,7 +599,8 @@ func _on_net_game_packet(from_peer: int, data: Dictionary) -> void:
 		if is_over:
 			_match_over = true
 			var won := (int(data.get("win_peer", -1)) == net.my_peer_id) or (int(data.get("win_team", -9)) == player.team_id and player.team_id >= 0)
-			hud.show_match_result_custom(txt, won)
+			var rw_sub := _grant_pvp_match_reward_once(won)
+			hud.show_match_result_custom(txt, won, rw_sub)
 			if won:
 				_play_bgm_track(BgmManager.Track.VICTORY, -8.0, 0.25, true)
 			elif bgm != null:
@@ -588,6 +682,31 @@ func _on_guard_crushed(_fighter: FighterBase) -> void:
 		return
 	hud.show_event_banner("GUARD CRUSH!", 1.1, Color(1.0, 0.32, 0.18))
 
+func _grant_pvp_match_reward_once(won: bool) -> String:
+	if _pvp_reward_granted or progression == null or _is_pve_mode() or current_mode == GameMode.HQ_TRAINING:
+		return ""
+	_pvp_reward_granted = true
+	var rank_str := "C"
+	if won:
+		if player.stocks >= match_stocks:
+			rank_str = "S"
+		elif player.stocks >= 2:
+			rank_str = "A"
+		else:
+			rank_str = "B"
+	var rw_res := progression.grant_match_reward(current_mode, rank_str, 1, won)
+	var rw: Dictionary = rw_res.get("rewards", {})
+	var lv_info: Dictionary = rw_res.get("level_up", {})
+	var txt := "[Fair Play PVP · %s등급]  +%d GM · +%d 강화석 · +%d XP" % [
+		rank_str,
+		int(rw.get("gold", 0)),
+		int(rw.get("enhance_stones", 0)),
+		int(rw.get("xp", 0)),
+	]
+	if bool(lv_info.get("leveled_up", false)):
+		txt += "  ★ LV.%d 달성!" % int(lv_info.get("new_level", progression.level))
+	return txt
+
 func _finish_online_or_local_match(result: Dictionary) -> void:
 	_match_over = true
 	item_spawner.set_enabled(false)
@@ -596,10 +715,11 @@ func _finish_online_or_local_match(result: Dictionary) -> void:
 	var win_peer: int = int(result["win_peer"])
 	var win_team: int = int(result["win_team"])
 	var host_won := (win_peer == player.net_peer_id and not is_online_match) or (is_online_match and win_peer == net.my_peer_id) or (win_team == player.team_id and player.team_id >= 0)
+	var rw_sub := _grant_pvp_match_reward_once(host_won)
 	get_tree().create_timer(1.4).timeout.connect(func() -> void:
 		if gen != _match_generation:
 			return
-		hud.show_match_result_custom(win_txt, host_won)
+		hud.show_match_result_custom(win_txt, host_won, rw_sub)
 		if host_won:
 			_play_bgm_track(BgmManager.Track.VICTORY, -8.0, 0.25, true)
 		elif bgm != null:
@@ -639,48 +759,35 @@ func _on_fighter_ko_or_ringout(fighter: FighterBase, reason: String) -> void:
 		)
 		return
 
-	if current_mode == GameMode.CHALLENGE:
+	if _is_pve_mode() and pve != null and pve.run_active:
 		if fighter != player:
-			challenge_score += 500 * challenge_wave
+			challenge_score += 500 * maxi(1, pve.current_wave)
+			pve.record_combat_metrics(0.0, 0.0, player._hit_combo_count, 1)
+			if _pve_ko_lifesteal_pct > 0.0 and not player.is_dead_or_respawning:
+				player.hp = minf(player.max_hp, player.hp + player.max_hp * _pve_ko_lifesteal_pct)
+				player.stats_changed.emit()
+			if fighter == _pve_boss_fighter:
+				_clear_pve_telegraph_visuals()
+				var bst := pve.get_boss_state()
+				if int(bst.get("state", PveManager.BossState.INACTIVE)) != PveManager.BossState.DEFEATED:
+					pve.apply_boss_hit(999999.0, 0.0, true)
+
 		if player.stocks <= 0:
 			_match_over = true
 			item_spawner.set_enabled(false)
-			var fail_txt := "CHALLENGE FAILED! (WAVE %d · %d점)" % [challenge_wave, challenge_score]
-			get_tree().create_timer(1.2).timeout.connect(func() -> void:
-				if gen == _match_generation:
-					hud.show_match_result_custom(fail_txt, false)
-					if bgm != null:
-						bgm.stop_bgm(0.8)
+			_clear_pve_telegraph_visuals()
+			get_tree().create_timer(1.1).timeout.connect(func() -> void:
+				if gen == _match_generation and pve != null and pve.run_active:
+					pve.finish_run(false)
 			)
 			return
+
 		var enemies_left := 0
 		for f in _all_fighters:
 			if is_instance_valid(f) and f != player and f.stocks > 0:
 				enemies_left += 1
 		if enemies_left == 0:
-			if challenge_wave < MAX_CHALLENGE_WAVES:
-				challenge_wave += 1
-				_sync_bgm()
-				hud.show_event_banner("WAVE CLEAR! → WAVE %d 준비!" % challenge_wave, 1.5, Color(0.35, 0.96, 0.55))
-				get_tree().create_timer(1.6).timeout.connect(func() -> void:
-					if gen != _match_generation or _match_over:
-						return
-					player.hp = minf(player.max_hp, player.hp + 45.0)
-					player.mp = player.max_mp
-					player.stats_changed.emit()
-					_setup_challenge_wave(challenge_wave)
-				)
-			else:
-				_match_over = true
-				item_spawner.set_enabled(false)
-				var sec := float(Time.get_ticks_msec() - _challenge_start_ms) / 1000.0
-				challenge_score += player.stocks * 400
-				var clr_txt := "CHALLENGE CLEAR! (%.1f초 · %d점)" % [sec, challenge_score]
-				get_tree().create_timer(1.3).timeout.connect(func() -> void:
-					if gen == _match_generation:
-						hud.show_match_result_custom(clr_txt, true)
-						_play_bgm_track(BgmManager.Track.VICTORY, -8.0, 0.25, true)
-				)
+			_handle_pve_wave_cleared(gen)
 			return
 		elif fighter == player and player.stocks > 0:
 			_sync_bgm()
@@ -708,8 +815,63 @@ func _on_fighter_ko_or_ringout(fighter: FighterBase, reason: String) -> void:
 	else:
 		_sync_bgm()
 
-func _setup_challenge_wave(wave_num: int) -> void:
+# ==============================================================================
+# PVE INTEGRATED FLOW (STORY CHAPTERS, ENDLESS TOWER, BOSS RAID, BUFF & RANK)
+# ==============================================================================
+
+func _start_pve_mode(mode: GameMode) -> void:
+	is_online_match = false
+	current_mode = mode
+	_match_generation += 1
+	_match_over = false
+	_pve_awaiting_buff = false
+	_pve_reward_granted = false
 	_wave3_boss_awakened = false
+	_pve_boss_fighter = null
+	_clear_pve_telegraph_visuals()
+
+	if mode == GameMode.TOWER:
+		pve.start_endless_run(1, 1)
+	elif mode == GameMode.RAID:
+		pve.start_boss_raid(selected_pve_raid_id, 1)
+	else:
+		pve.start_story_chapter(selected_pve_chapter_id, 1)
+
+	challenge_wave = pve.current_wave
+	challenge_score = 0
+	_challenge_start_ms = Time.get_ticks_msec()
+
+	player.training_infinite_mp = false
+	player.team_id = 0
+	player.reset_pve_modifiers(false)
+	player.reset_for_match(Vector3(-4.5, 0.25, 0.0), Vector3.RIGHT)
+	player.stocks = match_stocks
+	_last_pve_acc_id = int(player.accessory_id)
+	_apply_player_pve_modifiers(true)
+	_spawn_current_pve_wave()
+
+func _spawn_current_pve_wave() -> void:
+	var wave_data := pve.get_current_wave_config()
+	if wave_data.is_empty():
+		pve.finish_run(true)
+		return
+
+	challenge_wave = pve.current_wave
+	_wave3_boss_awakened = false
+	_pve_boss_fighter = null
+	_clear_pve_telegraph_visuals()
+
+	var stage_str := str(wave_data.get("stage", "SKY_ARENA"))
+	if _pve_stage_override >= 0:
+		selected_stage = _pve_stage_override as ArenaBuilder.StageId
+	else:
+		selected_stage = ArenaBuilder.StageId.ROOFTOP_RING if stage_str == "ROOFTOP_RING" else ArenaBuilder.StageId.SKY_ARENA
+	_ensure_arena_built()
+
+	for p in projectiles_node.get_children():
+		p.queue_free()
+	for fx in effects_node.get_children():
+		fx.queue_free()
 	for f in _extra_fighters:
 		if is_instance_valid(f):
 			f.queue_free()
@@ -718,80 +880,92 @@ func _setup_challenge_wave(wave_num: int) -> void:
 	_all_fighters.append(player)
 	_all_fighters.append(enemy_ai)
 
+	# Keep player stocks/HP across waves while resetting position cleanly for wave start
+	player.global_position = Vector3(-4.5, 0.25, 0.0)
+	player.velocity = Vector3.ZERO
+	player.knockback_vel = Vector3.ZERO
+	player.facing_dir = Vector3.RIGHT
+	player.state = FighterBase.State.IDLE
+	player.is_dead_or_respawning = false
+	player.invincible_timer = 0.8
+	player._clear_combat_timers()
+	_apply_player_pve_modifiers(false)
+
 	enemy_ai.visible = true
 	enemy_ai.scale = Vector3.ONE
 	enemy_ai.team_id = 1
+	enemy_ai.boss_hit_hook = Callable()
+	enemy_ai.reset_pve_modifiers(false)
 	enemy_ai.set_brain_mode(EnemyAIFighter.BrainMode.FIGHT)
 
-	var wave_title := ""
-	var wave_bots: Array[FighterBase] = []
-	if wave_num == 1:
-		wave_title = "수련생 돌파"
-		enemy_ai.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
-		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
-		enemy_ai.fighter_name = "수련 격투가"
-		enemy_ai.set_difficulty(EnemyAIFighter.Difficulty.EASY)
-		enemy_ai.set_boss_wave(1)
-		enemy_ai.reset_for_match(Vector3(5.5, 1.5, -2.5), Vector3.LEFT)
-		enemy_ai.max_hp = 72.0
-		enemy_ai.hp = 72.0
-		enemy_ai.stocks = 1
+	var enemies: Array = wave_data.get("enemies", [])
+	for idx in enemies.size():
+		var e: Dictionary = enemies[idx]
+		var e_name := str(e.get("name", "적 파이터"))
+		var st_id: CharacterStyleData.StyleId = e.get("style_id", CharacterStyleData.StyleId.BRAWLER)
+		var ac_id: CharacterStyleData.AccessoryId = e.get("accessory_id", CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
+		var spawn_pos: Vector3 = e.get("spawn_pos", Vector3(5.8, 1.5, 0.0))
+		var e_hp := float(e.get("hp", 90.0))
+		var e_atk := float(e.get("atk_mult", 1.0))
+		var e_diff_str := str(e.get("difficulty", "NORMAL")).to_upper()
+		var is_boss := bool(e.get("is_boss", false))
+		var is_escort := bool(e.get("is_escort", false))
+		var sc_mult := float(e.get("scale_mult", 1.0))
 
-		var b2 := _spawn_bot("수련 스파이", CharacterStyleData.StyleId.SPY, CharacterStyleData.AccessoryId.CYBER_BLADE, 1)
-		b2.set_difficulty(EnemyAIFighter.Difficulty.EASY)
-		b2.set_boss_wave(1)
-		b2.reset_for_match(Vector3(5.5, 1.5, 2.5), Vector3.LEFT)
-		b2.max_hp = 68.0
-		b2.hp = 68.0
-		b2.stocks = 1
-		wave_bots.append(b2)
-	elif wave_num == 2:
-		wave_title = "올스타 크로스오버 · 그림자 × 만화경!"
-		enemy_ai.apply_style(CharacterStyleData.StyleId.SPY, true)
-		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.LOL_ZED)
-		enemy_ai.fighter_name = "그림자 제드"
-		enemy_ai.set_difficulty(EnemyAIFighter.Difficulty.HARD)
-		enemy_ai.set_boss_wave(2)
-		enemy_ai.reset_for_match(Vector3(6.5, 2.5, -3.0), Vector3.LEFT)
-		enemy_ai.max_hp = 95.0
-		enemy_ai.hp = 95.0
-		enemy_ai.stocks = 1
+		var ai_f: EnemyAIFighter
+		if idx == 0:
+			ai_f = enemy_ai
+			ai_f.apply_style(st_id, true)
+			ai_f.equip_accessory(ac_id)
+		else:
+			ai_f = _spawn_bot(e_name, st_id, ac_id, 1)
+			_all_fighters.append(ai_f)
 
-		var b2 := _spawn_bot("만화경 이타치", CharacterStyleData.StyleId.ESPER, CharacterStyleData.AccessoryId.NARUTO_ITACHI, 1)
-		b2.set_difficulty(EnemyAIFighter.Difficulty.HARD)
-		b2.set_boss_wave(2)
-		b2.reset_for_match(Vector3(6.5, 2.5, 3.0), Vector3.LEFT)
-		b2.max_hp = 105.0
-		b2.hp = 105.0
-		b2.stocks = 1
-		wave_bots.append(b2)
-	else:
-		wave_title = "FINAL BOSS · 백수 카이도우 & 사황 샹크스!"
-		enemy_ai.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
-		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.OP_KAIDO)
-		enemy_ai.fighter_name = "[BOSS] 백수 카이도우"
-		enemy_ai.set_difficulty(EnemyAIFighter.Difficulty.BOSS)
-		enemy_ai.set_boss_wave(3)
-		enemy_ai.reset_for_match(Vector3(7.0, 2.5, 0.0), Vector3.LEFT)
-		enemy_ai.scale = Vector3(1.35, 1.35, 1.35)
-		enemy_ai.max_hp = 230.0
-		enemy_ai.hp = 230.0
-		enemy_ai.mp = 100.0
-		enemy_ai.stocks = 1
+		ai_f.team_id = 1
+		ai_f.custom_display_name = e_name
+		ai_f.fighter_name = e_name
+		ai_f.set_brain_mode(EnemyAIFighter.BrainMode.FIGHT)
+		match e_diff_str:
+			"EASY":
+				ai_f.set_difficulty(EnemyAIFighter.Difficulty.EASY)
+			"HARD":
+				ai_f.set_difficulty(EnemyAIFighter.Difficulty.HARD)
+			"BOSS":
+				ai_f.set_difficulty(EnemyAIFighter.Difficulty.BOSS)
+			_:
+				ai_f.set_difficulty(EnemyAIFighter.Difficulty.NORMAL)
+		if e.has("reaction_scale"):
+			ai_f.set_reaction_speed(float(e["reaction_scale"]))
+		else:
+			ai_f.set_reaction_speed(1.0)
+		ai_f.set_boss_wave(3 if (is_boss or is_escort) else (2 if e_diff_str == "HARD" else 1))
+		ai_f.reset_for_match(spawn_pos, Vector3.LEFT)
+		ai_f.scale = Vector3.ONE * sc_mult
+		ai_f.pve_atk_mult = e_atk
+		ai_f.max_hp = e_hp
+		ai_f.hp = e_hp
+		ai_f.mp = 100.0 if is_boss else 50.0
+		ai_f.stocks = int(e.get("stocks", 1))
+		ai_f.boss_hit_hook = Callable()
 
-		var guard_bot := _spawn_bot("[호위] 사황 샹크스", CharacterStyleData.StyleId.WIND_SAMURAI, CharacterStyleData.AccessoryId.OP_SHANKS, 1)
-		guard_bot.set_difficulty(EnemyAIFighter.Difficulty.HARD)
-		guard_bot.set_boss_wave(3)
-		guard_bot.reset_for_match(Vector3(5.0, 2.5, -4.0), Vector3.LEFT)
-		guard_bot.max_hp = 105.0
-		guard_bot.hp = 105.0
-		guard_bot.stocks = 1
-		wave_bots.append(guard_bot)
+		if is_boss:
+			_pve_boss_fighter = ai_f
+			_pve_boss_base_atk_mult = e_atk
+			_pve_boss_telegraph_cd = 2.6
+			ai_f.boss_hit_hook = Callable(self, "_on_pve_boss_hit")
+			var bstate := pve.get_boss_state()
+			if int(bstate.get("state", PveManager.BossState.INACTIVE)) != PveManager.BossState.INACTIVE:
+				ai_f.max_hp = float(bstate.get("max_hp", e_hp))
+				ai_f.hp = float(bstate.get("hp", e_hp))
 
-	for wb in wave_bots:
-		_all_fighters.append(wb)
+	if enemies.is_empty():
+		enemy_ai.visible = false
+		enemy_ai.is_dead_or_respawning = true
+		enemy_ai.stocks = 0
+		enemy_ai.set_physics_process(false)
+
 	for f in _all_fighters:
-		f.opponent = enemy_ai if f == player else player
+		f.opponent = (_pve_boss_fighter if is_instance_valid(_pve_boss_fighter) else enemy_ai) if f == player else player
 		f.stats_changed.emit()
 
 	item_spawner.reset_spawner()
@@ -802,8 +976,368 @@ func _setup_challenge_wave(wave_num: int) -> void:
 	hud.bind_fighters_list(player, _all_fighters)
 	hud.reset_banners()
 	hud.refresh_mode_ui()
-	_sync_bgm(0.45, wave_num == 1 and not _menu_open)
-	hud.show_event_banner("WAVE %d / %d — %s" % [wave_num, MAX_CHALLENGE_WAVES, wave_title], 2.0, Color(1.0, 0.80, 0.22))
+	hud.refresh_pve_boss_hud()
+	_sync_bgm(0.45, pve.current_wave == 1 and not _menu_open)
+
+	var wave_title := str(wave_data.get("title", "WAVE %d" % pve.current_wave))
+	var mut: Dictionary = wave_data.get("mutator", {})
+	if not mut.is_empty() and str(mut.get("id", "none")) != "none":
+		wave_title += "  [%s]" % str(mut.get("name", ""))
+	elif current_mode == GameMode.CHALLENGE:
+		var ch := PveManager.get_chapter(pve.active_run_id)
+		var tot := (ch.get("waves", []) as Array).size()
+		wave_title = "WAVE %d / %d — %s" % [pve.current_wave, tot, wave_title]
+	hud.show_event_banner(wave_title, 2.0, Color(1.0, 0.80, 0.22))
+
+func _apply_player_pve_modifiers(is_run_start: bool) -> void:
+	if progression == null or pve == null or not is_instance_valid(player):
+		return
+	var bonus := progression.get_match_stat_bonus(player.accessory_id, current_mode)
+	var mods := pve.get_aggregated_modifiers()
+	var passives: Array = bonus.get("passives", [])
+
+	var counter_mp_mult := 1.0
+	var awk_pass_mult := 1.0
+	_pve_boss_break_mult = 1.0
+	_pve_ko_lifesteal_pct = 0.0
+	player.pve_has_transcendent_crown = false
+
+	if "aether_resonance" in passives:
+		counter_mp_mult = 0.80
+	if "overdrive_surge" in passives:
+		awk_pass_mult = 1.20
+		_pve_boss_break_mult = 1.12
+	if "transcendent_crown" in passives:
+		player.pve_has_transcendent_crown = true
+		_pve_ko_lifesteal_pct = 0.08
+
+	var mut_grav := 1.0
+	var mut_mp_regen := 1.0
+	var mut_kb := 1.0
+	var mut_awk := 1.0
+	if current_mode == GameMode.TOWER:
+		var fd := pve.build_endless_floor(pve.current_floor)
+		var eff: Dictionary = (fd.get("mutator", {}) as Dictionary).get("effects", {})
+		mut_grav = float(eff.get("gravity_mult", 1.0))
+		mut_mp_regen = float(eff.get("global_mp_regen_mult", 1.0))
+		mut_kb = float(eff.get("global_kb_mult", 1.0))
+		mut_awk = float(eff.get("global_awk_mult", 1.0))
+
+	player.pve_atk_mult = float(bonus.get("atk_mult", 1.0))
+	player.pve_incoming_dmg_mult = float(bonus.get("incoming_damage_mult", 1.0)) * float(mods.get("def_mult", 1.0))
+	player.pve_hp_mult = float(bonus.get("hp_mult", 1.0))
+	player.pve_hp_flat_bonus = float(mods.get("max_hp_bonus", 0.0))
+	player.pve_mp_mult = float(bonus.get("mp_mult", 1.0))
+	player.pve_mp_flat_bonus = float(mods.get("max_mp_bonus", 0.0))
+	player.pve_guard_hp_bonus = float(mods.get("guard_hp_bonus", 0.0))
+	player.pve_mp_regen_mult = float(mods.get("mp_regen_mult", 1.0)) * mut_mp_regen
+	player.pve_mp_on_hit_mult = float(mods.get("mp_on_hit_mult", 1.0))
+	player.pve_mp_cost_mult = float(mods.get("mp_cost_mult", 1.0))
+	player.pve_cdr = float(mods.get("cooldown_reduction", 0.0))
+	player.pve_awk_dur_bonus = float(mods.get("awakening_duration_bonus", 0.0))
+	player.pve_awk_gain_mult = float(mods.get("awakening_gain_mult", 1.0)) * awk_pass_mult * mut_awk
+	player.pve_move_speed_mult = float(mods.get("move_speed_mult", 1.0))
+	player.pve_jump_mult = float(mods.get("jump_mult", 1.0))
+	player.pve_gravity_mult = mut_grav
+	player.pve_kb_mult = float(mods.get("knockback_mult", 1.0)) * mut_kb
+	player.pve_counter_mp_mult = counter_mp_mult
+	player.pve_damage_hook = Callable(self, "_on_pve_player_damage_calc")
+	player.damage_taken_hook = Callable(self, "_on_pve_player_damage_taken")
+	player.recompute_resource_caps(false, false)
+
+	if is_run_start:
+		player.hp = player.max_hp
+		var start_mp_ratio := 0.65 if ("aether_resonance" in passives) else 0.50
+		player.mp = maxf(player.mp, player.max_mp * start_mp_ratio)
+
+	var ws := float(mods.get("wave_shield", 0.0))
+	player.pve_shield_hp = ws
+	player.pve_max_shield_hp = ws
+	player.stats_changed.emit()
+
+func _on_pve_player_damage_calc(base_dmg: float, target: FighterBase, is_air: bool, is_special: bool, is_counter: bool) -> Dictionary:
+	if pve == null or not pve.run_active:
+		return {"damage": base_dmg, "lifesteal_heal": 0.0, "is_crit": false}
+	var tgt_ratio := clampf(target.hp / maxf(target.max_hp, 1.0), 0.0, 1.0) if is_instance_valid(target) else 1.0
+	return pve.compute_player_hit_damage(base_dmg, tgt_ratio, is_air, is_special, is_counter, player._hit_combo_count)
+
+func _on_pve_player_damage_taken(dmg: float) -> void:
+	if pve != null and pve.run_active:
+		pve.record_combat_metrics(0.0, dmg, player._hit_combo_count, 0)
+
+func _on_pve_boss_hit(hp_dmg: float, is_heavy: bool, is_guarding: bool) -> Dictionary:
+	if pve == null or not pve.run_active:
+		return {"applied_damage": hp_dmg}
+	var stag := (hp_dmg * 0.18) if is_guarding else (hp_dmg * (1.20 if is_heavy else 0.72) * _pve_boss_break_mult)
+	var res := pve.apply_boss_hit(hp_dmg, stag, is_heavy)
+	if is_instance_valid(hud):
+		hud.refresh_pve_boss_hud()
+	return res
+
+func _handle_pve_wave_cleared(gen: int) -> void:
+	item_spawner.set_enabled(false)
+	_clear_pve_telegraph_visuals()
+
+	var has_next := false
+	if current_mode == GameMode.TOWER:
+		has_next = true
+	elif current_mode == GameMode.CHALLENGE:
+		var ch := PveManager.get_chapter(pve.active_run_id)
+		var tot_waves := (ch.get("waves", []) as Array).size()
+		has_next = pve.current_wave < tot_waves
+
+	if not has_next:
+		_match_over = true
+		challenge_score += player.stocks * 400
+		get_tree().create_timer(1.1).timeout.connect(func() -> void:
+			if gen == _match_generation and pve != null and pve.run_active:
+				pve.finish_run(true)
+		)
+		return
+
+	_pve_awaiting_buff = true
+	player.input_blocked = true
+	player.velocity = Vector3.ZERO
+	player.knockback_vel = Vector3.ZERO
+
+	var mods := pve.get_aggregated_modifiers()
+	var heal_pct := 0.20 + float(mods.get("wave_heal_pct", 0.0))
+	player.hp = minf(player.max_hp, player.hp + player.max_hp * heal_pct)
+	player.mp = minf(player.max_mp, player.mp + player.max_mp * 0.45)
+	player.stats_changed.emit()
+
+	var choices := pve.roll_buff_choices(3)
+	var clr_label := "%d층 돌파!" % pve.current_floor if current_mode == GameMode.TOWER else "WAVE %d CLEAR!" % pve.current_wave
+	hud.show_event_banner("%s  로그라이트 버프 선택!" % clr_label, 0.9, Color(0.35, 0.96, 0.55))
+
+	get_tree().create_timer(0.85).timeout.connect(func() -> void:
+		if gen != _match_generation or _match_over or not _pve_awaiting_buff:
+			return
+		if choices.is_empty():
+			select_pve_buff("")
+		else:
+			hud.show_pve_buff_modal(choices, current_mode == GameMode.TOWER, pve.current_floor, pve.current_wave)
+	)
+
+func select_pve_buff(buff_id: String) -> void:
+	if not _pve_awaiting_buff or pve == null or not pve.run_active:
+		return
+	if buff_id != "":
+		pve.apply_buff(buff_id)
+	_pve_awaiting_buff = false
+	player.input_blocked = _menu_open
+	if current_mode == GameMode.TOWER:
+		pve.advance_endless_floor()
+	else:
+		pve.advance_story_wave()
+	_spawn_current_pve_wave()
+
+func finish_endless_tower_early() -> void:
+	if not _pve_awaiting_buff or pve == null or not pve.run_active:
+		return
+	_pve_awaiting_buff = false
+	_match_over = true
+	player.input_blocked = _menu_open
+	pve.finish_run(true)
+
+func _on_pve_run_completed(summary: Dictionary) -> void:
+	if _pve_reward_granted or progression == null:
+		return
+	_pve_reward_granted = true
+	_pve_awaiting_buff = false
+	_clear_pve_telegraph_visuals()
+	var reward_res := progression.grant_pve_run_reward(summary)
+	var cleared := bool(summary.get("cleared", false))
+	if cleared:
+		_play_bgm_track(BgmManager.Track.VICTORY, -8.0, 0.25, true)
+	elif bgm != null:
+		bgm.stop_bgm(0.8)
+	if is_instance_valid(hud):
+		hud.show_pve_result_modal(summary, reward_res)
+
+func _on_pve_boss_phase_changed(_new_phase: int, _awakening_form: String, awakening_title: String) -> void:
+	_clear_pve_telegraph_visuals()
+	if is_instance_valid(_pve_boss_fighter) and not _pve_boss_fighter.is_dead_or_respawning:
+		_pve_boss_fighter.invincible_timer = maxf(_pve_boss_fighter.invincible_timer, PveManager.PHASE_TRANSITION_DURATION)
+		_pve_boss_fighter._ai_stage1_awakened_this_stock = true
+		_pve_boss_fighter.awakening_gauge = 100.0
+		if not _pve_boss_fighter.is_awakened:
+			if not (_pve_boss_fighter.state in [FighterBase.State.IDLE, FighterBase.State.MOVE, FighterBase.State.AIMING, FighterBase.State.DASH, FighterBase.State.BRAKE, FighterBase.State.GUARD]):
+				_pve_boss_fighter.state = FighterBase.State.IDLE
+				_pve_boss_fighter._active_move = {}
+				_pve_boss_fighter._special_mode = ""
+			_pve_boss_fighter.try_activate_awakening()
+		_pve_boss_fighter.pve_atk_mult = _pve_boss_base_atk_mult * float(pve.get_boss_state().get("atk_mult", 1.18))
+		if is_instance_valid(hud):
+			hud.show_awakening_cutin(awakening_title, Color(1.0, 0.36, 0.14), _pve_boss_fighter.fighter_name)
+			hud.refresh_pve_boss_hud()
+		if camera_rig:
+			camera_rig.add_shake(0.95)
+
+func _on_pve_boss_staggered(duration_sec: float, _stagger_damage_mult: float) -> void:
+	_clear_pve_telegraph_visuals()
+	if is_instance_valid(_pve_boss_fighter) and not _pve_boss_fighter.is_dead_or_respawning:
+		_pve_boss_fighter.state = FighterBase.State.STUNNED
+		_pve_boss_fighter._hitstun_timer = duration_sec
+		_pve_boss_fighter._active_move = {}
+		_pve_boss_fighter._special_mode = ""
+		_pve_boss_fighter.guard_shield.visible = false
+		VfxHelper.spawn_shockwave_ring(effects_node, _pve_boss_fighter.global_position + Vector3(0.0, 0.8, 0.0), Color(1.0, 0.82, 0.16), 0.5, 5.2, 0.32)
+		VfxHelper.spawn_floating_text(effects_node, _pve_boss_fighter.global_position + Vector3(0.0, 2.6, 0.0), "GROGGY BREAK!! 1.65x", Color(1.0, 0.84, 0.16), 1.35)
+		SfxHelper.play(effects_node, "guard_break", -2.5)
+	if is_instance_valid(hud):
+		hud.show_event_banner("BOSS GROGGY BREAK!! 1.65배 폭딜 찬스!", 1.8, Color(1.0, 0.82, 0.16))
+		hud.refresh_pve_boss_hud()
+
+func _on_pve_boss_stagger_recovered(_new_max_stagger: float) -> void:
+	if is_instance_valid(hud):
+		hud.refresh_pve_boss_hud()
+
+func _on_pve_boss_defeated(_boss_id: String) -> void:
+	_clear_pve_telegraph_visuals()
+	if is_instance_valid(hud):
+		hud.refresh_pve_boss_hud()
+
+func _on_pve_boss_telegraph_started(tel: Dictionary) -> void:
+	if effects_node == null:
+		return
+	var uid := int(tel.get("uid", 0))
+	if uid <= 0 or _pve_telegraph_nodes.has(uid):
+		return
+	var shape := str(tel.get("shape", "circle"))
+	var origin: Vector3 = tel.get("origin", Vector3.ZERO)
+	var col: Color = tel.get("color", Color(1.0, 0.25, 0.12))
+	var root := Node3D.new()
+	root.name = "BossTelegraph_%d" % uid
+	effects_node.add_child(root)
+	root.global_position = Vector3(origin.x, maxf(origin.y, 0.0) + 0.075, origin.z)
+
+	if shape == "line":
+		var dir: Vector3 = tel.get("dir", Vector3.LEFT)
+		var len_m := maxf(1.0, float(tel.get("length", 10.0)))
+		var wid_m := maxf(0.8, float(tel.get("width", 2.2)))
+		root.rotation.y = atan2(dir.x, dir.z)
+		var bg_mesh := MeshInstance3D.new()
+		bg_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(wid_m, len_m)
+		bg_mesh.mesh = pm
+		bg_mesh.position = Vector3(0.0, 0.0, len_m * 0.5)
+		var bg_mat := StandardMaterial3D.new()
+		bg_mat.albedo_color = Color(col.r, col.g, col.b, 0.24)
+		bg_mat.emission_enabled = true
+		bg_mat.emission = col
+		bg_mat.emission_energy_multiplier = 1.4
+		bg_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bg_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		bg_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		bg_mesh.material_override = bg_mat
+		root.add_child(bg_mesh)
+
+		var fill_mesh := MeshInstance3D.new()
+		fill_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fill_mesh.mesh = pm
+		fill_mesh.position = Vector3(0.0, 0.01, len_m * 0.5)
+		fill_mesh.scale = Vector3(1.0, 1.0, 0.05)
+		var fill_mat := bg_mat.duplicate() as StandardMaterial3D
+		fill_mat.albedo_color = Color(col.r, col.g, col.b, 0.58)
+		fill_mat.emission_energy_multiplier = 2.4
+		fill_mesh.material_override = fill_mat
+		root.add_child(fill_mesh)
+		_pve_telegraph_nodes[uid] = {"root": root, "fill": fill_mesh, "len": len_m, "shape": shape}
+	else:
+		var rad := maxf(1.0, float(tel.get("radius", 3.5)))
+		var mi := MeshInstance3D.new()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(rad * 2.0, rad * 2.0)
+		mi.mesh = pm
+		var mat := VfxHelper._make_ground_decal_mat(0, col, Color(0.08, 0.03, 0.03), 2.8)
+		mi.material_override = mat
+		root.add_child(mi)
+		_pve_telegraph_nodes[uid] = {"root": root, "mat": mat, "shape": shape}
+
+func _sync_pve_telegraph_visuals(active_tels: Array) -> void:
+	var live_uids := {}
+	for t in active_tels:
+		if not (t is Dictionary):
+			continue
+		var uid := int(t.get("uid", 0))
+		live_uids[uid] = true
+		if not _pve_telegraph_nodes.has(uid):
+			_on_pve_boss_telegraph_started(t)
+		var entry: Dictionary = _pve_telegraph_nodes.get(uid, {})
+		var prog := clampf(float(t.get("progress", 0.0)), 0.02, 1.0)
+		if entry.has("mat") and is_instance_valid(entry["mat"]):
+			(entry["mat"] as ShaderMaterial).set_shader_parameter("progress", prog)
+		elif entry.has("fill") and is_instance_valid(entry["fill"]):
+			var fm: MeshInstance3D = entry["fill"]
+			var lm := float(entry.get("len", 10.0))
+			fm.scale = Vector3(1.0, 1.0, prog)
+			fm.position.z = lm * prog * 0.5
+	for uid in _pve_telegraph_nodes.keys():
+		if not live_uids.has(uid):
+			var r: Node = _pve_telegraph_nodes[uid].get("root", null)
+			if is_instance_valid(r):
+				r.queue_free()
+			_pve_telegraph_nodes.erase(uid)
+
+func _clear_pve_telegraph_visuals() -> void:
+	for uid in _pve_telegraph_nodes.keys():
+		var r: Node = _pve_telegraph_nodes[uid].get("root", null)
+		if is_instance_valid(r):
+			r.queue_free()
+	_pve_telegraph_nodes.clear()
+
+func _on_pve_boss_telegraph_detonated(tel: Dictionary) -> void:
+	var uid := int(tel.get("uid", 0))
+	if _pve_telegraph_nodes.has(uid):
+		var r: Node = _pve_telegraph_nodes[uid].get("root", null)
+		if is_instance_valid(r):
+			r.queue_free()
+		_pve_telegraph_nodes.erase(uid)
+
+	var origin: Vector3 = tel.get("origin", Vector3.ZERO)
+	var col: Color = tel.get("color", Color(1.0, 0.25, 0.12))
+	var shape := str(tel.get("shape", "circle"))
+	var rad := float(tel.get("radius", 3.5))
+	var len_m := float(tel.get("length", 10.0))
+	var wid_m := float(tel.get("width", 2.2))
+	var dir: Vector3 = (tel.get("dir", Vector3.LEFT) as Vector3).normalized()
+	if dir.length_squared() < 0.001:
+		dir = Vector3.LEFT
+
+	var fx_pos := origin + (dir * (len_m * 0.5) if shape == "line" else Vector3.ZERO)
+	VfxHelper.spawn_burst(effects_node, fx_pos + Vector3(0.0, 0.5, 0.0), col, 0.55, maxf(rad, 3.5) * 1.15, 0.32)
+	VfxHelper.spawn_shockwave_ring(effects_node, origin + Vector3(0.0, 0.14, 0.0), col, 0.5, maxf(rad, 4.5), 0.28)
+	if camera_rig:
+		camera_rig.add_shake(0.50)
+
+	if not is_instance_valid(_pve_boss_fighter) or _pve_boss_fighter.is_dead_or_respawning:
+		return
+
+	for f in _all_fighters:
+		if not is_instance_valid(f) or f.is_dead_or_respawning or f.team_id == 1:
+			continue
+		if absf(f.global_position.y - origin.y) > 2.4:
+			continue
+		var rel := f.global_position - origin
+		rel.y = 0.0
+		var dist := rel.length()
+		var hit := false
+		if shape == "circle":
+			hit = dist <= rad
+		elif shape == "ring":
+			hit = dist <= rad and dist >= rad * 0.32
+		elif shape == "line":
+			var along := rel.dot(dir)
+			var perp := (rel - dir * along).length()
+			hit = along >= -0.35 and along <= len_m and perp <= wid_m * 0.55
+		elif shape == "cone":
+			hit = dist <= rad and (dist < 0.5 or dir.dot(rel / dist) >= 0.35)
+		if hit:
+			var kb_d := rel.normalized() if dist > 0.05 else dir
+			f.receive_hit(_pve_boss_fighter, float(tel.get("damage", 22.0)), kb_d, float(tel.get("kb_horiz", 13.0)), 4.6, 0.65, col, false, false, false, false, 8.0, true)
 
 func _evaluate_match_winner() -> Dictionary:
 	if current_mode == GameMode.TEAM_2V2:
