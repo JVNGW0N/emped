@@ -4,6 +4,8 @@ extends RefCounted
 # Full-body procedural combat & hit-reaction choreographer for 53-bone Skeleton3D + body_pivot.
 # Zero per-frame Array/Dictionary allocations; all bone rest data and blend state are pre-cached.
 
+const MOTION_LIBRARY_LOADER := preload("res://scripts/rig/motion_library_loader.gd")
+
 const MOTION_STYLES: PackedStringArray = [
 	"jab_left",
 	"cross_right",
@@ -19,6 +21,7 @@ const MOTION_STYLES: PackedStringArray = [
 	"air_dive_kick",
 	"dash_shoulder_ram",
 	"grab_throw",
+	"guard_counter",
 ]
 
 const HIT_KINDS: PackedStringArray = [
@@ -31,21 +34,48 @@ const HIT_KINDS: PackedStringArray = [
 ]
 
 const SWORD_ARCHETYPES: PackedStringArray = ["sword", "dual_sword", "heavy"]
-const _CLIPS_HIT_LIGHT: PackedStringArray = ["Hit_Head", "Hit_Chest"]
-const _CLIPS_HIT_HEAVY: PackedStringArray = ["ual2/Hit_Knockback", "Hit_Chest", "Hit_Head"]
-const _CLIPS_JUMP_HIT: PackedStringArray = ["ual2/Hit_Knockback", "Jump", "Hit_Head"]
-const _CLIPS_IDLE_HIT: PackedStringArray = ["ual2/Hit_Knockback", "Idle", "Hit_Chest"]
-const _CLIPS_PUNCH_JAB: PackedStringArray = ["Punch_Jab", "ual2/Melee_Hook", "Idle"]
-const _CLIPS_PUNCH_CROSS: PackedStringArray = ["ual2/Melee_Hook", "Punch_Cross", "Idle"]
-const _CLIPS_UNARMED_THROW: PackedStringArray = ["ual2/OverhandThrow", "Spell_Simple_Shoot", "Punch_Cross"]
-const _CLIPS_JUMP_IDLE: PackedStringArray = ["ual2/NinjaJump_Idle", "Jump", "Idle"]
-const _CLIPS_SWORD_A: PackedStringArray = ["ual2/Sword_Regular_A", "Sword_Attack", "Sword_Idle"]
-const _CLIPS_SWORD_B: PackedStringArray = ["ual2/Sword_Regular_B", "Sword_Attack", "Sword_Idle"]
-const _CLIPS_SWORD_C: PackedStringArray = ["ual2/Sword_Regular_C", "Sword_Attack", "Sword_Idle"]
-const _CLIPS_SWORD_HEAVY: PackedStringArray = ["ual2/Sword_Heavy_Combo", "ual2/Sword_Regular_C", "Sword_Attack"]
-const _CLIPS_SWORD_DASH: PackedStringArray = ["ual2/Sword_Dash", "ual2/Sword_Regular_C", "Sword_Attack"]
-const _CLIPS_SWORD_IDLE: PackedStringArray = ["Sword_Idle", "Idle"]
-const _CLIPS_IDLE_ONLY: PackedStringArray = ["Idle"]
+const _CLIPS_HIT_LIGHT: PackedStringArray = ["kk/Hit_A", "Hit_Head", "Hit_Chest"]
+const _CLIPS_HIT_HEAVY: PackedStringArray = ["kk/Hit_B", "ual2/Hit_Knockback", "Hit_Chest", "Hit_Head"]
+const _CLIPS_JUMP_HIT: PackedStringArray = ["kk/Hit_B", "ual2/Hit_Knockback", "Jump", "Hit_Head"]
+const _CLIPS_IDLE_HIT: PackedStringArray = ["kk/Hit_A", "ual2/Hit_Knockback", "Idle", "Hit_Chest"]
+const _CLIPS_PUNCH_JAB: PackedStringArray = ["cmu/boxing_jab_cross", "cmu/karate_lunge_punch", "kk/Melee_Unarmed_Attack_Punch_A", "Punch_Jab", "ual2/Melee_Hook", "Idle"]
+const _CLIPS_PUNCH_CROSS: PackedStringArray = ["cmu/martial_punch_strike", "cmu/boxing_combo_a", "kk/Melee_Unarmed_Attack_Punch_A", "ual2/Melee_Hook", "Punch_Cross", "Idle"]
+const _CLIPS_PUNCH_UPPER: PackedStringArray = ["cmu/boxing_hook_upper", "cmu/karate_elbow_combo", "kk/Melee_Unarmed_Attack_Punch_A", "Punch_Cross", "Idle"]
+const _CLIPS_PUNCH_FLURRY: PackedStringArray = ["cmu/punch_heavy_combo", "cmu/boxing_sparring_a", "cmu/punch_left_combo", "kk/Melee_Unarmed_Attack_Punch_A", "Punch_Jab", "Idle"]
+const _CLIPS_PUNCH_SLAM: PackedStringArray = ["cmu/punch_heavy_combo", "kk/Melee_1H_Attack_Jump_Chop", "kk/Melee_Unarmed_Attack_Punch_A", "Punch_Cross", "Idle"]
+const _CLIPS_PUNCH_KNIFEHAND: PackedStringArray = ["cmu/karate_knifehand_strike", "cmu/boxing_combo_b", "kk/Melee_Unarmed_Attack_Punch_A", "ual2/Melee_Hook", "Idle"]
+const _CLIPS_KICK_ROUNDHOUSE: PackedStringArray = ["cmu/karate_roundhouse_kick", "cmu/karate_front_kick", "cmu/karate_side_kick", "kk/Melee_Unarmed_Attack_Kick", "ual2/NinjaJump_Idle", "Jump", "Idle"]
+const _CLIPS_KICK_FRONT: PackedStringArray = ["cmu/karate_front_kick", "cmu/kick_front_right", "cmu/karate_roundhouse_kick", "kk/Melee_Unarmed_Attack_Kick", "ual2/NinjaJump_Idle", "Idle"]
+const _CLIPS_KICK_DIVE: PackedStringArray = ["cmu/karate_side_kick", "cmu/karate_roundhouse_kick", "cmu/karate_front_kick", "kk/Melee_Unarmed_Attack_Kick", "ual2/NinjaJump_Idle", "Jump", "Idle"]
+const _CLIPS_DASH_SHOULDER: PackedStringArray = ["cmu/karate_lunge_punch", "kk/Dodge_Forward", "kk/Melee_Unarmed_Attack_Punch_A", "ual2/Melee_Hook", "Idle"]
+const _CLIPS_GRAB_THROW: PackedStringArray = ["kk/Throw", "ual2/OverhandThrow", "kk/PickUp", "Punch_Cross", "Idle"]
+const _CLIPS_UNARMED_THROW: PackedStringArray = ["kk/Throw", "kk/Ranged_Magic_Shoot", "ual2/OverhandThrow", "Spell_Simple_Shoot", "Punch_Cross"]
+const _CLIPS_MAGIC_BEAM: PackedStringArray = ["kk/Ranged_Magic_Shoot", "kk/Ranged_Magic_Spellcasting", "kk/Ranged_Magic_Summon", "Spell_Simple_Shoot", "Idle"]
+const _CLIPS_MAGIC_CHARGE: PackedStringArray = ["kk/Ranged_Magic_Spellcasting", "kk/Ranged_Magic_Summon", "kk/Ranged_Magic_Raise", "Spell_Simple_Shoot", "Idle"]
+const _CLIPS_AWAKENING_TAUNT: PackedStringArray = ["kk/Skeletons_Taunt", "kk/Skeletons_Awaken_Standing", "kk/Ranged_Magic_Summon", "Idle"]
+const _CLIPS_GUARD_COUNTER: PackedStringArray = ["kk/Melee_Block_Attack", "cmu/karate_knifehand_strike", "cmu/karate_low_block", "ual2/Sword_Block", "Idle"]
+const _CLIPS_DODGE_FWD: PackedStringArray = ["kk/Dodge_Forward", "cmu/acro_dive_roll", "Roll", "Idle"]
+const _CLIPS_DODGE_BACK: PackedStringArray = ["kk/Dodge_Backward", "kk/Dodge_Left", "Roll", "Idle"]
+const _CLIPS_DODGE_LEFT: PackedStringArray = ["kk/Dodge_Left", "kk/Dodge_Forward", "Roll", "Idle"]
+const _CLIPS_DODGE_RIGHT: PackedStringArray = ["kk/Dodge_Right", "kk/Dodge_Forward", "Roll", "Idle"]
+const _CLIPS_JUMP_IDLE: PackedStringArray = ["kk/Jump_Idle", "ual2/NinjaJump_Idle", "Jump", "Idle"]
+const _CLIPS_SWORD_A: PackedStringArray = ["kk/Melee_1H_Attack_Slice_Diagonal", "ual2/Sword_Regular_A", "Sword_Attack", "Sword_Idle"]
+const _CLIPS_SWORD_B: PackedStringArray = ["kk/Melee_1H_Attack_Slice_Horizontal", "cmu/swordplay_slash_a", "ual2/Sword_Regular_B", "Sword_Attack", "Sword_Idle"]
+const _CLIPS_SWORD_C: PackedStringArray = ["kk/Melee_1H_Attack_Stab", "cmu/swordplay_slash_b", "ual2/Sword_Regular_C", "Sword_Attack", "Sword_Idle"]
+const _CLIPS_SWORD_IAIDO: PackedStringArray = ["cmu/swordplay_slash_c", "kk/Melee_1H_Attack_Slice_Diagonal", "ual2/Sword_Regular_C", "Sword_Attack"]
+const _CLIPS_SWORD_HEAVY: PackedStringArray = ["kk/Melee_1H_Attack_Jump_Chop", "kk/Melee_1H_Attack_Chop", "ual2/Sword_Heavy_Combo", "ual2/Sword_Regular_C", "Sword_Attack"]
+const _CLIPS_SWORD_DASH: PackedStringArray = ["kk/Melee_1H_Attack_Stab", "ual2/Sword_Dash", "ual2/Sword_Regular_C", "Sword_Attack"]
+const _CLIPS_SWORD_SPIN: PackedStringArray = ["kk/Melee_2H_Attack_Spin", "cmu/acro_pirouette_spin", "ual2/Sword_Regular_C", "Sword_Attack"]
+const _CLIPS_DUAL_A: PackedStringArray = ["kk/Melee_Dualwield_Attack_Slice", "ual2/Sword_Regular_A", "Sword_Attack"]
+const _CLIPS_DUAL_B: PackedStringArray = ["kk/Melee_Dualwield_Attack_Chop", "ual2/Sword_Regular_B", "Sword_Attack"]
+const _CLIPS_DUAL_C: PackedStringArray = ["kk/Melee_Dualwield_Attack_Stab", "ual2/Sword_Regular_C", "Sword_Attack"]
+const _CLIPS_DUAL_SPIN: PackedStringArray = ["kk/Melee_2H_Attack_Spinning", "kk/Melee_Dualwield_Attack_Slice", "ual2/Sword_Regular_C", "Sword_Attack"]
+const _CLIPS_HEAVY_CHOP: PackedStringArray = ["kk/Melee_2H_Attack_Chop", "kk/Melee_2H_Attack_Slice", "ual2/Sword_Heavy_Combo", "Sword_Attack"]
+const _CLIPS_HEAVY_SLICE: PackedStringArray = ["kk/Melee_2H_Attack_Slice", "kk/Melee_2H_Attack_Stab", "ual2/Sword_Heavy_Combo", "Sword_Attack"]
+const _CLIPS_HEAVY_SPIN: PackedStringArray = ["kk/Melee_2H_Attack_Spin", "kk/Melee_2H_Attack_Spinning", "kk/Melee_2H_Attack_Chop", "ual2/Sword_Regular_C"]
+const _CLIPS_HEAVY_STAB: PackedStringArray = ["kk/Melee_2H_Attack_Stab", "kk/Melee_2H_Attack_Chop", "ual2/Sword_Dash", "Sword_Attack"]
+const _CLIPS_SWORD_IDLE: PackedStringArray = ["kk/Melee_2H_Idle", "Sword_Idle", "Idle"]
+const _CLIPS_IDLE_ONLY: PackedStringArray = ["kk/Idle_A", "Idle"]
 
 enum BoneSlot {
 	HIPS = 0,
@@ -170,6 +200,7 @@ var _acc_head_attach: Node3D = null
 var _last_attack_style: String = ""
 var _last_phase: String = ""
 var _hit_snap_pending: bool = false
+var _anim_player: AnimationPlayer = null
 
 func _init() -> void:
 	_bone_idx.resize(BoneSlot.COUNT)
@@ -182,11 +213,40 @@ func _init() -> void:
 		_parent_rest_g_inv[i] = Quaternion.IDENTITY
 		_local_rest_rot[i] = Quaternion.IDENTITY
 
+func _find_anim_player_in_tree(node: Node) -> AnimationPlayer:
+	if node == null:
+		return null
+	if node is AnimationPlayer:
+		return node as AnimationPlayer
+	for ch in node.get_children():
+		var found: AnimationPlayer = _find_anim_player_in_tree(ch)
+		if found != null:
+			return found
+	return null
+
+func _resolve_bound_anim_player(skel: Skeleton3D) -> AnimationPlayer:
+	if skel == null:
+		return null
+	var cur: Node = skel
+	for _depth in 4:
+		var par: Node = cur.get_parent()
+		if par == null:
+			break
+		var ap: AnimationPlayer = _find_anim_player_in_tree(par)
+		if ap != null:
+			return ap
+		cur = par
+	return null
+
 func bind_skeleton(skel: Skeleton3D) -> void:
 	_skeleton = skel
 	_acc_head_attach = null
+	_anim_player = null
 	if skel == null:
 		return
+	_anim_player = _resolve_bound_anim_player(skel)
+	if _anim_player != null and skel.find_bone("DEF-hips") >= 0:
+		MOTION_LIBRARY_LOADER.attach_to_player(_anim_player)
 	var hba := skel.get_node_or_null("HeadBoneAttach")
 	if hba != null:
 		_acc_head_attach = hba.get_node_or_null("AccessoryHeadAttach") as Node3D
@@ -299,8 +359,10 @@ static func infer_motion_style(
 			return "kunai_throw"
 		"a_b_rasengan", "d_z_rasengan", "z_rasenshuriken", "a_b_chidori", "d_z_lightning", "a_s_pistol", "a_s_fireball", "a_s_meigo", "a_b_eruption", "a_b_icetime", "z_iceage", "d_z_ice_capsule", "z_emperor", "z_chibaku", "a_b_shinra":
 			return "rasengan_charge"
-		"z_final_spark", "a_b_laser", "j_z_rain", "a_b_lux_e", "a_s_leesin_q", "a_s_kaido_bolo", "z_bijuu_beam", "a_s_itachi_fireball", "a_b_amaterasu", "a_b_shanks_haki", "guard_counter":
+		"z_final_spark", "a_b_laser", "j_z_rain", "a_b_lux_e", "a_s_leesin_q", "a_s_kaido_bolo", "z_bijuu_beam", "a_s_itachi_fireball", "a_b_amaterasu", "a_b_shanks_haki":
 			return "beam_cast"
+		"guard_counter":
+			return "guard_counter"
 		"d_c":
 			return "iaido_draw_slash" if is_sword else "dash_shoulder_ram"
 		"d_z_eruption", "d_z_hound", "d_z_jet", "d_z_spark", "d_z_zed_dash", "d_z_phantom", "a_b_yasuo_e":
@@ -352,38 +414,122 @@ func pick_base_clip_candidates(
 				return _CLIPS_JUMP_HIT
 			"wall_splat", "ground_bounce":
 				return _CLIPS_IDLE_HIT
-	var is_wep: bool = (weapon_archetype == "sword" or weapon_archetype == "dual_sword" or weapon_archetype == "heavy")
+
+	var low_style: String = motion_style.to_lower()
+	if state == 8 or low_style == "guard_counter":
+		return _CLIPS_GUARD_COUNTER
+	if state == 14 or low_style == "dodge" or low_style == "dodge_forward":
+		return _CLIPS_DODGE_FWD
+	if low_style == "dodge_backward":
+		return _CLIPS_DODGE_BACK
+	if low_style == "dodge_left":
+		return _CLIPS_DODGE_LEFT
+	if low_style == "dodge_right":
+		return _CLIPS_DODGE_RIGHT
+	if low_style == "awakening" or low_style == "taunt":
+		return _CLIPS_AWAKENING_TAUNT
+
 	if state == 4:
-		if is_wep:
-			match motion_style:
+		if low_style == "roundhouse_kick":
+			return _CLIPS_KICK_ROUNDHOUSE
+		if low_style == "air_dive_kick":
+			return _CLIPS_KICK_DIVE
+		if low_style == "beam_cast":
+			return _CLIPS_MAGIC_BEAM
+		if low_style == "rasengan_charge":
+			return _CLIPS_MAGIC_CHARGE
+		if low_style == "kunai_throw":
+			return _CLIPS_UNARMED_THROW
+		if low_style == "grab_throw":
+			return _CLIPS_GRAB_THROW
+
+		if weapon_archetype == "heavy":
+			match low_style:
+				"overhead_slam", "uppercut_launch":
+					return _CLIPS_HEAVY_CHOP
+				"spin_slash_360":
+					return _CLIPS_HEAVY_SPIN
+				"dash_shoulder_ram", "iaido_draw_slash":
+					return _CLIPS_HEAVY_STAB
+				"jab_left", "cross_right", "rapid_flurry":
+					return _CLIPS_HEAVY_SLICE
+				_:
+					return _CLIPS_SWORD_IDLE if attack_phase == "recovery" else _CLIPS_HEAVY_CHOP
+
+		if weapon_archetype == "dual_sword":
+			match low_style:
+				"jab_left", "iaido_draw_slash":
+					return _CLIPS_DUAL_A
+				"cross_right", "rapid_flurry", "overhead_slam", "uppercut_launch":
+					return _CLIPS_DUAL_B
+				"dash_shoulder_ram":
+					return _CLIPS_DUAL_C
+				"spin_slash_360":
+					return _CLIPS_DUAL_SPIN
+				_:
+					return _CLIPS_SWORD_IDLE if attack_phase == "recovery" else _CLIPS_DUAL_A
+
+		if weapon_archetype == "sword":
+			match low_style:
 				"jab_left":
 					return _CLIPS_SWORD_A
 				"cross_right", "rapid_flurry":
 					return _CLIPS_SWORD_B
+				"iaido_draw_slash":
+					return _CLIPS_SWORD_IAIDO
 				"uppercut_launch", "overhead_slam":
 					return _CLIPS_SWORD_HEAVY
 				"dash_shoulder_ram":
 					return _CLIPS_SWORD_DASH
-				"spin_slash_360", "iaido_draw_slash":
-					return _CLIPS_SWORD_C
-				"roundhouse_kick":
-					return _CLIPS_JUMP_IDLE
+				"spin_slash_360":
+					return _CLIPS_SWORD_SPIN
 				_:
 					return _CLIPS_SWORD_IDLE if attack_phase == "recovery" else _CLIPS_SWORD_A
-		match motion_style:
+
+		match low_style:
 			"jab_left":
 				return _CLIPS_PUNCH_JAB
-			"cross_right", "uppercut_launch", "overhead_slam", "dash_shoulder_ram", "rapid_flurry":
+			"cross_right":
 				return _CLIPS_PUNCH_CROSS
-			"kunai_throw", "beam_cast":
-				return _CLIPS_UNARMED_THROW
-			"air_dive_kick", "roundhouse_kick":
-				return _CLIPS_JUMP_IDLE
-			"spin_slash_360", "iaido_draw_slash":
-				return _CLIPS_PUNCH_CROSS
+			"uppercut_launch":
+				return _CLIPS_PUNCH_UPPER
+			"overhead_slam":
+				return _CLIPS_PUNCH_SLAM
+			"rapid_flurry":
+				return _CLIPS_PUNCH_FLURRY
+			"iaido_draw_slash":
+				return _CLIPS_PUNCH_KNIFEHAND
+			"dash_shoulder_ram":
+				return _CLIPS_DASH_SHOULDER
+			"spin_slash_360":
+				return _CLIPS_HEAVY_SPIN
 			_:
-				return _CLIPS_IDLE_ONLY
+				return _CLIPS_PUNCH_CROSS
 	return _CLIPS_IDLE_ONLY
+
+func _get_active_mocap_clip() -> String:
+	if _anim_player == null or not is_instance_valid(_anim_player):
+		return ""
+	var cur: String = str(_anim_player.current_animation)
+	if cur.begins_with("kk/") or cur.begins_with("cmu/"):
+		return cur
+	return ""
+
+func _sync_mocap_attack_phase(clip_name: String, attack_phase: String, phase_progress: float, attack_progress: float) -> void:
+	if _anim_player == null or not is_instance_valid(_anim_player) or clip_name == "":
+		return
+	var anim: Animation = _anim_player.get_animation(clip_name)
+	if anim == null or anim.length <= 0.01:
+		return
+	var u: float = clampf(attack_progress, 0.0, 1.0)
+	if attack_phase == "windup":
+		u = lerpf(0.06, 0.34, clampf(phase_progress, 0.0, 1.0))
+	elif attack_phase == "active":
+		u = lerpf(0.35, 0.68, clampf(phase_progress, 0.0, 1.0))
+	elif attack_phase == "recovery":
+		u = lerpf(0.69, 0.96, clampf(phase_progress, 0.0, 1.0))
+	_anim_player.seek(u * anim.length, true)
+	_anim_player.advance(0.0)
 
 func evaluate(
 	delta: float,
@@ -411,6 +557,28 @@ func evaluate(
 	out_wrap_yaw_on_entry = false
 
 	var in_hit: bool = (hit_kind != "" and state != 4)
+	var mocap_clip: String = _get_active_mocap_clip()
+	if not in_hit and mocap_clip != "" and state == 4:
+		if _was_active_spin:
+			out_wrap_yaw_on_entry = true
+			_was_active_spin = false
+		_last_attack_id = attack_id
+		_last_attack_style = motion_style
+		_last_phase = attack_phase
+		_sync_mocap_attack_phase(mocap_clip, attack_phase, phase_progress, attack_progress)
+		if attack_phase == "active":
+			out_body_pos = Vector3(0.0, 0.0, 0.14)
+			out_blend_speed = 32.0
+			out_instant_snap = true
+		elif attack_phase == "recovery":
+			out_body_pos = Vector3(0.0, 0.0, lerpf(0.10, 0.0, clampf(phase_progress, 0.0, 1.0)))
+			out_blend_speed = 18.0
+		else:
+			out_blend_speed = 24.0
+		if stance_profile == "lol_lux":
+			out_body_scale *= Vector3(0.92, 0.97, 0.94)
+		return
+
 	if in_hit:
 		if _was_active_spin:
 			out_wrap_yaw_on_entry = true
@@ -438,6 +606,8 @@ func evaluate(
 	# Smoothly advance internal procedural bone states (instant snap on first frame of active strike or hit!)
 	if stance_profile == "lol_lux":
 		out_body_scale *= Vector3(0.92, 0.97, 0.94)
+	if not in_hit and mocap_clip != "":
+		return
 	var bone_blend: float = 0.90 if out_instant_snap else clampf(delta * out_blend_speed, 0.0, 1.0)
 	_step_bone_state(bone_blend)
 	_apply_bones_to_skeleton()
@@ -1872,6 +2042,33 @@ func _eval_attack(
 				_tw_spine = 0.65 * (1.0 - p)
 				_tw_arm_r = 0.65 * (1.0 - p)
 				_tw_arm_l = 0.65 * (1.0 - p)
+
+		"guard_counter":
+			if ph == "windup":
+				out_body_pos = Vector3(0.0, -0.04, -0.04)
+				_tgt_spine = Vector3(0.16, 0.0, 0.0)
+				_tgt_ua_r = Vector3(0.0, 1.12, 0.48)
+				_tgt_fa_r = Vector3(0.0, 1.68, -0.35)
+				_tgt_ua_l = Vector3(0.0, -1.12, -0.48)
+				_tgt_fa_l = Vector3(0.0, -1.68, 0.35)
+				_tw_spine = 0.78
+				_tw_arm_r = 0.92
+				_tw_arm_l = 0.92
+			elif ph == "active":
+				out_body_pos = Vector3(0.0, 0.0, 0.22)
+				out_body_rot.x = 0.14
+				_tgt_spine = Vector3(0.20, 0.38, 0.0)
+				_tgt_ua_r = Vector3(0.0, 1.25, 0.08)
+				_tgt_fa_r = Vector3(0.0, 0.16, 0.0)
+				_tgt_ua_l = Vector3(0.0, -0.88, -0.62)
+				_tgt_fa_l = Vector3(0.0, -1.35, 0.0)
+				_tw_spine = 0.90
+				_tw_arm_r = 0.96
+				_tw_arm_l = 0.88
+			else:
+				out_body_pos = Vector3(0.0, 0.0, lerpf(0.16, 0.0, p))
+				_tw_spine = 0.55 * (1.0 - p)
+				_tw_arm_r = 0.65 * (1.0 - p)
 
 func _step_bone_state(b: float) -> void:
 	_w_hips = lerpf(_w_hips, _tw_hips, b)

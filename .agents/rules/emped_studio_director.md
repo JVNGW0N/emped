@@ -20,7 +20,7 @@ This rule preserves the **EMPED Studio Director (`0. 총괄디렉터`)** workflo
 - **Visual Eye-Inspection Gate**:
   - Every character, weapon, awakening, arena, VFX, or UI sprint MUST render real GPU screenshots (`--rendering-method forward_plus` and/or `gl_compatibility`) into the worker's artifact/scratch directory (NEVER leave temporary capture scripts or raw PNGs inside `emped/`) and inspect them via `read_file` before committing.
 
-## 3. EMPED 15-Division Studio Roster
+## 3. EMPED 16-Division Studio Roster + External Advisory `[AX Team]`
 When splitting work across parallel waves, assign crisp specialist scopes:
 1. **겟앰프드 전투·프레임 전문가** — 19종 용병 평타·콤보 버퍼·MP 경제·Z 수동 락온·가드/카운터·낙법·대시 180° 전환 (`fighter_base.gd`, `accessory_basic_moves.gd`, `character_style_data.gd`, `projectile.gd`).
 2. **PVE 사업부** — 4챕터 스토리·무한의 탑·로그라이트 18버프 카드·2.15×~2.65× 거대 레이드 보스 4종 패턴·광폭화 예고 텔레그래프·스태거 (`pve_manager.gd`, `enemy_ai.gd`, `docs/pve/PVE_MASTER_DESIGN.md`).
@@ -30,20 +30,22 @@ When splitting work across parallel waves, assign crisp specialist scopes:
 6. **전투 VFX·타격감·카메라 팀** — 월드공간 3D 검기 리본(`vfx_blade_trail.gd`), 6대 속성 멀티레이어 VFX & 히트박스 1:1 정합(`vfx_helper.gd`, `vfx_*.gdshader`, `docs/VFX_HITBOX_SYNC_SPEC.md`), 히트스톱 진동·방향성 카메라 펀치·FOV 킥·임팩트 프레임 (`camera_rig.gd`).
 7. **19종 용병·20종 각성 리깅 팀** — `sd_character_rig.gd`, `combat_motion_choreographer.gd`, `scripts/rig/acc_*.gd`, `scripts/rig/awakening_*.gd`, `scripts/rig/rig_dispatcher.gd`, `scripts/rig/rig_mesh_builder.gd`.
 8. **전담 최적화팀** — `tests/verify_performance.gd` 예산 수호(드로우콜·메쉬 수·풀링·정적 캐시·WebGL2 셰이더 워밍업·60fps 방어).
-9. **UI·로비·QA·웹배포 팀** — `ui.gd`, `ui_shonen_theme.gd`, `main.gd`, `web/custom_shell.html`, `README.md`, `docs/images/`, 15종 헤드리스 QA, WebGL2 + `/studio/` 3곳 배포.
+9. **UI·로비·QA·웹배포 팀** — `ui.gd`, `ui_shonen_theme.gd`, `main.gd`, `web/custom_shell.html`, `README.md`, `docs/images/`, 16종 헤드리스 QA, WebGL2 + `/studio/` 3곳 배포.
 10. **전투 밸런스팀** — HP 100 기준 TTK(평타 `1.5~3`·기술 `4~6.5`·필살 `~12`), 이동·공격 템포 조절, 무한콤보 차단(IPS 강제 다운·보정·기상 무적), 오토에임 제거 & Z 락온, 피격 충전·라운드 1회 각성, 원/중/근 역할군 & 원피스 vs 나루토·롤 자동 수렴 (`docs/COMBAT_BALANCE_AND_STABILITY_SPEC.md`, `tests/verify_balance_metrics.gd`).
 11. **버그수정·안정성팀** — 키난타 멈춤/배열 꼬임/히트스톱 락/상태머신 워치독 근본 수정 및 19종 퍼즈 스트레스 QA (`tests/verify_key_mash_stability.gd`).
 12. **홍보·커뮤니티·바이럴 마케팅팀** — Aside(읽기 전용) 겟콤카·로사카페 말투/약관 리서치, 3단계 개발일지 스토리텔링, NotebookLM 홍보 영상, 2인 얼굴공개 인스타 릴스 기획, 공개용 IP 안전 가이드 (`docs/marketing/`).
-13. **브레인스토밍·아이디어 인큐베이터 · CEO 지식 도우미 팀** — 대표님·공동창업자 카톡/플레이테스트 피드백 수집·분류(`📥 INBOX → 🧠 BRAINSTORM → ✅ PROMOTED`, `docs/IDEA_INBOX_AND_BRAINSTORM.md`), 상업화 모듈형 커스텀 파이터 마스터 청사진(`docs/COMMERCIAL_CUSTOM_FIGHTER_DESIGN.md`) 및 `📚 [CEO 지식 도우미] 오늘의 한줌` 운영(`docs/knowledge/CEO_GAMEDEV_HANJUM_SERIES.md`, `tools/send_telegram_hanjum.py`).
-14. **홈페이지·브랜드·스튜디오 오피스 대시보드팀** — AI 티 0% 에디토리얼 공식 페이지 + 15개 부서(총 16석) 실시간 스튜디오 오피스 배치도 + `[0. 총괄디렉터 라이브 커맨드 콘솔]` (`site/`, `site/.gdignore` 필수, `/studio/` 동시 배포) 및 `127.0.0.1:4173` 전용 로컬 CEO 지휘실 브릿지 (`tools/studio_command_bridge.py`).
+13. **브레인스토밍·아이디어 인큐베이터 · CEO 지식 도우미 팀** — 대표님·공동창업자 카톡/플레이테스트 피드백 수집·분류(`📥 INBOX → 🧠 BRAINSTORM → ✅ PROMOTED`, `docs/IDEA_INBOX_AND_BRAINSTORM.md`), 상업화 모듈형 커스텀 파이터 마스터 청사진(`docs/COMMERCIAL_CUSTOM_FIGHTER_DESIGN.md`), `📚 [CEO 지식 도우미] 오늘의 한줌` 운영(`docs/knowledge/CEO_GAMEDEV_HANJUM_SERIES.md`, `tools/send_telegram_hanjum.py`) 및 `[AX Team]` 협업 브릿지(`docs/ax/AX_TO_CEO_BRIEFING_BRIDGE.md`) 연계.
+14. **홈페이지·브랜드·스튜디오 오피스 대시보드팀** — AI 티 0% 에디토리얼 공식 페이지 + 16개 내부 부서 + 외부 자문 `[AX Team]`(총 18석) 실시간 스튜디오 오피스 배치도 + `[0. 총괄디렉터 라이브 커맨드 콘솔]` (`site/`, `site/.gdignore` 필수, `/studio/` 동시 배포) 및 `127.0.0.1:4173` 전용 로컬 CEO 지휘실 브릿지 (`tools/studio_command_bridge.py`).
 15. **플레이 영상 녹화·트레일러 캡처팀** — Godot `--write-movie` 60fps Forward+ 실플레이 녹화 + `ffmpeg` 16:9 트레일러 & 9:16 인스타 릴스 파이프라인, `tools/`(`tools/.gdignore` 필수), `docs/marketing/VIDEO_CAPTURE_PIPELINE.md`, 대용량 MP4 출력물 전용 폴더 `C:\dev\emped_videos\` (절대 Git 리포 내부 저장 금지).
+16. **캐릭터 색감·룩뎁(Colorist & Look-Dev) 팀** — 60-30-10 애니메이션 컬러 스크립트(`scripts/rig/hero_color_script.gd`), 4대 재질 완전 분리(`0=Matte Cloth`·`1=Skin 코랄 SSS`·`2=Hair 엔젤링`·`3=Metal 2단 스페큘러`), 손채색 원단 AO(`assets/textures/char/cloth_painterly_ao.png`), 회화적 색상 이동 그림자(`shaders/toon_character.gdshader`), 색상 연동 잉크 외곽선(`shaders/toon_outline.gdshader`), `scripts/sd_character_rig.gd` 룩뎁 정합.
+- **외부 자문 `[AX Team]` (External Advisory)** — AI·자동화·게임화·콘텐츠 전략 외부 자문부서. 실무 인사이트와 브리핑 소재를 `docs/ax/AX_TO_CEO_BRIEFING_BRIDGE.md`에 공급하고 `#13 CEO 지식 도우미`·`#0 총괄디렉터`와 정례 협업합니다.
 
 ## 4. Non-Negotiable Technical Guardrails
 - **Godot Version**: Godot `4.7.2-stable` (`Godot_v4.7.2-stable_win64_console.exe`). Locate Godot dynamically on the current machine (`Get-Command` or `$env:LOCALAPPDATA\Programs\Godot\`).
 - **Python on Office PC**: Prefer `py` (Python 3.13 + Pillow/NumPy) on Windows workstations where `python` may point to Microsoft Store alias.
 - **Windows PowerShell 5.1**: NEVER chain commands with `&&`. Always separate commands with `;` and inspect `$LASTEXITCODE`.
 - **Dual Renderer Safety**: Every `.gdshader` MUST compile cleanly under `--rendering-method gl_compatibility` (WebGL2) with 0 errors, while PC runs `Forward+` (D3D12/Vulkan, 4× MSAA, SSAO, selective HDR bloom).
-- **Mandatory 15-Suite Headless QA (`EXIT=0` on all 15 before release push)**:
+- **Mandatory 16-Suite Headless QA (`EXIT=0` on all 16 before release push)**:
   1. `tests/compile_shaders.gd` (`gl_compatibility`, 25+ shaders)
   2. `tests/verify_rig_and_basics.gd` (`gl_compatibility`)
   3. `tests/verify_combat.gd` (`gl_compatibility`)
@@ -59,6 +61,7 @@ When splitting work across parallel waves, assign crisp specialist scopes:
   13. `tests/verify_awakening_skills.gd` (`gl_compatibility`, 19종 각성 변신 및 각성 스킬 전환 검증)
   14. `tests/verify_projectiles.gd` (`gl_compatibility`, 11종 3D/CC0 투사체 VFX 및 `vfx_projectile_core.gdshader` 검증)
   15. `tests/verify_wave10_combat_depth.gd` (`gl_compatibility`, `SkillRegistry` 100% 분해·MP=0 시작/평타 수급/비전투 6초 차감·100° 정면 락온·저스트/점프/대시 캔슬 콤보 깊이 검증)
+  16. `tests/verify_motion_library.gd` (`gl_compatibility`, 89-clip 모션 라이브러리·전투 트랜지션·루트모션 정합 검증)
 - **Local CEO Command Bridge (`tools/studio_command_bridge.py`)**:
   - Python stdlib-only loopback server (`127.0.0.1:4173` strict bind; NEVER bind `0.0.0.0` or leak `ANTIGRAVITY_CSRF_TOKEN` to static/API responses).
   - Self-test gate: `py tools/studio_command_bridge.py --self-test` (`EXIT=0`). Public GitHub Pages `/studio/` runs strictly in client-side simulator mode with zero `127.0.0.1` calls.
@@ -73,8 +76,14 @@ When splitting work across parallel waves, assign crisp specialist scopes:
   - Public online relay server: `wss://emped-relay.onrender.com` (`relay_server/server.mjs`).
 - **Workspace Root Best Practice**: Clone to a local non-OneDrive path (e.g., `C:\dev\emped`) and open `emped` itself as the Antigravity project root so `.agents/rules/` and `.agents/skills/` auto-load across every conversation and worker session.
 
-## 5. CEO 지식 도우미 (`📚 [CEO 지식 도우미] PPT·이미지 미팅 · 오늘의 한줌`) 운영 프로토콜
+## 5. CEO 지식 도우미 (`📚 [CEO 지식 도우미] PPT·이미지 미팅 · 오늘의 한줌`) & `[AX Team]` 4자 협업 프로토콜
 - **목적:** 비전공 공동대표 2인(임정혁·우정원)이 매일 아침 실제 EMPED 코드·패치 사례를 바탕으로 게임개발 원리를 1분 만에 습득하고, 동시에 블로그/인스타 개발기 콘텐츠 자산으로 축적합니다.
+- **4자 협업 브릿지 (`[AX Team] ↔ [CEO 지식 도우미] ↔ [대표님] ↔ [총괄디렉터]`):**
+  - **공용 브릿지 문서:** `docs/ax/AX_TO_CEO_BRIEFING_BRIDGE.md` — 외부 자문부서 `[AX Team]`과 내부 `#13 CEO 지식 도우미` 간 공식 핸드오프·브리핑 채널입니다.
+  - **`[AX Team]` (외부 자문):** 실무 AI·게임화·아트/룩뎁·자동화 인사이트, 비유 소재, 시각 자료 아이디어를 `docs/ax/AX_TO_CEO_BRIEFING_BRIDGE.md`에 기입·제안합니다.
+  - **`[CEO 지식 도우미]` (#13 내부):** 브릿지 제안을 실제 `emped` 코드·스크린샷·커밋 성과와 결합해 시각 브리핑(비유 일러스트/실사 + 인터랙티브 PPT 슬라이드) 및 `CEO_GAMEDEV_HANJUM_SERIES.md`(텔레그램·블로그·인스타 3종) 완본으로 가공합니다.
+  - **`[대표님]` (임정혁·우정원 CEO):** 실플레이 피드백과 학습 주제를 지시하고, 결과물 및 후속 방향을 승인합니다.
+  - **`[총괄디렉터]` (#0):** 브릿지 상태(`QUEUED → BRIEFED → ARCHIVED`) 동기화, 부서별 후속 패치 할당, `tools/send_telegram_hanjum.py` 발송 및 `/studio/` 대시보드 반영을 총괄합니다.
 - **시각 브리핑 의무화 (텍스트 단독 설명 금지!):**
   - CEO 지식 도우미 세션이나 매일 아침 `[오늘의 한줌]` 세션에서 게임개발 개념을 설명할 때는 **항상 시각 자료(맞춤 비유 일러스트/도식 이미지 또는 EMPED 실사 스크린샷) + 진짜 발표 미팅처럼 넘겨보는 인터랙티브 PPT 슬라이드 덱(`generative_ui` 위젯 + 아티팩트 `carousel`)**을 함께 제시합니다.
   - 일상 비유(자동차·요리·영화 촬영·종이인형 철사 관절 등)를 먼저 그림으로 보여주고, 바로 우리 `emped` 코드/파일의 실제 적용 예시로 연결합니다.

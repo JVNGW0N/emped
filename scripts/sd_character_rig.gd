@@ -9,10 +9,12 @@ const TOON_SHADER := preload("res://shaders/toon_character.gdshader")
 const OUTLINE_SHADER := preload("res://shaders/toon_outline.gdshader")
 const RIG_DISPATCHER := preload("res://scripts/rig/rig_dispatcher.gd")
 const RIG_BUILDER := preload("res://scripts/rig/rig_mesh_builder.gd")
+const HERO_COLOR_SCRIPT := preload("res://scripts/rig/hero_color_script.gd")
 const MOTION_CHOREOGRAPHER := preload("res://scripts/rig/combat_motion_choreographer.gd")
 const CUSTOM_LAB := preload("res://scripts/custom_fighter_lab.gd")
 const BASE_MODEL_PATH := "res://assets/models/base_fighter.glb"
 const UAL2_GLB_PATH := "res://assets/models/animations/combat_ual2.glb"
+const CLOTH_PAINTERLY_AO_PATH := "res://assets/textures/char/cloth_painterly_ao.png"
 
 var body_pivot: Node3D
 var torso_pivot: Node3D
@@ -113,6 +115,7 @@ var _shoe_mat: ShaderMaterial
 var _visor_mat: StandardMaterial3D
 var _iris_mat: StandardMaterial3D
 var _outline_mat: ShaderMaterial
+var _primary_outline_mat: ShaderMaterial
 var _toon_mats: Array[ShaderMaterial] = []
 
 var _use_glb_model: bool = false
@@ -219,21 +222,43 @@ func build() -> void:
 	if _shared_outline_mat == null:
 		_shared_outline_mat = ShaderMaterial.new()
 		_shared_outline_mat.shader = OUTLINE_SHADER
-		_shared_outline_mat.set_shader_parameter("outline_color", Color(0.03, 0.04, 0.08, 1.0))
-		_shared_outline_mat.set_shader_parameter("outline_width", 0.018)
+		_shared_outline_mat.set_shader_parameter("outline_color", HERO_COLOR_SCRIPT.CLOTH_INDIGO_INK)
+		_shared_outline_mat.set_shader_parameter("skin_outline_color", HERO_COLOR_SCRIPT.SKIN_SEPIA_INK)
+		_shared_outline_mat.set_shader_parameter("outline_width", 0.017)
 	_outline_mat = _shared_outline_mat
 
-	_primary_mat = _make_toon_mat(Color(0.18, 0.48, 0.96), Color(0.55, 0.85, 1.0))
-	_secondary_mat = _make_toon_mat(Color(0.14, 0.16, 0.24), Color(0.45, 0.55, 0.78))
-	_skin_mat = _make_toon_mat(Color(0.93, 0.72, 0.57), Color(0.92, 0.62, 0.48))
-	_skin_mat.set_shader_parameter("rim_strength", 0.10)
-	_hair_mat = _make_toon_mat(Color(0.11, 0.13, 0.20), Color(0.45, 0.58, 0.85))
-	_inner_mat = _make_toon_mat(Color(0.94, 0.96, 1.0), Color(0.85, 0.92, 1.0))
-	_inner_mat.set_shader_parameter("rim_strength", 0.18)
-	_pants_mat = _make_toon_mat(Color(0.15, 0.18, 0.26), Color(0.42, 0.52, 0.72))
-	_glove_mat = _make_toon_mat(Color(0.20, 0.22, 0.30), Color(0.55, 0.65, 0.85))
-	_shoe_mat = _make_toon_mat(Color(0.16, 0.16, 0.22), Color(0.45, 0.52, 0.68))
+	_primary_outline_mat = ShaderMaterial.new()
+	_primary_outline_mat.shader = OUTLINE_SHADER
+	_primary_outline_mat.set_shader_parameter("outline_color", HERO_COLOR_SCRIPT.CLOTH_INDIGO_INK)
+	_primary_outline_mat.set_shader_parameter("skin_outline_color", HERO_COLOR_SCRIPT.SKIN_SEPIA_INK)
+	_primary_outline_mat.set_shader_parameter("outline_width", 0.017)
+	_primary_outline_mat.set_shader_parameter("albedo_blend", 0.16)
+
+	_primary_mat = _make_toon_mat(Color(0.22, 0.44, 0.82), Color(0.62, 0.84, 0.96))
+	_primary_mat.next_pass = _primary_outline_mat
+	_secondary_mat = _make_toon_mat(Color(0.16, 0.18, 0.27), Color(0.50, 0.60, 0.78))
+	_skin_mat = _make_toon_mat(Color(0.93, 0.74, 0.60), Color(0.94, 0.72, 0.58))
+	_skin_mat.set_shader_parameter("material_surface_type", HERO_COLOR_SCRIPT.SURFACE_SKIN)
+	_skin_mat.set_shader_parameter("specular_strength", 0.0)
+	_skin_mat.set_shader_parameter("rim_strength", 0.07)
+	_skin_mat.set_shader_parameter("sss_strength", 0.22)
+	_skin_mat.next_pass = _get_cached_outline_mat(HERO_COLOR_SCRIPT.SKIN_SEPIA_INK, 0.013)
+	_hair_mat = _make_toon_mat(Color(0.12, 0.13, 0.20), Color(0.48, 0.60, 0.84))
+	_hair_mat.set_shader_parameter("material_surface_type", HERO_COLOR_SCRIPT.SURFACE_HAIR)
+	_hair_mat.set_shader_parameter("specular_strength", 0.0)
+	_hair_mat.set_shader_parameter("hair_angel_ring_strength", 1.15)
+	_hair_mat.set_shader_parameter("rim_strength", 0.14)
+	_hair_mat.next_pass = _get_cached_outline_mat(HERO_COLOR_SCRIPT.CLOTH_INDIGO_INK, 0.015)
+	_inner_mat = _make_toon_mat(Color(0.90, 0.89, 0.85), Color(0.84, 0.88, 0.94))
+	_inner_mat.set_shader_parameter("rim_strength", 0.12)
+	_pants_mat = _make_toon_mat(Color(0.16, 0.19, 0.28), Color(0.46, 0.54, 0.72))
+	_glove_mat = _make_toon_mat(Color(0.20, 0.22, 0.30), Color(0.54, 0.64, 0.82))
+	_shoe_mat = _make_toon_mat(Color(0.16, 0.16, 0.22), Color(0.46, 0.52, 0.68))
 	for cm: ShaderMaterial in [_primary_mat, _secondary_mat, _inner_mat, _pants_mat, _glove_mat, _shoe_mat]:
+		cm.set_shader_parameter("material_surface_type", HERO_COLOR_SCRIPT.SURFACE_CLOTH)
+		cm.set_shader_parameter("specular_strength", 0.05)
+		cm.set_shader_parameter("rim_strength", 0.14)
+		_apply_cloth_ao_to_mat(cm)
 		_apply_fabric_normal_to_mat(cm)
 
 	_visor_mat = StandardMaterial3D.new()
@@ -600,6 +625,8 @@ func _apply_glb_toon_materials(node: Node) -> void:
 					mi.mesh = seg_mesh
 					for pm: ShaderMaterial in [_primary_mat, _secondary_mat]:
 						pm.set_shader_parameter("use_region_palette", 1.0)
+					if _primary_outline_mat != null:
+						_primary_outline_mat.set_shader_parameter("use_region_palette", 1.0)
 					_secondary_mat.set_shader_parameter("shade_mult", 0.84)
 			var surf_count: int = mi.mesh.get_surface_count()
 			for s in surf_count:
@@ -624,17 +651,36 @@ func _apply_external_vroid_toon_material(surf_name: String, base_mat: Material) 
 		var toon_mat := ShaderMaterial.new()
 		toon_mat.shader = TOON_SHADER
 		toon_mat.set_shader_parameter("use_region_palette", 0.0)
-		toon_mat.set_shader_parameter("albedo_color", bm.albedo_color)
-		toon_mat.set_shader_parameter("rim_color", bm.albedo_color.lightened(0.35))
-		toon_mat.set_shader_parameter("rim_strength", 0.14 if key_l.contains("face") or key_l.contains("skin") else 0.24)
+		var clean_col := HERO_COLOR_SCRIPT.sanitize_painterly_color(bm.albedo_color)
+		toon_mat.set_shader_parameter("albedo_color", clean_col)
+		toon_mat.set_shader_parameter("rim_color", clean_col.lightened(0.32))
+		var is_skin_ext := key_l.contains("face") or key_l.contains("skin")
+		var is_hair_ext := key_l.contains("hair")
+		if is_skin_ext:
+			toon_mat.set_shader_parameter("material_surface_type", HERO_COLOR_SCRIPT.SURFACE_SKIN)
+			toon_mat.set_shader_parameter("specular_strength", 0.0)
+			toon_mat.set_shader_parameter("rim_strength", 0.08)
+			toon_mat.set_shader_parameter("sss_strength", 0.22)
+		elif is_hair_ext:
+			toon_mat.set_shader_parameter("material_surface_type", HERO_COLOR_SCRIPT.SURFACE_HAIR)
+			toon_mat.set_shader_parameter("specular_strength", 0.0)
+			toon_mat.set_shader_parameter("hair_angel_ring_strength", 0.54)
+			toon_mat.set_shader_parameter("rim_strength", 0.14)
+		else:
+			toon_mat.set_shader_parameter("material_surface_type", HERO_COLOR_SCRIPT.SURFACE_CLOTH)
+			toon_mat.set_shader_parameter("specular_strength", 0.05)
+			toon_mat.set_shader_parameter("rim_strength", 0.14)
+			_apply_cloth_ao_to_mat(toon_mat)
 		if bm.albedo_texture != null:
 			toon_mat.set_shader_parameter("albedo_tex", bm.albedo_texture)
 			toon_mat.set_shader_parameter("use_albedo_tex", 1.0)
 		if not key_l.contains("face") and not key_l.contains("iris") and not key_l.contains("highlight"):
-			toon_mat.next_pass = _outline_mat
+			var stype := HERO_COLOR_SCRIPT.SURFACE_HAIR if is_hair_ext else HERO_COLOR_SCRIPT.SURFACE_CLOTH
+			var ink := HERO_COLOR_SCRIPT.pick_outline_ink_for_color(clean_col, stype)
+			toon_mat.next_pass = _get_cached_outline_mat(ink, 0.015)
 		_toon_mats.append(toon_mat)
 		return toon_mat
-	return _make_toon_mat(Color(0.85, 0.87, 0.92), Color.WHITE)
+	return _make_toon_mat(Color(0.85, 0.87, 0.90), Color(0.92, 0.91, 0.88))
 
 static func _get_segmented_glb_mesh(orig_mesh: Mesh, skel: Skeleton3D) -> ArrayMesh:
 	var cache_key := orig_mesh.get_rid()
@@ -1118,21 +1164,27 @@ func _build_primitive_fallback() -> void:
 
 	_choreographer = MOTION_CHOREOGRAPHER.new()
 
-func _sync_glb_region_uniforms(forearm_skin: float = 0.0, trim_col: Color = Color(0.14, 0.14, 0.20), collar_skin: float = 0.0) -> void:
+func _sync_glb_region_uniforms(forearm_skin: float = 0.0, trim_col: Color = Color(0.14, 0.14, 0.20), collar_skin: float = 0.0, bare_chest: bool = false) -> void:
 	var skin_col := _skin_mat.get_shader_parameter("albedo_color") as Color
 	var pants_col := _pants_mat.get_shader_parameter("albedo_color") as Color
 	var glove_col := _glove_mat.get_shader_parameter("albedo_color") as Color
 	var boot_col := _shoe_mat.get_shader_parameter("albedo_color") as Color
+	var bare_f := 1.0 if bare_chest else 0.0
 	for pm: ShaderMaterial in [_primary_mat, _secondary_mat]:
 		if pm == null:
 			continue
 		pm.set_shader_parameter("forearm_skin_mix", forearm_skin)
 		pm.set_shader_parameter("collar_skin_mix", collar_skin)
+		pm.set_shader_parameter("bare_chest_skin", bare_f)
 		pm.set_shader_parameter("region_skin_color", skin_col)
 		pm.set_shader_parameter("region_pants_color", pants_col)
 		pm.set_shader_parameter("region_glove_color", glove_col)
 		pm.set_shader_parameter("region_boot_color", boot_col)
 		pm.set_shader_parameter("region_trim_color", trim_col)
+	if _primary_outline_mat != null:
+		_primary_outline_mat.set_shader_parameter("forearm_skin_mix", forearm_skin)
+		_primary_outline_mat.set_shader_parameter("collar_skin_mix", collar_skin)
+		_primary_outline_mat.set_shader_parameter("bare_chest_skin", bare_f)
 
 
 func _get_cached_unshaded_mat(key: String, col: Color, emit_col: Color = Color(-1.0, 0.0, 0.0), emit_energy: float = 0.0) -> StandardMaterial3D:
@@ -1200,356 +1252,98 @@ func _build_glb_anime_face_and_hair(style_id: CharacterStyleData.StyleId) -> voi
 
 
 func _apply_style_uniforms_only(style_id: CharacterStyleData.StyleId, style_cfg: Dictionary) -> void:
-	var main_col: Color = style_cfg.get("color", Color(0.2, 0.48, 0.96))
-	var visor_col: Color = style_cfg.get("visor_color", Color(0.85, 0.94, 1.0))
-
-	_primary_mat.set_shader_parameter("albedo_color", main_col)
-	_primary_mat.set_shader_parameter("rim_color", visor_col)
-	_secondary_mat.set_shader_parameter("albedo_color", main_col.darkened(0.32))
-	_secondary_mat.set_shader_parameter("rim_color", visor_col.lerp(main_col, 0.35))
-	_inner_mat.set_shader_parameter("albedo_color", Color(0.95, 0.97, 1.0))
+	var visor_col: Color = style_cfg.get("visor_color", Color(0.85, 0.92, 0.96))
+	_inner_mat.set_shader_parameter("albedo_color", Color(0.90, 0.89, 0.85))
 	_visor_mat.albedo_color = visor_col
 	_visor_mat.emission = visor_col
 	_iris_mat.albedo_color = visor_col
 	_iris_mat.emission = visor_col * 0.72
 
-	var forearm_skin := 0.0
-	var trim_col := Color(0.14, 0.15, 0.22)
 	match style_id:
 		CharacterStyleData.StyleId.BRAWLER:
-			_skin_mat.set_shader_parameter("albedo_color", Color(0.93, 0.72, 0.57))
-			_hair_mat.set_shader_parameter("albedo_color", Color(0.11, 0.12, 0.18))
-			_pants_mat.set_shader_parameter("albedo_color", Color(0.13, 0.17, 0.27))
-			_glove_mat.set_shader_parameter("albedo_color", Color(0.82, 0.22, 0.20))
-			_shoe_mat.set_shader_parameter("albedo_color", Color(0.14, 0.15, 0.22))
-			forearm_skin = 1.0
-			trim_col = Color(0.12, 0.14, 0.24)
 			_iris_mat.albedo_color = Color(0.18, 0.62, 0.98)
 			_iris_mat.emission = Color(0.14, 0.48, 0.85)
 		CharacterStyleData.StyleId.SPY:
-			_skin_mat.set_shader_parameter("albedo_color", Color(0.92, 0.75, 0.64))
-			_hair_mat.set_shader_parameter("albedo_color", Color(0.68, 0.76, 0.90))
-			_pants_mat.set_shader_parameter("albedo_color", Color(0.10, 0.12, 0.17))
-			_glove_mat.set_shader_parameter("albedo_color", Color(0.15, 0.17, 0.23))
-			_shoe_mat.set_shader_parameter("albedo_color", Color(0.16, 0.12, 0.18))
-			forearm_skin = 0.0
-			trim_col = Color(0.76, 0.16, 0.26)
 			_iris_mat.albedo_color = Color(0.24, 0.90, 1.0)
 			_iris_mat.emission = Color(0.16, 0.70, 0.92)
 		CharacterStyleData.StyleId.ESPER:
-			_skin_mat.set_shader_parameter("albedo_color", Color(0.94, 0.76, 0.65))
-			_hair_mat.set_shader_parameter("albedo_color", Color(0.72, 0.62, 0.94))
-			_pants_mat.set_shader_parameter("albedo_color", Color(0.15, 0.13, 0.26))
-			_glove_mat.set_shader_parameter("albedo_color", Color(0.28, 0.20, 0.46))
-			_shoe_mat.set_shader_parameter("albedo_color", Color(0.18, 0.13, 0.30))
-			forearm_skin = 0.35
-			trim_col = Color(0.84, 0.68, 0.26)
 			_iris_mat.albedo_color = Color(0.72, 0.36, 1.0)
 			_iris_mat.emission = Color(0.55, 0.22, 0.88)
 		CharacterStyleData.StyleId.WIND_SAMURAI:
-			_skin_mat.set_shader_parameter("albedo_color", Color(0.93, 0.72, 0.58))
-			_hair_mat.set_shader_parameter("albedo_color", Color(0.11, 0.14, 0.22))
-			_pants_mat.set_shader_parameter("albedo_color", Color(0.11, 0.16, 0.23))
-			_glove_mat.set_shader_parameter("albedo_color", Color(0.16, 0.28, 0.36))
-			_shoe_mat.set_shader_parameter("albedo_color", Color(0.14, 0.22, 0.28))
-			forearm_skin = 0.0
-			trim_col = Color(0.86, 0.68, 0.24)
 			_iris_mat.albedo_color = Color(0.22, 0.88, 0.82)
 			_iris_mat.emission = Color(0.14, 0.68, 0.65)
 		_:
-			# Stylized Shonen Rival / AI Fighter (natural skin, dark-crimson jacket, dark trousers, golden eyes!)
-			_skin_mat.set_shader_parameter("albedo_color", Color(0.93, 0.72, 0.57))
-			_hair_mat.set_shader_parameter("albedo_color", Color(0.13, 0.09, 0.11))
-			_primary_mat.set_shader_parameter("albedo_color", Color(0.72, 0.16, 0.17))
-			_secondary_mat.set_shader_parameter("albedo_color", Color(0.46, 0.12, 0.14))
-			_pants_mat.set_shader_parameter("albedo_color", Color(0.15, 0.16, 0.22))
-			_glove_mat.set_shader_parameter("albedo_color", Color(0.22, 0.16, 0.18))
-			_shoe_mat.set_shader_parameter("albedo_color", Color(0.13, 0.12, 0.16))
-			forearm_skin = 1.0
-			trim_col = Color(0.16, 0.14, 0.20)
 			_iris_mat.albedo_color = Color(1.0, 0.72, 0.20)
 			_iris_mat.emission = Color(0.90, 0.52, 0.10)
 
-	var ov: Dictionary = _get_accessory_palette_override(_active_acc_id)
-	var collar_skin := 0.0
-	if not ov.is_empty():
-		if ov.has("skin"):
-			_skin_mat.set_shader_parameter("albedo_color", ov["skin"])
-		if ov.has("hair"):
-			_hair_mat.set_shader_parameter("albedo_color", ov["hair"])
-		if ov.has("primary"):
-			_primary_mat.set_shader_parameter("albedo_color", ov["primary"])
-		if ov.has("secondary"):
-			_secondary_mat.set_shader_parameter("albedo_color", ov["secondary"])
-		if ov.has("rim"):
-			_primary_mat.set_shader_parameter("rim_color", ov["rim"])
-		if ov.has("pants"):
-			_pants_mat.set_shader_parameter("albedo_color", ov["pants"])
-		if ov.has("glove"):
-			_glove_mat.set_shader_parameter("albedo_color", ov["glove"])
-		if ov.has("shoe"):
-			_shoe_mat.set_shader_parameter("albedo_color", ov["shoe"])
-		forearm_skin = float(ov.get("forearm_skin", forearm_skin))
-		collar_skin = float(ov.get("collar_skin", collar_skin))
-		trim_col = ov.get("trim", trim_col) as Color
+	var pal: Dictionary = HERO_COLOR_SCRIPT.get_mercenary_palette(_active_acc_id)
+	if pal.is_empty():
+		pal = HERO_COLOR_SCRIPT.get_style_fallback_palette(int(style_id), style_cfg)
+	_apply_palette_to_rig_mats(pal)
+
+func _apply_palette_to_rig_mats(pal: Dictionary) -> void:
+	var skin_col := pal.get("skin", Color(0.93, 0.74, 0.60)) as Color
+	var hair_col := pal.get("hair", Color(0.11, 0.12, 0.18)) as Color
+	var hair_hi := pal.get("hair_highlight", Color(0.62, 0.72, 0.92)) as Color
+	var primary_col := pal.get("primary", Color(0.22, 0.44, 0.82)) as Color
+	var secondary_col := pal.get("secondary", Color(0.16, 0.18, 0.27)) as Color
+	var pants_col := pal.get("pants", Color(0.15, 0.18, 0.27)) as Color
+	var glove_col := pal.get("glove", skin_col) as Color
+	var shoe_col := pal.get("shoe", Color(0.14, 0.14, 0.20)) as Color
+	var trim_col := pal.get("trim", Color(0.16, 0.18, 0.26)) as Color
+	var rim_col := pal.get("rim", Color(0.74, 0.86, 0.98)) as Color
+	var sh_tint := pal.get("shadow_tint", Color(0.52, 0.48, 0.74)) as Color
+	var kw_tint := pal.get("key_warm_tint", Color(0.98, 0.94, 0.88)) as Color
+	var sb_tint := pal.get("sky_bounce_tint", Color(0.76, 0.86, 1.0)) as Color
+	var outline_ink := pal.get("outline_ink", HERO_COLOR_SCRIPT.CLOTH_INDIGO_INK) as Color
+	var skin_ink := pal.get("skin_outline_ink", HERO_COLOR_SCRIPT.SKIN_SEPIA_INK) as Color
+	var hair_ink := pal.get("hair_outline_ink", HERO_COLOR_SCRIPT.CLOTH_INDIGO_INK) as Color
+	var sss_val := float(pal.get("sss_strength", 0.22))
+	var ring_val := float(pal.get("angel_ring_strength", 0.54))
+	var forearm_skin := float(pal.get("forearm_skin", 0.0))
+	var collar_skin := float(pal.get("collar_skin", 0.0))
+	var bare_chest := bool(pal.get("bare_chest", false))
+
+	_skin_mat.set_shader_parameter("albedo_color", skin_col)
+	_skin_mat.set_shader_parameter("rim_color", skin_col.lightened(0.24))
+	_skin_mat.set_shader_parameter("sss_strength", sss_val)
+	_skin_mat.next_pass = _get_cached_outline_mat(skin_ink, 0.013)
+
+	_hair_mat.set_shader_parameter("albedo_color", hair_col)
+	_hair_mat.set_shader_parameter("rim_color", hair_hi)
+	_hair_mat.set_shader_parameter("hair_highlight_tint", hair_hi)
+	_hair_mat.set_shader_parameter("hair_angel_ring_strength", ring_val)
+	_hair_mat.next_pass = _get_cached_outline_mat(hair_ink, 0.015)
+
+	_primary_mat.set_shader_parameter("albedo_color", primary_col)
+	_primary_mat.set_shader_parameter("rim_color", rim_col)
+	_primary_mat.set_shader_parameter("sss_strength", sss_val)
+	_secondary_mat.set_shader_parameter("albedo_color", secondary_col)
+	_secondary_mat.set_shader_parameter("rim_color", rim_col.lerp(secondary_col, 0.35))
+	_pants_mat.set_shader_parameter("albedo_color", pants_col)
+	_glove_mat.set_shader_parameter("albedo_color", glove_col)
+	_shoe_mat.set_shader_parameter("albedo_color", shoe_col)
+
+	for m: ShaderMaterial in [_primary_mat, _secondary_mat, _skin_mat, _hair_mat, _inner_mat, _pants_mat, _glove_mat, _shoe_mat]:
+		if m != null:
+			m.set_shader_parameter("shadow_tint", sh_tint)
+			m.set_shader_parameter("key_warm_tint", kw_tint)
+			m.set_shader_parameter("sky_bounce_tint", sb_tint)
+
+	if _primary_outline_mat != null:
+		_primary_outline_mat.set_shader_parameter("outline_color", outline_ink)
+		_primary_outline_mat.set_shader_parameter("skin_outline_color", skin_ink)
+		_primary_outline_mat.set_shader_parameter("surface_albedo_hint", primary_col)
+	_secondary_mat.next_pass = _get_cached_outline_mat(HERO_COLOR_SCRIPT.pick_outline_ink_for_color(secondary_col, HERO_COLOR_SCRIPT.SURFACE_CLOTH, pal), 0.016)
+	_pants_mat.next_pass = _get_cached_outline_mat(HERO_COLOR_SCRIPT.pick_outline_ink_for_color(pants_col, HERO_COLOR_SCRIPT.SURFACE_CLOTH, pal), 0.016)
+	_glove_mat.next_pass = _get_cached_outline_mat(HERO_COLOR_SCRIPT.pick_outline_ink_for_color(glove_col, HERO_COLOR_SCRIPT.SURFACE_SKIN if glove_col == skin_col else HERO_COLOR_SCRIPT.SURFACE_CLOTH, pal), 0.015)
+	_shoe_mat.next_pass = _get_cached_outline_mat(HERO_COLOR_SCRIPT.pick_outline_ink_for_color(shoe_col, HERO_COLOR_SCRIPT.SURFACE_CLOTH, pal), 0.016)
 
 	if not _is_vroid_or_external_mesh:
-		_sync_glb_region_uniforms(forearm_skin, trim_col, collar_skin)
+		_sync_glb_region_uniforms(forearm_skin, trim_col, collar_skin, bare_chest)
 
 static func _get_accessory_palette_override(acc_id: int) -> Dictionary:
-	match acc_id:
-		CharacterStyleData.AccessoryId.WIND_KATANA:
-			return {
-				"skin": Color(0.89, 0.67, 0.51),
-				"hair": Color(0.14, 0.56, 0.24),
-				"primary": Color(0.09, 0.30, 0.16),
-				"secondary": Color(0.14, 0.44, 0.22),
-				"rim": Color(0.32, 0.92, 0.48),
-				"pants": Color(0.10, 0.12, 0.15),
-				"glove": Color(0.24, 0.18, 0.15),
-				"shoe": Color(0.09, 0.09, 0.12),
-				"forearm_skin": 0.72,
-				"trim": Color(0.12, 0.52, 0.26),
-			}
-		CharacterStyleData.AccessoryId.LOL_LEESIN:
-			return {
-				"skin": Color(0.88, 0.63, 0.45),
-				"hair": Color(0.07, 0.07, 0.10),
-				"primary": Color(0.88, 0.63, 0.45),
-				"secondary": Color(0.68, 0.11, 0.14),
-				"rim": Color(1.0, 0.56, 0.22),
-				"pants": Color(0.56, 0.10, 0.14),
-				"glove": Color(0.88, 0.63, 0.45),
-				"shoe": Color(0.14, 0.12, 0.14),
-				"forearm_skin": 1.0,
-				"collar_skin": 1.0,
-				"trim": Color(0.58, 0.10, 0.14),
-			}
-		CharacterStyleData.AccessoryId.RASENGAN_SCROLL:
-			return {
-				"skin": Color(0.95, 0.75, 0.58),
-				"hair": Color(0.98, 0.80, 0.18),
-				"primary": Color(0.96, 0.44, 0.08),
-				"secondary": Color(0.11, 0.11, 0.14),
-				"rim": Color(1.0, 0.68, 0.22),
-				"pants": Color(0.92, 0.40, 0.07),
-				"glove": Color(0.95, 0.75, 0.58),
-				"shoe": Color(0.11, 0.13, 0.19),
-				"forearm_skin": 0.0,
-				"trim": Color(0.13, 0.13, 0.17),
-			}
-		CharacterStyleData.AccessoryId.RUBBER_FIST:
-			return {
-				"skin": Color(0.94, 0.72, 0.55),
-				"hair": Color(0.07, 0.07, 0.10),
-				"primary": Color(0.86, 0.14, 0.14),
-				"secondary": Color(0.92, 0.70, 0.53),
-				"rim": Color(1.0, 0.78, 0.32),
-				"pants": Color(0.15, 0.34, 0.68),
-				"glove": Color(0.94, 0.72, 0.55),
-				"shoe": Color(0.68, 0.48, 0.28),
-				"forearm_skin": 1.0,
-				"trim": Color(0.96, 0.78, 0.16),
-			}
-		CharacterStyleData.AccessoryId.NARUTO_ITACHI:
-			return {
-				"skin": Color(0.93, 0.78, 0.70),
-				"hair": Color(0.07, 0.07, 0.11),
-				"primary": Color(0.07, 0.07, 0.10),
-				"secondary": Color(0.74, 0.10, 0.14),
-				"rim": Color(0.95, 0.20, 0.24),
-				"pants": Color(0.10, 0.11, 0.16),
-				"glove": Color(0.88, 0.74, 0.66),
-				"shoe": Color(0.11, 0.11, 0.16),
-				"forearm_skin": 0.0,
-				"trim": Color(0.80, 0.10, 0.14),
-			}
-		CharacterStyleData.AccessoryId.OP_KAIDO:
-			return {
-				"skin": Color(0.84, 0.62, 0.48),
-				"hair": Color(0.06, 0.06, 0.09),
-				"primary": Color(0.24, 0.12, 0.34),
-				"secondary": Color(0.11, 0.10, 0.15),
-				"rim": Color(0.82, 0.44, 1.0),
-				"pants": Color(0.13, 0.10, 0.14),
-				"glove": Color(0.78, 0.58, 0.44),
-				"shoe": Color(0.10, 0.09, 0.12),
-				"forearm_skin": 1.0,
-				"trim": Color(0.84, 0.62, 0.18),
-			}
-		CharacterStyleData.AccessoryId.FLAME_GAUNTLET:
-			return {
-				"skin": Color(0.88, 0.64, 0.46),
-				"hair": Color(0.06, 0.06, 0.08),
-				"primary": Color(0.86, 0.62, 0.44),
-				"secondary": Color(0.92, 0.42, 0.10),
-				"rim": Color(1.0, 0.48, 0.12),
-				"pants": Color(0.10, 0.10, 0.13),
-				"glove": Color(0.88, 0.64, 0.46),
-				"shoe": Color(0.14, 0.10, 0.09),
-				"forearm_skin": 1.0,
-				"collar_skin": 1.0,
-				"trim": Color(0.95, 0.46, 0.10),
-			}
-		CharacterStyleData.AccessoryId.CYBER_BLADE:
-			return {
-				"skin": Color(0.94, 0.78, 0.68),
-				"hair": Color(0.10, 0.14, 0.24),
-				"primary": Color(0.11, 0.14, 0.22),
-				"secondary": Color(0.08, 0.28, 0.38),
-				"rim": Color(0.20, 0.92, 1.0),
-				"pants": Color(0.09, 0.11, 0.18),
-				"glove": Color(0.12, 0.15, 0.24),
-				"shoe": Color(0.09, 0.11, 0.16),
-				"forearm_skin": 0.0,
-				"trim": Color(0.18, 0.90, 1.0),
-			}
-		CharacterStyleData.AccessoryId.GRAVITY_HAMMER:
-			return {
-				"skin": Color(0.88, 0.65, 0.49),
-				"hair": Color(0.22, 0.42, 0.74),
-				"primary": Color(0.13, 0.34, 0.80),
-				"secondary": Color(0.10, 0.22, 0.54),
-				"rim": Color(0.36, 0.94, 1.0),
-				"pants": Color(0.08, 0.14, 0.32),
-				"glove": Color(0.76, 0.82, 0.92),
-				"shoe": Color(0.10, 0.22, 0.52),
-				"forearm_skin": 0.0,
-				"trim": Color(0.98, 0.78, 0.20),
-			}
-		CharacterStyleData.AccessoryId.LIGHTNING_CLAW:
-			return {
-				"skin": Color(0.96, 0.81, 0.72),
-				"hair": Color(0.07, 0.09, 0.18),
-				"primary": Color(0.88, 0.91, 0.96),
-				"secondary": Color(0.14, 0.18, 0.34),
-				"rim": Color(0.35, 0.80, 1.0),
-				"pants": Color(0.13, 0.17, 0.32),
-				"glove": Color(0.13, 0.16, 0.28),
-				"shoe": Color(0.12, 0.14, 0.24),
-				"forearm_skin": 0.80,
-				"trim": Color(0.46, 0.24, 0.68),
-			}
-		CharacterStyleData.AccessoryId.ADMIRAL_MAGMA:
-			return {
-				"skin": Color(0.88, 0.67, 0.54),
-				"hair": Color(0.08, 0.08, 0.10),
-				"primary": Color(0.68, 0.11, 0.14),
-				"secondary": Color(0.92, 0.94, 0.98),
-				"rim": Color(1.0, 0.36, 0.10),
-				"pants": Color(0.24, 0.12, 0.14),
-				"glove": Color(0.11, 0.10, 0.13),
-				"shoe": Color(0.10, 0.09, 0.11),
-				"forearm_skin": 0.0,
-				"trim": Color(0.92, 0.94, 0.98),
-			}
-		CharacterStyleData.AccessoryId.ADMIRAL_ICE:
-			return {
-				"skin": Color(0.88, 0.69, 0.57),
-				"hair": Color(0.07, 0.08, 0.11),
-				"primary": Color(0.12, 0.18, 0.36),
-				"secondary": Color(0.92, 0.95, 0.99),
-				"rim": Color(0.45, 0.88, 1.0),
-				"pants": Color(0.28, 0.34, 0.44),
-				"glove": Color(0.88, 0.69, 0.57),
-				"shoe": Color(0.18, 0.16, 0.15),
-				"forearm_skin": 0.0,
-				"trim": Color(0.92, 0.95, 0.99),
-			}
-		CharacterStyleData.AccessoryId.ADMIRAL_LIGHT:
-			return {
-				"skin": Color(0.89, 0.68, 0.53),
-				"hair": Color(0.09, 0.09, 0.11),
-				"primary": Color(0.86, 0.68, 0.18),
-				"secondary": Color(0.94, 0.95, 0.98),
-				"rim": Color(1.0, 0.92, 0.36),
-				"pants": Color(0.80, 0.62, 0.16),
-				"glove": Color(0.89, 0.68, 0.53),
-				"shoe": Color(0.92, 0.92, 0.95),
-				"forearm_skin": 0.0,
-				"trim": Color(0.14, 0.28, 0.20),
-			}
-		CharacterStyleData.AccessoryId.OP_LAW:
-			return {
-				"skin": Color(0.88, 0.66, 0.50),
-				"hair": Color(0.08, 0.09, 0.13),
-				"primary": Color(0.92, 0.72, 0.14),
-				"secondary": Color(0.10, 0.10, 0.14),
-				"rim": Color(0.28, 0.85, 1.0),
-				"pants": Color(0.18, 0.28, 0.48),
-				"glove": Color(0.88, 0.66, 0.50),
-				"shoe": Color(0.12, 0.11, 0.13),
-				"forearm_skin": 0.0,
-				"trim": Color(0.10, 0.10, 0.14),
-			}
-		CharacterStyleData.AccessoryId.OP_SHANKS:
-			return {
-				"skin": Color(0.92, 0.72, 0.58),
-				"hair": Color(0.78, 0.12, 0.15),
-				"primary": Color(0.93, 0.93, 0.96),
-				"secondary": Color(0.09, 0.09, 0.12),
-				"rim": Color(0.92, 0.18, 0.22),
-				"pants": Color(0.24, 0.17, 0.14),
-				"glove": Color(0.92, 0.72, 0.58),
-				"shoe": Color(0.18, 0.13, 0.10),
-				"forearm_skin": 0.70,
-				"trim": Color(0.76, 0.14, 0.18),
-			}
-		CharacterStyleData.AccessoryId.NARUTO_PAIN:
-			return {
-				"skin": Color(0.90, 0.80, 0.76),
-				"hair": Color(0.90, 0.38, 0.10),
-				"primary": Color(0.07, 0.07, 0.10),
-				"secondary": Color(0.76, 0.10, 0.14),
-				"rim": Color(0.72, 0.48, 1.0),
-				"pants": Color(0.08, 0.08, 0.12),
-				"glove": Color(0.90, 0.80, 0.76),
-				"shoe": Color(0.10, 0.10, 0.14),
-				"forearm_skin": 0.0,
-				"trim": Color(0.80, 0.10, 0.14),
-			}
-		CharacterStyleData.AccessoryId.LOL_YASUO:
-			return {
-				"skin": Color(0.89, 0.67, 0.52),
-				"hair": Color(0.08, 0.09, 0.14),
-				"primary": Color(0.11, 0.19, 0.38),
-				"secondary": Color(0.08, 0.12, 0.22),
-				"rim": Color(0.38, 0.88, 1.0),
-				"pants": Color(0.09, 0.12, 0.22),
-				"glove": Color(0.16, 0.13, 0.12),
-				"shoe": Color(0.12, 0.10, 0.10),
-				"forearm_skin": 0.72,
-				"collar_skin": 0.90,
-				"trim": Color(0.12, 0.22, 0.36),
-			}
-		CharacterStyleData.AccessoryId.LOL_ZED:
-			return {
-				"skin": Color(0.14, 0.15, 0.20),
-				"hair": Color(0.10, 0.11, 0.16),
-				"primary": Color(0.11, 0.12, 0.17),
-				"secondary": Color(0.24, 0.27, 0.36),
-				"rim": Color(0.96, 0.18, 0.36),
-				"pants": Color(0.08, 0.09, 0.14),
-				"glove": Color(0.15, 0.17, 0.24),
-				"shoe": Color(0.10, 0.11, 0.16),
-				"forearm_skin": 0.0,
-				"trim": Color(0.18, 0.20, 0.28),
-			}
-		CharacterStyleData.AccessoryId.LOL_LUX:
-			return {
-				"skin": Color(0.91, 0.73, 0.63),
-				"hair": Color(0.98, 0.83, 0.32),
-				"primary": Color(0.83, 0.86, 0.91),
-				"secondary": Color(0.14, 0.28, 0.68),
-				"rim": Color(1.0, 0.92, 0.54),
-				"pants": Color(0.11, 0.19, 0.44),
-				"glove": Color(0.84, 0.86, 0.91),
-				"shoe": Color(0.88, 0.78, 0.36),
-				"forearm_skin": 0.35,
-				"trim": Color(0.92, 0.74, 0.24),
-			}
-		_:
-			return {}
+	return HERO_COLOR_SCRIPT.get_mercenary_palette(acc_id)
 
 static func _get_face_tex_path_for_accessory(acc_id: int) -> String:
 	match acc_id:
@@ -1601,8 +1395,99 @@ func _apply_fabric_normal_to_mat(mat: ShaderMaterial) -> void:
 	if norm_tex != null:
 		mat.set_shader_parameter("detail_normal_tex", norm_tex)
 		mat.set_shader_parameter("use_detail_normal", 1.0)
-		mat.set_shader_parameter("detail_normal_scale", 0.025)
+		mat.set_shader_parameter("detail_normal_scale", 0.022)
 		mat.set_shader_parameter("detail_normal_uv_scale", 2.5)
+
+func _apply_cloth_ao_to_mat(mat: ShaderMaterial) -> void:
+	if mat == null:
+		return
+	var ao_tex := RIG_BUILDER.load_cached_texture(CLOTH_PAINTERLY_AO_PATH)
+	if ao_tex != null:
+		mat.set_shader_parameter("cloth_ao_tex", ao_tex)
+		mat.set_shader_parameter("use_cloth_ao", 1.0)
+		mat.set_shader_parameter("cloth_ao_strength", 0.88)
+		mat.set_shader_parameter("cloth_ao_uv_scale", 2.2)
+
+static func _get_cached_outline_mat(col: Color, width: float = 0.016, albedo_hint: Color = Color(-1.0, 0.0, 0.0)) -> ShaderMaterial:
+	var key := "ink:%.3f:%s:%s" % [width, col.to_html(), albedo_hint.to_html()]
+	if _rig_static_mat_cache.has(key):
+		return _rig_static_mat_cache[key] as ShaderMaterial
+	var m := ShaderMaterial.new()
+	m.shader = OUTLINE_SHADER
+	m.set_shader_parameter("outline_color", col)
+	m.set_shader_parameter("skin_outline_color", HERO_COLOR_SCRIPT.SKIN_SEPIA_INK)
+	m.set_shader_parameter("outline_width", width)
+	if albedo_hint.r >= 0.0:
+		m.set_shader_parameter("surface_albedo_hint", albedo_hint)
+		m.set_shader_parameter("albedo_blend", 0.16)
+	_rig_static_mat_cache[key] = m
+	return m
+
+func _apply_lookdev_to_subtree(node: Node, pal: Dictionary, skip_node: Node = null, ancestor_names: String = "") -> void:
+	if node == null or node == skip_node:
+		return
+	var node_nm: String = String(node.name)
+	var next_anc: String = (ancestor_names + " " + node_nm) if ancestor_names != "" else node_nm
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.material_override is ShaderMaterial:
+			var sm := mi.material_override as ShaderMaterial
+			if sm.shader == TOON_SHADER:
+				var raw_alb: Variant = sm.get_shader_parameter("albedo_color")
+				var alb: Color = HERO_COLOR_SCRIPT.sanitize_painterly_color(raw_alb as Color if raw_alb is Color else Color(0.5, 0.5, 0.5))
+				var surf_type: float = HERO_COLOR_SCRIPT.classify_surface_type(String(mi.name), next_anc, alb, false)
+				# Catch hair spikes placed inside hat roots (e.g. LuffyStrawHat) when albedo matches hero hair
+				if absf(surf_type - HERO_COLOR_SCRIPT.SURFACE_CLOTH) < 0.1 and pal.has("hair"):
+					var hcol: Color = pal["hair"] as Color
+					var d_hair: float = absf(alb.r - hcol.r) + absf(alb.g - hcol.g) + absf(alb.b - hcol.b)
+					var anc_l: String = next_anc.to_lower()
+					if d_hair < 0.22 and (anc_l.contains("hat") or anc_l.contains("head")) and alb.r < 0.25 and alb.g < 0.25 and alb.b < 0.25:
+						surf_type = HERO_COLOR_SCRIPT.SURFACE_HAIR
+
+				sm.set_shader_parameter("albedo_color", alb)
+				sm.set_shader_parameter("material_surface_type", surf_type)
+				if pal.has("shadow_tint"):
+					sm.set_shader_parameter("shadow_tint", pal["shadow_tint"])
+				if pal.has("key_warm_tint"):
+					sm.set_shader_parameter("key_warm_tint", pal["key_warm_tint"])
+				if pal.has("sky_bounce_tint"):
+					sm.set_shader_parameter("sky_bounce_tint", pal["sky_bounce_tint"])
+
+				var old_rim: Variant = sm.get_shader_parameter("rim_strength")
+				var rim_f: float = float(old_rim) if old_rim != null else 0.18
+				if absf(surf_type - HERO_COLOR_SCRIPT.SURFACE_SKIN) < 0.35:
+					sm.set_shader_parameter("specular_strength", 0.0)
+					sm.set_shader_parameter("rim_strength", minf(rim_f, 0.08))
+					sm.set_shader_parameter("sss_strength", float(pal.get("sss_strength", 0.22)))
+					sm.set_shader_parameter("use_cloth_ao", 0.0)
+				elif absf(surf_type - HERO_COLOR_SCRIPT.SURFACE_HAIR) < 0.35:
+					sm.set_shader_parameter("specular_strength", 0.0)
+					sm.set_shader_parameter("rim_strength", minf(rim_f, 0.16))
+					sm.set_shader_parameter("hair_angel_ring_strength", float(pal.get("angel_ring_strength", 0.54)))
+					var h_hi := pal.get("hair_highlight", alb.lightened(0.38)) as Color
+					sm.set_shader_parameter("hair_highlight_tint", h_hi)
+					sm.set_shader_parameter("rim_color", h_hi)
+					sm.set_shader_parameter("use_cloth_ao", 0.0)
+				elif absf(surf_type - HERO_COLOR_SCRIPT.SURFACE_METAL) < 0.35:
+					sm.set_shader_parameter("specular_strength", 0.88)
+					sm.set_shader_parameter("rim_strength", minf(rim_f, 0.26))
+					sm.set_shader_parameter("use_cloth_ao", 0.0)
+				else:
+					sm.set_shader_parameter("specular_strength", 0.05)
+					sm.set_shader_parameter("rim_strength", minf(rim_f, 0.15))
+					sm.set_shader_parameter("rim_color", alb.lightened(0.28))
+					_apply_cloth_ao_to_mat(sm)
+
+				if sm.next_pass is ShaderMaterial:
+					var np := sm.next_pass as ShaderMaterial
+					if np.shader == OUTLINE_SHADER:
+						var ow: Variant = np.get_shader_parameter("outline_width")
+						var ow_f := float(ow) if ow != null else 0.015
+						if ow_f > 0.0005:
+							var ink := HERO_COLOR_SCRIPT.pick_outline_ink_for_color(alb, surf_type, pal)
+							sm.next_pass = _get_cached_outline_mat(ink, ow_f, alb)
+	for ch in node.get_children():
+		_apply_lookdev_to_subtree(ch, pal, skip_node, next_anc)
 
 func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictionary) -> void:
 	build()
@@ -2922,11 +2807,13 @@ func apply_accessory_visuals(acc_id: int, acc_col: Color, held_item_visual: Node
 		return bool(entry.get("built", true))
 
 	var built: bool = RIG_DISPATCHER.build_accessory(acc_id, acc_col, sockets)
+	var acc_pal: Dictionary = HERO_COLOR_SCRIPT.get_mercenary_palette(acc_id)
 	var cap_sockets: Dictionary = {}
 	for sname in sockets.keys():
 		var sock: Node3D = sockets[sname]
 		if sock == null:
 			continue
+		_apply_lookdev_to_subtree(sock, acc_pal, held_item_visual, sname)
 		_disable_shadows_recursive(sock)
 		var arr: Array = []
 		for ch in sock.get_children():
@@ -3011,18 +2898,18 @@ func set_awakening_form(form_id: String, accent_col: Color = Color(1.0, 0.55, 0.
 		if _custom_modular_active:
 			_apply_custom_clothing_palette_and_meshes(str(_custom_modular_cfg.get("top_id", "none")), str(_custom_modular_cfg.get("bottom_id", "none")))
 			return
-		if _skin_mat:
-			_skin_mat.set_shader_parameter("albedo_color", Color(0.92, 0.69, 0.54))
-			_skin_mat.set_shader_parameter("rim_color", Color(0.92, 0.62, 0.48))
 		if not _saved_style_cfg.is_empty():
 			_apply_style_uniforms_only(_saved_style_id, _saved_style_cfg)
+		elif _skin_mat:
+			_skin_mat.set_shader_parameter("albedo_color", Color(0.93, 0.74, 0.60))
+			_skin_mat.set_shader_parameter("rim_color", Color(0.94, 0.72, 0.58))
 		return
 
 	# Reset base palette before applying new stage/form palette
-	if _skin_mat:
-		_skin_mat.set_shader_parameter("albedo_color", Color(0.92, 0.69, 0.54))
 	if not _saved_style_cfg.is_empty():
 		_apply_style_uniforms_only(_saved_style_id, _saved_style_cfg)
+	elif _skin_mat:
+		_skin_mat.set_shader_parameter("albedo_color", Color(0.93, 0.74, 0.60))
 
 	var awk_key := "%s_%d_%s" % [form_id, accessory_id, accent_col.to_html()]
 	var res: Dictionary
@@ -3086,24 +2973,28 @@ func set_awakening_form(form_id: String, accent_col: Color = Color(1.0, 0.55, 0.
 
 	var pal: Dictionary = res.get("palette", {})
 	if pal.has("primary"):
-		_primary_mat.set_shader_parameter("albedo_color", pal["primary"])
+		var ap_col := HERO_COLOR_SCRIPT.sanitize_painterly_color(pal["primary"] as Color)
+		_primary_mat.set_shader_parameter("albedo_color", ap_col)
+		if _primary_outline_mat != null:
+			_primary_outline_mat.set_shader_parameter("outline_color", HERO_COLOR_SCRIPT.pick_outline_ink_for_color(ap_col, HERO_COLOR_SCRIPT.SURFACE_CLOTH))
+			_primary_outline_mat.set_shader_parameter("surface_albedo_hint", ap_col)
 	if pal.has("rim"):
 		_primary_mat.set_shader_parameter("rim_color", pal["rim"])
 	if pal.has("secondary"):
-		_secondary_mat.set_shader_parameter("albedo_color", pal["secondary"])
+		_secondary_mat.set_shader_parameter("albedo_color", HERO_COLOR_SCRIPT.sanitize_painterly_color(pal["secondary"] as Color))
 	if pal.has("hair"):
-		_hair_mat.set_shader_parameter("albedo_color", pal["hair"])
+		_hair_mat.set_shader_parameter("albedo_color", HERO_COLOR_SCRIPT.sanitize_painterly_color(pal["hair"] as Color))
 	if pal.has("pants"):
-		_pants_mat.set_shader_parameter("albedo_color", pal["pants"])
+		_pants_mat.set_shader_parameter("albedo_color", HERO_COLOR_SCRIPT.sanitize_painterly_color(pal["pants"] as Color))
 	if pal.has("skin"):
-		_skin_mat.set_shader_parameter("albedo_color", pal["skin"])
+		_skin_mat.set_shader_parameter("albedo_color", HERO_COLOR_SCRIPT.sanitize_painterly_color(pal["skin"] as Color))
 	if pal.has("iris"):
 		var ic: Color = pal["iris"]
 		_iris_mat.albedo_color = ic
 		_iris_mat.emission = ic
 	if _use_glb_model and not _is_vroid_or_external_mesh:
 		var awk_trim: Color = pal.get("secondary", Color(0.14, 0.15, 0.22))
-		_sync_glb_region_uniforms(0.0 if pal.has("primary") else 1.0, awk_trim)
+		_sync_glb_region_uniforms(0.0 if pal.has("primary") else 1.0, awk_trim, 0.0, false)
 
 	if _awakening_hide_human:
 		_set_human_body_visible(false)
@@ -3145,9 +3036,14 @@ func _apply_flash_state(active: bool) -> void:
 func _make_toon_mat(col: Color, rim_col: Color) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = TOON_SHADER
-	m.set_shader_parameter("albedo_color", col)
+	var clean_col := HERO_COLOR_SCRIPT.sanitize_painterly_color(col)
+	m.set_shader_parameter("albedo_color", clean_col)
 	m.set_shader_parameter("rim_color", rim_col)
-	m.next_pass = _outline_mat
+	m.set_shader_parameter("material_surface_type", HERO_COLOR_SCRIPT.SURFACE_CLOTH)
+	m.set_shader_parameter("specular_strength", 0.05)
+	m.set_shader_parameter("rim_strength", 0.14)
+	_apply_cloth_ao_to_mat(m)
+	m.next_pass = _get_cached_outline_mat(HERO_COLOR_SCRIPT.pick_outline_ink_for_color(clean_col, HERO_COLOR_SCRIPT.SURFACE_CLOTH), 0.017, clean_col)
 	_toon_mats.append(m)
 	return m
 
@@ -3157,9 +3053,14 @@ func _make_ephemeral_toon(col: Color) -> ShaderMaterial:
 		return _rig_static_mat_cache[key]
 	var m := ShaderMaterial.new()
 	m.shader = TOON_SHADER
-	m.set_shader_parameter("albedo_color", col)
-	m.set_shader_parameter("rim_color", col.lightened(0.4))
-	m.next_pass = _shared_outline_mat if _shared_outline_mat != null else _outline_mat
+	var clean_col := HERO_COLOR_SCRIPT.sanitize_painterly_color(col)
+	m.set_shader_parameter("albedo_color", clean_col)
+	m.set_shader_parameter("rim_color", clean_col.lightened(0.32))
+	m.set_shader_parameter("material_surface_type", HERO_COLOR_SCRIPT.SURFACE_CLOTH)
+	m.set_shader_parameter("specular_strength", 0.05)
+	m.set_shader_parameter("rim_strength", 0.14)
+	_apply_cloth_ao_to_mat(m)
+	m.next_pass = _get_cached_outline_mat(HERO_COLOR_SCRIPT.pick_outline_ink_for_color(clean_col, HERO_COLOR_SCRIPT.SURFACE_CLOTH), 0.016, clean_col)
 	_rig_static_mat_cache[key] = m
 	return m
 
@@ -3414,90 +3315,25 @@ func apply_modular_custom_config(cfg: Dictionary, held_item_visual: Node3D = nul
 	# 5) Weapons (Barehand / Wooden Sword / Steel Staff / Power Gauntlet)
 	_build_custom_weapon_parts(weapon_id)
 
-	# 6) Recompute weapon tip reach & sync bone attachments
+	# 6) Harmonize all modular part materials via HeroColorScript Look-Dev, recompute weapon tip reach & sync bone attachments
+	var custom_pal := HERO_COLOR_SCRIPT.get_custom_fighter_palette(top_id, bottom_id, head_id)
 	_cached_weapon_tip_z = _collect_max_local_z(right_hand_attach, Transform3D.IDENTITY) if right_hand_attach != null else 0.24
 	_cached_left_weapon_tip_z = _collect_max_local_z(left_hand_attach, Transform3D.IDENTITY) if left_hand_attach != null else 0.24
 	for sock_n: Node3D in [style_ornament_root, accessory_head_attach, accessory_back_attach, accessory_torso_attach, left_hand_attach, right_hand_attach, left_foot_attach, right_foot_attach]:
 		if sock_n != null:
+			_apply_lookdev_to_subtree(sock_n, custom_pal, held_item_visual, sock_n.name)
 			_disable_shadows_recursive(sock_n)
 	_sync_bone_attachments()
 
 func _apply_custom_clothing_palette_and_meshes(top_id: String, bottom_id: String) -> void:
-	var skin_col := Color(0.93, 0.72, 0.57)
-	var hair_col := Color(0.09, 0.09, 0.13)
-	var pants_col := Color(0.22, 0.25, 0.30)
-	var shoe_col := skin_col
-	match bottom_id:
-		"denim_sandals":
-			pants_col = Color(0.16, 0.38, 0.74)
-			shoe_col = skin_col
-		"gi_pants":
-			pants_col = Color(0.82, 0.81, 0.77)
-			shoe_col = Color(0.14, 0.16, 0.22)
-		"combat_boots":
-			pants_col = Color(0.11, 0.13, 0.18)
-			shoe_col = Color(0.09, 0.10, 0.14)
-		_:
-			pants_col = Color(0.22, 0.25, 0.30)
-			shoe_col = skin_col
-
-	var primary_col := skin_col
-	var secondary_col := skin_col.darkened(0.06)
-	var rim_col := Color(0.95, 0.76, 0.62)
-	var glove_col := skin_col
-	var forearm_skin := 1.0
-	var collar_skin := 1.0
-	var trim_col := pants_col
-
-	match top_id:
-		"red_vest":
-			primary_col = Color(0.86, 0.14, 0.15)
-			secondary_col = Color(0.92, 0.70, 0.54)
-			rim_col = Color(1.0, 0.48, 0.38)
-			glove_col = skin_col
-			forearm_skin = 1.0
-			collar_skin = 1.0
-			trim_col = Color(0.95, 0.76, 0.18)
-		"martial_gi":
-			primary_col = Color(0.84, 0.83, 0.79)
-			secondary_col = Color(0.68, 0.70, 0.76)
-			rim_col = Color(0.72, 0.76, 0.84)
-			glove_col = Color(0.80, 0.79, 0.75)
-			forearm_skin = 0.88
-			collar_skin = 0.45
-			trim_col = Color(0.14, 0.15, 0.20)
-		"street_jacket":
-			primary_col = Color(0.13, 0.18, 0.30)
-			secondary_col = Color(0.18, 0.68, 0.94)
-			rim_col = Color(0.28, 0.86, 1.0)
-			glove_col = Color(0.15, 0.17, 0.23)
-			forearm_skin = 0.0
-			collar_skin = 0.0
-			trim_col = Color(0.22, 0.78, 0.96)
-		_:
-			# Barebones torso/arms
-			primary_col = skin_col
-			secondary_col = skin_col.darkened(0.06)
-			rim_col = Color(0.95, 0.76, 0.62)
-			glove_col = skin_col
-			forearm_skin = 1.0
-			collar_skin = 1.0
-			trim_col = pants_col
-
-	_skin_mat.set_shader_parameter("albedo_color", skin_col)
-	_hair_mat.set_shader_parameter("albedo_color", hair_col)
-	_primary_mat.set_shader_parameter("albedo_color", primary_col)
-	_primary_mat.set_shader_parameter("rim_color", rim_col)
-	_secondary_mat.set_shader_parameter("albedo_color", secondary_col)
-	_secondary_mat.set_shader_parameter("rim_color", rim_col)
-	_pants_mat.set_shader_parameter("albedo_color", pants_col)
-	_glove_mat.set_shader_parameter("albedo_color", glove_col)
-	_shoe_mat.set_shader_parameter("albedo_color", shoe_col)
-	if not _is_vroid_or_external_mesh:
-		_sync_glb_region_uniforms(forearm_skin, trim_col, collar_skin)
+	var head_id := str(_custom_modular_cfg.get("head_id", "none"))
+	var pal := HERO_COLOR_SCRIPT.get_custom_fighter_palette(top_id, bottom_id, head_id)
+	_apply_palette_to_rig_mats(pal)
+	var skin_col := pal.get("skin", Color(0.93, 0.74, 0.60)) as Color
 
 	# 3D Torso costume props
 	if accessory_torso_attach != null:
+		_clear_socket_children_except(accessory_torso_attach)
 		if top_id == "red_vest":
 			var vest_root := Node3D.new()
 			vest_root.name = "CustomRedVest"
@@ -3547,6 +3383,7 @@ func _apply_custom_clothing_palette_and_meshes(top_id: String, bottom_id: String
 		var foot_sock: Node3D = left_foot_attach if f_idx == 0 else right_foot_attach
 		if foot_sock == null:
 			continue
+		_clear_socket_children_except(foot_sock)
 		if bottom_id == "denim_sandals":
 			var snd_m := RIG_BUILDER.make_toon_mat(Color(0.62, 0.40, 0.20), Color(0.86, 0.66, 0.40), 0.25, 0.012)
 			var strap_m := RIG_BUILDER.make_toon_mat(Color(0.45, 0.28, 0.14), Color(0.75, 0.54, 0.32), 0.22, 0.010)
@@ -3582,8 +3419,12 @@ func _build_custom_3d_goggles_accent(head_attach: Node3D) -> void:
 		_add_box(gog, Vector3(0.018, 0.016, 0.195), Vector3(side * 0.148, 0.012, -0.090), frame_m)
 
 func _build_custom_head_parts(head_id: String) -> void:
-	var hair_col := Color(0.07, 0.08, 0.12)
-	var hair_m := RIG_BUILDER.make_toon_mat(hair_col, Color(0.28, 0.34, 0.48), 0.32, 0.014)
+	var hair_m: ShaderMaterial = _hair_mat
+	if hair_m == null:
+		hair_m = RIG_BUILDER.make_toon_mat(Color(0.12, 0.12, 0.17), Color(0.48, 0.52, 0.72), 0.16, 0.014)
+		hair_m.set_shader_parameter("material_surface_type", HERO_COLOR_SCRIPT.SURFACE_HAIR)
+		hair_m.set_shader_parameter("specular_strength", 0.0)
+		hair_m.set_shader_parameter("hair_angel_ring_strength", 0.54)
 
 	match head_id:
 		"none":

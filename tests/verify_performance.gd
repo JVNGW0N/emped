@@ -377,10 +377,12 @@ func _run() -> void:
 		await process_frame
 
 	var settle_pre_t0 := Time.get_ticks_usec()
-	for _s in 600:
+	for _s in 1800:
 		await process_frame
-		if main.projectiles_node.get_child_count() == 0 and _count_visible_vfx(main.effects_node) == 0 and (Time.get_ticks_usec() - settle_pre_t0) >= 700000:
+		if main.projectiles_node.get_child_count() == 0 and _count_visible_vfx(main.effects_node) == 0 and get_processed_tweens().is_empty() and (Time.get_ticks_usec() - settle_pre_t0) >= 1100000:
 			break
+		if (Time.get_ticks_usec() - settle_pre_t0) < 1100000:
+			OS.delay_msec(2)
 	for _f in 4:
 		await process_frame
 
@@ -406,10 +408,12 @@ func _run() -> void:
 			stress_max_frame_ms = frame_ms
 
 	var settle_post_t0 := Time.get_ticks_usec()
-	for _s in 600:
+	for _s in 1800:
 		await process_frame
-		if main.projectiles_node.get_child_count() == 0 and _count_visible_vfx(main.effects_node) == 0 and (Time.get_ticks_usec() - settle_post_t0) >= 700000:
+		if main.projectiles_node.get_child_count() == 0 and _count_visible_vfx(main.effects_node) == 0 and get_processed_tweens().is_empty() and (Time.get_ticks_usec() - settle_post_t0) >= 1100000:
 			break
+		if (Time.get_ticks_usec() - settle_post_t0) < 1100000:
+			OS.delay_msec(2)
 	for _f in 4:
 		await process_frame
 

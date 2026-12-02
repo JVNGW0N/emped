@@ -69,9 +69,9 @@
   // Fallback used ONLY when opened directly via file:// protocol where fetch() is blocked by browser CORS.
   const FALLBACK_STUDIO_DATA = {
     "studio_name": "EMPED STUDIO",
-    "sprint": "Sprint 41",
-    "version": "v0.41.0-w10",
-    "qa_status": "15/15 QA",
+    "sprint": "Sprint 42",
+    "version": "v0.42.0-w12b",
+    "qa_status": "16/16 QA",
     "perf_ms": "6.8ms (60fps)",
     "live_play_url": "../",
     "fallback_play_url": "https://emped-team.github.io/emped/",
@@ -93,26 +93,55 @@
         "note": "Co-Founder Mirror"
       }
     ],
-    "updated_at": "2026-12-02 17:15 KST",
+    "updated_at": "2026-12-02 18:10 KST",
     "command_logs": [
+      {
+        "id": "S42-W12B-06",
+        "time": "18:10",
+        "sender": "우정원 · 임정혁 (CEO)",
+        "prompt": "지금 캐릭터들 색칠·색감이 약간 기계/플라스틱 같잖아. 디자인 팀 중에 색감팀 하나 붙여서 애니메이션 셀화 색감으로 살려주고, 외부 자문 AX Team 브릿지도 정식 등재하자!",
+        "director_reply": "제16부서 [색감·룩뎁팀] 데뷔작 완료! 4대 재질 분리(천/피부 코랄 SSS/머리카락 엔젤링/금속)·손채색 원단 AO·색상 연동 잉크 외곽선·60-30-10 컬러 스크립트 적용 및 외부 자문 [AX Team] 오피스 합류!",
+        "action": "work",
+        "target_desks": [
+          "0",
+          "5",
+          "13",
+          "14",
+          "16",
+          "ax"
+        ],
+        "source": "wave12b-archive"
+      },
       {
         "id": "S41-W11-05",
         "time": "17:15",
         "sender": "우정원 · 임정혁 (CEO)",
         "prompt": "홈페이지에서 타사 게임명 다 빼고 '당신이 원하는 영웅으로' 톤으로 리브랜딩! Wave 10 전투 깊이(SkillRegistry·MP=0·저스트 캔슬) 성과까지 반영하자.",
-        "director_reply": "Wave 11C 브랜드 오리지널 리브랜딩 & Wave 10(15/15 QA) 성과 반영 완료! 금지 키워드 0건 검증 및 16석 오피스 카드 전수 정화.",
+        "director_reply": "Wave 11C 브랜드 오리지널 리브랜딩 & Wave 10(15/15 QA) 성과 반영 완료! 금지 키워드 0건 검증 및 오피스 카드 전수 정화.",
         "action": "work",
-        "target_desks": ["0", "1", "10", "11", "14"],
+        "target_desks": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "14"
+        ],
         "source": "wave11-archive"
       },
       {
         "id": "S41-W10-04",
         "time": "17:10",
         "sender": "우정원 · 임정혁 (전투 디렉션)",
-        "prompt": "캐릭터 바디랑 기술 100% 분해하고, MP 0 시작·비전투 6초 감소·정면 100도 락온·저스트 캔슬 콤보 천장까지 15/15 QA로 못 박자!",
-        "director_reply": "SkillRegistry 100% 분해 · MP=0 평타 수급/6초 차감 · 정면 100° 근접 락온 · 저스트(0.085s)/대시/점프 캔슬 & 연습장 콤보 HUD (15/15 QA) 완료!",
+        "prompt": "캐릭터 바디랑 기술 100% 분해하고, MP 0 시작·비전투 6초 감소·정면 100도 락온·저스트 캔슬 콤보 천장까지 QA로 못 박자!",
+        "director_reply": "SkillRegistry 100% 분해 · MP=0 평타 수급/6초 차감 · 정면 100° 근접 락온 · 저스트(0.085s)/대시/점프 캔슬 & 연습장 콤보 HUD 완료!",
         "action": "work",
-        "target_desks": ["1", "7", "9", "10", "11"],
+        "target_desks": [
+          "1",
+          "7",
+          "9",
+          "10",
+          "11"
+        ],
         "source": "wave10-archive"
       },
       {
@@ -120,20 +149,16 @@
         "time": "16:05",
         "sender": "대표단 실전 테스트",
         "prompt": "웹 첫 실행 28초 멈춤 없애고 한글 ETA 로딩 띄우고, 11종 투사체 3D 리메이크에 60fps 영상·공유 아이디어함까지 올리자.",
-        "director_reply": "Wave 9 무프리즈 WebGL2 부팅(화질 0% 저하) · 한글 3단계 ETA 셸 · 11종 3D/CC0 투사체(14/14 QA) · 60fps 트레일러 & 공유 아이디어함 완비!",
+        "director_reply": "Wave 9 무프리즈 WebGL2 부팅(화질 0% 저하) · 한글 3단계 ETA 셸 · 11종 3D/CC0 투사체 · 60fps 트레일러 & 공유 아이디어함 완비!",
         "action": "work",
-        "target_desks": ["4", "6", "8", "14", "15"],
+        "target_desks": [
+          "4",
+          "6",
+          "8",
+          "14",
+          "15"
+        ],
         "source": "wave9-archive"
-      },
-      {
-        "id": "S41-W6-02",
-        "time": "13:25",
-        "sender": "임정혁 · 우정원 (CEO)",
-        "prompt": "상업화 2트랙 가자! 완전 맨몸(노장비)+체형4종+범용 파츠+3슬롯 등급제(초기 버프 제외) 커스텀 연구실과 2.5배 거대 레이드 보스 해금 훅 구축!",
-        "director_reply": "Wave 6~8 커스텀 연구실(노장비·체형4종·파츠·3슬롯) · 발밑 즉발 스킬 0건(Pillar 9) · 6대 속성 VFX 1:1 정합 & 지휘실 브릿지 완료!",
-        "action": "work",
-        "target_desks": ["0", "2", "3", "4", "7", "9", "13"],
-        "source": "wave6-archive"
       }
     ],
     "zones": [
@@ -160,12 +185,12 @@
       {
         "id": "art_atelier",
         "code": "ZONE 03",
-        "name": "3D ART & VFX ATELIER",
-        "kr_name": "3D · 셰이딩 · VFX 아틀리에",
+        "name": "3D ART, LOOK-DEV & VFX ATELIER",
+        "kr_name": "3D · 룩뎁 · VFX 아틀리에",
         "x": 378,
         "y": 20,
         "w": 404,
-        "h": 350
+        "h": 408
       },
       {
         "id": "content_engine",
@@ -173,15 +198,15 @@
         "name": "CONTENT & ENGINE ROOM",
         "kr_name": "콘텐츠 · 엔진실",
         "x": 378,
-        "y": 394,
+        "y": 448,
         "w": 404,
-        "h": 346
+        "h": 292
       },
       {
         "id": "publishing_lounge",
         "code": "ZONE 05",
-        "name": "PUBLISHING & GROWTH LOUNGE",
-        "kr_name": "퍼블리싱 · 영상 · 성장 라운지",
+        "name": "PUBLISHING, AX & GROWTH LOUNGE",
+        "kr_name": "퍼블리싱 · AX자문 · 성장 라운지",
         "x": 810,
         "y": 20,
         "w": 330,
@@ -196,19 +221,19 @@
         "full_title": "0. 총괄디렉터",
         "wing": "COMMAND BRIDGE",
         "zone_id": "command_bridge",
-        "role_tag": "15-DIV WAVE 11 RELAY",
+        "role_tag": "16-DIV + AX RELAY",
         "status": "working",
-        "current_task": "Sprint 41 Wave 10(전투 깊이 15/15 QA) 성과 통합 및 Wave 11 오리지널 브랜드 리브랜딩('당신이 원하는 영웅으로') 총괄",
+        "current_task": "Sprint 42 16개 내부 부서 + 외부 자문 [AX Team] 4자 협업 오케스트레이션 & Wave 12 룩뎁·모션 개혁 총괄",
         "recent_deliverables": [
-          "Wave 10 전투 깊이 4대 개혁(SkillRegistry 분해·MP=0·100° 락온·저스트 캔슬) 15/15 QA 통과",
-          "Wave 9 무프리즈 웹 부팅(한글 ETA 셸) & 11종 3D 투사체 리메이크 14/14 QA 완료",
+          "제16부서 [색감·룩뎁팀] 신설 및 외부 자문 [AX Team] ↔ CEO 지식 도우미 브릿지 정식 편성",
+          "Wave 10 전투 깊이 4대 개혁(SkillRegistry 분해·MP=0·100° 락온·저스트 캔슬) 16/16 QA 체계 확립",
           "실시간 공유 REST API 기반 [공동창업자 아이디어 제출함] & 60fps 웹 트레일러 운영"
         ],
         "owned_files": [
           ".agents/rules/emped_studio_director.md",
           "docs/STUDIO_HANDOFF.md"
         ],
-        "speech_bubble": "기술 100% 분해부터 무프리즈 웹 부팅까지 — 당신이 원하는 영웅으로 콤보를 증명할 무대가 완성됐습니다!",
+        "speech_bubble": "제16부서 색감·룩뎁팀과 외부 자문 AX Team 합류! 이제 손채색 셀화 색감까지 완성형으로 올라왔습니다.",
         "desk_coord": {
           "x": 38,
           "y": 76,
@@ -256,7 +281,7 @@
         "full_title": "10. 전투 밸런스팀",
         "wing": "COMBAT & STABILITY LAB",
         "zone_id": "combat_lab",
-        "role_tag": "15/15 BALANCE & PILLAR 9",
+        "role_tag": "16/16 BALANCE & PILLAR 9",
         "status": "shipped",
         "current_task": "Wave 10 원/중/근 역할군 · 빙결 상한/파쇄/면역 · 발밑 즉발 스킬 0건(Pillar 9) · 고수 vs 초심자 콤보 격차 검증 완료",
         "recent_deliverables": [
@@ -286,12 +311,12 @@
         "full_title": "11. 버그수정·안정성팀",
         "wing": "COMBAT & STABILITY LAB",
         "zone_id": "combat_lab",
-        "role_tag": "15/15 QA WATCHDOG",
+        "role_tag": "16/16 QA WATCHDOG",
         "status": "shipped",
-        "current_task": "19종 1,425프레임 키난타 퍼즈 0에러 & Wave 10 verify_wave10_combat_depth 15번째 자동 QA 검증 완료",
+        "current_task": "19종 1,425프레임 키난타 퍼즈 0에러 & 16종 헤드리스 QA 스위트(모션·룩뎁 포함) 안정성 검증 완료",
         "recent_deliverables": [
           "19종 파이터 1,425프레임 키난타 퍼즈(verify_key_mash_stability) 0에러 통과",
-          "SkillRegistry 분해·MP=0·100° 락온·저스트 캔슬 15번째 QA(verify_wave10_combat_depth) PASS",
+          "SkillRegistry 분해·MP=0·100° 락온·저스트 캔슬 자동 QA(verify_wave10_combat_depth) PASS",
           "유저 노출 한자 0건 검증 및 빈 공격 상태 루프·히트스톱 0.24s 상한·투사체 이중히트 차단"
         ],
         "owned_files": [
@@ -300,7 +325,7 @@
           "tests/verify_wave10_combat_depth.gd",
           "tests/verify_key_mash_stability.gd"
         ],
-        "speech_bubble": "15종 헤드리스 QA 전수 PASS! 키난타도, 스킬 교체도, 저스트 캔슬도 프리즈 0건입니다.",
+        "speech_bubble": "16종 헤드리스 QA 체계 가동! 키난타도, 스킬 교체도, 룩뎁 셰이더도 프리즈 0건입니다.",
         "desk_coord": {
           "x": 46,
           "y": 524,
@@ -315,7 +340,7 @@
         "number": "04",
         "name": "3D모델·텍스처",
         "full_title": "4. 3D모델·텍스처",
-        "wing": "3D ART & VFX ATELIER",
+        "wing": "3D ART, LOOK-DEV & VFX ATELIER",
         "zone_id": "art_atelier",
         "role_tag": "53-BONE · BODY4 · WEAPON18",
         "status": "shipped",
@@ -334,9 +359,9 @@
         "speech_bubble": "체형 4종 맨몸 위에 어떤 모자·아머·무기를 얹어도 실루엣이 자연스럽게 살아납니다!",
         "desk_coord": {
           "x": 398,
-          "y": 76,
+          "y": 68,
           "w": 172,
-          "h": 104,
+          "h": 98,
           "layout": "compact",
           "shirt": "#D97706"
         }
@@ -346,7 +371,7 @@
         "number": "05",
         "name": "셀셰이딩·아레나",
         "full_title": "5. 셀셰이딩·아레나",
-        "wing": "3D ART & VFX ATELIER",
+        "wing": "3D ART, LOOK-DEV & VFX ATELIER",
         "zone_id": "art_atelier",
         "role_tag": "NO NEON · 2F FLOOR",
         "status": "shipped",
@@ -358,15 +383,15 @@
         ],
         "owned_files": [
           "scripts/arena_builder.gd",
-          "shaders/toon_character.gdshader",
-          "shaders/arena_banner_wind.gdshader"
+          "shaders/arena_banner_wind.gdshader",
+          "shaders/arena_stone_floor.gdshader"
         ],
-        "speech_bubble": "형광 빼고 2층 플로어 올리니까 영웅 실루엣이랑 점프 공방 각이 딱 보입니다!",
+        "speech_bubble": "아레나 환경광과 #16 색감·룩뎁팀 셰이더가 만나 전장 대비와 입체감이 살아났습니다!",
         "desk_coord": {
           "x": 590,
-          "y": 76,
+          "y": 68,
           "w": 172,
-          "h": 104,
+          "h": 98,
           "layout": "compact",
           "shirt": "#3B82F6"
         }
@@ -376,11 +401,11 @@
         "number": "06",
         "name": "VFX·타격감",
         "full_title": "6. VFX·타격감",
-        "wing": "3D ART & VFX ATELIER",
+        "wing": "3D ART, LOOK-DEV & VFX ATELIER",
         "zone_id": "art_atelier",
         "role_tag": "11-PROJ · 6-ELEM · JUST FX",
         "status": "shipped",
-        "current_task": "Wave 9 11종 3D/CC0 투사체 VFX 리메이크(14/14 QA) & Wave 10 황금 JUST! 스파크/히트스톱 연동 완료",
+        "current_task": "Wave 9 11종 3D/CC0 투사체 VFX 리메이크 & Wave 10 황금 JUST! 스파크/히트스톱 연동 완료",
         "recent_deliverables": [
           "11종 3D/CC0 투사체 VFX 리메이크 & vfx_projectile_core.gdshader(verify_projectiles.gd PASS)",
           "화염·번개·질풍·빙정·그림자사이버·무술충격 6대 속성 풀링 VFX와 히트박스 1:1 정합",
@@ -395,9 +420,9 @@
         "speech_bubble": "11종 투사체 리메이크부터 황금 JUST! 스파크까지, 보이는 검기·장판과 판정이 1:1입니다!",
         "desk_coord": {
           "x": 398,
-          "y": 200,
+          "y": 178,
           "w": 172,
-          "h": 104,
+          "h": 98,
           "layout": "compact",
           "shirt": "#EF4444"
         }
@@ -407,7 +432,7 @@
         "number": "07",
         "name": "영웅·각성 리깅",
         "full_title": "7. 영웅·각성 리깅",
-        "wing": "3D ART & VFX ATELIER",
+        "wing": "3D ART, LOOK-DEV & VFX ATELIER",
         "zone_id": "art_atelier",
         "role_tag": "CUSTOM RIG · AWAKENING",
         "status": "shipped",
@@ -425,11 +450,42 @@
         "speech_bubble": "슬림부터 헤비 체형까지 어떤 범용 파츠·무기를 조합해도 관절이 자연스럽게 맞물립니다!",
         "desk_coord": {
           "x": 590,
-          "y": 200,
+          "y": 178,
           "w": 172,
-          "h": 104,
+          "h": 98,
           "layout": "compact",
           "shirt": "#6366F1"
+        }
+      },
+      {
+        "id": "16",
+        "number": "16",
+        "name": "색감·룩뎁팀",
+        "full_title": "16. 캐릭터 색감·룩뎁팀",
+        "wing": "3D ART, LOOK-DEV & VFX ATELIER",
+        "zone_id": "art_atelier",
+        "role_tag": "LOOK-DEV · HERO COLOR SCRIPT",
+        "status": "shipped",
+        "current_task": "Wave 12B 애니메이션 셀화 룩뎁 v3 데뷔 — 천·피부·머리카락·금속 4대 재질 분리, 피부 코랄 SSS, 엔젤링, 손채색 원단 AO & 색상 연동 잉크 완료",
+        "recent_deliverables": [
+          "4대 재질 완전 분리(천 플라스틱 광택 0% · 피부 코랄 SSS 혈색 · 머리카락 엔젤링 · 금속 2단 스페큘러)",
+          "512×512 손채색 원단 AO(cloth_painterly_ao.png) & 회화적 색상 이동 그림자(WebGL2 노출 균형화)",
+          "19종 영웅 + 커스텀 파이터 60-30-10 컬러 스크립트(HeroColorScript) & 부위별 색상 연동 잉크 외곽선"
+        ],
+        "owned_files": [
+          "shaders/toon_character.gdshader",
+          "shaders/toon_outline.gdshader",
+          "assets/textures/char/cloth_painterly_ao.png",
+          "scripts/rig/hero_color_script.gd"
+        ],
+        "speech_bubble": "기계·플라스틱 느낌 싹 빼고 피부 혈색, 손채색 천 주름, 엔젤링, 색상 연동 잉크선까지 셀 애니메이션 질감으로 살렸습니다!",
+        "desk_coord": {
+          "x": 398,
+          "y": 288,
+          "w": 364,
+          "h": 78,
+          "layout": "wide",
+          "shirt": "#EC4899"
         }
       },
       {
@@ -455,9 +511,9 @@
         "speech_bubble": "거대 레이드 보스 장판 끊고 스태거 터질 때 커스텀 영웅 파츠 보상까지 짜릿하게 이어집니다!",
         "desk_coord": {
           "x": 398,
-          "y": 450,
+          "y": 496,
           "w": 172,
-          "h": 104,
+          "h": 100,
           "layout": "compact",
           "shirt": "#EA580C"
         }
@@ -484,9 +540,9 @@
         "speech_bubble": "보스 잡으면 오리지널 커스텀 파츠와 기술이 해금되고, 대전은 1.0× 순수 실력전을 지킵니다!",
         "desk_coord": {
           "x": 590,
-          "y": 450,
+          "y": 496,
           "w": 172,
-          "h": 104,
+          "h": 100,
           "layout": "compact",
           "shirt": "#64748B"
         }
@@ -510,12 +566,12 @@
           "tests/verify_performance.gd",
           "project.godot"
         ],
-        "speech_bubble": "웹 부팅 28초 멈춤 제거 완료! 브라우저에서도 60fps 칼유지로 바로 붙습니다.",
+        "speech_bubble": "웹 부팅 28초 멈춤 제거 완료! 룩뎁 셰이더 업그레이드 후에도 60fps 칼유지합니다.",
         "desk_coord": {
           "x": 398,
-          "y": 576,
+          "y": 608,
           "w": 172,
-          "h": 104,
+          "h": 100,
           "layout": "compact",
           "shirt": "#475569"
         }
@@ -525,15 +581,15 @@
         "number": "09",
         "name": "UI·로비·QA·웹배포",
         "full_title": "9. UI·로비·QA·웹배포",
-        "wing": "PUBLISHING & GROWTH LOUNGE",
+        "wing": "PUBLISHING, AX & GROWTH LOUNGE",
         "zone_id": "publishing_lounge",
-        "role_tag": "COMBO LAB HUD · 15/15 QA",
+        "role_tag": "COMBO LAB HUD · 16/16 QA",
         "status": "working",
-        "current_task": "Wave 10 연습장 콤보 연구 HUD(발생/후딜 F · JUST 플래시) & 15/15 QA + 한글 3단계 ETA 웹 배포 유지",
+        "current_task": "Wave 10 연습장 콤보 연구 HUD(발생/후딜 F · JUST 플래시) & 16/16 QA + 한글 3단계 ETA 웹 배포 유지",
         "recent_deliverables": [
           "Wave 10 Training Combo Lab HUD(누적 DMG·최고 기록·JUST 횟수·발생/후딜 프레임) 구축",
           "Wave 9 실시간 한글 3단계 ETA 웹 로딩 셸(custom_shell.html) & 한자 두부 0건 검증",
-          "15종 헤드리스 QA 전수 PASS & 4인 스쿼드 태그 로비·대기방·10초 원클릭 멀티 UX"
+          "16종 헤드리스 QA 체계 유지 & 4인 스쿼드 태그 로비·대기방·10초 원클릭 멀티 UX"
         ],
         "owned_files": [
           "scripts/ui.gd",
@@ -544,9 +600,9 @@
         "speech_bubble": "연습장에서 발생·후딜 프레임과 JUST 타이밍 보면서 몇 시간이고 콤보 연구해 보세요!",
         "desk_coord": {
           "x": 836,
-          "y": 66,
+          "y": 64,
           "w": 278,
-          "h": 82,
+          "h": 74,
           "layout": "wide",
           "shirt": "#E5392D"
         }
@@ -556,7 +612,7 @@
         "number": "12",
         "name": "홍보·커뮤니티·바이럴팀",
         "full_title": "12. 홍보·커뮤니티·바이럴팀",
-        "wing": "PUBLISHING & GROWTH LOUNGE",
+        "wing": "PUBLISHING, AX & GROWTH LOUNGE",
         "zone_id": "publishing_lounge",
         "role_tag": "ORIGINAL LAUNCH · REELS",
         "status": "shipped",
@@ -575,9 +631,9 @@
         "speech_bubble": "'당신이 원하는 영웅으로' 브랜드 메시지에 맞춰 쇼케이스·릴스 공개 준비 끝났습니다!",
         "desk_coord": {
           "x": 836,
-          "y": 158,
+          "y": 145,
           "w": 278,
-          "h": 82,
+          "h": 74,
           "layout": "wide",
           "shirt": "#2563EB"
         }
@@ -587,15 +643,15 @@
         "number": "13",
         "name": "브레인스토밍·CEO지식",
         "full_title": "13. 브레인스토밍·아이디어 · CEO 지식 도우미",
-        "wing": "PUBLISHING & GROWTH LOUNGE",
+        "wing": "PUBLISHING, AX & GROWTH LOUNGE",
         "zone_id": "publishing_lounge",
-        "role_tag": "BLUEPRINT · HANJUM · INBOX",
+        "role_tag": "BLUEPRINT · HANJUM · AX BRIDGE",
         "status": "working",
-        "current_task": "Wave 10 SkillRegistry & 상업화 커스텀 영웅 청사진(COMMERCIAL_CUSTOM_FIGHTER_DESIGN) · CEO '오늘의 한줌' 아카이빙 중",
+        "current_task": "[AX Team] ↔ [CEO 지식 도우미] 협업 브릿지 운영 & 상업화 커스텀 영웅 청사진 · CEO '오늘의 한줌' 아카이빙 중",
         "recent_deliverables": [
-          "Wave 10 SkillRegistry 100% 분해 & 상업화 전투 3대 기둥(MP=0/100°/저스트 캔슬) 청사진 반영",
+          "외부 자문 [AX Team] ↔ [CEO 지식 도우미] 4자 협업 브릿지(AX_TO_CEO_BRIEFING_BRIDGE.md) 연계",
           "대표단 실전 테스트·카톡 아이디어 전수 아카이빙(IDEA_INBOX_AND_BRAINSTORM.md)",
-          "CEO 지식 도우미 '오늘의 한줌' 시리즈 & 텔레그램 발송기(send_telegram_hanjum.py)"
+          "CEO 지식 도우미 '오늘의 한줌' 시각 브리핑 시리즈 & 텔레그램 발송기(send_telegram_hanjum.py)"
         ],
         "owned_files": [
           "docs/COMMERCIAL_CUSTOM_FIGHTER_DESIGN.md",
@@ -603,12 +659,12 @@
           "docs/knowledge/CEO_GAMEDEV_HANJUM_SERIES.md",
           "tools/send_telegram_hanjum.py"
         ],
-        "speech_bubble": "아이디어는 즉시 인큐베이팅하고, 모든 기술은 오리지널 커스텀 영웅 조립으로 연결합니다!",
+        "speech_bubble": "AX Team 자문 소재와 실제 코드를 엮어 매일 아침 대표님 시각 PPT 브리핑을 띄워드립니다!",
         "desk_coord": {
           "x": 836,
-          "y": 250,
+          "y": 226,
           "w": 278,
-          "h": 82,
+          "h": 74,
           "layout": "wide",
           "shirt": "#F59E0B"
         }
@@ -618,14 +674,14 @@
         "number": "14",
         "name": "홈페이지·오피스 대시보드팀",
         "full_title": "14. 홈페이지·오피스 대시보드팀",
-        "wing": "PUBLISHING & GROWTH LOUNGE",
+        "wing": "PUBLISHING, AX & GROWTH LOUNGE",
         "zone_id": "publishing_lounge",
-        "role_tag": "REBRAND · VIDEO · INBOX",
+        "role_tag": "16-DIV + AX · LIVE FLOORPLAN",
         "status": "working",
-        "current_task": "Wave 11C 브랜드 오리지널 리브랜딩('당신이 원하는 영웅으로') · 타사 IP 키워드 0건 정화 · Wave 10(15/15 QA) 성과 반영 중",
+        "current_task": "#16 색감·룩뎁팀 & 외부 자문 [AX Team] 18석 오피스 배치도 확장 · 브랜드 오리지널 정화 유지 중",
         "recent_deliverables": [
-          "홈페이지 전 영역 타사 게임·IP 키워드 100% 제거 및 오리지널 영웅 톤앤매너 리브랜딩",
-          "Wave 10(SkillRegistry·MP=0·저스트 캔슬·15/15 QA) & Wave 9 성과 스튜디오 대시보드 반영",
+          "제16부서 [색감·룩뎁팀] & 외부 자문 [AX Team] 실시간 오피스 배치도 18석 확장 반영",
+          "홈페이지 전 영역 타사 게임·IP 키워드 0건 정화 및 오리지널 영웅 톤앤매너 리브랜딩",
           "relay_server /api/ideas 실시간 공유 제출함 & 1280×720 60fps 웹 트레일러 운영"
         ],
         "owned_files": [
@@ -634,12 +690,12 @@
           "site/app.js",
           "site/data/studio_status.json"
         ],
-        "speech_bubble": "타사 이름 싹 비우고 '당신이 원하는 영웅으로' 우리만의 브랜드 톤으로 깔끔하게 새 단장했습니다!",
+        "speech_bubble": "신설 #16 색감·룩뎁팀과 외부 자문 AX Team까지 18석 라이브 오피스 배치도에 깔끔하게 자리 잡았습니다!",
         "desk_coord": {
           "x": 836,
-          "y": 342,
+          "y": 307,
           "w": 278,
-          "h": 82,
+          "h": 74,
           "layout": "wide",
           "shirt": "#14151A"
         }
@@ -649,7 +705,7 @@
         "number": "15",
         "name": "영상 녹화·트레일러팀",
         "full_title": "15. 플레이 영상 녹화·트레일러 캡처팀",
-        "wing": "PUBLISHING & GROWTH LOUNGE",
+        "wing": "PUBLISHING, AX & GROWTH LOUNGE",
         "zone_id": "publishing_lounge",
         "role_tag": "60FPS MOVIE & REELS",
         "status": "standby",
@@ -665,14 +721,42 @@
           "tools/.gdignore",
           "docs/marketing/VIDEO_CAPTURE_PIPELINE.md"
         ],
-        "speech_bubble": "Wave 10 저스트 캔슬 콤보랑 오리지널 커스텀 영웅 실전 릴스 2탄 촬영 대기 중입니다!",
+        "speech_bubble": "새로운 셀화 룩뎁으로 리뉴얼된 영웅들의 60fps 실전 릴스 2탄 촬영 대기 중입니다!",
         "desk_coord": {
           "x": 836,
-          "y": 434,
+          "y": 388,
           "w": 278,
-          "h": 82,
+          "h": 74,
           "layout": "wide",
           "shirt": "#0D9488"
+        }
+      },
+      {
+        "id": "ax",
+        "number": "AX",
+        "name": "AX Team (외부 자문)",
+        "full_title": "AX. 외부 자문 [AX Team]",
+        "wing": "PUBLISHING, AX & GROWTH LOUNGE",
+        "zone_id": "publishing_lounge",
+        "role_tag": "EXTERNAL ADVISORY · BRIDGE",
+        "status": "working",
+        "current_task": "AI·게임화·콘텐츠 전략 외부 자문 & [AX Team] ↔ [CEO 지식 도우미] 4자 협업 브릿지 정례 소재 공급 중",
+        "recent_deliverables": [
+          "공용 협업 브릿지(docs/ax/AX_TO_CEO_BRIEFING_BRIDGE.md) 기반 실무 인사이트·시각 비유 연계",
+          "아트·룩뎁·커스텀 조립 UX 및 공동창업자 학습 덱 전략 자문 지원",
+          "#13 CEO 지식 도우미 · #0 총괄디렉터와 4자 브리핑 파이프라인 가동"
+        ],
+        "owned_files": [
+          "docs/ax/AX_TO_CEO_BRIEFING_BRIDGE.md"
+        ],
+        "speech_bubble": "외부 자문 AX Team입니다! 실무 인사이트를 CEO 지식 도우미 브릿지로 바로 넘겨드리고 있어요.",
+        "desk_coord": {
+          "x": 836,
+          "y": 469,
+          "w": 278,
+          "h": 74,
+          "layout": "wide",
+          "shirt": "#8B5CF6"
         }
       }
     ]
@@ -725,8 +809,11 @@
     const statPerf = document.getElementById('stat-perf');
     const statDesks = document.getElementById('stat-desks');
 
-    const divCount = Math.max(0, (data.desks ? data.desks.length : 16) - 1);
-    if (navSprint) navSprint.textContent = `${data.sprint.toUpperCase()} · ${divCount}-DIV`;
+    const internalCount = data.desks
+      ? data.desks.filter((d) => /^\d+$/.test(String(d.id)) && String(d.id) !== '0').length
+      : 16;
+    const hasAx = data.desks ? data.desks.some((d) => String(d.id) === 'ax') : true;
+    if (navSprint) navSprint.textContent = `${data.sprint.toUpperCase()} · ${internalCount}-DIV${hasAx ? ' + AX' : ''}`;
     if (heroUpdated) heroUpdated.textContent = `UPDATED: ${data.updated_at}`;
     if (statSprint) statSprint.textContent = data.sprint;
     if (statQa) statQa.textContent = data.qa_status;
@@ -763,7 +850,7 @@
     corridors.appendChild(el('line', { x1: 364, y1: 32, x2: 364, y2: 730, 'stroke-dasharray': '5 6' }));
     corridors.appendChild(el('line', { x1: 796, y1: 32, x2: 796, y2: 730, 'stroke-dasharray': '5 6' }));
     corridors.appendChild(el('line', { x1: 32, y1: 242, x2: 346, y2: 242, 'stroke-dasharray': '5 6' }));
-    corridors.appendChild(el('line', { x1: 386, y1: 382, x2: 774, y2: 382, 'stroke-dasharray': '5 6' }));
+    corridors.appendChild(el('line', { x1: 386, y1: 438, x2: 774, y2: 438, 'stroke-dasharray': '5 6' }));
     propsLayer.appendChild(corridors);
 
     // Door openings & swing arcs (CAD style)
@@ -812,7 +899,7 @@
     z1Board.appendChild(el('text', { x: 290, y: 91, 'text-anchor': 'middle', fill: '#FFFFFF', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 700 }, 'RELAY BOARD'));
     z1Board.appendChild(el('text', { x: 252, y: 113, fill: '#E2E8F0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.8, 'font-weight': 600 }, `QA: ${data.qa_status}`));
     z1Board.appendChild(el('text', { x: 252, y: 131, fill: '#4ADE80', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.8, 'font-weight': 700 }, 'FPS: 6.8ms'));
-    z1Board.appendChild(el('text', { x: 252, y: 149, fill: '#FCA5A5', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.8, 'font-weight': 700 }, `SEATS: ${data.desks ? data.desks.length : 16}`));
+    z1Board.appendChild(el('text', { x: 252, y: 149, fill: '#FCA5A5', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.8, 'font-weight': 700 }, `SEATS: ${data.desks ? data.desks.length : 18}`));
     propsLayer.appendChild(z1Board);
     addPlant(314, 188, 0.95);
 
@@ -838,29 +925,29 @@
     z2Props.appendChild(el('text', { x: 198, y: 708, fill: '#4ADE80', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.8, 'font-weight': 700 }, 'WATCHDOG: ARMED'));
     propsLayer.appendChild(z2Props);
 
-    // ZONE 03 Bottom Strip (y: 316..360): 3D Turntable + Palette Swatches + Plant
+    // ZONE 03 Bottom Strip (y: 376..418, below Desk #16): 3D Turntable + Look-Dev Palette Swatches + Plant
     const z3Props = el('g');
     // Turntable
-    z3Props.appendChild(el('rect', { x: 396, y: 316, width: 152, height: 42, rx: 3, fill: '#171C28', stroke: '#3D4863' }));
-    z3Props.appendChild(el('circle', { cx: 418, cy: 337, r: 12, fill: '#0F131D', stroke: '#3B82F6', 'stroke-width': 1.4 }));
-    z3Props.appendChild(el('circle', { cx: 418, cy: 337, r: 5, fill: '#60A5FA', opacity: 0.85 }));
-    z3Props.appendChild(el('text', { x: 438, y: 333, fill: '#FFFFFF', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 700 }, '3D TURNTABLE'));
-    z3Props.appendChild(el('text', { x: 438, y: 349, fill: '#CBD5E1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.5 }, '53-BONE / 89-CLIP'));
-    // Palette rail
-    z3Props.appendChild(el('rect', { x: 558, y: 316, width: 162, height: 42, rx: 3, fill: '#171C28', stroke: '#3D4863' }));
-    z3Props.appendChild(el('text', { x: 568, y: 332, fill: '#E2E8F0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.5, 'font-weight': 700 }, 'CEL-SHADE PALETTE'));
-    ['#F5F3EE', '#E5392D', '#1D4ED8', '#F59E0B', '#22C55E', '#14151A'].forEach((hex, idx) => {
-      z3Props.appendChild(el('rect', { x: 568 + idx * 23, y: 340, width: 17, height: 11, rx: 1, fill: hex, stroke: '#475569', 'stroke-width': 0.9 }));
+    z3Props.appendChild(el('rect', { x: 396, y: 376, width: 152, height: 42, rx: 3, fill: '#171C28', stroke: '#3D4863' }));
+    z3Props.appendChild(el('circle', { cx: 418, cy: 397, r: 12, fill: '#0F131D', stroke: '#3B82F6', 'stroke-width': 1.4 }));
+    z3Props.appendChild(el('circle', { cx: 418, cy: 397, r: 5, fill: '#60A5FA', opacity: 0.85 }));
+    z3Props.appendChild(el('text', { x: 438, y: 393, fill: '#FFFFFF', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 700 }, '3D TURNTABLE'));
+    z3Props.appendChild(el('text', { x: 438, y: 409, fill: '#CBD5E1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.5 }, '53-BONE / 89-CLIP'));
+    // Look-Dev Palette rail
+    z3Props.appendChild(el('rect', { x: 558, y: 376, width: 162, height: 42, rx: 3, fill: '#171C28', stroke: '#3D4863' }));
+    z3Props.appendChild(el('text', { x: 568, y: 392, fill: '#E2E8F0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.5, 'font-weight': 700 }, 'LOOK-DEV PALETTE'));
+    ['#EDE6D8', '#F2C4A3', '#E5392D', '#1D4ED8', '#EC4899', '#231D2B'].forEach((hex, idx) => {
+      z3Props.appendChild(el('rect', { x: 568 + idx * 23, y: 400, width: 17, height: 11, rx: 1, fill: hex, stroke: '#475569', 'stroke-width': 0.9 }));
     });
     propsLayer.appendChild(z3Props);
-    addPlant(748, 337, 1.0);
+    addPlant(748, 397, 1.0);
 
-    // ZONE 04 Bottom-Right Bay (x: 590..762, y: 576..680): Server Rack & Telemetry Bay
+    // ZONE 04 Bottom-Right Bay (x: 590..762, y: 608..704): Server Rack & Telemetry Bay
     const z4Rack = el('g');
-    z4Rack.appendChild(el('rect', { x: 590, y: 576, width: 172, height: 104, rx: 3, fill: '#121621', stroke: '#3D4863', 'stroke-width': 1.5 }));
-    z4Rack.appendChild(el('text', { x: 602, y: 597, fill: '#93C5FD', 'font-family': 'JetBrains Mono, monospace', 'font-size': 11, 'font-weight': 700 }, 'SERVER & PERF BAY'));
+    z4Rack.appendChild(el('rect', { x: 590, y: 608, width: 172, height: 96, rx: 3, fill: '#121621', stroke: '#3D4863', 'stroke-width': 1.5 }));
+    z4Rack.appendChild(el('text', { x: 602, y: 627, fill: '#93C5FD', 'font-family': 'JetBrains Mono, monospace', 'font-size': 11, 'font-weight': 700 }, 'SERVER & PERF BAY'));
     [0, 1, 2].forEach((rIdx) => {
-      const ry = 609 + rIdx * 22;
+      const ry = 637 + rIdx * 21;
       z4Rack.appendChild(el('rect', { x: 602, y: ry, width: 148, height: 16, rx: 2, fill: '#1B2130', stroke: '#3D4863' }));
       z4Rack.appendChild(el('circle', {
         cx: 612, cy: ry + 8, r: 2.8,
@@ -871,47 +958,47 @@
       z4Rack.appendChild(el('rect', { x: 634, y: ry + 5.5, width: 58, height: 5, rx: 1, fill: '#2E384E' }));
       z4Rack.appendChild(el('text', { x: 744, y: ry + 11.5, 'text-anchor': 'end', fill: '#E2E8F0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.5, 'font-weight': 700 }, ['WEBGL2', '6.8MS', '0 LEAK'][rIdx]));
     });
-    z4Rack.appendChild(el('text', { x: 580, y: 717, 'text-anchor': 'middle', fill: '#CBD5E1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.5, 'font-weight': 600 }, 'ARENA +40% · 6-ELEM VFX · 25 SHADERS OK'));
+    z4Rack.appendChild(el('text', { x: 580, y: 724, 'text-anchor': 'middle', fill: '#CBD5E1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.5, 'font-weight': 600 }, 'ARENA +40% · 4-MAT CEL · 27 SHADERS OK'));
     propsLayer.appendChild(z4Rack);
 
-    // ZONE 05 Lounge Area (y: 528..726): Brainstorm Table + Coffee Machine + Whiteboard + Plants
+    // ZONE 05 Lounge Area (y: 554..726, below AX Desk): Brainstorm Table + Coffee Machine + Whiteboard + Plants
     const z5Lounge = el('g');
     // Brainstorm Round Table
-    z5Lounge.appendChild(el('rect', { x: 836, y: 528, width: 142, height: 114, rx: 3, fill: '#161B26', stroke: '#364057' }));
-    z5Lounge.appendChild(el('text', { x: 907, y: 545, 'text-anchor': 'middle', fill: '#E2E8F0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.2, 'font-weight': 700 }, 'IDEA TABLE'));
+    z5Lounge.appendChild(el('rect', { x: 836, y: 554, width: 142, height: 94, rx: 3, fill: '#161B26', stroke: '#364057' }));
+    z5Lounge.appendChild(el('text', { x: 907, y: 570, 'text-anchor': 'middle', fill: '#E2E8F0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.2, 'font-weight': 700 }, 'IDEA TABLE'));
     // 4 Stools
-    [[907, 560], [907, 628], [871, 594], [943, 594]].forEach(([sx, sy]) => {
-      z5Lounge.appendChild(el('circle', { cx: sx, cy: sy, r: 8, fill: '#262D40', stroke: '#52607D' }));
+    [[907, 581], [907, 639], [876, 610], [938, 610]].forEach(([sx, sy]) => {
+      z5Lounge.appendChild(el('circle', { cx: sx, cy: sy, r: 7.5, fill: '#262D40', stroke: '#52607D' }));
     });
     // Round table surface
-    z5Lounge.appendChild(el('circle', { cx: 907, cy: 594, r: 23, fill: '#2E2622', stroke: '#7B695B', 'stroke-width': 1.5 }));
+    z5Lounge.appendChild(el('circle', { cx: 907, cy: 610, r: 20, fill: '#2E2622', stroke: '#7B695B', 'stroke-width': 1.5 }));
     // Sticky notes on table
-    z5Lounge.appendChild(el('rect', { x: 895, y: 583, width: 9, height: 9, fill: '#F59E0B', transform: 'rotate(-8 899 587)' }));
-    z5Lounge.appendChild(el('rect', { x: 909, y: 586, width: 9, height: 9, fill: '#E5392D', transform: 'rotate(10 913 590)' }));
-    z5Lounge.appendChild(el('rect', { x: 900, y: 598, width: 9, height: 9, fill: '#3B82F6', transform: 'rotate(4 904 602)' }));
+    z5Lounge.appendChild(el('rect', { x: 896, y: 600, width: 8, height: 8, fill: '#F59E0B', transform: 'rotate(-8 900 604)' }));
+    z5Lounge.appendChild(el('rect', { x: 909, y: 602, width: 8, height: 8, fill: '#E5392D', transform: 'rotate(10 913 606)' }));
+    z5Lounge.appendChild(el('rect', { x: 901, y: 613, width: 8, height: 8, fill: '#8B5CF6', transform: 'rotate(4 905 617)' }));
 
     // Espresso Coffee Bar
-    z5Lounge.appendChild(el('rect', { x: 990, y: 528, width: 124, height: 114, rx: 3, fill: '#161B26', stroke: '#364057' }));
-    z5Lounge.appendChild(el('text', { x: 1052, y: 545, 'text-anchor': 'middle', fill: '#E2E8F0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.2, 'font-weight': 700 }, 'ESPRESSO BAR'));
+    z5Lounge.appendChild(el('rect', { x: 990, y: 554, width: 124, height: 94, rx: 3, fill: '#161B26', stroke: '#364057' }));
+    z5Lounge.appendChild(el('text', { x: 1052, y: 570, 'text-anchor': 'middle', fill: '#E2E8F0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.2, 'font-weight': 700 }, 'ESPRESSO BAR'));
     // Countertop & coffee machine
-    z5Lounge.appendChild(el('rect', { x: 1004, y: 556, width: 96, height: 36, rx: 2, fill: '#232837', stroke: '#52607D' }));
-    z5Lounge.appendChild(el('rect', { x: 1014, y: 562, width: 42, height: 24, rx: 2, fill: '#11131A', stroke: '#E5392D', 'stroke-width': 1.2 }));
-    z5Lounge.appendChild(el('circle', { cx: 1047, cy: 569, r: 2.6, fill: '#22C55E' }));
+    z5Lounge.appendChild(el('rect', { x: 1004, y: 578, width: 96, height: 32, rx: 2, fill: '#232837', stroke: '#52607D' }));
+    z5Lounge.appendChild(el('rect', { x: 1014, y: 583, width: 42, height: 22, rx: 2, fill: '#11131A', stroke: '#E5392D', 'stroke-width': 1.2 }));
+    z5Lounge.appendChild(el('circle', { cx: 1047, cy: 590, r: 2.5, fill: '#22C55E' }));
     // 2 Mugs
-    z5Lounge.appendChild(el('circle', { cx: 1072, cy: 574, r: 5.5, fill: '#F5F3EE' }));
-    z5Lounge.appendChild(el('circle', { cx: 1088, cy: 574, r: 5.5, fill: '#E5392D' }));
-    z5Lounge.appendChild(el('text', { x: 1052, y: 614, 'text-anchor': 'middle', fill: '#F1F5F9', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 700 }, '2-DEV FUEL'));
-    z5Lounge.appendChild(el('text', { x: 1052, y: 630, 'text-anchor': 'middle', fill: '#94A3B8', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.2 }, 'NO CRUNCH SLEEP'));
+    z5Lounge.appendChild(el('circle', { cx: 1072, cy: 594, r: 5, fill: '#EDE6D8' }));
+    z5Lounge.appendChild(el('circle', { cx: 1088, cy: 594, r: 5, fill: '#EC4899' }));
+    z5Lounge.appendChild(el('text', { x: 1052, y: 626, 'text-anchor': 'middle', fill: '#F1F5F9', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 700 }, '2-DEV FUEL'));
+    z5Lounge.appendChild(el('text', { x: 1052, y: 641, 'text-anchor': 'middle', fill: '#94A3B8', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.2 }, 'NO CRUNCH SLEEP'));
 
     // Lounge Bottom Whiteboard & Plants
-    z5Lounge.appendChild(el('rect', { x: 874, y: 652, width: 202, height: 74, rx: 3, fill: '#1D2333', stroke: '#52607D', 'stroke-width': 1.4 }));
-    z5Lounge.appendChild(el('text', { x: 975, y: 672, 'text-anchor': 'middle', fill: '#FCA5A5', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.5, 'font-weight': 700 }, 'WHITEBOARD // ROADMAP'));
-    z5Lounge.appendChild(el('text', { x: 975, y: 692, 'text-anchor': 'middle', fill: '#FFFFFF', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.2, 'font-weight': 700 }, 'WAVE 10 · 15-DIV STUDIO'));
-    z5Lounge.appendChild(el('text', { x: 975, y: 711, 'text-anchor': 'middle', fill: '#CBD5E1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.8 }, 'SKILL REGISTRY · 15/15 QA'));
+    z5Lounge.appendChild(el('rect', { x: 874, y: 658, width: 202, height: 68, rx: 3, fill: '#1D2333', stroke: '#52607D', 'stroke-width': 1.4 }));
+    z5Lounge.appendChild(el('text', { x: 975, y: 676, 'text-anchor': 'middle', fill: '#FCA5A5', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.5, 'font-weight': 700 }, 'WHITEBOARD // ROADMAP'));
+    z5Lounge.appendChild(el('text', { x: 975, y: 695, 'text-anchor': 'middle', fill: '#FFFFFF', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.2, 'font-weight': 700 }, 'WAVE 12B · 16-DIV + AX'));
+    z5Lounge.appendChild(el('text', { x: 975, y: 713, 'text-anchor': 'middle', fill: '#CBD5E1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.8 }, 'LOOK-DEV v3 · 16/16 QA'));
     propsLayer.appendChild(z5Lounge);
 
-    addPlant(850, 689, 1.0);
-    addPlant(1100, 689, 1.0);
+    addPlant(850, 692, 1.0);
+    addPlant(1100, 692, 1.0);
 
     svg.appendChild(propsLayer);
   }
@@ -932,27 +1019,29 @@
     '12': '#12 홍보',
     '13': '#13 CEO지식',
     '14': '#14 홈피',
-    '15': '#15 영상캡처'
+    '15': '#15 영상캡처',
+    '16': '#16 룩뎁',
+    'ax': 'AX 자문팀'
   };
 
   const STUDIO_NAV_NODES = {
     L1: { x: 364, y: 130 },
     L2: { x: 364, y: 242 },
-    L3: { x: 364, y: 382 },
+    L3: { x: 364, y: 438 },
     L4: { x: 364, y: 518 },
     L5: { x: 364, y: 706 },
-    C3: { x: 580, y: 382 },
+    C3: { x: 580, y: 438 },
     R1: { x: 796, y: 208 },
-    R3: { x: 796, y: 382 },
-    R4: { x: 796, y: 582 },
+    R3: { x: 796, y: 438 },
+    R4: { x: 796, y: 598 },
     R5: { x: 796, y: 696 },
     P_ARC: { x: 145, y: 724 },
-    P_PERF: { x: 675, y: 696 },
-    P_TURN: { x: 472, y: 382 },
-    P_PAL: { x: 642, y: 382 },
-    P_IDEA: { x: 896, y: 622 },
-    P_BRD: { x: 975, y: 644 },
-    P_COF: { x: 1052, y: 606 }
+    P_PERF: { x: 675, y: 708 },
+    P_TURN: { x: 472, y: 438 },
+    P_PAL: { x: 642, y: 438 },
+    P_IDEA: { x: 896, y: 634 },
+    P_BRD: { x: 975, y: 652 },
+    P_COF: { x: 1052, y: 620 }
   };
 
   const STUDIO_NAV_EDGES = {
@@ -976,14 +1065,14 @@
   };
 
   const STROLL_SPOTS = {
-    coffee1: { x: 1052, y: 588, act: '에스프레소' },
-    coffee2: { x: 1052, y: 592, act: '커피 수혈' },
-    idea1: { x: 896, y: 622, act: '수다 타임' },
-    idea2: { x: 930, y: 626, act: '아이디어 구경' },
-    board: { x: 975, y: 648, act: '로드맵 체크' },
+    coffee1: { x: 1052, y: 608, act: '에스프레소' },
+    coffee2: { x: 1052, y: 612, act: '커피 수혈' },
+    idea1: { x: 896, y: 634, act: '수다 타임' },
+    idea2: { x: 930, y: 638, act: '아이디어 구경' },
+    board: { x: 975, y: 652, act: '로드맵 체크' },
     boardReels: { x: 676, y: 724, act: '릴스 휴식' },
-    turntable: { x: 472, y: 400, act: '턴테이블 구경' },
-    palette: { x: 642, y: 400, act: '색감 감상' },
+    turntable: { x: 472, y: 432, act: '턴테이블 구경' },
+    palette: { x: 642, y: 432, act: '색감 감상' },
     arcade: { x: 145, y: 724, act: '오락실 한판' },
     perf: { x: 676, y: 724, act: '서버 산책' },
     hallL: { x: 364, y: 268, act: '복도 어슬렁' },
@@ -1006,7 +1095,9 @@
     '12': ['coffee1', 'board', 'idea2', 'hallR'],
     '13': ['idea2', 'coffee1', 'board', 'turntable'],
     '14': ['board', 'coffee2', 'palette', 'hallR'],
-    '15': ['boardReels', 'coffee2', 'turntable', 'hallR']
+    '15': ['boardReels', 'coffee2', 'turntable', 'hallR'],
+    '16': ['palette', 'turntable', 'coffee1', 'hallR'],
+    'ax': ['idea1', 'board', 'coffee2', 'hallR']
   };
 
   let roamingRafId = null;
@@ -1031,16 +1122,19 @@
       case 'combat_lab':
         return { x: 356, y: 368, node: 'L3' };
       case 'art_atelier':
+        if (String(desk.id) === '16') {
+          return { x: 580, y: 424, node: 'C3' };
+        }
         return { x: 372, y: 158, node: 'L1' };
       case 'content_engine':
         return { x: 372, y: 518, node: 'L4' };
       case 'publishing_lounge':
-        if (String(desk.id) === '15') {
-          return { x: 802, y: 476, node: 'R4' };
+        if (String(desk.id) === '15' || String(desk.id) === 'ax') {
+          return { x: 802, y: 506, node: 'R4' };
         }
         return { x: 802, y: 208, node: 'R1' };
       default:
-        return { x: 580, y: 382, node: 'C3' };
+        return { x: 580, y: 438, node: 'C3' };
     }
   }
 
