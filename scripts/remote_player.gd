@@ -104,6 +104,11 @@ func _dispatch_remote_action(act: String) -> void:
 				_rem_dash_buffer_timer = REMOTE_DASH_BUFFER_SEC
 		"jump":
 			try_jump()
+		"aim_jump":
+			if body_morph_id != "":
+				try_aqua_rising_launch()
+			else:
+				try_jump()
 		"grab":
 			try_grab()
 		"c":

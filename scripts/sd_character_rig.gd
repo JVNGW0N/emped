@@ -2134,8 +2134,8 @@ func _update_glb_pose(
 				speed = 1.60
 				restart = (_prev_state != 10)
 			11: # CHARGING
-				clip_name = _pick_anim(ANIM_CHARGE, "charge")
-				blend = 0.08
+				clip_name = _pick_anim(ANIM_IDLE_DEFAULT, "idle") if _body_morph_id != "" else _pick_anim(ANIM_CHARGE, "charge")
+				blend = 0.06
 				speed = 1.15
 				restart = (_prev_state != 11)
 			12: # GRAB_HOLD
@@ -2208,6 +2208,7 @@ func _update_glb_pose(
 
 	if _choreographer != null:
 		_choreographer.stance_profile = "" if (_awakening_hide_human or _awakening_replace_human) else _get_lol_stance_profile(_active_acc_id)
+		_choreographer.body_morph_profile = _body_morph_id
 		_choreographer.limb_weight_mult = 0.44 if (state == 4 and _current_anim.begins_with("ual2/")) else 1.0
 		_choreographer.evaluate(
 			delta,
@@ -2250,7 +2251,7 @@ func _update_glb_pose(
 	# Universal ALL-HERO Attack HIPS Yaw Stabilizer:
 	# Guarantees NO attack clip (CMU / KayKit / UAL2 / Base) on ANY hero (Lee Sin, Luffy, Shanks, Law, Zed, Kaido, etc.)
 	# ever leaves the character twisted 70-135 deg sideways/backward during or after X->X / C combos!
-	if state == 4 and _skeleton != null and resolved_style != "spin_slash_360" and not _awakening_replace_human and not _awakening_hide_human:
+	if state == 4 and _skeleton != null and resolved_style != "spin_slash_360" and resolved_style != "aqua_rising_launch" and not _awakening_replace_human and not _awakening_hide_human:
 		var sh_l_i: int = _gimmick_bone_arm_l
 		var sh_r_i: int = _gimmick_bone_arm_r
 		if sh_l_i >= 0 and sh_r_i >= 0:
@@ -3963,18 +3964,21 @@ func _configure_body_morph_proportions(body_id: String) -> void:
 	_custom_bone_scales.clear()
 	match body_id:
 		BODY_MORPH.BODY_AGILE:
-			# Sleek, lean, unmistakable nimble silhouette (호리호리 날렵이) with crisp non-squished head!
-			_custom_body_vec = Vector3(0.84, 0.96, 0.84)
-			_register_custom_bone_scale(PackedStringArray(["DEF-head"]), Vector3(1.16, 1.02, 1.16))
+			# Ultra-lean skinny agile silhouette (진짜 홀쭉이 날렵이!) — narrow 0.66x frame + crisp natural head!
+			_custom_body_vec = Vector3(0.66, 1.05, 0.66)
+			_register_custom_bone_scale(PackedStringArray(["DEF-head"]), Vector3(1.34, 0.96, 1.34))
+			_register_custom_bone_scale(PackedStringArray(["DEF-hand.L", "DEF-hand.R"]), Vector3(1.20, 0.98, 1.20))
 		BODY_MORPH.BODY_HEAVY:
-			# Massive, thick, unmistakable powerhouse heavy bruiser (묵직한 뚱이) with crisp non-stretched head & fitted fists!
-			_custom_body_vec = Vector3(1.26, 1.08, 1.24)
-			_register_custom_bone_scale(PackedStringArray(["DEF-spine.001"]), Vector3(1.08, 1.00, 1.12))
-			_register_custom_bone_scale(PackedStringArray(["DEF-head"]), Vector3(0.74, 0.94, 0.74))
+			# Massive unmistakably fat powerhouse bruiser (진짜 좆돼지 뚱이!) — huge 1.44x frame + wide belly core + compact head!
+			_custom_body_vec = Vector3(1.44, 1.06, 1.44)
+			_register_custom_bone_scale(PackedStringArray(["DEF-spine.001"]), Vector3(1.22, 0.96, 1.28))
+			_register_custom_bone_scale(PackedStringArray(["DEF-head"]), Vector3(0.60, 0.92, 0.60))
 			_register_custom_bone_scale(PackedStringArray(["DEF-hand.L", "DEF-hand.R"]), Vector3(0.84, 0.92, 0.84))
 		_:
-			# Classic balanced fighting hero (표준 평범이!)
-			_custom_body_vec = Vector3(1.00, 1.00, 1.00)
+			# Athletic V-taper UFC MMA Fighter (진짜 UFC 파이터 평범이!) — defined broad upper torso + clean head!
+			_custom_body_vec = Vector3(1.02, 1.00, 1.00)
+			_register_custom_bone_scale(PackedStringArray(["DEF-spine.002"]), Vector3(1.12, 1.02, 1.08))
+			_register_custom_bone_scale(PackedStringArray(["DEF-head"]), Vector3(0.90, 0.98, 0.92))
 	_apply_custom_proportions_to_skeleton()
 
 func apply_body_morph_visuals(body_id: String, held_item_visual: Node3D = null) -> void:
@@ -4032,53 +4036,129 @@ func apply_body_morph_visuals(body_id: String, held_item_visual: Node3D = null) 
 
 	match body_id:
 		BODY_MORPH.BODY_AGILE:
-			# Sleek cyan athletic wrist & ankle wraps emphasizing agile kick/air-combo identity
-			var wrap_m := RIG_BUILDER.make_toon_mat(Color(0.12, 0.16, 0.24), Color(0.32, 0.90, 1.0), 0.24, 0.012)
-			var cyan_m := RIG_BUILDER.make_glow_mat(Color(0.26, 0.90, 1.0), 1.6, 0.85, 0.0)
+			# Skinny nimble fighter (홀쭉 날렵이): sleek cyan athletic wrist/ankle wraps + trailing twin cyan speed-scarf ribbons!
+			var wrap_m := RIG_BUILDER.make_toon_mat(Color(0.10, 0.14, 0.22), Color(0.32, 0.90, 1.0), 0.24, 0.012)
+			var cyan_m := RIG_BUILDER.make_glow_mat(Color(0.24, 0.92, 1.0), 1.7, 0.92, 0.0)
+			var scarf_m := RIG_BUILDER.make_toon_mat(Color(0.14, 0.78, 0.98), Color(0.55, 0.98, 1.0), 0.34, 0.013)
 			for hand_sock: Node3D in [left_hand_attach, right_hand_attach]:
 				if hand_sock == null:
 					continue
 				var w_root := Node3D.new()
 				w_root.name = "BodyAgileWrap"
 				hand_sock.add_child(w_root)
-				RIG_BUILDER.add_cyl(w_root, 0.062, 0.056, 0.125, Vector3(0.0, -0.075, -0.008), wrap_m, Vector3.ZERO, 12)
-				RIG_BUILDER.add_cyl(w_root, 0.066, 0.066, 0.022, Vector3(0.0, -0.042, -0.006), cyan_m, Vector3.ZERO, 12)
+				RIG_BUILDER.add_cyl(w_root, 0.060, 0.054, 0.125, Vector3(0.0, -0.075, -0.008), wrap_m, Vector3.ZERO, 12)
+				RIG_BUILDER.add_cyl(w_root, 0.064, 0.064, 0.022, Vector3(0.0, -0.042, -0.006), cyan_m, Vector3.ZERO, 12)
+			for foot_sock: Node3D in [left_foot_attach, right_foot_attach]:
+				if foot_sock == null:
+					continue
+				var fw := Node3D.new()
+				fw.name = "BodyAgileAnkleWrap"
+				foot_sock.add_child(fw)
+				RIG_BUILDER.add_cyl(fw, 0.058, 0.054, 0.11, Vector3(0.0, -0.07, -0.01), cyan_m, Vector3(90.0, 0.0, 0.0), 10)
+			if accessory_torso_attach != null:
+				var neck_ring := Node3D.new()
+				neck_ring.name = "BodyAgileScarfCollar"
+				accessory_torso_attach.add_child(neck_ring)
+				RIG_BUILDER.add_mesh(neck_ring, RIG_BUILDER.build_band_ring(0.145, 0.132, 0.068, 0.014, 18), scarf_m, Vector3(0.0, 0.425, 0.0))
+			if accessory_back_attach != null:
+				var sc_root := Node3D.new()
+				sc_root.name = "BodyAgileSpeedScarf"
+				accessory_back_attach.add_child(sc_root)
+				_add_box(sc_root, Vector3(0.095, 0.62, 0.018), Vector3(-0.07, -0.18, -0.12), scarf_m, Vector3(24.0, 0.0, -10.0))
+				_add_box(sc_root, Vector3(0.078, 0.50, 0.016), Vector3(0.08, -0.14, -0.10), cyan_m, Vector3(18.0, 0.0, 12.0))
 
 		BODY_MORPH.BODY_BALANCED:
-			# Classic crimson-black-gold fighting gloves (Kazama Jin / Sol Badguy martial silhouette!)
-			var crimson_m := RIG_BUILDER.make_toon_mat(Color(0.78, 0.12, 0.15), Color(1.0, 0.46, 0.34), 0.28, 0.013)
-			var cuff_m := RIG_BUILDER.make_toon_mat(Color(0.12, 0.13, 0.18), Color(0.34, 0.38, 0.50), 0.22, 0.012)
-			var gold_m := RIG_BUILDER.make_metal_mat(Color(0.95, 0.76, 0.22), 0.88, 0.20, Color(-1.0, 0.0, 0.0), 0.0, 0.008)
+			# Bare-chest UFC MMA Fighter (진짜 UFC 파이터 평범이!): red open-finger MMA gloves + black/red/gold UFC shorts waistband + white ankle tape!
+			var crimson_m := RIG_BUILDER.make_toon_mat(Color(0.84, 0.11, 0.14), Color(1.0, 0.44, 0.32), 0.28, 0.013)
+			var cuff_m := RIG_BUILDER.make_toon_mat(Color(0.10, 0.11, 0.15), Color(0.32, 0.36, 0.46), 0.22, 0.012)
+			var tape_m := RIG_BUILDER.make_toon_mat(Color(0.95, 0.94, 0.90), Color(1.0, 1.0, 0.98), 0.16, 0.010)
+			var gold_m := RIG_BUILDER.make_metal_mat(Color(0.96, 0.78, 0.22), 0.88, 0.20, Color(-1.0, 0.0, 0.0), 0.0, 0.008)
 			for hand_sock: Node3D in [left_hand_attach, right_hand_attach]:
 				if hand_sock == null:
 					continue
 				var g_root := Node3D.new()
-				g_root.name = "BodyBalancedGlove"
+				g_root.name = "BodyBalancedUFCGlove"
 				hand_sock.add_child(g_root)
-				_add_box(g_root, Vector3(0.114, 0.100, 0.094), Vector3(0.0, 0.008, 0.014), crimson_m)
-				_add_box(g_root, Vector3(0.098, 0.038, 0.030), Vector3(0.0, 0.038, 0.056), cuff_m)
-				RIG_BUILDER.add_cyl(g_root, 0.066, 0.058, 0.128, Vector3(0.0, -0.088, -0.010), cuff_m, Vector3.ZERO, 14)
-				for ki in 4:
-					var kx: float = lerpf(-0.036, 0.036, float(ki) / 3.0)
-					RIG_BUILDER.add_sphere(g_root, 0.015, Vector3(kx, 0.040, 0.062), gold_m)
+				# Iconic red padded UFC MMA glove over knuckles + black velcro wrist strap
+				_add_box(g_root, Vector3(0.118, 0.104, 0.096), Vector3(0.0, 0.006, 0.016), crimson_m)
+				_add_box(g_root, Vector3(0.102, 0.036, 0.030), Vector3(0.0, 0.042, 0.056), tape_m)
+				RIG_BUILDER.add_cyl(g_root, 0.068, 0.060, 0.132, Vector3(0.0, -0.090, -0.010), cuff_m, Vector3.ZERO, 14)
+				RIG_BUILDER.add_cyl(g_root, 0.072, 0.072, 0.024, Vector3(0.0, -0.065, -0.008), crimson_m, Vector3.ZERO, 14)
+			for foot_sock: Node3D in [left_foot_attach, right_foot_attach]:
+				if foot_sock == null:
+					continue
+				# Classic white Muay-Thai / UFC ankle wrap tape
+				var at_root := Node3D.new()
+				at_root.name = "BodyBalancedUFCAnkleTape"
+				foot_sock.add_child(at_root)
+				RIG_BUILDER.add_cyl(at_root, 0.062, 0.058, 0.125, Vector3(0.0, -0.068, -0.012), tape_m, Vector3(90.0, 0.0, 0.0), 12)
+				RIG_BUILDER.add_cyl(at_root, 0.064, 0.064, 0.020, Vector3(0.0, -0.022, -0.006), crimson_m, Vector3(90.0, 0.0, 0.0), 12)
+			if accessory_torso_attach != null:
+				# Crisp UFC fight-shorts black/red/gold waistband right at waist
+				var ufc_w := Node3D.new()
+				ufc_w.name = "BodyBalancedUFCWaistband"
+				accessory_torso_attach.add_child(ufc_w)
+				RIG_BUILDER.add_mesh(ufc_w, RIG_BUILDER.build_band_ring(0.178, 0.170, 0.068, 0.012, 22), cuff_m, Vector3(0.0, 0.022, 0.0))
+				RIG_BUILDER.add_mesh(ufc_w, RIG_BUILDER.build_band_ring(0.184, 0.178, 0.024, 0.010, 22), crimson_m, Vector3(0.0, 0.036, 0.0))
+				_add_box(ufc_w, Vector3(0.072, 0.044, 0.022), Vector3(0.0, 0.034, 0.178), gold_m)
 
 		BODY_MORPH.BODY_HEAVY:
-			# Clean fitted iron-amber bruiser knuckle wraps (zero oversized cannons, zero floating belt!)
-			var iron_m := RIG_BUILDER.make_metal_mat(Color(0.28, 0.24, 0.22), 0.78, 0.28, Color(-1.0, 0.0, 0.0), 0.0, 0.011)
-			var amber_m := RIG_BUILDER.make_toon_mat(Color(0.90, 0.56, 0.14), Color(1.0, 0.82, 0.36), 0.28, 0.012)
-			var gold_m := RIG_BUILDER.make_metal_mat(Color(0.96, 0.78, 0.24), 0.86, 0.22, Color(-1.0, 0.0, 0.0), 0.0, 0.008)
+			# Unmistakable Big-Belly Heavyweight Bruiser (진짜 좆돼지 뚱이!): sculpted 3D round belly + barrel chest + thick sumo/berserker belt + iron wraps!
+			var skin_col: Color = pal.get("skin", Color(0.92, 0.72, 0.56)) as Color
+			var belly_skin_m := RIG_BUILDER.make_toon_mat(skin_col, skin_col.lightened(0.24), 0.18, 0.015)
+			belly_skin_m.set_shader_parameter("material_surface_type", HERO_COLOR_SCRIPT.SURFACE_SKIN)
+			belly_skin_m.set_shader_parameter("sss_strength", 0.24)
+			var belt_m := RIG_BUILDER.make_toon_mat(Color(0.12, 0.10, 0.10), Color(0.36, 0.30, 0.26), 0.24, 0.015)
+			var iron_m := RIG_BUILDER.make_metal_mat(Color(0.26, 0.22, 0.20), 0.78, 0.28, Color(-1.0, 0.0, 0.0), 0.0, 0.012)
+			var amber_m := RIG_BUILDER.make_toon_mat(Color(0.92, 0.54, 0.12), Color(1.0, 0.82, 0.34), 0.28, 0.013)
+			var gold_m := RIG_BUILDER.make_metal_mat(Color(0.98, 0.78, 0.20), 0.88, 0.20, Color(-1.0, 0.0, 0.0), 0.0, 0.010)
+			if accessory_torso_attach != null:
+				var fat_root := Node3D.new()
+				fat_root.name = "BodyHeavyBigBelly"
+				accessory_torso_attach.add_child(fat_root)
+				# Sculpted protruding round beer-belly + thick flanks + broad barrel chest (blended in skin toon shader!)
+				var belly_mesh := SphereMesh.new()
+				belly_mesh.radius = 0.25
+				belly_mesh.height = 0.50
+				belly_mesh.radial_segments = 18
+				belly_mesh.rings = 12
+				var belly_mi := MeshInstance3D.new()
+				belly_mi.mesh = belly_mesh
+				belly_mi.material_override = belly_skin_m
+				belly_mi.position = Vector3(0.0, 0.075, 0.115)
+				belly_mi.scale = Vector3(1.16, 0.96, 1.08)
+				fat_root.add_child(belly_mi)
+				# Broad barrel chest / heavy pectorals
+				var chest_mi := MeshInstance3D.new()
+				chest_mi.mesh = belly_mesh
+				chest_mi.material_override = belly_skin_m
+				chest_mi.position = Vector3(0.0, 0.265, 0.055)
+				chest_mi.scale = Vector3(1.12, 0.72, 0.82)
+				fat_root.add_child(chest_mi)
+				# Thick left/right flanks (unmistakable wide chubby silhouette from front & back!)
+				for sx in [-1.0, 1.0]:
+					var flank_mi := MeshInstance3D.new()
+					flank_mi.mesh = belly_mesh
+					flank_mi.material_override = belly_skin_m
+					flank_mi.position = Vector3(sx * 0.145, 0.105, 0.015)
+					flank_mi.scale = Vector3(0.68, 0.78, 0.78)
+					fat_root.add_child(flank_mi)
+				# Thick lower-belly sumo/berserker waist belt + massive gold buckle
+				RIG_BUILDER.add_mesh(fat_root, RIG_BUILDER.build_band_ring(0.285, 0.268, 0.082, 0.016, 22), belt_m, Vector3(0.0, -0.020, 0.055))
+				RIG_BUILDER.add_mesh(fat_root, RIG_BUILDER.build_band_ring(0.292, 0.280, 0.028, 0.012, 22), amber_m, Vector3(0.0, -0.018, 0.055))
+				_add_box(fat_root, Vector3(0.115, 0.078, 0.036), Vector3(0.0, -0.018, 0.342), gold_m)
 			for hand_sock: Node3D in [left_hand_attach, right_hand_attach]:
 				if hand_sock == null:
 					continue
 				var hg_root := Node3D.new()
 				hg_root.name = "BodyHeavyGauntlet"
 				hand_sock.add_child(hg_root)
-				_add_box(hg_root, Vector3(0.112, 0.098, 0.092), Vector3(0.0, 0.008, 0.012), amber_m)
-				_add_box(hg_root, Vector3(0.096, 0.036, 0.028), Vector3(0.0, 0.036, 0.054), iron_m)
-				RIG_BUILDER.add_cyl(hg_root, 0.066, 0.060, 0.112, Vector3(0.0, -0.076, -0.008), iron_m, Vector3.ZERO, 12)
+				_add_box(hg_root, Vector3(0.120, 0.104, 0.098), Vector3(0.0, 0.008, 0.014), amber_m)
+				_add_box(hg_root, Vector3(0.102, 0.038, 0.030), Vector3(0.0, 0.038, 0.056), iron_m)
+				RIG_BUILDER.add_cyl(hg_root, 0.072, 0.066, 0.120, Vector3(0.0, -0.080, -0.008), iron_m, Vector3.ZERO, 12)
 				for ki in 3:
-					var kx: float = lerpf(-0.032, 0.032, float(ki) / 2.0)
-					RIG_BUILDER.add_sphere(hg_root, 0.015, Vector3(kx, 0.038, 0.060), gold_m)
+					var kx: float = lerpf(-0.034, 0.034, float(ki) / 2.0)
+					RIG_BUILDER.add_sphere(hg_root, 0.016, Vector3(kx, 0.040, 0.064), gold_m)
 
 	_cached_weapon_tip_z = _collect_max_local_z(right_hand_attach, Transform3D.IDENTITY) if right_hand_attach != null else 0.24
 	_cached_left_weapon_tip_z = _collect_max_local_z(left_hand_attach, Transform3D.IDENTITY) if left_hand_attach != null else 0.24

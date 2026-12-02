@@ -725,13 +725,15 @@ func refresh_mode_ui() -> void:
 		_dock_univ_btn.visible = false
 	if _dock_acc_container:
 		_dock_acc_container.visible = is_hq
+	if _quick_dock_sep:
+		_quick_dock_sep.visible = is_hq and not (is_instance_valid(_player) and _player.body_morph_id != "")
 	if _hud_help_lbl:
 		_hud_help_lbl.text = (
-			"[방향×2] 대시  |  [C] 약공격  |  [X] 강공격  |  [X+C] 가드  |  [Z+C/X] 락온 스킬  |  [F2] 동료교체  |  [Q] 각성"
+			"[방향×2] 대시  |  [V] 점프·공중시동  |  [C] 평타연타  |  [X] 강타  |  [X 꾹] 체형 D꾹  |  [X+C] 가드"
 			if is_tut else (
-			"[방향×2] 대시  |  [V] 점프/낙법  |  [C] 약  |  [X(꾹)] 강/브레이크  |  [X+C] 가드  |  [Z] 록온  |  [Q] 각성  |  [F1~F4] 덱교체"
+			"[방향×2] 대시  |  [V] 점프·공중시동  |  [C] 평타연타  |  [X] 강타  |  [X 꾹] 체형 D꾹  |  [X+C] 가드"
 			if is_hq else
-			"[방향×2] 대시  |  [V] 점프/낙법  |  [C] 약  |  [X(꾹)] 강/브레이크  |  [X+C] 가드  |  [Z] 록온  |  [Q] 각성  |  [F] 잡기  |  [F1~F4] 덱교체"
+			"[방향×2] 대시  |  [V] 점프·공중시동  |  [C] 평타연타  |  [X] 강타  |  [X 꾹] 체형 D꾹  |  [X+C] 가드  |  [F] 잡기"
 		))
 		call_deferred("_apply_responsive_layout")
 	if _mode_pill_lbl:
@@ -1479,17 +1481,35 @@ func _refresh_command_sheet() -> void:
 	elif _player.body_morph_id != "":
 		var bmeta := BODY_MORPH.get_body_meta(_player.body_morph_id)
 		var bcol: Color = bmeta.get("color", COL_CYAN) as Color
-		var bsp: Dictionary = _player.style_cfg.get("specials", {}) as Dictionary
 		if _cmd_sheet_title_lbl:
-			_cmd_sheet_title_lbl.text = "[%s] %s · 포괄 4스킬 변형" % [str(bmeta.get("role", "3체형")), str(bmeta.get("name", "날렵이"))]
-		rows = [
-			{"key": "C · X", "move": str(bmeta.get("combo_style", "체형 기본 콤보")), "col": COL_TEXT},
-			{"key": "A. Z+C", "move": str((bsp.get("a_s", {}) as Dictionary).get("label", "발차기")), "col": COL_CYAN},
-			{"key": "B. D+XC", "move": str((bsp.get("d_x", {}) as Dictionary).get("label", "돌진격")), "col": COL_GOLD},
-			{"key": "C. Z+X", "move": str((bsp.get("a_b", {}) as Dictionary).get("label", "강타/어퍼")), "col": COL_ORANGE},
-			{"key": "D. Z+XC", "move": str((bsp.get("a_x", {}) as Dictionary).get("label", "필살 슬램")), "col": bcol},
-			{"key": "F1~F3", "move": "1.날렵이 / 2.평범이 / 3.뚱이 실시간 교체", "col": Color(0.76, 0.88, 1.0)},
-		]
+			_cmd_sheet_title_lbl.text = "[%s] %s · 기본기 & D꾹" % [str(bmeta.get("role", "3체형")), str(bmeta.get("name", "날렵이"))]
+		if _player.body_morph_id == BODY_MORPH.BODY_AGILE:
+			rows = [
+				{"key": "C연타 / C→X", "move": "고속 콤보 → 아쿠아 라이징 띄우기!", "col": COL_TEXT},
+				{"key": "타격→V / Z+V", "move": "아쿠아 공중 시동! (적과 함께 상승!)", "col": COL_CYAN},
+				{"key": "X (꾹 · D꾹)", "move": "가브 아쿠아 라이징 킥! (공중 직결)", "col": COL_GOLD},
+				{"key": "V+C / V+X", "move": "공중 3연타 킥 → 공중 추가 바운딩!", "col": bcol},
+				{"key": "대시 C / X", "move": "로우 슬라이딩 → 질풍 상승 킥", "col": COL_ORANGE},
+				{"key": "Z+C/X/XC", "move": "선택형 공중 변형 스킬 (MP)", "col": Color(0.76, 0.88, 1.0)},
+			]
+		elif _player.body_morph_id == BODY_MORPH.BODY_HEAVY:
+			rows = [
+				{"key": "X (꾹 · D꾹)", "move": "세비지 대지 찍기!! (가브+땅긁+고딜!)", "col": COL_GOLD},
+				{"key": "C → C → C", "move": "헤비 3연 → 슈퍼아머 대지 땅찍!", "col": COL_TEXT},
+				{"key": "X → X", "move": "슈아 땅찍 슬램 → 홈런 넉백 크래시!", "col": COL_ORANGE},
+				{"key": "점프 V+X", "move": "바디프레스 땅찍! (크레이터+넉백)", "col": bcol},
+				{"key": "대시 C / X", "move": "배 박치기 / 버서커 불도저 (슈아!)", "col": COL_CRIMSON},
+				{"key": "Z+C/X/XC", "move": "선택형 대지 분쇄 스킬 (MP)", "col": Color(0.76, 0.88, 1.0)},
+			]
+		else:
+			rows = [
+				{"key": "C연타 / C→X", "move": "UFC 원투 → 도끼 내려찍기 바운딩!", "col": COL_TEXT},
+				{"key": "X (꾹 · D꾹)", "move": "가브 바운딩 도끼 찍기! (바닥 튕김)", "col": COL_GOLD},
+				{"key": "X → X → X", "move": "복부 그로기 → 바운딩 → 화염 붕권!", "col": COL_ORANGE},
+				{"key": "점프 V+C/X", "move": "공중 돌려차기 → 공중 바운딩 찍기!", "col": bcol},
+				{"key": "대시 C / X", "move": "나락쓸기(그로기) / 대시 바운딩!", "col": COL_CYAN},
+				{"key": "Z+C/X/XC", "move": "선택형 바운딩 연계 스킬 (MP)", "col": Color(0.76, 0.88, 1.0)},
+			]
 	else:
 		var acc_name := str(_player.accessory_cfg.get("name", ""))
 		var acc_univ := _universe_display_short(str(_player.accessory_cfg.get("universe", "")))
@@ -1945,7 +1965,7 @@ func _refresh_hud() -> void:
 			elif _player.body_morph_id != "":
 				var bmeta_hud := BODY_MORPH.get_body_meta(_player.body_morph_id)
 				_p_name_lbl.text = _format_player_hud_name(_player.fighter_name, str(bmeta_hud.get("name", acc_name)))
-				_p_acc_chip.text = "[3체형 · %s] F%d 슬롯 출전" % [str(bmeta_hud.get("role", "3체형")), clampi(sq_slot_now, 0, 2) + 1]
+				_p_acc_chip.text = "[3체형 · %s] 단일 출전" % str(bmeta_hud.get("role", "3체형"))
 			else:
 				var acc_univ: String = str(_player.accessory_cfg.get("universe", "원피스"))
 				var role_badge: String = CharacterStyleData.get_mercenary_role_badge(int(_player.accessory_id))
@@ -2142,11 +2162,12 @@ func _refresh_hud() -> void:
 				if not is_instance_valid(sb):
 					continue
 				if _player.body_morph_id != "":
-					sb.visible = (s_idx < 3)
+					# Wave 20: Hide real-time mid-match tag-swap buttons completely!
+					sb.visible = false
 					if s_idx < 3:
 						var bid_q := BODY_MORPH.get_body_id_by_slot(s_idx)
 						var bm_q := BODY_MORPH.get_body_meta(bid_q)
-						sb.text = "F%d %s" % [s_idx + 1, str(bm_q.get("short", "체형"))]
+						sb.text = "%s" % str(bm_q.get("short", "체형"))
 						_style_dock_btn(sb, bid_q == _player.body_morph_id, bm_q.get("color", COL_CYAN) as Color)
 				else:
 					sb.visible = true
@@ -3221,7 +3242,7 @@ func _build_in_match_hud(parent: Control) -> void:
 	bottom_wrap.add_child(key_bar)
 
 	var help_lbl := Label.new()
-	help_lbl.text = "[방향×2] 대시  |  [V] 점프/낙법  |  [C] 약  |  [X(꾹)] 강/브레이크  |  [X+C] 가드  |  [Z] 록온  |  [Q] 각성  |  [F1~F4] 덱교체"
+	help_lbl.text = "[방향×2] 대시  |  [V] 점프·공중시동  |  [C] 평타연타  |  [X] 강타  |  [X 꾹] 체형 D꾹  |  [X+C] 가드"
 	help_lbl.add_theme_font_size_override("font_size", 11)
 	help_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
 	_hud_help_lbl = help_lbl
@@ -4550,12 +4571,12 @@ func _build_lobby_screen(parent: Control) -> void:
 	deck_v.add_child(deck_hdr)
 
 	var deck_title := Label.new()
-	deck_title.text = "3체형 태그 덱 (F1~F3)"
+	deck_title.text = "3체형 캐릭터 선택 (단일 출전)"
 	UIShonenTheme.style_bold_label(deck_title, 13, Color(0.96, 0.88, 0.62), 0)
 	deck_hdr.add_child(deck_title)
 
 	_lobby_squad_hint_lbl = Label.new()
-	_lobby_squad_hint_lbl.text = "[F1] 슬롯 선택 중 · 오른쪽 정예 영웅 클릭 시 교체"
+	_lobby_squad_hint_lbl.text = "단일 출전 (실시간 교체 OFF) · C평타 · X꾹(D꾹) · V공중시동!"
 	_lobby_squad_hint_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lobby_squad_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_lobby_squad_hint_lbl.clip_text = true
@@ -4587,7 +4608,10 @@ func _build_lobby_screen(parent: Control) -> void:
 		sb.pressed.connect(func() -> void:
 			_lobby_selected_squad_slot = cap_slot
 			if is_instance_valid(_player):
-				_player.try_tag_switch_mercenary(cap_slot)
+				if cap_slot < 3:
+					_player.equip_body_morph(BODY_MORPH.get_body_id_by_slot(cap_slot), false)
+				else:
+					_player.try_tag_switch_mercenary(cap_slot)
 				_refresh_lobby_loadout_display()
 		)
 		squad_row.add_child(sb)
@@ -4614,7 +4638,7 @@ func _build_lobby_screen(parent: Control) -> void:
 		cv.add_child(r1)
 
 		var k_chip := Label.new()
-		k_chip.text = "F%d" % (slot_i + 1)
+		k_chip.text = "#%d" % (slot_i + 1)
 		k_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		UIShonenTheme.style_bold_label(k_chip, 11, COL_GOLD_SOFT, 0)
 		r1.add_child(k_chip)
@@ -5256,7 +5280,7 @@ func _refresh_lobby_loadout_display() -> void:
 			_lobby_univ_lbl.text = str(meta.get("gimmick", ""))
 		_lobby_univ_lbl.add_theme_color_override("font_color", Color(0.86, 0.90, 0.96, 1.0))
 	if _lobby_squad_hint_lbl:
-		_lobby_squad_hint_lbl.text = "[F1~F3] 체형 실시간 교체 · 같은 4스킬이 체형별로 자동 변형!"
+		_lobby_squad_hint_lbl.text = "단일 출전 (실시간 교체 OFF) · C평타 · X꾹(D꾹) · V공중시동!"
 
 	var sq := _get_sanitized_player_squad()
 	var slot_by_acc: Dictionary = {}
@@ -5290,8 +5314,8 @@ func _refresh_lobby_loadout_display() -> void:
 		var role_txt := str(hmeta.get("role", ""))
 		if _lobby_acc_badge_lbls.has(a_id):
 			var b_lbl: Label = _lobby_acc_badge_lbls[a_id]
-			b_lbl.text = ("F%d · %s" % [slot_num, role_txt]) if slot_num > 0 else role_txt
-			b_lbl.add_theme_color_override("font_color", COL_GOLD_SOFT if is_active else (Color(0.55, 0.88, 1.0) if slot_num > 0 else Color(0.68, 0.75, 0.88)))
+			b_lbl.text = ("출전 중 · %s" % role_txt) if is_active else role_txt
+			b_lbl.add_theme_color_override("font_color", COL_GOLD_SOFT if is_active else Color(0.68, 0.75, 0.88))
 		if _lobby_acc_card_bars.has(a_id):
 			(_lobby_acc_card_bars[a_id] as ColorRect).color = h_col if is_active else (h_col.darkened(0.35) if slot_num > 0 else Color(0.24, 0.30, 0.44, 0.70))
 		_style_clean_hero_card(_lobby_acc_btns[a_id], is_active, h_col)

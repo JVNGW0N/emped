@@ -5261,3 +5261,147 @@ static func spawn_elemental_hit_burst(
 		pmat.set_shader_parameter("dissolve", lerpf(0.26, 1.0, v))
 	, 0.0, 1.0, dur)
 	tw.chain().tween_callback(Callable(VfxHelper, "_recycle_parked_entry").bind(root, _pool_elem_hit, entry, 24))
+
+
+# ==============================================================================
+# Wave 20: Unmistakable Core Readability VFX (Air-Launch Vortex, Ground-Slam Crater, Bounce Ring)
+# ==============================================================================
+
+static func spawn_rising_launch_vortex(parent: Node, world_pos: Vector3, color: Color = Color(0.24, 0.94, 1.0), scale_mult: float = 1.0) -> void:
+	if not is_instance_valid(parent):
+		return
+	var floor_p := Vector3(world_pos.x, maxf(world_pos.y, 0.06), world_pos.z)
+	var sc := clampf(scale_mult, 0.7, 1.8)
+	var root := Node3D.new()
+	root.name = "RisingLaunchVortex"
+	parent.add_child(root)
+	root.global_position = floor_p
+
+	# 1) Sleek translucent cyan rising wind column (never obscures the fighter's kick silhouette!)
+	var col_mi := MeshInstance3D.new()
+	col_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	col_mi.mesh = _get_cached_cyl(0.10 * sc, 0.36 * sc, 3.2 * sc, 12)
+	var col_mat := StandardMaterial3D.new()
+	col_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	col_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	col_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	col_mat.albedo_color = Color(color.r * 0.9, color.g * 0.95, color.b, 0.30)
+	col_mi.material_override = col_mat
+	col_mi.position = Vector3(0.0, 0.65 * sc, 0.0)
+	col_mi.scale = Vector3(0.45, 0.25, 0.45)
+	root.add_child(col_mi)
+
+	# 2) 3 razor-thin rising spiral wind rings climbing skyward around the fighter!
+	var rings: Array[MeshInstance3D] = []
+	var ring_mat := StandardMaterial3D.new()
+	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ring_mat.albedo_color = Color(color.r, color.g, color.b, 0.68)
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.80
+	torus.outer_radius = 0.90
+	torus.rings = 18
+	torus.ring_segments = 8
+	for ri in 3:
+		var rmi := MeshInstance3D.new()
+		rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rmi.mesh = torus
+		rmi.material_override = ring_mat
+		var y0 := (0.18 + float(ri) * 0.46) * sc
+		var s0 := (0.58 + float(ri) * 0.20) * sc
+		rmi.position = Vector3(0.0, y0, 0.0)
+		rmi.rotation_degrees = Vector3(0.0, float(ri) * 45.0, 12.0 if ri % 2 == 0 else -12.0)
+		rmi.scale = Vector3(s0, 0.16, s0)
+		root.add_child(rmi)
+		rings.append(rmi)
+
+	spawn_hit_sparks(parent, floor_p + Vector3(0.0, 0.6, 0.0), color.lightened(0.25), 8, 2.4 * sc, 0.28, Vector3.UP)
+	var dur := 0.34
+	var tw := root.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(col_mi, "position:y", 2.05 * sc, dur).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(col_mi, "scale", Vector3(1.10, 1.15, 1.10), dur * 0.55).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(col_mat, "albedo_color:a", 0.0, dur * 0.72).set_delay(dur * 0.28)
+	for ri in rings.size():
+		var rmi := rings[ri]
+		var y_end := (2.35 + float(ri) * 0.68) * sc
+		var s_end := (1.30 + float(ri) * 0.28) * sc
+		tw.tween_property(rmi, "position:y", y_end, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(rmi, "rotation_degrees:y", rmi.rotation_degrees.y + 240.0, dur)
+		tw.tween_property(rmi, "scale", Vector3(s_end, 0.10, s_end), dur).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(ring_mat, "albedo_color:a", 0.0, dur * 0.65).set_delay(dur * 0.35)
+	tw.chain().tween_callback(root.queue_free)
+
+
+static func spawn_ground_slam_impact(
+	parent: Node,
+	world_pos: Vector3,
+	facing_dir: Vector3,
+	color: Color = Color(1.0, 0.46, 0.10),
+	radius: float = 3.2,
+	is_heavy: bool = true
+) -> void:
+	if not is_instance_valid(parent):
+		return
+	var floor_p := Vector3(world_pos.x, 0.10, world_pos.z)
+	var fwd := Vector3(facing_dir.x, 0.0, facing_dir.z)
+	fwd = fwd.normalized() if fwd.length_squared() > 0.001 else Vector3.FORWARD
+	var rad := maxf(radius, 1.6)
+
+	# 1) Vertical downward smash arc slicing straight down into the arena floor!
+	spawn_slash_arc_exact(parent, floor_p + Vector3(0.0, 1.25, 0.0), fwd, color, rad * 0.92, 0.28 if is_heavy else 0.22, 88.0, "flame" if is_heavy else "martial_impact")
+	# 2) Glowing floor crater decal + double concentric shockwave ring!
+	spawn_floor_decal(parent, floor_p, rad * 1.05, "magma" if is_heavy else "blast", 2.4 if is_heavy else 1.5, color)
+	spawn_shockwave_ring_exact(parent, floor_p + Vector3(0.0, 0.08, 0.0), color, rad * 1.08, 0.34 if is_heavy else 0.26)
+	spawn_shockwave_ring_exact(parent, floor_p + Vector3(0.0, 0.14, 0.0), Color(1.0, 0.92, 0.48), rad * 0.72, 0.24)
+	spawn_burst(parent, floor_p + Vector3(0.0, 0.48, 0.0), color, 0.68 if is_heavy else 0.46, rad * 0.92, 0.30)
+
+	# 3) Chunky basalt rock debris bursting up & outward from the smashed floor!
+	var root := Node3D.new()
+	root.name = "GroundSlamDebris"
+	parent.add_child(root)
+	root.global_position = floor_p
+	var rock_mesh := BoxMesh.new()
+	rock_mesh.size = Vector3(0.28, 0.22, 0.26) if is_heavy else Vector3(0.20, 0.16, 0.18)
+	var rock_mat := StandardMaterial3D.new()
+	rock_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rock_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rock_mat.albedo_color = Color(0.26, 0.22, 0.20, 0.96)
+	rock_mat.emission_enabled = true
+	rock_mat.emission = color
+	rock_mat.emission_energy_multiplier = 0.65 if is_heavy else 0.40
+	var rock_cnt := 7 if is_heavy else 5
+	var dur := 0.46 if is_heavy else 0.34
+	var tw := root.create_tween()
+	tw.set_parallel(true)
+	for i in rock_cnt:
+		var ang := (TAU * float(i) / float(rock_cnt)) + randf_range(-0.22, 0.22)
+		var out_dir := Vector3(cos(ang), 0.0, sin(ang))
+		var rmi := MeshInstance3D.new()
+		rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rmi.mesh = rock_mesh
+		rmi.material_override = rock_mat
+		var s_r := randf_range(0.75, 1.45)
+		rmi.scale = Vector3(s_r, s_r * 0.85, s_r * 0.95)
+		rmi.position = out_dir * (0.28 * rad) + Vector3(0.0, 0.12, 0.0)
+		rmi.rotation_degrees = Vector3(randf_range(0, 180), randf_range(0, 180), randf_range(0, 180))
+		root.add_child(rmi)
+		var peak_p := out_dir * (rad * randf_range(0.55, 0.92)) + Vector3(0.0, randf_range(1.15, 2.20) if is_heavy else randf_range(0.85, 1.55), 0.0)
+		var land_p := out_dir * (rad * randf_range(0.82, 1.18)) + Vector3(0.0, 0.08, 0.0)
+		tw.tween_property(rmi, "position:x", land_p.x, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(rmi, "position:z", land_p.z, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(rmi, "position:y", peak_p.y, dur * 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(rmi, "position:y", land_p.y, dur * 0.56).set_delay(dur * 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(rmi, "rotation_degrees", rmi.rotation_degrees + Vector3(260.0, 190.0, 220.0), dur)
+	tw.tween_property(rock_mat, "albedo_color:a", 0.0, dur * 0.35).set_delay(dur * 0.65)
+	tw.chain().tween_callback(root.queue_free)
+
+
+static func spawn_bounce_ring(parent: Node, world_pos: Vector3, color: Color = Color(1.0, 0.52, 0.18), radius: float = 2.6) -> void:
+	if not is_instance_valid(parent):
+		return
+	var floor_p := Vector3(world_pos.x, 0.12, world_pos.z)
+	spawn_shockwave_ring_exact(parent, floor_p, color, radius, 0.28)
+	spawn_shockwave_ring_exact(parent, floor_p + Vector3(0.0, 0.12, 0.0), Color(1.0, 0.90, 0.38), radius * 0.62, 0.22)
+	spawn_hit_sparks(parent, floor_p + Vector3(0.0, 0.24, 0.0), color.lightened(0.28), 7, 2.2, 0.24, Vector3.UP)

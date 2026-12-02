@@ -1843,7 +1843,7 @@ func _start_shader_warmup_pass() -> void:
 
 	var warmup_root := Node3D.new()
 	warmup_root.name = "ShaderWarmupPass"
-	effects_node.add_child(warmup_root)
+	add_child(warmup_root)
 	var canvas_warmup := CanvasLayer.new()
 	canvas_warmup.name = "ShaderWarmupCanvas"
 	canvas_warmup.layer = -5
@@ -1896,6 +1896,11 @@ func _start_shader_warmup_pass() -> void:
 		_web_notify_boot("window.__empedSetStage && window.__empedSetStage('shaders', %d, %d)" % [idx, total_shaders])
 
 	# Emit 1 tiny invisible GPUParticles3D for 1 frame to warm up first-hit particle pipeline
+	if not is_inside_tree() or not is_instance_valid(warmup_root):
+		if is_instance_valid(canvas_warmup):
+			canvas_warmup.queue_free()
+		_web_notify_boot("window.__empedFinishBoot && window.__empedFinishBoot()")
+		return
 	var cam_fin := get_viewport().get_camera_3d()
 	if cam_fin != null:
 		warmup_root.global_transform = cam_fin.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -1.2))

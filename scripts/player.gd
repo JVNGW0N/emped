@@ -231,21 +231,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if net_client_puppet:
-		if event.is_action_pressed("style_brawler"): request_remote_tag_switch(0)
-		elif event.is_action_pressed("style_spy"): request_remote_tag_switch(1)
-		elif event.is_action_pressed("style_esper"): request_remote_tag_switch(2)
-		elif event.is_action_pressed("style_wind"): request_remote_tag_switch(3)
-		elif training_infinite_mp and event.is_action_pressed("equip_gauntlet"): _queue_net_act("acc_0")
-		elif training_infinite_mp and event.is_action_pressed("equip_blade"): _queue_net_act("acc_1")
-		elif training_infinite_mp and event.is_action_pressed("equip_hammer"): _queue_net_act("acc_2")
-		elif training_infinite_mp and event.is_action_pressed("equip_lightning"): _queue_net_act("acc_3")
-		elif training_infinite_mp and event.is_action_pressed("equip_katana"): _queue_net_act("acc_4")
-		elif training_infinite_mp and event.is_action_pressed("equip_rubber"): _queue_net_act("acc_5")
-		elif training_infinite_mp and event.is_action_pressed("equip_rasengan"): _queue_net_act("acc_6")
-		elif training_infinite_mp and event.is_action_pressed("equip_magma"): _queue_net_act("acc_7")
-		elif training_infinite_mp and event.is_action_pressed("equip_ice"): _queue_net_act("acc_8")
-		elif training_infinite_mp and event.is_action_pressed("equip_light"): _queue_net_act("acc_9")
-		elif event.is_action_pressed("jump"): _queue_net_act("jump")
+		if body_morph_id == "" and event.is_action_pressed("style_brawler"): request_remote_tag_switch(0)
+		elif body_morph_id == "" and event.is_action_pressed("style_spy"): request_remote_tag_switch(1)
+		elif body_morph_id == "" and event.is_action_pressed("style_esper"): request_remote_tag_switch(2)
+		elif body_morph_id == "" and event.is_action_pressed("style_wind"): request_remote_tag_switch(3)
+		elif training_infinite_mp and body_morph_id == "" and event.is_action_pressed("equip_gauntlet"): _queue_net_act("acc_0")
+		elif training_infinite_mp and body_morph_id == "" and event.is_action_pressed("equip_blade"): _queue_net_act("acc_1")
+		elif training_infinite_mp and body_morph_id == "" and event.is_action_pressed("equip_hammer"): _queue_net_act("acc_2")
+		elif training_infinite_mp and body_morph_id == "" and event.is_action_pressed("equip_lightning"): _queue_net_act("acc_3")
+		elif training_infinite_mp and body_morph_id == "" and event.is_action_pressed("equip_katana"): _queue_net_act("acc_4")
+		elif training_infinite_mp and body_morph_id == "" and event.is_action_pressed("equip_rubber"): _queue_net_act("acc_5")
+		elif training_infinite_mp and body_morph_id == "" and event.is_action_pressed("equip_rasengan"): _queue_net_act("acc_6")
+		elif training_infinite_mp and body_morph_id == "" and event.is_action_pressed("equip_magma"): _queue_net_act("acc_7")
+		elif training_infinite_mp and body_morph_id == "" and event.is_action_pressed("equip_ice"): _queue_net_act("acc_8")
+		elif training_infinite_mp and body_morph_id == "" and event.is_action_pressed("equip_light"): _queue_net_act("acc_9")
+		elif event.is_action_pressed("jump"): _queue_net_act("aim_jump" if _is_aim_held() else "jump")
 		elif event.is_action_pressed("grab"): _queue_net_act("grab")
 		elif event.is_action_pressed("attack_weak"):
 			if _xc_pending_key == "x":
@@ -283,46 +283,49 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_Q:
 		try_activate_awakening()
 		return
-	if event.is_action_pressed("style_brawler"):
+	if body_morph_id == "" and event.is_action_pressed("style_brawler"):
 		try_tag_switch_mercenary(0)
-	elif event.is_action_pressed("style_spy"):
+	elif body_morph_id == "" and event.is_action_pressed("style_spy"):
 		try_tag_switch_mercenary(1)
-	elif event.is_action_pressed("style_esper"):
+	elif body_morph_id == "" and event.is_action_pressed("style_esper"):
 		try_tag_switch_mercenary(2)
-	elif event.is_action_pressed("style_wind"):
+	elif body_morph_id == "" and event.is_action_pressed("style_wind"):
 		try_tag_switch_mercenary(3)
-	elif event.is_action_pressed("equip_gauntlet"):
+	elif body_morph_id == "" and event.is_action_pressed("equip_gauntlet"):
 		if training_infinite_mp and can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
-	elif event.is_action_pressed("equip_blade"):
+	elif body_morph_id == "" and event.is_action_pressed("equip_blade"):
 		if training_infinite_mp and can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.CYBER_BLADE)
-	elif event.is_action_pressed("equip_hammer"):
+	elif body_morph_id == "" and event.is_action_pressed("equip_hammer"):
 		if training_infinite_mp and can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.GRAVITY_HAMMER)
-	elif event.is_action_pressed("equip_lightning"):
+	elif body_morph_id == "" and event.is_action_pressed("equip_lightning"):
 		if training_infinite_mp and can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.LIGHTNING_CLAW)
-	elif event.is_action_pressed("equip_katana"):
+	elif body_morph_id == "" and event.is_action_pressed("equip_katana"):
 		if training_infinite_mp and can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.WIND_KATANA)
-	elif event.is_action_pressed("equip_rubber"):
+	elif body_morph_id == "" and event.is_action_pressed("equip_rubber"):
 		if training_infinite_mp and can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.RUBBER_FIST)
-	elif event.is_action_pressed("equip_rasengan"):
+	elif body_morph_id == "" and event.is_action_pressed("equip_rasengan"):
 		if training_infinite_mp and can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.RASENGAN_SCROLL)
-	elif event.is_action_pressed("equip_magma"):
+	elif body_morph_id == "" and event.is_action_pressed("equip_magma"):
 		if training_infinite_mp and can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.ADMIRAL_MAGMA)
-	elif event.is_action_pressed("equip_ice"):
+	elif body_morph_id == "" and event.is_action_pressed("equip_ice"):
 		if training_infinite_mp and can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.ADMIRAL_ICE)
-	elif event.is_action_pressed("equip_light"):
+	elif body_morph_id == "" and event.is_action_pressed("equip_light"):
 		if training_infinite_mp and can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.ADMIRAL_LIGHT)
 	elif event.is_action_pressed("jump"):
-		try_jump()
+		if _is_aim_held() and body_morph_id != "":
+			try_aqua_rising_launch()
+		else:
+			try_jump()
 	elif event.is_action_pressed("grab"):
 		try_grab()
 	elif event.is_action_pressed("attack_weak"):

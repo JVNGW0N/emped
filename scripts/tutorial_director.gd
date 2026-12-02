@@ -52,10 +52,10 @@ const STEP_DEFS: Array[Dictionary] = [
 	{
 		"step": 6,
 		"total": 6,
-		"title": "4인 덱 동료 교체 & 각성",
-		"keycaps": ["F2 또는 2", "Q"],
-		"desc": "[F2] 또는 [2] 키로 덱의 다른 용병으로 교체한 뒤, [Q] 키로 각성 변신하세요!",
-		"hint": "Tip. 전투 중에도 F1~F4 키로 4명의 용병을 실시간으로 바꿔가며 싸울 수 있습니다.",
+		"title": "체형 D꾹 강타 & 각성",
+		"keycaps": ["X (꾹)", "Q"],
+		"desc": "[X] 키를 꾹 눌러 체형 D꾹(아쿠아 띄우기/땅찍)을 발동한 뒤, [Q] 키로 각성하세요!",
+		"hint": "Tip. 날렵이는 X꾹/타격→V로 공중시동, 평범이는 바운딩, 뚱이는 세비지 땅찍이 나갑니다!",
 	},
 ]
 
@@ -178,6 +178,21 @@ func _enter_step(idx: int) -> void:
 
 	if is_instance_valid(_dummy):
 		_dummy.hp = _dummy.max_hp
+		_dummy.guard_hp = _dummy.max_guard_hp
+		_dummy.state = FighterBase.State.IDLE
+		_dummy.velocity = Vector3.ZERO
+		_dummy.knockback_vel = Vector3.ZERO
+		_dummy._hitstun_timer = 0.0
+		_dummy._pending_knockdown = false
+		_dummy._pending_ground_bounce = false
+		_dummy._ground_bounce_done = false
+		_dummy._victim_combo_hits = 0
+		_dummy._victim_stun_accum = 0.0
+		_dummy._victim_ips_kd_forced = false
+		_dummy._down_otg_used = false
+		_dummy._down_hit_recovery = false
+		_dummy.invincible_timer = 0.0
+		_dummy.wakeup_invincible_timer = 0.0
 		_step2_prev_dummy_hp = _dummy.hp
 		_step3_prev_dummy_hp = _dummy.hp
 		# Keep dummy peacefully within quick strike distance for melee steps
@@ -396,7 +411,15 @@ func _tick_step6() -> void:
 	_player.awakening_used_this_round = false
 	if not _player.is_awakened:
 		_player.awakening_gauge = 100.0
-	if _player.squad_slot_idx != _step6_start_slot or int(_player.accessory_id) != _step6_start_acc or _player.squad_version != _step6_start_sq_ver:
+	var mv_id := str(_player._active_move.get("id", ""))
+	if (
+		_player.state == FighterBase.State.CHARGING
+		or mv_id.find("charge") >= 0
+		or mv_id == "aqua_v_launch"
+		or _player.squad_slot_idx != _step6_start_slot
+		or int(_player.accessory_id) != _step6_start_acc
+		or _player.squad_version != _step6_start_sq_ver
+	):
 		_step6_tagged = true
 	if _player.is_awakened:
 		_step6_awakened = true

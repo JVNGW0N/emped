@@ -36,11 +36,11 @@ func _run() -> void:
 
 		var screen := Rect2(Vector2(-1, -1), Vector2(sz) + Vector2(2, 2))
 
-		# Verify Pure Mercenary HUD (Elite-6 4-slot squad, zero legacy class wording)
-		main.player.try_tag_switch_mercenary(1)
+		# Verify Single-Character 3-Body HUD (zero mid-match tag swap clutter, zero legacy class wording)
+		main.player.equip_body_morph("body_balanced", true)
 		await process_frame
 
-		# 1) Check In-Match HUD with Elite-6 Mercenary Squad F1~F4 + HUD left/center non-overlap
+		# 1) Check In-Match HUD + HUD left/center non-overlap
 		main.hud.close_all_modals()
 		main.hud._rebuild_dock_accessories()
 		await process_frame
@@ -49,9 +49,9 @@ func _run() -> void:
 		if p_name_txt.contains("스파이") or not p_name_txt.contains("평범이"):
 			failed += 1
 			printerr("[HUD PURE MERC NAME] %s -> %s" % [str(sz), p_name_txt])
-		if main.hud._quick_squad_btns.size() != 4 or not main.hud._quick_squad_btns[1].text.contains("평범이"):
+		if main.hud._quick_squad_btns.size() != 4 or main.hud._quick_squad_btns[0].visible:
 			failed += 1
-			printerr("[HUD SQUAD DOCK] Expected 4 squad btns with F2 평범이 at %s" % str(sz))
+			printerr("[HUD NO MIDMATCH SWAP] Expected mid-match tag-swap dock hidden in 3-Body mode at %s" % str(sz))
 		if p_name_txt.contains("강화+") or (main.hud._p_mp_decay_chip != null and main.hud._p_mp_decay_chip.visible):
 			failed += 1
 			printerr("[HUD CLEAN CHECK] Unexpected enhancement badge or MP decay warning at %s -> %s" % [str(sz), p_name_txt])
@@ -112,8 +112,8 @@ func _run() -> void:
 		main.start_mode(MainGame.GameMode.HQ_TRAINING)
 		await process_frame
 
-		# 2) Check Clean Elite-6 Main Lobby (6 hero cards, 4-slot squad, 0 enhancement/currency clutter, chat focus)
-		main.player.try_tag_switch_mercenary(0)
+		# 2) Check Clean 3-Body Main Lobby (3 body cards, 0 enhancement/currency clutter, chat focus)
+		main.player.equip_body_morph("body_agile", true)
 		main.hud.show_lobby()
 		main.hud.set_lobby_main_tab("normal")
 		await process_frame

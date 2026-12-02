@@ -113,19 +113,19 @@ func _run() -> void:
 	_assert(
 		main.hud._lobby_squad_btns.size() == 4
 		and main.hud._lobby_squad_hint_lbl != null
-		and main.hud._lobby_squad_hint_lbl.text.find("F1") >= 0
+		and main.hud._lobby_squad_hint_lbl.text.find("실시간 교체 OFF") >= 0
 		and main.hud._lobby_acc_btns.size() == 3
 		and cur_sq.size() == 4
 		and int(cur_sq[0]) == int(exp_sq[0])
 		and int(cur_sq[1]) == int(exp_sq[1])
 		and int(cur_sq[2]) == int(exp_sq[2]),
 		"lobby_3body_deck_and_3_body_morphs",
-		"acc_btns=%d squad=%s" % [main.hud._lobby_acc_btns.size(), str(cur_sq)]
+		"acc_btns=%d squad=%s hint=%s" % [main.hud._lobby_acc_btns.size(), str(cur_sq), main.hud._lobby_squad_hint_lbl.text]
 	)
 	var badge_cnt := 0
 	for a_id in main.hud._lobby_acc_badge_lbls.keys():
 		var bl: Label = main.hud._lobby_acc_badge_lbls[a_id]
-		if bl.text.begins_with("F"):
+		if bl.text.strip_edges() != "":
 			badge_cnt += 1
 	_assert(
 		badge_cnt == 3,
@@ -216,7 +216,11 @@ func _run() -> void:
 	await _tick_physics(45)
 	_assert(main.tutorial.current_step == 3, "tutorial_step3_to_step4_strong_attack", "step=%d" % main.tutorial.current_step)
 
-	# Step 4 -> 5: Real X+C Guard stance
+	# Step 4 -> 5: Real X+C Guard stance (wait for player to touch floor if Step 3 launched skyward!)
+	for _lw in 40:
+		if main.player.is_on_floor():
+			break
+		await physics_frame
 	main.player.state = FighterBase.State.IDLE
 	Input.action_press("attack_weak")
 	Input.action_press("attack_strong")
@@ -235,17 +239,20 @@ func _run() -> void:
 	await _tick_physics(38)
 	_assert(main.tutorial.current_step == 5, "tutorial_step5_to_step6_lockon_skill", "step=%d" % main.tutorial.current_step)
 
-	# Step 6 -> Complete: Real Squad Tag Switch + Awakening
+	# Step 6 -> Complete: Body Charge D꾹 + Awakening (no mid-match tag swap!)
 	main.player.state = FighterBase.State.IDLE
-	main.player.try_tag_switch_mercenary(1)
-	await _tick_physics(12)
+	main.player.start_charge_strong()
+	await _tick_physics(22)
+	main.player.release_charge_strong()
+	await _tick_physics(24)
+	main.player.state = FighterBase.State.IDLE
 	main.player.awakening_gauge = 100.0
 	main.player.try_activate_awakening()
 	await _tick_physics(45)
 	_assert(
 		main.tutorial.completed and not main.is_tutorial_active()
 		and main.hud._tutorial_complete_overlay != null and main.hud._tutorial_complete_overlay.visible,
-		"tutorial_step6_tag_and_awaken_completes_tutorial"
+		"tutorial_step6_charge_and_awaken_completes_tutorial"
 	)
 
 	# ------------------------------------------------------------------

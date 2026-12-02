@@ -1967,6 +1967,62 @@ func _run_all() -> void:
 		]
 	)
 
+	# 62B) Wave 20: No Mid-Match Swap + High Jump & Floor-Pinned Shadow + Aqua V Air-Launch + Heavy Savage D꾹 Ground Slam
+	player.equip_body_morph(BODY_MORPH.BODY_AGILE, true)
+	enemy.equip_body_morph(BODY_MORPH.BODY_BALANCED, true)
+	var no_swap_ok: bool = (not player.try_tag_switch_mercenary(1)) and (player.body_morph_id == BODY_MORPH.BODY_AGILE)
+	player.reset_for_match(Vector3(-2.5, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(2.5, 0.05, 0.0), Vector3.LEFT)
+	(enemy as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
+	enemy._ai_attack_cooldown = 999.0
+	await _step(4)
+	player.try_jump()
+	var jump_peak_y := 0.0
+	var shadow_pinned := true
+	for _jf in 30:
+		await _step(1)
+		jump_peak_y = maxf(jump_peak_y, player.global_position.y)
+		if player._ground_shadow == null or player._ground_shadow.global_position.y > 0.25:
+			shadow_pinned = false
+	# Agile Aqua V Air-Launch lifts BOTH player and enemy skyward together!
+	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
+	await _step(4)
+	player.try_aqua_rising_launch()
+	var both_p_y := 0.0
+	var both_e_y := 0.0
+	for _af in 32:
+		await _step(1)
+		both_p_y = maxf(both_p_y, player.global_position.y)
+		both_e_y = maxf(both_e_y, enemy.global_position.y)
+	# Heavy Savage Berserker D꾹 (X hold -> release) breaks guard & slams for massive damage!
+	player.equip_body_morph(BODY_MORPH.BODY_HEAVY, true)
+	player.reset_for_match(Vector3(-0.8, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.8, 0.05, 0.0), Vector3.LEFT)
+	enemy.max_hp = 200.0
+	enemy.hp = 200.0
+	await _step(4)
+	enemy.try_guard(true)
+	player.start_charge_strong()
+	await _step(24)
+	player.release_charge_strong()
+	await _step(32)
+	var heavy_d_dmg := 200.0 - enemy.hp
+	var heavy_d_crushed := enemy._is_guard_crushed or enemy.state in [FighterBase.State.STUNNED, FighterBase.State.DOWNED]
+	_assert(
+		no_swap_ok
+		and jump_peak_y >= 2.2
+		and shadow_pinned
+		and both_p_y >= 1.2
+		and both_e_y >= 1.2
+		and heavy_d_dmg >= 9.0
+		and heavy_d_crushed,
+		"wave20_single_hero_jump_shadow_aqua_launch_and_savage_d_slam",
+		"no_swap=%s jump_y=%.2f sh_pin=%s aqua_p=%.2f aqua_e=%.2f hvy_d_dmg=%.1f crush=%s" % [
+			str(no_swap_ok), jump_peak_y, str(shadow_pinned), both_p_y, both_e_y, heavy_d_dmg, str(heavy_d_crushed)
+		]
+	)
+
 	# 63) Wave 15A: Kneel Stagger (x1, charge_break, Shanks Z+X) + Crisp 3-Beat Phase Telemetry
 	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
 	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
