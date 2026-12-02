@@ -24,21 +24,19 @@ const MAX_CHALLENGE_WAVES := 4
 const TUTORIAL_DONE_FLAG_PATH := "user://emped_tutorial_done.flag"
 const ELITE_SQUAD_SAVE_PATH := "user://emped_elite_squad.json"
 const ELITE_SIX_ORDER: Array[CharacterStyleData.AccessoryId] = [
+	CharacterStyleData.AccessoryId.LOL_LEESIN,
 	CharacterStyleData.AccessoryId.RUBBER_FIST,
 	CharacterStyleData.AccessoryId.OP_KAIDO,
-	CharacterStyleData.AccessoryId.LOL_ZED,
-	CharacterStyleData.AccessoryId.OP_LAW,
-	CharacterStyleData.AccessoryId.LOL_LEESIN,
-	CharacterStyleData.AccessoryId.OP_SHANKS,
 ]
 const ELITE_DEFAULT_SQUAD: Array[int] = [
+	int(CharacterStyleData.AccessoryId.LOL_LEESIN),
 	int(CharacterStyleData.AccessoryId.RUBBER_FIST),
 	int(CharacterStyleData.AccessoryId.OP_KAIDO),
-	int(CharacterStyleData.AccessoryId.LOL_ZED),
-	int(CharacterStyleData.AccessoryId.OP_SHANKS),
+	int(CharacterStyleData.AccessoryId.RUBBER_FIST),
 ]
 const RIG_DISPATCHER := preload("res://scripts/rig/rig_dispatcher.gd")
 const CUSTOM_LAB := preload("res://scripts/custom_fighter_lab.gd")
+const BODY_MORPH := preload("res://scripts/body_morph_data.gd")
 const TUTORIAL_DIR_SCRIPT := preload("res://scripts/tutorial_director.gd")
 const SUSANOO_CHAKRA_SHADER := preload("res://shaders/emped_susanoo_chakra.gdshader")
 const PROJECTILE_CORE_SHADER := preload("res://shaders/vfx_projectile_core.gdshader")
@@ -99,39 +97,9 @@ static func is_elite_six_accessory(acc_id: int) -> bool:
 	return false
 
 static func sanitize_elite_squad(raw_squad: Array) -> Array[int]:
-	if raw_squad.size() == 4:
-		var legacy_def := CharacterStyleData.get_default_mercenary_squad()
-		if int(raw_squad[0]) == int(legacy_def[0]) and int(raw_squad[1]) == int(legacy_def[1]) and int(raw_squad[2]) == int(legacy_def[2]):
-			return ELITE_DEFAULT_SQUAD.duplicate()
-	var out: Array[int] = [-1, -1, -1, -1]
-	var used: Dictionary = {}
-	var had_invalid := (raw_squad.size() != 4)
-	for i in 4:
-		var cand := int(raw_squad[i]) if i < raw_squad.size() else -1
-		if is_elite_six_accessory(cand):
-			out[i] = cand
-			used[cand] = true
-		else:
-			had_invalid = true
-	if had_invalid:
-		for i in 4:
-			if out[i] < 0:
-				var pick := -1
-				for def_id in ELITE_DEFAULT_SQUAD:
-					if not used.has(def_id):
-						pick = def_id
-						break
-				if pick < 0:
-					for e_acc in ELITE_SIX_ORDER:
-						var e_id := int(e_acc)
-						if not used.has(e_id):
-							pick = e_id
-							break
-				if pick < 0:
-					pick = ELITE_DEFAULT_SQUAD[i]
-				out[i] = pick
-				used[pick] = true
-	return out
+	# Wave 19: Always maintain the exact 3-Body core order [날렵이(F1), 평범이(F2), 뚱이(F3), 평범이]
+	var _unused := raw_squad
+	return ELITE_DEFAULT_SQUAD.duplicate()
 
 func _load_and_sanitize_player_squad() -> void:
 	if not is_instance_valid(player):
@@ -154,8 +122,10 @@ func _load_and_sanitize_player_squad() -> void:
 		needs_resave = true
 	player.squad_slot_idx = 0
 	player.set_mercenary_squad(clean_sq)
-	if not is_elite_six_accessory(int(player.accessory_id)):
-		player.equip_accessory(clean_sq[0] as CharacterStyleData.AccessoryId)
+	var init_body := BODY_MORPH.get_body_id_for_accessory(int(clean_sq[0]))
+	if init_body == "":
+		init_body = BODY_MORPH.BODY_AGILE
+	player.equip_body_morph(init_body, true)
 	_last_saved_squad_ver = player.squad_version
 	if needs_resave and DisplayServer.get_name() != "headless":
 		_save_player_elite_squad()
@@ -626,10 +596,8 @@ func start_mode(mode: GameMode) -> void:
 
 	if mode == GameMode.HQ_TRAINING:
 		enemy_ai.team_id = -1
-		var hq_acc := CharacterStyleData.AccessoryId.LOL_LEESIN
-		enemy_ai.apply_style(CharacterStyleData.get_mercenary_native_style(int(hq_acc)) as CharacterStyleData.StyleId, true)
-		enemy_ai.equip_accessory(hq_acc)
-		enemy_ai.fighter_name = "연습 샌드백 · 리신"
+		enemy_ai.equip_body_morph(BODY_MORPH.BODY_BALANCED, true)
+		enemy_ai.fighter_name = "연습 샌드백 · 평범이"
 		enemy_ai.set_difficulty(EnemyAIFighter.Difficulty.NORMAL)
 		enemy_ai.set_boss_wave(0)
 		enemy_ai.set_brain_mode(dummy_mode)
@@ -637,51 +605,58 @@ func start_mode(mode: GameMode) -> void:
 		enemy_ai.team_id = -1
 		var duel_picks := _pick_elite_opponents(1, int(player.accessory_id))
 		var duel_acc := duel_picks[0]
-		var duel_cfg := CharacterStyleData.get_accessory_config(duel_acc)
-		enemy_ai.apply_style(CharacterStyleData.get_mercenary_native_style(int(duel_acc)) as CharacterStyleData.StyleId, true)
-		enemy_ai.equip_accessory(duel_acc)
-		enemy_ai.fighter_name = "AI %s" % str(duel_cfg.get("short", "리신"))
+		var duel_bid := BODY_MORPH.get_body_id_for_accessory(int(duel_acc))
+		if duel_bid == "":
+			duel_bid = BODY_MORPH.BODY_BALANCED
+		var duel_meta := BODY_MORPH.get_body_meta(duel_bid)
+		enemy_ai.equip_body_morph(duel_bid, true)
+		enemy_ai.fighter_name = "AI %s" % str(duel_meta.get("short", "평범이"))
 		enemy_ai.set_difficulty(selected_ai_difficulty)
 		enemy_ai.set_boss_wave(0)
 		enemy_ai.set_brain_mode(EnemyAIFighter.BrainMode.FIGHT)
 	elif mode == GameMode.FFA_4P:
-		var ffa_picks := _pick_elite_opponents(3, int(player.accessory_id))
-		var a0 := ffa_picks[0]
-		var a1 := ffa_picks[1]
-		var a2 := ffa_picks[2]
-		var n0 := str(CharacterStyleData.get_accessory_config(a0).get("short", "카이도우"))
-		var n1 := str(CharacterStyleData.get_accessory_config(a1).get("short", "제드"))
-		var n2 := str(CharacterStyleData.get_accessory_config(a2).get("short", "리신"))
+		var ffa_bodies: Array[String] = [BODY_MORPH.BODY_AGILE, BODY_MORPH.BODY_BALANCED, BODY_MORPH.BODY_HEAVY]
+		var b0 := ffa_bodies[1] if player.body_morph_id == ffa_bodies[0] else ffa_bodies[0]
+		var b1 := ffa_bodies[2] if b0 != ffa_bodies[2] else ffa_bodies[1]
+		var b2 := ffa_bodies[0] if (b0 != ffa_bodies[0] and b1 != ffa_bodies[0]) else (ffa_bodies[1] if (b0 != ffa_bodies[1] and b1 != ffa_bodies[1]) else ffa_bodies[2])
+		var n0 := str(BODY_MORPH.get_body_meta(b0).get("short", "평범이"))
+		var n1 := str(BODY_MORPH.get_body_meta(b1).get("short", "뚱이"))
+		var n2 := str(BODY_MORPH.get_body_meta(b2).get("short", "날렵이"))
 		enemy_ai.team_id = -1
-		enemy_ai.apply_style(CharacterStyleData.get_mercenary_native_style(int(a0)) as CharacterStyleData.StyleId, true)
-		enemy_ai.equip_accessory(a0)
+		enemy_ai.equip_body_morph(b0, true)
 		enemy_ai.fighter_name = "AI %s" % n0
 		enemy_ai.set_difficulty(selected_ai_difficulty)
 		enemy_ai.set_boss_wave(0)
 		enemy_ai.set_brain_mode(EnemyAIFighter.BrainMode.FIGHT)
 
-		var bot2 := _spawn_bot("AI %s" % n1, CharacterStyleData.get_mercenary_native_style(int(a1)) as CharacterStyleData.StyleId, a1, -1)
-		var bot3 := _spawn_bot("AI %s" % n2, CharacterStyleData.get_mercenary_native_style(int(a2)) as CharacterStyleData.StyleId, a2, -1)
+		var bot2 := _spawn_bot("AI %s" % n1, CharacterStyleData.StyleId.BRAWLER, BODY_MORPH.get_backing_accessory_id(b1), -1)
+		bot2.equip_body_morph(b1, true)
+		bot2.fighter_name = "AI %s" % n1
+		var bot3 := _spawn_bot("AI %s" % n2, CharacterStyleData.StyleId.BRAWLER, BODY_MORPH.get_backing_accessory_id(b2), -1)
+		bot3.equip_body_morph(b2, true)
+		bot3.fighter_name = "AI %s" % n2
 		_all_fighters.append(bot2)
 		_all_fighters.append(bot3)
 	elif mode == GameMode.TEAM_2V2:
-		var t_picks := _pick_elite_opponents(3, int(player.accessory_id))
-		var ally_acc := t_picks[0]
-		var red1_acc := t_picks[1]
-		var red2_acc := t_picks[2]
-		var ally_n := str(CharacterStyleData.get_accessory_config(ally_acc).get("short", "로우"))
-		var red1_n := str(CharacterStyleData.get_accessory_config(red1_acc).get("short", "샹크스"))
-		var red2_n := str(CharacterStyleData.get_accessory_config(red2_acc).get("short", "카이도우"))
+		var ally_b := BODY_MORPH.BODY_BALANCED if player.body_morph_id != BODY_MORPH.BODY_BALANCED else BODY_MORPH.BODY_AGILE
+		var red1_b := BODY_MORPH.BODY_HEAVY
+		var red2_b := BODY_MORPH.BODY_AGILE if ally_b != BODY_MORPH.BODY_AGILE else BODY_MORPH.BODY_BALANCED
+		var ally_n := str(BODY_MORPH.get_body_meta(ally_b).get("short", "평범이"))
+		var red1_n := str(BODY_MORPH.get_body_meta(red1_b).get("short", "뚱이"))
+		var red2_n := str(BODY_MORPH.get_body_meta(red2_b).get("short", "날렵이"))
 		enemy_ai.team_id = 1
-		enemy_ai.apply_style(CharacterStyleData.get_mercenary_native_style(int(red1_acc)) as CharacterStyleData.StyleId, true)
-		enemy_ai.equip_accessory(red1_acc)
+		enemy_ai.equip_body_morph(red1_b, true)
 		enemy_ai.fighter_name = "[RED] %s" % red1_n
 		enemy_ai.set_difficulty(selected_ai_difficulty)
 		enemy_ai.set_boss_wave(0)
 		enemy_ai.set_brain_mode(EnemyAIFighter.BrainMode.FIGHT)
 
-		var ally := _spawn_bot("[BLUE] %s" % ally_n, CharacterStyleData.get_mercenary_native_style(int(ally_acc)) as CharacterStyleData.StyleId, ally_acc, 0)
-		var red2 := _spawn_bot("[RED] %s" % red2_n, CharacterStyleData.get_mercenary_native_style(int(red2_acc)) as CharacterStyleData.StyleId, red2_acc, 1)
+		var ally := _spawn_bot("[BLUE] %s" % ally_n, CharacterStyleData.StyleId.BRAWLER, BODY_MORPH.get_backing_accessory_id(ally_b), 0)
+		ally.equip_body_morph(ally_b, true)
+		ally.fighter_name = "[BLUE] %s" % ally_n
+		var red2 := _spawn_bot("[RED] %s" % red2_n, CharacterStyleData.StyleId.BRAWLER, BODY_MORPH.get_backing_accessory_id(red2_b), 1)
+		red2.equip_body_morph(red2_b, true)
+		red2.fighter_name = "[RED] %s" % red2_n
 		_all_fighters.append(ally)
 		_all_fighters.append(red2)
 
@@ -729,8 +704,8 @@ func start_online_match(mode: GameMode) -> void:
 	var target_total := 4 if mode in [GameMode.FFA_4P, GameMode.TEAM_2V2] else maxi(2, human_count)
 	var bot_idx := 0
 	var bot_accs: Array[int] = [
+		int(CharacterStyleData.AccessoryId.RUBBER_FIST),
 		int(CharacterStyleData.AccessoryId.OP_KAIDO),
-		int(CharacterStyleData.AccessoryId.LOL_ZED),
 		int(CharacterStyleData.AccessoryId.LOL_LEESIN),
 	]
 	while roster.size() < target_total:
@@ -738,7 +713,8 @@ func start_online_match(mode: GameMode) -> void:
 		if mode == GameMode.TEAM_2V2:
 			t_id = 1 if roster.size() >= 2 else 0
 		var b_acc: int = bot_accs[bot_idx % bot_accs.size()]
-		var b_short := str(CharacterStyleData.get_accessory_config(b_acc as CharacterStyleData.AccessoryId).get("short", "용병"))
+		var b_bid := BODY_MORPH.get_body_id_for_accessory(b_acc)
+		var b_short := str(BODY_MORPH.get_body_meta(b_bid).get("short", "평범이"))
 		roster.append({
 			"peer_id": 0,
 			"name": ("[RED] " if t_id == 1 else ("[BLUE] " if t_id == 0 else "")) + "AI " + b_short,
@@ -829,8 +805,12 @@ func _apply_online_start(pkt: Dictionary, host_authority: bool) -> void:
 		f.team_id = t_id
 		f.training_infinite_mp = is_hq
 		f.reset_pve_modifiers(false)
-		f.apply_style(st_id, true)
-		f.equip_accessory(ac_id)
+		var online_bid := BODY_MORPH.get_body_id_for_accessory(int(ac_id))
+		if online_bid != "":
+			f.equip_body_morph(online_bid, true)
+		else:
+			f.apply_style(st_id, true)
+			f.equip_accessory(ac_id)
 		f.fighter_name = fname
 		_all_fighters.append(f)
 		if pid > 0:
@@ -1874,6 +1854,8 @@ func _start_shader_warmup_pass() -> void:
 	const BATCH_SIZE := 2
 	var idx := 0
 	while idx < total_shaders:
+		if not is_inside_tree() or not is_instance_valid(warmup_root) or not is_instance_valid(canvas_warmup):
+			return
 		var cam := get_viewport().get_camera_3d()
 		if cam != null:
 			warmup_root.global_transform = cam.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -1.2))

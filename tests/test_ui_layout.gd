@@ -46,12 +46,12 @@ func _run() -> void:
 		await process_frame
 		await process_frame
 		var p_name_txt: String = main.hud._p_name_lbl.text
-		if p_name_txt.contains("스파이") or not p_name_txt.contains("카이도우"):
+		if p_name_txt.contains("스파이") or not p_name_txt.contains("평범이"):
 			failed += 1
 			printerr("[HUD PURE MERC NAME] %s -> %s" % [str(sz), p_name_txt])
-		if main.hud._quick_squad_btns.size() != 4 or not main.hud._quick_squad_btns[1].text.contains("카이도우"):
+		if main.hud._quick_squad_btns.size() != 4 or not main.hud._quick_squad_btns[1].text.contains("평범이"):
 			failed += 1
-			printerr("[HUD SQUAD DOCK] Expected 4 squad btns with F2 Kaido at %s" % str(sz))
+			printerr("[HUD SQUAD DOCK] Expected 4 squad btns with F2 평범이 at %s" % str(sz))
 		if p_name_txt.contains("강화+") or (main.hud._p_mp_decay_chip != null and main.hud._p_mp_decay_chip.visible):
 			failed += 1
 			printerr("[HUD CLEAN CHECK] Unexpected enhancement badge or MP decay warning at %s -> %s" % [str(sz), p_name_txt])
@@ -118,9 +118,9 @@ func _run() -> void:
 		main.hud.set_lobby_main_tab("normal")
 		await process_frame
 		await process_frame
-		if main.hud._lobby_acc_btns.size() != 6:
+		if main.hud._lobby_acc_btns.size() != 3:
 			failed += 1
-			printerr("[LOBBY ELITE 6 COUNT] Expected 6 heroes in Main Lobby, got %d" % main.hud._lobby_acc_btns.size())
+			printerr("[LOBBY 3-BODY COUNT] Expected 3 core bodies in Main Lobby, got %d" % main.hud._lobby_acc_btns.size())
 		if main.hud._lobby_squad_btns.size() != 4:
 			failed += 1
 			printerr("[LOBBY SQUAD COUNT] Expected 4 squad slot btns, got %d" % main.hud._lobby_squad_btns.size())
@@ -179,9 +179,9 @@ func _run() -> void:
 		await process_frame
 		await process_frame
 		await process_frame
-		if not main.hud._myroom_overlay.visible or main.hud._myroom_acc_btns.size() != 6:
+		if not main.hud._myroom_overlay.visible or main.hud._myroom_acc_btns.size() != 3:
 			failed += 1
-			printerr("[MYROOM] Overlay missing or expected 6 Elite heroes at %s (got %d)" % [str(sz), main.hud._myroom_acc_btns.size()])
+			printerr("[MYROOM] Overlay missing or expected 3 Core bodies at %s (got %d)" % [str(sz), main.hud._myroom_acc_btns.size()])
 		var myroom_txt := _collect_visible_text(main.hud._myroom_overlay)
 		for forbidden in ["강화", "강화석", "보스코어", "GM", "크리스탈", "19종", "10000%"]:
 			if myroom_txt.contains(forbidden):

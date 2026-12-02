@@ -55,12 +55,9 @@ static func get_all_accessory_ids() -> Array[AccessoryId]:
 	]
 
 const ELITE_SIX_IDS: Array[AccessoryId] = [
+	AccessoryId.LOL_LEESIN,
 	AccessoryId.RUBBER_FIST,
 	AccessoryId.OP_KAIDO,
-	AccessoryId.LOL_ZED,
-	AccessoryId.OP_LAW,
-	AccessoryId.LOL_LEESIN,
-	AccessoryId.OP_SHANKS,
 ]
 
 static func get_playable_roster_ids() -> Array[AccessoryId]:
@@ -116,10 +113,10 @@ static func get_mercenary_role_badge(acc_id: int) -> String:
 
 static func get_default_mercenary_squad() -> Array[int]:
 	return [
+		int(AccessoryId.LOL_LEESIN),
 		int(AccessoryId.RUBBER_FIST),
 		int(AccessoryId.OP_KAIDO),
-		int(AccessoryId.LOL_ZED),
-		int(AccessoryId.OP_SHANKS),
+		int(AccessoryId.RUBBER_FIST),
 	]
 
 const KNOCKBACK_FRICTION := 25.0

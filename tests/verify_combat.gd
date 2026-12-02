@@ -1765,7 +1765,7 @@ func _run_all() -> void:
 	var f2_swap_ok: bool = player.try_tag_switch_mercenary(1)
 	var f2_state_ok: bool = (
 		player.squad_slot_idx == 1
-		and player.accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO
+		and int(player.accessory_id) == int(def_sq[1])
 		and player.style_id == CharacterStyleData.StyleId.BRAWLER
 	)
 	# Hit-cancel mercenary tag via F3 input action ("style_esper") preserves victim IPS counter
@@ -1783,7 +1783,7 @@ func _run_all() -> void:
 	var f3_hit_tag_ok: bool = (
 		pre_ips >= 1
 		and player.squad_slot_idx == 2
-		and player.accessory_id == CharacterStyleData.AccessoryId.LOL_ZED
+		and int(player.accessory_id) == int(def_sq[2])
 		and enemy._victim_combo_hits == pre_ips
 	)
 	_assert(
@@ -1910,19 +1910,61 @@ func _run_all() -> void:
 		]
 	)
 
-	# 62) Wave 15A: Elite 6 Playable Roster & Default Squad Contract
+	# 62) Wave 19: 3-Body Morph Roster (날렵이/평범이/뚱이) × Universal Skill Morphing + 19 Internal Preserved
+	const BODY_MORPH := preload("res://scripts/body_morph_data.gd")
 	var w15_playable := CharacterStyleData.get_playable_roster_ids()
 	var w15_def_sq := CharacterStyleData.get_default_mercenary_squad()
 	var w15_all := CharacterStyleData.get_all_accessory_ids()
 	var w15_ids: Array[int] = []
 	for aid in w15_playable:
 		w15_ids.append(int(aid))
+	# Live test: SAME skill input (Z+C 발차기 & Z+XC 슬램) morphs distinctly across Agile / Balanced / Heavy!
+	var morph_dmg_by_body := {}
+	var morph_bounce_bal := false
+	var morph_launch_agile := false
+	var morph_heavy_kb := 0.0
+	for bm_id in BODY_MORPH.BODY_ORDER:
+		player.equip_body_morph(bm_id, true)
+		enemy.equip_body_morph(BODY_MORPH.BODY_BALANCED, true)
+		player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+		enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
+		(enemy as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
+		enemy._ai_attack_cooldown = 999.0
+		player.mp = 100.0
+		enemy.max_hp = 300.0
+		enemy.hp = 300.0
+		await _step(4)
+		player.try_aim_weak() # Universal A. 발차기 (Z+C)
+		var peak_vy := 0.0
+		var saw_bounce := false
+		for _mf in 40:
+			await _step(1)
+			peak_vy = maxf(peak_vy, enemy.velocity.y)
+			if enemy.hit_reaction_kind == "ground_bounce" or enemy._ground_bounce_done:
+				saw_bounce = true
+		morph_dmg_by_body[bm_id] = 300.0 - enemy.hp
+		if bm_id == BODY_MORPH.BODY_AGILE and peak_vy >= 4.0:
+			morph_launch_agile = true
+		elif bm_id == BODY_MORPH.BODY_BALANCED and saw_bounce:
+			morph_bounce_bal = true
+		elif bm_id == BODY_MORPH.BODY_HEAVY:
+			morph_heavy_kb = enemy.global_position.x - 0.7
+	var w19_morph_ok: bool = (
+		morph_launch_agile
+		and morph_bounce_bal
+		and float(morph_dmg_by_body.get(BODY_MORPH.BODY_HEAVY, 0.0)) > float(morph_dmg_by_body.get(BODY_MORPH.BODY_AGILE, 0.0)) * 1.35
+		and morph_heavy_kb >= 1.2
+	)
 	_assert(
-		w15_ids == [5, 18, 16, 10, 15, 11]
-		and w15_def_sq == [5, 18, 16, 11]
-		and w15_all.size() == 19,
-		"elite6_playable_roster_and_squad_preserve_19_internal",
-		"playable=%s squad=%s all=%d" % [str(w15_ids), str(w15_def_sq), w15_all.size()]
+		w15_ids == [15, 5, 18]
+		and w15_def_sq == [15, 5, 18, 5]
+		and w15_all.size() == 19
+		and w19_morph_ok,
+		"wave19_3body_morph_roster_and_universal_skill_morphing",
+		"playable=%s squad=%s all=%d agile_vy=%s bal_bnc=%s hvy_kb=%.2f dmgs=%s" % [
+			str(w15_ids), str(w15_def_sq), w15_all.size(),
+			str(morph_launch_agile), str(morph_bounce_bal), morph_heavy_kb, str(morph_dmg_by_body)
+		]
 	)
 
 	# 63) Wave 15A: Kneel Stagger (x1, charge_break, Shanks Z+X) + Crisp 3-Beat Phase Telemetry

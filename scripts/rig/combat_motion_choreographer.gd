@@ -1475,11 +1475,11 @@ func _eval_hit_reaction(
 			_tw_leg_r = 0.82
 
 		"launch":
-			# Uppercut airborne tumble: arched backward + spinning + limbs splayed
-			var air_spin: float = progress * 2.2 * amp
-			out_body_pos = Vector3(d.x * 0.10, 0.14 * impulse, d.z * 0.10)
-			out_body_rot = Vector3(-0.78 * minf(amp, 1.35), air_spin * 0.65, -d.x * 0.38)
-			out_body_scale = Vector3(0.92, 1.12, 0.92)
+			# Crisp Tekken / GetAmped spinning airborne juggle tumble: visible spin + arched torso so follow-up air combos read cleanly
+			var air_spin: float = progress * TAU * 1.08 * clampf(amp, 0.85, 1.35)
+			out_body_pos = Vector3(d.x * 0.08, 0.16 * impulse, d.z * 0.08)
+			out_body_rot = Vector3(-0.72 * minf(amp, 1.25), air_spin, -d.x * 0.34)
+			out_body_scale = Vector3(0.94, 1.10, 0.94)
 			_tgt_hips = Vector3(-0.35, 0.0, 0.0)
 			_tgt_spine = Vector3(-0.62, sin(t * 14.0) * 0.22, 0.0)
 			_tgt_head = Vector3(-0.48, 0.0, 0.0)

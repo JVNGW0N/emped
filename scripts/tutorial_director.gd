@@ -1,6 +1,8 @@
 class_name TutorialDirector
 extends Node
 
+const BODY_MORPH := preload("res://scripts/body_morph_data.gd")
+
 signal state_changed(info: Dictionary)
 signal step_cleared(step_idx: int, title: String)
 signal tutorial_completed(elapsed_sec: float)
@@ -98,8 +100,7 @@ func start_tutorial(player_ref: FighterBase, dummy_ref: EnemyAIFighter) -> void:
 	_step_cleared_flash = false
 
 	if is_instance_valid(_player):
-		if _player.accessory_id != CharacterStyleData.AccessoryId.RUBBER_FIST:
-			_player.equip_accessory(CharacterStyleData.AccessoryId.RUBBER_FIST)
+		_player.equip_body_morph(BODY_MORPH.BODY_AGILE, true)
 		_player.training_infinite_mp = true
 		_player.input_blocked = false
 		_player.awakening_gauge = 0.0
@@ -107,11 +108,9 @@ func start_tutorial(player_ref: FighterBase, dummy_ref: EnemyAIFighter) -> void:
 			_player._end_awakening()
 
 	if is_instance_valid(_dummy):
-		if _dummy.accessory_id != CharacterStyleData.AccessoryId.LOL_LEESIN and _dummy.accessory_id != CharacterStyleData.AccessoryId.OP_KAIDO:
-			_dummy.apply_style(CharacterStyleData.get_mercenary_native_style(int(CharacterStyleData.AccessoryId.LOL_LEESIN)) as CharacterStyleData.StyleId, true)
-			_dummy.equip_accessory(CharacterStyleData.AccessoryId.LOL_LEESIN)
+		_dummy.equip_body_morph(BODY_MORPH.BODY_BALANCED, true)
 		_dummy.set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
-		_dummy.fighter_name = "훈련 더미 · 리신"
+		_dummy.fighter_name = "훈련 더미 · 평범이"
 		_dummy.hp = _dummy.max_hp
 		_dummy.guard_hp = _dummy.max_guard_hp
 

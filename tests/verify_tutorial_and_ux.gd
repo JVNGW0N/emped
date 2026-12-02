@@ -1,6 +1,7 @@
 extends SceneTree
 
 const UIShonenTheme := preload("res://scripts/ui_shonen_theme.gd")
+const BODY_MORPH := preload("res://scripts/body_morph_data.gd")
 
 # Wave 7A QA Suite 12: Embedded Font Readability, First-Boot 30s Interactive Tutorial,
 # Beginner EASY AI Separation, Simplified 4-Slot Squad Lobby UX, and 10s Multi UX.
@@ -113,13 +114,12 @@ func _run() -> void:
 		main.hud._lobby_squad_btns.size() == 4
 		and main.hud._lobby_squad_hint_lbl != null
 		and main.hud._lobby_squad_hint_lbl.text.find("F1") >= 0
-		and main.hud._lobby_acc_btns.size() == 6
+		and main.hud._lobby_acc_btns.size() == 3
 		and cur_sq.size() == 4
 		and int(cur_sq[0]) == int(exp_sq[0])
 		and int(cur_sq[1]) == int(exp_sq[1])
-		and int(cur_sq[2]) == int(exp_sq[2])
-		and int(cur_sq[3]) == int(exp_sq[3]),
-		"lobby_elite6_4slot_deck_and_6_mercenaries",
+		and int(cur_sq[2]) == int(exp_sq[2]),
+		"lobby_3body_deck_and_3_body_morphs",
 		"acc_btns=%d squad=%s" % [main.hud._lobby_acc_btns.size(), str(cur_sq)]
 	)
 	var badge_cnt := 0
@@ -128,8 +128,8 @@ func _run() -> void:
 		if bl.text.begins_with("F"):
 			badge_cnt += 1
 	_assert(
-		badge_cnt == 4,
-		"lobby_shows_4_equipped_badges_on_elite6_roster",
+		badge_cnt == 3,
+		"lobby_shows_3_equipped_badges_on_3body_roster",
 		"badges=%d" % badge_cnt
 	)
 	_assert(
@@ -171,13 +171,13 @@ func _run() -> void:
 	_assert(
 		main.is_tutorial_active()
 		and main.tutorial.current_step == 0
-		and int(main.player.accessory_id) == int(CharacterStyleData.AccessoryId.RUBBER_FIST)
-		and int(main.enemy_ai.accessory_id) == int(CharacterStyleData.AccessoryId.LOL_LEESIN)
+		and main.player.body_morph_id == BODY_MORPH.BODY_AGILE
+		and main.enemy_ai.body_morph_id == BODY_MORPH.BODY_BALANCED
 		and main.enemy_ai.brain_mode == EnemyAIFighter.BrainMode.DUMMY_IDLE
 		and main.hud._tutorial_banner_panel != null
 		and main.hud._tutorial_banner_panel.visible,
-		"tutorial_starts_with_luffy_vs_leesin_and_idle_dummy",
-		"step=%d p_acc=%d e_acc=%d mode=%d" % [main.tutorial.current_step, int(main.player.accessory_id), int(main.enemy_ai.accessory_id), int(main.enemy_ai.brain_mode)]
+		"tutorial_starts_with_agile_vs_balanced_idle_dummy",
+		"step=%d p_bm=%s e_bm=%s mode=%d" % [main.tutorial.current_step, main.player.body_morph_id, main.enemy_ai.body_morph_id, int(main.enemy_ai.brain_mode)]
 	)
 
 	# Confirm dummy stays peaceful during 25 frames

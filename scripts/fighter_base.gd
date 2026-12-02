@@ -120,12 +120,15 @@ const RIG_DISPATCHER := preload("res://scripts/rig/rig_dispatcher.gd")
 const BLADE_TRAIL_SCRIPT := preload("res://scripts/vfx_blade_trail.gd")
 const ACC_BASIC_MOVES := preload("res://scripts/rig/accessory_basic_moves.gd")
 const CUSTOM_LAB := preload("res://scripts/custom_fighter_lab.gd")
+const BODY_MORPH := preload("res://scripts/body_morph_data.gd")
 const SKILL_REGISTRY := preload("res://scripts/skill_registry.gd")
 const GLOBAL_KB_HORIZ_SCALE := 0.78
 const GLOBAL_KB_VERT_SCALE := 0.86
 
 var custom_lab_active: bool = false
 var custom_lab_config: Dictionary = {}
+var body_morph_id: String = ""
+var body_morph_squad: Array[String] = ["body_agile", "body_balanced", "body_heavy"]
 var skill_source_accessory_id: int = -1
 var decoupled_skill_slots: Dictionary = {}
 
@@ -390,7 +393,7 @@ func recompute_resource_caps(reset_resources: bool = false, preserve_ratios: boo
 	var hp_ratio := clampf(hp / max_hp, 0.0, 1.0) if max_hp > 0.0 else 1.0
 	var old_max_hp := max_hp
 	var base_hp := float(style_cfg.get("max_hp", 100.0))
-	if not custom_lab_active and style_id != CharacterStyleData.StyleId.AI_ENEMY and int(accessory_id) >= 0:
+	if body_morph_id == "" and not custom_lab_active and style_id != CharacterStyleData.StyleId.AI_ENEMY and int(accessory_id) >= 0:
 		base_hp = CharacterStyleData.get_mercenary_archetype_hp(int(accessory_id))
 	var base_mp := float(style_cfg.get("max_mp", 100.0))
 	max_hp = maxf(10.0, roundf(base_hp * pve_hp_mult + pve_hp_flat_bonus))
@@ -427,6 +430,8 @@ func is_allied_with(other: Node) -> bool:
 func get_effective_stats() -> Dictionary:
 	if custom_lab_active:
 		return CUSTOM_LAB.get_custom_5stats(custom_lab_config)
+	if body_morph_id != "" and style_cfg.has("stats"):
+		return (style_cfg["stats"] as Dictionary).duplicate()
 	return CharacterStyleData.get_effective_stats(style_id, accessory_id)
 
 func get_str_mult() -> float:
@@ -435,6 +440,12 @@ func get_str_mult() -> float:
 		if is_awakened:
 			cm *= 1.38 if awakening_stage >= 2 else 1.25
 		return cm * pve_atk_mult
+	if body_morph_id != "":
+		# BodyMorphData already encodes exact per-body damage numbers (Heavy high return vs Agile multi-hit)
+		var bm := 1.0
+		if is_awakened:
+			bm *= 1.22
+		return bm * pve_atk_mult
 	var st: int = int(get_effective_stats()["str"])
 	var m := 0.65 + 0.07 * float(st)
 	if is_awakened:
@@ -443,7 +454,7 @@ func get_str_mult() -> float:
 
 func get_speed_mult() -> float:
 	var spd_m := 1.0
-	if custom_lab_active:
+	if custom_lab_active or body_morph_id != "":
 		spd_m = float(style_cfg.get("speed_mult", 1.0))
 	else:
 		var spd: int = int(get_effective_stats()["spd"])
@@ -456,7 +467,7 @@ func get_speed_mult() -> float:
 
 func get_jump_mult() -> float:
 	var jmp_m := 1.0
-	if custom_lab_active:
+	if custom_lab_active or body_morph_id != "":
 		jmp_m = float(style_cfg.get("jump_mult", 1.0))
 	else:
 		var jmp: int = int(get_effective_stats()["jmp"])
@@ -466,7 +477,7 @@ func get_jump_mult() -> float:
 	return jmp_m * pve_jump_mult
 
 func get_def_mult() -> float:
-	if custom_lab_active:
+	if custom_lab_active or body_morph_id != "":
 		return 1.0
 	var df: int = int(get_effective_stats()["def"])
 	return 1.25 - 0.05 * float(df)
@@ -517,6 +528,10 @@ func _get_skill_source_cfg() -> Dictionary:
 
 func _get_special_cost(is_dash: bool = false, is_air: bool = false) -> float:
 	var slot_key := "j_x" if is_air else ("d_x" if is_dash else "a_x")
+	if body_morph_id != "" and style_cfg.has("specials"):
+		var sp_map: Dictionary = style_cfg["specials"] as Dictionary
+		if sp_map.has(slot_key):
+			return float((sp_map[slot_key] as Dictionary).get("mp_cost", 24.0)) * pve_mp_cost_mult
 	if decoupled_skill_slots.has(slot_key):
 		var ov := SKILL_REGISTRY.get_skill_by_id(str(decoupled_skill_slots[slot_key]))
 		if not ov.is_empty() and ov.has("mp_cost"):
@@ -530,6 +545,10 @@ func _get_special_cost(is_dash: bool = false, is_air: bool = false) -> float:
 	return base * pve_mp_cost_mult
 
 func _get_aim_weak_cost() -> float:
+	if body_morph_id != "" and style_cfg.has("specials"):
+		var sp_map: Dictionary = style_cfg["specials"] as Dictionary
+		if sp_map.has("a_s"):
+			return float((sp_map["a_s"] as Dictionary).get("mp_cost", 12.0)) * pve_mp_cost_mult
 	if decoupled_skill_slots.has("a_s"):
 		var ov := SKILL_REGISTRY.get_skill_by_id(str(decoupled_skill_slots["a_s"]))
 		if not ov.is_empty() and ov.has("mp_cost"):
@@ -537,6 +556,10 @@ func _get_aim_weak_cost() -> float:
 	return float(_get_skill_source_cfg().get("aim_weak_mp_cost", 12.0)) * pve_mp_cost_mult
 
 func _get_aim_strong_cost() -> float:
+	if body_morph_id != "" and style_cfg.has("specials"):
+		var sp_map: Dictionary = style_cfg["specials"] as Dictionary
+		if sp_map.has("a_b"):
+			return float((sp_map["a_b"] as Dictionary).get("mp_cost", 20.0)) * pve_mp_cost_mult
 	if decoupled_skill_slots.has("a_b"):
 		var ov := SKILL_REGISTRY.get_skill_by_id(str(decoupled_skill_slots["a_b"]))
 		if not ov.is_empty() and ov.has("mp_cost"):
@@ -828,7 +851,7 @@ func can_swap_loadout() -> bool:
 
 static func _is_auto_fighter_name(nm: String) -> bool:
 	if _auto_name_set.is_empty():
-		for base_n in ["", "Fighter", "격투가", "스파이", "에스퍼", "검사", "근접", "기동", "마도", "검객", "용병", "AI 파이터"]:
+		for base_n in ["", "Fighter", "격투가", "스파이", "에스퍼", "검사", "근접", "기동", "마도", "검객", "용병", "AI 파이터", "날렵이", "평범이", "뚱이"]:
 			_auto_name_set[base_n] = true
 		for a_id in CharacterStyleData.get_all_accessory_ids():
 			var ac := CharacterStyleData.get_accessory_config(a_id)
@@ -869,10 +892,51 @@ func set_squad_slot_mercenary(slot_idx: int, acc_id: CharacterStyleData.Accessor
 	stats_changed.emit()
 
 func try_tag_switch_mercenary(slot_idx: int) -> bool:
-	if mercenary_squad.size() != 4:
-		mercenary_squad = CharacterStyleData.get_default_mercenary_squad()
 	if is_dead_or_respawning or slot_idx < 0 or slot_idx >= 4:
 		return false
+	if body_morph_id != "":
+		if slot_idx >= body_morph_squad.size():
+			return false
+		var target_body := body_morph_squad[slot_idx]
+		if slot_idx == squad_slot_idx and target_body == body_morph_id:
+			return false
+		if can_swap_loadout():
+			squad_slot_idx = slot_idx
+			squad_version += 1
+			equip_body_morph(target_body, false)
+			return true
+		if state == State.ATTACK and _tag_cancel_timer > 0.0 and _tag_cooldown <= 0.0:
+			_tag_cancel_timer = 0.0
+			_tag_cooldown = TAG_COOLDOWN
+			_just_tagged_timer = 0.40
+			_active_move = {}
+			_special_mode = ""
+			_buffered_input = ""
+			_combo_step = 0
+			_combo_kind = ""
+			state = State.IDLE
+			squad_slot_idx = slot_idx
+			squad_version += 1
+			equip_body_morph(target_body, false)
+			var tag_tb := _last_attack_target if (is_instance_valid(_last_attack_target) and not _last_attack_target.is_dead_or_respawning) else _find_nearest_enemy(3.0)
+			if is_instance_valid(tag_tb) and global_position.distance_to(tag_tb.global_position) <= 3.0:
+				var to_tb := tag_tb.global_position - global_position
+				to_tb.y = 0.0
+				if to_tb.length_squared() > 0.002:
+					facing_dir = to_tb.normalized()
+					_update_visual_facing()
+				if tag_tb.state == State.STUNNED:
+					tag_tb._hitstun_timer = maxf(tag_tb._hitstun_timer, 0.36)
+			var b_col: Color = accessory_cfg.get("color", style_cfg.get("color", Color.CYAN))
+			VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.9, 0.0), b_col, 0.35, 3.8, 0.24)
+			VfxHelper.spawn_damage_popup(vfx_parent, global_position, "TAG!", b_col.lightened(0.3))
+			SfxHelper.play(vfx_parent, "tag", -6.0)
+			if camera_rig:
+				camera_rig.add_fov_punch(2.5)
+			return true
+		return false
+	if mercenary_squad.size() != 4:
+		mercenary_squad = CharacterStyleData.get_default_mercenary_squad()
 	var target_int := int(mercenary_squad[slot_idx])
 	if not (target_int in CharacterStyleData.AccessoryId.values()):
 		return false
@@ -974,6 +1038,8 @@ func equip_accessory(new_acc: CharacterStyleData.AccessoryId) -> void:
 	if is_awakened:
 		_end_awakening()
 	_clear_blade_trails()
+	if body_morph_id != "":
+		body_morph_id = ""
 	if custom_lab_active:
 		custom_lab_active = false
 		custom_lab_config = {}
@@ -1003,6 +1069,8 @@ func apply_custom_lab_loadout(cfg: Dictionary, reset_resources: bool = true) -> 
 	if is_awakened:
 		_end_awakening()
 	_clear_blade_trails()
+	if body_morph_id != "":
+		body_morph_id = ""
 	if cfg.is_empty() or not bool(cfg.get("enabled", true)):
 		custom_lab_active = false
 		custom_lab_config = {}
@@ -1027,6 +1095,54 @@ func apply_custom_lab_loadout(cfg: Dictionary, reset_resources: bool = true) -> 
 	recompute_resource_caps(reset_resources, not reset_resources)
 	if sd_rig:
 		sd_rig.apply_modular_custom_config(clean, held_item_visual)
+	stats_changed.emit()
+
+func equip_body_morph(body_id: String, reset_resources: bool = false) -> void:
+	if not BODY_MORPH.is_valid_body_id(body_id):
+		return
+	if is_awakened:
+		_end_awakening()
+	_clear_blade_trails()
+	if custom_lab_active:
+		custom_lab_active = false
+		custom_lab_config = {}
+	var cfg := BODY_MORPH.get_body_config(body_id)
+	body_morph_id = body_id
+	accessory_id = BODY_MORPH.get_backing_accessory_id(body_id)
+	var native_st := int(cfg.get("native_style", int(CharacterStyleData.StyleId.BRAWLER))) as CharacterStyleData.StyleId
+	if style_id != CharacterStyleData.StyleId.AI_ENEMY:
+		style_id = native_st
+	style_cfg = cfg
+	accessory_cfg = {
+		"name": str(cfg["name"]),
+		"short": str(cfg["short"]),
+		"color": cfg["color"] as Color,
+		"desc": str(cfg["desc"]),
+		"universe": "3체형",
+		"aim_weak_mp_cost": float((cfg["specials"]["a_s"] as Dictionary).get("mp_cost", 12.0)),
+		"aim_strong_mp_cost": float((cfg["specials"]["a_b"] as Dictionary).get("mp_cost", 20.0)),
+		"mp_cost": float((cfg["specials"]["a_x"] as Dictionary).get("mp_cost", 30.0)),
+		"dash_mp_cost": float((cfg["specials"]["d_x"] as Dictionary).get("mp_cost", 18.0)),
+		"air_mp_cost": float((cfg["specials"]["j_x"] as Dictionary).get("mp_cost", 20.0)),
+	}
+	var slot_i := BODY_MORPH.get_body_slot_index(body_id)
+	if slot_i >= 0 and slot_i < 3:
+		squad_slot_idx = slot_i
+		if mercenary_squad.size() == 4:
+			mercenary_squad[slot_i] = int(accessory_id)
+		squad_version += 1
+	if net_peer_id == 0 and _is_auto_fighter_name(fighter_name):
+		fighter_name = str(cfg["name"])
+	var radius: float = float(cfg.get("capsule_radius", 0.40))
+	var height: float = float(cfg.get("capsule_height", 1.75))
+	if collision_shape and collision_shape.shape is CapsuleShape3D:
+		var cs := collision_shape.shape as CapsuleShape3D
+		cs.radius = radius
+		cs.height = height
+		collision_shape.position.y = height * 0.5
+	recompute_resource_caps(reset_resources, not reset_resources)
+	if sd_rig:
+		sd_rig.apply_body_morph_visuals(body_id, held_item_visual)
 	stats_changed.emit()
 
 func _rebuild_accessory_visuals() -> void:
@@ -2167,6 +2283,7 @@ func to_net_snapshot() -> Dictionary:
 		"hk": hit_reaction_kind,
 		"hs": hit_reaction_seq,
 		"vy": snappedf(velocity.y, 0.1),
+		"bm": BODY_MORPH.encode_net_code(body_morph_id),
 	}
 
 func apply_net_snapshot(d: Dictionary) -> void:
@@ -2188,12 +2305,17 @@ func apply_net_snapshot(d: Dictionary) -> void:
 	if new_sq != squad_slot_idx and new_sq >= 0 and new_sq < 4:
 		squad_slot_idx = new_sq
 		squad_version += 1
-	var new_sy := int(d.get("sy", int(style_id)))
-	if new_sy != int(style_id):
-		apply_style(new_sy as CharacterStyleData.StyleId, false)
-	var new_ac := int(d.get("ac", int(accessory_id)))
-	if new_ac != int(accessory_id):
-		equip_accessory(new_ac as CharacterStyleData.AccessoryId)
+	var snap_bm := BODY_MORPH.decode_net_code(str(d.get("bm", "")))
+	if snap_bm != "":
+		if snap_bm != body_morph_id:
+			equip_body_morph(snap_bm, false)
+	else:
+		var new_sy := int(d.get("sy", int(style_id)))
+		if new_sy != int(style_id):
+			apply_style(new_sy as CharacterStyleData.StyleId, false)
+		var new_ac := int(d.get("ac", int(accessory_id)))
+		if new_ac != int(accessory_id) or body_morph_id != "":
+			equip_accessory(new_ac as CharacterStyleData.AccessoryId)
 
 	var new_it := int(d.get("it", -1))
 	var new_id := int(d.get("id", 0))
@@ -2223,12 +2345,18 @@ func apply_net_snapshot(d: Dictionary) -> void:
 		if snap_aw:
 			is_awakened = true
 			awakening_stage = snap_stage
-			var info: Dictionary = RIG_DISPATCHER.get_stage2_awakening_info(int(accessory_id)) if snap_stage >= 2 else {}
-			if info.is_empty():
-				info = CharacterStyleData.get_awakening_info(accessory_id)
-			if sd_rig:
-				sd_rig.set_awakening_form(str(info["form"]), info["color"], int(accessory_id))
-				sd_rig.scale = Vector3.ONE * sd_rig.get_awakening_rig_scale()
+			if body_morph_id != "":
+				var ba_col: Color = style_cfg.get("awk_color", accessory_cfg.get("color", Color.GOLD)) as Color
+				if sd_rig:
+					sd_rig.set_awakening_form("core_aura", ba_col, int(accessory_id))
+					sd_rig.scale = Vector3.ONE * sd_rig.get_awakening_rig_scale()
+			else:
+				var info: Dictionary = RIG_DISPATCHER.get_stage2_awakening_info(int(accessory_id)) if snap_stage >= 2 else {}
+				if info.is_empty():
+					info = CharacterStyleData.get_awakening_info(accessory_id)
+				if sd_rig:
+					sd_rig.set_awakening_form(str(info["form"]), info["color"], int(accessory_id))
+					sd_rig.scale = Vector3.ONE * sd_rig.get_awakening_rig_scale()
 		else:
 			_end_awakening()
 
@@ -2262,6 +2390,8 @@ func get_weapon_archetype() -> String:
 		return "heavy"
 	if custom_lab_active:
 		return CUSTOM_LAB.get_weapon_archetype(custom_lab_config)
+	if body_morph_id != "":
+		return str(style_cfg.get("weapon_archetype", "fist"))
 	match accessory_id:
 		CharacterStyleData.AccessoryId.WIND_KATANA, CharacterStyleData.AccessoryId.LOL_ZED, CharacterStyleData.AccessoryId.NARUTO_PAIN:
 			return "dual_sword"
@@ -3259,10 +3389,18 @@ func try_activate_awakening() -> bool:
 	if awakening_gauge < 100.0 and not training_infinite_mp:
 		return false
 
-	var info := CharacterStyleData.get_awakening_info(accessory_id)
-	var form_id: String = str(info.get("form", "haki_emperor"))
-	var a_title: String = str(info.get("title", "각성 변신!!"))
-	var a_col: Color = info.get("color", accessory_cfg.get("color", Color.GOLD))
+	var form_id: String
+	var a_title: String
+	var a_col: Color
+	if body_morph_id != "":
+		form_id = "core_aura"
+		a_title = str(style_cfg.get("awk_title", "각성!!"))
+		a_col = style_cfg.get("awk_color", accessory_cfg.get("color", Color.GOLD)) as Color
+	else:
+		var info := CharacterStyleData.get_awakening_info(accessory_id)
+		form_id = str(info.get("form", "haki_emperor"))
+		a_title = str(info.get("title", "각성 변신!!"))
+		a_col = info.get("color", accessory_cfg.get("color", Color.GOLD))
 
 	is_awakened = true
 	if not training_infinite_mp:
@@ -4256,9 +4394,9 @@ func try_strong_attack() -> void:
 		_start_move(_get_cx_branch_move(c_step_used), "cx_branch")
 		return
 
-	# Air chase follow-up if launcher sent enemy airborne!
+	# Air chase follow-up if launcher sent enemy airborne! (In 3-Body mode when ALREADY airborne, fire air_x directly so V+C -> V+X bound chains cleanly!)
 	if _chase_window_timer > 0.0 and is_instance_valid(_chase_target) and not _chase_target.is_dead_or_respawning:
-		if not is_on_floor() or (not _chase_target.is_on_floor() and _chase_target.position.y > 0.55):
+		if not (body_morph_id != "" and not is_on_floor()) and (not is_on_floor() or (not _chase_target.is_on_floor() and _chase_target.position.y > 0.55)):
 			_chase_kind = "x"
 			_execute_chase_followup()
 			return
@@ -4288,7 +4426,7 @@ static func _has_acc_move_method(method_name: String) -> bool:
 	return _acc_move_methods_cache.has(method_name)
 
 func _get_cx_branch_move(c_step_used: int) -> Dictionary:
-	if custom_lab_active and style_cfg.has("cx_branch"):
+	if (custom_lab_active or body_morph_id != "") and style_cfg.has("cx_branch"):
 		return (style_cfg["cx_branch"] as Dictionary).duplicate()
 	var base_x: Dictionary = style_cfg["x_combo"][0]
 	var acc_col: Color = accessory_cfg.get("color", base_x.get("fx_color", Color.WHITE))
@@ -4313,7 +4451,7 @@ func _get_cx_branch_move(c_step_used: int) -> Dictionary:
 
 func _get_c_combo_chain() -> Array:
 	var base_c_list: Array = style_cfg["c_combo"]
-	if custom_lab_active:
+	if custom_lab_active or body_morph_id != "":
 		return base_c_list.duplicate(true)
 	var acc_col: Color = accessory_cfg.get("color", Color.WHITE)
 	var chain: Array = []
@@ -4330,7 +4468,7 @@ func _get_c_combo_chain() -> Array:
 
 func _get_x_combo_chain() -> Array:
 	var base_x_list: Array = style_cfg["x_combo"]
-	if custom_lab_active:
+	if custom_lab_active or body_morph_id != "":
 		return base_x_list.duplicate(true)
 	var acc_col: Color = accessory_cfg.get("color", Color.WHITE)
 	var out: Array = []
@@ -4346,7 +4484,7 @@ func _get_x_combo_chain() -> Array:
 	return out
 
 func _apply_flagship_move_tuning(raw_mv: Dictionary, kind: String, step: int, c_chain_size: int = -1) -> Dictionary:
-	if custom_lab_active:
+	if custom_lab_active or body_morph_id != "":
 		return raw_mv
 	var prof := CharacterStyleData.get_combo_tuning_profile(accessory_id)
 	if prof.is_empty():
@@ -4454,10 +4592,16 @@ func _apply_flagship_move_tuning(raw_mv: Dictionary, kind: String, step: int, c_
 	return mv
 
 func _is_cancelable_basic_attack() -> bool:
-	return _special_mode in ["", "dash_attack", "air_dive", "brawler_air_c", "esper_air_drop", "esper_air_c"]
+	return _special_mode in ["", "dash_attack", "air_dive", "brawler_air_c", "esper_air_drop", "esper_air_c", "morph_agile_rush", "morph_agile_kick", "morph_agile_upper", "morph_bal_rush", "morph_bal_kick"]
 
 func _is_cancelable_for_special(is_ultimate_special: bool) -> bool:
 	if _is_cancelable_basic_attack():
+		return true
+	if body_morph_id != "" and _special_mode in [
+		"morph_agile_kick", "morph_agile_rush", "morph_agile_upper",
+		"morph_bal_kick", "morph_bal_rush", "morph_bal_upper",
+		"morph_heavy_kick", "morph_heavy_rush",
+	]:
 		return true
 	# Allow Z+C light aim starters (e.g., Yasuo Q3 Tornado, Luffy Pistol, Naruto Clones, Itachi Fireball, Kaido Bolo) to hit-cancel into Z+XC!
 	if is_ultimate_special and (
@@ -4560,7 +4704,7 @@ func _can_jump_cancel_now() -> bool:
 		return false
 	var t := _get_attack_timings()
 	var mv_id := str(_active_move.get("id", ""))
-	if _attack_landed_this_move and mv_id in ["c3", "cx_branch", "x1", "x2", "d_c", "d_x"]:
+	if _attack_landed_this_move and mv_id in ["c3", "c4", "cx_branch", "x1", "x2", "d_c", "d_x", "morph_agile_kick", "morph_agile_rush", "morph_agile_upper", "morph_bal_kick", "morph_bal_rush"]:
 		var total_hits := maxi(1, int(_active_move.get("hits", 1)))
 		var hits_finished := (_attack_hit_done if total_hits <= 1 else (_multi_hit_stage >= total_hits))
 		if hits_finished and _is_just_frame_window_open():
@@ -4582,7 +4726,7 @@ func _trigger_cancel_flash() -> void:
 			_update_visual_facing()
 
 func _get_accessory_basic_move(base_move: Dictionary, kind: String, step: int) -> Dictionary:
-	if custom_lab_active:
+	if custom_lab_active or body_morph_id != "":
 		return base_move.duplicate()
 	var acc_col: Color = accessory_cfg.get("color", base_move.get("fx_color", Color.WHITE))
 	var mv: Dictionary = ACC_BASIC_MOVES.customize_move(base_move, int(accessory_id), kind, step, is_awakened, awakening_stage, acc_col)
@@ -4909,6 +5053,8 @@ func _try_prepare_awakened_move(slot_key: String) -> bool:
 	return true
 
 func _is_leesin_q2_ready() -> bool:
+	if body_morph_id != "":
+		return false
 	var uses_leesin := (
 		get_effective_skill_accessory_id() == CharacterStyleData.AccessoryId.LOL_LEESIN
 		or str(decoupled_skill_slots.get("a_s", "")) == "a_s_leesin_q"
@@ -4972,6 +5118,14 @@ func try_aim_weak() -> void:
 		_active_move = (zc_entry["move"] as Dictionary).duplicate(true)
 		_begin_attack_state()
 		return
+
+	if body_morph_id != "" and style_cfg.has("specials"):
+		var bm_zc: Dictionary = (style_cfg["specials"] as Dictionary).get("a_s", {}) as Dictionary
+		if not bm_zc.is_empty():
+			_special_mode = str(bm_zc.get("special_mode", ""))
+			_active_move = bm_zc.duplicate(true)
+			_begin_attack_state()
+			return
 
 	if is_awakened and not decoupled_skill_slots.has("a_s"):
 		if leesin_q2_now:
@@ -5071,6 +5225,14 @@ func try_aim_strong() -> void:
 		_begin_attack_state()
 		return
 
+	if body_morph_id != "" and style_cfg.has("specials"):
+		var bm_zx: Dictionary = (style_cfg["specials"] as Dictionary).get("a_b", {}) as Dictionary
+		if not bm_zx.is_empty():
+			_special_mode = str(bm_zx.get("special_mode", ""))
+			_active_move = bm_zx.duplicate(true)
+			_begin_attack_state()
+			return
+
 	if _try_prepare_awakened_move("a_b"):
 		return
 
@@ -5153,6 +5315,17 @@ func try_special_skill() -> void:
 			_active_move = (zxc_entry["move"] as Dictionary).duplicate(true)
 		_begin_attack_state()
 		return
+
+	if body_morph_id != "" and style_cfg.has("specials"):
+		var bm_slot := "j_x" if is_air else ("d_x" if (was_dashing and not was_aiming) else "a_x")
+		var bm_sp: Dictionary = (style_cfg["specials"] as Dictionary).get(bm_slot, {}) as Dictionary
+		if not bm_sp.is_empty():
+			_special_mode = str(bm_sp.get("special_mode", ""))
+			_active_move = bm_sp.duplicate(true)
+			if bm_slot == "a_x":
+				_active_move["hyper_armor"] = true
+			_begin_attack_state()
+			return
 
 	var slot_key := "j_x" if is_air else ("d_x" if (was_dashing and not was_aiming) else "a_x")
 	if is_awakened:
@@ -5972,15 +6145,16 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		return
 
 	if _special_mode == "brawler_air_c":
-		var ac_kbh := clampf(float(_active_move.get("kb_horiz", 1.2)), 0.50, 1.50)
-		if _multi_hit_stage == 0:
-			_multi_hit_stage = 1
+		var ac_kbh := clampf(float(_active_move.get("kb_horiz", 1.2)), 0.35, 1.50)
+		var ac_hits := 3 if body_morph_id == BODY_MORPH.BODY_AGILE else 2
+		while _multi_hit_stage < ac_hits and active_progress >= float(_multi_hit_stage) / float(ac_hits):
+			var is_fin_ac := (_multi_hit_stage == ac_hits - 1)
+			_multi_hit_stage += 1
 			_spawn_attack_vfx()
-			_perform_move_basic_hit(false, 1.5, minf(ac_kbh, 0.75), 1.8, 0.38, false, _active_move["fx_color"], false, false, false, 8.0)
-		elif _multi_hit_stage == 1 and active_progress >= 0.5:
-			_multi_hit_stage = 2
-			_spawn_attack_vfx()
-			_perform_move_basic_hit(true, 1.7, ac_kbh, 2.2, 0.50, false, _active_move["fx_color"], false, false, false, 8.0)
+			var sub_d := float(_active_move.get("damage", 3.2)) / float(ac_hits) if body_morph_id != "" else (1.7 if is_fin_ac else 1.5)
+			var sub_kbv := (float(_active_move.get("kb_vert", 4.8)) if is_fin_ac else 3.2) if body_morph_id != "" else (2.2 if is_fin_ac else 1.8)
+			var sub_stun := (float(_active_move.get("hitstun", 0.86)) if is_fin_ac else 0.56) if body_morph_id != "" else (0.50 if is_fin_ac else 0.38)
+			_perform_move_basic_hit(is_fin_ac, sub_d, ac_kbh if is_fin_ac else minf(ac_kbh, 0.45), sub_kbv, sub_stun, is_fin_ac and body_morph_id != "", _active_move["fx_color"], false, false, false, 8.0)
 		return
 
 	if _special_mode == "air_dive":
@@ -6409,6 +6583,10 @@ func _handle_active_frames(windup: float, active: float) -> void:
 
 	if _special_mode.begins_with("custom_"):
 		_handle_custom_lab_active_frames(windup, active, active_progress)
+		return
+
+	if _special_mode.begins_with("morph_"):
+		_handle_body_morph_active_frames(windup, active, active_progress)
 		return
 
 	if _attack_hit_done:
@@ -8212,7 +8390,7 @@ func receive_hit(
 			attacker._just_frame_hit_bonus_consumed = true
 			jf_bonus_dmg = JUST_FRAME_BONUS_DAMAGE
 	var final_dmg := damage * dmg_mult * (1.0 if is_guarding else stat_scale * pve_incoming_dmg_mult)
-	var custom_kb_m := float(style_cfg.get("kb_taken_mult", 1.0)) if custom_lab_active else 1.0
+	var custom_kb_m := float(style_cfg.get("kb_taken_mult", 1.0)) if (custom_lab_active or body_morph_id != "") else 1.0
 	var final_kbh := kb_horiz * (0.15 if is_guarding else (0.65 if is_down_hit else 1.0)) * (attacker.pve_kb_mult if is_instance_valid(attacker) else 1.0) * custom_kb_m
 	var final_kbv := kb_vert * (0.1 if is_guarding else 1.0) * lerpf(1.0, custom_kb_m, 0.5)
 	if not is_guard_broken and not was_frozen and kb_horiz < 25.0:
@@ -8421,6 +8599,11 @@ func receive_hit(
 		_pending_knockdown = false if is_kneel_hit else (was_frozen or causes_knockdown or is_guard_broken or is_down_hit or ips_forced_kd or kb_horiz >= 15.5)
 		_airborne_chase_grace_timer = AIRBORNE_CHASE_GRACE if (opens_chase and not ips_forced_kd and not was_frozen) else 0.0
 
+		# Wave 19: Agile Body extra air-bound mechanic (날렵이 공중 바운딩 +1회!)
+		var atk_extra_bound := is_instance_valid(attacker) and bool(attacker._active_move.get("extra_air_bound", false))
+		if atk_extra_bound and not is_on_floor() and _ground_bounce_done and _victim_combo_hits <= 7:
+			_ground_bounce_done = false
+
 		# Ground Bounce handling (instant pop on grounded downward slams, or armed for landing bounce!)
 		var triggered_instant_bounce := false
 		if not is_kneel_hit and not is_down_hit and not _ground_bounce_done and (causes_bounce or final_kbv <= -1.5 or (is_finisher_move and final_kbv >= 4.0) or is_ultimate_move):
@@ -8428,7 +8611,7 @@ func receive_hit(
 				triggered_instant_bounce = true
 				_ground_bounce_done = true
 				_pending_ground_bounce = false
-				_pending_knockdown = true
+				_pending_knockdown = false if (opens_chase and not causes_knockdown and not ips_forced_kd) else true
 				velocity.y = clampf(bounce_vy, 6.8, 8.8)
 				_airborne_chase_grace_timer = maxf(_airborne_chase_grace_timer, 0.45)
 				VfxHelper.spawn_dust(vfx_parent, global_position, 5)
@@ -8798,6 +8981,141 @@ func _set_invincible_visual(active: bool) -> void:
 			visual_root.visible = (int(Time.get_ticks_msec() / 55) % 2 == 0)
 		else:
 			visual_root.visible = true
+
+func _handle_body_morph_active_frames(windup: float, active: float, active_progress: float) -> void:
+	var dmg: float = float(_active_move.get("damage", 5.0))
+	var kbh: float = float(_active_move.get("kb_horiz", 8.0))
+	var kbv: float = float(_active_move.get("kb_vert", 4.0))
+	var stun: float = float(_active_move.get("hitstun", 0.90))
+	var rad: float = float(_active_move.get("radius", 2.40))
+	var col: Color = _active_move.get("fx_color", Color(0.28, 0.90, 1.0)) as Color
+	var breaks_g: bool = bool(_active_move.get("breaks_guard", false))
+	var causes_kd: bool = bool(_active_move.get("causes_knockdown", false))
+	var opens_ch: bool = bool(_active_move.get("opens_chase", false))
+	var c_bounce: bool = bool(_active_move.get("causes_bounce", false))
+	var b_vy: float = float(_active_move.get("bounce_vy", 8.0))
+
+	# 1) Multi-hit Agile & Balanced Morphed Skills
+	if _special_mode in ["morph_agile_kick", "morph_agile_upper", "morph_agile_slam", "morph_bal_slam"]:
+		var total_hits: int = maxi(2, int(_active_move.get("hits", 3)))
+		while _multi_hit_stage < total_hits and active_progress >= float(_multi_hit_stage) / float(total_hits):
+			var is_fin := (_multi_hit_stage == total_hits - 1)
+			_multi_hit_stage += 1
+			var emit_p := _get_attack_emit_transform(str(_active_move.get("emit_socket", "right_hand"))).origin
+			var sub_dmg := dmg * (0.38 if is_fin else (0.62 / float(total_hits - 1)))
+			if _special_mode == "morph_agile_kick":
+				VfxHelper.spawn_slash_arc_exact(vfx_parent, emit_p + facing_dir * 0.65, facing_dir, col, 2.3, 0.20, -24.0 if _multi_hit_stage % 2 == 1 else 24.0, "lightning_haki")
+				if is_fin:
+					VfxHelper.spawn_haki_lightning(vfx_parent, emit_p + facing_dir * 0.85, 2.2, 6, 0.28)
+					VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.30, 0.0), "공중 3연 바운딩!", col, 0.88)
+				_perform_melee_check(rad, sub_dmg, kbh if is_fin else 0.28, kbv if is_fin else 3.8, stun if is_fin else 0.68, false, opens_ch, col, false, false, 0.0, is_fin and c_bounce, b_vy)
+			elif _special_mode == "morph_agile_upper":
+				VfxHelper.spawn_lightning_bolt(vfx_parent, emit_p - Vector3(0.0, 0.4, 0.0), emit_p + Vector3(0.0, 2.4, 0.0), col, 5, 0.26)
+				VfxHelper.spawn_burst(vfx_parent, emit_p + facing_dir * 0.75, col, 0.34, 2.0, 0.22)
+				if is_fin:
+					VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.35, 0.0), "초풍 2단 어퍼!", col, 0.92)
+				_perform_melee_check(rad, sub_dmg, kbh if is_fin else 0.28, kbv if is_fin else 4.2, stun if is_fin else 0.72, false, true, col, false, false)
+			elif _special_mode == "morph_agile_slam":
+				VfxHelper.spawn_haki_lightning(vfx_parent, emit_p + facing_dir * 0.8, 2.5 if is_fin else 1.6, 8 if is_fin else 4, 0.26)
+				VfxHelper.spawn_burst(vfx_parent, emit_p + facing_dir * 0.85, col, 0.42 if is_fin else 0.22, 2.6 if is_fin else 1.5, 0.20)
+				if is_fin:
+					VfxHelper.spawn_shockwave_ring_exact(vfx_parent, global_position + Vector3(0.0, 0.16, 0.0) + facing_dir * 1.0, col, 3.2, 0.30)
+					VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.40, 0.0), "질풍 6연타 피니시!", col, 0.96)
+					if camera_rig:
+						camera_rig.add_shake(0.62)
+						camera_rig.add_fov_punch(4.8)
+				_perform_melee_check(rad, sub_dmg, kbh if is_fin else 0.32, kbv if is_fin else 2.2, stun if is_fin else 0.62, false, false, col, is_fin and breaks_g, is_fin and causes_kd, 0.0, is_fin and c_bounce, b_vy)
+			else:
+				# morph_bal_slam: 3-hit Crimson Ground-Bounce Finisher
+				VfxHelper.spawn_burst(vfx_parent, emit_p + facing_dir * 0.9, col, 0.48 if is_fin else 0.32, 3.0 if is_fin else 2.0, 0.26)
+				VfxHelper.spawn_shockwave_ring_exact(vfx_parent, global_position + Vector3(0.0, 0.16, 0.0) + facing_dir * 1.1, col, 3.2 if is_fin else 2.4, 0.28)
+				if is_fin:
+					VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.40, 0.0), "바운딩 3연 피니시!", Color(1.0, 0.72, 0.22), 0.96)
+					if camera_rig:
+						camera_rig.add_shake(0.70)
+						camera_rig.add_fov_punch(5.2)
+						camera_rig.trigger_impact_frame(2, col, 0.20)
+				_perform_melee_check(rad, sub_dmg, kbh if is_fin else 0.65, kbv if is_fin else -4.4, stun if is_fin else 0.85, false, not is_fin, col, is_fin and breaks_g, is_fin and causes_kd, 0.0, c_bounce, b_vy)
+			SfxHelper.play(vfx_parent, "hit_heavy" if is_fin else "hit_light", -5.0, 0.96 + float(_multi_hit_stage) * 0.06)
+		return
+
+	# 2) Aerial Dive / Bodypress Finishes (V+XC)
+	if _special_mode in ["morph_agile_air_fin", "morph_bal_air_fin", "morph_heavy_air_fin"]:
+		if not _attack_hit_done and (is_on_floor() or active_progress >= 0.86):
+			_attack_hit_done = true
+			_multi_hit_stage = maxi(_multi_hit_stage, 1)
+			var impact_c := global_position + facing_dir * 0.75
+			VfxHelper.spawn_shockwave_ring_exact(vfx_parent, impact_c + Vector3(0.0, 0.14, 0.0), col, rad, 0.32)
+			VfxHelper.spawn_burst(vfx_parent, impact_c + Vector3(0.0, 0.45, 0.0), col, 0.55, rad, 0.28)
+			if _special_mode == "morph_heavy_air_fin":
+				VfxHelper.spawn_floor_decal(vfx_parent, impact_c, rad * 1.15, "magma", 2.2)
+				VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.45, 0.0), "메테오 바디프레스!!", col, 1.05)
+				if camera_rig:
+					camera_rig.add_shake(0.84)
+					camera_rig.add_fov_punch(6.0)
+					camera_rig.trigger_impact_frame(2, col, 0.22)
+			SfxHelper.play(vfx_parent, "ground_bounce", -4.0, 0.85 if _special_mode == "morph_heavy_air_fin" else 1.06)
+			_perform_aoe_at(impact_c, rad, dmg, kbh, kbv, stun, false, col, breaks_g, causes_kd, 0.0, c_bounce, b_vy, opens_ch)
+			_attack_elapsed = windup + active
+		return
+
+	if _attack_hit_done:
+		return
+	_attack_hit_done = true
+	_multi_hit_stage = maxi(_multi_hit_stage, 1)
+	var hit_center := global_position + facing_dir * 1.15
+
+	match _special_mode:
+		"morph_agile_rush":
+			VfxHelper.spawn_shockwave_ring_exact(vfx_parent, hit_center * Vector3(1.0, 0.0, 1.0) + Vector3(0.0, 0.16, 0.0), col, 2.4, 0.22)
+			VfxHelper.spawn_haki_lightning(vfx_parent, hit_center + Vector3(0.0, 1.0, 0.0), 2.2, 6, 0.26)
+			SfxHelper.play(vfx_parent, "hit_heavy", -4.5, 1.24)
+			_perform_melee_check(rad, dmg, kbh, kbv, stun, false, true, col, false, false)
+
+		"morph_bal_kick", "morph_bal_rush", "morph_bal_upper":
+			# Balanced Body: Juicy Ground-Bounce Combo Engine!
+			var is_big := (_special_mode == "morph_bal_upper")
+			VfxHelper.spawn_burst(vfx_parent, hit_center + Vector3(0.0, 0.85, 0.0), col, 0.48 if is_big else 0.36, 2.8 if is_big else 2.2, 0.26)
+			VfxHelper.spawn_shockwave_ring_exact(vfx_parent, hit_center * Vector3(1.0, 0.0, 1.0) + Vector3(0.0, 0.15, 0.0), col, 2.8 if is_big else 2.3, 0.26)
+			if is_big:
+				VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.35, 0.0), "바운딩 강펀치!", col, 0.92)
+			SfxHelper.play(vfx_parent, "guard_break" if breaks_g else "ground_bounce", -4.5, 1.04)
+			if camera_rig:
+				camera_rig.add_shake(0.56 if is_big else 0.42)
+				camera_rig.add_fov_punch(4.2 if is_big else 3.2)
+			_perform_melee_check(rad, dmg, kbh, kbv, stun, false, true, col, breaks_g, false, 0.0, true, b_vy)
+
+		"morph_heavy_kick", "morph_heavy_upper", "morph_heavy_slam":
+			# Heavy Body: Unmistakable Ground-Slam Crush + Mega Single-Hit Damage + Ring-Out Knockback!
+			var is_ult_h := (_special_mode == "morph_heavy_slam")
+			var slam_c := global_position + facing_dir * (1.35 if is_ult_h else 1.10)
+			VfxHelper.spawn_floor_decal(vfx_parent, slam_c, rad * 1.10, "magma", 2.6 if is_ult_h else 1.8)
+			VfxHelper.spawn_shockwave_ring_exact(vfx_parent, slam_c * Vector3(1.0, 0.0, 1.0) + Vector3(0.0, 0.18, 0.0), col, rad, 0.36 if is_ult_h else 0.28)
+			VfxHelper.spawn_burst(vfx_parent, slam_c + Vector3(0.0, 0.65, 0.0), col, 0.72 if is_ult_h else 0.52, rad, 0.34)
+			if is_ult_h:
+				VfxHelper.spawn_flame_pillar(vfx_parent, slam_c, 6.2, rad * 0.75, col, 0.48)
+				VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.55, 0.0), "대지 분쇄 땅찍!!", Color(1.0, 0.78, 0.16), 1.25)
+			else:
+				var pop_h := "타이탄 땅찍!!" if _special_mode == "morph_heavy_upper" else "대지 스톰프!!"
+				VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.45, 0.0), pop_h, col, 1.02)
+			SfxHelper.play(vfx_parent, "ko" if is_ult_h else "guard_break", -3.0, 0.74)
+			if camera_rig:
+				camera_rig.add_shake(0.95 if is_ult_h else 0.74)
+				camera_rig.add_fov_punch(7.0 if is_ult_h else 5.2)
+				camera_rig.trigger_impact_frame(3 if is_ult_h else 2, col, 0.26 if is_ult_h else 0.18)
+			_perform_aoe_at(slam_c, rad, dmg, kbh, kbv, stun, false, col, true, true, 0.0, c_bounce, b_vy, false)
+
+		"morph_heavy_rush":
+			# Heavy Body: Savage Bulldozer Charge (Hyper-Armor + Guard Break + Massive Knockback!)
+			VfxHelper.spawn_burst(vfx_parent, hit_center + Vector3(0.0, 0.95, 0.0), col, 0.58, 3.0, 0.28)
+			VfxHelper.spawn_shockwave_ring_exact(vfx_parent, hit_center * Vector3(1.0, 0.0, 1.0) + Vector3(0.0, 0.16, 0.0), col, 2.9, 0.28)
+			VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.45, 0.0), "세비지 불도저!!", col, 1.02)
+			SfxHelper.play(vfx_parent, "guard_break", -3.2, 0.80)
+			if camera_rig:
+				camera_rig.add_shake(0.76)
+				camera_rig.add_fov_punch(5.5)
+				camera_rig.trigger_impact_frame(2, col, 0.20)
+			_perform_melee_check(rad, dmg, kbh, kbv, stun, false, false, col, true, true)
 
 func _handle_custom_lab_active_frames(_windup: float, _active: float, active_progress: float) -> void:
 	var dmg: float = float(_active_move.get("damage", 5.0))

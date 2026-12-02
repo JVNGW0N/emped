@@ -13,6 +13,7 @@ const HERO_COLOR_SCRIPT := preload("res://scripts/rig/hero_color_script.gd")
 const MOTION_CHOREOGRAPHER := preload("res://scripts/rig/combat_motion_choreographer.gd")
 const HERO_GIMMICK_RIG := preload("res://scripts/rig/hero_gimmick_rig.gd")
 const CUSTOM_LAB := preload("res://scripts/custom_fighter_lab.gd")
+const BODY_MORPH := preload("res://scripts/body_morph_data.gd")
 const BASE_MODEL_PATH := "res://assets/models/base_fighter.glb"
 const UAL2_GLB_PATH := "res://assets/models/animations/combat_ual2.glb"
 const CLOTH_PAINTERLY_AO_PATH := "res://assets/textures/char/cloth_painterly_ao.png"
@@ -176,6 +177,7 @@ var _awakening_pool: Dictionary = {}
 var _active_awk_key: String = ""
 var _custom_modular_active: bool = false
 var _custom_modular_cfg: Dictionary = {}
+var _body_morph_id: String = ""
 var _custom_body_vec: Vector3 = Vector3.ONE
 var _custom_bone_scales: Dictionary = {}
 var _custom_wants_hair: bool = true
@@ -1462,7 +1464,7 @@ func _update_face_expression(state: int, active_hit_kind: String, attack_phase: 
 	if target_expr == _cur_face_expr:
 		return
 	_cur_face_expr = target_expr
-	var neutral_override := _custom_neutral_face_path if _custom_modular_active else ""
+	var neutral_override := _custom_neutral_face_path if (_custom_modular_active or _body_morph_id != "") else ""
 	var tex_path := _get_face_expr_tex_path(_active_acc_id, target_expr, neutral_override)
 	_face_patch_mesh_inst.material_override = RIG_BUILDER.get_cached_face_mat(tex_path)
 
@@ -2263,7 +2265,7 @@ func _update_glb_pose(
 				if absf(net_yaw) > max_net_yaw:
 					var fix_yaw: float = net_yaw - clampf(net_yaw, -max_net_yaw, max_net_yaw)
 					body_pivot.rotation.y = wrapf(body_pivot.rotation.y - fix_yaw, -PI, PI)
-	if _custom_modular_active:
+	if _custom_modular_active or _body_morph_id != "":
 		_apply_custom_proportions_to_skeleton()
 	# Universal Zero-GC Real-Time Foot-Bone Floor Grounding Clamp:
 	# Prevents ANY mocap clip (e.g., ual2/Sword_Regular_C -0.23m), attack crouch, guard, or hitstun from sinking into the arena floor!
@@ -2957,7 +2959,7 @@ func _get_gimmick_bone_local(bone_idx: int, fallback: Vector3) -> Vector3:
 	if _skeleton == null or bone_idx < 0:
 		return fallback
 	var p: Vector3 = _skeleton.get_bone_global_pose(bone_idx).origin
-	if _custom_modular_active:
+	if _custom_modular_active or _body_morph_id != "":
 		p = _skeleton.transform * p
 	if _glb_root != null and _glb_root != _skeleton:
 		p = _glb_root.transform * p
@@ -3044,7 +3046,7 @@ func _set_human_body_visible(vis: bool) -> void:
 	if head_pivot:
 		head_pivot.visible = vis
 	if style_ornament_root:
-		if _custom_modular_active:
+		if _custom_modular_active or _body_morph_id != "":
 			style_ornament_root.visible = (vis and not _is_vroid_or_external_mesh and _custom_wants_hair)
 		else:
 			style_ornament_root.visible = (vis and not _is_vroid_or_external_mesh and not _acc_provides_own_full_hair(_active_acc_id))
@@ -3077,7 +3079,8 @@ func _set_human_body_visible(vis: bool) -> void:
 
 func apply_accessory_visuals(acc_id: int, acc_col: Color, held_item_visual: Node3D = null) -> bool:
 	build()
-	if _custom_modular_active:
+	if _custom_modular_active or _body_morph_id != "":
+		_body_morph_id = ""
 		_clear_custom_modular_rig_state()
 	_active_acc_id = acc_id
 	if _choreographer != null:
@@ -3228,6 +3231,11 @@ func set_awakening_form(form_id: String, accent_col: Color = Color(1.0, 0.55, 0.
 
 	if form_id == "":
 		_set_human_body_visible(true)
+		if _body_morph_id != "":
+			var b_pal := BODY_MORPH.get_body_palette(_body_morph_id)
+			if not b_pal.is_empty():
+				_apply_palette_to_rig_mats(b_pal)
+			return
 		if _custom_modular_active:
 			_apply_custom_clothing_palette_and_meshes(str(_custom_modular_cfg.get("top_id", "none")), str(_custom_modular_cfg.get("bottom_id", "none")))
 			return
@@ -3269,7 +3277,10 @@ func set_awakening_form(form_id: String, accent_col: Color = Color(1.0, 0.55, 0.
 				fsm.set_shader_parameter("freeze_amount", 0.0)
 				_awakening_fx_mats.append(fsm)
 	else:
-		res = RIG_DISPATCHER.build_awakening(awakening_rig_root, self, form_id, accent_col, accessory_id)
+		if form_id == "core_aura":
+			res = _build_core_aura_awakening(awakening_rig_root, accent_col)
+		else:
+			res = RIG_DISPATCHER.build_awakening(awakening_rig_root, self, form_id, accent_col, accessory_id)
 		var built_nodes: Array = []
 		var cap_xforms: Array = []
 		if awakening_rig_root:
@@ -3598,6 +3609,7 @@ func apply_modular_custom_config(cfg: Dictionary, held_item_visual: Node3D = nul
 		return
 
 	var clean := CUSTOM_LAB.validate_and_sanitize_config(cfg)
+	_body_morph_id = ""
 	_custom_modular_active = true
 	_custom_modular_cfg = clean.duplicate(true)
 	_active_acc_id = -1
@@ -3919,3 +3931,159 @@ func _build_custom_weapon_parts(weapon_id: String) -> void:
 				for ki in 4:
 					var kx: float = lerpf(-0.040, 0.040, float(ki) / 3.0)
 					RIG_BUILDER.add_sphere(g_root, 0.018, Vector3(kx, 0.035, 0.064), core_m)
+
+func _build_core_aura_awakening(root: Node3D, accent_col: Color) -> Dictionary:
+	if root == null:
+		return {}
+	var aura_root := Node3D.new()
+	aura_root.name = "BodyMorphAuraAwakening"
+	root.add_child(aura_root)
+	var aura_m := RIG_BUILDER.make_aura_mat(accent_col, accent_col.lightened(0.42), 0.44, 1.8, 3.0, 4.6)
+	var ring_m := RIG_BUILDER.make_glow_mat(accent_col.lightened(0.18), 2.1, 0.85, 0.0)
+	RIG_BUILDER.add_mesh(aura_root, RIG_BUILDER.build_band_ring(0.70, 0.58, 0.035, 0.035, 24), ring_m, Vector3(0.0, -0.82, 0.0))
+	RIG_BUILDER.add_mesh(aura_root, RIG_BUILDER.build_band_ring(0.54, 0.46, 0.025, 0.025, 20), aura_m, Vector3(0.0, -0.25, 0.0))
+	return {
+		"hide_human_body": false,
+		"replace_human_visual": false,
+		"rig_scale": 1.05,
+		"hover_y": 0.0,
+		"chains": [],
+		"orbiters": [],
+		"anim_parts": {},
+		"palette": {"rim": accent_col.lightened(0.35)},
+		"custom_animate": Callable(),
+	}
+
+func _configure_body_morph_proportions(body_id: String) -> void:
+	if _skeleton != null:
+		for b_idx_v in _custom_bone_scales.keys():
+			var bi := int(b_idx_v)
+			if bi >= 0 and bi < _skeleton.get_bone_count():
+				_skeleton.set_bone_pose_scale(bi, Vector3.ONE)
+	_custom_bone_scales.clear()
+	match body_id:
+		BODY_MORPH.BODY_AGILE:
+			# Sleek, lean, unmistakable nimble silhouette (호리호리 날렵이) with crisp non-squished head!
+			_custom_body_vec = Vector3(0.84, 0.96, 0.84)
+			_register_custom_bone_scale(PackedStringArray(["DEF-head"]), Vector3(1.16, 1.02, 1.16))
+		BODY_MORPH.BODY_HEAVY:
+			# Massive, thick, unmistakable powerhouse heavy bruiser (묵직한 뚱이) with crisp non-stretched head & fitted fists!
+			_custom_body_vec = Vector3(1.26, 1.08, 1.24)
+			_register_custom_bone_scale(PackedStringArray(["DEF-spine.001"]), Vector3(1.08, 1.00, 1.12))
+			_register_custom_bone_scale(PackedStringArray(["DEF-head"]), Vector3(0.74, 0.94, 0.74))
+			_register_custom_bone_scale(PackedStringArray(["DEF-hand.L", "DEF-hand.R"]), Vector3(0.84, 0.92, 0.84))
+		_:
+			# Classic balanced fighting hero (표준 평범이!)
+			_custom_body_vec = Vector3(1.00, 1.00, 1.00)
+	_apply_custom_proportions_to_skeleton()
+
+func apply_body_morph_visuals(body_id: String, held_item_visual: Node3D = null) -> void:
+	build()
+	if not BODY_MORPH.is_valid_body_id(body_id):
+		return
+	if _custom_modular_active:
+		_clear_custom_modular_rig_state()
+	_body_morph_id = body_id
+	_custom_wants_hair = true
+	_active_acc_id = int(BODY_MORPH.get_backing_accessory_id(body_id))
+	_built_ornament_style_id = -999
+	if _choreographer != null:
+		if body_id == BODY_MORPH.BODY_AGILE:
+			_choreographer.stance_profile = "lol_zed"
+		elif body_id == BODY_MORPH.BODY_BALANCED:
+			_choreographer.stance_profile = "lol_leesin"
+		else:
+			_choreographer.stance_profile = ""
+
+	var sockets: Dictionary = {
+		"left_hand": left_hand_attach,
+		"right_hand": right_hand_attach,
+		"head": accessory_head_attach,
+		"back": accessory_back_attach,
+		"torso": accessory_torso_attach,
+	}
+	_detach_pooled_accessory_nodes(sockets)
+	for sname in sockets.keys():
+		_clear_socket_children_except(sockets[sname] as Node3D, held_item_visual)
+	_clear_socket_children_except(style_ornament_root)
+	_clear_socket_children_except(left_foot_attach)
+	_clear_socket_children_except(right_foot_attach)
+
+	_configure_body_morph_proportions(body_id)
+
+	var pal := BODY_MORPH.get_body_palette(body_id)
+	_apply_palette_to_rig_mats(pal)
+
+	var face_path := "res://assets/textures/char/custom_face_scar_sharp.png" if body_id == BODY_MORPH.BODY_AGILE else "res://assets/textures/char/custom_face_basic.png"
+	if _face_patch_mesh_inst != null:
+		_cur_face_expr = "neutral"
+		_custom_neutral_face_path = face_path
+		_face_patch_mesh_inst.visible = not _is_vroid_or_external_mesh
+		_face_patch_mesh_inst.material_override = RIG_BUILDER.get_cached_face_mat(face_path)
+
+	# Clean martial hair (zero capes, zero giant hats, zero bald spots!)
+	if style_ornament_root != null:
+		style_ornament_root.visible = not _is_vroid_or_external_mesh
+		var h_col: Color = pal.get("hair", Color(0.10, 0.11, 0.16)) as Color
+		var hair_m := RIG_BUILDER.make_toon_mat(h_col, h_col.lightened(0.28), 0.16, 0.014)
+		hair_m.set_shader_parameter("material_surface_type", HERO_COLOR_SCRIPT.SURFACE_HAIR)
+		hair_m.set_shader_parameter("hair_angel_ring_strength", 0.34)
+		_build_custom_spiky_hair(style_ornament_root, hair_m, true)
+
+	match body_id:
+		BODY_MORPH.BODY_AGILE:
+			# Sleek cyan athletic wrist & ankle wraps emphasizing agile kick/air-combo identity
+			var wrap_m := RIG_BUILDER.make_toon_mat(Color(0.12, 0.16, 0.24), Color(0.32, 0.90, 1.0), 0.24, 0.012)
+			var cyan_m := RIG_BUILDER.make_glow_mat(Color(0.26, 0.90, 1.0), 1.6, 0.85, 0.0)
+			for hand_sock: Node3D in [left_hand_attach, right_hand_attach]:
+				if hand_sock == null:
+					continue
+				var w_root := Node3D.new()
+				w_root.name = "BodyAgileWrap"
+				hand_sock.add_child(w_root)
+				RIG_BUILDER.add_cyl(w_root, 0.062, 0.056, 0.125, Vector3(0.0, -0.075, -0.008), wrap_m, Vector3.ZERO, 12)
+				RIG_BUILDER.add_cyl(w_root, 0.066, 0.066, 0.022, Vector3(0.0, -0.042, -0.006), cyan_m, Vector3.ZERO, 12)
+
+		BODY_MORPH.BODY_BALANCED:
+			# Classic crimson-black-gold fighting gloves (Kazama Jin / Sol Badguy martial silhouette!)
+			var crimson_m := RIG_BUILDER.make_toon_mat(Color(0.78, 0.12, 0.15), Color(1.0, 0.46, 0.34), 0.28, 0.013)
+			var cuff_m := RIG_BUILDER.make_toon_mat(Color(0.12, 0.13, 0.18), Color(0.34, 0.38, 0.50), 0.22, 0.012)
+			var gold_m := RIG_BUILDER.make_metal_mat(Color(0.95, 0.76, 0.22), 0.88, 0.20, Color(-1.0, 0.0, 0.0), 0.0, 0.008)
+			for hand_sock: Node3D in [left_hand_attach, right_hand_attach]:
+				if hand_sock == null:
+					continue
+				var g_root := Node3D.new()
+				g_root.name = "BodyBalancedGlove"
+				hand_sock.add_child(g_root)
+				_add_box(g_root, Vector3(0.114, 0.100, 0.094), Vector3(0.0, 0.008, 0.014), crimson_m)
+				_add_box(g_root, Vector3(0.098, 0.038, 0.030), Vector3(0.0, 0.038, 0.056), cuff_m)
+				RIG_BUILDER.add_cyl(g_root, 0.066, 0.058, 0.128, Vector3(0.0, -0.088, -0.010), cuff_m, Vector3.ZERO, 14)
+				for ki in 4:
+					var kx: float = lerpf(-0.036, 0.036, float(ki) / 3.0)
+					RIG_BUILDER.add_sphere(g_root, 0.015, Vector3(kx, 0.040, 0.062), gold_m)
+
+		BODY_MORPH.BODY_HEAVY:
+			# Clean fitted iron-amber bruiser knuckle wraps (zero oversized cannons, zero floating belt!)
+			var iron_m := RIG_BUILDER.make_metal_mat(Color(0.28, 0.24, 0.22), 0.78, 0.28, Color(-1.0, 0.0, 0.0), 0.0, 0.011)
+			var amber_m := RIG_BUILDER.make_toon_mat(Color(0.90, 0.56, 0.14), Color(1.0, 0.82, 0.36), 0.28, 0.012)
+			var gold_m := RIG_BUILDER.make_metal_mat(Color(0.96, 0.78, 0.24), 0.86, 0.22, Color(-1.0, 0.0, 0.0), 0.0, 0.008)
+			for hand_sock: Node3D in [left_hand_attach, right_hand_attach]:
+				if hand_sock == null:
+					continue
+				var hg_root := Node3D.new()
+				hg_root.name = "BodyHeavyGauntlet"
+				hand_sock.add_child(hg_root)
+				_add_box(hg_root, Vector3(0.112, 0.098, 0.092), Vector3(0.0, 0.008, 0.012), amber_m)
+				_add_box(hg_root, Vector3(0.096, 0.036, 0.028), Vector3(0.0, 0.036, 0.054), iron_m)
+				RIG_BUILDER.add_cyl(hg_root, 0.066, 0.060, 0.112, Vector3(0.0, -0.076, -0.008), iron_m, Vector3.ZERO, 12)
+				for ki in 3:
+					var kx: float = lerpf(-0.032, 0.032, float(ki) / 2.0)
+					RIG_BUILDER.add_sphere(hg_root, 0.015, Vector3(kx, 0.038, 0.060), gold_m)
+
+	_cached_weapon_tip_z = _collect_max_local_z(right_hand_attach, Transform3D.IDENTITY) if right_hand_attach != null else 0.24
+	_cached_left_weapon_tip_z = _collect_max_local_z(left_hand_attach, Transform3D.IDENTITY) if left_hand_attach != null else 0.24
+	for sock_n: Node3D in [style_ornament_root, accessory_head_attach, accessory_back_attach, accessory_torso_attach, left_hand_attach, right_hand_attach, left_foot_attach, right_foot_attach]:
+		if sock_n != null:
+			_apply_lookdev_to_subtree(sock_n, pal, held_item_visual, sock_n.name)
+			_disable_shadows_recursive(sock_n)
+	_sync_bone_attachments()
