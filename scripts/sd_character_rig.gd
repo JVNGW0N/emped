@@ -178,6 +178,7 @@ var _active_awk_key: String = ""
 var _custom_modular_active: bool = false
 var _custom_modular_cfg: Dictionary = {}
 var _body_morph_id: String = ""
+var _body_weapon_id: String = "bare_fist"
 var _custom_body_vec: Vector3 = Vector3.ONE
 var _custom_bone_scales: Dictionary = {}
 var _custom_wants_hair: bool = true
@@ -2053,7 +2054,7 @@ func _update_glb_pose(
 	var restart: bool = false
 	var is_sword_wep: bool = weapon_archetype in SWORD_ARCHETYPES
 	if _choreographer != null:
-		_choreographer.stance_profile = "" if (_awakening_hide_human or _awakening_replace_human) else _get_lol_stance_profile(_active_acc_id)
+		_choreographer.stance_profile = _resolve_active_stance_profile()
 	var resolved_style: String = ""
 	if state == 4:
 		resolved_style = MOTION_CHOREOGRAPHER.resolve_motion_style(motion_style, attack_id, weapon_archetype, combo_step, state)
@@ -2207,7 +2208,7 @@ func _update_glb_pose(
 	var body_blend: float = clampf(delta * 18.0, 0.0, 1.0)
 
 	if _choreographer != null:
-		_choreographer.stance_profile = "" if (_awakening_hide_human or _awakening_replace_human) else _get_lol_stance_profile(_active_acc_id)
+		_choreographer.stance_profile = _resolve_active_stance_profile()
 		_choreographer.body_morph_profile = _body_morph_id
 		_choreographer.limb_weight_mult = 0.44 if (state == 4 and _current_anim.begins_with("ual2/")) else 1.0
 		_choreographer.evaluate(
@@ -2890,6 +2891,19 @@ func _make_emissive_awakening_mat(col: Color, alpha: float = 0.88, energy: float
 func get_awakening_rig_scale() -> float:
 	return _awakening_rig_scale
 
+func _resolve_active_stance_profile() -> String:
+	if _awakening_hide_human or _awakening_replace_human:
+		return ""
+	if _body_morph_id != "":
+		if _body_weapon_id == BODY_MORPH.WEAPON_SWORD:
+			return "lol_yasuo"
+		if _body_morph_id == BODY_MORPH.BODY_AGILE:
+			return "lol_zed"
+		if _body_morph_id == BODY_MORPH.BODY_BALANCED:
+			return "lol_leesin"
+		return ""
+	return _get_lol_stance_profile(_active_acc_id)
+
 static func _get_lol_stance_profile(acc_id: int) -> String:
 	match acc_id:
 		CharacterStyleData.AccessoryId.LOL_ZED:
@@ -3082,6 +3096,7 @@ func apply_accessory_visuals(acc_id: int, acc_col: Color, held_item_visual: Node
 	build()
 	if _custom_modular_active or _body_morph_id != "":
 		_body_morph_id = ""
+		_body_weapon_id = BODY_MORPH.WEAPON_BARE
 		_clear_custom_modular_rig_state()
 	_active_acc_id = acc_id
 	if _choreographer != null:
@@ -3611,6 +3626,7 @@ func apply_modular_custom_config(cfg: Dictionary, held_item_visual: Node3D = nul
 
 	var clean := CUSTOM_LAB.validate_and_sanitize_config(cfg)
 	_body_morph_id = ""
+	_body_weapon_id = BODY_MORPH.WEAPON_BARE
 	_custom_modular_active = true
 	_custom_modular_cfg = clean.duplicate(true)
 	_active_acc_id = -1
@@ -3981,23 +3997,20 @@ func _configure_body_morph_proportions(body_id: String) -> void:
 			_register_custom_bone_scale(PackedStringArray(["DEF-head"]), Vector3(0.90, 0.98, 0.92))
 	_apply_custom_proportions_to_skeleton()
 
-func apply_body_morph_visuals(body_id: String, held_item_visual: Node3D = null) -> void:
+func apply_body_morph_visuals(body_id: String, held_item_visual: Node3D = null, weapon_id: String = "bare_fist") -> void:
 	build()
 	if not BODY_MORPH.is_valid_body_id(body_id):
 		return
 	if _custom_modular_active:
 		_clear_custom_modular_rig_state()
+	var clean_w := weapon_id if BODY_MORPH.is_valid_weapon_id(weapon_id) else BODY_MORPH.WEAPON_BARE
 	_body_morph_id = body_id
+	_body_weapon_id = clean_w
 	_custom_wants_hair = true
 	_active_acc_id = int(BODY_MORPH.get_backing_accessory_id(body_id))
 	_built_ornament_style_id = -999
 	if _choreographer != null:
-		if body_id == BODY_MORPH.BODY_AGILE:
-			_choreographer.stance_profile = "lol_zed"
-		elif body_id == BODY_MORPH.BODY_BALANCED:
-			_choreographer.stance_profile = "lol_leesin"
-		else:
-			_choreographer.stance_profile = ""
+		_choreographer.stance_profile = _resolve_active_stance_profile()
 
 	var sockets: Dictionary = {
 		"left_hand": left_hand_attach,
@@ -4040,14 +4053,15 @@ func apply_body_morph_visuals(body_id: String, held_item_visual: Node3D = null) 
 			var wrap_m := RIG_BUILDER.make_toon_mat(Color(0.10, 0.14, 0.22), Color(0.32, 0.90, 1.0), 0.24, 0.012)
 			var cyan_m := RIG_BUILDER.make_glow_mat(Color(0.24, 0.92, 1.0), 1.7, 0.92, 0.0)
 			var scarf_m := RIG_BUILDER.make_toon_mat(Color(0.14, 0.78, 0.98), Color(0.55, 0.98, 1.0), 0.34, 0.013)
-			for hand_sock: Node3D in [left_hand_attach, right_hand_attach]:
-				if hand_sock == null:
-					continue
-				var w_root := Node3D.new()
-				w_root.name = "BodyAgileWrap"
-				hand_sock.add_child(w_root)
-				RIG_BUILDER.add_cyl(w_root, 0.060, 0.054, 0.125, Vector3(0.0, -0.075, -0.008), wrap_m, Vector3.ZERO, 12)
-				RIG_BUILDER.add_cyl(w_root, 0.064, 0.064, 0.022, Vector3(0.0, -0.042, -0.006), cyan_m, Vector3.ZERO, 12)
+			if clean_w == BODY_MORPH.WEAPON_BARE:
+				for hand_sock: Node3D in [left_hand_attach, right_hand_attach]:
+					if hand_sock == null:
+						continue
+					var w_root := Node3D.new()
+					w_root.name = "BodyAgileWrap"
+					hand_sock.add_child(w_root)
+					RIG_BUILDER.add_cyl(w_root, 0.060, 0.054, 0.125, Vector3(0.0, -0.075, -0.008), wrap_m, Vector3.ZERO, 12)
+					RIG_BUILDER.add_cyl(w_root, 0.064, 0.064, 0.022, Vector3(0.0, -0.042, -0.006), cyan_m, Vector3.ZERO, 12)
 			for foot_sock: Node3D in [left_foot_attach, right_foot_attach]:
 				if foot_sock == null:
 					continue
@@ -4073,17 +4087,18 @@ func apply_body_morph_visuals(body_id: String, held_item_visual: Node3D = null) 
 			var cuff_m := RIG_BUILDER.make_toon_mat(Color(0.10, 0.11, 0.15), Color(0.32, 0.36, 0.46), 0.22, 0.012)
 			var tape_m := RIG_BUILDER.make_toon_mat(Color(0.95, 0.94, 0.90), Color(1.0, 1.0, 0.98), 0.16, 0.010)
 			var gold_m := RIG_BUILDER.make_metal_mat(Color(0.96, 0.78, 0.22), 0.88, 0.20, Color(-1.0, 0.0, 0.0), 0.0, 0.008)
-			for hand_sock: Node3D in [left_hand_attach, right_hand_attach]:
-				if hand_sock == null:
-					continue
-				var g_root := Node3D.new()
-				g_root.name = "BodyBalancedUFCGlove"
-				hand_sock.add_child(g_root)
-				# Iconic red padded UFC MMA glove over knuckles + black velcro wrist strap
-				_add_box(g_root, Vector3(0.118, 0.104, 0.096), Vector3(0.0, 0.006, 0.016), crimson_m)
-				_add_box(g_root, Vector3(0.102, 0.036, 0.030), Vector3(0.0, 0.042, 0.056), tape_m)
-				RIG_BUILDER.add_cyl(g_root, 0.068, 0.060, 0.132, Vector3(0.0, -0.090, -0.010), cuff_m, Vector3.ZERO, 14)
-				RIG_BUILDER.add_cyl(g_root, 0.072, 0.072, 0.024, Vector3(0.0, -0.065, -0.008), crimson_m, Vector3.ZERO, 14)
+			if clean_w == BODY_MORPH.WEAPON_BARE:
+				for hand_sock: Node3D in [left_hand_attach, right_hand_attach]:
+					if hand_sock == null:
+						continue
+					var g_root := Node3D.new()
+					g_root.name = "BodyBalancedUFCGlove"
+					hand_sock.add_child(g_root)
+					# Iconic red padded UFC MMA glove over knuckles + black velcro wrist strap
+					_add_box(g_root, Vector3(0.118, 0.104, 0.096), Vector3(0.0, 0.006, 0.016), crimson_m)
+					_add_box(g_root, Vector3(0.102, 0.036, 0.030), Vector3(0.0, 0.042, 0.056), tape_m)
+					RIG_BUILDER.add_cyl(g_root, 0.068, 0.060, 0.132, Vector3(0.0, -0.090, -0.010), cuff_m, Vector3.ZERO, 14)
+					RIG_BUILDER.add_cyl(g_root, 0.072, 0.072, 0.024, Vector3(0.0, -0.065, -0.008), crimson_m, Vector3.ZERO, 14)
 			for foot_sock: Node3D in [left_foot_attach, right_foot_attach]:
 				if foot_sock == null:
 					continue
@@ -4147,18 +4162,25 @@ func apply_body_morph_visuals(body_id: String, held_item_visual: Node3D = null) 
 				RIG_BUILDER.add_mesh(fat_root, RIG_BUILDER.build_band_ring(0.285, 0.268, 0.082, 0.016, 22), belt_m, Vector3(0.0, -0.020, 0.055))
 				RIG_BUILDER.add_mesh(fat_root, RIG_BUILDER.build_band_ring(0.292, 0.280, 0.028, 0.012, 22), amber_m, Vector3(0.0, -0.018, 0.055))
 				_add_box(fat_root, Vector3(0.115, 0.078, 0.036), Vector3(0.0, -0.018, 0.342), gold_m)
-			for hand_sock: Node3D in [left_hand_attach, right_hand_attach]:
-				if hand_sock == null:
-					continue
-				var hg_root := Node3D.new()
-				hg_root.name = "BodyHeavyGauntlet"
-				hand_sock.add_child(hg_root)
-				_add_box(hg_root, Vector3(0.120, 0.104, 0.098), Vector3(0.0, 0.008, 0.014), amber_m)
-				_add_box(hg_root, Vector3(0.102, 0.038, 0.030), Vector3(0.0, 0.038, 0.056), iron_m)
-				RIG_BUILDER.add_cyl(hg_root, 0.072, 0.066, 0.120, Vector3(0.0, -0.080, -0.008), iron_m, Vector3.ZERO, 12)
-				for ki in 3:
-					var kx: float = lerpf(-0.034, 0.034, float(ki) / 2.0)
-					RIG_BUILDER.add_sphere(hg_root, 0.016, Vector3(kx, 0.040, 0.064), gold_m)
+			if clean_w == BODY_MORPH.WEAPON_BARE:
+				for hand_sock: Node3D in [left_hand_attach, right_hand_attach]:
+					if hand_sock == null:
+						continue
+					var hg_root := Node3D.new()
+					hg_root.name = "BodyHeavyGauntlet"
+					hand_sock.add_child(hg_root)
+					_add_box(hg_root, Vector3(0.120, 0.104, 0.098), Vector3(0.0, 0.008, 0.014), amber_m)
+					_add_box(hg_root, Vector3(0.102, 0.038, 0.030), Vector3(0.0, 0.038, 0.056), iron_m)
+					RIG_BUILDER.add_cyl(hg_root, 0.072, 0.066, 0.120, Vector3(0.0, -0.080, -0.008), iron_m, Vector3.ZERO, 12)
+					for ki in 3:
+						var kx: float = lerpf(-0.034, 0.034, float(ki) / 2.0)
+						RIG_BUILDER.add_sphere(hg_root, 0.016, Vector3(kx, 0.040, 0.064), gold_m)
+
+	# Wave 21: Shared 3D Weapons across ALL 3 Bodies (Exact same Boxing Gloves or Blade Sword wielded 3 different ways!)
+	if clean_w == BODY_MORPH.WEAPON_GLOVES:
+		_build_body_shared_boxing_gloves(body_id)
+	elif clean_w == BODY_MORPH.WEAPON_SWORD:
+		_build_body_shared_blade_sword(body_id)
 
 	_cached_weapon_tip_z = _collect_max_local_z(right_hand_attach, Transform3D.IDENTITY) if right_hand_attach != null else 0.24
 	_cached_left_weapon_tip_z = _collect_max_local_z(left_hand_attach, Transform3D.IDENTITY) if left_hand_attach != null else 0.24
@@ -4167,3 +4189,82 @@ func apply_body_morph_visuals(body_id: String, held_item_visual: Node3D = null) 
 			_apply_lookdev_to_subtree(sock_n, pal, held_item_visual, sock_n.name)
 			_disable_shadows_recursive(sock_n)
 	_sync_bone_attachments()
+
+
+func _build_body_shared_boxing_gloves(body_id: String) -> void:
+	# Iconic glossy-crimson padded boxing gloves with white lace wrist cuff — SAME shared weapon on all 3 bodies!
+	var glove_red := RIG_BUILDER.make_toon_mat(Color(0.88, 0.10, 0.13), Color(1.0, 0.44, 0.36), 0.34, 0.016)
+	var cuff_white := RIG_BUILDER.make_toon_mat(Color(0.96, 0.95, 0.92), Color(1.0, 1.0, 0.98), 0.18, 0.012)
+	var accent_col := Color(0.24, 0.92, 1.0) if body_id == BODY_MORPH.BODY_AGILE else (Color(1.0, 0.66, 0.14) if body_id == BODY_MORPH.BODY_HEAVY else Color(0.98, 0.80, 0.22))
+	var trim_m := RIG_BUILDER.make_metal_mat(accent_col, 0.88, 0.22, Color(-1.0, 0.0, 0.0), 0.0, 0.010)
+	var g_scale_vec := Vector3(1.18, 0.98, 1.18) if body_id == BODY_MORPH.BODY_AGILE else (Vector3(0.92, 1.20, 0.92) if body_id == BODY_MORPH.BODY_HEAVY else Vector3(1.08, 1.08, 1.08))
+	var glove_sphere := SphereMesh.new()
+	glove_sphere.radius = 0.118
+	glove_sphere.height = 0.236
+	glove_sphere.radial_segments = 16
+	glove_sphere.rings = 10
+	var thumb_sphere := SphereMesh.new()
+	thumb_sphere.radius = 0.058
+	thumb_sphere.height = 0.116
+	thumb_sphere.radial_segments = 12
+	thumb_sphere.rings = 8
+	var hand_pairs: Array = [[left_hand_attach, 1.0], [right_hand_attach, -1.0]]
+	for hp in hand_pairs:
+		var hand_sock: Node3D = hp[0] as Node3D
+		var inner_side: float = float(hp[1])
+		if hand_sock == null:
+			continue
+		var bg := Node3D.new()
+		bg.name = "BodySharedBoxingGlove"
+		bg.scale = g_scale_vec
+		hand_sock.add_child(bg)
+		# Plump iconic rounded boxing mitt dome
+		var dome := MeshInstance3D.new()
+		dome.mesh = glove_sphere
+		dome.material_override = glove_red
+		dome.position = Vector3(0.0, 0.028, 0.044)
+		dome.scale = Vector3(1.06, 0.96, 1.18)
+		bg.add_child(dome)
+		# Sculpted padded thumb lobe
+		var thumb := MeshInstance3D.new()
+		thumb.mesh = thumb_sphere
+		thumb.material_override = glove_red
+		thumb.position = Vector3(inner_side * 0.088, 0.012, 0.028)
+		thumb.scale = Vector3(0.88, 0.88, 1.15)
+		bg.add_child(thumb)
+		# Crisp white championship wrist cuff + body-accent trim stripe
+		RIG_BUILDER.add_cyl(bg, 0.078, 0.070, 0.135, Vector3(0.0, -0.090, -0.004), cuff_white, Vector3.ZERO, 14)
+		RIG_BUILDER.add_cyl(bg, 0.084, 0.084, 0.026, Vector3(0.0, -0.056, -0.004), trim_m, Vector3.ZERO, 14)
+
+
+func _build_body_shared_blade_sword(body_id: String) -> void:
+	# Exact same iconic steel saber/sword GLB wielded across all 3 bodies!
+	var wrap_m := RIG_BUILDER.make_toon_mat(Color(0.14, 0.15, 0.20), Color(0.40, 0.45, 0.56), 0.20, 0.011)
+	var accent_col := Color(0.24, 0.92, 1.0) if body_id == BODY_MORPH.BODY_AGILE else (Color(1.0, 0.62, 0.14) if body_id == BODY_MORPH.BODY_HEAVY else Color(0.98, 0.34, 0.24))
+	var trim_m := RIG_BUILDER.make_metal_mat(accent_col, 0.88, 0.20, Color(-1.0, 0.0, 0.0), 0.0, 0.009)
+	for hand_sock: Node3D in [left_hand_attach, right_hand_attach]:
+		if hand_sock == null:
+			continue
+		var sw_tape := Node3D.new()
+		sw_tape.name = "BodySharedSwordWristWrap"
+		hand_sock.add_child(sw_tape)
+		RIG_BUILDER.add_cyl(sw_tape, 0.060, 0.056, 0.11, Vector3(0.0, -0.080, -0.008), wrap_m, Vector3.ZERO, 12)
+		RIG_BUILDER.add_cyl(sw_tape, 0.064, 0.064, 0.020, Vector3(0.0, -0.052, -0.008), trim_m, Vector3.ZERO, 12)
+	if right_hand_attach != null:
+		var sw_root := Node3D.new()
+		sw_root.name = "BodySharedBladeSword"
+		# Counter-scale non-uniform body rig XZ so the exact same sword never stretches thin on Heavy or tiny on Agile!
+		var sw_scale_vec := Vector3(1.18, 0.94, 1.12) if body_id == BODY_MORPH.BODY_AGILE else (Vector3(1.06, 1.24, 0.88) if body_id == BODY_MORPH.BODY_HEAVY else Vector3(0.98, 1.00, 0.94))
+		sw_root.scale = sw_scale_vec
+		right_hand_attach.add_child(sw_root)
+		var saber_glb := RIG_BUILDER.instantiate_weapon_glb("res://assets/models/weapons/sword_gryphon_saber.glb", true, Color(0.96, 0.98, 1.0))
+		if saber_glb != null:
+			saber_glb.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+			sw_root.add_child(saber_glb)
+		else:
+			var steel_m := RIG_BUILDER.make_metal_mat(Color(0.84, 0.88, 0.94), 0.90, 0.18, Color(-1.0, 0.0, 0.0), 0.0, 0.014)
+			RIG_BUILDER.add_cyl(sw_root, 0.022, 0.020, 0.34, Vector3(0.0, 0.0, -0.11), wrap_m, Vector3(90.0, 0.0, 0.0), 10)
+			RIG_BUILDER.add_cyl(sw_root, 0.062, 0.062, 0.020, Vector3(0.0, 0.0, 0.068), trim_m, Vector3(90.0, 0.0, 0.0), 14)
+			RIG_BUILDER.add_mesh(sw_root, RIG_BUILDER.build_blade_mesh(1.32, 0.072, 0.022, 0.055, 10, false), steel_m, Vector3(0.0, 0.0, 0.080))
+		# Crisp subtle pommel/guard body-accent collar so the blade pops on both Sky & Neon stages!
+		RIG_BUILDER.add_cyl(sw_root, 0.052, 0.052, 0.018, Vector3(0.0, 0.0, 0.062), trim_m, Vector3(90.0, 0.0, 0.0), 14)

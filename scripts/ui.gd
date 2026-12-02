@@ -156,6 +156,7 @@ var _last_p_acc_id: int = -1
 var _last_p_squad_slot: int = -1
 var _last_p_squad_ver: int = -1
 var _last_p_custom_sig: String = ""
+var _last_p_body_weapon: String = ""
 var _last_p_awakened: bool = false
 var _last_p_awakening_stage: int = 0
 var _hud_cache_p_hp_f: float = -1.0
@@ -246,6 +247,7 @@ var _other_card_entries: Array[Dictionary] = []
 var _quick_squad_btns: Array[Button] = []
 var _quick_dock_sep: VSeparator = null
 var _quick_acc_btns: Dictionary = {}
+var _quick_weapon_btns: Dictionary = {}
 var _dock_univ_btn: Button
 var _dock_acc_container: HBoxContainer
 var _dock_universe: String = "원피스"
@@ -1480,34 +1482,41 @@ func _refresh_command_sheet() -> void:
 		]
 	elif _player.body_morph_id != "":
 		var bmeta := BODY_MORPH.get_body_meta(_player.body_morph_id)
+		var bw_id: String = _player.body_weapon_id if "body_weapon_id" in _player else BODY_MORPH.WEAPON_BARE
+		var wmeta := BODY_MORPH.get_weapon_meta(bw_id)
+		var w_short: String = str(wmeta.get("name", "맨손 타격"))
 		var bcol: Color = bmeta.get("color", COL_CYAN) as Color
+		var cmv := BODY_MORPH.get_charge_move(_player.body_morph_id, bw_id)
+		var ch_lbl := str(cmv.get("label", "체형 D꾹!!"))
+		if ch_lbl.contains("] "):
+			ch_lbl = ch_lbl.split("] ", false, 1)[1]
 		if _cmd_sheet_title_lbl:
-			_cmd_sheet_title_lbl.text = "[%s] %s · 기본기 & D꾹" % [str(bmeta.get("role", "3체형")), str(bmeta.get("name", "날렵이"))]
+			_cmd_sheet_title_lbl.text = "[%s × %s]" % [str(bmeta.get("name", "날렵이")), w_short]
 		if _player.body_morph_id == BODY_MORPH.BODY_AGILE:
 			rows = [
-				{"key": "C연타 / C→X", "move": "고속 콤보 → 아쿠아 라이징 띄우기!", "col": COL_TEXT},
-				{"key": "타격→V / Z+V", "move": "아쿠아 공중 시동! (적과 함께 상승!)", "col": COL_CYAN},
-				{"key": "X (꾹 · D꾹)", "move": "가브 아쿠아 라이징 킥! (공중 직결)", "col": COL_GOLD},
-				{"key": "V+C / V+X", "move": "공중 3연타 킥 → 공중 추가 바운딩!", "col": bcol},
-				{"key": "대시 C / X", "move": "로우 슬라이딩 → 질풍 상승 킥", "col": COL_ORANGE},
+				{"key": "C4 / C→X / X2", "move": "띄우기 시동! (상대 수직 상승)", "col": COL_TEXT},
+				{"key": "띄운 뒤 [V]", "move": "아쿠아 [V] 공중 추격!! (파바방!)", "col": COL_CYAN},
+				{"key": "X (꾹 · D꾹)", "move": ch_lbl, "col": COL_GOLD},
+				{"key": "공중 V+C/V+X", "move": "공중 3연타 → 추가 공중 바운딩!", "col": bcol},
+				{"key": "대시 C / X", "move": "그로기 슬라이딩 / 대시 띄우기", "col": COL_ORANGE},
 				{"key": "Z+C/X/XC", "move": "선택형 공중 변형 스킬 (MP)", "col": Color(0.76, 0.88, 1.0)},
 			]
 		elif _player.body_morph_id == BODY_MORPH.BODY_HEAVY:
 			rows = [
-				{"key": "X (꾹 · D꾹)", "move": "세비지 대지 찍기!! (가브+땅긁+고딜!)", "col": COL_GOLD},
+				{"key": "X (꾹 · D꾹)", "move": "%s (가브+땅긁!)" % ch_lbl, "col": COL_GOLD},
 				{"key": "C → C → C", "move": "헤비 3연 → 슈퍼아머 대지 땅찍!", "col": COL_TEXT},
-				{"key": "X → X", "move": "슈아 땅찍 슬램 → 홈런 넉백 크래시!", "col": COL_ORANGE},
-				{"key": "점프 V+X", "move": "바디프레스 땅찍! (크레이터+넉백)", "col": bcol},
-				{"key": "대시 C / X", "move": "배 박치기 / 버서커 불도저 (슈아!)", "col": COL_CRIMSON},
+				{"key": "X → X", "move": "슈아 땅찍 슬램 → 홈런 넉백!", "col": COL_ORANGE},
+				{"key": "점프 V+X", "move": "공중 수직 강하 땅찍! (크레이터)", "col": bcol},
+				{"key": "대시 C / X", "move": "슈아 박치기 / 버서커 불도저!", "col": COL_CRIMSON},
 				{"key": "Z+C/X/XC", "move": "선택형 대지 분쇄 스킬 (MP)", "col": Color(0.76, 0.88, 1.0)},
 			]
 		else:
 			rows = [
-				{"key": "C연타 / C→X", "move": "UFC 원투 → 도끼 내려찍기 바운딩!", "col": COL_TEXT},
-				{"key": "X (꾹 · D꾹)", "move": "가브 바운딩 도끼 찍기! (바닥 튕김)", "col": COL_GOLD},
-				{"key": "X → X → X", "move": "복부 그로기 → 바운딩 → 화염 붕권!", "col": COL_ORANGE},
-				{"key": "점프 V+C/X", "move": "공중 돌려차기 → 공중 바운딩 찍기!", "col": bcol},
-				{"key": "대시 C / X", "move": "나락쓸기(그로기) / 대시 바운딩!", "col": COL_CYAN},
+				{"key": "C4 / C→X / X2", "move": "수직 내려찍기 철권 바운딩(BOUNCE!)", "col": COL_TEXT},
+				{"key": "X (꾹 · D꾹)", "move": "%s (가브+바운딩)" % ch_lbl, "col": COL_GOLD},
+				{"key": "X → X → X", "move": "그로기 → 바운딩 → 피니시 강타!", "col": COL_ORANGE},
+				{"key": "점프 V+C/V+X", "move": "공중 타격 → 공중 수직 바운딩!", "col": bcol},
+				{"key": "대시 C / X", "move": "그로기 돌파 / 대시 바운딩!", "col": COL_CYAN},
 				{"key": "Z+C/X/XC", "move": "선택형 바운딩 연계 스킬 (MP)", "col": Color(0.76, 0.88, 1.0)},
 			]
 	else:
@@ -1942,21 +1951,29 @@ func _refresh_hud() -> void:
 				str(cc.get("skill_zc", "")), str(cc.get("skill_zx", "")), str(cc.get("skill_zxc", ""))
 			]
 		var custom_changed := (custom_sig_now != _last_p_custom_sig)
+		var bw_now: String = _player.body_weapon_id if "body_weapon_id" in _player else BODY_MORPH.WEAPON_BARE
+		var weapon_changed := (bw_now != _last_p_body_weapon)
 		var awk_stage_now: int = _player.awakening_stage if "awakening_stage" in _player else (1 if _player.is_awakened else 0)
 		var awk_changed := (_player.is_awakened != _last_p_awakened) or (awk_stage_now != _last_p_awakening_stage)
 		if _player.is_awakened and (not _last_p_awakened or awk_stage_now > _last_p_awakening_stage):
 			if _hud_layer != null and _hud_layer.visible:
-				var acc_name_c: String = str(_player.accessory_cfg.get("name", ""))
-				var role_c: String = "LAB" if _player.custom_lab_active else CharacterStyleData.get_mercenary_role_badge(int(_player.accessory_id))
-				var aw_info := CharacterStyleData.get_awakening_info(_player.accessory_id)
-				var aw_title := str(aw_info.get("title", "각성 발동!!"))
-				var aw_col: Color = _player.accessory_cfg.get("color", COL_GOLD) if _player.custom_lab_active else aw_info.get("color", COL_GOLD)
-				if awk_stage_now >= 2 and _player.accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO and not _player.custom_lab_active:
-					aw_title = "2단계 각성 · 청룡 인수형!!"
-					aw_col = Color(0.68, 0.24, 1.0)
-				show_awakening_cutin(aw_title, aw_col, "[%s] %s" % [role_c, acc_name_c])
+				if _player.body_morph_id != "":
+					var bm_aw := BODY_MORPH.get_body_meta(_player.body_morph_id)
+					var aw_t_bm := str(_player.style_cfg.get("awk_title", "체형 각성!!"))
+					var aw_c_bm: Color = _player.style_cfg.get("awk_color", bm_aw.get("color", COL_GOLD)) as Color
+					show_awakening_cutin(aw_t_bm, aw_c_bm, "[%s] %s" % [str(bm_aw.get("role", "3체형")), str(bm_aw.get("name", "파이터"))])
+				else:
+					var acc_name_c: String = str(_player.accessory_cfg.get("name", ""))
+					var role_c: String = "LAB" if _player.custom_lab_active else CharacterStyleData.get_mercenary_role_badge(int(_player.accessory_id))
+					var aw_info := CharacterStyleData.get_awakening_info(_player.accessory_id)
+					var aw_title := str(aw_info.get("title", "각성 발동!!"))
+					var aw_col: Color = _player.accessory_cfg.get("color", COL_GOLD) if _player.custom_lab_active else aw_info.get("color", COL_GOLD)
+					if awk_stage_now >= 2 and _player.accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO and not _player.custom_lab_active:
+						aw_title = "2단계 각성 · 청룡 인수형!!"
+						aw_col = Color(0.68, 0.24, 1.0)
+					show_awakening_cutin(aw_title, aw_col, "[%s] %s" % [role_c, acc_name_c])
 
-		if style_changed or acc_changed or squad_changed or custom_changed:
+		if style_changed or acc_changed or squad_changed or custom_changed or weapon_changed:
 			var acc_name: String = str(_player.accessory_cfg.get("name", ""))
 			var acc_col: Color = _player.accessory_cfg.get("color", COL_GOLD)
 			if _player.custom_lab_active:
@@ -1964,8 +1981,9 @@ func _refresh_hud() -> void:
 				_p_acc_chip.text = str(_player.accessory_cfg.get("desc", "커스텀 연구실 · 노장비"))
 			elif _player.body_morph_id != "":
 				var bmeta_hud := BODY_MORPH.get_body_meta(_player.body_morph_id)
+				var wmeta_hud := BODY_MORPH.get_weapon_meta(bw_now)
 				_p_name_lbl.text = _format_player_hud_name(_player.fighter_name, str(bmeta_hud.get("name", acc_name)))
-				_p_acc_chip.text = "[3체형 · %s] 단일 출전" % str(bmeta_hud.get("role", "3체형"))
+				_p_acc_chip.text = "[%s × %s]" % [str(bmeta_hud.get("name", "체형")), str(wmeta_hud.get("name", "맨손 타격"))]
 			else:
 				var acc_univ: String = str(_player.accessory_cfg.get("universe", "원피스"))
 				var role_badge: String = CharacterStyleData.get_mercenary_role_badge(int(_player.accessory_id))
@@ -2146,12 +2164,13 @@ func _refresh_hud() -> void:
 
 			_refresh_combo_and_decay_telemetry()
 
-		if style_changed or acc_changed or squad_changed or custom_changed or awk_changed:
+		if style_changed or acc_changed or squad_changed or custom_changed or awk_changed or weapon_changed:
 			_last_p_style_id = int(_player.style_id)
 			_last_p_acc_id = int(_player.accessory_id)
 			_last_p_squad_slot = sq_slot_now
 			_last_p_squad_ver = sq_ver_now
 			_last_p_custom_sig = custom_sig_now
+			_last_p_body_weapon = bw_now
 			_last_p_awakened = _player.is_awakened
 			_last_p_awakening_stage = awk_stage_now
 			_refresh_command_sheet()
@@ -2180,6 +2199,10 @@ func _refresh_hud() -> void:
 				var hmeta_q := _get_elite_hero_meta(int(a_id))
 				var q_col: Color = hmeta_q.get("color", COL_GOLD) as Color
 				_style_dock_btn(_quick_acc_btns[a_id], a_id == _player.accessory_id, q_col)
+			for w_id_q in _quick_weapon_btns.keys():
+				var wm_q := BODY_MORPH.get_weapon_meta(str(w_id_q))
+				var qw_col: Color = wm_q.get("color", COL_GOLD) as Color
+				_style_dock_btn(_quick_weapon_btns[w_id_q], str(w_id_q) == bw_now, qw_col)
 
 			_lobby_dirty = true
 			_room_dirty = true
@@ -3242,7 +3265,7 @@ func _build_in_match_hud(parent: Control) -> void:
 	bottom_wrap.add_child(key_bar)
 
 	var help_lbl := Label.new()
-	help_lbl.text = "[방향×2] 대시  |  [V] 점프·공중시동  |  [C] 평타연타  |  [X] 강타  |  [X 꾹] 체형 D꾹  |  [X+C] 가드"
+	help_lbl.text = "[방향×2] 대시  |  [C] 평타  |  [X] 강타 · [X 꾹] 체형 D꾹  |  [V] 점프·띄운 뒤 공중추격  |  [X+C] 가드"
 	help_lbl.add_theme_font_size_override("font_size", 11)
 	help_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
 	_hud_help_lbl = help_lbl
@@ -3254,6 +3277,7 @@ func _rebuild_dock_accessories() -> void:
 	for c in _dock_acc_container.get_children():
 		c.queue_free()
 	_quick_acc_btns.clear()
+	_quick_weapon_btns.clear()
 
 	if _dock_univ_btn:
 		_dock_univ_btn.visible = false
@@ -3276,6 +3300,23 @@ func _rebuild_dock_accessories() -> void:
 		_quick_acc_btns[a_id] = b
 		var is_active := is_instance_valid(_player) and _player.accessory_id == a_id
 		_style_dock_btn(b, is_active, h_col)
+
+	var w_sep := VSeparator.new()
+	w_sep.custom_minimum_size = Vector2(2, 18)
+	_dock_acc_container.add_child(w_sep)
+	var cur_bw: String = _player.body_weapon_id if (is_instance_valid(_player) and "body_weapon_id" in _player) else BODY_MORPH.WEAPON_BARE
+	for w_id in BODY_MORPH.WEAPON_ORDER:
+		var wm := BODY_MORPH.get_weapon_meta(w_id)
+		var w_col: Color = wm.get("color", COL_GOLD) as Color
+		var wb := _make_dock_btn(str(wm.get("short", "맨손")))
+		var cap_w := w_id
+		wb.pressed.connect(func() -> void:
+			if is_instance_valid(_player) and _player.can_swap_loadout():
+				_player.equip_body_weapon(cap_w, false)
+		)
+		_dock_acc_container.add_child(wb)
+		_quick_weapon_btns[w_id] = wb
+		_style_dock_btn(wb, w_id == cur_bw, w_col)
 	call_deferred("_apply_responsive_layout")
 
 func _universe_display_short(univ: String) -> String:
@@ -3685,7 +3726,8 @@ func _sync_preview_rig(stage: Dictionary) -> void:
 	var acc_col: Color = _player.accessory_cfg.get("color", COL_CYAN)
 	var awk_st_now: int = _player.awakening_stage if "awakening_stage" in _player else (1 if _player.is_awakened else 0)
 	var bm_now: String = _player.body_morph_id if "body_morph_id" in _player else ""
-	var sig := "%s:%d:%d:%s:%d:%s" % [bm_now, int(_player.style_id), int(_player.accessory_id), str(_player.is_awakened), awk_st_now, acc_col.to_html()]
+	var bw_now: String = _player.body_weapon_id if "body_weapon_id" in _player else BODY_MORPH.WEAPON_BARE
+	var sig := "%s:%s:%d:%d:%s:%d:%s" % [bm_now, bw_now, int(_player.style_id), int(_player.accessory_id), str(_player.is_awakened), awk_st_now, acc_col.to_html()]
 	if str(stage.get("last_sig", "")) == sig:
 		return
 	stage["last_sig"] = sig
@@ -3697,7 +3739,7 @@ func _sync_preview_rig(stage: Dictionary) -> void:
 
 	var aw_form := ""
 	if bm_now != "":
-		rig.apply_body_morph_visuals(bm_now)
+		rig.apply_body_morph_visuals(bm_now, null, bw_now)
 		if _player.is_awakened:
 			aw_form = "core_aura"
 			rig.set_awakening_form(aw_form, acc_col, int(_player.accessory_id))
@@ -3892,7 +3934,8 @@ func _sync_waiting_room_3d_slot(idx: int, active: bool, style_id: CharacterStyle
 		bmat.albedo_color = Color(accent.r, accent.g, accent.b, 0.09)
 		bmat.emission = accent
 
-	var sig := "%s:%d:%d:%s:%s" % [str(active), int(style_id), int(acc_id), str(is_awakened), ring_col.to_html()]
+	var slot_bw: String = _player.body_weapon_id if (idx == 0 and is_instance_valid(_player) and "body_weapon_id" in _player) else BODY_MORPH.WEAPON_BARE
+	var sig := "%s:%s:%d:%d:%s:%s" % [str(active), slot_bw, int(style_id), int(acc_id), str(is_awakened), ring_col.to_html()]
 	var changed := (_room_slot_last_sig[idx] != sig)
 	if changed:
 		_room_slot_last_sig[idx] = sig
@@ -3903,7 +3946,7 @@ func _sync_waiting_room_3d_slot(idx: int, active: bool, style_id: CharacterStyle
 			var aw_form := ""
 			if use_bm:
 				var bm_col: Color = BODY_MORPH.get_body_meta(slot_bid).get("color", accent) as Color
-				rig.apply_body_morph_visuals(slot_bid)
+				rig.apply_body_morph_visuals(slot_bid, null, slot_bw)
 				if is_awakened:
 					aw_form = "core_aura"
 					rig.set_awakening_form(aw_form, bm_col, int(acc_id))
@@ -4571,12 +4614,12 @@ func _build_lobby_screen(parent: Control) -> void:
 	deck_v.add_child(deck_hdr)
 
 	var deck_title := Label.new()
-	deck_title.text = "3체형 캐릭터 선택 (단일 출전)"
+	deck_title.text = "공용 무기 선택 (체형별 완전 변형)"
 	UIShonenTheme.style_bold_label(deck_title, 13, Color(0.96, 0.88, 0.62), 0)
 	deck_hdr.add_child(deck_title)
 
 	_lobby_squad_hint_lbl = Label.new()
-	_lobby_squad_hint_lbl.text = "단일 출전 (실시간 교체 OFF) · C평타 · X꾹(D꾹) · V공중시동!"
+	_lobby_squad_hint_lbl.text = "같은 무기라도 날렵·평범·뚱이가 완전히 다르게 사용!"
 	_lobby_squad_hint_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lobby_squad_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_lobby_squad_hint_lbl.clip_text = true
@@ -4594,24 +4637,20 @@ func _build_lobby_screen(parent: Control) -> void:
 	_lobby_squad_card_badges.clear()
 	_lobby_squad_card_bars.clear()
 	for slot_i in 4:
-		var s_acc := ELITE_DEFAULT_SQUAD[slot_i] as CharacterStyleData.AccessoryId
-		var scfg := CharacterStyleData.get_accessory_config(s_acc)
-		var smeta := _get_elite_hero_meta(int(s_acc))
+		var w_id := BODY_MORPH.get_weapon_id_by_slot(slot_i)
+		var wmeta := BODY_MORPH.get_weapon_meta(w_id)
+		var w_col: Color = wmeta.get("color", COL_GOLD_SOFT) as Color
 		var sb := Button.new()
 		sb.text = ""
 		sb.focus_mode = Control.FOCUS_ALL
 		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sb.custom_minimum_size = Vector2(0, 56)
 		sb.clip_contents = true
-		_style_clean_hero_card(sb, slot_i == 0, scfg.get("color", COL_GOLD_SOFT))
+		_style_clean_hero_card(sb, slot_i == 0, w_col)
 		var cap_slot := slot_i
 		sb.pressed.connect(func() -> void:
-			_lobby_selected_squad_slot = cap_slot
-			if is_instance_valid(_player):
-				if cap_slot < 3:
-					_player.equip_body_morph(BODY_MORPH.get_body_id_by_slot(cap_slot), false)
-				else:
-					_player.try_tag_switch_mercenary(cap_slot)
+			if is_instance_valid(_player) and cap_slot < BODY_MORPH.WEAPON_ORDER.size():
+				_player.equip_body_weapon(BODY_MORPH.get_weapon_id_by_slot(cap_slot), false)
 				_refresh_lobby_loadout_display()
 		)
 		squad_row.add_child(sb)
@@ -4638,13 +4677,13 @@ func _build_lobby_screen(parent: Control) -> void:
 		cv.add_child(r1)
 
 		var k_chip := Label.new()
-		k_chip.text = "#%d" % (slot_i + 1)
+		k_chip.text = "W%d" % (slot_i + 1)
 		k_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		UIShonenTheme.style_bold_label(k_chip, 11, COL_GOLD_SOFT, 0)
 		r1.add_child(k_chip)
 
 		var nm_lbl := Label.new()
-		nm_lbl.text = str(smeta["name"])
+		nm_lbl.text = str(wmeta.get("name", "맨손 타격"))
 		nm_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nm_lbl.clip_text = true
 		nm_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -4654,7 +4693,7 @@ func _build_lobby_screen(parent: Control) -> void:
 		_lobby_squad_card_names.append(nm_lbl)
 
 		var bd_lbl := Label.new()
-		bd_lbl.text = "선택" if slot_i == 0 else ""
+		bd_lbl.text = "장착" if slot_i == 0 else ""
 		bd_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		UIShonenTheme.style_bold_label(bd_lbl, 10, COL_GOLD_SOFT, 0)
 		r1.add_child(bd_lbl)
@@ -4668,13 +4707,13 @@ func _build_lobby_screen(parent: Control) -> void:
 		var role_bar := ColorRect.new()
 		role_bar.custom_minimum_size = Vector2(14, 4)
 		role_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		role_bar.color = scfg.get("color", COL_GOLD_SOFT)
+		role_bar.color = w_col
 		role_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		r2.add_child(role_bar)
 		_lobby_squad_card_bars.append(role_bar)
 
 		var rl_lbl := Label.new()
-		rl_lbl.text = str(smeta["role"])
+		rl_lbl.text = str(wmeta.get("badge", "기본 체술"))
 		rl_lbl.clip_text = true
 		rl_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		rl_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -4713,10 +4752,10 @@ func _build_lobby_screen(parent: Control) -> void:
 	roster_hdr.add_child(roster_sub)
 
 	_lobby_acc_grid = GridContainer.new()
-	_lobby_acc_grid.columns = 2
+	_lobby_acc_grid.columns = 1
 	_lobby_acc_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_lobby_acc_grid.add_theme_constant_override("h_separation", 10)
-	_lobby_acc_grid.add_theme_constant_override("v_separation", 10)
+	_lobby_acc_grid.add_theme_constant_override("h_separation", 8)
+	_lobby_acc_grid.add_theme_constant_override("v_separation", 8)
 	rv.add_child(_lobby_acc_grid)
 	_rebuild_lobby_accessory_grid()
 
@@ -4877,7 +4916,7 @@ func _build_lobby_screen(parent: Control) -> void:
 	send_btn.pressed.connect(func() -> void: _on_lobby_chat_submitted(_lobby_chat_edit.text))
 	chat_in_row.add_child(send_btn)
 
-	_append_chat_line(_lobby_chat_vbox, _lobby_chat_scroll, "[EMPED]", "3체형 콤보 아레나! 같은 4스킬(Z+C/D+XC/Z+X/Z+XC)도 날렵이·평범이·뚱이에 따라 완전히 다르게 작동합니다!", COL_GOLD_SOFT)
+	_append_chat_line(_lobby_chat_vbox, _lobby_chat_scroll, "[EMPED]", "같은 무기(맨손·복싱 글러브·한 자루의 검)도 날렵이·평범이·뚱이에 따라 평타와 콤보가 완전히 달라집니다!", COL_GOLD_SOFT)
 
 func _set_lobby_left_subtab(tab_key: String) -> void:
 	_lobby_left_subtab = tab_key
@@ -4943,7 +4982,7 @@ func _rebuild_lobby_accessory_grid() -> void:
 		btn.text = ""
 		btn.focus_mode = Control.FOCUS_ALL
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 74)
+		btn.custom_minimum_size = Vector2(0, 56)
 		btn.clip_contents = true
 		btn.tooltip_text = "%s (%s) — %s" % [hero_nm, role_txt, gimmick_txt]
 		_style_clean_hero_card(btn, false, acc_col)
@@ -5263,61 +5302,56 @@ func _refresh_lobby_loadout_display() -> void:
 		return
 	var meta := _get_elite_hero_meta(int(_player.accessory_id))
 	var acc_col: Color = meta.get("color", COL_GOLD_SOFT) as Color
+	var cur_bid: String = _player.body_morph_id if ("body_morph_id" in _player and _player.body_morph_id != "") else str(meta.get("body_id", BODY_MORPH.BODY_AGILE))
+	var cur_wid: String = _player.body_weapon_id if "body_weapon_id" in _player else BODY_MORPH.WEAPON_BARE
+	var cur_wmeta := BODY_MORPH.get_weapon_meta(cur_wid)
 	_lobby_selected_squad_slot = clampi(_player.squad_slot_idx, 0, 3)
 
-	_lobby_loadout_lbl.text = str(meta.get("name", str(_player.accessory_cfg.get("short", "날렵이"))))
+	_lobby_loadout_lbl.text = "%s · %s" % [str(meta.get("name", "날렵이")), str(cur_wmeta.get("name", "맨손 타격"))]
 	if _lobby_role_chip_lbl:
-		_lobby_role_chip_lbl.text = str(meta.get("role", CharacterStyleData.get_mercenary_role_badge(_player.accessory_id)))
+		_lobby_role_chip_lbl.text = BODY_MORPH.get_weapon_morph_role_tag(cur_bid, cur_wid)
 	if _lobby_role_chip_style:
 		_lobby_role_chip_style.bg_color = acc_col.darkened(0.18)
 	if _lobby_univ_lbl:
-		var bid_cur := str(meta.get("body_id", ""))
-		if bid_cur != "":
-			var bmeta_cur := BODY_MORPH.get_body_meta(bid_cur)
-			var ms_arr: Array = bmeta_cur.get("morph_summary", []) as Array
-			_lobby_univ_lbl.text = str(meta.get("gimmick", "")) if ms_arr.is_empty() else ("%s | %s" % [str(ms_arr[0]), str(ms_arr[3])])
-		else:
-			_lobby_univ_lbl.text = str(meta.get("gimmick", ""))
+		_lobby_univ_lbl.text = BODY_MORPH.get_weapon_morph_summary(cur_bid, cur_wid)
 		_lobby_univ_lbl.add_theme_color_override("font_color", Color(0.86, 0.90, 0.96, 1.0))
 	if _lobby_squad_hint_lbl:
-		_lobby_squad_hint_lbl.text = "단일 출전 (실시간 교체 OFF) · C평타 · X꾹(D꾹) · V공중시동!"
+		_lobby_squad_hint_lbl.text = "같은 무기라도 체형마다 완전 변형! · C평타 · X꾹(D꾹) · 띄운 뒤 [V]"
 
-	var sq := _get_sanitized_player_squad()
-	var slot_by_acc: Dictionary = {}
 	for s_idx in mini(_lobby_squad_btns.size(), 4):
 		var sb := _lobby_squad_btns[s_idx]
-		var s_acc := int(sq[s_idx]) as CharacterStyleData.AccessoryId
-		if s_idx < 3:
-			slot_by_acc[s_acc] = s_idx + 1
-		var smeta := _get_elite_hero_meta(int(s_acc))
-		var s_short := str(smeta.get("name", "체형"))
-		var s_role := str(smeta.get("role", ""))
-		var s_col: Color = smeta.get("color", COL_GOLD_SOFT) as Color
-		var is_sel := (s_idx == _lobby_selected_squad_slot)
-		sb.visible = (s_idx < 3)
-		sb.tooltip_text = "F%d 슬롯: %s [%s]" % [s_idx + 1, s_short, s_role]
+		sb.visible = (s_idx < BODY_MORPH.WEAPON_ORDER.size())
+		if not sb.visible:
+			continue
+		var w_id := BODY_MORPH.get_weapon_id_by_slot(s_idx)
+		var wm := BODY_MORPH.get_weapon_meta(w_id)
+		var w_col: Color = wm.get("color", COL_GOLD_SOFT) as Color
+		var is_sel := (w_id == cur_wid)
+		sb.tooltip_text = "%s — %s" % [str(wm.get("name", "")), BODY_MORPH.get_weapon_morph_summary(cur_bid, w_id)]
 		if s_idx < _lobby_squad_card_names.size():
-			_lobby_squad_card_names[s_idx].text = s_short
+			_lobby_squad_card_names[s_idx].text = str(wm.get("name", "맨손 타격"))
 		if s_idx < _lobby_squad_card_badges.size():
-			_lobby_squad_card_badges[s_idx].text = "선택" if is_sel else ""
+			_lobby_squad_card_badges[s_idx].text = "장착" if is_sel else ""
 		if s_idx < _lobby_squad_card_roles.size():
-			_lobby_squad_card_roles[s_idx].text = s_role
+			_lobby_squad_card_roles[s_idx].text = BODY_MORPH.get_weapon_morph_role_tag(cur_bid, w_id)
 		if s_idx < _lobby_squad_card_bars.size():
-			_lobby_squad_card_bars[s_idx].color = s_col if is_sel else s_col.darkened(0.35)
-		_style_clean_hero_card(sb, is_sel, s_col)
+			_lobby_squad_card_bars[s_idx].color = w_col if is_sel else w_col.darkened(0.35)
+		_style_clean_hero_card(sb, is_sel, w_col)
 
 	for a_id in _lobby_acc_btns.keys():
 		var hmeta := _get_elite_hero_meta(int(a_id))
 		var h_col: Color = hmeta.get("color", COL_GOLD_SOFT) as Color
-		var slot_num := int(slot_by_acc.get(a_id, 0))
+		var h_bid := str(hmeta.get("body_id", BODY_MORPH.BODY_AGILE))
 		var is_active: bool = (a_id == _player.accessory_id)
-		var role_txt := str(hmeta.get("role", ""))
+		var role_txt := BODY_MORPH.get_weapon_morph_role_tag(h_bid, cur_wid)
 		if _lobby_acc_badge_lbls.has(a_id):
 			var b_lbl: Label = _lobby_acc_badge_lbls[a_id]
-			b_lbl.text = ("출전 중 · %s" % role_txt) if is_active else role_txt
+			b_lbl.text = ("출전 중 · %s" % str(hmeta.get("role", ""))) if is_active else str(hmeta.get("role", ""))
 			b_lbl.add_theme_color_override("font_color", COL_GOLD_SOFT if is_active else Color(0.68, 0.75, 0.88))
+		if _lobby_acc_card_sub_lbls.has(a_id):
+			(_lobby_acc_card_sub_lbls[a_id] as Label).text = role_txt
 		if _lobby_acc_card_bars.has(a_id):
-			(_lobby_acc_card_bars[a_id] as ColorRect).color = h_col if is_active else (h_col.darkened(0.35) if slot_num > 0 else Color(0.24, 0.30, 0.44, 0.70))
+			(_lobby_acc_card_bars[a_id] as ColorRect).color = h_col if is_active else h_col.darkened(0.35)
 		_style_clean_hero_card(_lobby_acc_btns[a_id], is_active, h_col)
 
 	_sync_preview_rig(_lobby_preview)

@@ -128,6 +128,7 @@ const GLOBAL_KB_VERT_SCALE := 0.86
 var custom_lab_active: bool = false
 var custom_lab_config: Dictionary = {}
 var body_morph_id: String = ""
+var body_weapon_id: String = BODY_MORPH.WEAPON_BARE
 var body_morph_squad: Array[String] = ["body_agile", "body_balanced", "body_heavy"]
 var skill_source_accessory_id: int = -1
 var decoupled_skill_slots: Dictionary = {}
@@ -1093,18 +1094,22 @@ func equip_body_morph(body_id: String, reset_resources: bool = false) -> void:
 	if custom_lab_active:
 		custom_lab_active = false
 		custom_lab_config = {}
-	var cfg := BODY_MORPH.get_body_config(body_id)
+	if not BODY_MORPH.is_valid_weapon_id(body_weapon_id):
+		body_weapon_id = BODY_MORPH.WEAPON_BARE
+	var cfg := BODY_MORPH.get_body_weapon_config(body_id, body_weapon_id)
 	body_morph_id = body_id
 	accessory_id = BODY_MORPH.get_backing_accessory_id(body_id)
 	var native_st := int(cfg.get("native_style", int(CharacterStyleData.StyleId.BRAWLER))) as CharacterStyleData.StyleId
 	if style_id != CharacterStyleData.StyleId.AI_ENEMY:
 		style_id = native_st
 	style_cfg = cfg
+	var wmeta := BODY_MORPH.get_weapon_meta(body_weapon_id)
 	accessory_cfg = {
 		"name": str(cfg["name"]),
 		"short": str(cfg["short"]),
+		"weapon_name": str(wmeta.get("name", "맨손 타격")),
 		"color": cfg["color"] as Color,
-		"desc": str(cfg["desc"]),
+		"desc": str(cfg["gimmick"]),
 		"universe": "3체형",
 		"aim_weak_mp_cost": float((cfg["specials"]["a_s"] as Dictionary).get("mp_cost", 12.0)),
 		"aim_strong_mp_cost": float((cfg["specials"]["a_b"] as Dictionary).get("mp_cost", 20.0)),
@@ -1129,8 +1134,17 @@ func equip_body_morph(body_id: String, reset_resources: bool = false) -> void:
 		collision_shape.position.y = height * 0.5
 	recompute_resource_caps(reset_resources, not reset_resources)
 	if sd_rig:
-		sd_rig.apply_body_morph_visuals(body_id, held_item_visual)
+		sd_rig.apply_body_morph_visuals(body_id, held_item_visual, body_weapon_id)
 	stats_changed.emit()
+
+
+func equip_body_weapon(weapon_id: String, reset_resources: bool = false) -> void:
+	var clean_w := weapon_id if BODY_MORPH.is_valid_weapon_id(weapon_id) else BODY_MORPH.WEAPON_BARE
+	if clean_w == body_weapon_id and body_morph_id != "":
+		return
+	body_weapon_id = clean_w
+	if body_morph_id != "":
+		equip_body_morph(body_morph_id, reset_resources)
 
 func _rebuild_accessory_visuals() -> void:
 	var color: Color = accessory_cfg.get("color", Color.RED)
@@ -2271,6 +2285,7 @@ func to_net_snapshot() -> Dictionary:
 		"hs": hit_reaction_seq,
 		"vy": snappedf(velocity.y, 0.1),
 		"bm": BODY_MORPH.encode_net_code(body_morph_id),
+		"bw": BODY_MORPH.encode_weapon_net_code(body_weapon_id),
 	}
 
 func apply_net_snapshot(d: Dictionary) -> void:
@@ -2294,7 +2309,11 @@ func apply_net_snapshot(d: Dictionary) -> void:
 		squad_version += 1
 	var snap_bm := BODY_MORPH.decode_net_code(str(d.get("bm", "")))
 	if snap_bm != "":
-		if snap_bm != body_morph_id:
+		var snap_bw := BODY_MORPH.decode_weapon_net_code(str(d.get("bw", "f")))
+		if snap_bw != body_weapon_id:
+			body_weapon_id = snap_bw
+			equip_body_morph(snap_bm, false)
+		elif snap_bm != body_morph_id:
 			equip_body_morph(snap_bm, false)
 	else:
 		var new_sy := int(d.get("sy", int(style_id)))
@@ -2855,7 +2874,7 @@ func _sync_attack_phase_and_gimmick_telemetry() -> Vector2:
 			phase_prog = clampf((_attack_elapsed - wind_t - act_t) / maxf(rec_t, 0.01), 0.0, 1.0)
 		attack_phase_name = _attack_phase
 		attack_phase_progress = phase_prog
-		var is_luffy := (get_effective_skill_accessory_id() == CharacterStyleData.AccessoryId.RUBBER_FIST or _special_mode in ["aim_rubber_pistol", "aim_rubber_bazooka", "rubber_gatling", "luffy_jet_rifle", "luffy_gigant_axe"])
+		var is_luffy := (body_morph_id == "" and (get_effective_skill_accessory_id() == CharacterStyleData.AccessoryId.RUBBER_FIST or _special_mode in ["aim_rubber_pistol", "aim_rubber_bazooka", "rubber_gatling", "luffy_jet_rifle", "luffy_gigant_axe"]))
 		if is_luffy:
 			var lm := _get_move_hitbox_metrics(_active_move, _special_mode)
 			var max_len := float(lm.get("reach_len", float(_active_move.get("melee_reach", 3.0))))
@@ -3166,6 +3185,9 @@ func _resolve_trail_colors() -> Array[Color]:
 	var base_col: Color = accessory_cfg.get("color", style_cfg.get("color", Color(0.28, 0.86, 1.0)))
 	var p_col := base_col.lightened(0.22)
 	var s_col := base_col.lerp(Color(1.0, 0.94, 0.72), 0.32)
+	if body_morph_id != "":
+		var accent_b: Color = style_cfg.get("accent", s_col) as Color
+		return [p_col, accent_b]
 	match accessory_id:
 		CharacterStyleData.AccessoryId.WIND_KATANA:
 			p_col = Color(0.76, 0.26, 1.0) # Enma violet Conqueror Haki
@@ -3379,8 +3401,10 @@ func try_activate_awakening() -> bool:
 	if not (state in [State.IDLE, State.MOVE, State.AIMING, State.DASH, State.BRAKE, State.GUARD]):
 		return false
 
-	# Stage 2 Ultimate Awakening (e.g. Kaido Stage 1 Full Azure Dragon -> Stage 2 Azure Dragon Hybrid!)
+	# Stage 2 Ultimate Awakening (Legacy IP heroes ONLY — NEVER leak onto 3-Body mode!)
 	if is_awakened:
+		if body_morph_id != "":
+			return false
 		if awakening_stage >= 2 or _awakening_stage_lock > 0.0:
 			return false
 		var s2: Dictionary = RIG_DISPATCHER.get_stage2_awakening_info(int(accessory_id))
@@ -3452,7 +3476,7 @@ func try_activate_awakening() -> bool:
 	VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.2, 0.0), a_col, 0.5, 5.8, 0.36)
 	VfxHelper.spawn_haki_lightning(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0), 4.2, 8, 0.45)
 	VfxHelper.spawn_anime_impact_frame(vfx_parent, a_col, 0.060)
-	var hint_s2 := " ([Q] 2차 변신!)" if not RIG_DISPATCHER.get_stage2_awakening_info(int(accessory_id)).is_empty() else ""
+	var hint_s2 := " ([Q] 2차 변신!)" if (body_morph_id == "" and not RIG_DISPATCHER.get_stage2_awakening_info(int(accessory_id)).is_empty()) else ""
 	VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.35, 0.0), "⚡ " + a_title + hint_s2, a_col, 1.45)
 	SfxHelper.play(vfx_parent, "awakening", -3.0, 1.0)
 	if camera_rig:
@@ -3590,13 +3614,13 @@ func _process_state(delta: float) -> void:
 				_charge_ready_pinged = true
 				if body_morph_id == BODY_MORPH.BODY_HEAVY:
 					VfxHelper.spawn_shockwave_ring_exact(vfx_parent, global_position + facing_dir * 1.35 + Vector3(0.0, 0.16, 0.0), Color(1.0, 0.48, 0.10), 3.45, 0.26)
-					VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.50, 0.0), "땅찍 충전 완료!!", Color(1.0, 0.74, 0.16), 0.95)
+					VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.00, 0.0), "D꾹 MAX!", Color(1.0, 0.74, 0.16), 0.78)
 				elif body_morph_id == BODY_MORPH.BODY_AGILE:
 					VfxHelper.spawn_rising_launch_vortex(vfx_parent, global_position, Color(0.24, 0.94, 1.0), 0.85)
-					VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.35, 0.0), "공중 시동 준비!!", Color(0.28, 0.95, 1.0), 0.90)
+					VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.00, 0.0), "D꾹 MAX!", Color(0.28, 0.95, 1.0), 0.78)
 				elif body_morph_id == BODY_MORPH.BODY_BALANCED:
 					VfxHelper.spawn_bounce_ring(vfx_parent, global_position + facing_dir * 1.1, Color(1.0, 0.42, 0.18), 2.55)
-					VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.35, 0.0), "바운딩 강타 준비!!", Color(1.0, 0.74, 0.22), 0.90)
+					VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.00, 0.0), "D꾹 MAX!", Color(1.0, 0.74, 0.22), 0.78)
 				else:
 					VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.85, 0.0), Color(1.0, 0.85, 0.2), 0.35, 2.8, 0.22)
 					VfxHelper.spawn_haki_lightning(vfx_parent, global_position + Vector3(0.0, 0.95, 0.0), 2.4, 5, 0.32)
@@ -4132,7 +4156,7 @@ func try_aqua_rising_launch() -> bool:
 	_begin_attack_state()
 	return true
 
-func _find_nearby_airborne_stunned_enemy(max_dist: float = 5.6) -> FighterBase:
+func _find_nearby_airborne_stunned_enemy(max_dist: float = 6.6) -> FighterBase:
 	var best: FighterBase = null
 	var best_d := max_dist
 	for node in get_tree().get_nodes_in_group("fighters"):
@@ -4141,7 +4165,7 @@ func _find_nearby_airborne_stunned_enemy(max_dist: float = 5.6) -> FighterBase:
 		var tf := node as FighterBase
 		if tf == null or tf.is_dead_or_respawning or tf.state != State.STUNNED:
 			continue
-		if not tf.is_on_floor() or tf.velocity.y > 2.2 or tf.global_position.y > 0.45:
+		if not tf.is_on_floor() or tf.velocity.y > 1.8 or tf.global_position.y > 0.30:
 			var d := global_position.distance_to(tf.global_position)
 			if d <= best_d:
 				best_d = d
@@ -4187,10 +4211,6 @@ func try_jump() -> void:
 
 	if state == State.ATTACK and is_on_floor():
 		if _can_jump_cancel_now():
-			# Wave 20 Aqua Gear V Air-Combo Start: Agile hitting grounded foe + pressing V launches BOTH skyward together!
-			if body_morph_id == BODY_MORPH.BODY_AGILE and _attack_landed_this_move and is_instance_valid(_last_attack_target) and not _last_attack_target.is_dead_or_respawning and _last_attack_target.is_on_floor() and _last_attack_target.velocity.y < 3.0 and global_position.distance_to(_last_attack_target.global_position) <= 3.4:
-				if try_aqua_rising_launch():
-					return
 			var hit_just := _is_just_frame_window_open()
 			_active_move = {}
 			_special_mode = ""
@@ -4212,30 +4232,35 @@ func try_jump() -> void:
 
 	if state in [State.IDLE, State.MOVE, State.AIMING, State.DASH, State.BRAKE, State.GUARD] and is_on_floor():
 		set_aim_visual(false)
-		var air_foe := _find_nearby_airborne_stunned_enemy(5.6) if body_morph_id != "" else null
+		var air_foe := _find_nearby_airborne_stunned_enemy(6.6) if body_morph_id != "" else null
 		_air_dash_momentum = 1.32 if state == State.DASH else 1.0
 		state = State.MOVE
 		var jv := BASE_JUMP * get_jump_mult()
 		if is_instance_valid(air_foe):
-			# Aqua Gear Air-Chase Rising Jump: vault cleanly right up beside the airborne target for effortless air combos!
+			# Authentic GetAmped Aqua Gear Manual [V] Water-Jet Chase ("파바방!!"): rockets cleanly up beside launched enemy!
 			var to_f := air_foe.global_position - global_position
 			to_f.y = 0.0
 			var fd := to_f.length()
 			if fd > 0.05:
 				facing_dir = to_f / fd
 				_update_visual_facing()
-				var chase_vx := clampf((fd - 0.95) * 4.2, 0.0, 12.0)
+				var chase_vx := clampf((fd - 0.90) * 4.8, 0.0, 14.5)
 				velocity.x = facing_dir.x * chase_vx
 				velocity.z = facing_dir.z * chase_vx
-			velocity.y = clampf(maxf(jv, air_foe.velocity.y + 4.2), jv, 17.5)
-			VfxHelper.spawn_rising_launch_vortex(vfx_parent, global_position, Color(0.28, 0.95, 1.0), 0.95)
-			VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.25, 0.0), "동반 공중 추격!!", Color(0.28, 0.95, 1.0), 0.85)
+			velocity.y = clampf(maxf(jv * 1.06, air_foe.velocity.y + 4.4), jv, 17.8)
+			var jet_col := Color(0.24, 0.94, 1.0)
+			VfxHelper.spawn_rising_launch_vortex(vfx_parent, global_position, jet_col, 1.08)
+			VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.22, 0.0), jet_col.lightened(0.24), 0.35, 2.75, 0.24)
+			VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.35, 0.0), "아쿠아 [V] 공중 추격!!", jet_col, 0.94)
+			if camera_rig:
+				camera_rig.add_fov_punch(3.0)
+			SfxHelper.play(vfx_parent, "jump", -6.0, 1.28)
 		else:
 			velocity.y = jv
 			var jcol: Color = accessory_cfg.get("color", Color(0.65, 0.90, 1.0)) as Color
 			VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.14, 0.0), jcol.lightened(0.30), 0.28, 1.95, 0.22)
+			SfxHelper.play(vfx_parent, "jump", -9.0, randf_range(0.98, 1.08))
 		VfxHelper.spawn_dust(vfx_parent, global_position, 5)
-		SfxHelper.play(vfx_parent, "jump", -9.0, randf_range(0.98, 1.08))
 
 func try_guard(pressed: bool) -> void:
 	if state == State.STUNNED and freeze_timer > 0.0:
@@ -4332,19 +4357,17 @@ func release_charge_strong() -> void:
 	if not charged:
 		try_strong_attack()
 		return
-	# Wave 20: Per-body signature D꾹 (Agile Aqua Launch / Balanced Bounce Axe / Heavy Savage Berserker Ground Slam!)
+	# Wave 21: Per-body × Per-weapon signature D꾹 (Agile Sky Launch / Balanced Tekken Bound / Heavy Savage Ground Slam!)
 	if body_morph_id != "":
-		var cmv := BODY_MORPH.get_charge_move(body_morph_id)
+		var cmv := BODY_MORPH.get_charge_move(body_morph_id, body_weapon_id)
 		_special_mode = str(cmv.get("id", "morph_bal_charge_bounce"))
 		_active_move = cmv
 		var c_col: Color = cmv.get("fx_color", Color(1.0, 0.65, 0.14)) as Color
-		if body_morph_id == BODY_MORPH.BODY_HEAVY:
-			VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.55, 0.0), "세비지 대지 찍기!!", c_col, 1.15)
-		elif body_morph_id == BODY_MORPH.BODY_AGILE:
-			VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.40, 0.0), "아쿠아 라이징 킥!!", c_col, 1.05)
-		else:
-			VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.40, 0.0), "바운딩 도끼 찍기!!", c_col, 1.05)
-		SfxHelper.play(vfx_parent, "special", -5.0, 0.86 if body_morph_id == BODY_MORPH.BODY_HEAVY else 1.14)
+		var c_lbl: String = str(cmv.get("label", "체형 D꾹!!"))
+		if c_lbl.contains("] "):
+			c_lbl = c_lbl.split("] ", false, 1)[1]
+		VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.75, 0.0), c_lbl, c_col, 1.08 if body_morph_id == BODY_MORPH.BODY_HEAVY else 0.98)
+		SfxHelper.play(vfx_parent, "special", -5.0, 0.84 if body_morph_id == BODY_MORPH.BODY_HEAVY else 1.16)
 		_begin_attack_state()
 		return
 	_special_mode = "charge_break"
@@ -4839,14 +4862,15 @@ func _can_jump_cancel_now() -> bool:
 	var t := _get_attack_timings()
 	var mv_id := str(_active_move.get("id", ""))
 	if _attack_landed_this_move and (
-		mv_id in ["c3", "c4", "cx_branch", "x1", "x2", "d_c", "d_x", "morph_agile_kick", "morph_agile_rush", "morph_agile_upper", "morph_bal_kick", "morph_bal_rush", "morph_bal_charge_bounce"]
+		mv_id in ["c3", "c4", "cx_branch", "x1", "x2", "d_c", "d_x", "morph_agile_charge_launch", "morph_agile_kick", "morph_agile_rush", "morph_agile_upper", "morph_bal_kick", "morph_bal_rush", "morph_bal_charge_bounce"]
 		or (body_morph_id == BODY_MORPH.BODY_AGILE and mv_id in ["c1", "c2"])
 	):
 		var total_hits := maxi(1, int(_active_move.get("hits", 1)))
 		var hits_finished := (_attack_hit_done if total_hits <= 1 else (_multi_hit_stage >= total_hits))
 		if hits_finished and _is_just_frame_window_open():
 			return true
-		return _attack_elapsed >= t.x + t.y * 0.50
+		var jc_ratio := 0.22 if bool(_active_move.get("opens_chase", false)) else 0.50
+		return _attack_elapsed >= t.x + t.y * jc_ratio
 	if _special_mode == "air_dive":
 		return _attack_elapsed >= t.x + t.y + t.z * 0.25
 	return false
@@ -8010,11 +8034,11 @@ func _spawn_attack_vfx() -> void:
 		var arm_thick := clampf(eff_rad * (0.48 if bool(_active_move.get("gear3_inflate", false)) else 0.34), 0.24, 0.44)
 		VfxHelper.spawn_rubber_arm(vfx_parent, emit_pos, facing_dir, maxf(0.9, reach_len - fwd_off), arm_thick, dur)
 
-	# Wave 20: Unmistakable signature VFX on EVERY basic air-launcher, ground-bounce, and ground-slam attack!
+	# Wave 21: Unmistakable signature VFX on EVERY basic air-launcher, ground-bounce, and ground-slam attack!
 	var vfx_ms := str(_active_move.get("motion_style", ""))
-	if vfx_ms == "aqua_rising_launch":
-		VfxHelper.spawn_rising_launch_vortex(vfx_parent, global_position + facing_dir * 0.72, col, 1.15)
-		VfxHelper.spawn_slash_arc_exact(vfx_parent, waist_pos + facing_dir * 0.75, facing_dir, col, maxf(eff_rad, 2.3), 0.24, 88.0, "lightning_haki")
+	if vfx_ms == "aqua_rising_launch" or vfx_ms == "sky_upper_launch":
+		VfxHelper.spawn_rising_launch_vortex(vfx_parent, global_position + facing_dir * 0.78, col, 1.18)
+		VfxHelper.spawn_slash_arc_exact(vfx_parent, waist_pos + facing_dir * 0.80, facing_dir, col, maxf(eff_rad, 2.35), 0.24, 90.0, "lightning_haki")
 		if camera_rig:
 			camera_rig.add_shake(0.38)
 			camera_rig.add_fov_punch(3.4)
@@ -8786,7 +8810,7 @@ func receive_hit(
 		if atk_extra_bound and not is_on_floor() and _ground_bounce_done and _victim_combo_hits <= 7:
 			_ground_bounce_done = false
 
-		# Ground Bounce handling (instant pop on grounded downward slams, or armed for landing bounce!)
+		# Ground Bounce handling (Tekken Tag 2 Bound: instant floor trampoline bounce OR mid-air slam straight into floor rebound!)
 		var triggered_instant_bounce := false
 		if not is_kneel_hit and not is_down_hit and not _ground_bounce_done and (causes_bounce or final_kbv <= -1.5 or (is_finisher_move and final_kbv >= 4.0) or is_ultimate_move):
 			if is_on_floor() and (causes_bounce or final_kbv <= -1.5):
@@ -8794,15 +8818,25 @@ func receive_hit(
 				_ground_bounce_done = true
 				_pending_ground_bounce = false
 				_pending_knockdown = false if (opens_chase and not causes_knockdown and not ips_forced_kd) else true
-				velocity.y = clampf(bounce_vy, 6.8, 8.6)
-				_airborne_chase_grace_timer = maxf(_airborne_chase_grace_timer, 0.42)
+				velocity.y = clampf(bounce_vy, 7.6, 9.2)
+				_airborne_chase_grace_timer = maxf(_airborne_chase_grace_timer, 0.48)
 				VfxHelper.spawn_dust(vfx_parent, global_position, 5)
-				VfxHelper.spawn_bounce_ring(vfx_parent, global_position, Color(1.0, 0.62, 0.20), 2.75)
+				VfxHelper.spawn_bounce_ring(vfx_parent, global_position, Color(1.0, 0.62, 0.20), 2.85)
 				VfxHelper.spawn_damage_popup(vfx_parent, global_position + Vector3(0.0, 0.55, 0.0), "BOUNCE!", Color(1.0, 0.78, 0.22))
 				SfxHelper.play(vfx_parent, "ground_bounce", -5.0, randf_range(0.96, 1.06))
 			else:
 				_pending_ground_bounce = true
-				_ground_bounce_vel_y = clampf(bounce_vy, 6.6, 8.6)
+				_ground_bounce_vel_y = clampf(bounce_vy, 7.6, 9.2)
+				if causes_bounce and not is_on_floor():
+					# Tekken Tag air-to-floor slam: drive airborne target sharply down so floor BOUNCE! triggers crisply!
+					velocity.y = minf(velocity.y, -13.5)
+					_pending_knockdown = false if (opens_chase and not causes_knockdown and not ips_forced_kd) else _pending_knockdown
+					_airborne_chase_grace_timer = maxf(_airborne_chase_grace_timer, 0.55)
+
+		# Wave 21: Crystal-clear launch readability cue when grounded launcher pops victim high for manual [V] Aqua chase!
+		if not is_kneel_hit and not is_down_hit and not triggered_instant_bounce and opens_chase and final_kbv >= 9.0 and is_instance_valid(attacker) and attacker.body_morph_id != "" and attacker.is_on_floor():
+			VfxHelper.spawn_rising_launch_vortex(vfx_parent, global_position, Color(0.24, 0.94, 1.0), 0.95)
+			VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.20, 0.0), "띄웠다! [V] 추격!", Color(0.32, 0.96, 1.0), 0.88)
 
 		if is_guard_broken:
 			guard_hp = 0.0
@@ -9266,12 +9300,12 @@ func _handle_body_morph_active_frames(windup: float, active: float, active_progr
 			_perform_melee_check(rad, dmg, kbh, kbv, stun, false, true, col, false, false)
 
 		"morph_bal_kick", "morph_bal_rush", "morph_bal_upper", "morph_bal_charge_bounce":
-			# UFC Balanced Body: Unmistakable Ground-Bounce Axe Slam!
+			# UFC Balanced Body: Unmistakable Ground-Bounce Axe / Helm-Splitter Slam!
 			var is_big := (_special_mode in ["morph_bal_upper", "morph_bal_charge_bounce"])
 			VfxHelper.spawn_ground_slam_impact(vfx_parent, hit_center, facing_dir, col, rad, false)
 			VfxHelper.spawn_bounce_ring(vfx_parent, hit_center, col, rad)
-			if is_big:
-				VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.35, 0.0), "바운딩 도끼 찍기!!" if _special_mode == "morph_bal_charge_bounce" else "바운딩 강펀치!", col, 0.96)
+			if _special_mode == "morph_bal_upper":
+				VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.35, 0.0), "바운딩 강펀치!", col, 0.96)
 			SfxHelper.play(vfx_parent, "guard_break" if breaks_g else "ground_bounce", -4.2, 1.04)
 			if camera_rig:
 				camera_rig.add_shake(0.60 if is_big else 0.44)
@@ -9286,9 +9320,7 @@ func _handle_body_morph_active_frames(windup: float, active: float, active_progr
 			if _special_mode == "morph_heavy_slam":
 				VfxHelper.spawn_flame_pillar(vfx_parent, slam_c, 6.2, rad * 0.75, col, 0.48)
 				VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.55, 0.0), "대지 분쇄 땅찍!!", Color(1.0, 0.78, 0.16), 1.25)
-			elif _special_mode == "morph_heavy_charge_slam":
-				VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.55, 0.0), "세비지 대지 찍기!!", Color(1.0, 0.62, 0.14), 1.18)
-			else:
+			elif _special_mode != "morph_heavy_charge_slam":
 				var pop_h := "타이탄 땅찍!!" if _special_mode == "morph_heavy_upper" else "대지 스톰프!!"
 				VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.45, 0.0), pop_h, col, 1.02)
 			SfxHelper.play(vfx_parent, "ko" if is_ult_h else "guard_break", -3.0, 0.74)

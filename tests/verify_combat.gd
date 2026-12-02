@@ -2023,6 +2023,111 @@ func _run_all() -> void:
 		]
 	)
 
+	# 62C) Wave 21: 1 Shared Weapon x 3 Bodies (Gloves & Sword) + Grounded Launch -> Manual V Aqua Chase + Tekken Air Bound + Zero IP Awakening Leak
+	# (a) Agile + Boxing Gloves: grounded D-hold launcher blasts enemy skyward while Agile stays grounded -> manual V chases up!
+	player.equip_body_morph(BODY_MORPH.BODY_AGILE, true)
+	player.equip_body_weapon(BODY_MORPH.WEAPON_GLOVES, true)
+	enemy.equip_body_morph(BODY_MORPH.BODY_BALANCED, true)
+	enemy.equip_body_weapon(BODY_MORPH.WEAPON_GLOVES, true)
+	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
+	(enemy as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
+	enemy._ai_attack_cooldown = 999.0
+	enemy.max_hp = 200.0
+	enemy.hp = 200.0
+	await _step(4)
+	var gloves_agile_style: String = str(BODY_MORPH.get_body_weapon_config(BODY_MORPH.BODY_AGILE, BODY_MORPH.WEAPON_GLOVES)["c_combo"][3]["motion_style"])
+	var gloves_bal_style: String = str(BODY_MORPH.get_body_weapon_config(BODY_MORPH.BODY_BALANCED, BODY_MORPH.WEAPON_GLOVES)["c_combo"][3]["motion_style"])
+	var gloves_hvy_style: String = str(BODY_MORPH.get_body_weapon_config(BODY_MORPH.BODY_HEAVY, BODY_MORPH.WEAPON_GLOVES)["c_combo"][2]["motion_style"])
+	var sword_hvy_arch: String = str(BODY_MORPH.get_body_weapon_config(BODY_MORPH.BODY_HEAVY, BODY_MORPH.WEAPON_SWORD)["weapon_archetype"])
+	var morph_3x3_distinct: bool = (
+		gloves_agile_style == "sky_upper_launch"
+		and gloves_bal_style == "bounce_axe_slam"
+		and gloves_hvy_style == "savage_ground_slam"
+		and sword_hvy_arch == "heavy"
+	)
+	player.start_charge_strong()
+	await _step(22)
+	player.release_charge_strong()
+	var launch_enemy_peak_y := 0.0
+	var stayed_grounded_on_launch := true
+	var manual_v_fired := false
+	var manual_v_peak_y := 0.0
+	for _lf in 44:
+		await _step(1)
+		launch_enemy_peak_y = maxf(launch_enemy_peak_y, enemy.global_position.y)
+		if not manual_v_fired:
+			if player.global_position.y > 0.35:
+				stayed_grounded_on_launch = false
+			if enemy.global_position.y >= 0.95 and player._attack_landed_this_move:
+				player.try_jump() # Manual [V] Aqua Gear Chase!
+				manual_v_fired = true
+		else:
+			manual_v_peak_y = maxf(manual_v_peak_y, player.global_position.y)
+
+	# (b) Balanced + Blade Sword: Tekken Tag Air-to-Floor Bound!
+	player.equip_body_morph(BODY_MORPH.BODY_BALANCED, true)
+	player.equip_body_weapon(BODY_MORPH.WEAPON_SWORD, true)
+	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
+	enemy.hp = 200.0
+	await _step(4)
+	enemy.global_position.y = 1.45
+	enemy.velocity.y = 1.2
+	enemy.state = FighterBase.State.STUNNED
+	enemy._hitstun_timer = 1.2
+	enemy._ground_bounce_done = false
+	player.start_charge_strong()
+	await _step(22)
+	enemy.global_position = Vector3(0.7, 1.35, 0.0)
+	enemy.velocity.y = 0.5
+	player.release_charge_strong()
+	var tekken_air_bound_ok := false
+	for _bf in 42:
+		await _step(1)
+		if enemy._ground_bounce_done and enemy.velocity.y >= 5.0:
+			tekken_air_bound_ok = true
+			break
+
+	# (c) Heavy + Blade Sword: Savage Berserker D-hold crushes guard + Q pressed twice NEVER leaks Kaido Stage 2!
+	player.equip_body_morph(BODY_MORPH.BODY_HEAVY, true)
+	player.equip_body_weapon(BODY_MORPH.WEAPON_SWORD, true)
+	player.reset_for_match(Vector3(-0.85, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.85, 0.05, 0.0), Vector3.LEFT)
+	enemy.hp = 200.0
+	await _step(4)
+	enemy.try_guard(true)
+	player.start_charge_strong()
+	await _step(24)
+	player.release_charge_strong()
+	await _step(32)
+	var hvy_sword_d_dmg := 200.0 - enemy.hp
+	player.state = FighterBase.State.IDLE
+	player.awakening_gauge = 100.0
+	player.awakening_used_this_round = false
+	var bm_awk1_ok := player.try_activate_awakening() and player.awakening_stage == 1
+	player._awakening_stage_lock = 0.0
+	var bm_awk2_blocked := (not player.try_activate_awakening()) and player.awakening_stage == 1 and player.sd_rig._awakening_form == "core_aura"
+	player._end_awakening()
+	player.equip_body_weapon(BODY_MORPH.WEAPON_BARE, true)
+	_assert(
+		morph_3x3_distinct
+		and stayed_grounded_on_launch
+		and launch_enemy_peak_y >= 1.2
+		and manual_v_fired
+		and manual_v_peak_y >= 1.2
+		and tekken_air_bound_ok
+		and hvy_sword_d_dmg >= 10.5
+		and bm_awk1_ok
+		and bm_awk2_blocked,
+		"wave21_shared_weapons_manual_v_aqua_chase_tekken_bound_and_no_ip_awk_leak",
+		"3x3=%s grnd=%s foe_y=%.2f mv=%s/%.2f bnd=%s hvy_sw=%.1f awk=%s/%s" % [
+			str(morph_3x3_distinct), str(stayed_grounded_on_launch), launch_enemy_peak_y,
+			str(manual_v_fired), manual_v_peak_y, str(tekken_air_bound_ok),
+			hvy_sword_d_dmg, str(bm_awk1_ok), str(bm_awk2_blocked)
+		]
+	)
+
 	# 63) Wave 15A: Kneel Stagger (x1, charge_break, Shanks Z+X) + Crisp 3-Beat Phase Telemetry
 	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
 	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)

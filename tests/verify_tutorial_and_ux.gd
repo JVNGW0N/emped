@@ -113,7 +113,7 @@ func _run() -> void:
 	_assert(
 		main.hud._lobby_squad_btns.size() == 4
 		and main.hud._lobby_squad_hint_lbl != null
-		and main.hud._lobby_squad_hint_lbl.text.find("실시간 교체 OFF") >= 0
+		and main.hud._lobby_squad_hint_lbl.text.find("완전 변형") >= 0
 		and main.hud._lobby_acc_btns.size() == 3
 		and cur_sq.size() == 4
 		and int(cur_sq[0]) == int(exp_sq[0])
