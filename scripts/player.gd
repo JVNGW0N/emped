@@ -336,7 +336,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("grab"):
 		try_grab()
 	elif event.is_action_pressed("attack_weak"):
-		if state == State.ATTACK and is_on_floor() and not _is_aim_held() and _attack_elapsed > XC_GUARD_GRACE:
+		if state == State.ATTACK and not _is_airborne_now() and not _is_aim_held() and _attack_elapsed > XC_GUARD_GRACE:
 			# Mid-combo ground C tap: fire/buffer immediately with 0ms debounce for snappy Lost Saga rapid combo feel!
 			_xc_pending_key = ""
 			_xc_pending_timer = 0.0
@@ -356,7 +356,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _xc_pending_key == "c":
 			_flush_xc_pending(true)
 	elif event.is_action_pressed("attack_strong"):
-		if state == State.ATTACK and is_on_floor() and not _is_aim_held() and _attack_elapsed > XC_GUARD_GRACE:
+		if state == State.ATTACK and not _is_airborne_now() and not _is_aim_held() and _attack_elapsed > XC_GUARD_GRACE:
 			# Mid-combo ground X tap (e.g. fast C->X branch): fire/buffer immediately with 0ms debounce!
 			_xc_pending_key = ""
 			_xc_pending_timer = 0.0

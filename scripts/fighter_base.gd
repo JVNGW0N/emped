@@ -202,6 +202,7 @@ var _charge_elapsed: float = 0.0
 var _charge_ready_pinged: bool = false
 var _charge_telegraph_spawned: bool = false
 var _attack_self_lift_done: bool = false
+var _started_attack_on_floor: bool = true
 var _was_on_floor_prev: bool = true
 var _total_stun_elapsed: float = 0.0
 var _ground_shadow: MeshInstance3D = null
@@ -2770,7 +2771,7 @@ func _physics_process(delta: float) -> void:
 		if velocity.y < 0.0:
 			velocity.y = 0.0
 		_air_dash_momentum = 1.0
-		if state != State.ATTACK:
+		if state != State.ATTACK and velocity.y <= 0.5:
 			_air_weak_used = false
 			_air_strong_used = false
 			_air_special_used = false
@@ -3642,6 +3643,9 @@ func _process_state(delta: float) -> void:
 					VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.85, 0.0), Color(1.0, 0.85, 0.2), 0.35, 2.8, 0.22)
 					VfxHelper.spawn_haki_lightning(vfx_parent, global_position + Vector3(0.0, 0.95, 0.0), 2.4, 5, 0.32)
 				SfxHelper.play(vfx_parent, "charge", -7.0)
+			if _charge_elapsed >= 1.15:
+				# Authentic Lost Saga D-hold auto-unleash at max charge (zero 3s charge stall!)
+				release_charge_strong()
 			if _charge_elapsed >= CHARGE_MAX_TIME:
 				release_charge_strong()
 
@@ -4433,6 +4437,15 @@ func release_charge_strong() -> void:
 	SfxHelper.play(vfx_parent, "special", -6.0, 1.15)
 	_begin_attack_state()
 
+func _is_airborne_now() -> bool:
+	if state == State.ATTACK and _started_attack_on_floor and float(_active_move.get("self_lift_vy", 0.0)) <= 0.1 and global_position.y < 0.72:
+		return false
+	if velocity.y > 3.5:
+		return true
+	if is_on_floor():
+		return false
+	return not _has_ground_below(0.32)
+
 func _can_do_air_weak() -> bool:
 	return not _air_weak_used and not _air_strong_used and not _air_special_used
 
@@ -4450,7 +4463,7 @@ func try_weak_attack() -> void:
 	if state == State.STUNNED and freeze_timer > 0.0:
 		_accelerate_freeze_thaw(FREEZE_MASH_REDUCTION)
 		return
-	if not is_on_floor() and not _can_do_air_weak():
+	if _is_airborne_now() and not _can_do_air_weak():
 		return
 	if state == State.WAKEUP_ROLL and _wakeup_roll_timer <= 0.12:
 		_wakeup_roll_timer = 0.0
@@ -4513,7 +4526,7 @@ func try_weak_attack() -> void:
 				return
 
 	# 5) Dash Weak Attack (D+C) — only while actively dashing or within initial 0.06s brake!
-	if is_on_floor() and style_cfg.has("d_c") and (state == State.DASH or (state == State.BRAKE and (BRAKE_DURATION - _state_timer) <= 0.06)):
+	if not _is_airborne_now() and style_cfg.has("d_c") and (state == State.DASH or (state == State.BRAKE and (BRAKE_DURATION - _state_timer) <= 0.06)):
 		_combo_kind = "c"
 		_combo_step = 1
 		_combo_reset_timer = 0.88
@@ -4521,7 +4534,7 @@ func try_weak_attack() -> void:
 		return
 
 	# 6) Normal Air or Ground C combo (strictly max 1 V+C per jump — NEVER infinite air C!)
-	if not is_on_floor():
+	if _is_airborne_now():
 		if not _can_do_air_weak():
 			return
 		if style_cfg.has("air_c"):
@@ -4547,7 +4560,7 @@ func try_strong_attack() -> void:
 	if state == State.STUNNED and freeze_timer > 0.0:
 		_accelerate_freeze_thaw(FREEZE_MASH_REDUCTION)
 		return
-	if not is_on_floor() and not _can_do_air_strong():
+	if _is_airborne_now() and not _can_do_air_strong():
 		return
 	if state == State.WAKEUP_ROLL and _wakeup_roll_timer <= 0.12:
 		_wakeup_roll_timer = 0.0
@@ -4589,12 +4602,12 @@ func try_strong_attack() -> void:
 		return
 
 	# Dash Strong Attack (D+X)
-	if is_on_floor() and style_cfg.has("d_x") and (state == State.DASH or (state == State.BRAKE and (BRAKE_DURATION - _state_timer) <= 0.055)):
+	if not _is_airborne_now() and style_cfg.has("d_x") and (state == State.DASH or (state == State.BRAKE and (BRAKE_DURATION - _state_timer) <= 0.055)):
 		_start_move(_get_accessory_basic_move(style_cfg["d_x"], "d_x", 0), "dash_x")
 		return
 
 	# GetAmped C -> X / C -> C -> X / C -> C -> C -> X Branch Launcher/Finisher!
-	if is_on_floor() and _combo_kind == "c" and _combo_step >= 1 and _combo_reset_timer > 0.0:
+	if not _is_airborne_now() and _combo_kind == "c" and _combo_step >= 1 and _combo_reset_timer > 0.0:
 		var c_step_used := _combo_step
 		_combo_kind = "x"
 		_combo_step = 0
@@ -4604,12 +4617,12 @@ func try_strong_attack() -> void:
 
 	# Air chase follow-up (Legacy roster ONLY — in 3-Body mode manual [V] handles Aqua air-chase, never auto-teleport on C/X!)
 	if body_morph_id == "" and _chase_window_timer > 0.0 and is_instance_valid(_chase_target) and not _chase_target.is_dead_or_respawning:
-		if not is_on_floor() or (not _chase_target.is_on_floor() and _chase_target.position.y > 0.55):
+		if _is_airborne_now() or (not _chase_target.is_on_floor() and _chase_target.position.y > 0.55):
 			_chase_kind = "x"
 			_execute_chase_followup()
 			return
 
-	if not is_on_floor():
+	if _is_airborne_now():
 		if not _can_do_air_strong():
 			return
 		if style_cfg.has("air_x"):
@@ -5477,7 +5490,7 @@ func try_special_skill() -> void:
 	if is_dead_or_respawning:
 		return
 	var aiming_now := (state == State.AIMING) or _is_aiming()
-	var is_air := not is_on_floor()
+	var is_air := _is_airborne_now()
 	if is_air and _air_special_used:
 		return
 	var cancel_dash_atk := (state == State.ATTACK and _special_mode == "dash_attack" and not aiming_now and not is_air)
@@ -5626,6 +5639,7 @@ func _begin_attack_state() -> void:
 		return
 	_apply_micro_soft_lock_on()
 	_attack_cast_seq += 1
+	_started_attack_on_floor = not _is_airborne_now()
 	state = State.ATTACK
 	_state_stuck_timer = 0.0
 	_last_watched_state = int(State.ATTACK)
@@ -5803,7 +5817,7 @@ func _begin_attack_state() -> void:
 	var sig_ms := str(_active_move.get("motion_style", ""))
 	if sig_ms == "savage_ground_slam":
 		if is_on_floor():
-			velocity.y = maxf(velocity.y, 4.6)
+			velocity.y = maxf(velocity.y, 2.2)
 		var sl_rad := maxf(float(_active_move.get("radius", 3.0)), 2.6)
 		var sl_spd := maxf(float(style_cfg.get("atk_speed_mult", 1.0)), 0.2)
 		var sl_dur := maxf(0.16, (float(_active_move.get("windup", 0.15)) * ATTACK_TEMPO_SCALE) / sl_spd + 0.08)
@@ -6105,7 +6119,7 @@ func _process_attack(delta: float) -> void:
 		_attack_phase = "recovery"
 		attack_phase_name = "recovery"
 		attack_phase_progress = clampf((_attack_elapsed - windup - active) / maxf(recovery, 0.01), 0.0, 1.0)
-		if (_special_mode in ["cyber_rain", "awk_cyber_meteor_rain", "esper_air_c", "brawler_air_c"] or str(_active_move.get("id", "")) == "air_c" or (bool(_active_move.get("awakened_skill", false)) and str(_active_move.get("awakened_slot", "")) == "j_x")) and _attack_hit_done and is_on_floor() and _attack_elapsed >= windup + active + 0.06:
+		if (_special_mode in ["cyber_rain", "awk_cyber_meteor_rain", "esper_air_c", "brawler_air_c"] or str(_active_move.get("id", "")) == "air_c" or (bool(_active_move.get("awakened_skill", false)) and str(_active_move.get("awakened_slot", "")) == "j_x")) and (_attack_hit_done or body_morph_id != "") and is_on_floor() and velocity.y <= 0.1 and _attack_elapsed >= windup + active + 0.05:
 			_attack_phase = ""
 			state = State.IDLE
 			_sync_attack_phase_and_gimmick_telemetry()
@@ -6148,6 +6162,9 @@ func _dispatch_buffered_input(is_special_cancel: bool) -> void:
 	if is_special_cancel:
 		_combo_cancel_chain = true
 		_trigger_cancel_flash()
+	if next_in in ["c", "x"] and _started_attack_on_floor and float(_active_move.get("self_lift_vy", 0.0)) <= 0.1 and global_position.y < 0.72:
+		# Keep cosmetic slam/step-in hops cleanly grounded when chaining ground C/X combos!
+		velocity.y = minf(velocity.y, 0.0)
 	if next_in in ["aim_c", "aim_x", "special"] and _is_aiming():
 		state = State.AIMING
 	elif keep_dash:
@@ -8891,7 +8908,8 @@ func receive_hit(
 		if atk_extra_bound and not is_on_floor() and _ground_bounce_done and _victim_combo_hits <= 7:
 			_ground_bounce_done = false
 
-		# Ground Bounce handling (Tekken Tag 2 Bound: instant floor trampoline bounce OR mid-air slam straight into floor rebound!)
+		# Ground Bounce handling (Tekken Tag 2 Bound: chest-height floor trampoline bounce for ground followup!)
+		var is_bal_ground_bound := is_instance_valid(attacker) and attacker.body_morph_id == BODY_MORPH.BODY_BALANCED
 		var triggered_instant_bounce := false
 		if not is_kneel_hit and not is_down_hit and not _ground_bounce_done and (causes_bounce or final_kbv <= -1.5 or (is_finisher_move and final_kbv >= 4.0) or is_ultimate_move):
 			if is_on_floor() and (causes_bounce or final_kbv <= -1.5):
@@ -8899,20 +8917,25 @@ func receive_hit(
 				_ground_bounce_done = true
 				_pending_ground_bounce = false
 				_pending_knockdown = false if (opens_chase and not causes_knockdown and not ips_forced_kd) else true
-				velocity.y = clampf(bounce_vy, 7.6, 9.2)
-				_airborne_chase_grace_timer = maxf(_airborne_chase_grace_timer, 0.48)
+				if is_bal_ground_bound:
+					# Chest-to-head height (1.1-1.5m) Tekken Ground Bounce so Bare Fist / Gloves / Sword all follow up cleanly!
+					velocity.y = 6.2
+					_airborne_chase_grace_timer = 0.16
+				else:
+					velocity.y = clampf(bounce_vy, 7.6, 9.2)
+					_airborne_chase_grace_timer = maxf(_airborne_chase_grace_timer, 0.48)
 				VfxHelper.spawn_dust(vfx_parent, global_position, 5)
 				VfxHelper.spawn_bounce_ring(vfx_parent, global_position, Color(1.0, 0.62, 0.20), 2.85)
 				VfxHelper.spawn_damage_popup(vfx_parent, global_position + Vector3(0.0, 0.55, 0.0), "BOUNCE!", Color(1.0, 0.78, 0.22))
 				SfxHelper.play(vfx_parent, "ground_bounce", -5.0, randf_range(0.96, 1.06))
 			else:
 				_pending_ground_bounce = true
-				_ground_bounce_vel_y = clampf(bounce_vy, 7.6, 9.2)
+				_ground_bounce_vel_y = 6.4 if is_bal_ground_bound else clampf(bounce_vy, 7.6, 9.2)
 				if causes_bounce and not is_on_floor():
 					# Tekken Tag air-to-floor slam: drive airborne target sharply down so floor BOUNCE! triggers crisply!
 					velocity.y = minf(velocity.y, -13.5)
 					_pending_knockdown = false if (opens_chase and not causes_knockdown and not ips_forced_kd) else _pending_knockdown
-					_airborne_chase_grace_timer = maxf(_airborne_chase_grace_timer, 0.55)
+					_airborne_chase_grace_timer = 0.22 if is_bal_ground_bound else maxf(_airborne_chase_grace_timer, 0.55)
 
 		# Wave 21: Crystal-clear launch readability cue when grounded launcher pops victim high for manual [V] Aqua chase!
 		if not is_kneel_hit and not is_down_hit and not triggered_instant_bounce and opens_chase and final_kbv >= 9.0 and is_instance_valid(attacker) and attacker.body_morph_id != "" and attacker.is_on_floor():
