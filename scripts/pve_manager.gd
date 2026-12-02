@@ -40,13 +40,23 @@ signal boss_telegraph_detonated(telegraph: Dictionary)
 signal boss_telegraph_interrupted(interrupted_telegraphs: Array)
 signal boss_enrage_completed(awakening_form: String, awakening_title: String)
 signal boss_pattern_started(pattern_name: String, info: Dictionary)
+signal boss_counter_reward(reward_info: Dictionary)
 signal boss_defeated(boss_id: String)
 signal run_completed(result: Dictionary)
 
 const BUFF_POOL_SIZE := 18
 const DEFAULT_PAR_TIME_SEC := 120.0
 const STAGGER_DAMAGE_MULT := 1.65
+const STAGGER_REWARD_MULT := 1.35
 const TELEGRAPH_INTERRUPT_STAGGER_MULT := 1.35
+const TELEGRAPH_COUNTER_DAMAGE_MULT := 1.35
+const COUNTER_HIT_BONUS_MP := 12.0
+const STAGGER_BREAK_BONUS_MP := 20.0
+const COUNTER_BREAK_BONUS_MP := 28.0
+const COUNTER_HIT_CDR_SEC := 0.6
+const STAGGER_BREAK_CDR_SEC := 1.8
+const COUNTER_BREAK_CDR_SEC := 2.5
+const TRIPLE_STAGGER_THRESHOLD := 3
 const PHASE2_HP_THRESHOLD := 0.50
 const PHASE_TRANSITION_DURATION := 1.4
 const DEFAULT_STAGGER_DURATION := 4.5
@@ -104,15 +114,24 @@ var _boss_base_max_stagger: float = 100.0
 var _boss_max_stagger: float = 100.0
 var _boss_stagger_duration: float = DEFAULT_STAGGER_DURATION
 var _boss_stagger_dmg_mult: float = STAGGER_DAMAGE_MULT
+var _boss_stagger_reward_mult: float = STAGGER_REWARD_MULT
+var _boss_counter_bonus_mp: float = COUNTER_BREAK_BONUS_MP
+var _boss_counter_cdr_sec: float = COUNTER_BREAK_CDR_SEC
 var _boss_stagger_timer: float = 0.0
 var _boss_transition_timer: float = 0.0
 var _boss_transition_duration: float = PHASE_TRANSITION_DURATION
 var _boss_stagger_count: int = 0
+var _boss_consecutive_stagger_count: int = 0
+var _boss_triple_stagger_achieved: bool = false
 var _boss_telegraph_interrupt_count: int = 0
+var _boss_counter_mp_recovered_total: float = 0.0
+var _boss_counter_cdr_total_sec: float = 0.0
 var _boss_defeated_flag: bool = false
 var _boss_since_last_hit_t: float = 0.0
 var _boss_awakening_form: String = ""
 var _boss_awakening_title: String = ""
+var _boss_phase2_callout: String = ""
+var _boss_archetype_tip: String = ""
 var _boss_phase2_atk_mult: float = 1.18
 var _boss_enrage_radius: float = 7.0
 var _boss_enrage_damage: float = 15.0
@@ -139,6 +158,10 @@ var telegraph_interrupt_count: int:
 var boss_stagger_count: int:
 	get:
 		return _boss_stagger_count
+
+var consecutive_stagger_count: int:
+	get:
+		return _boss_consecutive_stagger_count
 
 
 func _init() -> void:
@@ -644,15 +667,24 @@ func _reset_boss_state() -> void:
 	_boss_max_stagger = 100.0
 	_boss_stagger_duration = DEFAULT_STAGGER_DURATION
 	_boss_stagger_dmg_mult = STAGGER_DAMAGE_MULT
+	_boss_stagger_reward_mult = STAGGER_REWARD_MULT
+	_boss_counter_bonus_mp = COUNTER_BREAK_BONUS_MP
+	_boss_counter_cdr_sec = COUNTER_BREAK_CDR_SEC
 	_boss_stagger_timer = 0.0
 	_boss_transition_timer = 0.0
 	_boss_transition_duration = PHASE_TRANSITION_DURATION
 	_boss_stagger_count = 0
+	_boss_consecutive_stagger_count = 0
+	_boss_triple_stagger_achieved = false
 	_boss_telegraph_interrupt_count = 0
+	_boss_counter_mp_recovered_total = 0.0
+	_boss_counter_cdr_total_sec = 0.0
 	_boss_defeated_flag = false
 	_boss_since_last_hit_t = 0.0
 	_boss_awakening_form = ""
 	_boss_awakening_title = ""
+	_boss_phase2_callout = ""
+	_boss_archetype_tip = ""
 	_boss_phase2_atk_mult = 1.16
 	_boss_enrage_radius = 7.0
 	_boss_enrage_damage = 15.0
@@ -667,6 +699,11 @@ func _reset_boss_state() -> void:
 	_boss_active_telegraphs.clear()
 	_boss_pending_telegraphs.clear()
 	_boss_telegraph_seq = 0
+
+
+## Resets the consecutive stagger streak (e.g. if the player is KO'd mid-fight).
+func reset_boss_consecutive_stagger() -> void:
+	_boss_consecutive_stagger_count = 0
 
 
 static func boss_pattern_to_str(pat: int) -> String:
@@ -729,8 +766,13 @@ func init_boss(boss_config: Dictionary, party_size: int = 1) -> Dictionary:
 	_boss_phase2_hp_ratio = clampf(float(boss_config.get("phase2_hp_ratio", PHASE2_HP_THRESHOLD)), 0.15, 0.85)
 	_boss_stagger_duration = maxf(1.5, float(boss_config.get("stagger_duration", DEFAULT_STAGGER_DURATION)))
 	_boss_stagger_dmg_mult = maxf(1.1, float(boss_config.get("stagger_damage_mult", STAGGER_DAMAGE_MULT)))
+	_boss_stagger_reward_mult = maxf(1.0, float(boss_config.get("stagger_reward_mult", STAGGER_REWARD_MULT)))
+	_boss_counter_bonus_mp = maxf(0.0, float(boss_config.get("counter_bonus_mp", COUNTER_BREAK_BONUS_MP)))
+	_boss_counter_cdr_sec = maxf(0.0, float(boss_config.get("counter_cdr_sec", COUNTER_BREAK_CDR_SEC)))
 	_boss_awakening_form = str(boss_config.get("awakening_form", "haki_emperor"))
 	_boss_awakening_title = str(boss_config.get("awakening_title", "페이즈 2 · 각성!!"))
+	_boss_phase2_callout = str(boss_config.get("phase2_callout", "2페이즈 광폭화 돌입! 텔레그래프 패턴을 Z+XC 강타로 카운터 브레이크하라!"))
+	_boss_archetype_tip = str(boss_config.get("archetype_tip", "근거리(108HP): 가드 반격 · 중거리(100HP): 2층 고지대 우회 · 원거리(90~94HP): 낙법 무적(+5MP) & 카운터 MP 회수"))
 	_boss_phase2_atk_mult = maxf(1.0, float(boss_config.get("phase2_atk_mult", 1.16)))
 	_boss_transition_duration = clampf(float(boss_config.get("transition_duration", PHASE_TRANSITION_DURATION)), 1.4, 1.8)
 	_boss_enrage_radius = maxf(3.0, float(boss_config.get("enrage_radius", 7.0)))
@@ -749,25 +791,67 @@ func init_boss(boss_config: Dictionary, party_size: int = 1) -> Dictionary:
 	return get_boss_state()
 
 
-## Applies HP and Stagger damage to the active boss, handling Groggy Break and HP<=50% Phase 2 Awakening.
+## Applies HP and Stagger damage to the active boss, handling Groggy Break, Counter Rewards (+MP/CDR), and HP<=50% Phase 2 Awakening.
 func apply_boss_hit(hp_damage: float, stagger_damage: float = 0.0, is_heavy_or_special: bool = false) -> Dictionary:
 	if _boss_state in [BossState.INACTIVE, BossState.DEFEATED]:
-		return {"applied_damage": 0.0, "invulnerable": false, "phase_changed": false, "stagger_triggered": false, "telegraph_interrupted": false, "telegraph_counter_hit": false, "defeated": _boss_state == BossState.DEFEATED}
+		return {
+			"applied_damage": 0.0,
+			"invulnerable": false,
+			"phase_changed": false,
+			"stagger_triggered": false,
+			"telegraph_interrupted": false,
+			"telegraph_counter_hit": false,
+			"defeated": _boss_state == BossState.DEFEATED,
+			"stagger_reward_mult": 1.0,
+			"counter_bonus_mp": 0.0,
+			"counter_cooldown_reduction_sec": 0.0,
+			"counter_cooldown_reduction_pct": 0.0,
+			"consecutive_stagger_count": _boss_consecutive_stagger_count,
+			"triple_stagger_triggered": false,
+			"triple_stagger_achieved": _boss_triple_stagger_achieved,
+			"phase2_callout": "",
+			"archetype_tip": _boss_archetype_tip,
+		}
 
 	if _boss_state == BossState.PHASE_TRANSITION:
-		return {"applied_damage": 0.0, "invulnerable": true, "phase_changed": false, "stagger_triggered": false, "telegraph_interrupted": false, "telegraph_counter_hit": false, "defeated": false}
+		return {
+			"applied_damage": 0.0,
+			"invulnerable": true,
+			"phase_changed": false,
+			"stagger_triggered": false,
+			"telegraph_interrupted": false,
+			"telegraph_counter_hit": false,
+			"defeated": false,
+			"stagger_reward_mult": 1.0,
+			"counter_bonus_mp": 0.0,
+			"counter_cooldown_reduction_sec": 0.0,
+			"counter_cooldown_reduction_pct": 0.0,
+			"consecutive_stagger_count": _boss_consecutive_stagger_count,
+			"triple_stagger_triggered": false,
+			"triple_stagger_achieved": _boss_triple_stagger_achieved,
+			"phase2_callout": _boss_phase2_callout,
+			"archetype_tip": _boss_archetype_tip,
+		}
 
 	_boss_since_last_hit_t = 0.0
+	var had_active_telegraphs := (not _boss_active_telegraphs.is_empty()) or (not _boss_pending_telegraphs.is_empty())
+	var telegraph_counter_hit := had_active_telegraphs and is_heavy_or_special and stagger_damage > 0.0
+
 	var dmg_mult := _boss_stagger_dmg_mult if _boss_state == BossState.STAGGERED else 1.0
+	if telegraph_counter_hit and _boss_state != BossState.STAGGERED:
+		dmg_mult *= TELEGRAPH_COUNTER_DAMAGE_MULT
 	var final_hp_dmg := maxf(0.0, hp_damage) * dmg_mult
 	_boss_hp = maxf(0.0, _boss_hp - final_hp_dmg)
 
 	var phase_changed := false
 	var stagger_triggered := false
 	var telegraph_interrupted := false
-	var had_active_telegraphs := (not _boss_active_telegraphs.is_empty()) or (not _boss_pending_telegraphs.is_empty())
-	var telegraph_counter_hit := had_active_telegraphs and is_heavy_or_special and stagger_damage > 0.0
 	var defeated := false
+	var triple_stagger_triggered := false
+	var counter_bonus_mp := 0.0
+	var counter_cdr_sec := 0.0
+	var counter_cdr_pct := 0.0
+	var hit_reward_mult := _boss_stagger_reward_mult if _boss_state == BossState.STAGGERED else 1.0
 
 	if _boss_hp <= 0.0:
 		_boss_state = BossState.DEFEATED
@@ -794,10 +878,20 @@ func apply_boss_hit(hp_damage: float, stagger_damage: float = 0.0, is_heavy_or_s
 		var heavy_mult := 1.15 if is_heavy_or_special else 1.0
 		var final_stagger := stagger_damage * float(mods["stagger_damage_mult"]) * interrupt_mult * heavy_mult
 		_boss_stagger = minf(_boss_max_stagger, _boss_stagger + final_stagger)
+		if telegraph_counter_hit:
+			hit_reward_mult = _boss_stagger_reward_mult
+			counter_bonus_mp = COUNTER_HIT_BONUS_MP
+			counter_cdr_sec = COUNTER_HIT_CDR_SEC
+			counter_cdr_pct = 0.08
 		if _boss_stagger >= _boss_max_stagger:
 			_boss_state = BossState.STAGGERED
 			_boss_stagger_timer = _boss_stagger_duration
 			_boss_stagger_count += 1
+			_boss_consecutive_stagger_count += 1
+			if _boss_consecutive_stagger_count >= TRIPLE_STAGGER_THRESHOLD:
+				if not _boss_triple_stagger_achieved:
+					triple_stagger_triggered = true
+				_boss_triple_stagger_achieved = true
 			var interrupted_list: Array = []
 			if had_active_telegraphs:
 				interrupted_list = _boss_active_telegraphs.duplicate(true)
@@ -807,9 +901,38 @@ func apply_boss_hit(hp_damage: float, stagger_damage: float = 0.0, is_heavy_or_s
 			_boss_pending_telegraphs.clear()
 			_boss_active_pattern = ""
 			stagger_triggered = true
+			hit_reward_mult = _boss_stagger_reward_mult
+			if telegraph_interrupted:
+				counter_bonus_mp = _boss_counter_bonus_mp
+				counter_cdr_sec = _boss_counter_cdr_sec
+				counter_cdr_pct = 0.25
+			else:
+				counter_bonus_mp = STAGGER_BREAK_BONUS_MP
+				counter_cdr_sec = STAGGER_BREAK_CDR_SEC
+				counter_cdr_pct = 0.15
+			if triple_stagger_triggered:
+				counter_bonus_mp += 12.0
+				counter_cdr_sec += 1.0
+				counter_cdr_pct = minf(0.40, counter_cdr_pct + 0.10)
 			if telegraph_interrupted:
 				boss_telegraph_interrupted.emit(interrupted_list)
 			boss_staggered.emit(_boss_stagger_duration, _boss_stagger_dmg_mult)
+
+	if counter_bonus_mp > 0.0 or counter_cdr_sec > 0.0:
+		_boss_counter_mp_recovered_total += counter_bonus_mp
+		_boss_counter_cdr_total_sec += counter_cdr_sec
+		boss_counter_reward.emit({
+			"boss_id": _boss_id,
+			"telegraph_counter_hit": telegraph_counter_hit,
+			"telegraph_interrupted": telegraph_interrupted,
+			"stagger_triggered": stagger_triggered,
+			"triple_stagger_triggered": triple_stagger_triggered,
+			"stagger_reward_mult": hit_reward_mult,
+			"counter_bonus_mp": snappedf(counter_bonus_mp, 0.1),
+			"counter_cooldown_reduction_sec": snappedf(counter_cdr_sec, 0.01),
+			"counter_cooldown_reduction_pct": snappedf(counter_cdr_pct, 0.01),
+			"consecutive_stagger_count": _boss_consecutive_stagger_count,
+		})
 
 	return {
 		"applied_damage": snappedf(final_hp_dmg, 0.01),
@@ -819,6 +942,16 @@ func apply_boss_hit(hp_damage: float, stagger_damage: float = 0.0, is_heavy_or_s
 		"telegraph_interrupted": telegraph_interrupted,
 		"telegraph_counter_hit": telegraph_counter_hit,
 		"defeated": defeated,
+		"stagger_reward_mult": snappedf(hit_reward_mult, 0.01),
+		"stagger_damage_mult": snappedf(_boss_stagger_dmg_mult, 0.01),
+		"counter_bonus_mp": snappedf(counter_bonus_mp, 0.1),
+		"counter_cooldown_reduction_sec": snappedf(counter_cdr_sec, 0.01),
+		"counter_cooldown_reduction_pct": snappedf(counter_cdr_pct, 0.01),
+		"consecutive_stagger_count": _boss_consecutive_stagger_count,
+		"triple_stagger_triggered": triple_stagger_triggered,
+		"triple_stagger_achieved": _boss_triple_stagger_achieved,
+		"phase2_callout": _boss_phase2_callout if phase_changed else "",
+		"archetype_tip": _boss_archetype_tip,
 		"boss_state": get_boss_state(),
 	}
 
@@ -832,7 +965,16 @@ func tick_boss(delta: float, live_target_pos: Vector3 = Vector3.INF) -> Dictiona
 	var spawned: Array[Dictionary] = []
 
 	if _boss_state in [BossState.INACTIVE, BossState.DEFEATED]:
-		return {"boss_state": get_boss_state(), "detonated_telegraphs": detonated, "spawned_telegraphs": spawned, "recovered_stagger": false, "finished_transition": false}
+		return {
+			"boss_state": get_boss_state(),
+			"detonated_telegraphs": detonated,
+			"spawned_telegraphs": spawned,
+			"recovered_stagger": false,
+			"finished_transition": false,
+			"phase2_callout": "",
+			"counter_bonus_mp": _boss_counter_bonus_mp,
+			"archetype_tip": _boss_archetype_tip,
+		}
 
 	if _boss_state == BossState.PHASE_TRANSITION:
 		_boss_transition_timer -= dt
@@ -902,6 +1044,9 @@ func tick_boss(delta: float, live_target_pos: Vector3 = Vector3.INF) -> Dictiona
 		"spawned_telegraphs": spawned,
 		"recovered_stagger": recovered_stagger,
 		"finished_transition": finished_transition,
+		"phase2_callout": _boss_phase2_callout if (_boss_phase >= 2 or finished_transition) else "",
+		"counter_bonus_mp": _boss_counter_bonus_mp,
+		"archetype_tip": _boss_archetype_tip,
 	}
 
 
@@ -978,6 +1123,7 @@ func start_boss_raid_pattern(
 		base_col = _boss_telegraph_defs[0].get("color", base_col)
 
 	var spawned_now: Array[Dictionary] = []
+	var pattern_tip := _get_pattern_tactical_tip(pat_idx, p2)
 	var result := {
 		"pattern": pat_name,
 		"pattern_enum": pat_idx,
@@ -987,6 +1133,12 @@ func start_boss_raid_pattern(
 		"leap_duration": 0.0,
 		"safezone_center": Vector3.ZERO,
 		"safezone_radius": 0.0,
+		"phase2_callout": _boss_phase2_callout if p2 else "",
+		"counter_bonus_mp": snappedf(_boss_counter_bonus_mp, 0.1),
+		"counter_cdr_sec": snappedf(_boss_counter_cdr_sec, 0.01),
+		"stagger_reward_mult": snappedf(_boss_stagger_reward_mult, 0.01),
+		"archetype_tip": _boss_archetype_tip,
+		"pattern_tip": pattern_tip,
 		"telegraphs": spawned_now,
 	}
 
@@ -1256,9 +1408,68 @@ func get_boss_state() -> Dictionary:
 		"boss_defeated": _boss_defeated_flag or _boss_state == BossState.DEFEATED,
 		"awakening_form": _boss_awakening_form if _boss_phase >= 2 else "",
 		"awakening_title": _boss_awakening_title if _boss_phase >= 2 else "",
+		"phase2_callout": _boss_phase2_callout,
+		"archetype_tip": _boss_archetype_tip,
+		"stagger_damage_mult": snappedf(_boss_stagger_dmg_mult, 0.01),
+		"stagger_reward_mult": snappedf(_boss_stagger_reward_mult, 0.01),
+		"counter_bonus_mp": snappedf(_boss_counter_bonus_mp, 0.1),
+		"counter_cdr_sec": snappedf(_boss_counter_cdr_sec, 0.01),
+		"consecutive_stagger_count": _boss_consecutive_stagger_count,
+		"triple_stagger_achieved": _boss_triple_stagger_achieved,
+		"counter_mp_recovered_total": snappedf(_boss_counter_mp_recovered_total, 0.1),
+		"counter_cdr_total_sec": snappedf(_boss_counter_cdr_total_sec, 0.01),
 		"atk_mult": _boss_phase2_atk_mult if _boss_phase >= 2 else 1.0,
 		"telegraphs": _boss_active_telegraphs.duplicate(true),
 	}
+
+
+## Returns Wave 5 role-aware PVE raid tactical advice for close / mid / ranged archetypes.
+static func get_archetype_raid_advice(acc_id_or_archetype: Variant) -> Dictionary:
+	var arch := "mid"
+	if typeof(acc_id_or_archetype) == TYPE_INT or typeof(acc_id_or_archetype) == TYPE_FLOAT:
+		arch = CSD.get_mercenary_archetype(int(acc_id_or_archetype))
+	else:
+		var s := str(acc_id_or_archetype).strip_edges().to_lower()
+		if s in ["close", "mid", "ranged"]:
+			arch = s
+	match arch:
+		"close":
+			return {
+				"archetype": "close",
+				"base_hp": 108.0,
+				"stagger_role": "선봉 브레이커 (0.88x 빠른 선딜 · 가드 반격 스태거 주력)",
+				"ukemi_tip": "낙법(0.65s 무적 +5MP) 후 초근접 미세 락온으로 즉시 3~4타 스태거 압박!",
+				"elevated_tip": "도약/대재앙 장판 시 2층 발코니로 우회 후 Z+XC(16~20뎀 하이퍼아머) 카운터 낙하!",
+			}
+		"ranged":
+			return {
+				"archetype": "ranged",
+				"base_hp": 92.0,
+				"stagger_role": "고지대 화력·카운터 저격수 (원거리 MP +35% 소모 → 카운터 +MP 회복 필수)",
+				"ukemi_tip": "피격 시 0.65s 낙법 무적(+5MP)으로 2층(2.70m) 안전 거리를 즉시 확보하라!",
+				"elevated_tip": "2층 고지대에서 Z 록온 Z+X(선딜 단축)로 장판 중 보스를 저격해 +26~32 MP 환급 확보!",
+			}
+		_:
+			return {
+				"archetype": "mid",
+				"base_hp": 100.0,
+				"stagger_role": "기동 연계 올라운더 (F1~F4 태그 스태거 연계)",
+				"ukemi_tip": "0.65s 낙법 구르기(+5MP) 직후 D+X/Z+XC로 텔레그래프 1.35x 카운터 적중!",
+				"elevated_tip": "1층 난전 이탈 및 2층 고지대 추격을 오가며 연속 3스태거 공명을 노려라!",
+			}
+
+
+static func _get_pattern_tactical_tip(pat_idx: int, is_phase2: bool) -> String:
+	var p2_prefix := "[P2 광폭] " if is_phase2 else ""
+	match pat_idx:
+		BossPattern.COLOSSAL_CLEAVE:
+			return "%s전방 부채꼴 측면 대시 또는 가드 반격 → Z+XC 1.35x 카운터 브레이크!" % p2_prefix
+		BossPattern.LEAP_SLAM:
+			return "%s2층(2.70m) 발코니 점프 회피 또는 착지 후딜 0.88s 역습!" % p2_prefix
+		BossPattern.TRIPLE_BARRAGE:
+			return "%s3연속 포격: 0.65s 낙법 무적(+5MP) 이탈 중 강타로 전탄 캔슬!" % p2_prefix
+		_:
+			return "%s대재앙 링: 보스 발밑 0.32x 세이프존 돌입 또는 2층 피신 후 카운터!" % p2_prefix
 
 
 # ==============================================================================
@@ -1335,7 +1546,8 @@ func evaluate_run_rank(
 	var survival_score := clampf(300.0 - clean_dmg * 1.1, 0.0, 300.0)
 	var combo_score := clampf(float(clean_combo) * 10.0, 0.0, 200.0)
 	var ko_score := clampf(float(clean_ko) * 16.0, 0.0, 140.0)
-	var technique_score := clampf(float(clean_staggers) * 20.0 + float(clean_interrupts) * 35.0, 0.0, 160.0)
+	var triple_bonus := 20.0 if clean_staggers >= TRIPLE_STAGGER_THRESHOLD else 0.0
+	var technique_score := clampf(float(clean_staggers) * 20.0 + float(clean_interrupts) * 35.0 + triple_bonus, 0.0, 160.0)
 
 	var total_score := int(roundf(time_score + survival_score + combo_score + ko_score + technique_score))
 	var rank := "C"
@@ -1360,6 +1572,7 @@ func evaluate_run_rank(
 			"combo_score": int(roundf(combo_score)),
 			"ko_score": int(roundf(ko_score)),
 			"technique_score": int(roundf(technique_score)),
+			"triple_stagger_bonus": int(triple_bonus),
 		},
 		"inputs": {
 			"elapsed_sec": snappedf(clean_elapsed, 0.01),
@@ -1369,6 +1582,7 @@ func evaluate_run_rank(
 			"par_time_sec": clean_par,
 			"boss_stagger_count": clean_staggers,
 			"telegraph_interrupt_count": clean_interrupts,
+			"triple_stagger_achieved": clean_staggers >= TRIPLE_STAGGER_THRESHOLD,
 			"boss_defeated": boss_was_defeated,
 		},
 	}
@@ -1407,6 +1621,9 @@ func finish_run(cleared: bool, override_elapsed_sec: float = -1.0) -> Dictionary
 		eval["exp_mult"] = 0.60
 		eval["grade_title"] = "재도전 필요"
 
+	var has_stagger_or_break := (_boss_stagger_count > 0 or _boss_telegraph_interrupt_count > 0)
+	var run_stagger_reward_mult := snappedf(_boss_stagger_reward_mult if has_stagger_or_break else 1.0, 0.01)
+
 	var summary := {
 		"cleared": cleared,
 		"mode": active_mode,
@@ -1422,7 +1639,14 @@ func finish_run(cleared: bool, override_elapsed_sec: float = -1.0) -> Dictionary
 		"boss_name": _boss_name,
 		"boss_phase_reached": _boss_phase,
 		"boss_stagger_count": _boss_stagger_count,
+		"consecutive_stagger_count": _boss_consecutive_stagger_count,
+		"triple_stagger_achieved": _boss_triple_stagger_achieved,
 		"telegraph_interrupt_count": _boss_telegraph_interrupt_count,
+		"stagger_reward_mult": run_stagger_reward_mult,
+		"counter_mp_recovered_total": snappedf(_boss_counter_mp_recovered_total, 0.1),
+		"counter_cdr_total_sec": snappedf(_boss_counter_cdr_total_sec, 0.01),
+		"phase2_callout": _boss_phase2_callout,
+		"archetype_tip": _boss_archetype_tip,
 		"boss_defeated": _boss_defeated_flag or _boss_state == BossState.DEFEATED,
 		"active_buffs": get_active_buffs(),
 		"buff_pick_history": _buff_pick_history.duplicate(),
@@ -1595,10 +1819,15 @@ static func _build_chapters() -> Array[Dictionary]:
 				"max_stagger": 56.0,
 				"stagger_duration": 4.5,
 				"stagger_damage_mult": 1.65,
+				"stagger_reward_mult": 1.35,
+				"counter_bonus_mp": 26.0,
+				"counter_cdr_sec": 2.2,
 				"boss_scale": 2.20,
 				"phase2_scale_mult": 1.13,
 				"awakening_form": "haki_emperor",
 				"awakening_title": "패왕색 극의 각성 · 하늘 가르기!!",
+				"phase2_callout": "패왕색 각성 돌입! 2층 석조 발코니로 우회 후 붉은 호형 강타(장판)를 Z+XC 카운터로 끊어라!",
+				"archetype_tip": "근거리(108HP): 가드 반격으로 스태거 누적 · 중거리(100HP): D+X 연계 · 원거리(90~94HP): 2층 고지대 포킹 & 낙법(0.65s 무적)",
 				"phase2_atk_mult": 1.15,
 				"enrage_radius": 6.8,
 				"enrage_damage": 14.0,
@@ -1662,10 +1891,15 @@ static func _build_chapters() -> Array[Dictionary]:
 				"max_stagger": 68.0,
 				"stagger_duration": 4.8,
 				"stagger_damage_mult": 1.70,
+				"stagger_reward_mult": 1.35,
+				"counter_bonus_mp": 30.0,
+				"counter_cdr_sec": 2.5,
 				"boss_scale": 2.50,
 				"phase2_scale_mult": 1.12,
 				"awakening_form": "kaido_dragon",
 				"awakening_title": "1단계 각성 · 거대 청룡 강림!!",
+				"phase2_callout": "거대 청룡 화룡대거 강림! 보로 브레스 & 대지 분쇄 장판 충전 시 Z+XC(16~20뎀) 카운터 브레이크로 격추하라!",
+				"archetype_tip": "근거리(108HP): 도약 착지 0.88s 역습 · 중거리(100HP): 낙법(+5MP) 연속 포격 탈출 · 원거리(90~94HP): 2층/세이프존 활용",
 				"phase2_atk_mult": 1.16,
 				"enrage_radius": 7.4,
 				"enrage_damage": 16.0,
@@ -1706,10 +1940,10 @@ static func _build_chapters() -> Array[Dictionary]:
 			"wave": 3,
 			"title": "윤회안 육도 · 신라천정",
 			"stage": "SKY_ARENA",
-			"gimmick": "만상천인 인력 후 신라천정 링아웃 콤보",
+			"gimmick": "만상천인 인력 후 신라천정 링아웃 콤보 (낙법 0.65s 무적 탈출)",
 			"enemies": [
-				_make_enemy("페인 천도", CSD.StyleId.ESPER, CSD.AccessoryId.NARUTO_PAIN, 82.0, "HARD", Vector3(6.2, 0.35, 0.0), 0.92),
-				_make_enemy("선인 나루토", CSD.StyleId.BRAWLER, CSD.AccessoryId.RASENGAN_SCROLL, 62.0, "HARD", Vector3(5.4, 0.35, 4.0), 0.86),
+				_make_enemy("페인 천도", CSD.StyleId.ESPER, CSD.AccessoryId.NARUTO_PAIN, 84.0, "HARD", Vector3(6.2, 0.35, 0.0), 0.92),
+				_make_enemy("선인 나루토", CSD.StyleId.BRAWLER, CSD.AccessoryId.RASENGAN_SCROLL, 64.0, "HARD", Vector3(5.4, 0.35, 4.0), 0.86),
 			],
 			"boss_config": {},
 		},
@@ -1728,12 +1962,17 @@ static func _build_chapters() -> Array[Dictionary]:
 				"max_hp": 185.0,
 				"max_stagger": 62.0,
 				"stagger_duration": 4.6,
-				"stagger_damage_mult": 1.65,
+				"stagger_damage_mult": 1.70,
+				"stagger_reward_mult": 1.35,
+				"counter_bonus_mp": 28.0,
+				"counter_cdr_sec": 2.5,
 				"boss_scale": 2.35,
 				"phase2_scale_mult": 1.14,
 				"awakening_form": "susanoo",
 				"awakening_title": "만화경 · 완성체 스사노오 강림!!",
-				"phase2_atk_mult": 1.15,
+				"phase2_callout": "완성체 스사노오 전개! 토츠카의 검 부채꼴 예고 시 강타/Z+XC 카운터로 3연속 포격까지 동시 캔슬하라!",
+				"archetype_tip": "근거리(108HP): 호위 페인 우선 격파 · 중거리(100HP): Z+X 단축 선딜 견제 · 원거리(90~94HP): 2층 발코니로 아마테라스 회피",
+				"phase2_atk_mult": 1.18,
 				"enrage_radius": 7.0,
 				"enrage_damage": 15.0,
 				"telegraphs": [
@@ -1784,7 +2023,7 @@ static func _build_chapters() -> Array[Dictionary]:
 			"wave": 4,
 			"title": "FINAL BOSS · 거신 어둠의 인도자 야스오",
 			"stage": "ROOFTOP_RING",
-			"gimmick": "2.15x 거대 초월 보스 · 차원 폭풍 강타 & 광폭화 팽창",
+			"gimmick": "2.15x 거대 초월 보스 · 2층 헬리데크(2.70m) 입체 공방 & 광폭화 팽창",
 			"enemies": [
 				_make_enemy("[BOSS] 어둠의 인도자 야스오", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.LOL_YASUO, 195.0, "BOSS", Vector3(5.4, 0.35, 0.0), 0.96, true, false, 2.15),
 				_make_enemy("[호위] 폭풍용 리 신", CSD.StyleId.BRAWLER, CSD.AccessoryId.LOL_LEESIN, 64.0, "HARD", Vector3(6.0, 0.35, -4.6), 0.88, false, true),
@@ -1795,12 +2034,17 @@ static func _build_chapters() -> Array[Dictionary]:
 				"max_hp": 195.0,
 				"max_stagger": 64.0,
 				"stagger_duration": 4.4,
-				"stagger_damage_mult": 1.65,
+				"stagger_damage_mult": 1.75,
+				"stagger_reward_mult": 1.35,
+				"counter_bonus_mp": 32.0,
+				"counter_cdr_sec": 2.8,
 				"boss_scale": 2.15,
 				"phase2_scale_mult": 1.14,
 				"awakening_form": "lol_ascended",
 				"awakening_title": "전설 스킨 각성 · 어둠의 인도자!!",
-				"phase2_atk_mult": 1.16,
+				"phase2_callout": "어둠의 인도자 초월 각성! 4면 개방 옥상에서 2층 헬리데크(2.70m)를 선점하고 차원 열선을 Z+XC로 역습하라!",
+				"archetype_tip": "근거리(108HP): 호위 리 신 링아웃 주의 · 중거리(100HP): 2층 헬리데크 왕복 회피 · 원거리(90~94HP): 카운터 +32MP 회수로 포격 유지",
+				"phase2_atk_mult": 1.20,
 				"enrage_radius": 6.8,
 				"enrage_damage": 15.0,
 				"telegraphs": [
@@ -1815,6 +2059,7 @@ static func _build_chapters() -> Array[Dictionary]:
 		{
 			"id": "ch1_pirate_raid",
 			"chapter_num": 1,
+			"difficulty_tier": 1,
 			"title": "Ch.1 해적단 소탕 — 위대한 항로의 관문",
 			"subtitle": "해적 선봉대 · 해군 3대장 · 거대 사황 샹크스",
 			"recommended_power": 100,
@@ -1825,6 +2070,7 @@ static func _build_chapters() -> Array[Dictionary]:
 		{
 			"id": "ch2_kaido_descent",
 			"chapter_num": 2,
+			"difficulty_tier": 2,
 			"title": "Ch.2 사황 카이도우 강림 — 오니가시마 결전",
 			"subtitle": "2.5x 거대 청룡 레이드 · 화룡대거",
 			"recommended_power": 180,
@@ -1835,9 +2081,10 @@ static func _build_chapters() -> Array[Dictionary]:
 		{
 			"id": "ch3_akatsuki_susanoo",
 			"chapter_num": 3,
+			"difficulty_tier": 3,
 			"title": "Ch.3 아카츠키 & 완성체 스사노오",
 			"subtitle": "윤회안 페인 & 거신 스사노오 이타치 토벌",
-			"recommended_power": 220,
+			"recommended_power": 230,
 			"par_time_sec": 170.0,
 			"stage": "SKY_ARENA",
 			"waves": ch3_waves,
@@ -1845,9 +2092,10 @@ static func _build_chapters() -> Array[Dictionary]:
 		{
 			"id": "ch4_lol_rift",
 			"chapter_num": 4,
+			"difficulty_tier": 4,
 			"title": "Ch.4 롤 전설 스킨 차원 균열 — 룬테라 초월전",
 			"subtitle": "거대 어둠의 인도자 야스오 & 폭풍용 리 신",
-			"recommended_power": 260,
+			"recommended_power": 280,
 			"par_time_sec": 175.0,
 			"stage": "ROOFTOP_RING",
 			"waves": ch4_waves,
@@ -1858,10 +2106,10 @@ static func _build_chapters() -> Array[Dictionary]:
 static func _build_raid_presets() -> Array[Dictionary]:
 	# Standalone Boss Raid solo HP band: 200..280 (scales up to 2.95x in 4P co-op), giant boss_scale 2.20..2.55
 	var raid_tunings := {
-		"ch1_pirate_raid": {"hp": 210.0, "stagger": 72.0, "boss_scale": 2.25, "p2_scale": 1.13},
-		"ch2_kaido_descent": {"hp": 275.0, "stagger": 88.0, "boss_scale": 2.55, "p2_scale": 1.12},
-		"ch3_akatsuki_susanoo": {"hp": 248.0, "stagger": 80.0, "boss_scale": 2.40, "p2_scale": 1.14},
-		"ch4_lol_rift": {"hp": 260.0, "stagger": 82.0, "boss_scale": 2.20, "p2_scale": 1.14},
+		"ch1_pirate_raid": {"hp": 210.0, "stagger": 72.0, "boss_scale": 2.25, "p2_scale": 1.13, "counter_mp": 26.0, "counter_cdr": 2.2, "tier": 1, "par": 105.0},
+		"ch2_kaido_descent": {"hp": 275.0, "stagger": 88.0, "boss_scale": 2.55, "p2_scale": 1.12, "counter_mp": 30.0, "counter_cdr": 2.5, "tier": 2, "par": 120.0},
+		"ch3_akatsuki_susanoo": {"hp": 248.0, "stagger": 80.0, "boss_scale": 2.40, "p2_scale": 1.14, "counter_mp": 28.0, "counter_cdr": 2.5, "tier": 3, "par": 115.0},
+		"ch4_lol_rift": {"hp": 260.0, "stagger": 82.0, "boss_scale": 2.20, "p2_scale": 1.14, "counter_mp": 32.0, "counter_cdr": 2.8, "tier": 4, "par": 120.0},
 	}
 	var presets: Array[Dictionary] = []
 	for ch in _build_chapters():
@@ -1869,11 +2117,14 @@ static func _build_raid_presets() -> Array[Dictionary]:
 		var waves: Array = ch["waves"]
 		var boss_wave: Dictionary = (waves[waves.size() - 1] as Dictionary).duplicate(true)
 		var bcfg: Dictionary = (boss_wave.get("boss_config", {}) as Dictionary).duplicate(true)
-		var rt: Dictionary = raid_tunings.get(ch_id, {"hp": 240.0, "stagger": 78.0, "boss_scale": 2.35, "p2_scale": 1.13})
+		var rt: Dictionary = raid_tunings.get(ch_id, {"hp": 240.0, "stagger": 78.0, "boss_scale": 2.35, "p2_scale": 1.13, "counter_mp": 28.0, "counter_cdr": 2.5, "tier": 1, "par": 115.0})
 		bcfg["max_hp"] = float(rt["hp"])
 		bcfg["max_stagger"] = float(rt["stagger"])
 		bcfg["boss_scale"] = float(rt["boss_scale"])
 		bcfg["phase2_scale_mult"] = float(rt["p2_scale"])
+		bcfg["counter_bonus_mp"] = float(rt["counter_mp"])
+		bcfg["counter_cdr_sec"] = float(rt["counter_cdr"])
+		bcfg["stagger_reward_mult"] = STAGGER_REWARD_MULT
 		boss_wave["boss_config"] = bcfg
 		var enemies: Array = boss_wave.get("enemies", [])
 		for ei in enemies.size():
@@ -1883,7 +2134,9 @@ static func _build_raid_presets() -> Array[Dictionary]:
 				ed["scale_mult"] = float(rt["boss_scale"])
 		boss_wave["id"] = "raid_%s" % ch_id
 		boss_wave["chapter_id"] = ch_id
-		boss_wave["par_time_sec"] = 115.0
+		boss_wave["difficulty_tier"] = int(rt["tier"])
+		boss_wave["recommended_power"] = int(ch.get("recommended_power", 100))
+		boss_wave["par_time_sec"] = float(rt["par"])
 		boss_wave["title"] = "보스 레이드 · %s" % str(bcfg.get("name", ch["title"]))
 		presets.append(boss_wave)
 	return presets

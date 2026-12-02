@@ -6,6 +6,7 @@ extends SceneTree
 const ProgressionManager := preload("res://scripts/progression_manager.gd")
 const TEST_SAVE_PATH := "user://verify_progression_test_tmp.json"
 const CORRUPT_SAVE_PATH := "user://verify_progression_corrupt_tmp.json"
+const LEGACY_V1_SAVE_PATH := "user://verify_progression_legacy_v1_tmp.json"
 
 var _passed: int = 0
 var _failures: Array[String] = []
@@ -29,6 +30,7 @@ func _cleanup_file(path: String) -> void:
 func _run_all() -> void:
 	_cleanup_file(TEST_SAVE_PATH)
 	_cleanup_file(CORRUPT_SAVE_PATH)
+	_cleanup_file(LEGACY_V1_SAVE_PATH)
 
 	_test_init_and_currency_guards()
 	_test_enhance_probabilities_pity_and_milestones()
@@ -37,9 +39,12 @@ func _run_all() -> void:
 	_test_missions_achievements_and_duplicate_claim_guard()
 	_test_save_load_roundtrip_and_corrupt_recovery()
 	_test_f2p_19_unlocks_and_cosmetic_bm()
+	_test_modular_custom_parts_presets_and_v1_compat()
+	_test_tactical_missions_stagger_rewards_and_weekly_rollover()
 
 	_cleanup_file(TEST_SAVE_PATH)
 	_cleanup_file(CORRUPT_SAVE_PATH)
+	_cleanup_file(LEGACY_V1_SAVE_PATH)
 
 	print("=== PROGRESSION VERIFY SUMMARY: %d passed, %d failed ===" % [_passed, _failures.size()])
 	quit(0 if _failures.is_empty() else 1)
@@ -378,3 +383,185 @@ func _test_f2p_19_unlocks_and_cosmetic_bm() -> void:
 	_assert(bool(c_ok["ok"]) and pm.crystals == crystals_start - 80 and str(pm.equipped_cosmetics["vfx_chroma"]) == "vfx_crimson_haki", "cosmetic_purchased_and_equipped")
 	var stat_after_cosmetic := pm.get_match_stat_bonus(CharacterStyleData.AccessoryId.FLAME_GAUNTLET, "duel_1v1")
 	_assert(is_equal_approx(float(stat_after_cosmetic["atk_mult"]), 1.0), "cosmetics_grant_zero_combat_power")
+
+func _test_modular_custom_parts_presets_and_v1_compat() -> void:
+	var pm := ProgressionManager.new(TEST_SAVE_PATH, false)
+	pm.reset_profile(false)
+
+	# 1) Starter custom parts present & all catalog entries strictly zero P2W
+	var catalog := ProgressionManager.get_custom_part_catalog()
+	var all_zero_p2w := not catalog.is_empty()
+	for entry in catalog:
+		if bool((entry as Dictionary).get("p2w", true)):
+			all_zero_p2w = false
+	_assert(
+		all_zero_p2w and pm.is_custom_part_unlocked("head_default") and pm.is_custom_part_unlocked("skill_vfx_default"),
+		"custom_parts_catalog_zero_p2w_and_starters_unlocked"
+	)
+
+	# 2) Milestone-only parts blocked from direct crystal buy; shop parts validate crystals
+	var milestone_buy := pm.buy_custom_part("head_kaido_horns", -1, false, false)
+	_assert(not bool(milestone_buy["ok"]) and str(milestone_buy["reason"]) == "milestone_only_part", "milestone_part_cannot_be_bought_for_zero")
+
+	var low_crys_buy := pm.buy_custom_part("skill_vfx_azure_dragon", -1, true, false)
+	_assert(not bool(low_crys_buy["ok"]) and str(low_crys_buy["reason"]) == "insufficient_crystals", "shop_custom_part_blocked_when_low_crystals")
+
+	pm.add_currencies({"crystals": 600, "gold": 100000, "enhance_stones": 1000, "boss_cores": 100}, false)
+	var shop_ok := pm.buy_custom_part("skill_vfx_azure_dragon", -1, true, false)
+	var shop_head := pm.buy_custom_part("head_itachi_cowl", -1, false, false)
+	var equip_ok := pm.equip_custom_part("head", "head_itachi_cowl", false)
+	var equip_locked := pm.equip_custom_part("body", "body_oni_plate", false)
+	_assert(
+		bool(shop_ok["ok"]) and bool(shop_head["ok"]) and bool(equip_ok["ok"])
+		and not bool(equip_locked["ok"]) and str(equip_locked["reason"]) == "part_not_unlocked"
+		and str(pm.equipped_custom_parts["vfx_pack"]) == "skill_vfx_azure_dragon"
+		and str(pm.equipped_custom_parts["head"]) == "head_itachi_cowl",
+		"custom_part_shop_purchase_and_equip_guards"
+	)
+
+	# 3) Preset save/apply & round-trip persistence
+	var bad_preset := pm.save_custom_preset(0, "불법 파츠", 0, {"body": "body_oni_plate"}, false)
+	var good_preset := pm.save_custom_preset(0, "청룡 커스텀", CharacterStyleData.AccessoryId.OP_KAIDO, {"head": "head_itachi_cowl", "vfx_pack": "skill_vfx_azure_dragon"}, false)
+	pm.equip_custom_part("head", "head_default", false)
+	var applied_preset := pm.apply_custom_preset(0, false)
+	_assert(
+		not bool(bad_preset["ok"]) and bool(good_preset["ok"]) and bool(applied_preset["ok"])
+		and str(pm.equipped_custom_parts["head"]) == "head_itachi_cowl"
+		and pm.get_all_custom_presets().size() == 1,
+		"custom_preset_save_apply_and_locked_guard"
+	)
+
+	# Enhance +10 + verify PVP Fair Play stays 1.0x even with custom parts & presets!
+	for _i in 10:
+		pm.try_enhance_accessory(CharacterStyleData.AccessoryId.OP_KAIDO, 0.0, false)
+	for pvp_m in ["duel_1v1", "ffa_4p", "team_2v2"]:
+		var st := pm.get_match_stat_bonus(CharacterStyleData.AccessoryId.OP_KAIDO, pvp_m)
+		_assert(
+			bool(st["fair_play_neutralized"]) and is_equal_approx(float(st["atk_mult"]), 1.0)
+			and is_equal_approx(float(st["def_mult"]), 1.0) and is_equal_approx(float(st["hp_mult"]), 1.0)
+			and is_equal_approx(float(st["mp_mult"]), 1.0),
+			"pvp_zero_p2w_with_custom_parts_%s" % pvp_m
+		)
+
+	pm.save_profile(TEST_SAVE_PATH)
+	var pm_loaded := ProgressionManager.new(TEST_SAVE_PATH, true)
+	_assert(
+		pm_loaded.is_custom_part_unlocked("skill_vfx_azure_dragon")
+		and pm_loaded.is_custom_part_unlocked("head_itachi_cowl")
+		and str(pm_loaded.equipped_custom_parts["head"]) == "head_itachi_cowl"
+		and pm_loaded.get_all_custom_presets().size() == 1
+		and str(pm_loaded.get_custom_preset(0).get("name", "")) == "청룡 커스텀",
+		"custom_parts_and_presets_save_load_roundtrip"
+	)
+
+	# 4) Backward compatibility loading legacy v1 JSON profile (missing v2 keys)
+	var legacy_v1 := {
+		"version": 1,
+		"gold": 2222,
+		"enhance_stones": 33,
+		"boss_cores": 4,
+		"crystals": 150,
+		"level": 3,
+		"xp": 40,
+		"best_tower_floor": 12,
+		"chapter_clears": {
+			"ch1_pirate_raid": {"clears": 1, "attempts": 1, "best_rank": "S", "best_floor": 4}
+		},
+	}
+	var fa := FileAccess.open(LEGACY_V1_SAVE_PATH, FileAccess.WRITE)
+	fa.store_string(JSON.stringify(legacy_v1, "\t"))
+	fa.close()
+	var pm_v1 := ProgressionManager.new(LEGACY_V1_SAVE_PATH, true)
+	_assert(
+		pm_v1.gold == 2222 and pm_v1.level == 3 and pm_v1.best_tower_floor == 12
+		and pm_v1.is_custom_part_unlocked("head_default")
+		and pm_v1.is_custom_part_unlocked("head_shanks_straw")
+		and pm_v1.is_custom_part_unlocked("weapon_gryphon_crimson")
+		and pm_v1.is_custom_part_unlocked("head_tower_crown")
+		and pm_v1.get_weekly_missions().size() == 4,
+		"legacy_v1_profile_migrates_and_retro_unlocks_milestones"
+	)
+
+func _test_tactical_missions_stagger_rewards_and_weekly_rollover() -> void:
+	var pm := ProgressionManager.new(TEST_SAVE_PATH, false)
+	pm.reset_profile(false)
+
+	# Run PVE summary with 3-stagger + 2 telegraph counter breaks on Ch.2 Kaido Boss Raid
+	var raid_summary := {
+		"cleared": true,
+		"mode": 1, # BOSS_RAID
+		"run_id": "raid_ch2_kaido_descent",
+		"reached_wave": 4,
+		"reached_floor": 1,
+		"boss_id": "boss_kaido",
+		"boss_defeated": true,
+		"boss_stagger_count": 3,
+		"consecutive_stagger_count": 3,
+		"triple_stagger_achieved": true,
+		"telegraph_interrupt_count": 2,
+		"stagger_reward_mult": 1.35,
+		"rank_result": {"rank": "S"},
+	}
+	var rw := pm.grant_pve_run_reward(raid_summary, false)
+	var unlocked_arr: Array = rw.get("unlocked_custom_parts", [])
+	_assert(
+		int(rw["rewards"]["stagger_bonus_gold"]) > 0
+		and int(rw["rewards"]["stagger_bonus_stones"]) > 0
+		and int(rw["rewards"]["stagger_bonus_cores"]) >= 1
+		and is_equal_approx(float(rw["rewards"]["stagger_reward_mult"]), 1.35)
+		and pm.total_boss_staggers == 3
+		and pm.total_counter_breaks == 2
+		and pm.best_consecutive_staggers == 3,
+		"pve_stagger_and_counter_break_bonus_rewards_applied",
+		str(rw["rewards"])
+	)
+	_assert(
+		unlocked_arr.has("head_kaido_horns")
+		and unlocked_arr.has("body_oni_plate")
+		and unlocked_arr.has("back_dragon_wings")
+		and unlocked_arr.has("skill_vfx_counter_gold")
+		and unlocked_arr.has("back_stagger_halo")
+		and pm.is_custom_part_unlocked("back_stagger_halo"),
+		"pve_boss_milestones_unlock_modular_custom_parts",
+		str(unlocked_arr)
+	)
+
+	# Check daily tactical bonus missions & weekly missions auto-progressed and claim cleanly
+	var bonus_dailies := pm.get_daily_bonus_missions()
+	var weeklies := pm.get_weekly_missions()
+	_assert(bonus_dailies.size() == 2 and weeklies.size() == 4, "tactical_daily_bonus_2_and_weekly_4_initialized")
+
+	var claim_cb := pm.claim_mission("daily_boss_counter_break", false)
+	var claim_ts := pm.claim_mission("daily_triple_stagger", false)
+	var dup_ts := pm.claim_mission("daily_triple_stagger", false)
+	_assert(
+		bool(claim_cb["ok"]) and bool(claim_ts["ok"])
+		and not bool(dup_ts["ok"]) and str(dup_ts["reason"]) == "already_claimed",
+		"daily_counter_break_and_triple_stagger_missions_claim_once"
+	)
+
+	# Complete weekly counter break (needs 6 total, currently 2 -> +4) and triple stagger (+2)
+	pm.record_mission_progress("boss_telegraph_interrupt", 4, false, false)
+	pm.record_mission_progress("triple_stagger_run", 2, false, false)
+	var w_cb := pm.claim_mission("weekly_counter_break_master", false)
+	var w_ts := pm.claim_mission("weekly_triple_stagger_3x", false)
+	var a_cb := pm.claim_mission("ach_boss_counter_break", false)
+	var a_ts := pm.claim_mission("ach_triple_stagger_master", false)
+	_assert(
+		bool(w_cb["ok"]) and bool(w_ts["ok"]) and bool(a_cb["ok"]) and bool(a_ts["ok"]),
+		"weekly_and_achievement_counter_triple_stagger_claimed"
+	)
+
+	# Weekly rollover resets weekly_missions ONLY, keeping achievements & custom parts!
+	pm.weekly_key = "W_1"
+	var wk_refreshed := pm.refresh_weekly_missions_if_needed(false)
+	var weeklies_after := pm.get_weekly_missions()
+	var ach_cb_still_claimed := false
+	for a in pm.get_achievements():
+		if str(a["id"]) == "ach_boss_counter_break":
+			ach_cb_still_claimed = bool(a["claimed"])
+	_assert(
+		wk_refreshed and int(weeklies_after[0]["progress"]) == 0 and not bool(weeklies_after[0]["claimed"])
+		and ach_cb_still_claimed and pm.is_custom_part_unlocked("back_stagger_halo"),
+		"weekly_rollover_resets_weeklies_preserves_achievements_and_parts"
+	)

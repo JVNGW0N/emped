@@ -15,6 +15,11 @@
     />
     <meta property="og:image" content="./assets/hero_boss_raid.jpg" />
     <meta name="theme-color" content="#F5F3EE" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23FAF8F4' stroke='%2314151A' stroke-width='3'/%3E%3Crect x='6' y='6' width='20' height='5' fill='%2314151A'/%3E%3Crect x='17' y='17' width='9' height='9' fill='%23E5392D'/%3E%3C/svg%3E"
+    />
 
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -103,7 +108,7 @@
           <div class="hero-meta-bar mono">
             <span>ISSUE NO. 41 // STUDIO DISPATCH</span>
             <span>ENGINE: GODOT 4.7.2 (FORWARD+ / WEBGL2 · 25 SHADERS)</span>
-            <span id="hero-updated-at">UPDATED: 2026-12-02 12:55 KST</span>
+            <span id="hero-updated-at">UPDATED: 2026-12-02 13:35 KST</span>
           </div>
 
           <div class="hero-grid">
@@ -138,8 +143,8 @@
                 <div class="spec-row">
                   <dt class="mono">03 / STUDIO</dt>
                   <dd>
-                    <strong>15개 AI 부서 · 10종 QA &amp; 60FPS 캡처</strong>
-                    <span>전투·밸런스·안정성·PVE·3D·6대속성VFX·최적화·홍보·오피스·60fps릴스·CEO지식 협업</span>
+                    <strong>15개 AI 부서 · 11-QA 체계 &amp; 60FPS 캡처</strong>
+                    <span>전투·밸런스·안정성·PVE·3D·커스텀연구실·6대속성VFX·최적화·홍보·오피스·60fps릴스·CEO지식</span>
                   </dd>
                 </div>
               </dl>
@@ -186,7 +191,7 @@
             </div>
             <div class="telemetry-cell">
               <span class="tel-label mono">HEADLESS QA</span>
-              <span class="tel-value mono tel-cobalt" id="stat-qa">10/10 QA</span>
+              <span class="tel-value mono tel-cobalt" id="stat-qa">10+1 QA</span>
             </div>
             <div class="telemetry-cell">
               <span class="tel-label mono">4P AWAKENED FRAME</span>
@@ -230,10 +235,10 @@
             <div class="office-controls">
               <div class="led-legend mono" aria-label="상태 LED 범례">
                 <span class="legend-item">
-                  <i class="led led-working"></i> WORKING <strong id="count-working">9</strong>
+                  <i class="led led-working"></i> WORKING <strong id="count-working">8</strong>
                 </span>
                 <span class="legend-item">
-                  <i class="led led-shipped"></i> SHIPPED <strong id="count-shipped">6</strong>
+                  <i class="led led-shipped"></i> SHIPPED <strong id="count-shipped">7</strong>
                 </span>
                 <span class="legend-item">
                   <i class="led led-standby"></i> STANDBY <strong id="count-standby">1</strong>
@@ -254,10 +259,10 @@
                     전체 <span class="mono" id="pill-all">16</span>
                   </button>
                   <button class="filter-btn" type="button" data-filter="working" aria-pressed="false">
-                    작업중 <span class="mono" id="pill-working">9</span>
+                    작업중 <span class="mono" id="pill-working">8</span>
                   </button>
                   <button class="filter-btn" type="button" data-filter="shipped" aria-pressed="false">
-                    완료 <span class="mono" id="pill-shipped">6</span>
+                    완료 <span class="mono" id="pill-shipped">7</span>
                   </button>
                   <button class="filter-btn" type="button" data-filter="standby" aria-pressed="false">
                     대기 <span class="mono" id="pill-standby">1</span>
@@ -344,6 +349,85 @@
                 </div>
               </div>
             </aside>
+          </div>
+
+          <!-- 0. Director Live Command Console -->
+          <div class="command-console-panel" id="ceo-command-console" aria-label="0. 총괄디렉터 라이브 커맨드 콘솔">
+            <div class="console-topbar">
+              <div class="console-title-wrap">
+                <span class="console-kicker mono">00 // DIRECTOR COMMAND CONSOLE</span>
+                <h3 class="console-title">[0. 총괄디렉터 라이브 커맨드 콘솔]</h3>
+              </div>
+              <div class="console-mode-badges">
+                <span class="console-mode-pill mono" id="console-mode-badge">
+                  <i class="led led-shipped" id="console-mode-led" aria-hidden="true"></i>
+                  <span id="console-mode-text">PUBLIC DEMO MODE · 오피스 시뮬레이터</span>
+                </span>
+                <span class="console-bridge-hint mono" id="console-bridge-hint">
+                  LOCAL BRIDGE: py tools/studio_command_bridge.py (127.0.0.1:4173)
+                </span>
+              </div>
+            </div>
+
+            <!-- Live Antigravity Worker Bar (shown ONLY when 127.0.0.1 local bridge is connected) -->
+            <div class="console-workers-bar" id="console-workers-bar" hidden>
+              <span class="workers-bar-label mono">LIVE WORKERS</span>
+              <div class="workers-bar-list" id="console-workers-list"></div>
+            </div>
+
+            <div class="console-body">
+              <div class="console-feed-col">
+                <div class="console-col-head mono">
+                  <span>CEO ↔ 0. 총괄디렉터 지휘 로그</span>
+                  <span id="console-log-count">4 LOGS</span>
+                </div>
+                <ul class="console-log-list" id="console-log-list" aria-live="polite"></ul>
+              </div>
+
+              <div class="console-input-col">
+                <div class="console-col-head mono">
+                  <span>DIRECTIVE PROMPT // 부서 소집 · 휴식 · 작업 지시</span>
+                  <span class="console-route-preview" id="console-route-preview">TARGET: READY</span>
+                </div>
+
+                <div class="console-quick-chips" aria-label="빠른 지시 예시">
+                  <button type="button" class="quick-cmd-chip mono" data-cmd="밸런스팀 일해!">⚡ 밸런스팀 일해!</button>
+                  <button type="button" class="quick-cmd-chip mono" data-cmd="3D모델 리디자인!">🎨 3D모델 리디자인!</button>
+                  <button type="button" class="quick-cmd-chip mono" data-cmd="전원 소집!">🚨 전원 소집!</button>
+                  <button type="button" class="quick-cmd-chip mono" data-cmd="전원 휴식">☕ 전원 휴식</button>
+                  <button type="button" class="quick-cmd-chip mono" data-cmd="커스텀 연구실 점검!">🛠️ 커스텀 연구실 점검!</button>
+                  <button type="button" class="quick-cmd-chip mono" data-cmd="홍보·릴스 가동!">🎬 홍보·릴스 가동!</button>
+                </div>
+
+                <form class="console-form" id="console-command-form">
+                  <label class="sr-only" for="console-prompt-input">총괄디렉터에게 보낼 명령어 또는 아이디어</label>
+                  <textarea
+                    id="console-prompt-input"
+                    class="console-textarea"
+                    rows="3"
+                    maxlength="2000"
+                    placeholder='명령어 입력 (예: "밸런스팀 일해!", "3D모델 리디자인!", "전원 소집!", "전원 휴식" 또는 새 아이디어)'
+                  ></textarea>
+
+                  <div class="console-form-footer">
+                    <div class="console-local-options" id="console-local-options" hidden>
+                      <label class="mono" for="console-dispatch-mode">DISPATCH</label>
+                      <select id="console-dispatch-mode" class="console-select mono">
+                        <option value="inbox">인박스 자동기록 + 오피스 반영</option>
+                        <option value="worker">새 Antigravity 워커 소환 (CreateConversation)</option>
+                        <option value="office_only">오피스 시뮬레이션만</option>
+                      </select>
+                    </div>
+                    <span class="console-public-note mono" id="console-public-note">
+                      공개 웹 시뮬레이터: 입력 즉시 해당 부서가 ‘도도도도!’ 자리로 복귀합니다
+                    </span>
+                    <button type="submit" class="btn btn-vermilion console-submit-btn mono" id="console-submit-btn">
+                      지시 전송 ↵
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
           </div>
 
           <!-- Quick Directory Strip (Accessible on Desktop & Thumb-friendly on 390px Mobile) -->
@@ -545,11 +629,14 @@
                 <li class="sprint-entry is-current">
                   <div class="sprint-tag mono">
                     <span class="tag-badge tag-vermilion">SPRINT 41</span>
-                    <span>2026.12 · WAVE 4 → WAVE 5</span>
+                    <span>2026.12 · WAVE 4 → WAVE 6</span>
                   </div>
                   <div class="sprint-body">
-                    <h3>LoL 4종 리디자인 · 6대 VFX 1:1 정합 · 15부서 60fps 릴스 · Wave 5 실전 피드백 &amp; CEO 한줌</h3>
+                    <h3>상업화 커스텀 청사진 · CEO 지휘실 콘솔 · Wave 5 실전 개혁 · LoL 4종 &amp; 6대 VFX</h3>
                     <ul>
+                      <li>
+                        <strong>상업화 2트랙 청사진 &amp; Wave 6 4대 병렬 트랙 (<code>Wave 6A~6D</code>):</strong> 노장비 완전 맨몸 53본 + 체형 프리셋 4종(<code>슬림/표준/장신/헤비</code>) + 저작권 0% 파츠(밀짚모자·조끼·청반바지) + 3슬롯 등급제(초기 버프 제외) · <code>verify_custom_lab.gd</code> 11종 QA 체계 · 오피스 <code>[0. 총괄디렉터 라이브 커맨드 콘솔]</code> &amp; <code>127.0.0.1:4173</code> 로컬 브릿지 구축.
+                      </li>
                       <li>
                         <strong>LoL 4종 비주얼·스탠스 리디자인 (<code>Wave 4A</code>):</strong> 제드·리신·야스오·럭스 <code>512×512</code> SDF 만화 얼굴 &amp; 3D 투구·클로·견갑·스태프 리모델링, 나루토/원피스식 <strong>비대칭 S-커브 전투 스탠스</strong> 적용.
                       </li>
@@ -560,7 +647,7 @@
                         <strong>NotebookLM 홍보 영상 &amp; 15부서 60fps 캡처 (<code>Wave 4B · 15팀</code>):</strong> 7분19초 한국어 동영상 개요 완본 + Godot <code>--write-movie</code> 60fps &amp; <code>ffmpeg</code> 16:9 트레일러·9:16 인스타 릴스 MP4 파이프라인 구축.
                       </li>
                       <li>
-                        <strong>Wave 5 실전 개선 9종 · 10종 QA &amp; CEO 「오늘의 한줌」:</strong> 형광 톤다운·2층 플로어 상향·웹 최적화·미끄덩 제거/3~4타 복원/초근접 미세 락온·낙법 <code>0.6s</code> 무적+회피+MP·니가와 타파·아오키지 빙결 상한/파쇄/면역·원/중/근 역할군 &amp; <code>verify_balance_metrics</code> 자동 밸런스 10종 QA · 비전공 대표용 텔레그램 브리핑 가동.
+                        <strong>Wave 5 실전 개선 9종 · 10종 QA &amp; CEO 「오늘의 한줌」:</strong> 형광 톤다운·2층 플로어 상향·웹 최적화·미끄덩 제거/3~4타 복원/초근접 미세 락온·낙법 <code>0.65s</code> 무적+회피+MP·니가와 타파·아오키지 빙결 상한/파쇄/면역·원/중/근 역할군 &amp; <code>verify_balance_metrics</code> 자동 밸런스 QA · 비전공 대표용 텔레그램 브리핑 가동.
                       </li>
                     </ul>
                   </div>

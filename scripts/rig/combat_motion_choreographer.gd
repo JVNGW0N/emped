@@ -166,6 +166,7 @@ var _was_active_spin: bool = false
 var _last_attack_id: String = ""
 var limb_weight_mult: float = 1.0
 var stance_profile: String = ""
+var _acc_head_attach: Node3D = null
 var _last_attack_style: String = ""
 var _last_phase: String = ""
 var _hit_snap_pending: bool = false
@@ -183,8 +184,12 @@ func _init() -> void:
 
 func bind_skeleton(skel: Skeleton3D) -> void:
 	_skeleton = skel
+	_acc_head_attach = null
 	if skel == null:
 		return
+	var hba := skel.get_node_or_null("HeadBoneAttach")
+	if hba != null:
+		_acc_head_attach = hba.get_node_or_null("AccessoryHeadAttach") as Node3D
 	var bone_count: int = skel.get_bone_count()
 	for slot in BoneSlot.COUNT:
 		var cands: Array = BONE_CANDIDATES[slot]
@@ -572,12 +577,34 @@ func _eval_locomotion_and_status(
 			_tw_arm_r = 0.88
 			_tw_arm_l = 0.72
 
+func _resolve_idle_stance_profile() -> String:
+	if stance_profile != "":
+		return stance_profile
+	if _acc_head_attach == null or not is_instance_valid(_acc_head_attach) or not _acc_head_attach.visible:
+		return ""
+	var cnt: int = mini(_acc_head_attach.get_child_count(), 2)
+	for i in cnt:
+		var cname: StringName = _acc_head_attach.get_child(i).name
+		if cname == &"LuffyStrawHat":
+			return "op_luffy"
+		if cname == &"ZoroBandana":
+			return "op_zoro"
+		if cname == &"AceCowboyHat":
+			return "op_ace"
+		if cname == &"AokijiCurlyHair":
+			return "op_aokiji"
+		if cname == &"NarutoSageHair":
+			return "naruto_naruto"
+		if cname == &"SasukeUchihaHair":
+			return "naruto_sasuke"
+	return ""
+
 func _eval_combat_idle_stance(t: float, weapon_archetype: String) -> void:
 	var br: float = sin(t * 3.1)
 	var br_sub: float = sin(t * 3.1 + 0.7)
 	out_blend_speed = 12.0
 
-	match stance_profile:
+	match _resolve_idle_stance_profile():
 		"lol_zed":
 			# Naruto Storm Shinobi Assassin Crouch: low CoG, sharp S-curve twist, claws tucked in silhouette
 			out_body_pos = Vector3(0.0, -0.004 + br * 0.006, 0.0)
@@ -694,6 +721,168 @@ func _eval_combat_idle_stance(t: float, weapon_archetype: String) -> void:
 			_tw_spine = 0.88
 			_tw_head = 0.90
 			_tw_arm_l = 0.92
+			_tw_arm_r = 0.96
+			_tw_leg_l = 0.90
+			_tw_leg_r = 0.90
+
+		"op_luffy":
+			# One Piece Gear 2 Pirate Captain Crouch: agile forward lean, rear right fist chambered, lead left check
+			out_body_pos = Vector3(0.0, -0.008 + br * 0.006, 0.0)
+			out_body_rot = Vector3(0.06, 0.0, 0.0)
+			_tgt_hips = Vector3(0.06, -0.22, 0.0)
+			_tgt_spine = Vector3(0.22 + br * 0.025, -0.28, 0.0)
+			_tgt_head = Vector3(-0.24, 0.48, 0.0)
+			_tgt_sh_r = Vector3(0.0, -0.08, -0.04)
+			_tgt_ua_r = Vector3(0.14, -0.28, 1.02 - br_sub * 0.03)
+			_tgt_fa_r = Vector3(0.0, 1.45, 0.0)
+			_tgt_sh_l = Vector3(0.0, -0.10, 0.05)
+			_tgt_ua_l = Vector3(0.0, -1.08, -0.74 + br_sub * 0.03)
+			_tgt_fa_l = Vector3(0.0, -0.72, 0.0)
+			_tgt_th_l = Vector3(-0.34, 0.14, 0.12)
+			_tgt_sn_l = Vector3(0.54, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.22, 0.0, 0.0)
+			_tgt_th_r = Vector3(0.20, -0.26, -0.14)
+			_tgt_sn_r = Vector3(0.34, 0.0, 0.0)
+			_tgt_ft_r = Vector3(-0.48, 0.0, 0.0)
+			_tw_hips = 0.88
+			_tw_spine = 0.92
+			_tw_head = 0.92
+			_tw_arm_l = 0.95
+			_tw_arm_r = 0.95
+			_tw_leg_l = 0.90
+			_tw_leg_r = 0.90
+
+		"op_zoro":
+			# Santoryu 3-Sword Style Stance: left-lead coil, Enma swept cleanly back-right, Kitetsu poised forward-left
+			out_body_pos = Vector3(0.0, -0.002 + br * 0.005, 0.0)
+			_tgt_hips = Vector3(0.04, 0.26, 0.0)
+			_tgt_spine = Vector3(0.12 + br * 0.02, 0.34, 0.0)
+			_tgt_head = Vector3(-0.10, -0.56, 0.0)
+			_tgt_sh_r = Vector3(0.0, -0.14, -0.05)
+			_tgt_ua_r = Vector3(0.26, -0.74, 0.90 + br_sub * 0.02)
+			_tgt_fa_r = Vector3(0.0, 0.42, 0.0)
+			_tgt_hand_r = Vector3(0.14, -0.34, -0.10)
+			_tgt_sh_l = Vector3(0.0, -0.10, 0.04)
+			_tgt_ua_l = Vector3(0.04, -0.96, -0.82 - br_sub * 0.02)
+			_tgt_fa_l = Vector3(0.0, -0.62, 0.0)
+			_tgt_hand_l = Vector3(-0.18, 0.18, -0.12)
+			_tgt_th_l = Vector3(-0.30, 0.14, 0.11)
+			_tgt_sn_l = Vector3(0.48, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.16, 0.0, 0.0)
+			_tgt_th_r = Vector3(0.18, -0.26, -0.12)
+			_tgt_sn_r = Vector3(0.30, 0.0, 0.0)
+			_tgt_ft_r = Vector3(-0.14, 0.0, 0.0)
+			_tw_hips = 0.88
+			_tw_spine = 0.90
+			_tw_head = 0.92
+			_tw_arm_l = 0.95
+			_tw_arm_r = 0.96
+			_tw_leg_l = 0.90
+			_tw_leg_r = 0.90
+
+		"op_ace":
+			# Fire Fist Swagger Flame Guard: relaxed asymmetrical chest lean, left flame palm forward check, right Hiken cocked low
+			out_body_pos = Vector3(0.0, -0.002 + br * 0.005, 0.0)
+			_tgt_hips = Vector3(0.02, -0.20, 0.0)
+			_tgt_spine = Vector3(0.05 + br * 0.02, -0.24, -0.04)
+			_tgt_head = Vector3(-0.04, 0.42, 0.03)
+			_tgt_sh_l = Vector3(0.0, -0.10, 0.04)
+			_tgt_ua_l = Vector3(0.0, -1.06, -0.62 + br_sub * 0.025)
+			_tgt_fa_l = Vector3(0.0, -1.02, 0.0)
+			_tgt_sh_r = Vector3(0.0, -0.08, -0.04)
+			_tgt_ua_r = Vector3(0.08, -0.14, 1.04 - br_sub * 0.025)
+			_tgt_fa_r = Vector3(0.0, 1.38, 0.0)
+			_tgt_th_l = Vector3(-0.22, 0.12, 0.10)
+			_tgt_sn_l = Vector3(0.36, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.13, 0.0, 0.0)
+			_tgt_th_r = Vector3(0.14, -0.20, -0.11)
+			_tgt_sn_r = Vector3(0.24, 0.0, 0.0)
+			_tgt_ft_r = Vector3(-0.12, 0.0, 0.0)
+			_tw_hips = 0.86
+			_tw_spine = 0.88
+			_tw_head = 0.90
+			_tw_arm_l = 0.94
+			_tw_arm_r = 0.94
+			_tw_leg_l = 0.88
+			_tw_leg_r = 0.88
+
+		"op_aokiji":
+			# Admiral Kuzan Lazy-Cool Stance: tall slouched lean, Ice Saber relaxed low-diagonal beside right leg, left frost poise
+			out_body_pos = Vector3(0.0, 0.0 + br * 0.004, 0.0)
+			_tgt_hips = Vector3(0.0, 0.20, 0.0)
+			_tgt_spine = Vector3(-0.03 + br * 0.015, 0.22, 0.05)
+			_tgt_head = Vector3(0.04, -0.40, -0.03)
+			_tgt_sh_r = Vector3(0.0, 0.04, -0.04)
+			_tgt_ua_r = Vector3(0.14, 0.18, 1.04 + br_sub * 0.02)
+			_tgt_fa_r = Vector3(0.0, 0.58, 0.0)
+			_tgt_hand_r = Vector3(-0.22, -0.24, 0.10)
+			_tgt_sh_l = Vector3(0.0, -0.04, 0.04)
+			_tgt_ua_l = Vector3(0.0, -0.48, -0.96 - br_sub * 0.02)
+			_tgt_fa_l = Vector3(0.0, -1.62, 0.0)
+			_tgt_th_l = Vector3(-0.16, 0.08, 0.08)
+			_tgt_sn_l = Vector3(0.26, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.10, 0.0, 0.0)
+			_tgt_th_r = Vector3(0.12, -0.18, -0.09)
+			_tgt_sn_r = Vector3(0.18, 0.0, 0.0)
+			_tgt_ft_r = Vector3(-0.09, 0.0, 0.0)
+			_tw_hips = 0.86
+			_tw_spine = 0.88
+			_tw_head = 0.90
+			_tw_arm_l = 0.92
+			_tw_arm_r = 0.95
+			_tw_leg_l = 0.88
+			_tw_leg_r = 0.88
+
+		"naruto_naruto":
+			# Shippuden Rasengan-Charge Shinobi Crouch: forward CoG lunge, Rasengan clear at right hip, left arm forward check
+			out_body_pos = Vector3(0.0, -0.008 + br * 0.006, 0.0)
+			_tgt_hips = Vector3(0.06, -0.24, 0.0)
+			_tgt_spine = Vector3(0.22 + br * 0.025, -0.32, 0.0)
+			_tgt_head = Vector3(-0.22, 0.52, 0.0)
+			_tgt_sh_r = Vector3(0.0, 0.06, -0.04)
+			_tgt_ua_r = Vector3(0.12, 0.52, 0.88 - br_sub * 0.025)
+			_tgt_fa_r = Vector3(0.0, 1.24, 0.0)
+			_tgt_hand_r = Vector3(0.0, -0.15, 0.0)
+			_tgt_sh_l = Vector3(0.0, -0.10, 0.05)
+			_tgt_ua_l = Vector3(0.0, -1.04, -0.70 + br_sub * 0.025)
+			_tgt_fa_l = Vector3(0.0, -0.78, 0.0)
+			_tgt_th_l = Vector3(-0.34, 0.14, 0.12)
+			_tgt_sn_l = Vector3(0.54, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.18, 0.0, 0.0)
+			_tgt_th_r = Vector3(0.22, -0.28, -0.14)
+			_tgt_sn_r = Vector3(0.36, 0.0, 0.0)
+			_tgt_ft_r = Vector3(-0.16, 0.0, 0.0)
+			_tw_hips = 0.88
+			_tw_spine = 0.92
+			_tw_head = 0.92
+			_tw_arm_l = 0.95
+			_tw_arm_r = 0.96
+			_tw_leg_l = 0.90
+			_tw_leg_r = 0.90
+
+		"naruto_sasuke":
+			# Shippuden Uchiha Reverse/Low Kusanagi & Chidori Predator Poise: Kusanagi swept back low, Chidori dropped beside knee
+			out_body_pos = Vector3(0.0, -0.003 + br * 0.005, 0.0)
+			_tgt_hips = Vector3(0.04, 0.28, 0.0)
+			_tgt_spine = Vector3(0.14 + br * 0.02, 0.34, 0.0)
+			_tgt_head = Vector3(-0.14, -0.58, 0.0)
+			_tgt_sh_r = Vector3(0.0, -0.14, -0.05)
+			_tgt_ua_r = Vector3(0.24, -0.52, 0.98 + br_sub * 0.02)
+			_tgt_fa_r = Vector3(0.0, 0.58, 0.0)
+			_tgt_hand_r = Vector3(0.32, -0.22, 0.10)
+			_tgt_sh_l = Vector3(0.0, -0.08, 0.04)
+			_tgt_ua_l = Vector3(0.12, -0.82, -0.96 - br_sub * 0.02)
+			_tgt_fa_l = Vector3(0.0, -0.62, 0.0)
+			_tgt_th_l = Vector3(-0.30, 0.14, 0.11)
+			_tgt_sn_l = Vector3(0.46, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.15, 0.0, 0.0)
+			_tgt_th_r = Vector3(0.18, -0.26, -0.12)
+			_tgt_sn_r = Vector3(0.30, 0.0, 0.0)
+			_tgt_ft_r = Vector3(-0.14, 0.0, 0.0)
+			_tw_hips = 0.88
+			_tw_spine = 0.92
+			_tw_head = 0.92
+			_tw_arm_l = 0.95
 			_tw_arm_r = 0.96
 			_tw_leg_l = 0.90
 			_tw_leg_r = 0.90

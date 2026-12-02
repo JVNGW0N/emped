@@ -516,5 +516,104 @@ func _run_all() -> void:
 		"buffs=%s bd=%s inp=%s" % [str(buffs_arr), str(bd), str(bd_inp)]
 	)
 
+	# ------------------------------------------------------------------
+	# 7. Wave 5~6 Boss Counter Rewards (+MP/CDR, 1.35x), 3-Stagger & Phase 2 Metadata
+	# ------------------------------------------------------------------
+	var wpve = PveMgrScript.new()
+	var counter_sig := {"count": 0}
+	wpve.boss_counter_reward.connect(func(_info): counter_sig["count"] += 1)
+	wpve.start_boss_raid("raid_ch4_lol_rift", 1)
+
+	# Verify chapter difficulty curve (monotonically rising recommended_power & phase2_atk_mult) + Phase 2 metadata
+	var prev_power := 0
+	var prev_p2_atk := 0.0
+	var curve_ok := true
+	var meta_ok := true
+	for cid in expected_ids:
+		var ch_d: Dictionary = wpve.get_chapter(cid)
+		var rp := int(ch_d.get("recommended_power", 0))
+		var bcfg_d: Dictionary = (ch_d["waves"][3] as Dictionary).get("boss_config", {})
+		var p2_atk := float(bcfg_d.get("phase2_atk_mult", 1.0))
+		if rp <= prev_power or p2_atk <= prev_p2_atk:
+			curve_ok = false
+		prev_power = rp
+		prev_p2_atk = p2_atk
+		if str(bcfg_d.get("phase2_callout", "")).strip_edges() == "" or str(bcfg_d.get("archetype_tip", "")).strip_edges() == "" or float(bcfg_d.get("counter_bonus_mp", 0.0)) <= 0.0 or not is_equal_approx(float(bcfg_d.get("stagger_reward_mult", 0.0)), 1.35):
+			meta_ok = false
+	_assert(curve_ok and meta_ok, "wave5_chapter_difficulty_curve_and_boss_metadata")
+
+	# Telegraph counter chip (1.35x damage/reward + MP/CDR) & full Counter Break (+32 MP, >=2.5s CDR)
+	wpve.start_boss_raid_pattern(Vector3(5.4, 0.0, 0.0), Vector3(-4.0, 0.0, 0.0), PveMgrScript.BossPattern.COLOSSAL_CLEAVE, 19.0, 15.0)
+	var cnt_chip: Dictionary = wpve.apply_boss_hit(10.0, 15.0, true)
+	var cnt_chip_ok := (
+		bool(cnt_chip["telegraph_counter_hit"])
+		and is_equal_approx(float(cnt_chip["applied_damage"]), 13.5)
+		and is_equal_approx(float(cnt_chip["stagger_reward_mult"]), 1.35)
+		and is_equal_approx(float(cnt_chip["counter_bonus_mp"]), 12.0)
+		and float(cnt_chip["counter_cooldown_reduction_sec"]) > 0.0
+	)
+	var cnt_brk: Dictionary = wpve.apply_boss_hit(10.0, 120.0, true)
+	var cnt_brk_ok := (
+		bool(cnt_brk["telegraph_interrupted"])
+		and bool(cnt_brk["stagger_triggered"])
+		and is_equal_approx(float(cnt_brk["stagger_reward_mult"]), 1.35)
+		and is_equal_approx(float(cnt_brk["counter_bonus_mp"]), 32.0)
+		and float(cnt_brk["counter_cooldown_reduction_sec"]) >= 2.5
+		and int(counter_sig["count"]) >= 2
+	)
+	_assert(cnt_chip_ok and cnt_brk_ok, "wave5_telegraph_counter_reward_135x_mp_and_cdr", "chip=%s brk=%s sig=%d" % [str(cnt_chip), str(cnt_brk), int(counter_sig["count"])])
+
+	# Recover stagger, reach 2nd & 3rd staggers (triple stagger resonance) + Phase 2 metadata check
+	wpve.tick_boss(5.0)
+	wpve.apply_boss_hit(5.0, 160.0, true) # 2nd stagger
+	wpve.tick_boss(5.0)
+	var stag3_hit: Dictionary = wpve.apply_boss_hit(5.0, 180.0, true) # 3rd stagger -> triple stagger!
+	var triple_ok := (
+		int(stag3_hit["consecutive_stagger_count"]) == 3
+		and bool(stag3_hit["triple_stagger_triggered"])
+		and bool(stag3_hit["triple_stagger_achieved"])
+		and float(stag3_hit["counter_bonus_mp"]) >= 30.0
+	)
+	wpve.tick_boss(5.0)
+	var p2_hit: Dictionary = wpve.apply_boss_hit(120.0, 0.0, true) # drop <= 50% -> Phase 2
+	var p2_tick: Dictionary = wpve.tick_boss(1.6)
+	var p2_pat: Dictionary = wpve.start_boss_raid_pattern(Vector3(5.4, 0.0, 0.0), Vector3(-4.0, 0.0, 0.0), PveMgrScript.BossPattern.LEAP_SLAM, 19.0, 15.0)
+	var p2_meta_ok := (
+		bool(p2_hit["phase_changed"])
+		and str(p2_hit.get("phase2_callout", "")) != ""
+		and str(p2_tick.get("phase2_callout", "")) != ""
+		and str(p2_pat.get("phase2_callout", "")) != ""
+		and float(p2_pat.get("counter_bonus_mp", 0.0)) >= 30.0
+		and str(p2_pat.get("archetype_tip", "")) != ""
+		and str(p2_pat.get("pattern_tip", "")) != ""
+		and is_equal_approx(float(p2_pat.get("stagger_reward_mult", 0.0)), 1.35)
+	)
+	wpve.apply_boss_hit(500.0, 0.0, true)
+	var w5_sum: Dictionary = wpve.finish_run(true, 55.0)
+	var w5_sum_ok := (
+		is_equal_approx(float(w5_sum["stagger_reward_mult"]), 1.35)
+		and bool(w5_sum["triple_stagger_achieved"])
+		and int(w5_sum["consecutive_stagger_count"]) == 3
+		and float(w5_sum["counter_mp_recovered_total"]) > 60.0
+		and float(w5_sum["counter_cdr_total_sec"]) > 5.0
+		and int((w5_sum["rank_result"] as Dictionary)["breakdown"]["triple_stagger_bonus"]) == 20
+	)
+	_assert(triple_ok and p2_meta_ok and w5_sum_ok, "wave5_triple_stagger_and_phase2_pattern_metadata")
+
+	# Verify archetype raid advice aligns with Wave 5 HP (108 / 100 / 92)
+	var adv_close: Dictionary = PveMgrScript.get_archetype_raid_advice(StyleDataScript.AccessoryId.OP_KAIDO)
+	var adv_mid: Dictionary = PveMgrScript.get_archetype_raid_advice(StyleDataScript.AccessoryId.CYBER_BLADE)
+	var adv_ranged: Dictionary = PveMgrScript.get_archetype_raid_advice(StyleDataScript.AccessoryId.LOL_LUX)
+	_assert(
+		str(adv_close["archetype"]) == "close" and is_equal_approx(float(adv_close["base_hp"]), 108.0)
+		and str(adv_mid["archetype"]) == "mid" and is_equal_approx(float(adv_mid["base_hp"]), 100.0)
+		and str(adv_ranged["archetype"]) == "ranged" and is_equal_approx(float(adv_ranged["base_hp"]), 92.0),
+		"wave5_archetype_raid_advice_hp_contract"
+	)
+
+	# Verify consecutive stagger streak resets cleanly on player KO without wiping total boss_stagger_count
+	wpve.reset_boss_consecutive_stagger()
+	_assert(wpve.consecutive_stagger_count == 0 and wpve.boss_stagger_count == 3, "reset_consecutive_stagger_preserves_total")
+
 	print("=== PVE VERIFY SUMMARY: %d passed, %d failed ===" % [_passed, _failures.size()])
 	quit(0 if _failures.is_empty() else 1)

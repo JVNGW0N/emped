@@ -22,11 +22,13 @@ enum GameMode {
 
 const MAX_CHALLENGE_WAVES := 4
 const RIG_DISPATCHER := preload("res://scripts/rig/rig_dispatcher.gd")
+const CUSTOM_LAB := preload("res://scripts/custom_fighter_lab.gd")
 
 var net: NetManager
 var bgm: BgmManager
 var pve: PveManager
 var progression: ProgressionManager
+var active_custom_lab_config: Dictionary = {}
 var current_mode: GameMode = GameMode.HQ_TRAINING
 var selected_stage: ArenaBuilder.StageId = ArenaBuilder.StageId.SKY_ARENA
 var selected_pve_chapter_id: String = "ch1_pirate_raid"
@@ -340,6 +342,18 @@ func start_boss_raid(raid_id: String = "") -> void:
 	_pve_stage_override = -1
 	start_mode(GameMode.RAID)
 
+func clear_custom_lab_mode() -> void:
+	active_custom_lab_config = {}
+	if is_instance_valid(player) and player.custom_lab_active:
+		player.apply_custom_lab_loadout({}, false)
+
+func start_custom_lab_test(cfg: Dictionary, mode: GameMode = GameMode.HQ_TRAINING) -> void:
+	var clean := CUSTOM_LAB.validate_and_sanitize_config(cfg)
+	clean["enabled"] = true
+	active_custom_lab_config = clean
+	var target_mode := mode if mode in [GameMode.HQ_TRAINING, GameMode.DUEL_1V1] else GameMode.HQ_TRAINING
+	start_mode(target_mode)
+
 func start_mode(mode: GameMode) -> void:
 	# If currently Host of a multi-player room, launch online match for everyone!
 	if net != null and net.is_host() and net.peers.size() >= 2 and not _is_pve_mode(mode):
@@ -423,6 +437,11 @@ func start_mode(mode: GameMode) -> void:
 		var red2 := _spawn_bot("[RED] 럭스", CharacterStyleData.get_mercenary_native_style(int(CharacterStyleData.AccessoryId.LOL_LUX)) as CharacterStyleData.StyleId, CharacterStyleData.AccessoryId.LOL_LUX, 1)
 		_all_fighters.append(ally)
 		_all_fighters.append(red2)
+
+	if mode in [GameMode.HQ_TRAINING, GameMode.DUEL_1V1] and not active_custom_lab_config.is_empty() and bool(active_custom_lab_config.get("enabled", false)):
+		player.apply_custom_lab_loadout(active_custom_lab_config, true)
+	elif player.custom_lab_active:
+		player.apply_custom_lab_loadout({}, false)
 
 	_place_and_bind_fighters(is_hq)
 

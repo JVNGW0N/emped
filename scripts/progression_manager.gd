@@ -11,9 +11,12 @@ signal leveled_up(old_level: int, new_level: int)
 signal accessory_enhanced(acc_id: int, result: Dictionary)
 signal mission_updated(mission_id: String, progress: int, target: int)
 signal mission_claimed(mission_id: String, rewards: Dictionary)
+signal custom_part_unlocked(part_id: String, source: String)
+signal custom_preset_saved(slot_index: int, preset: Dictionary)
+signal weekly_missions_refreshed(week_key: String)
 
 const DEFAULT_SAVE_PATH := "user://emped_profile.json"
-const PROFILE_VERSION := 1
+const PROFILE_VERSION := 2
 const MAX_ENHANCE_LEVEL := 10
 const ACCESSORY_COUNT := 19
 
@@ -22,6 +25,46 @@ const STARTER_ACCESSORIES := [
 	CharacterStyleData.AccessoryId.CYBER_BLADE,
 	CharacterStyleData.AccessoryId.GRAVITY_HAMMER,
 	CharacterStyleData.AccessoryId.WIND_KATANA,
+]
+
+const STARTER_CUSTOM_PARTS := [
+	"head_default",
+	"body_default",
+	"weapon_default",
+	"skill_vfx_default",
+	"back_none",
+]
+
+const CUSTOM_PART_SLOTS := ["head", "body", "weapon_skin", "vfx_pack", "back_accessory"]
+
+## Modular cosmetic & skill-VFX catalog (Zero P2W: 0 combat stats).
+const CUSTOM_PART_CATALOG := [
+	{"id": "head_default", "slot": "head", "name": "기본 헤드기어", "rarity": "Starter", "crystal_cost": 0, "p2w": false, "source": "starter"},
+	{"id": "body_default", "slot": "body", "name": "기본 전투복", "rarity": "Starter", "crystal_cost": 0, "p2w": false, "source": "starter"},
+	{"id": "weapon_default", "slot": "weapon_skin", "name": "기본 무기 외형", "rarity": "Starter", "crystal_cost": 0, "p2w": false, "source": "starter"},
+	{"id": "skill_vfx_default", "slot": "vfx_pack", "name": "기본 오의 이펙트", "rarity": "Starter", "crystal_cost": 0, "p2w": false, "source": "starter"},
+	{"id": "back_none", "slot": "back_accessory", "name": "등 장식 없음", "rarity": "Starter", "crystal_cost": 0, "p2w": false, "source": "starter"},
+	{"id": "head_shanks_straw", "slot": "head", "name": "사황 밀짚 투구", "rarity": "Rare", "crystal_cost": 0, "p2w": false, "source": "pve_ch1_clear"},
+	{"id": "skill_vfx_haki_crimson", "slot": "vfx_pack", "name": "패왕색 진홍 번개 VFX", "rarity": "Epic", "crystal_cost": 0, "p2w": false, "source": "pve_ch1_clear"},
+	{"id": "weapon_gryphon_crimson", "slot": "weapon_skin", "name": "그리폰 크림슨 블레이드", "rarity": "Epic", "crystal_cost": 0, "p2w": false, "source": "pve_ch1_s_rank"},
+	{"id": "head_kaido_horns", "slot": "head", "name": "백수 쌍각 투구", "rarity": "Rare", "crystal_cost": 0, "p2w": false, "source": "pve_ch2_clear"},
+	{"id": "body_oni_plate", "slot": "body", "name": "오니가시마 용비늘 아머", "rarity": "Epic", "crystal_cost": 0, "p2w": false, "source": "pve_ch2_clear"},
+	{"id": "back_dragon_wings", "slot": "back_accessory", "name": "청룡 비늘 날개 망토", "rarity": "Mythic", "crystal_cost": 0, "p2w": false, "source": "pve_ch2_s_rank"},
+	{"id": "body_akatsuki_cloak", "slot": "body", "name": "붉은 구름 장포", "rarity": "Epic", "crystal_cost": 0, "p2w": false, "source": "pve_ch3_clear"},
+	{"id": "skill_vfx_amaterasu_ink", "slot": "vfx_pack", "name": "아마테라스 먹빛 흑염 VFX", "rarity": "Epic", "crystal_cost": 0, "p2w": false, "source": "pve_ch3_clear"},
+	{"id": "back_susanoo_ribs", "slot": "back_accessory", "name": "완성체 스사노오 등갑", "rarity": "Mythic", "crystal_cost": 0, "p2w": false, "source": "pve_ch3_s_rank"},
+	{"id": "head_yasuo_mask", "slot": "head", "name": "어둠 인도자 오니 가면", "rarity": "Epic", "crystal_cost": 0, "p2w": false, "source": "pve_ch4_clear"},
+	{"id": "skill_vfx_rift_storm", "slot": "vfx_pack", "name": "차원 폭풍 흑적 섬광 VFX", "rarity": "Epic", "crystal_cost": 0, "p2w": false, "source": "pve_ch4_clear"},
+	{"id": "body_nightbringer_armor", "slot": "body", "name": "어둠 인도자 초월 갑주", "rarity": "Mythic", "crystal_cost": 0, "p2w": false, "source": "pve_ch4_s_rank"},
+	{"id": "head_tower_crown", "slot": "head", "name": "천공 10층 정복자 왕관", "rarity": "Epic", "crystal_cost": 0, "p2w": false, "source": "tower_f10"},
+	{"id": "skill_vfx_counter_gold", "slot": "vfx_pack", "name": "카운터 브레이크 황금 섬광 VFX", "rarity": "Epic", "crystal_cost": 0, "p2w": false, "source": "pve_counter_break"},
+	{"id": "back_stagger_halo", "slot": "back_accessory", "name": "3스태거 공명 패왕 후광", "rarity": "Mythic", "crystal_cost": 0, "p2w": false, "source": "pve_triple_stagger"},
+	{"id": "weapon_hassaikai_azure", "slot": "weapon_skin", "name": "청룡 팔재계 스킨", "rarity": "Epic", "crystal_cost": 300, "p2w": false, "source": "shop"},
+	{"id": "weapon_totsuka_jade", "slot": "weapon_skin", "name": "비취 토츠카 영검", "rarity": "Epic", "crystal_cost": 350, "p2w": false, "source": "shop"},
+	{"id": "weapon_wind_obsidian", "slot": "weapon_skin", "name": "흑요 질풍도 스킨", "rarity": "Rare", "crystal_cost": 280, "p2w": false, "source": "shop"},
+	{"id": "skill_vfx_azure_dragon", "slot": "vfx_pack", "name": "창천 청룡 오의 VFX", "rarity": "Mythic", "crystal_cost": 400, "p2w": false, "source": "shop"},
+	{"id": "head_itachi_cowl", "slot": "head", "name": "만화경 닌자 후드", "rarity": "Rare", "crystal_cost": 220, "p2w": false, "source": "shop"},
+	{"id": "body_pirate_coat", "slot": "body", "name": "신세계 선장 코트", "rarity": "Rare", "crystal_cost": 260, "p2w": false, "source": "shop"},
 ]
 
 ## Step index = current level (0 -> +1, ..., 9 -> +10).
@@ -94,6 +137,60 @@ const DAILY_MISSION_TEMPLATES := [
 	},
 ]
 
+const DAILY_BONUS_MISSION_TEMPLATES := [
+	{
+		"id": "daily_boss_counter_break",
+		"title": "보스 텔레그래프 카운터 브레이크",
+		"desc": "PVE 보스 장판 충전 중 강타/Z+XC로 카운터 브레이크 2회 성공",
+		"event_key": "boss_telegraph_interrupt",
+		"target": 2,
+		"rewards": {"gold": 320, "enhance_stones": 6, "boss_cores": 1, "crystals": 15, "xp": 110},
+	},
+	{
+		"id": "daily_triple_stagger",
+		"title": "3연속 그로기 브레이크 지배",
+		"desc": "단일 PVE 런에서 보스 스태거 3회 이상 달성",
+		"event_key": "triple_stagger_run",
+		"target": 1,
+		"rewards": {"gold": 380, "enhance_stones": 8, "boss_cores": 1, "crystals": 20, "xp": 130},
+	},
+]
+
+const WEEKLY_MISSION_TEMPLATES := [
+	{
+		"id": "weekly_counter_break_master",
+		"title": "[주간] 텔레그래프 파훼사",
+		"desc": "PVE 레이드 보스 텔레그래프 카운터 브레이크 누적 6회 달성",
+		"event_key": "boss_telegraph_interrupt",
+		"target": 6,
+		"rewards": {"gold": 1200, "enhance_stones": 20, "boss_cores": 3, "crystals": 60, "xp": 350},
+	},
+	{
+		"id": "weekly_triple_stagger_3x",
+		"title": "[주간] 3연속 스태거 정복",
+		"desc": "보스 스태거 3회 이상 돌파한 PVE 런 3회 완료",
+		"event_key": "triple_stagger_run",
+		"target": 3,
+		"rewards": {"gold": 1500, "enhance_stones": 25, "boss_cores": 4, "crystals": 80, "xp": 450},
+	},
+	{
+		"id": "weekly_raid_conqueror",
+		"title": "[주간] 거대 보스 레이드 토벌",
+		"desc": "PVE 보스 챌린지 · 레이드 주간 5회 클리어",
+		"event_key": "raid_or_boss_clear",
+		"target": 5,
+		"rewards": {"gold": 1600, "enhance_stones": 30, "boss_cores": 5, "crystals": 75, "xp": 420},
+	},
+	{
+		"id": "weekly_allround_fighter",
+		"title": "[주간] 전천후 파이터 (PVE & Fair PVP)",
+		"desc": "PVE 클리어 또는 Fair Play PVP 승리 합산 8회 달성",
+		"event_key": "any_match_clear",
+		"target": 8,
+		"rewards": {"gold": 1100, "enhance_stones": 18, "boss_cores": 2, "crystals": 50, "xp": 320},
+	},
+]
+
 const ACHIEVEMENT_TEMPLATES := [
 	{
 		"id": "ach_first_enhance_5",
@@ -143,6 +240,30 @@ const ACHIEVEMENT_TEMPLATES := [
 		"target": 10,
 		"rewards": {"gold": 1500, "enhance_stones": 0, "boss_cores": 0, "crystals": 150, "xp": 250},
 	},
+	{
+		"id": "ach_boss_counter_break",
+		"title": "카운터 브레이커",
+		"desc": "보스 텔레그래프 카운터 브레이크 누적 5회 달성",
+		"event_key": "boss_telegraph_interrupt",
+		"target": 5,
+		"rewards": {"gold": 1200, "enhance_stones": 15, "boss_cores": 3, "crystals": 100, "xp": 280},
+	},
+	{
+		"id": "ach_triple_stagger_master",
+		"title": "3연속 스태거 제왕",
+		"desc": "단일 런 보스 3스태거 공명 3회 달성",
+		"event_key": "triple_stagger_run",
+		"target": 3,
+		"rewards": {"gold": 1800, "enhance_stones": 20, "boss_cores": 4, "crystals": 150, "xp": 350},
+	},
+	{
+		"id": "ach_custom_parts_collector",
+		"title": "모듈 커스텀 마스터",
+		"desc": "모듈형 커스텀 코스튬/스킬 파츠 8종 수집",
+		"event_key": "unlock_custom_part",
+		"target": 8,
+		"rewards": {"gold": 1000, "enhance_stones": 10, "boss_cores": 0, "crystals": 120, "xp": 220},
+	},
 ]
 
 var _save_path: String = DEFAULT_SAVE_PATH
@@ -168,13 +289,19 @@ var chapter_clears: Dictionary = {}
 var pvp_matches: int = 0
 var pvp_wins: int = 0
 var pve_clears: int = 0
+var total_boss_staggers: int = 0
+var total_counter_breaks: int = 0
+var best_consecutive_staggers: int = 0
 
 # Missions & achievements
 var daily_date: String = ""
+var weekly_key: String = ""
 var daily_missions: Dictionary = {}
+var daily_bonus_missions: Dictionary = {}
+var weekly_missions: Dictionary = {}
 var achievements: Dictionary = {}
 
-# Healthy BM / Cosmetics / Fair Play preferences (Zero P2W)
+# Healthy BM / Cosmetics / Modular Custom Parts & Presets / Fair Play preferences (Zero P2W)
 var pvp_fair_play_default: bool = true
 var preset_slot_count: int = 3
 var cosmetics_owned: Array[String] = ["skin_default", "vfx_default", "title_rookie", "pose_default"]
@@ -185,6 +312,16 @@ var equipped_cosmetics: Dictionary = {
 	"lobby_pose": "pose_default",
 	"aura_visible_in_pvp": true,
 }
+var unlocked_custom_parts: Array[String] = []
+var equipped_custom_parts: Dictionary = {
+	"head": "head_default",
+	"body": "body_default",
+	"weapon_skin": "weapon_default",
+	"vfx_pack": "skill_vfx_default",
+	"back_accessory": "back_none",
+}
+var saved_custom_presets: Array[Dictionary] = []
+var custom_milestone_claims: Array[String] = []
 var battle_pass: Dictionary = {
 	"season": 1,
 	"tier": 1,
@@ -233,9 +370,14 @@ func reset_profile(save_immediately: bool = false) -> void:
 	pvp_matches = 0
 	pvp_wins = 0
 	pve_clears = 0
+	total_boss_staggers = 0
+	total_counter_breaks = 0
+	best_consecutive_staggers = 0
 
 	daily_date = _get_today_date()
+	weekly_key = _get_current_week_key()
 	_reset_daily_missions()
+	_reset_weekly_missions()
 	_init_achievements()
 
 	pvp_fair_play_default = true
@@ -248,6 +390,18 @@ func reset_profile(save_immediately: bool = false) -> void:
 		"lobby_pose": "pose_default",
 		"aura_visible_in_pvp": true,
 	}
+	unlocked_custom_parts.clear()
+	for sp in STARTER_CUSTOM_PARTS:
+		unlocked_custom_parts.append(str(sp))
+	equipped_custom_parts = {
+		"head": "head_default",
+		"body": "body_default",
+		"weapon_skin": "weapon_default",
+		"vfx_pack": "skill_vfx_default",
+		"back_accessory": "back_none",
+	}
+	saved_custom_presets.clear()
+	custom_milestone_claims.clear()
 	battle_pass = {
 		"season": 1,
 		"tier": 1,
@@ -302,6 +456,7 @@ func load_profile(custom_path: String = "") -> bool:
 
 	_deserialize_profile(json.data as Dictionary)
 	refresh_daily_missions_if_needed(false)
+	refresh_weekly_missions_if_needed(false)
 	profile_loaded.emit()
 	currencies_changed.emit(get_currencies())
 	return true
@@ -324,13 +479,23 @@ func _serialize_profile() -> Dictionary:
 		"pvp_matches": pvp_matches,
 		"pvp_wins": pvp_wins,
 		"pve_clears": pve_clears,
+		"total_boss_staggers": total_boss_staggers,
+		"total_counter_breaks": total_counter_breaks,
+		"best_consecutive_staggers": best_consecutive_staggers,
 		"daily_date": daily_date,
+		"weekly_key": weekly_key,
 		"daily_missions": daily_missions.duplicate(true),
+		"daily_bonus_missions": daily_bonus_missions.duplicate(true),
+		"weekly_missions": weekly_missions.duplicate(true),
 		"achievements": achievements.duplicate(true),
 		"pvp_fair_play_default": pvp_fair_play_default,
 		"preset_slot_count": preset_slot_count,
 		"cosmetics_owned": cosmetics_owned.duplicate(),
 		"equipped_cosmetics": equipped_cosmetics.duplicate(true),
+		"unlocked_custom_parts": unlocked_custom_parts.duplicate(),
+		"equipped_custom_parts": equipped_custom_parts.duplicate(true),
+		"saved_custom_presets": saved_custom_presets.duplicate(true),
+		"custom_milestone_claims": custom_milestone_claims.duplicate(),
 		"battle_pass": battle_pass.duplicate(true),
 	}
 
@@ -396,11 +561,21 @@ func _deserialize_profile(data: Dictionary) -> void:
 	pvp_matches = maxi(0, int(data.get("pvp_matches", 0)))
 	pvp_wins = maxi(0, int(data.get("pvp_wins", 0)))
 	pve_clears = maxi(0, int(data.get("pve_clears", 0)))
+	total_boss_staggers = maxi(0, int(data.get("total_boss_staggers", 0)))
+	total_counter_breaks = maxi(0, int(data.get("total_counter_breaks", 0)))
+	best_consecutive_staggers = maxi(0, int(data.get("best_consecutive_staggers", 0)))
 
 	daily_date = str(data.get("daily_date", _get_today_date()))
+	weekly_key = str(data.get("weekly_key", _get_current_week_key()))
 	var raw_daily: Variant = data.get("daily_missions", {})
 	if typeof(raw_daily) == TYPE_DICTIONARY:
 		_merge_mission_dict(daily_missions, raw_daily as Dictionary)
+	var raw_daily_bonus: Variant = data.get("daily_bonus_missions", {})
+	if typeof(raw_daily_bonus) == TYPE_DICTIONARY:
+		_merge_mission_dict(daily_bonus_missions, raw_daily_bonus as Dictionary)
+	var raw_weekly: Variant = data.get("weekly_missions", {})
+	if typeof(raw_weekly) == TYPE_DICTIONARY:
+		_merge_mission_dict(weekly_missions, raw_weekly as Dictionary)
 
 	var raw_ach: Variant = data.get("achievements", {})
 	if typeof(raw_ach) == TYPE_DICTIONARY:
@@ -422,6 +597,46 @@ func _deserialize_profile(data: Dictionary) -> void:
 		for k in equipped_cosmetics.keys():
 			if (raw_eq as Dictionary).has(k):
 				equipped_cosmetics[k] = raw_eq[k]
+
+	var has_custom_field := data.has("unlocked_custom_parts")
+	var raw_custom: Variant = data.get("unlocked_custom_parts", [])
+	if typeof(raw_custom) == TYPE_ARRAY and not (raw_custom as Array).is_empty():
+		unlocked_custom_parts.clear()
+		for cp in (raw_custom as Array):
+			var cps := str(cp).strip_edges()
+			if cps != "" and not unlocked_custom_parts.has(cps):
+				unlocked_custom_parts.append(cps)
+		for starter_p in STARTER_CUSTOM_PARTS:
+			if not unlocked_custom_parts.has(str(starter_p)):
+				unlocked_custom_parts.append(str(starter_p))
+
+	var raw_eq_custom: Variant = data.get("equipped_custom_parts", {})
+	if typeof(raw_eq_custom) == TYPE_DICTIONARY:
+		for slot_k in equipped_custom_parts.keys():
+			if (raw_eq_custom as Dictionary).has(slot_k):
+				var pid := str(raw_eq_custom[slot_k]).strip_edges()
+				if pid != "" and unlocked_custom_parts.has(pid):
+					equipped_custom_parts[slot_k] = pid
+
+	var raw_presets: Variant = data.get("saved_custom_presets", [])
+	if typeof(raw_presets) == TYPE_ARRAY:
+		saved_custom_presets.clear()
+		for entry in (raw_presets as Array):
+			if typeof(entry) == TYPE_DICTIONARY:
+				var sanitized := _sanitize_custom_preset(entry as Dictionary)
+				if not sanitized.is_empty():
+					saved_custom_presets.append(sanitized)
+
+	var raw_claims: Variant = data.get("custom_milestone_claims", [])
+	if typeof(raw_claims) == TYPE_ARRAY:
+		custom_milestone_claims.clear()
+		for cl in (raw_claims as Array):
+			var cls := str(cl).strip_edges()
+			if cls != "" and not custom_milestone_claims.has(cls):
+				custom_milestone_claims.append(cls)
+
+	if not has_custom_field:
+		_retro_sync_custom_milestones()
 
 	var raw_bp: Variant = data.get("battle_pass", {})
 	if typeof(raw_bp) == TYPE_DICTIONARY:
@@ -1013,10 +1228,12 @@ func grant_match_reward(
 	crystals += reward_crystals
 	var lv_info := add_xp(reward_xp, false)
 
-	# Update matching daily missions & achievements
+	# Update matching daily missions, weekly challenges & achievements
+	var unlocked_parts: Array[String] = []
 	if is_pve_mode(mode_key):
 		if won:
 			record_mission_progress("pve_clear", 1, false, false)
+			record_mission_progress("any_match_clear", 1, false, false)
 		if mode_key == "tower":
 			var cleared_f := floor_clamped if won else maxi(0, floor_clamped - 1)
 			if cleared_f > 0:
@@ -1025,8 +1242,17 @@ func grant_match_reward(
 		elif won and (mode_key == "challenge" or mode_key == "raid" or mode_key == "time_attack"):
 			record_mission_progress("boss_or_tower", 1, false, false)
 			record_mission_progress("raid_or_boss_clear", 1, false, false)
+		unlocked_parts = _evaluate_pve_custom_part_milestones({
+			"cleared": won,
+			"mode_key": mode_key,
+			"run_id": chapter_id,
+			"rank": clean_rank,
+			"best_tower_floor": best_tower_floor,
+		})
 	elif is_pvp_mode(mode_key):
 		record_mission_progress("pvp_match", 1, false, false)
+		if won:
+			record_mission_progress("any_match_clear", 1, false, false)
 
 	if auto_save:
 		save_profile(_save_path)
@@ -1046,7 +1272,12 @@ func grant_match_reward(
 			"xp": reward_xp,
 			"first_clear_crystals": first_clear_crystals,
 			"first_clear_cores": first_clear_cores,
+			"stagger_bonus_gold": 0,
+			"stagger_bonus_stones": 0,
+			"stagger_bonus_cores": 0,
+			"stagger_reward_mult": 1.0,
 		},
+		"unlocked_custom_parts": unlocked_parts,
 		"level_up": lv_info,
 		"new_record": new_record,
 		"best_tower_floor": best_tower_floor,
@@ -1076,17 +1307,89 @@ func grant_pve_run_reward(pve_summary: Dictionary, auto_save: bool = true) -> Di
 	var rank_str := str(rank_res.get("rank", "B"))
 	var won := bool(pve_summary.get("cleared", false))
 	var run_id := str(pve_summary.get("run_id", ""))
-	return grant_match_reward(mode_str, rank_str, progress_num, won, auto_save, run_id)
+	var res := grant_match_reward(mode_str, rank_str, progress_num, won, false, run_id)
+
+	var boss_staggers := maxi(0, int(pve_summary.get("boss_stagger_count", 0)))
+	var consec_staggers := maxi(0, int(pve_summary.get("consecutive_stagger_count", boss_staggers)))
+	var triple_stag := bool(pve_summary.get("triple_stagger_achieved", boss_staggers >= 3 or consec_staggers >= 3))
+	var interrupts := maxi(0, int(pve_summary.get("telegraph_interrupt_count", 0)))
+	var stag_mult := maxf(1.0, float(pve_summary.get("stagger_reward_mult", 1.35 if (boss_staggers > 0 or interrupts > 0) else 1.0)))
+
+	total_boss_staggers += boss_staggers
+	total_counter_breaks += interrupts
+	best_consecutive_staggers = maxi(best_consecutive_staggers, consec_staggers)
+
+	if interrupts > 0:
+		record_mission_progress("boss_telegraph_interrupt", interrupts, false, false)
+	if triple_stag:
+		record_mission_progress("triple_stagger_run", 1, false, false)
+
+	if won and (boss_staggers > 0 or interrupts > 0):
+		var rw: Dictionary = res["rewards"]
+		var bonus_gold := roundi(float(rw["gold"]) * maxf(0.0, stag_mult - 1.0)) + interrupts * 45 + (150 if triple_stag else 0)
+		var bonus_stones := mini(5, boss_staggers + interrupts) + (2 if triple_stag else 0)
+		var bonus_cores := 1 if (triple_stag or interrupts >= 2) else 0
+		gold += bonus_gold
+		enhance_stones += bonus_stones
+		boss_cores += bonus_cores
+		rw["gold"] = int(rw["gold"]) + bonus_gold
+		rw["enhance_stones"] = int(rw["enhance_stones"]) + bonus_stones
+		rw["boss_cores"] = int(rw["boss_cores"]) + bonus_cores
+		rw["stagger_bonus_gold"] = bonus_gold
+		rw["stagger_bonus_stones"] = bonus_stones
+		rw["stagger_bonus_cores"] = bonus_cores
+		rw["stagger_reward_mult"] = snappedf(stag_mult, 0.01)
+		res["rewards"] = rw
+		currencies_changed.emit(get_currencies())
+
+	var feat_parts := _evaluate_pve_custom_part_milestones({
+		"cleared": won,
+		"mode_key": mode_str,
+		"run_id": run_id,
+		"rank": rank_str,
+		"best_tower_floor": best_tower_floor,
+		"boss_id": str(pve_summary.get("boss_id", "")),
+		"boss_defeated": bool(pve_summary.get("boss_defeated", false)),
+		"telegraph_interrupt_count": interrupts,
+		"triple_stagger_achieved": triple_stag,
+	})
+	var combined_parts: Array[String] = []
+	for p_id in (res.get("unlocked_custom_parts", []) as Array):
+		var ps := str(p_id)
+		if ps != "" and not combined_parts.has(ps):
+			combined_parts.append(ps)
+	for f_id in feat_parts:
+		if f_id != "" and not combined_parts.has(f_id):
+			combined_parts.append(f_id)
+	res["unlocked_custom_parts"] = combined_parts
+
+	if auto_save:
+		save_profile(_save_path)
+	return res
 
 # ==============================================================================
-# DAILY MISSIONS (4 TYPES) & ACHIEVEMENTS
+# DAILY MISSIONS, WEEKLY CHALLENGES & ACHIEVEMENTS
 # ==============================================================================
 
 func refresh_daily_missions_if_needed(auto_save: bool = true) -> bool:
 	var today := _get_today_date()
+	var changed := false
 	if daily_date != today:
 		daily_date = today
 		_reset_daily_missions()
+		changed = true
+	if refresh_weekly_missions_if_needed(false):
+		changed = true
+	if changed and auto_save:
+		save_profile(_save_path)
+	return changed
+
+func refresh_weekly_missions_if_needed(auto_save: bool = true) -> bool:
+	var wk := _get_current_week_key()
+	if weekly_key != wk:
+		weekly_key = wk
+		_reset_weekly_missions()
+		weekly_missions_refreshed.emit(wk)
 		if auto_save:
 			save_profile(_save_path)
 		return true
@@ -1094,52 +1397,20 @@ func refresh_daily_missions_if_needed(auto_save: bool = true) -> bool:
 
 func get_daily_missions() -> Array[Dictionary]:
 	refresh_daily_missions_if_needed(false)
-	var out: Array[Dictionary] = []
-	for tpl in DAILY_MISSION_TEMPLATES:
-		var mid := str(tpl["id"])
-		var state: Dictionary = daily_missions.get(mid, {"progress": 0, "claimed": false})
-		var target := int(tpl["target"])
-		var prog := clampi(int(state.get("progress", 0)), 0, target)
-		var claimed := bool(state.get("claimed", false))
-		out.append({
-			"id": mid,
-			"kind": "daily",
-			"title": str(tpl["title"]),
-			"desc": str(tpl["desc"]),
-			"event_key": str(tpl["event_key"]),
-			"progress": prog,
-			"target": target,
-			"completed": prog >= target,
-			"claimed": claimed,
-			"claimable": prog >= target and not claimed,
-			"rewards": (tpl["rewards"] as Dictionary).duplicate(true),
-		})
-	return out
+	return _format_mission_entries(DAILY_MISSION_TEMPLATES, daily_missions, "daily")
+
+func get_daily_bonus_missions() -> Array[Dictionary]:
+	refresh_daily_missions_if_needed(false)
+	return _format_mission_entries(DAILY_BONUS_MISSION_TEMPLATES, daily_bonus_missions, "daily_bonus")
+
+func get_weekly_missions() -> Array[Dictionary]:
+	refresh_weekly_missions_if_needed(false)
+	return _format_mission_entries(WEEKLY_MISSION_TEMPLATES, weekly_missions, "weekly")
 
 func get_achievements() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for tpl in ACHIEVEMENT_TEMPLATES:
-		var aid := str(tpl["id"])
-		var state: Dictionary = achievements.get(aid, {"progress": 0, "claimed": false})
-		var target := int(tpl["target"])
-		var prog := clampi(int(state.get("progress", 0)), 0, target)
-		var claimed := bool(state.get("claimed", false))
-		out.append({
-			"id": aid,
-			"kind": "achievement",
-			"title": str(tpl["title"]),
-			"desc": str(tpl["desc"]),
-			"event_key": str(tpl["event_key"]),
-			"progress": prog,
-			"target": target,
-			"completed": prog >= target,
-			"claimed": claimed,
-			"claimable": prog >= target and not claimed,
-			"rewards": (tpl["rewards"] as Dictionary).duplicate(true),
-		})
-	return out
+	return _format_mission_entries(ACHIEVEMENT_TEMPLATES, achievements, "achievement")
 
-## Advances daily missions and achievements matching either `id` or `event_key`.
+## Advances daily, tactical bonus, weekly missions and achievements matching `id` or `event_key`.
 func record_mission_progress(
 	event_or_mission_id: String,
 	amount: int = 1,
@@ -1151,17 +1422,20 @@ func record_mission_progress(
 		return []
 
 	var updated_ids: Array[String] = []
-	for tpl in DAILY_MISSION_TEMPLATES:
-		var mid := str(tpl["id"])
-		if mid == event_or_mission_id or str(tpl["event_key"]) == event_or_mission_id:
-			if _apply_progress_to_entry(daily_missions, mid, int(tpl["target"]), amount, set_as_max):
-				updated_ids.append(mid)
-
-	for tpl in ACHIEVEMENT_TEMPLATES:
-		var aid := str(tpl["id"])
-		if aid == event_or_mission_id or str(tpl["event_key"]) == event_or_mission_id:
-			if _apply_progress_to_entry(achievements, aid, int(tpl["target"]), amount, set_as_max):
-				updated_ids.append(aid)
+	var groups := [
+		{"templates": DAILY_MISSION_TEMPLATES, "store": daily_missions},
+		{"templates": DAILY_BONUS_MISSION_TEMPLATES, "store": daily_bonus_missions},
+		{"templates": WEEKLY_MISSION_TEMPLATES, "store": weekly_missions},
+		{"templates": ACHIEVEMENT_TEMPLATES, "store": achievements},
+	]
+	for grp in groups:
+		var tpls: Array = grp["templates"]
+		var store: Dictionary = grp["store"]
+		for tpl in tpls:
+			var mid := str(tpl["id"])
+			if mid == event_or_mission_id or str(tpl["event_key"]) == event_or_mission_id:
+				if _apply_progress_to_entry(store, mid, int(tpl["target"]), amount, set_as_max):
+					updated_ids.append(mid)
 
 	if auto_save and not updated_ids.is_empty():
 		save_profile(_save_path)
@@ -1173,6 +1447,14 @@ func claim_mission(mission_id: String, auto_save: bool = true) -> Dictionary:
 	var tpl := _find_mission_template(DAILY_MISSION_TEMPLATES, mission_id)
 	var store := daily_missions
 	var kind := "daily"
+	if tpl.is_empty():
+		tpl = _find_mission_template(DAILY_BONUS_MISSION_TEMPLATES, mission_id)
+		store = daily_bonus_missions
+		kind = "daily_bonus"
+	if tpl.is_empty():
+		tpl = _find_mission_template(WEEKLY_MISSION_TEMPLATES, mission_id)
+		store = weekly_missions
+		kind = "weekly"
 	if tpl.is_empty():
 		tpl = _find_mission_template(ACHIEVEMENT_TEMPLATES, mission_id)
 		store = achievements
@@ -1309,6 +1591,255 @@ func equip_cosmetic(slot: String, cosmetic_id: String, auto_save: bool = true) -
 	return true
 
 # ==============================================================================
+# MODULAR CUSTOM COSTUME / SKILL PARTS & PRESETS (ZERO P2W)
+# ==============================================================================
+
+static func get_custom_part_catalog() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for item in CUSTOM_PART_CATALOG:
+		out.append((item as Dictionary).duplicate(true))
+	return out
+
+static func get_custom_part_info(part_id: String) -> Dictionary:
+	var clean := part_id.strip_edges()
+	for item in CUSTOM_PART_CATALOG:
+		if str(item["id"]) == clean:
+			return (item as Dictionary).duplicate(true)
+	return {}
+
+func is_custom_part_unlocked(part_id: String) -> bool:
+	return unlocked_custom_parts.has(part_id.strip_edges())
+
+func unlock_custom_part(part_id: String, source: String = "milestone", auto_save: bool = true) -> Dictionary:
+	var clean_id := part_id.strip_edges()
+	if clean_id == "":
+		return {"ok": false, "reason": "invalid_part", "id": ""}
+	if unlocked_custom_parts.has(clean_id):
+		return {"ok": false, "reason": "already_unlocked", "id": clean_id}
+	unlocked_custom_parts.append(clean_id)
+	record_mission_progress("unlock_custom_part", unlocked_custom_parts.size(), true, false)
+	if auto_save:
+		save_profile(_save_path)
+	custom_part_unlocked.emit(clean_id, source)
+	return {"ok": true, "reason": "unlocked", "id": clean_id, "source": source}
+
+func buy_custom_part(
+	part_id: String,
+	crystal_cost: int = -1,
+	auto_equip: bool = false,
+	auto_save: bool = true
+) -> Dictionary:
+	var clean_id := part_id.strip_edges()
+	if clean_id == "":
+		return {"ok": false, "reason": "invalid_part"}
+	if unlocked_custom_parts.has(clean_id):
+		return {"ok": false, "reason": "already_unlocked", "id": clean_id}
+	var info := get_custom_part_info(clean_id)
+	var final_cost := crystal_cost
+	if final_cost < 0:
+		if info.is_empty():
+			return {"ok": false, "reason": "unknown_part", "id": clean_id}
+		if str(info.get("source", "")) != "shop":
+			return {"ok": false, "reason": "milestone_only_part", "id": clean_id}
+		final_cost = int(info.get("crystal_cost", 0))
+	final_cost = maxi(0, final_cost)
+	if crystals < final_cost:
+		return {"ok": false, "reason": "insufficient_crystals", "id": clean_id, "cost": final_cost}
+
+	crystals -= final_cost
+	unlocked_custom_parts.append(clean_id)
+	record_mission_progress("unlock_custom_part", unlocked_custom_parts.size(), true, false)
+	var slot := str(info.get("slot", ""))
+	if auto_equip and slot != "":
+		equipped_custom_parts[slot] = clean_id
+	if auto_save:
+		save_profile(_save_path)
+	currencies_changed.emit(get_currencies())
+	custom_part_unlocked.emit(clean_id, "shop")
+	return {"ok": true, "reason": "purchased", "id": clean_id, "cost": final_cost, "slot": slot}
+
+func equip_custom_part(slot: String, part_id: String, auto_save: bool = true) -> Dictionary:
+	var clean_slot := slot.strip_edges()
+	var clean_id := part_id.strip_edges()
+	if not (clean_slot in CUSTOM_PART_SLOTS):
+		return {"ok": false, "reason": "invalid_slot", "slot": clean_slot}
+	if not unlocked_custom_parts.has(clean_id):
+		return {"ok": false, "reason": "part_not_unlocked", "id": clean_id}
+	var info := get_custom_part_info(clean_id)
+	if not info.is_empty() and str(info.get("slot", "")) != clean_slot:
+		return {"ok": false, "reason": "slot_mismatch", "id": clean_id, "expected_slot": str(info.get("slot", ""))}
+	equipped_custom_parts[clean_slot] = clean_id
+	if auto_save:
+		save_profile(_save_path)
+	return {"ok": true, "reason": "equipped", "slot": clean_slot, "id": clean_id}
+
+func save_custom_preset(
+	slot_index: int,
+	preset_name: String,
+	base_mercenary_id: int = 0,
+	parts_override: Dictionary = {},
+	auto_save: bool = true
+) -> Dictionary:
+	if slot_index < 0 or slot_index >= preset_slot_count:
+		return {"ok": false, "reason": "invalid_preset_slot", "slot": slot_index, "max_slots": preset_slot_count}
+
+	var merged_parts := equipped_custom_parts.duplicate(true)
+	for slot_k in CUSTOM_PART_SLOTS:
+		if parts_override.has(slot_k):
+			var pid := str(parts_override[slot_k]).strip_edges()
+			if not unlocked_custom_parts.has(pid):
+				return {"ok": false, "reason": "part_not_unlocked", "slot": slot_k, "id": pid}
+			merged_parts[slot_k] = pid
+
+	var clean_name := preset_name.strip_edges()
+	if clean_name == "":
+		clean_name = "커스텀 프리셋 #%d" % (slot_index + 1)
+	var merc_id := clampi(base_mercenary_id, 0, ACCESSORY_COUNT - 1)
+	var preset := {
+		"slot": slot_index,
+		"name": clean_name,
+		"base_mercenary_id": merc_id,
+		"parts": merged_parts,
+		"updated_at": _get_today_date(),
+	}
+
+	var replaced := false
+	for i in saved_custom_presets.size():
+		if int((saved_custom_presets[i] as Dictionary).get("slot", -1)) == slot_index:
+			saved_custom_presets[i] = preset
+			replaced = true
+			break
+	if not replaced:
+		saved_custom_presets.append(preset)
+	saved_custom_presets.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a.get("slot", 0)) < int(b.get("slot", 0))
+	)
+
+	if auto_save:
+		save_profile(_save_path)
+	custom_preset_saved.emit(slot_index, preset.duplicate(true))
+	return {"ok": true, "reason": "saved", "slot": slot_index, "preset": preset.duplicate(true)}
+
+func get_custom_preset(slot_index: int) -> Dictionary:
+	for entry in saved_custom_presets:
+		if int((entry as Dictionary).get("slot", -1)) == slot_index:
+			return (entry as Dictionary).duplicate(true)
+	return {}
+
+func get_all_custom_presets() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for entry in saved_custom_presets:
+		out.append((entry as Dictionary).duplicate(true))
+	return out
+
+func apply_custom_preset(slot_index: int, auto_save: bool = true) -> Dictionary:
+	var preset := get_custom_preset(slot_index)
+	if preset.is_empty():
+		return {"ok": false, "reason": "preset_not_found", "slot": slot_index}
+	var parts: Dictionary = preset.get("parts", {})
+	for slot_k in CUSTOM_PART_SLOTS:
+		if parts.has(slot_k):
+			var pid := str(parts[slot_k])
+			if unlocked_custom_parts.has(pid):
+				equipped_custom_parts[slot_k] = pid
+	if auto_save:
+		save_profile(_save_path)
+	return {"ok": true, "reason": "applied", "slot": slot_index, "equipped_custom_parts": equipped_custom_parts.duplicate(true)}
+
+func get_custom_parts_summary() -> Dictionary:
+	return {
+		"unlocked_custom_parts": unlocked_custom_parts.duplicate(),
+		"equipped_custom_parts": equipped_custom_parts.duplicate(true),
+		"saved_custom_presets": get_all_custom_presets(),
+		"preset_slot_count": preset_slot_count,
+		"catalog_count": CUSTOM_PART_CATALOG.size(),
+		"p2w_stat_bonus": 0.0,
+	}
+
+func _evaluate_pve_custom_part_milestones(ctx: Dictionary) -> Array[String]:
+	var newly_unlocked: Array[String] = []
+	var cleared := bool(ctx.get("cleared", false))
+	var run_id := str(ctx.get("run_id", "")).strip_edges().to_lower()
+	var boss_id := str(ctx.get("boss_id", "")).strip_edges().to_lower()
+	var rank_str := str(ctx.get("rank", "C")).strip_edges().to_upper()
+	var tower_best := int(ctx.get("best_tower_floor", best_tower_floor))
+	var interrupts := int(ctx.get("telegraph_interrupt_count", 0))
+	var triple_stag := bool(ctx.get("triple_stagger_achieved", false))
+
+	var candidates: Array[Dictionary] = []
+	if cleared:
+		if run_id.contains("ch1_pirate_raid") or boss_id == "boss_shanks":
+			candidates.append({"part": "head_shanks_straw", "src": "pve_ch1_clear"})
+			candidates.append({"part": "skill_vfx_haki_crimson", "src": "pve_ch1_clear"})
+			if rank_str == "S":
+				candidates.append({"part": "weapon_gryphon_crimson", "src": "pve_ch1_s_rank"})
+		if run_id.contains("ch2_kaido_descent") or boss_id == "boss_kaido":
+			candidates.append({"part": "head_kaido_horns", "src": "pve_ch2_clear"})
+			candidates.append({"part": "body_oni_plate", "src": "pve_ch2_clear"})
+			if rank_str == "S":
+				candidates.append({"part": "back_dragon_wings", "src": "pve_ch2_s_rank"})
+		if run_id.contains("ch3_akatsuki_susanoo") or boss_id == "boss_itachi_susanoo":
+			candidates.append({"part": "body_akatsuki_cloak", "src": "pve_ch3_clear"})
+			candidates.append({"part": "skill_vfx_amaterasu_ink", "src": "pve_ch3_clear"})
+			if rank_str == "S":
+				candidates.append({"part": "back_susanoo_ribs", "src": "pve_ch3_s_rank"})
+		if run_id.contains("ch4_lol_rift") or boss_id == "boss_yasuo_nightbringer":
+			candidates.append({"part": "head_yasuo_mask", "src": "pve_ch4_clear"})
+			candidates.append({"part": "skill_vfx_rift_storm", "src": "pve_ch4_clear"})
+			if rank_str == "S":
+				candidates.append({"part": "body_nightbringer_armor", "src": "pve_ch4_s_rank"})
+	if tower_best >= 10:
+		candidates.append({"part": "head_tower_crown", "src": "tower_f10"})
+	if interrupts >= 1:
+		candidates.append({"part": "skill_vfx_counter_gold", "src": "pve_counter_break"})
+	if triple_stag:
+		candidates.append({"part": "back_stagger_halo", "src": "pve_triple_stagger"})
+
+	for c in candidates:
+		var pid := str(c["part"])
+		var src := str(c["src"])
+		var claim_key := "%s:%s" % [src, pid]
+		if not custom_milestone_claims.has(claim_key):
+			custom_milestone_claims.append(claim_key)
+		var ures := unlock_custom_part(pid, src, false)
+		if bool(ures.get("ok", false)):
+			newly_unlocked.append(pid)
+	return newly_unlocked
+
+func _retro_sync_custom_milestones() -> void:
+	for ch_key in chapter_clears.keys():
+		var rec: Dictionary = chapter_clears[ch_key]
+		if int(rec.get("clears", 0)) > 0:
+			_evaluate_pve_custom_part_milestones({
+				"cleared": true,
+				"run_id": str(ch_key),
+				"rank": str(rec.get("best_rank", "C")),
+				"best_tower_floor": best_tower_floor,
+			})
+	if best_tower_floor >= 10:
+		_evaluate_pve_custom_part_milestones({"cleared": false, "best_tower_floor": best_tower_floor})
+
+func _sanitize_custom_preset(raw: Dictionary) -> Dictionary:
+	var slot_idx := int(raw.get("slot", -1))
+	if slot_idx < 0 or slot_idx >= preset_slot_count:
+		return {}
+	var sanitized_parts := equipped_custom_parts.duplicate(true)
+	var raw_parts: Variant = raw.get("parts", {})
+	if typeof(raw_parts) == TYPE_DICTIONARY:
+		for slot_k in CUSTOM_PART_SLOTS:
+			if (raw_parts as Dictionary).has(slot_k):
+				var pid := str(raw_parts[slot_k]).strip_edges()
+				if pid != "" and unlocked_custom_parts.has(pid):
+					sanitized_parts[slot_k] = pid
+	return {
+		"slot": slot_idx,
+		"name": str(raw.get("name", "커스텀 프리셋 #%d" % (slot_idx + 1))),
+		"base_mercenary_id": clampi(int(raw.get("base_mercenary_id", 0)), 0, ACCESSORY_COUNT - 1),
+		"parts": sanitized_parts,
+		"updated_at": str(raw.get("updated_at", _get_today_date())),
+	}
+
+# ==============================================================================
 # MODE HELPERS & INTERNAL UTILITIES
 # ==============================================================================
 
@@ -1403,15 +1934,51 @@ func _get_afford_fail_reason(cost: Dictionary) -> String:
 func _get_today_date() -> String:
 	return Time.get_date_string_from_system()
 
+func _get_current_week_key() -> String:
+	var unix_days := int(Time.get_unix_time_from_system() / 86400.0)
+	var week_bucket := int((unix_days + 3) / 7)
+	return "W_%d" % week_bucket
+
 func _reset_daily_missions() -> void:
 	daily_missions.clear()
 	for tpl in DAILY_MISSION_TEMPLATES:
 		daily_missions[str(tpl["id"])] = {"progress": 0, "claimed": false}
+	daily_bonus_missions.clear()
+	for tpl in DAILY_BONUS_MISSION_TEMPLATES:
+		daily_bonus_missions[str(tpl["id"])] = {"progress": 0, "claimed": false}
+
+func _reset_weekly_missions() -> void:
+	weekly_missions.clear()
+	for tpl in WEEKLY_MISSION_TEMPLATES:
+		weekly_missions[str(tpl["id"])] = {"progress": 0, "claimed": false}
 
 func _init_achievements() -> void:
 	achievements.clear()
 	for tpl in ACHIEVEMENT_TEMPLATES:
 		achievements[str(tpl["id"])] = {"progress": 0, "claimed": false}
+
+func _format_mission_entries(templates: Array, store: Dictionary, kind: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for tpl in templates:
+		var mid := str(tpl["id"])
+		var state: Dictionary = store.get(mid, {"progress": 0, "claimed": false})
+		var target := int(tpl["target"])
+		var prog := clampi(int(state.get("progress", 0)), 0, target)
+		var claimed := bool(state.get("claimed", false))
+		out.append({
+			"id": mid,
+			"kind": kind,
+			"title": str(tpl["title"]),
+			"desc": str(tpl["desc"]),
+			"event_key": str(tpl["event_key"]),
+			"progress": prog,
+			"target": target,
+			"completed": prog >= target,
+			"claimed": claimed,
+			"claimable": prog >= target and not claimed,
+			"rewards": (tpl["rewards"] as Dictionary).duplicate(true),
+		})
+	return out
 
 func _merge_mission_dict(dest: Dictionary, raw: Dictionary) -> void:
 	for k in dest.keys():

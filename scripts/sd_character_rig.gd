@@ -10,6 +10,7 @@ const OUTLINE_SHADER := preload("res://shaders/toon_outline.gdshader")
 const RIG_DISPATCHER := preload("res://scripts/rig/rig_dispatcher.gd")
 const RIG_BUILDER := preload("res://scripts/rig/rig_mesh_builder.gd")
 const MOTION_CHOREOGRAPHER := preload("res://scripts/rig/combat_motion_choreographer.gd")
+const CUSTOM_LAB := preload("res://scripts/custom_fighter_lab.gd")
 const BASE_MODEL_PATH := "res://assets/models/base_fighter.glb"
 const UAL2_GLB_PATH := "res://assets/models/animations/combat_ual2.glb"
 
@@ -166,6 +167,12 @@ var _active_acc_id: int = -1
 var _face_patch_mesh_inst: MeshInstance3D = null
 var _awakening_pool: Dictionary = {}
 var _active_awk_key: String = ""
+var _custom_modular_active: bool = false
+var _custom_modular_cfg: Dictionary = {}
+var _custom_body_vec: Vector3 = Vector3.ONE
+var _custom_bone_scales: Dictionary = {}
+var _custom_wants_hair: bool = true
+var _custom_weapon_archetype: String = "fist"
 
 func _init() -> void:
 	name = "SDCharacterRig"
@@ -2173,6 +2180,8 @@ func _update_glb_pose(
 	body_pivot.position = body_pivot.position.lerp(target_body_pos, body_blend)
 	body_pivot.rotation = body_pivot.rotation.lerp(target_body_rot, body_blend)
 	body_pivot.scale = body_pivot.scale.lerp(target_body_scale, body_blend)
+	if _custom_modular_active:
+		_apply_custom_proportions_to_skeleton()
 	_sync_bone_attachments()
 
 func _update_primitive_pose(
@@ -2815,7 +2824,10 @@ func _set_human_body_visible(vis: bool) -> void:
 	if head_pivot:
 		head_pivot.visible = vis
 	if style_ornament_root:
-		style_ornament_root.visible = (vis and not _is_vroid_or_external_mesh and not _acc_provides_own_full_hair(_active_acc_id))
+		if _custom_modular_active:
+			style_ornament_root.visible = (vis and not _is_vroid_or_external_mesh and _custom_wants_hair)
+		else:
+			style_ornament_root.visible = (vis and not _is_vroid_or_external_mesh and not _acc_provides_own_full_hair(_active_acc_id))
 	if accessory_head_attach:
 		accessory_head_attach.visible = vis
 	if accessory_back_attach:
@@ -2845,6 +2857,8 @@ func _set_human_body_visible(vis: bool) -> void:
 
 func apply_accessory_visuals(acc_id: int, acc_col: Color, held_item_visual: Node3D = null) -> bool:
 	build()
+	if _custom_modular_active:
+		_clear_custom_modular_rig_state()
 	_active_acc_id = acc_id
 	if _choreographer != null:
 		_choreographer.stance_profile = _get_lol_stance_profile(acc_id)
@@ -2990,6 +3004,9 @@ func set_awakening_form(form_id: String, accent_col: Color = Color(1.0, 0.55, 0.
 
 	if form_id == "":
 		_set_human_body_visible(true)
+		if _custom_modular_active:
+			_apply_custom_clothing_palette_and_meshes(str(_custom_modular_cfg.get("top_id", "none")), str(_custom_modular_cfg.get("bottom_id", "none")))
+			return
 		if _skin_mat:
 			_skin_mat.set_shader_parameter("albedo_color", Color(0.92, 0.69, 0.54))
 			_skin_mat.set_shader_parameter("rim_color", Color(0.92, 0.62, 0.48))
@@ -3163,7 +3180,7 @@ func _build_sculpted_fist(elbow_piv: Node3D, is_right: bool) -> void:
 	var thumb_tip := _add_capsule(fist_root, 0.0145, 0.054, Vector3(side_in * 0.026, -0.040, 0.042), _skin_mat)
 	thumb_tip.rotation_degrees = Vector3(12.0, 0.0, side_in * 78.0)
 
-func _add_box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
+func _add_box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	var key := "rb:%.4f:%.4f:%.4f" % [sz.x, sz.y, sz.z]
 	var bm: BoxMesh = _rig_prim_cache.get(key, null)
 	if bm == null:
@@ -3173,6 +3190,8 @@ func _add_box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material) -> MeshI
 	var mi := MeshInstance3D.new()
 	mi.mesh = bm
 	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.material_override = mat
 	parent.add_child(mi)
 	return mi
@@ -3227,3 +3246,496 @@ func _add_taper_cyl(parent: Node3D, top_r: float, bot_r: float, height: float, p
 	mi.material_override = mat
 	parent.add_child(mi)
 	return mi
+
+# ==============================================================================
+# MODULAR CUSTOM FIGHTER LAB RIGGING (Barebones + Body Presets + Parts)
+# ==============================================================================
+
+func is_custom_modular_active() -> bool:
+	return _custom_modular_active
+
+func get_custom_weapon_archetype() -> String:
+	return _custom_weapon_archetype
+
+func _clear_custom_modular_rig_state() -> void:
+	_custom_modular_active = false
+	_custom_modular_cfg = {}
+	_custom_body_vec = Vector3.ONE
+	_custom_wants_hair = true
+	_custom_weapon_archetype = "fist"
+	_built_ornament_style_id = -999
+	if _glb_root != null:
+		_glb_root.scale = Vector3.ONE
+	if _skeleton != null:
+		for b_idx in _custom_bone_scales.keys():
+			var bi := int(b_idx)
+			if bi >= 0 and bi < _skeleton.get_bone_count():
+				_skeleton.set_bone_pose_scale(bi, Vector3.ONE)
+	_custom_bone_scales.clear()
+	for f_sock: Node3D in [left_foot_attach, right_foot_attach]:
+		if f_sock != null:
+			for ch in f_sock.get_children():
+				f_sock.remove_child(ch)
+				ch.queue_free()
+
+func _detach_pooled_accessory_nodes(sockets: Dictionary) -> void:
+	if _active_acc_key != "" and _accessory_pool.has(_active_acc_key):
+		var prev_entry: Dictionary = _accessory_pool[_active_acc_key]
+		var prev_s: Dictionary = prev_entry.get("sockets", {})
+		for sname in prev_s.keys():
+			var sock: Node3D = sockets.get(sname, null)
+			if sock == null:
+				continue
+			for pnode in prev_s[sname]:
+				if is_instance_valid(pnode) and (pnode as Node).get_parent() == sock:
+					sock.remove_child(pnode as Node)
+		_active_acc_key = ""
+
+func _clear_socket_children_except(sock: Node3D, keep_node: Node = null) -> void:
+	if sock == null:
+		return
+	for ch in sock.get_children():
+		if ch != keep_node:
+			sock.remove_child(ch)
+			ch.queue_free()
+
+func _apply_custom_proportions_to_skeleton() -> void:
+	if _glb_root != null:
+		_glb_root.scale = _custom_body_vec
+	if _skeleton != null and not _custom_bone_scales.is_empty():
+		var b_cnt := _skeleton.get_bone_count()
+		for b_idx_v in _custom_bone_scales.keys():
+			var bi := int(b_idx_v)
+			if bi >= 0 and bi < b_cnt:
+				_skeleton.set_bone_pose_scale(bi, _custom_bone_scales[b_idx_v] as Vector3)
+
+func _register_custom_bone_scale(bone_names: PackedStringArray, scl: Vector3) -> void:
+	if _skeleton == null:
+		return
+	for bn in bone_names:
+		var bi := _skeleton.find_bone(bn)
+		if bi >= 0:
+			_custom_bone_scales[bi] = scl
+
+func _configure_custom_body_proportions(body_type: String) -> void:
+	if _skeleton != null:
+		for b_idx_v in _custom_bone_scales.keys():
+			var bi := int(b_idx_v)
+			if bi >= 0 and bi < _skeleton.get_bone_count():
+				_skeleton.set_bone_pose_scale(bi, Vector3.ONE)
+	_custom_bone_scales.clear()
+	var b_presets := CUSTOM_LAB.get_body_presets()
+	var b_cfg: Dictionary = b_presets.get(body_type, b_presets["standard"])
+	_custom_body_vec = b_cfg.get("rig_scale", Vector3.ONE) as Vector3
+	match body_type:
+		"slim":
+			_register_custom_bone_scale(PackedStringArray(["DEF-spine.002", "DEF-spine.003"]), Vector3(0.95, 1.0, 0.95))
+			_register_custom_bone_scale(PackedStringArray(["DEF-upper_arm.L", "DEF-upper_arm.R"]), Vector3(0.95, 1.0, 0.95))
+			_register_custom_bone_scale(PackedStringArray(["DEF-thigh.L", "DEF-thigh.R"]), Vector3(0.92, 1.0, 0.92))
+			_register_custom_bone_scale(PackedStringArray(["DEF-head"]), Vector3(1.06, 0.98, 1.06))
+		"tall":
+			_register_custom_bone_scale(PackedStringArray(["DEF-upper_arm.L", "DEF-upper_arm.R"]), Vector3(0.98, 1.05, 0.98))
+			_register_custom_bone_scale(PackedStringArray(["DEF-forearm.L", "DEF-forearm.R"]), Vector3(0.96, 1.06, 0.96))
+			_register_custom_bone_scale(PackedStringArray(["DEF-thigh.L", "DEF-thigh.R"]), Vector3(0.96, 1.04, 0.96))
+			_register_custom_bone_scale(PackedStringArray(["DEF-head"]), Vector3(1.04, 0.88, 1.04))
+		"heavy":
+			_register_custom_bone_scale(PackedStringArray(["DEF-spine.002"]), Vector3(1.08, 1.0, 1.06))
+			_register_custom_bone_scale(PackedStringArray(["DEF-spine.003"]), Vector3(1.12, 1.01, 1.08))
+			_register_custom_bone_scale(PackedStringArray(["DEF-upper_arm.L", "DEF-upper_arm.R"]), Vector3(1.10, 1.0, 1.10))
+			_register_custom_bone_scale(PackedStringArray(["DEF-forearm.L", "DEF-forearm.R"]), Vector3(1.08, 1.0, 1.08))
+			_register_custom_bone_scale(PackedStringArray(["DEF-thigh.L", "DEF-thigh.R"]), Vector3(1.10, 1.0, 1.10))
+			_register_custom_bone_scale(PackedStringArray(["DEF-head"]), Vector3(0.80, 0.96, 0.84))
+		_:
+			pass
+	_apply_custom_proportions_to_skeleton()
+
+func apply_modular_custom_config(cfg: Dictionary, held_item_visual: Node3D = null) -> void:
+	build()
+	if cfg.is_empty() or not bool(cfg.get("enabled", true)):
+		_clear_custom_modular_rig_state()
+		if not _saved_style_cfg.is_empty():
+			apply_style_visuals(_saved_style_id, _saved_style_cfg)
+		if _active_acc_id >= 0:
+			apply_accessory_visuals(_active_acc_id, Color.WHITE, held_item_visual)
+		return
+
+	var clean := CUSTOM_LAB.validate_and_sanitize_config(cfg)
+	_custom_modular_active = true
+	_custom_modular_cfg = clean.duplicate(true)
+	_active_acc_id = -1
+	_built_ornament_style_id = -999
+	if _choreographer != null:
+		_choreographer.stance_profile = ""
+
+	var sockets: Dictionary = {
+		"left_hand": left_hand_attach,
+		"right_hand": right_hand_attach,
+		"head": accessory_head_attach,
+		"back": accessory_back_attach,
+		"torso": accessory_torso_attach,
+	}
+	_detach_pooled_accessory_nodes(sockets)
+	for sname in sockets.keys():
+		_clear_socket_children_except(sockets[sname] as Node3D, held_item_visual)
+	_clear_socket_children_except(style_ornament_root)
+	_clear_socket_children_except(left_foot_attach)
+	_clear_socket_children_except(right_foot_attach)
+
+	var body_type := str(clean["body_type"])
+	var face_id := str(clean["face_id"])
+	var head_id := str(clean["head_id"])
+	var top_id := str(clean["top_id"])
+	var bottom_id := str(clean["bottom_id"])
+	var weapon_id := str(clean["weapon_id"])
+	_custom_weapon_archetype = CUSTOM_LAB.get_weapon_archetype(clean)
+
+	# 1) Body Proportions
+	_configure_custom_body_proportions(body_type)
+
+	# 2) Face Texture + Optional 3D Sport Sunglasses Frame
+	var face_presets := CUSTOM_LAB.get_face_presets()
+	var face_tex_path := str((face_presets.get(face_id, face_presets["basic"]) as Dictionary)["tex_path"])
+	if _face_patch_mesh_inst != null:
+		_face_patch_mesh_inst.visible = not _is_vroid_or_external_mesh
+		_face_patch_mesh_inst.material_override = RIG_BUILDER.get_cached_face_mat(face_tex_path)
+	if face_id == "goggles" and accessory_head_attach != null:
+		_build_custom_3d_goggles_accent(accessory_head_attach)
+
+	# 3) Clothing Region Palette (Top + Bottom)
+	_apply_custom_clothing_palette_and_meshes(top_id, bottom_id)
+
+	# 4) Head / Hat Modular Parts
+	_build_custom_head_parts(head_id)
+
+	# 5) Weapons (Barehand / Wooden Sword / Steel Staff / Power Gauntlet)
+	_build_custom_weapon_parts(weapon_id)
+
+	# 6) Recompute weapon tip reach & sync bone attachments
+	_cached_weapon_tip_z = _collect_max_local_z(right_hand_attach, Transform3D.IDENTITY) if right_hand_attach != null else 0.24
+	_cached_left_weapon_tip_z = _collect_max_local_z(left_hand_attach, Transform3D.IDENTITY) if left_hand_attach != null else 0.24
+	for sock_n: Node3D in [style_ornament_root, accessory_head_attach, accessory_back_attach, accessory_torso_attach, left_hand_attach, right_hand_attach, left_foot_attach, right_foot_attach]:
+		if sock_n != null:
+			_disable_shadows_recursive(sock_n)
+	_sync_bone_attachments()
+
+func _apply_custom_clothing_palette_and_meshes(top_id: String, bottom_id: String) -> void:
+	var skin_col := Color(0.93, 0.72, 0.57)
+	var hair_col := Color(0.09, 0.09, 0.13)
+	var pants_col := Color(0.22, 0.25, 0.30)
+	var shoe_col := skin_col
+	match bottom_id:
+		"denim_sandals":
+			pants_col = Color(0.16, 0.38, 0.74)
+			shoe_col = skin_col
+		"gi_pants":
+			pants_col = Color(0.82, 0.81, 0.77)
+			shoe_col = Color(0.14, 0.16, 0.22)
+		"combat_boots":
+			pants_col = Color(0.11, 0.13, 0.18)
+			shoe_col = Color(0.09, 0.10, 0.14)
+		_:
+			pants_col = Color(0.22, 0.25, 0.30)
+			shoe_col = skin_col
+
+	var primary_col := skin_col
+	var secondary_col := skin_col.darkened(0.06)
+	var rim_col := Color(0.95, 0.76, 0.62)
+	var glove_col := skin_col
+	var forearm_skin := 1.0
+	var collar_skin := 1.0
+	var trim_col := pants_col
+
+	match top_id:
+		"red_vest":
+			primary_col = Color(0.86, 0.14, 0.15)
+			secondary_col = Color(0.92, 0.70, 0.54)
+			rim_col = Color(1.0, 0.48, 0.38)
+			glove_col = skin_col
+			forearm_skin = 1.0
+			collar_skin = 1.0
+			trim_col = Color(0.95, 0.76, 0.18)
+		"martial_gi":
+			primary_col = Color(0.84, 0.83, 0.79)
+			secondary_col = Color(0.68, 0.70, 0.76)
+			rim_col = Color(0.72, 0.76, 0.84)
+			glove_col = Color(0.80, 0.79, 0.75)
+			forearm_skin = 0.88
+			collar_skin = 0.45
+			trim_col = Color(0.14, 0.15, 0.20)
+		"street_jacket":
+			primary_col = Color(0.13, 0.18, 0.30)
+			secondary_col = Color(0.18, 0.68, 0.94)
+			rim_col = Color(0.28, 0.86, 1.0)
+			glove_col = Color(0.15, 0.17, 0.23)
+			forearm_skin = 0.0
+			collar_skin = 0.0
+			trim_col = Color(0.22, 0.78, 0.96)
+		_:
+			# Barebones torso/arms
+			primary_col = skin_col
+			secondary_col = skin_col.darkened(0.06)
+			rim_col = Color(0.95, 0.76, 0.62)
+			glove_col = skin_col
+			forearm_skin = 1.0
+			collar_skin = 1.0
+			trim_col = pants_col
+
+	_skin_mat.set_shader_parameter("albedo_color", skin_col)
+	_hair_mat.set_shader_parameter("albedo_color", hair_col)
+	_primary_mat.set_shader_parameter("albedo_color", primary_col)
+	_primary_mat.set_shader_parameter("rim_color", rim_col)
+	_secondary_mat.set_shader_parameter("albedo_color", secondary_col)
+	_secondary_mat.set_shader_parameter("rim_color", rim_col)
+	_pants_mat.set_shader_parameter("albedo_color", pants_col)
+	_glove_mat.set_shader_parameter("albedo_color", glove_col)
+	_shoe_mat.set_shader_parameter("albedo_color", shoe_col)
+	if not _is_vroid_or_external_mesh:
+		_sync_glb_region_uniforms(forearm_skin, trim_col, collar_skin)
+
+	# 3D Torso costume props
+	if accessory_torso_attach != null:
+		if top_id == "red_vest":
+			var vest_root := Node3D.new()
+			vest_root.name = "CustomRedVest"
+			accessory_torso_attach.add_child(vest_root)
+			var red_m := RIG_BUILDER.make_toon_mat(Color(0.84, 0.14, 0.16), Color(1.0, 0.48, 0.36), 0.32, 0.013)
+			var skin_m := RIG_BUILDER.make_toon_mat(skin_col, Color(0.95, 0.72, 0.58), 0.12, 0.0)
+			var gold_m := RIG_BUILDER.make_metal_mat(Color(0.96, 0.78, 0.20), 0.85, 0.22, Color(-1.0, 0.0, 0.0), 0.0, 0.008)
+			var sash_m := RIG_BUILDER.make_toon_mat(Color(0.94, 0.74, 0.14), Color(1.0, 0.92, 0.48), 0.28, 0.012)
+			# Bare chest sternum strip showing open vest cleanly without boxy slabs
+			_add_box(vest_root, Vector3(0.072, 0.33, 0.022), Vector3(0.0, 0.24, 0.126), skin_m)
+			for side in [-1.0, 1.0]:
+				_add_box(vest_root, Vector3(0.044, 0.33, 0.024), Vector3(side * 0.056, 0.24, 0.126), red_m, Vector3(0.0, 0.0, -side * 6.0))
+				_add_sphere(vest_root, 0.014, Vector3(side * 0.054, 0.17 + (0.06 if side > 0.0 else 0.0), 0.142), gold_m)
+			RIG_BUILDER.add_mesh(vest_root, RIG_BUILDER.build_band_ring(0.170, 0.163, 0.056, 0.011, 20), sash_m, Vector3(0.0, 0.032, 0.0))
+		elif top_id == "martial_gi":
+			var gi_root := Node3D.new()
+			gi_root.name = "CustomMartialGi"
+			accessory_torso_attach.add_child(gi_root)
+			var gi_m := RIG_BUILDER.make_toon_mat(Color(0.86, 0.85, 0.80), Color(0.76, 0.78, 0.84), 0.24, 0.012)
+			var obi_m := RIG_BUILDER.make_toon_mat(Color(0.11, 0.12, 0.16), Color(0.32, 0.34, 0.44), 0.26, 0.012)
+			var gold_m := RIG_BUILDER.make_metal_mat(Color(0.92, 0.74, 0.22), 0.85, 0.22, Color(-1.0, 0.0, 0.0), 0.0, 0.008)
+			for side in [-1.0, 1.0]:
+				_add_box(gi_root, Vector3(0.038, 0.31, 0.022), Vector3(side * 0.036, 0.27, 0.128), gi_m, Vector3(0.0, 0.0, side * 14.0))
+			RIG_BUILDER.add_mesh(gi_root, RIG_BUILDER.build_band_ring(0.172, 0.164, 0.052, 0.012, 20), obi_m, Vector3(0.0, 0.032, 0.0))
+			_add_box(gi_root, Vector3(0.042, 0.042, 0.024), Vector3(0.0, 0.032, 0.172), obi_m)
+			for side in [-1.0, 1.0]:
+				var tail_pts := PackedVector3Array([
+					Vector3(side * 0.014, 0.018, 0.172),
+					Vector3(side * 0.044, -0.072, 0.186),
+					Vector3(side * 0.062, -0.165, 0.194),
+				])
+				RIG_BUILDER.add_mesh(gi_root, RIG_BUILDER.build_lofted_tube(tail_pts, PackedFloat32Array([0.020, 0.022, 0.016]), 6, true, true, Vector2(1.4, 0.45)), obi_m)
+			_add_box(gi_root, Vector3(0.020, 0.042, 0.008), Vector3(0.052, -0.132, 0.194), gold_m)
+		elif top_id == "street_jacket":
+			var jk_root := Node3D.new()
+			jk_root.name = "CustomStreetJacket"
+			accessory_torso_attach.add_child(jk_root)
+			var jk_m := RIG_BUILDER.make_toon_mat(Color(0.13, 0.18, 0.30), Color(0.28, 0.84, 1.0), 0.32, 0.014)
+			var cyan_m := RIG_BUILDER.make_metal_mat(Color(0.22, 0.82, 0.98), 0.72, 0.24, Color(0.18, 0.76, 0.96), 0.45, 0.008)
+			# High collar + zipper + fitted utility belt
+			RIG_BUILDER.add_mesh(jk_root, RIG_BUILDER.build_band_ring(0.155, 0.140, 0.082, 0.014, 18), jk_m, Vector3(0.0, 0.432, -0.005))
+			_add_box(jk_root, Vector3(0.018, 0.35, 0.014), Vector3(0.0, 0.24, 0.146), cyan_m)
+			RIG_BUILDER.add_mesh(jk_root, RIG_BUILDER.build_band_ring(0.170, 0.163, 0.044, 0.010, 20), cyan_m, Vector3(0.0, 0.035, 0.0))
+
+	# 3D Foot / Lower-leg props (DEF-foot space: +Y toward toes, +Z toward floor, -Y toward heel/ankle)
+	for f_idx in 2:
+		var foot_sock: Node3D = left_foot_attach if f_idx == 0 else right_foot_attach
+		if foot_sock == null:
+			continue
+		if bottom_id == "denim_sandals":
+			var snd_m := RIG_BUILDER.make_toon_mat(Color(0.62, 0.40, 0.20), Color(0.86, 0.66, 0.40), 0.25, 0.012)
+			var strap_m := RIG_BUILDER.make_toon_mat(Color(0.45, 0.28, 0.14), Color(0.75, 0.54, 0.32), 0.22, 0.010)
+			_add_box(foot_sock, Vector3(0.105, 0.235, 0.026), Vector3(0.0, 0.010, 0.062), snd_m)
+			_add_box(foot_sock, Vector3(0.112, 0.036, 0.068), Vector3(0.0, 0.045, 0.022), strap_m)
+		elif bottom_id == "gi_pants":
+			var tabi_m := RIG_BUILDER.make_toon_mat(Color(0.12, 0.14, 0.20), Color(0.32, 0.36, 0.48), 0.24, 0.010)
+			var strap_gi := RIG_BUILDER.make_toon_mat(Color(0.84, 0.83, 0.79), Color(0.72, 0.74, 0.80), 0.24, 0.010)
+			# Fitted martial tabi sole & ankle wrap snug around shin (no protruding hoop)
+			_add_box(foot_sock, Vector3(0.106, 0.238, 0.028), Vector3(0.0, 0.012, 0.060), tabi_m)
+			_add_box(foot_sock, Vector3(0.104, 0.034, 0.064), Vector3(0.0, 0.048, 0.020), strap_gi)
+			_add_box(foot_sock, Vector3(0.098, 0.055, 0.056), Vector3(0.0, -0.065, -0.025), strap_gi)
+		elif bottom_id == "combat_boots":
+			var boot_m := RIG_BUILDER.make_toon_mat(Color(0.09, 0.10, 0.14), Color(0.32, 0.38, 0.52), 0.30, 0.012)
+			var steel_m := RIG_BUILDER.make_metal_mat(Color(0.62, 0.68, 0.78), 0.85, 0.22, Color(-1.0, 0.0, 0.0), 0.0, 0.008)
+			_add_box(foot_sock, Vector3(0.112, 0.245, 0.044), Vector3(0.0, 0.014, 0.056), boot_m)
+			_add_box(foot_sock, Vector3(0.106, 0.072, 0.062), Vector3(0.0, 0.088, 0.030), steel_m)
+			_add_box(foot_sock, Vector3(0.102, 0.066, 0.068), Vector3(0.0, -0.075, -0.018), boot_m)
+			_add_box(foot_sock, Vector3(0.086, 0.026, 0.020), Vector3(0.0, -0.078, -0.055), steel_m)
+
+func _build_custom_3d_goggles_accent(head_attach: Node3D) -> void:
+	var gog := Node3D.new()
+	gog.name = "CustomSportGoggles"
+	# HeadBoneAttach -> AccessoryHeadAttach (y=-0.035, scale=0.52) -> eyes sit near local y=0.335, z=0.228
+	gog.position = Vector3(0.0, 0.338, 0.222)
+	head_attach.add_child(gog)
+	var frame_m := RIG_BUILDER.make_metal_mat(Color(0.95, 0.74, 0.18), 0.88, 0.22, Color(-1.0, 0.0, 0.0), 0.0, 0.008)
+	var lens_m := RIG_BUILDER.make_metal_mat(Color(0.10, 0.26, 0.44), 0.90, 0.14, Color(0.18, 0.62, 0.92), 0.45, 0.006)
+	_add_box(gog, Vector3(0.048, 0.016, 0.022), Vector3(0.0, 0.014, 0.012), frame_m)
+	for side in [-1.0, 1.0]:
+		_add_box(gog, Vector3(0.105, 0.056, 0.020), Vector3(side * 0.084, 0.0, 0.006), frame_m, Vector3(0.0, side * 14.0, 0.0))
+		_add_box(gog, Vector3(0.090, 0.042, 0.022), Vector3(side * 0.084, 0.0, 0.010), lens_m, Vector3(0.0, side * 14.0, 0.0))
+		_add_box(gog, Vector3(0.018, 0.016, 0.195), Vector3(side * 0.148, 0.012, -0.090), frame_m)
+
+func _build_custom_head_parts(head_id: String) -> void:
+	var hair_col := Color(0.07, 0.08, 0.12)
+	var hair_m := RIG_BUILDER.make_toon_mat(hair_col, Color(0.28, 0.34, 0.48), 0.32, 0.014)
+
+	match head_id:
+		"none":
+			_custom_wants_hair = false
+			if style_ornament_root != null:
+				style_ornament_root.visible = false
+		"messy_hair":
+			_custom_wants_hair = true
+			if style_ornament_root != null:
+				style_ornament_root.visible = not _is_vroid_or_external_mesh
+				_build_custom_spiky_hair(style_ornament_root, hair_m, true)
+		"straw_hat":
+			_custom_wants_hair = true
+			if style_ornament_root != null:
+				style_ornament_root.visible = not _is_vroid_or_external_mesh
+				_build_custom_spiky_hair(style_ornament_root, hair_m, false)
+			if accessory_head_attach != null:
+				var hat_root := Node3D.new()
+				hat_root.name = "CustomStrawHat"
+				hat_root.position = Vector3(0.0, 0.415, -0.018)
+				hat_root.rotation_degrees = Vector3(-11.0, 0.0, 0.0)
+				accessory_head_attach.add_child(hat_root)
+				var hat_glb := RIG_BUILDER.instantiate_weapon_glb("res://assets/models/weapons/straw_hat_hero.glb", false)
+				if hat_glb != null:
+					hat_glb.scale = Vector3.ONE * 1.98
+					hat_root.add_child(hat_glb)
+				else:
+					var straw_m := RIG_BUILDER.make_toon_mat(Color(0.95, 0.78, 0.28), Color(1.0, 0.94, 0.64), 0.34, 0.015)
+					var band_m := RIG_BUILDER.make_toon_mat(Color(0.86, 0.14, 0.16), Color(1.0, 0.48, 0.42), 0.34, 0.014)
+					RIG_BUILDER.add_cyl(hat_root, 0.32, 0.62, 0.032, Vector3.ZERO, straw_m, Vector3.ZERO, 22)
+					RIG_BUILDER.add_sphere(hat_root, 0.32, Vector3(0.0, 0.04, 0.0), straw_m)
+					RIG_BUILDER.add_mesh(hat_root, RIG_BUILDER.build_band_ring(0.325, 0.312, 0.084, 0.018, 22), band_m, Vector3(0.0, 0.048, 0.0))
+		"red_bandana":
+			_custom_wants_hair = true
+			if style_ornament_root != null:
+				style_ornament_root.visible = not _is_vroid_or_external_mesh
+				_build_custom_spiky_hair(style_ornament_root, hair_m, true)
+			if accessory_head_attach != null:
+				var ban_root := Node3D.new()
+				ban_root.name = "CustomRedBandana"
+				accessory_head_attach.add_child(ban_root)
+				var ban_m := RIG_BUILDER.make_toon_mat(Color(0.88, 0.12, 0.16), Color(1.0, 0.50, 0.42), 0.36, 0.014)
+				RIG_BUILDER.add_mesh(ban_root, RIG_BUILDER.build_band_ring(0.205, 0.198, 0.056, 0.015, 24), ban_m, Vector3(0.0, 0.415, -0.008), Vector3(-8.0, 0.0, 0.0), Vector3(0.94, 1.0, 1.13))
+				RIG_BUILDER.add_sphere(ban_root, 0.038, Vector3(0.0, 0.418, -0.238), ban_m)
+				for side in [-1.0, 1.0]:
+					var t_pts := PackedVector3Array([
+						Vector3(side * 0.014, 0.412, -0.242),
+						Vector3(side * 0.078, 0.376, -0.352),
+						Vector3(side * 0.140, 0.310, -0.468),
+						Vector3(side * 0.190, 0.240, -0.575),
+					])
+					RIG_BUILDER.add_mesh(ban_root, RIG_BUILDER.build_lofted_tube(t_pts, PackedFloat32Array([0.026, 0.036, 0.028, 0.008]), 8, true, true, Vector2(1.4, 0.42)), ban_m)
+		"ninja_hood":
+			_custom_wants_hair = false
+			if style_ornament_root != null:
+				style_ornament_root.visible = false
+			if accessory_head_attach != null:
+				var hood_root := Node3D.new()
+				hood_root.name = "CustomNinjaHood"
+				accessory_head_attach.add_child(hood_root)
+				var hood_m := RIG_BUILDER.make_toon_mat(Color(0.11, 0.12, 0.18), Color(0.32, 0.40, 0.62), 0.32, 0.015)
+				var trim_m := RIG_BUILDER.make_metal_mat(Color(0.74, 0.78, 0.88), 0.88, 0.20, Color(-1.0, 0.0, 0.0), 0.0, 0.010)
+				var cloth_eye_m := RIG_BUILDER.make_toon_mat(Color(0.14, 0.16, 0.24), Color(0.38, 0.46, 0.68), 0.28, 0.012)
+				# Skull cowl pulled slightly back (-Z) so sharp eye strip + forehead plate remain fully visible
+				var h_dome := RIG_BUILDER.add_sphere(hood_root, 0.226, Vector3(0.0, 0.365, -0.058), hood_m)
+				h_dome.scale = Vector3(1.00, 1.06, 0.98)
+				var crown_c := RIG_BUILDER.add_sphere(hood_root, 0.198, Vector3(0.0, 0.470, -0.052), hood_m)
+				crown_c.scale = Vector3(1.00, 0.76, 1.02)
+				# Lower chin/jaw ninja mask leaving eye slit clear
+				RIG_BUILDER.add_mesh(hood_root, RIG_BUILDER.build_band_ring(0.196, 0.184, 0.120, 0.016, 22), cloth_eye_m, Vector3(0.0, 0.192, -0.012), Vector3(6.0, 0.0, 0.0), Vector3(0.94, 1.0, 1.08))
+				# Forehead headband + steel plate right above eyebrows
+				RIG_BUILDER.add_mesh(hood_root, RIG_BUILDER.build_band_ring(0.208, 0.198, 0.054, 0.014, 22), cloth_eye_m, Vector3(0.0, 0.412, -0.012), Vector3(-6.0, 0.0, 0.0), Vector3(0.96, 1.0, 1.12))
+				_add_box(hood_root, Vector3(0.165, 0.048, 0.018), Vector3(0.0, 0.418, 0.228), trim_m, Vector3(-6.0, 0.0, 0.0))
+				# Draped hood tail
+				for side in [-1.0, 1.0]:
+					var n_pts := PackedVector3Array([
+						Vector3(side * 0.012, 0.380, -0.245),
+						Vector3(side * 0.058, 0.320, -0.345),
+						Vector3(side * 0.095, 0.230, -0.420),
+					])
+					RIG_BUILDER.add_mesh(hood_root, RIG_BUILDER.build_lofted_tube(n_pts, PackedFloat32Array([0.022, 0.030, 0.010]), 7, true, true, Vector2(1.3, 0.42)), cloth_eye_m)
+
+func _build_custom_spiky_hair(orn_root: Node3D, hair_m: ShaderMaterial, full_crown: bool) -> void:
+	if full_crown:
+		var cap := RIG_BUILDER.add_sphere(orn_root, 0.226, Vector3(0.0, 0.324, -0.030), hair_m)
+		cap.scale = Vector3(0.98, 0.92, 1.07)
+		var top_sp := RIG_BUILDER.add_sphere(orn_root, 0.180, Vector3(0.0, 0.405, -0.052), hair_m)
+		top_sp.scale = Vector3(1.04, 0.66, 1.08)
+		for sp_def in [
+			[Vector3(0.0, 0.460, -0.020), Vector3(-18.0, 0.0, 0.0), 0.145, 0.048],
+			[Vector3(-0.115, 0.420, -0.060), Vector3(-28.0, -24.0, 32.0), 0.155, 0.045],
+			[Vector3(0.115, 0.420, -0.060), Vector3(-28.0, 24.0, -32.0), 0.155, 0.045],
+			[Vector3(0.0, 0.385, -0.185), Vector3(-62.0, 0.0, 0.0), 0.175, 0.050],
+		]:
+			var h_spike := RIG_BUILDER.build_curved_horn(float(sp_def[2]), float(sp_def[3]), 0.006, 0.0, -0.04, 6, 8)
+			RIG_BUILDER.add_mesh(orn_root, h_spike, hair_m, sp_def[0] as Vector3, sp_def[1] as Vector3)
+
+	# Forehead bangs & side locks framing face cleanly without covering eyes
+	for b_def in [
+		[Vector3(-0.122, 0.394, 0.142), Vector3(108.0, -14.0, -30.0), 0.105, 0.032],
+		[Vector3(-0.055, 0.410, 0.162), Vector3(106.0, -6.0, -14.0), 0.108, 0.034],
+		[Vector3(0.012, 0.415, 0.166), Vector3(104.0, 4.0, 8.0), 0.102, 0.032],
+		[Vector3(0.082, 0.408, 0.158), Vector3(106.0, 10.0, 20.0), 0.108, 0.034],
+		[Vector3(0.132, 0.390, 0.136), Vector3(108.0, 16.0, 32.0), 0.102, 0.030],
+	]:
+		var bm := RIG_BUILDER.build_curved_horn(float(b_def[2]), float(b_def[3]), 0.005, 0.0, 0.01, 5, 7)
+		RIG_BUILDER.add_mesh(orn_root, bm, hair_m, b_def[0] as Vector3, b_def[1] as Vector3)
+	for side in [-1.0, 1.0]:
+		var sb := RIG_BUILDER.build_curved_horn(0.145, 0.032, 0.006, side * 0.02, 0.02, 6, 7)
+		RIG_BUILDER.add_mesh(orn_root, sb, hair_m, Vector3(side * 0.175, 0.255, 0.075), Vector3(145.0, side * 12.0, side * 16.0))
+		var nl := RIG_BUILDER.build_curved_horn(0.155, 0.038, 0.007, side * 0.02, -0.04, 6, 7)
+		RIG_BUILDER.add_mesh(orn_root, nl, hair_m, Vector3(side * 0.085, 0.285, -0.185), Vector3(-130.0, side * 16.0, side * 12.0))
+
+func _build_custom_weapon_parts(weapon_id: String) -> void:
+	match weapon_id:
+		"wooden_sword":
+			if right_hand_attach != null:
+				var bokken := Node3D.new()
+				bokken.name = "CustomWoodenSword"
+				bokken.rotation_degrees = Vector3(12.0, -14.0, 0.0)
+				right_hand_attach.add_child(bokken)
+				var wood_m := RIG_BUILDER.make_toon_mat(Color(0.76, 0.52, 0.26), Color(0.96, 0.78, 0.48), 0.26, 0.014)
+				var grip_m := RIG_BUILDER.make_toon_mat(Color(0.16, 0.14, 0.18), Color(0.38, 0.36, 0.44), 0.22, 0.012)
+				var guard_m := RIG_BUILDER.make_toon_mat(Color(0.28, 0.22, 0.18), Color(0.55, 0.46, 0.36), 0.24, 0.012)
+				# Grip extending along Z inside fist, tsuba guard, curved wooden blade along +Z
+				RIG_BUILDER.add_cyl(bokken, 0.022, 0.020, 0.34, Vector3(0.0, 0.0, -0.11), grip_m, Vector3(90.0, 0.0, 0.0), 10)
+				RIG_BUILDER.add_cyl(bokken, 0.056, 0.056, 0.018, Vector3(0.0, 0.0, 0.065), guard_m, Vector3(90.0, 0.0, 0.0), 14)
+				RIG_BUILDER.add_mesh(bokken, RIG_BUILDER.build_blade_mesh(1.18, 0.062, 0.024, 0.045, 10, false), wood_m, Vector3(0.0, 0.0, 0.075))
+		"steel_staff":
+			if right_hand_attach != null:
+				var staff := Node3D.new()
+				staff.name = "CustomSteelStaff"
+				right_hand_attach.add_child(staff)
+				var steel_m := RIG_BUILDER.make_metal_mat(Color(0.74, 0.80, 0.88), 0.88, 0.18, Color(-1.0, 0.0, 0.0), 0.0, 0.013)
+				var brass_m := RIG_BUILDER.make_metal_mat(Color(0.92, 0.72, 0.22), 0.90, 0.20, Color(-1.0, 0.0, 0.0), 0.0, 0.010)
+				var wrap_m := RIG_BUILDER.make_toon_mat(Color(0.18, 0.20, 0.28), Color(0.45, 0.52, 0.68), 0.26, 0.012)
+				# Balanced long bo-staff centered slightly forward in right hand (+Z forward, -Z tail)
+				RIG_BUILDER.add_cyl(staff, 0.024, 0.024, 1.72, Vector3(0.0, 0.0, 0.18), steel_m, Vector3(90.0, 0.0, 0.0), 14)
+				RIG_BUILDER.add_cyl(staff, 0.028, 0.028, 0.28, Vector3(0.0, 0.0, 0.0), wrap_m, Vector3(90.0, 0.0, 0.0), 12)
+				for cap_z in [-0.66, 1.02]:
+					RIG_BUILDER.add_cyl(staff, 0.032, 0.032, 0.055, Vector3(0.0, 0.0, cap_z), brass_m, Vector3(90.0, 0.0, 0.0), 14)
+					RIG_BUILDER.add_sphere(staff, 0.030, Vector3(0.0, 0.0, cap_z + (0.032 if cap_z > 0.0 else -0.032)), brass_m)
+		"power_gauntlet":
+			var armor_m := RIG_BUILDER.make_metal_mat(Color(0.24, 0.28, 0.36), 0.86, 0.20, Color(-1.0, 0.0, 0.0), 0.0, 0.014)
+			var plate_m := RIG_BUILDER.make_toon_mat(Color(0.16, 0.48, 0.88), Color(0.48, 0.90, 1.0), 0.42, 0.014)
+			var core_m := RIG_BUILDER.make_glow_mat(Color(0.26, 0.92, 1.0), 2.1, 0.95)
+			for hand_sock: Node3D in [left_hand_attach, right_hand_attach]:
+				if hand_sock == null:
+					continue
+				var g_root := Node3D.new()
+				g_root.name = "CustomPowerGauntlet"
+				hand_sock.add_child(g_root)
+				_add_box(g_root, Vector3(0.124, 0.112, 0.105), Vector3(0.0, 0.008, 0.016), armor_m)
+				_add_box(g_root, Vector3(0.104, 0.044, 0.032), Vector3(0.0, 0.042, 0.064), plate_m)
+				RIG_BUILDER.add_cyl(g_root, 0.072, 0.064, 0.135, Vector3(0.0, -0.095, -0.014), armor_m, Vector3.ZERO, 14)
+				RIG_BUILDER.add_sphere(g_root, 0.028, Vector3(0.0, 0.005, 0.074), core_m)
+				for ki in 4:
+					var kx: float = lerpf(-0.040, 0.040, float(ki) / 3.0)
+					RIG_BUILDER.add_sphere(g_root, 0.018, Vector3(kx, 0.035, 0.064), core_m)

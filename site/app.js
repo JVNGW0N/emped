@@ -70,8 +70,8 @@
   const FALLBACK_STUDIO_DATA = {
     "studio_name": "EMPED STUDIO",
     "sprint": "Sprint 41",
-    "version": "v0.41.0-w5",
-    "qa_status": "10/10 QA",
+    "version": "v0.41.0-w6",
+    "qa_status": "10+1 QA",
     "perf_ms": "6.8ms (60fps)",
     "live_play_url": "../",
     "fallback_play_url": "https://emped-team.github.io/emped/",
@@ -93,7 +93,49 @@
         "note": "Co-Founder Mirror"
       }
     ],
-    "updated_at": "2026-12-02 12:55 KST",
+    "updated_at": "2026-12-02 13:35 KST",
+    "command_logs": [
+      {
+        "id": "S41-W6-04",
+        "time": "13:25",
+        "sender": "임정혁 · 우정원 (CEO)",
+        "prompt": "상업화 2트랙 가자! 완전 맨몸(노장비)+체형4종+밀짚모자/조끼/청반바지 파츠+슬롯등급제(초기 버프 제외), 원나 6종 리파인 & 지휘실 콘솔까지!",
+        "director_reply": "Wave 6 4대 트랙(6A 커스텀 연구실 · 6B 원나 6종 리파인 · 6C 거대보스/해금 · 6D 청사진 & 127.0.0.1:4173 지휘실) 병렬 발진 완료!",
+        "action": "work",
+        "target_desks": ["0", "2", "3", "4", "7", "9", "13", "14"],
+        "source": "wave6-archive"
+      },
+      {
+        "id": "S41-W5-03",
+        "time": "12:45",
+        "sender": "우정원 · 임정혁 (실전테스트)",
+        "prompt": "형광 빼고 2층 플로어 올리고, 미끄덩 잡고 낙법 0.6s 무적 · 아오키지 빙결 상한 · 원/중/근 밸런스 맞추자!",
+        "director_reply": "Wave 5 실전 개선 9건 전원 적용 + verify_balance_metrics 10종 QA & CEO '오늘의 한줌 #01' 텔레그램 파이프라인 완료!",
+        "action": "work",
+        "target_desks": ["1", "5", "8", "10", "13"],
+        "source": "wave5-archive"
+      },
+      {
+        "id": "S41-W4-02",
+        "time": "11:40",
+        "sender": "대표단 지시",
+        "prompt": "롤 4종 비주얼 퀄리티 올리고 VFX 히트박스 1:1 맞추고, NotebookLM · 60fps 트레일러 릴스까지 뽑자.",
+        "director_reply": "Wave 4A~C 납품 완료! LoL 4종 512px 얼굴 & S-커브 스탠스, 6대 VFX 1:1 정합, 15부서 60fps 캡처 파이프라인 가동.",
+        "action": "work",
+        "target_desks": ["4", "6", "7", "12", "15"],
+        "source": "wave4-archive"
+      },
+      {
+        "id": "S41-W3-01",
+        "time": "03:22",
+        "sender": "임정혁 · 우정원 (카톡)",
+        "prompt": "기존 4대 기본 스타일 폐지하고 로사식 단일 용병(F1~F4)으로! #03 중력해머 vs #19 카이도우 완전 분리 + 키난타 멈춤 근절.",
+        "director_reply": "단일 용병 체제 전환 & 키난타 P0 워치독(19종 1,425프레임 0에러) · 피통 100 · Z 수동 락온 · 2.5× 보스전 완료!",
+        "action": "work",
+        "target_desks": ["0", "1", "9", "11"],
+        "source": "wave3-archive"
+      }
+    ],
     "zones": [
       {
         "id": "command_bridge",
@@ -154,19 +196,19 @@
         "full_title": "0. 총괄디렉터",
         "wing": "COMMAND BRIDGE",
         "zone_id": "command_bridge",
-        "role_tag": "15-DIV WAVE RELAY",
+        "role_tag": "15-DIV WAVE 6 RELAY",
         "status": "working",
-        "current_task": "Sprint 41 Wave 4(LoL 4종·6대 VFX·60fps 캡처) 통합 및 Wave 5 실전 피드백 9건 · 10종 QA · 15부서 오피스 총괄",
+        "current_task": "Sprint 41 Wave 6 (6A 노장비 커스텀 연구실 · 6B 원나 6종 리파인 · 6C 보스/해금 · 6D 청사진 & CEO 지휘실) 병렬 총괄",
         "recent_deliverables": [
-          "15개 전문 부서(총 16석) 스튜디오 오케스트레이션 & Wave 4~5 파일 소유권 분리",
-          "12:30·12:45 실전 플레이테스트 피드백 9건 즉시 Wave 5 승격 지휘",
-          "10종 헤드리스 QA(verify_balance_metrics 포함) & WebGL2 3타겟 배포 총괄"
+          "Wave 1~5 10종 QA 통과 및 Wave 6 4대 병렬 트랙 파일 소유권 분리 오케스트레이션",
+          "11번째 QA(verify_custom_lab.gd) 체계 등록 & 상업화 2트랙 전략 통합",
+          "로컬 CEO 지휘실(127.0.0.1:4173) + 공개 오피스 라이브 커맨드 콘솔 가동"
         ],
         "owned_files": [
           ".agents/rules/emped_studio_director.md",
           "docs/STUDIO_HANDOFF.md"
         ],
-        "speech_bubble": "형광 빼고 손맛 살리고 15부서 릴스까지, Wave 5 한 번에 묶어 간다!",
+        "speech_bubble": "대표님, 아래 지휘실 콘솔에 한 줄만 입력하시면 해당 부서가 바로 '도도도도!' 복귀합니다!",
         "desk_coord": {
           "x": 38,
           "y": 76,
@@ -184,12 +226,12 @@
         "wing": "COMBAT & STABILITY LAB",
         "zone_id": "combat_lab",
         "role_tag": "COMBO · UKEMI · ZX",
-        "status": "working",
-        "current_task": "Wave 5 미끄덩 제거 · 3~4타 콤보 복원 · 초근접 미세 락온 · 낙법 0.6s 무적/회피/MP · ZX 선딜 & Z+XC 리턴 강화",
+        "status": "shipped",
+        "current_task": "Wave 5 미끄덩 제거 · 3~4타 콤보 복원 · 초근접 미세 락온 · 낙법 0.65s 무적/회피/+5MP · ZX 선딜 & Z+XC 리턴 강화 완료",
         "recent_deliverables": [
-          "4인 용병 덱 F1~F4 히트-캔슬 태그 · Z 수동 3D 락온 · IPS 무콤 차단 구현",
-          "Wave 5 관성 슬라이딩 제거, 3~4타 연타 손맛 & 초근접 미세 방향 보정 적용 중",
-          "낙법 0.6s 무적+회피+MP 보너스 및 ZX 선딜 단축·Z+XC 필살 리턴 상향 중"
+          "GROUND_STOP_DECEL 180 / TURN_ACCEL 540 적용으로 얼음판 미끄덩 제거",
+          "스윙 시퀀스 IPS 분리 + ≤2.2m 초근접 미세 락온 보정으로 3~4타 손맛 복원",
+          "낙법 0.65s 무적+구르기++5 MP, ZX 선딜 단축 & Z+XC 1.32× 리턴 강화"
         ],
         "owned_files": [
           "scripts/fighter_base.gd",
@@ -197,7 +239,7 @@
           "scripts/projectile.gd",
           "scripts/rig/accessory_basic_moves.gd"
         ],
-        "speech_bubble": "미끄덩 싹 잡고 초근접 미세 보정 넣으니까 3~4타 손맛이 확 살아납니다!",
+        "speech_bubble": "Wave 5 전투 손맛 개혁 완료! 커스텀 노장비 기본기 데이터와도 바로 연결됩니다.",
         "desk_coord": {
           "x": 46,
           "y": 304,
@@ -215,19 +257,19 @@
         "wing": "COMBAT & STABILITY LAB",
         "zone_id": "combat_lab",
         "role_tag": "ROLE & AUTO-BALANCE",
-        "status": "working",
-        "current_task": "원/중/근 역할군 정립 · 아오키지 빙결 상한/파쇄/면역 · 원피스 vs 나루토·롤 자동 수렴(verify_balance_metrics) 구축",
+        "status": "shipped",
+        "current_task": "Wave 5 원/중/근 역할군 · 아오키지 빙결 상한/파쇄/면역 · verify_balance_metrics 완료 (다음 커스텀 트레이드오프 대기)",
         "recent_deliverables": [
-          "19종 용병 원거리·중거리·근거리 3대 역할군 및 니가와 타파 공격자 리워드 설계",
-          "아오키지 빙결 지속/중첩 상한 + 피격 즉시 파쇄 해제 + 빙결 면역 룰 정립",
-          "10번째 QA verify_balance_metrics.gd 진영/역할군 자동 수치 수렴 검증 추진"
+          "19종 원거리·중거리·근거리 역할군 & 니가와 타파 공격자 4.4× MP 이득 적용",
+          "아오키지 빙결 1.15s 상한 + 피격 파쇄 + 4.0s 빙결 면역 적용",
+          "10번째 QA verify_balance_metrics.gd 전 항목 수렴 검증 완료"
         ],
         "owned_files": [
           "scripts/character_style_data.gd",
           "docs/COMBAT_BALANCE_AND_STABILITY_SPEC.md",
           "tests/verify_balance_metrics.gd"
         ],
-        "speech_bubble": "원피스랑 나루토/롤 어느 쪽도 날먹 못 하게 매 버전 자동 숫자로 맞춥니다.",
+        "speech_bubble": "Wave 5 밸런스 QA 통과하고 잠깐 커피 쉬는 중! 콘솔로 부르시면 0.1초 만에 복귀합니다!",
         "desk_coord": {
           "x": 46,
           "y": 414,
@@ -246,7 +288,7 @@
         "zone_id": "combat_lab",
         "role_tag": "P0 WATCHDOG & FIX",
         "status": "shipped",
-        "current_task": "키난타 프리즈 P0 버그 근절(19종 1,425프레임 퍼즈 0에러) 완료 — Wave 5 회귀 테스트 대기",
+        "current_task": "키난타 프리즈 P0 버그 근절(19종 1,425프레임 퍼즈 0에러) 완료 — Wave 6 커스텀 연구실 퍼즈 대기",
         "recent_deliverables": [
           "19종 용병 1,425프레임 키난타 퍼즈 테스트(verify_key_mash_stability) 0에러 통과",
           "빈 _active_move ATTACK 루프 프리즈 수정, 히트스톱 0.24s 상한 & NaN 정규화",
@@ -258,7 +300,7 @@
           "tests/verify_combat.gd",
           "tests/verify_key_mash_stability.gd"
         ],
-        "speech_bubble": "1,425프레임 키난타 퍼즈 0에러! Wave 5 신기능도 바로 퍼즈 돌립니다.",
+        "speech_bubble": "1,425프레임 키난타 퍼즈 0에러! 커스텀 파이터 빈 장비 슬롯 프리즈도 0건 보장합니다.",
         "desk_coord": {
           "x": 46,
           "y": 524,
@@ -275,13 +317,13 @@
         "full_title": "4. 3D모델·텍스처",
         "wing": "3D ART & VFX ATELIER",
         "zone_id": "art_atelier",
-        "role_tag": "LOL 4 REDESIGN & 512 FACE",
-        "status": "shipped",
-        "current_task": "Wave 4A LoL 4종(제드·리신·야스오·럭스) 512×512 SDF 얼굴 & 3D 투구/클로/견갑/지팡이 리디자인 완료",
+        "role_tag": "W6 ONEP·NARUTO 6 & BODY4",
+        "status": "working",
+        "current_task": "Wave 6B 원피스·나루토 핵심 6종 512 얼굴·장비핏 리파인 & Wave 6A 노장비 맨몸/체형 4종 파츠 구조 작업 중",
         "recent_deliverables": [
-          "제드 투구·클로, 야스오 견갑, 럭스 스태프 .glb 리모델링 & 블러 프린지 제거 512px 얼굴",
-          "#03 성좌 중력 해머 vs #19 카이도우 분리 및 VRoid 외부 3D 파일럿 설계 완료",
-          "53본 7,480 tris 유기체 바디 + 19종 얼굴 + 18종 3D 무기 + UAL2 89모션 통합"
+          "Wave 4A LoL 4종(제드·리신·야스오·럭스) 512px SDF 얼굴 & .glb 리모델링 완료",
+          "Wave 6B 원피스·나루토 핵심 6종(루피·조로·카이도우·나루토·사스케·이타치) 정밀 리파인",
+          "Wave 6A 완전 맨몸(노장비) 53본 베이스 + 슬림/표준/장신/헤비 체형 스케일 규격화"
         ],
         "owned_files": [
           "assets/models/base_fighter.glb",
@@ -289,7 +331,7 @@
           "assets/textures/char/",
           "docs/ANIME_BRAWLER_POSE_AND_MODEL_STUDY.md"
         ],
-        "speech_bubble": "제드 둥근 투구·럭스 뜬 티아라 싹 깎고 만화 눈 규격으로 다시 그렸습니다!",
+        "speech_bubble": "원피스·나루토 6종 얼굴·장비핏 깎고, 노장비 맨몸에 체형 4종 파츠까지 얹는 중입니다!",
         "desk_coord": {
           "x": 398,
           "y": 76,
@@ -307,11 +349,11 @@
         "wing": "3D ART & VFX ATELIER",
         "zone_id": "art_atelier",
         "role_tag": "NO NEON · 2F FLOOR",
-        "status": "working",
-        "current_task": "Wave 5 형광색 톤다운 · 전장/캐릭터 가시성 개선 & 천공/옥상 2층 플로어 상향 작업 중",
+        "status": "shipped",
+        "current_task": "Wave 5 형광색 톤다운 · 전장/캐릭터 가시성 개선 & 천공/옥상 2층 플로어 상향 완료",
         "recent_deliverables": [
           "+40% 광활 아레나(천공 콜로세움·네온 옥상) 확장 및 2.5× 거대 보스전 레이아웃 완성",
-          "Wave 5 과포화 형광 알베도·글로우 톤다운으로 WebGL2 눈부심·백화 해소 중",
+          "Wave 5 과포화 형광 알베도·글로우 톤다운으로 WebGL2 눈부심·백화 해소 완료",
           "2층 상단 플랫폼 높이·동선 상향으로 입체 고저차 공방 활성화"
         ],
         "owned_files": [
@@ -350,7 +392,7 @@
           "shaders/vfx_slash.gdshader",
           "docs/VFX_HITBOX_SYNC_SPEC.md"
         ],
-        "speech_bubble": "이제 칼빛 닿으면 진짜 맞고 안 닿으면 안 맞습니다. 1:1 자 대고 맞췄어요!",
+        "speech_bubble": "이제 칼빛 닿으면 진짜 맞고 안 닿으면 안 맞습니다. 6대 속성 모듈에도 그대로 연동돼요!",
         "desk_coord": {
           "x": 398,
           "y": 200,
@@ -367,21 +409,20 @@
         "full_title": "7. 용병·각성 리깅",
         "wing": "3D ART & VFX ATELIER",
         "zone_id": "art_atelier",
-        "role_tag": "S-CURVE · 19 ROSTER",
-        "status": "shipped",
-        "current_task": "Wave 4A 나루토/원피스식 비대칭 S-커브 스탠스 & LoL 4종 + 19종 용병·20종 각성 리깅 완료",
+        "role_tag": "CUSTOM RIG · 6-POLISH",
+        "status": "working",
+        "current_task": "Wave 6A 노장비/체형4종/파츠 조립 리깅 & Wave 6B 원피스·나루토 핵심 6종 전투 스탠스 리파인 중",
         "recent_deliverables": [
-          "Tri-Axis Counter-Twist 비대칭 전투 스탠스 & 부츠 바닥 접지 보정 적용",
-          "제드 전방 숙임·리신 용권·야스오 발도·럭스 마도기사 전용 Idle 포즈 구축",
-          "단일 용병 19종 고유 실루엣 · VRoid/J_Bip 훅 · 20종 각성 변신 완비"
+          "Tri-Axis Counter-Twist 비대칭 전투 스탠스 & LoL 4종 전용 Idle 포즈 구축",
+          "Wave 6A 노장비 완전 맨몸 + 체형 4종 + 일반 코스튬 파츠 동적 스와프 리깅",
+          "Wave 6B 원피스·나루토 6종 소켓 밀착도 & 액션 실루엣 정교화"
         ],
         "owned_files": [
           "scripts/sd_character_rig.gd",
           "scripts/rig/combat_motion_choreographer.gd",
-          "scripts/rig/acc_lol_classic.gd",
           "scripts/rig/rig_dispatcher.gd"
         ],
-        "speech_bubble": "차렷 자세 버리고 허리·어깨 역회전 S-커브 넣으니까 바로 소년만화 폼 나죠?",
+        "speech_bubble": "밀짚모자·빨간조끼·청반바지를 어느 체형(슬림/헤비)에 껴도 안 어긋나게 튜닝 중!",
         "desk_coord": {
           "x": 590,
           "y": 200,
@@ -398,20 +439,20 @@
         "full_title": "2. PVE 사업부",
         "wing": "CONTENT & ENGINE ROOM",
         "zone_id": "content_engine",
-        "role_tag": "ACTIVE AI · 2.5X BOSS",
+        "role_tag": "W6C BOSS STAGGER & HOOK",
         "status": "working",
-        "current_task": "Wave 5 니가와 타파 능동 AI(적극 추격·점프 압박) & 2.5× 거대 보스 레이드 패턴 고도화 중",
+        "current_task": "Wave 6C 2.5× 거대 보스 스태거/카운터 브레이크·광폭화 손맛 강화 & 커스텀 파츠 해금 훅 연동 중",
         "recent_deliverables": [
           "4대 스토리 챕터 보스 2.5× 체급 · 장판 텔레그래프 1.35× 그로기 브레이크 완료",
-          "Wave 5 도망형 AI 폐기 → 거리 좁히기·대시 추격·가드 압박 능동형 AI 전환 중",
-          "무한의 탑 18종 로그라이트 3택1 버프 카드 & S/A/B/C 정산 모달"
+          "Wave 5 능동형 듀얼 AI 전환(중립 교착 1.2s 돌파) 완료",
+          "Wave 6C 보스 토벌 스태거 타격감 & 커스텀 파츠/스킬 해금 트리거 연동 중"
         ],
         "owned_files": [
           "scripts/pve_manager.gd",
           "scripts/enemy_ai.gd",
           "docs/pve/PVE_MASTER_DESIGN.md"
         ],
-        "speech_bubble": "AI도 이제 뒷걸음질 안 칩니다. 먼저 붙어서 간 보고 압박 들어옵니다!",
+        "speech_bubble": "거대 보스 장판 끊고 스태거 터질 때 커스텀 파츠 해금 보상까지 짜릿하게 연결합니다!",
         "desk_coord": {
           "x": 398,
           "y": 450,
@@ -428,19 +469,19 @@
         "full_title": "3. 보상·강화·BM",
         "wing": "CONTENT & ENGINE ROOM",
         "zone_id": "content_engine",
-        "role_tag": "PITY +10 & FAIR PLAY",
-        "status": "standby",
-        "current_task": "+0→+10 무파괴 천장 강화 · PVP 1.0× 중립화 검증 완료, 단일 용병 코인 구조 대기",
+        "role_tag": "W6C PART UNLOCK · FAIR PLAY",
+        "status": "working",
+        "current_task": "Wave 6C 무파괴 +0→+10 & PVE 토벌 연계 커스텀 파츠/스킬 해금 저장 훅 구축 (PVP 1.0× 공정 준수)",
         "recent_deliverables": [
-          "파괴·하락 0% 장인의 기운 100% 천장 확정 강화 & Tier 1~3 오라",
-          "일반 PVP 스탯 1.0× 자동 평준화 프로토콜 (Fair Play) 적용",
-          "IndexedDB / Windows 로컬 user://emped_profile.json 영구 저장"
+          "파괴·하락 0% 장인의 기운 100% 천장 확정 강화 & PVP 1.0× Fair Play 평준화",
+          "IndexedDB / Windows user://emped_profile.json 영구 세이브",
+          "Wave 6C 상업화 커스텀 파츠·스킬 해금 인벤토리 훅 연동 중"
         ],
         "owned_files": [
           "scripts/progression_manager.gd",
           "docs/economy/REWARD_UPGRADE_BM_DESIGN.md"
         ],
-        "speech_bubble": "강화 터질 걱정? EMPED엔 파괴 확률 코드 자체가 없습니다.",
+        "speech_bubble": "보스 잡으면 저작권 0% 커스텀 파츠가 해금되고, 대전은 1.0× 순수 실력전 지킵니다!",
         "desk_coord": {
           "x": 590,
           "y": 450,
@@ -458,18 +499,18 @@
         "wing": "CONTENT & ENGINE ROOM",
         "zone_id": "content_engine",
         "role_tag": "WEBGL2 & 6.8MS GUARD",
-        "status": "working",
-        "current_task": "Wave 5 WebGL2 웹 브라우저 로딩·셰이더 워밍업·드로우콜 추가 최적화 및 6.8ms 방어선 수호",
+        "status": "shipped",
+        "current_task": "Wave 5 WebGL2 브라우저 최적화 & 6.8ms 방어선 수호 완료 (Wave 6 파츠 풀링 감시 대기)",
         "recent_deliverables": [
           "4P 각성 난투 120프레임 평균 6.799ms / p95 9.78ms · obj_delta=0 회귀 방어",
           "OmniLight3D 0개 유지 & 6대 속성 VFX 풀링(_pool_elem_atk/hit) 통합",
-          "Wave 5 WebGL2 브라우저 초기 로딩 및 프레임 스파이크 경량화 진행 중"
+          "Wave 5 WebGL2 브라우저 셰이더 워밍업 및 프레임 스파이크 경량화"
         ],
         "owned_files": [
           "tests/verify_performance.gd",
           "project.godot"
         ],
-        "speech_bubble": "PC는 물론 크롬 웹 브라우저에서도 60fps 칼유지 되게 깎고 있습니다!",
+        "speech_bubble": "PC는 물론 웹 브라우저에서도 60fps 칼유지! 커스텀 파츠도 풀링 예산 안에서 돌립니다.",
         "desk_coord": {
           "x": 398,
           "y": 576,
@@ -486,21 +527,21 @@
         "full_title": "9. UI·로비·QA·웹배포",
         "wing": "PUBLISHING & GROWTH LOUNGE",
         "zone_id": "publishing_lounge",
-        "role_tag": "HUD · 10 QA · WEBGL2",
+        "role_tag": "CUSTOM LAB UI · 11 QA",
         "status": "working",
-        "current_task": "10종 헤드리스 QA(verify_balance_metrics 추가) 최종 검증 및 3타겟 WebGL2 + /studio/ 배포 준비",
+        "current_task": "Wave 6A DEV 커스텀 연구실 UI(체형4종·파츠·3슬롯 스킬) & 11종 QA(verify_custom_lab.gd) 체계 통합 중",
         "recent_deliverables": [
           "4인 용병 덱(F1~F4 태그) 로비·대기방·인게임 HUD 및 60화면 레이아웃 무충돌",
-          "기존 9/9 QA PASS 기반 → 10번째 자동 밸런스 QA 스위트 통합 검수",
-          "무VPN 4자리 방코드 릴레이 & GitHub Pages 3타겟(/studio/ 포함) 동시 배포"
+          "10종 헤드리스 QA PASS 달성 & WebGL2 3타겟(/studio/ 포함) 배포 파이프라인 가동",
+          "Wave 6A 노장비 커스텀 연구실(DEV) & 11번째 QA verify_custom_lab.gd 구축 중"
         ],
         "owned_files": [
           "scripts/ui.gd",
           "scripts/ui_shonen_theme.gd",
           "scripts/main.gd",
-          "tests/test_ui_layout.gd"
+          "tests/verify_custom_lab.gd"
         ],
-        "speech_bubble": "이제 10종 QA 전부 초록불 찍고 3곳 동시 배포 버튼 누릅니다!",
+        "speech_bubble": "커스텀 연구실에서 체형·모자·조끼·스킬 조합해 보고 바로 연습장 출격까지 붙입니다!",
         "desk_coord": {
           "x": 836,
           "y": 66,
@@ -519,7 +560,7 @@
         "zone_id": "publishing_lounge",
         "role_tag": "NOTEBOOKLM · REELS",
         "status": "shipped",
-        "current_task": "Wave 4B NotebookLM 7분19초 홍보 동영상 개요 완본 & 겟콤카·로사 개발일지 + 오늘의 한줌 연동 완료",
+        "current_task": "NotebookLM 7분19초 쇼케이스 & 겟콤카·로사 개발일지 + 오늘의 한줌 연계 완료 (상업화 오리지널 공개 빌드 대기)",
         "recent_deliverables": [
           "NotebookLM 한국어 홍보 동영상 'EMPED 3D 난투 액션 쇼케이스'(7:19 · 720p) 제작",
           "겟콤카·로사카페 무링크 개발일지 1~3화 & 2인 실사 릴스 5편 대본 완성",
@@ -531,7 +572,7 @@
           "docs/marketing/EMPED_PROMO_NOTEBOOKLM_SOURCE.md",
           "docs/marketing/NOTEBOOKLM_VIDEO_GUIDE.md"
         ],
-        "speech_bubble": "NotebookLM 7분 쇼케이스에 60fps 릴스·오늘의 한줌까지 홍보 탄약 가득합니다!",
+        "speech_bubble": "저작권 0% 커스텀 파이터 나오자마자 바로 카페·릴스 공개전 쏠 준비 끝났습니다!",
         "desk_coord": {
           "x": 836,
           "y": 158,
@@ -548,20 +589,21 @@
         "full_title": "13. 브레인스토밍·아이디어 · CEO 지식 도우미",
         "wing": "PUBLISHING & GROWTH LOUNGE",
         "zone_id": "publishing_lounge",
-        "role_tag": "WAVE 5 · CEO HANJUM",
+        "role_tag": "BLUEPRINT · HANJUM · INBOX",
         "status": "working",
-        "current_task": "12:30·12:45 실전 피드백 9건 Wave 5 승격 아카이빙 + CEO 지식 도우미 「오늘의 한줌 #01」 & 텔레그램 발송기 구축",
+        "current_task": "Wave 6D 상업화 커스텀 파이터 마스터 청사진(COMMERCIAL_CUSTOM_FIGHTER_DESIGN) & 03:22·12:46~13:25 카톡 아카이빙",
         "recent_deliverables": [
-          "우정원·임정혁 12:30/12:45 플레이테스트 피드백 9종 PRM-S41-01~09 아카이빙",
-          "나루토/원피스 3인칭 백뷰·모바일 대비(BRN-11) & CEO 지식 파이프라인(BRN-12) 기획",
-          "오늘의 한줌 #01 창간호(텔레그램·블로그·릴스) + tools/send_telegram_hanjum.py 완성"
+          "상업화 2트랙 전략 · 5대 기둥 · 19종→저작권 0% 분해 매핑표(COMMERCIAL_CUSTOM_FIGHTER_DESIGN.md)",
+          "03:22 & 12:46~13:25 대표단 카톡 전수 아카이빙 & Wave 6 승격 기록",
+          "CEO 지식 도우미 '오늘의 한줌 #01' & 텔레그램 발송기(send_telegram_hanjum.py)"
         ],
         "owned_files": [
+          "docs/COMMERCIAL_CUSTOM_FIGHTER_DESIGN.md",
           "docs/IDEA_INBOX_AND_BRAINSTORM.md",
           "docs/knowledge/CEO_GAMEDEV_HANJUM_SERIES.md",
           "tools/send_telegram_hanjum.py"
         ],
-        "speech_bubble": "대표님 매일 아침 1분 텔레그램 한줌 읽으시면 개발팀이랑 10배 빨라집니다!",
+        "speech_bubble": "19종 기술은 부품 창고로 쓰고, 상업화는 저작권 0% 커스텀 조립으로 직행합니다!",
         "desk_coord": {
           "x": 836,
           "y": 250,
@@ -578,21 +620,22 @@
         "full_title": "14. 홈페이지·오피스 대시보드팀",
         "wing": "PUBLISHING & GROWTH LOUNGE",
         "zone_id": "publishing_lounge",
-        "role_tag": "EDITORIAL WEB · 15-DIV",
+        "role_tag": "CEO CONSOLE · 127.0.0.1:4173",
         "status": "working",
-        "current_task": "15개 부서(총 16석) 인터랙티브 오피스 배치도 · Sprint 41 Wave 4~5 공식 홈페이지 동기화",
+        "current_task": "Wave 6D 오피스 하단 [0. 총괄디렉터 라이브 커맨드 콘솔] & 로컬 지휘실 브릿지(studio_command_bridge.py) 구축",
         "recent_deliverables": [
-          "15부서(#15 영상 캡처팀 합류 · 총 16석) 인터랙티브 SVG 오피스 평면도 확장",
-          "Sprint 41 Wave 4~5 개발일지(LoL 4종·6대 VFX·10종 QA·오늘의 한줌) 반영",
-          "1440×900 Headless Edge 실사 렌더링 눈검수 & /studio/ 3타겟 배포 대비"
+          "오피스 배치도 하단 [0. 총괄디렉터 라이브 커맨드 콘솔] & Sprint 41 지휘 로그 피드",
+          "공개 웹 시뮬레이터('도도도도!' 소집/휴식) + 127.0.0.1:4173 로컬 브릿지 자동 전환",
+          "Python stdlib 전용 로컬 CEO 브릿지 서버(tools/studio_command_bridge.py) & --self-test"
         ],
         "owned_files": [
           "site/index.html",
           "site/styles.css",
           "site/app.js",
-          "site/data/studio_status.json"
+          "site/data/studio_status.json",
+          "tools/studio_command_bridge.py"
         ],
-        "speech_bubble": "15개 부서 16석으로 늘어나도 에디토리얼 그리드 비율은 1px도 안 깨집니다.",
+        "speech_bubble": "대표님이 콘솔에 명령 치시면 공개 웹에선 도도도 시뮬, 로컬 PC에선 실제 인박스·워커랑 직통 연결!",
         "desk_coord": {
           "x": 836,
           "y": 342,
@@ -610,8 +653,8 @@
         "wing": "PUBLISHING & GROWTH LOUNGE",
         "zone_id": "publishing_lounge",
         "role_tag": "60FPS MOVIE & REELS",
-        "status": "shipped",
-        "current_task": "Godot --write-movie 60fps Forward+ 캡처 + ffmpeg 16:9 트레일러 & 9:16 인스타 릴스 MP4 파이프라인 구축 완료",
+        "status": "standby",
+        "current_task": "Godot --write-movie 60fps Forward+ 캡처 + 16:9 트레일러 & 9:16 릴스 파이프라인 완료 (Wave 6 녹화 대기)",
         "recent_deliverables": [
           "3씬 실전 전투 디렉팅(4인 덱 태그 → 2.5× 카이도우 브레이크 → 스사노오 링아웃)",
           "1280×720 16:9 트레일러(35.7MB) & 1080×1920 9:16 릴스(34.9MB) 60fps MP4 생성",
@@ -623,7 +666,7 @@
           "tools/.gdignore",
           "docs/marketing/VIDEO_CAPTURE_PIPELINE.md"
         ],
-        "speech_bubble": "Godot 60fps 실플레이에 상단 35% 페이스캠 안전영역까지 한 방에 뽑아놨습니다!",
+        "speech_bubble": "Wave 6 리파인이랑 커스텀 연구실 끝나자마자 60fps 릴스 2탄 뽑을 준비 완료입니다!",
         "desk_coord": {
           "x": 836,
           "y": 434,
@@ -864,8 +907,8 @@
     // Lounge Bottom Whiteboard & Plants
     z5Lounge.appendChild(el('rect', { x: 874, y: 652, width: 202, height: 74, rx: 3, fill: '#1D2333', stroke: '#52607D', 'stroke-width': 1.4 }));
     z5Lounge.appendChild(el('text', { x: 975, y: 672, 'text-anchor': 'middle', fill: '#FCA5A5', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.5, 'font-weight': 700 }, 'WHITEBOARD // ROADMAP'));
-    z5Lounge.appendChild(el('text', { x: 975, y: 692, 'text-anchor': 'middle', fill: '#FFFFFF', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.2, 'font-weight': 700 }, 'WAVE 5 · 15-DIV STUDIO'));
-    z5Lounge.appendChild(el('text', { x: 975, y: 711, 'text-anchor': 'middle', fill: '#CBD5E1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.8 }, '60FPS REELS · CEO HANJUM'));
+    z5Lounge.appendChild(el('text', { x: 975, y: 692, 'text-anchor': 'middle', fill: '#FFFFFF', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.2, 'font-weight': 700 }, 'WAVE 6 · 15-DIV STUDIO'));
+    z5Lounge.appendChild(el('text', { x: 975, y: 711, 'text-anchor': 'middle', fill: '#CBD5E1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.8 }, 'CUSTOM LAB · CEO BRIDGE'));
     propsLayer.appendChild(z5Lounge);
 
     addPlant(850, 689, 1.0);
@@ -2015,6 +2058,432 @@
     });
   }
 
+  const CMD_DEPT_KEYWORDS = {
+    '0': ['총괄', '디렉터', '지휘', '지휘실', '릴레이', 'director', 'bridge'],
+    '1': ['전투', '프레임', '콤보', '락온', '낙법', '가드', '손맛', '미끄덩', '조작', 'zx', 'z+xc', 'ukemi'],
+    '2': ['pve', '보스', '레이드', '무한의 탑', '스태거', '광폭화', '장판', '챌린지', 'ai', 'boss'],
+    '3': ['보상', '강화', 'bm', '골드', '해금', '상점', '천장', '과금', '크리스탈'],
+    '4': ['3d', '모델', '텍스처', '리디자인', '얼굴', '무기', 'glb', '루피', '조로', '카이도우', '나루토', '사스케', '이타치', '제드', '럭스', '야스오', '리신', '파오캐', '맨몸', '노장비', '체형', '파츠'],
+    '5': ['아레나', '맵', '셀셰이딩', '셰이더', '형광', '2층', '플로어', '배경', '콜로세움', '옥상'],
+    '6': ['vfx', '이펙트', '타격감', '검기', '카메라', '히트스톱', '임팩트'],
+    '7': ['리깅', '모션', '스탠스', '각성', '본', '용병', '스켈레톤'],
+    '8': ['최적화', '프레임드랍', '렉', 'webgl', '웹지엘', '성능', 'fps', '60fps', '로딩'],
+    '9': ['ui', '로비', '대기방', 'qa', '테스트', '배포', '웹배포', '허드', 'hud', '연구실', '커스텀 연구실'],
+    '10': ['밸런스', '데미지', 'ttk', '아오키지', '빙결', '니가와', '원거리', '근거리', '중거리', '트레이드오프', '슬롯'],
+    '11': ['버그', '키난타', '멈춤', '프리즈', '워치독', '퍼즈', '에러', '크래시', '안정성'],
+    '12': ['홍보', '마케팅', '카페', '겟콤카', '로사카페', '릴스', '쇼츠', 'notebooklm', '바이럴'],
+    '13': ['아이디어', '브레인스토밍', '한줌', '지식', '텔레그램', '청사진', '상업화', '카톡', '인박스', '커스텀'],
+    '14': ['홈페이지', '오피스', '사이트', '대시보드', '콘솔', '배치도'],
+    '15': ['영상', '녹화', '트레일러', '캡처', 'mp4', '동영상']
+  };
+
+  let commandLogs = [];
+  let localBridgeActive = false;
+  let localBridgeTimer = null;
+
+  function isLoopbackHost() {
+    const protoOk = window.location.protocol === 'http:' || window.location.protocol === 'https:';
+    const host = (window.location.hostname || '').toLowerCase();
+    return protoOk && (host === '127.0.0.1' || host === 'localhost');
+  }
+
+  function routeDirectorPrompt(prompt) {
+    const raw = (prompt || '').trim();
+    const lower = raw.toLowerCase();
+    const allIds = studioData && studioData.desks
+      ? studioData.desks.map((d) => String(d.id))
+      : Object.keys(AGENT_SHORT_LABELS);
+
+    const restAll = ['전원 휴식', '전체 휴식', '모두 휴식', '다 쉬어', '전원 퇴근', 'all rest'];
+    if (restAll.some((kw) => lower.includes(kw))) {
+      return {
+        scope: 'all',
+        action: 'rest',
+        target_desks: allIds,
+        director_reply: '전 부서(16석) 휴식 산책 명령 하달! 에스프레소 바·라운지로 리프레시 보냈습니다.'
+      };
+    }
+
+    const workAll = ['전원 소집', '전체 소집', '비상 소집', '전원 일해', '다 일해', '모두 일해', '전원 복귀', 'all work'];
+    if (workAll.some((kw) => lower.includes(kw))) {
+      return {
+        scope: 'all',
+        action: 'work',
+        target_desks: allIds,
+        director_reply: '전원 비상 소집 발령! 16석 전 부서 "도도도도!" 전력 복귀 완료, 즉시 착수합니다.'
+      };
+    }
+
+    const restTokens = ['휴식', '쉬어', '쉬고', '산책', '커피', '퇴근', '정지', '대기'];
+    const isRest = restTokens.some((kw) => lower.includes(kw));
+    const action = isRest ? 'rest' : 'work';
+
+    const matched = [];
+    for (const did of allIds) {
+      const kws = CMD_DEPT_KEYWORDS[did] || [];
+      if (kws.some((kw) => lower.includes(kw))) {
+        matched.push(did);
+      }
+    }
+    if (matched.length === 0) {
+      matched.push('0', '13');
+    }
+
+    const names = matched.map((id) => AGENT_SHORT_LABELS[id] || `#${id}`).join(', ');
+    const reply = isRest
+      ? `[${names}] 휴식 모드 전환 완료! 자리 비우고 라운지 산책 중입니다.`
+      : `[${names}] 작업 소집 완료! 자리로 "도도도도!" 복귀해 [${raw.slice(0, 44)}] 처리에 착수했습니다.`;
+
+    return {
+      scope: 'targeted',
+      action,
+      target_desks: matched,
+      director_reply: reply
+    };
+  }
+
+  function pingDesksVisual(deskIds) {
+    deskIds.forEach((did) => {
+      const refs = deskNodesById.get(String(did));
+      if (!refs || !refs.g) return;
+      refs.g.classList.remove('is-command-ping');
+      void refs.g.getBoundingClientRect();
+      refs.g.classList.add('is-command-ping');
+      window.setTimeout(() => {
+        refs.g.classList.remove('is-command-ping');
+      }, 2400);
+    });
+  }
+
+  function renderCommandLogs() {
+    const list = document.getElementById('console-log-list');
+    const countEl = document.getElementById('console-log-count');
+    if (!list) return;
+    list.innerHTML = '';
+
+    commandLogs.slice(0, 20).forEach((entry) => {
+      const li = document.createElement('li');
+      const isLive = entry.source === 'live-demo' || entry.source === 'local-bridge';
+      const isRest = entry.action === 'rest';
+      li.className = `console-log-item${isLive ? ' is-live' : ''}${isRest ? ' is-rest' : ''}`;
+
+      const meta = document.createElement('div');
+      meta.className = 'log-meta-row mono';
+      const senderSpan = document.createElement('span');
+      senderSpan.className = 'log-sender';
+      senderSpan.textContent = entry.sender || '대표님(CEO)';
+      const timeSpan = document.createElement('span');
+      const suffix = entry.inbox_id ? ` · ${entry.inbox_id}` : (entry.worker_id ? ` · WORKER ${entry.worker_id.slice(0, 8)}` : '');
+      timeSpan.textContent = `${entry.time || ''}${suffix}`;
+      meta.appendChild(senderSpan);
+      meta.appendChild(timeSpan);
+
+      const promptP = document.createElement('p');
+      promptP.className = 'log-prompt-line';
+      promptP.textContent = `“${entry.prompt || ''}”`;
+
+      const replyP = document.createElement('p');
+      replyP.className = 'log-reply-line';
+      const prefix = document.createElement('span');
+      prefix.className = 'log-reply-prefix mono';
+      prefix.textContent = '[0. 총괄디렉터]';
+      replyP.appendChild(prefix);
+      replyP.appendChild(document.createTextNode(entry.director_reply || ''));
+
+      const tagsDiv = document.createElement('div');
+      tagsDiv.className = 'log-tags-row mono';
+      const targets = Array.isArray(entry.target_desks) ? entry.target_desks : [];
+      const shownTargets = targets.length >= 16 ? ['ALL-16'] : targets.slice(0, 6);
+      shownTargets.forEach((did) => {
+        const tag = document.createElement('span');
+        tag.className = 'log-dept-tag';
+        tag.textContent = did === 'ALL-16' ? '전 부서 16석' : (AGENT_SHORT_LABELS[String(did)] || `#${did}`);
+        tagsDiv.appendChild(tag);
+      });
+
+      li.appendChild(meta);
+      li.appendChild(promptP);
+      li.appendChild(replyP);
+      if (shownTargets.length > 0) li.appendChild(tagsDiv);
+      list.appendChild(li);
+    });
+
+    if (countEl) {
+      countEl.textContent = `${commandLogs.length} LOGS`;
+    }
+  }
+
+  function applyCommandToOffice(routed, prompt, serverLog) {
+    if (!studioData) return;
+    const isWork = routed.action !== 'rest';
+    const targets = Array.isArray(routed.target_desks) ? routed.target_desks : [];
+
+    targets.forEach((did) => {
+      const desk = studioData.desks.find((d) => String(d.id) === String(did));
+      if (desk) {
+        if (isWork) {
+          if (routed.scope === 'all') {
+            desk.speech_bubble = '대표님 전원 소집 접수! 즉시 착수합니다!';
+          } else if (String(did) !== '0') {
+            desk.speech_bubble = `지시 접수! “${prompt.slice(0, 28)}” 바로 처리 중입니다!`;
+          }
+        } else if (String(did) !== '0') {
+          desk.speech_bubble = '잠깐 커피 타임! 필요하실 때 콘솔로 바로 불러주세요.';
+        }
+      }
+      setDeskWorking(did, isWork);
+    });
+
+    const directorDesk = studioData.desks.find((d) => String(d.id) === '0');
+    if (directorDesk && routed.director_reply) {
+      directorDesk.speech_bubble = routed.director_reply;
+    }
+
+    pingDesksVisual(targets);
+
+    const focusId = routed.scope === 'all'
+      ? '0'
+      : (targets.find((id) => String(id) !== '0') || targets[0] || '0');
+    selectDesk(focusId);
+
+    const now = new Date();
+    const hhmmss = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+    const entry = serverLog || {
+      id: `LIVE-${Date.now()}`,
+      time: hhmmss,
+      sender: '대표님 (오피스 콘솔)',
+      prompt,
+      director_reply: routed.director_reply,
+      action: routed.action,
+      target_desks: targets,
+      source: 'live-demo'
+    };
+
+    commandLogs.unshift(entry);
+    commandLogs = commandLogs.slice(0, 25);
+    renderCommandLogs();
+  }
+
+  function renderLocalWorkersBar(livePayload) {
+    const bar = document.getElementById('console-workers-bar');
+    const list = document.getElementById('console-workers-list');
+    if (!bar || !list) return;
+
+    const convs = Array.isArray(livePayload && livePayload.conversations) ? livePayload.conversations : [];
+    if (!localBridgeActive || convs.length === 0) {
+      bar.hidden = true;
+      list.innerHTML = '';
+      return;
+    }
+
+    bar.hidden = false;
+    list.innerHTML = '';
+    const sorted = convs.slice().sort((a, b) => {
+      const ra = a.runState === 'RUN_STATE_RUNNING' ? 0 : 1;
+      const rb = b.runState === 'RUN_STATE_RUNNING' ? 0 : 1;
+      return ra - rb;
+    });
+    sorted.slice(0, 5).forEach((conv) => {
+      const chip = document.createElement('span');
+      const isRunning = conv.runState === 'RUN_STATE_RUNNING';
+      chip.className = `worker-chip mono${isRunning ? ' is-running' : ''}`;
+      const dot = document.createElement('i');
+      dot.className = `led ${isRunning ? 'led-working' : 'led-standby'}`;
+      dot.setAttribute('aria-hidden', 'true');
+      const label = document.createElement('span');
+      const shortTitle = String(conv.title || conv.id || '').slice(0, 26);
+      label.textContent = `${isRunning ? 'RUN' : 'IDLE'} · ${shortTitle}`;
+      chip.title = String(conv.title || conv.id || '');
+      chip.appendChild(dot);
+      chip.appendChild(label);
+      list.appendChild(chip);
+    });
+  }
+
+  function setConsoleBridgeUI(isOnline, livePayload) {
+    localBridgeActive = isOnline;
+    const badge = document.getElementById('console-mode-badge');
+    const led = document.getElementById('console-mode-led');
+    const text = document.getElementById('console-mode-text');
+    const hint = document.getElementById('console-bridge-hint');
+    const localOpts = document.getElementById('console-local-options');
+    const pubNote = document.getElementById('console-public-note');
+
+    if (isOnline && livePayload) {
+      if (badge) badge.classList.add('is-local-online');
+      if (led) led.className = 'led led-working';
+      const agStatus = livePayload.antigravity_connected
+        ? `ANTIGRAVITY LS 연결됨 (${livePayload.running_workers_count || 0} RUNNING)`
+        : 'LOCAL INBOX READY';
+      if (text) text.textContent = `LOCAL CEO BRIDGE ONLINE · ${livePayload.bind || '127.0.0.1:4173'}`;
+      if (hint) hint.textContent = agStatus;
+      if (localOpts) localOpts.hidden = false;
+      if (pubNote) pubNote.hidden = true;
+      renderLocalWorkersBar(livePayload);
+    } else {
+      if (badge) badge.classList.remove('is-local-online');
+      if (led) led.className = 'led led-shipped';
+      if (text) text.textContent = 'PUBLIC DEMO MODE · 오피스 시뮬레이터';
+      if (hint) hint.textContent = 'LOCAL BRIDGE: py tools/studio_command_bridge.py (127.0.0.1:4173)';
+      if (localOpts) localOpts.hidden = true;
+      if (pubNote) pubNote.hidden = false;
+      renderLocalWorkersBar(null);
+    }
+  }
+
+  async function pollLocalBridge() {
+    if (!isLoopbackHost()) return;
+    try {
+      const res = await fetch('/api/live-status', { cache: 'no-store' });
+      if (!res.ok) return;
+      const payload = await res.json();
+      if (!payload || payload.mode !== 'local-bridge') return;
+
+      setConsoleBridgeUI(true, payload);
+
+      if (Array.isArray(payload.logs) && payload.logs.length > 0) {
+        const seen = new Set(commandLogs.map((l) => l.id));
+        const merged = [];
+        payload.logs.forEach((l) => {
+          merged.push(l);
+          seen.add(l.id);
+        });
+        commandLogs.forEach((l) => {
+          if (!seen.has(l.id)) merged.push(l);
+        });
+        commandLogs = merged.slice(0, 25);
+        renderCommandLogs();
+      }
+
+      if (studioData && payload.desk_overrides) {
+        Object.entries(payload.desk_overrides).forEach(([did, info]) => {
+          const desk = studioData.desks.find((d) => String(d.id) === String(did));
+          if (!desk || !info) return;
+          if (info.status === 'working' && desk.status !== 'working') {
+            if (info.live_title) {
+              desk.speech_bubble = `[LIVE] ${String(info.live_title).slice(0, 42)} 진행 중!`;
+            }
+            setDeskWorking(did, true);
+          }
+        });
+      }
+    } catch (_err) {
+      // Static localhost server without bridge: quietly stay in Public Demo Mode
+    }
+  }
+
+  function setupCommandConsole() {
+    const form = document.getElementById('console-command-form');
+    const input = document.getElementById('console-prompt-input');
+    const routePreview = document.getElementById('console-route-preview');
+    const dispatchSelect = document.getElementById('console-dispatch-mode');
+
+    commandLogs = Array.isArray(studioData && studioData.command_logs)
+      ? studioData.command_logs.slice()
+      : [];
+    renderCommandLogs();
+
+    const updateRoutePreview = () => {
+      if (!routePreview || !input) return;
+      const val = input.value.trim();
+      if (!val) {
+        routePreview.textContent = 'TARGET: READY';
+        return;
+      }
+      const routed = routeDirectorPrompt(val);
+      if (routed.scope === 'all') {
+        routePreview.textContent = routed.action === 'rest' ? 'TARGET: 전원 16석 휴식' : 'TARGET: 전원 16석 도도도 소집';
+      } else {
+        const labels = routed.target_desks.map((id) => AGENT_SHORT_LABELS[id] || `#${id}`).join(', ');
+        routePreview.textContent = `TARGET: ${labels} (${routed.action === 'rest' ? '휴식' : '소집'})`;
+      }
+    };
+
+    const submitDirective = async (rawPrompt) => {
+      const prompt = (rawPrompt || '').trim();
+      if (!prompt) return;
+
+      const localRouted = routeDirectorPrompt(prompt);
+
+      if (localBridgeActive && isLoopbackHost()) {
+        const dispatchMode = dispatchSelect ? dispatchSelect.value : 'inbox';
+        try {
+          const res = await fetch('/api/dispatch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              prompt,
+              dispatch_mode: dispatchMode,
+              sender: '임정혁(CEO)'
+            })
+          });
+          if (res.ok) {
+            const resp = await res.json();
+            applyCommandToOffice(
+              {
+                scope: resp.scope || localRouted.scope,
+                action: resp.action || localRouted.action,
+                target_desks: resp.target_desks || localRouted.target_desks,
+                director_reply: resp.director_reply || localRouted.director_reply
+              },
+              prompt,
+              resp.log || null
+            );
+            if (input) {
+              input.value = '';
+              updateRoutePreview();
+            }
+            return;
+          }
+        } catch (_err) {
+          // Fall back gracefully to client simulator if bridge stopped
+        }
+      }
+
+      applyCommandToOffice(localRouted, prompt, null);
+      if (input) {
+        input.value = '';
+        updateRoutePreview();
+      }
+    };
+
+    if (input) {
+      input.addEventListener('input', updateRoutePreview);
+      input.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' && !ev.shiftKey) {
+          ev.preventDefault();
+          submitDirective(input.value);
+        }
+      });
+    }
+
+    if (form) {
+      form.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        if (input) submitDirective(input.value);
+      });
+    }
+
+    document.querySelectorAll('.quick-cmd-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const cmd = chip.getAttribute('data-cmd') || chip.textContent || '';
+        if (input) {
+          input.value = cmd;
+          updateRoutePreview();
+        }
+        submitDirective(cmd);
+      });
+    });
+
+    setConsoleBridgeUI(false, null);
+    if (isLoopbackHost()) {
+      pollLocalBridge();
+      if (!localBridgeTimer) {
+        localBridgeTimer = window.setInterval(pollLocalBridge, 5000);
+      }
+    }
+  }
+
   function setupInspectorSteppers() {
     const prevBtn = document.getElementById('prev-desk-btn');
     const nextBtn = document.getElementById('next-desk-btn');
@@ -2182,6 +2651,7 @@
     hydrateMeta(studioData);
     renderFloorplan(studioData);
     renderDeskPills(studioData);
+    setupCommandConsole();
 
     // Default active desk: #0 총괄디렉터
     selectDesk('0');

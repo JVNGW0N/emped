@@ -452,36 +452,37 @@ static func _build_sasuke(
 	l_hand: Node3D,
 	r_hand: Node3D
 ) -> void:
-	# --- HEAD: Dark-navy Rogue Konoha Headband + Swept-Back Uchiha Ducktail Spikes ---
+	# --- HEAD: Full Midnight-Navy Uchiha Hair (ZERO Bald Back!) + Rogue Konoha Headband ---
 	if head_root != null:
-		_add_shinobi_headband(head_root, Color(0.09, 0.13, 0.29), true, "konoha")
+		var hair_root := Node3D.new()
+		hair_root.name = "SasukeUchihaHair"
+		head_root.add_child(hair_root)
+
+		_add_shinobi_headband(head_root, Color(0.08, 0.11, 0.25), true, "konoha")
 
 		var hair_mat: ShaderMaterial = MB.make_toon_mat(
-			Color(0.065, 0.085, 0.165),
-			Color(0.32, 0.46, 0.80),
-			0.42,
-			0.016
+			Color(0.065, 0.082, 0.155),
+			Color(0.28, 0.40, 0.68),
+			0.36,
+			0.015
 		)
-		# Dark navy hair crown base + swept-back ducktail spikes
-		MB.add_mesh(
-			head_root,
-			MB.build_band_ring(0.184, 0.168, 0.092, 0.024, 18),
-			hair_mat,
-			Vector3(0.0, 0.452, -0.014),
-			Vector3(0.0, 0.0, 0.0),
-			Vector3(0.95, 1.0, 1.12)
-		)
-		MB.add_sphere(head_root, 0.156, Vector3(0.0, 0.465, -0.018), hair_mat, Vector3(1.06, 0.54, 1.16))
+		# Full skull, occipital & nape coverage so ZERO bald skin ever appears from behind or side!
+		MB.add_sphere(hair_root, 0.194, Vector3(0.0, 0.405, -0.022), hair_mat, Vector3(1.04, 0.90, 1.15))
+		MB.add_sphere(hair_root, 0.184, Vector3(0.0, 0.305, -0.095), hair_mat, Vector3(1.02, 1.02, 1.00))
+		MB.add_sphere(hair_root, 0.146, Vector3(0.0, 0.215, -0.118), hair_mat, Vector3(0.96, 0.85, 0.88))
 
-		# 7 signature swept-back Uchiha ducktail spikes fanning forcefully rearward
+		# Forehead bangs peeking over/beside headband + 7 iconic swept-back Uchiha ducktail spikes
 		var ducktail_specs: Array = [
-			{"pos": Vector3(0.0, 0.485, -0.135), "rot": Vector3(-58.0, 0.0, 0.0), "len": 0.36, "r": 0.058, "cx": 0.0, "cz": -0.10},
-			{"pos": Vector3(-0.085, 0.465, -0.135), "rot": Vector3(-54.0, -18.0, 24.0), "len": 0.33, "r": 0.052, "cx": -0.07, "cz": -0.09},
-			{"pos": Vector3(0.085, 0.465, -0.135), "rot": Vector3(-54.0, 18.0, -24.0), "len": 0.33, "r": 0.052, "cx": 0.07, "cz": -0.09},
-			{"pos": Vector3(-0.145, 0.405, -0.145), "rot": Vector3(-68.0, -28.0, 38.0), "len": 0.28, "r": 0.046, "cx": -0.06, "cz": -0.08},
-			{"pos": Vector3(0.145, 0.405, -0.145), "rot": Vector3(-68.0, 28.0, -38.0), "len": 0.28, "r": 0.046, "cx": 0.06, "cz": -0.08},
-			{"pos": Vector3(-0.065, 0.360, -0.175), "rot": Vector3(-92.0, -14.0, 14.0), "len": 0.24, "r": 0.042, "cx": -0.03, "cz": -0.06},
-			{"pos": Vector3(0.065, 0.360, -0.175), "rot": Vector3(-92.0, 14.0, -14.0), "len": 0.24, "r": 0.042, "cx": 0.03, "cz": -0.06},
+			{"pos": Vector3(0.0, 0.492, -0.125), "rot": Vector3(-56.0, 0.0, 0.0), "len": 0.34, "r": 0.058, "cx": 0.0, "cz": -0.09},
+			{"pos": Vector3(-0.082, 0.472, -0.125), "rot": Vector3(-52.0, -18.0, 24.0), "len": 0.31, "r": 0.052, "cx": -0.06, "cz": -0.08},
+			{"pos": Vector3(0.082, 0.472, -0.125), "rot": Vector3(-52.0, 18.0, -24.0), "len": 0.31, "r": 0.052, "cx": 0.06, "cz": -0.08},
+			{"pos": Vector3(-0.140, 0.415, -0.135), "rot": Vector3(-66.0, -28.0, 36.0), "len": 0.27, "r": 0.046, "cx": -0.05, "cz": -0.07},
+			{"pos": Vector3(0.140, 0.415, -0.135), "rot": Vector3(-66.0, 28.0, -36.0), "len": 0.27, "r": 0.046, "cx": 0.05, "cz": -0.07},
+			{"pos": Vector3(-0.070, 0.320, -0.180), "rot": Vector3(-114.0, -14.0, 14.0), "len": 0.22, "r": 0.042, "cx": -0.02, "cz": -0.05},
+			{"pos": Vector3(0.070, 0.320, -0.180), "rot": Vector3(-114.0, 14.0, -14.0), "len": 0.22, "r": 0.042, "cx": 0.02, "cz": -0.05},
+			{"pos": Vector3(0.0, 0.300, -0.192), "rot": Vector3(-122.0, 0.0, 0.0), "len": 0.24, "r": 0.046, "cx": 0.0, "cz": -0.06},
+			{"pos": Vector3(-0.052, 0.460, 0.140), "rot": Vector3(92.0, -12.0, 16.0), "len": 0.13, "r": 0.032, "cx": -0.015, "cz": 0.012},
+			{"pos": Vector3(0.052, 0.460, 0.140), "rot": Vector3(92.0, 12.0, -16.0), "len": 0.13, "r": 0.032, "cx": 0.015, "cz": 0.012},
 		]
 		for d_idx in ducktail_specs.size():
 			var ds: Dictionary = ducktail_specs[d_idx]
@@ -494,113 +495,144 @@ static func _build_sasuke(
 				7,
 				9
 			)
-			MB.add_mesh(head_root, h_mesh, hair_mat, ds["pos"] as Vector3, ds["rot"] as Vector3)
+			MB.add_mesh(hair_root, h_mesh, hair_mat, ds["pos"] as Vector3, ds["rot"] as Vector3)
 
-		# Cheek-framing dark-navy Sasuke side bangs clear of eyes and jawline
+		# Iconic long Sasuke cheek-framing locks framing jawline cleanly clear of Sharingan/Rinnegan
 		for side in [-1.0, 1.0]:
 			var s_f: float = float(side)
-			var bang_mesh: ArrayMesh = MB.build_curved_horn(0.18, 0.032, 0.005, s_f * 0.008, 0.012, 7, 8)
+			var bang_mesh: ArrayMesh = MB.build_curved_horn(0.22, 0.032, 0.005, -s_f * 0.018, 0.015, 7, 8)
 			MB.add_mesh(
-				head_root,
+				hair_root,
 				bang_mesh,
 				hair_mat,
-				Vector3(s_f * 0.168, 0.378, 0.088),
-				Vector3(156.0, 0.0, s_f * 16.0)
+				Vector3(s_f * 0.158, 0.382, 0.102),
+				Vector3(162.0, 0.0, s_f * 12.0),
+				Vector3(1.25, 1.0, 0.55)
 			)
 
-	# --- HANDS: Right-hand GLB Kusanagi + Left-hand Crackling Chidori Lightning Claws ---
-	var chidori_core_mat: StandardMaterial3D = MB.make_glow_mat(Color(0.92, 0.99, 1.0), 3.4, 0.95)
+	# --- HANDS: Right-hand GLB Kusanagi + Left-hand Compact Crackling Chidori ---
+	var chidori_core_mat: StandardMaterial3D = MB.make_glow_mat(Color(0.84, 0.96, 1.0), 2.5, 0.92)
 	var chidori_shell_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(0.20, 0.78, 1.0),
-		Color(0.88, 0.99, 1.0),
-		0.60,
-		2.25,
+		Color(0.20, 0.72, 0.96),
+		Color(0.82, 0.96, 1.0),
+		0.52,
+		1.85,
 		3.6,
 		6.8
 	)
 	var chidori_arc_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(0.38, 0.90, 1.0),
-		Color(1.0, 1.0, 1.0),
-		0.88,
-		2.90,
+		Color(0.32, 0.84, 1.0),
+		Color(0.95, 0.99, 1.0),
+		0.84,
+		2.35,
 		5.2,
 		8.5
 	)
-	var wrist_tape_mat: ShaderMaterial = MB.make_toon_mat(Color(0.11, 0.14, 0.24), Color(0.36, 0.54, 0.88), 0.34, 0.012)
+	var wrist_tape_mat: ShaderMaterial = MB.make_toon_mat(Color(0.11, 0.14, 0.24), Color(0.32, 0.48, 0.78), 0.32, 0.012)
 
 	if l_hand != null:
-		MB.add_mesh(l_hand, MB.build_band_ring(0.048, 0.048, 0.095, 0.010, 14), wrist_tape_mat, Vector3(0.0, -0.095, -0.018))
-		MB.add_sphere(l_hand, 0.068, Vector3(0.0, 0.0, 0.07), chidori_core_mat)
-		MB.add_sphere(l_hand, 0.112, Vector3(0.0, 0.0, 0.08), chidori_shell_mat)
+		MB.add_mesh(l_hand, MB.build_band_ring(0.048, 0.048, 0.092, 0.010, 14), wrist_tape_mat, Vector3(0.0, -0.095, -0.018))
+		MB.add_sphere(l_hand, 0.042, Vector3(0.0, 0.012, 0.055), chidori_core_mat)
+		MB.add_sphere(l_hand, 0.072, Vector3(0.0, 0.012, 0.058), chidori_shell_mat)
 
 		var arc_sets: Array = [
 			PackedVector3Array([
-				Vector3(0.0, 0.04, 0.04),
-				Vector3(-0.038, 0.09, 0.14),
-				Vector3(0.030, 0.05, 0.25),
-				Vector3(-0.025, 0.09, 0.36),
-				Vector3(0.0, 0.03, 0.46),
+				Vector3(0.0, 0.02, 0.04),
+				Vector3(-0.032, 0.07, 0.12),
+				Vector3(0.024, 0.03, 0.21),
+				Vector3(-0.020, 0.06, 0.30),
+				Vector3(0.0, 0.02, 0.36),
 			]),
 			PackedVector3Array([
-				Vector3(-0.05, 0.01, 0.04),
-				Vector3(-0.11, 0.04, 0.15),
-				Vector3(-0.07, -0.03, 0.26),
-				Vector3(-0.12, 0.02, 0.35),
-				Vector3(-0.06, -0.02, 0.43),
+				Vector3(-0.04, 0.01, 0.04),
+				Vector3(-0.09, 0.03, 0.13),
+				Vector3(-0.05, -0.03, 0.22),
+				Vector3(-0.09, 0.01, 0.29),
+				Vector3(-0.04, -0.02, 0.34),
 			]),
 			PackedVector3Array([
-				Vector3(0.05, -0.02, 0.04),
-				Vector3(0.10, -0.06, 0.14),
-				Vector3(0.05, -0.01, 0.24),
-				Vector3(0.09, -0.07, 0.34),
-				Vector3(0.04, -0.04, 0.42),
+				Vector3(0.04, -0.01, 0.04),
+				Vector3(0.08, -0.05, 0.13),
+				Vector3(0.04, 0.01, 0.22),
+				Vector3(0.07, -0.05, 0.29),
+				Vector3(0.03, -0.03, 0.34),
 			]),
 			PackedVector3Array([
-				Vector3(-0.07, 0.06, -0.01),
-				Vector3(-0.01, 0.11, 0.06),
-				Vector3(0.08, 0.08, 0.10),
-				Vector3(0.10, -0.02, 0.04),
-				Vector3(0.04, -0.09, -0.02),
+				Vector3(-0.06, 0.04, -0.01),
+				Vector3(-0.01, 0.08, 0.05),
+				Vector3(0.06, 0.06, 0.08),
+				Vector3(0.08, -0.02, 0.02),
+				Vector3(0.03, -0.07, -0.02),
 			]),
 		]
-		var arc_rads := PackedFloat32Array([0.013, 0.015, 0.012, 0.010, 0.004])
+		var arc_rads := PackedFloat32Array([0.008, 0.009, 0.007, 0.006, 0.0025])
 		for a_idx in arc_sets.size():
 			var pts: PackedVector3Array = arc_sets[a_idx] as PackedVector3Array
 			MB.add_mesh(l_hand, MB.build_lofted_tube(pts, arc_rads, 6, true, true), chidori_arc_mat)
 
 	if r_hand != null:
-		MB.add_mesh(r_hand, MB.build_band_ring(0.048, 0.048, 0.095, 0.010, 14), wrist_tape_mat, Vector3(0.0, -0.095, -0.018))
+		MB.add_mesh(r_hand, MB.build_band_ring(0.048, 0.048, 0.092, 0.010, 14), wrist_tape_mat, Vector3(0.0, -0.095, -0.018))
 		var kusanagi_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/sword_kusanagi.glb", true, Color(1.0, 1.0, 1.0))
 		if kusanagi_glb != null:
-			kusanagi_glb.rotation_degrees = Vector3(90.0, -14.0, 0.0)
+			kusanagi_glb.rotation_degrees = Vector3(90.0, -8.0, 0.0)
 			r_hand.add_child(kusanagi_glb)
-		# Crisp Chidori lightning wisp coiling along Kusanagi blade
 		var blade_arc_pts := PackedVector3Array()
 		var blade_arc_rads := PackedFloat32Array()
 		for k in 11:
 			var u: float = float(k) / 10.0
 			var ang: float = u * TAU * 1.8
-			var rad: float = lerpf(0.040, 0.014, u)
+			var rad: float = lerpf(0.036, 0.012, u)
 			blade_arc_pts.append(Vector3(cos(ang) * rad, sin(ang) * rad, 0.12 + u * 0.96))
-			blade_arc_rads.append(maxf(0.003, 0.008 * sin(u * PI)))
-		MB.add_mesh(r_hand, MB.build_lofted_tube(blade_arc_pts, blade_arc_rads, 5, true, true), chidori_arc_mat, Vector3.ZERO, Vector3(0.0, -14.0, 0.0))
+			blade_arc_rads.append(maxf(0.0025, 0.006 * sin(u * PI)))
+		MB.add_mesh(r_hand, MB.build_lofted_tube(blade_arc_pts, blade_arc_rads, 5, true, true), chidori_arc_mat, Vector3.ZERO, Vector3(0.0, -8.0, 0.0))
 
-	# --- TORSO: Fitted Thick Purple Shimenawa Waist Rope + Empty Back Kusanagi Scabbard ---
+	# --- TORSO: Shippuden High Kimono Collar + Indigo Waist Apron (Tare) + Snug Shimenawa + Scabbard ---
 	if torso_root != null:
+		var kimono_white_mat: ShaderMaterial = MB.make_toon_mat(
+			Color(0.88, 0.90, 0.95), Color(0.98, 0.99, 1.0), 0.30, 0.014
+		)
+		var waist_indigo_mat: ShaderMaterial = MB.make_toon_mat(
+			Color(0.11, 0.15, 0.30), Color(0.28, 0.38, 0.64), 0.32, 0.014
+		)
 		var rope_mat: ShaderMaterial = MB.make_toon_mat(
-			Color(0.40, 0.22, 0.62),
-			Color(0.72, 0.55, 0.92),
-			0.40,
-			0.016
+			Color(0.38, 0.22, 0.58),
+			Color(0.66, 0.50, 0.84),
+			0.36,
+			0.015
 		)
 		var rope_dark_mat: ShaderMaterial = MB.make_toon_mat(
-			Color(0.28, 0.14, 0.48),
-			Color(0.58, 0.42, 0.80),
-			0.36,
+			Color(0.26, 0.14, 0.44),
+			Color(0.54, 0.38, 0.74),
+			0.34,
 			0.014
 		)
 
-		# Twin intertwined thick helical waist rope loops fitted around y = 0.03
+		# Shippuden Open-V High Kimono Collar framing Sasuke's neck + Proud V-neck Lapels + Chest Opening
+		# High crisp white Uchiha kimono standing collar (covering neck base cleanly so zero purple collar peeks!)
+		MB.add_mesh(torso_root, MB.build_curved_plate(0.110, 0.112, 235.0, 0.112, 0.018, 16, 3, 0.012), kimono_white_mat, Vector3(0.0, 0.464, -0.006), Vector3(0.0, 180.0, 0.0))
+		MB.add_mesh(torso_root, MB.build_curved_plate(0.136, 0.140, 215.0, 0.088, 0.014, 14, 2, 0.010), kimono_white_mat, Vector3(0.0, 0.455, -0.010), Vector3(0.0, 180.0, 0.0))
+		var skin_v_mat: ShaderMaterial = MB.make_toon_mat(Color(0.95, 0.79, 0.69), Color(1.0, 0.88, 0.79), 0.10, 0.0)
+		var chest_v := PackedVector3Array([
+			Vector3(0.0, 0.486, 0.096),
+			Vector3(0.0, 0.432, 0.138),
+			Vector3(0.0, 0.340, 0.162),
+			Vector3(0.0, 0.228, 0.168),
+		])
+		MB.add_mesh(torso_root, MB.build_lofted_tube(chest_v, PackedFloat32Array([0.052, 0.044, 0.026, 0.008]), 6, true, true, Vector2(1.35, 0.32)), skin_v_mat)
+		for side in [-1.0, 1.0]:
+			var s_f: float = float(side)
+			var lapel := PackedVector3Array([
+				Vector3(s_f * 0.098, 0.482, 0.088),
+				Vector3(s_f * 0.082, 0.415, 0.136),
+				Vector3(s_f * 0.056, 0.330, 0.160),
+				Vector3(0.0, 0.224, 0.172),
+			])
+			MB.add_mesh(torso_root, MB.build_lofted_tube(lapel, PackedFloat32Array([0.019, 0.020, 0.019, 0.014]), 7, true, true, Vector2(1.50, 0.42)), kimono_white_mat)
+
+		# Iconic Shippuden Navy-Indigo Waist Cloth Apron (Tare) tucked under Shimenawa rope!
+		MB.add_mesh(torso_root, MB.build_curved_plate(0.154, 0.128, 330.0, 0.31, 0.014, 18, 4, 0.044), waist_indigo_mat, Vector3(0.0, -0.145, 0.0), Vector3(0.0, 180.0, 0.0))
+
+		# Snug intertwined helical Shimenawa waist rope fitted tightly to waist (rx=0.158, rz=0.132)
 		var waist_segs: int = 24
 		for strand in 2:
 			var strand_pts := PackedVector3Array()
@@ -611,64 +643,64 @@ static func _build_sasuke(
 				var ang: float = t * TAU
 				var twist: float = sin(t * TAU * 6.0 + phase)
 				var twist_y: float = cos(t * TAU * 6.0 + phase)
-				var rx: float = 0.168 + twist * 0.012
-				var rz: float = 0.150 + twist * 0.011
-				strand_pts.append(Vector3(cos(ang) * rx, 0.030 + twist_y * 0.013, sin(ang) * rz))
-				strand_rads.append(0.032)
+				var rx: float = 0.158 + twist * 0.010
+				var rz: float = 0.132 + twist * 0.009
+				strand_pts.append(Vector3(cos(ang) * rx, 0.024 + twist_y * 0.011, sin(ang) * rz))
+				strand_rads.append(0.028)
 			var mat_use: ShaderMaterial = rope_mat if strand == 0 else rope_dark_mat
 			MB.add_mesh(torso_root, MB.build_lofted_tube(strand_pts, strand_rads, 9, false, false), mat_use)
 
-		# Iconic braided Shimenawa bow knot at lower back (z = -0.175)
-		MB.add_sphere(torso_root, 0.052, Vector3(0.0, 0.032, -0.172), rope_mat, Vector3(1.15, 0.95, 0.95))
+		# Flush braided Shimenawa bow knot hugging lower back (z = -0.156, zero protruding gap!)
+		MB.add_sphere(torso_root, 0.046, Vector3(0.0, 0.024, -0.152), rope_mat, Vector3(1.12, 0.92, 0.88))
 		for side in [-1.0, 1.0]:
 			var s_f: float = float(side)
 			var loop_pts := PackedVector3Array([
-				Vector3(s_f * 0.016, 0.040, -0.172),
-				Vector3(s_f * 0.100, 0.105, -0.210),
-				Vector3(s_f * 0.160, 0.050, -0.230),
-				Vector3(s_f * 0.120, -0.038, -0.215),
-				Vector3(s_f * 0.022, 0.008, -0.172),
+				Vector3(s_f * 0.014, 0.032, -0.154),
+				Vector3(s_f * 0.078, 0.075, -0.172),
+				Vector3(s_f * 0.118, 0.032, -0.178),
+				Vector3(s_f * 0.088, -0.028, -0.172),
+				Vector3(s_f * 0.018, 0.004, -0.154),
 			])
-			var loop_rads := PackedFloat32Array([0.030, 0.036, 0.038, 0.034, 0.028])
+			var loop_rads := PackedFloat32Array([0.025, 0.029, 0.030, 0.027, 0.024])
 			MB.add_mesh(torso_root, MB.build_lofted_tube(loop_pts, loop_rads, 8, true, true), rope_mat)
 
 			var hang_pts := PackedVector3Array([
-				Vector3(s_f * 0.028, 0.008, -0.178),
-				Vector3(s_f * 0.068, -0.095, -0.205),
-				Vector3(s_f * 0.092, -0.215, -0.220),
-				Vector3(s_f * 0.105, -0.315, -0.225),
+				Vector3(s_f * 0.024, 0.004, -0.156),
+				Vector3(s_f * 0.054, -0.095, -0.174),
+				Vector3(s_f * 0.072, -0.205, -0.184),
+				Vector3(s_f * 0.082, -0.295, -0.188),
 			])
-			var hang_rads := PackedFloat32Array([0.032, 0.035, 0.030, 0.015])
+			var hang_rads := PackedFloat32Array([0.026, 0.028, 0.024, 0.012])
 			MB.add_mesh(torso_root, MB.build_lofted_tube(hang_pts, hang_rads, 8, true, true), rope_dark_mat)
 
-		# Sleek empty black Kusanagi scabbard slung horizontally across lower back (sword is drawn in right hand!)
+		# Empty black Kusanagi scabbard resting neatly above Shimenawa bow (no overlap!)
 		var scabbard_root := Node3D.new()
-		scabbard_root.position = Vector3(0.02, 0.045, -0.205)
-		scabbard_root.rotation_degrees = Vector3(0.0, 0.0, 9.0)
+		scabbard_root.position = Vector3(0.02, 0.084, -0.184)
+		scabbard_root.rotation_degrees = Vector3(0.0, 0.0, 8.0)
 		torso_root.add_child(scabbard_root)
 
 		var saya_mat: ShaderMaterial = MB.make_toon_mat(
 			Color(0.075, 0.082, 0.115),
-			Color(0.38, 0.45, 0.64),
-			0.44,
+			Color(0.34, 0.42, 0.60),
+			0.40,
 			0.014
 		)
-		var trim_metal: StandardMaterial3D = MB.make_metal_mat(Color(0.76, 0.80, 0.88), 0.90, 0.18, Color(-1.0, 0.0, 0.0), 0.0, 0.008)
-		var uchiha_red: ShaderMaterial = MB.make_toon_mat(Color(0.84, 0.10, 0.12), Color(1.0, 0.42, 0.42), 0.35, 0.005)
-		var uchiha_white: ShaderMaterial = MB.make_toon_mat(Color(0.95, 0.96, 0.99), Color.WHITE, 0.25, 0.005)
+		var trim_metal: StandardMaterial3D = MB.make_metal_mat(Color(0.76, 0.80, 0.88), 0.88, 0.20, Color(-1.0, 0.0, 0.0), 0.0, 0.008)
+		var uchiha_red: ShaderMaterial = MB.make_toon_mat(Color(0.78, 0.10, 0.12), Color(0.95, 0.38, 0.38), 0.34, 0.005)
+		var uchiha_white: ShaderMaterial = MB.make_toon_mat(Color(0.93, 0.94, 0.97), Color.WHITE, 0.25, 0.005)
 
 		var saya_pts := PackedVector3Array([
-			Vector3(-0.56, 0.0, 0.0),
-			Vector3(-0.20, 0.0, 0.0),
+			Vector3(-0.54, 0.0, 0.0),
+			Vector3(-0.18, 0.0, 0.0),
 			Vector3(0.16, 0.0, 0.0),
-			Vector3(0.30, 0.0, 0.0),
+			Vector3(0.28, 0.0, 0.0),
 		])
-		var saya_rads := PackedFloat32Array([0.022, 0.027, 0.028, 0.029])
+		var saya_rads := PackedFloat32Array([0.020, 0.024, 0.025, 0.026])
 		MB.add_mesh(scabbard_root, MB.build_lofted_tube(saya_pts, saya_rads, 10, true, true, Vector2(0.56, 1.38)), saya_mat)
-		MB.add_cyl(scabbard_root, 0.032, 0.032, 0.038, Vector3(0.305, 0.0, 0.0), trim_metal, Vector3(0.0, 0.0, 90.0), 12)
-		MB.add_cyl(scabbard_root, 0.025, 0.021, 0.044, Vector3(-0.565, 0.0, 0.0), trim_metal, Vector3(0.0, 0.0, 90.0), 12)
-		MB.add_sphere(scabbard_root, 0.016, Vector3(0.24, 0.008, -0.022), uchiha_red, Vector3(1.0, 0.9, 0.45))
-		MB.add_sphere(scabbard_root, 0.012, Vector3(0.24, -0.007, -0.022), uchiha_white, Vector3(0.95, 0.8, 0.45))
+		MB.add_cyl(scabbard_root, 0.028, 0.028, 0.036, Vector3(0.285, 0.0, 0.0), trim_metal, Vector3(0.0, 0.0, 90.0), 12)
+		MB.add_cyl(scabbard_root, 0.022, 0.018, 0.042, Vector3(-0.545, 0.0, 0.0), trim_metal, Vector3(0.0, 0.0, 90.0), 12)
+		MB.add_sphere(scabbard_root, 0.015, Vector3(0.22, 0.007, -0.020), uchiha_red, Vector3(1.0, 0.9, 0.45))
+		MB.add_sphere(scabbard_root, 0.011, Vector3(0.22, -0.006, -0.020), uchiha_white, Vector3(0.95, 0.8, 0.45))
 
 
 # ==============================================================================
@@ -683,58 +715,58 @@ static func _build_naruto(
 	r_hand: Node3D
 ) -> void:
 	var naruto_orange_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.98, 0.45, 0.07),
-		Color(1.0, 0.78, 0.36),
-		0.42,
+		Color(0.88, 0.42, 0.08),
+		Color(0.98, 0.72, 0.34),
+		0.36,
 		0.014
 	)
 	var black_cloth_mat: ShaderMaterial = MB.make_toon_mat(
 		Color(0.09, 0.10, 0.14),
-		Color(0.34, 0.38, 0.48),
-		0.34,
+		Color(0.30, 0.34, 0.44),
+		0.32,
 		0.013
 	)
 
-	# --- HEAD: Black-Orange Konoha Headband + Spiky Golden-Blonde Hair + Sage Accents ---
+	# --- HEAD: Shippuden Black Konoha Headband + Full Golden-Blonde Spiky Hair (ZERO Bald Gaps!) ---
 	if head_root != null:
+		var hair_root := Node3D.new()
+		hair_root.name = "NarutoSageHair"
+		head_root.add_child(hair_root)
+
 		_add_shinobi_headband(head_root, Color(0.09, 0.10, 0.14), false, "konoha")
 
-		# Crisp Naruto-orange trim piping along top and bottom rim of the black headband
-		var trim_ring: ArrayMesh = MB.build_band_ring(0.210, 0.204, 0.014, 0.020, 24)
-		MB.add_mesh(head_root, trim_ring, naruto_orange_mat, Vector3(0.0, 0.474, -0.008), Vector3.ZERO, Vector3(0.92, 1.0, 1.14))
-		MB.add_mesh(head_root, trim_ring, naruto_orange_mat, Vector3(0.0, 0.390, -0.008), Vector3.ZERO, Vector3(0.92, 1.0, 1.14))
-
 		var blonde_mat: ShaderMaterial = MB.make_toon_mat(
-			Color(0.98, 0.80, 0.16),
-			Color(1.0, 0.96, 0.62),
-			0.46,
-			0.016
+			Color(0.90, 0.70, 0.18),
+			Color(0.99, 0.90, 0.50),
+			0.38,
+			0.015
 		)
-		# Golden-blonde skull hair dome + Shippuden radial outward/swept spikes wrapping above, beside & behind headband
-		MB.add_mesh(
-			head_root,
-			MB.build_band_ring(0.184, 0.168, 0.088, 0.024, 18),
-			blonde_mat,
-			Vector3(0.0, 0.462, -0.012),
-			Vector3(0.0, 0.0, 0.0),
-			Vector3(0.95, 1.0, 1.12)
-		)
-		MB.add_sphere(head_root, 0.156, Vector3(0.0, 0.474, -0.016), blonde_mat, Vector3(1.06, 0.52, 1.16))
+		# Full skull, occipital & nape golden hair domes so zero dark gaps or bald spots appear anywhere
+		MB.add_sphere(hair_root, 0.194, Vector3(0.0, 0.415, -0.022), blonde_mat, Vector3(1.05, 0.88, 1.15))
+		MB.add_sphere(hair_root, 0.182, Vector3(0.0, 0.310, -0.094), blonde_mat, Vector3(1.03, 1.00, 1.00))
+		MB.add_sphere(hair_root, 0.144, Vector3(0.0, 0.220, -0.116), blonde_mat, Vector3(0.98, 0.84, 0.88))
 
 		var spike_specs: Array = [
-			{"pos": Vector3(0.0, 0.515, -0.025), "rot": Vector3(-42.0, 0.0, 0.0), "len": 0.24, "r": 0.052, "cx": 0.0, "cz": -0.08},
-			{"pos": Vector3(-0.088, 0.495, -0.010), "rot": Vector3(-28.0, -18.0, 48.0), "len": 0.23, "r": 0.048, "cx": -0.06, "cz": -0.06},
-			{"pos": Vector3(0.088, 0.495, -0.010), "rot": Vector3(-28.0, 18.0, -48.0), "len": 0.23, "r": 0.048, "cx": 0.06, "cz": -0.06},
-			{"pos": Vector3(-0.152, 0.445, -0.025), "rot": Vector3(-16.0, -24.0, 74.0), "len": 0.21, "r": 0.044, "cx": -0.06, "cz": -0.05},
-			{"pos": Vector3(0.152, 0.445, -0.025), "rot": Vector3(-16.0, 24.0, -74.0), "len": 0.21, "r": 0.044, "cx": 0.06, "cz": -0.05},
-			{"pos": Vector3(0.0, 0.470, -0.145), "rot": Vector3(-68.0, 0.0, 0.0), "len": 0.25, "r": 0.052, "cx": 0.0, "cz": -0.09},
-			{"pos": Vector3(-0.105, 0.440, -0.145), "rot": Vector3(-64.0, -22.0, 38.0), "len": 0.23, "r": 0.046, "cx": -0.05, "cz": -0.08},
-			{"pos": Vector3(0.105, 0.440, -0.145), "rot": Vector3(-64.0, 22.0, -38.0), "len": 0.23, "r": 0.046, "cx": 0.05, "cz": -0.08},
-			{"pos": Vector3(-0.125, 0.345, -0.165), "rot": Vector3(-96.0, -24.0, 32.0), "len": 0.19, "r": 0.040, "cx": -0.03, "cz": -0.05},
-			{"pos": Vector3(0.125, 0.345, -0.165), "rot": Vector3(-96.0, 24.0, -32.0), "len": 0.19, "r": 0.040, "cx": 0.03, "cz": -0.05},
-			{"pos": Vector3(-0.072, 0.460, 0.140), "rot": Vector3(82.0, -16.0, 22.0), "len": 0.14, "r": 0.032, "cx": -0.02, "cz": 0.015},
-			{"pos": Vector3(0.0, 0.470, 0.150), "rot": Vector3(84.0, 0.0, 0.0), "len": 0.15, "r": 0.034, "cx": 0.0, "cz": 0.015},
-			{"pos": Vector3(0.072, 0.460, 0.140), "rot": Vector3(82.0, 16.0, -22.0), "len": 0.14, "r": 0.032, "cx": 0.02, "cz": 0.015},
+			{"pos": Vector3(0.0, 0.525, 0.005), "rot": Vector3(-22.0, 0.0, 0.0), "len": 0.26, "r": 0.058, "cx": 0.0, "cz": -0.06},
+			{"pos": Vector3(-0.045, 0.522, 0.015), "rot": Vector3(-16.0, -8.0, 18.0), "len": 0.23, "r": 0.052, "cx": -0.02, "cz": -0.04},
+			{"pos": Vector3(0.045, 0.522, 0.015), "rot": Vector3(-16.0, 8.0, -18.0), "len": 0.23, "r": 0.052, "cx": 0.02, "cz": -0.04},
+			{"pos": Vector3(0.0, 0.508, -0.032), "rot": Vector3(-42.0, 0.0, 0.0), "len": 0.24, "r": 0.056, "cx": 0.0, "cz": -0.08},
+			{"pos": Vector3(0.0, 0.514, 0.048), "rot": Vector3(-12.0, 0.0, 0.0), "len": 0.21, "r": 0.050, "cx": 0.0, "cz": -0.05},
+			{"pos": Vector3(-0.070, 0.506, 0.055), "rot": Vector3(-12.0, -14.0, 32.0), "len": 0.20, "r": 0.048, "cx": -0.04, "cz": -0.04},
+			{"pos": Vector3(0.070, 0.506, 0.055), "rot": Vector3(-12.0, 14.0, -32.0), "len": 0.20, "r": 0.048, "cx": 0.04, "cz": -0.04},
+			{"pos": Vector3(-0.086, 0.490, -0.010), "rot": Vector3(-26.0, -18.0, 46.0), "len": 0.23, "r": 0.052, "cx": -0.06, "cz": -0.06},
+			{"pos": Vector3(0.086, 0.490, -0.010), "rot": Vector3(-26.0, 18.0, -46.0), "len": 0.23, "r": 0.052, "cx": 0.06, "cz": -0.06},
+			{"pos": Vector3(-0.148, 0.442, -0.025), "rot": Vector3(-16.0, -24.0, 72.0), "len": 0.21, "r": 0.048, "cx": -0.06, "cz": -0.05},
+			{"pos": Vector3(0.148, 0.442, -0.025), "rot": Vector3(-16.0, 24.0, -72.0), "len": 0.21, "r": 0.048, "cx": 0.06, "cz": -0.05},
+			{"pos": Vector3(0.0, 0.465, -0.140), "rot": Vector3(-68.0, 0.0, 0.0), "len": 0.25, "r": 0.056, "cx": 0.0, "cz": -0.09},
+			{"pos": Vector3(-0.102, 0.435, -0.140), "rot": Vector3(-64.0, -22.0, 38.0), "len": 0.23, "r": 0.050, "cx": -0.05, "cz": -0.08},
+			{"pos": Vector3(0.102, 0.435, -0.140), "rot": Vector3(-64.0, 22.0, -38.0), "len": 0.23, "r": 0.050, "cx": 0.05, "cz": -0.08},
+			{"pos": Vector3(-0.115, 0.335, -0.165), "rot": Vector3(-102.0, -22.0, 30.0), "len": 0.19, "r": 0.044, "cx": -0.03, "cz": -0.05},
+			{"pos": Vector3(0.115, 0.335, -0.165), "rot": Vector3(-102.0, 22.0, -30.0), "len": 0.19, "r": 0.044, "cx": 0.03, "cz": -0.05},
+			{"pos": Vector3(0.0, 0.305, -0.185), "rot": Vector3(-118.0, 0.0, 0.0), "len": 0.20, "r": 0.048, "cx": 0.0, "cz": -0.06},
+			{"pos": Vector3(-0.072, 0.456, 0.138), "rot": Vector3(84.0, -16.0, 22.0), "len": 0.14, "r": 0.036, "cx": -0.02, "cz": 0.015},
+			{"pos": Vector3(0.0, 0.466, 0.148), "rot": Vector3(86.0, 0.0, 0.0), "len": 0.15, "r": 0.038, "cx": 0.0, "cz": 0.015},
+			{"pos": Vector3(0.072, 0.456, 0.138), "rot": Vector3(84.0, 16.0, -22.0), "len": 0.14, "r": 0.036, "cx": 0.02, "cz": 0.015},
 		]
 		for s_idx in spike_specs.size():
 			var sp: Dictionary = spike_specs[s_idx]
@@ -747,49 +779,46 @@ static func _build_naruto(
 				7,
 				9
 			)
-			MB.add_mesh(head_root, sp_mesh, blonde_mat, sp["pos"] as Vector3, sp["rot"] as Vector3)
+			MB.add_mesh(hair_root, sp_mesh, blonde_mat, sp["pos"] as Vector3, sp["rot"] as Vector3)
 
-		# Cheek-framing golden bangs (whiskers & eyes are crisply painted via face_naruto.png!)
 		for side in [-1.0, 1.0]:
 			var s_f: float = float(side)
-			var frame_mesh: ArrayMesh = MB.build_curved_horn(0.17, 0.030, 0.005, -s_f * 0.025, 0.025, 6, 8)
+			var frame_mesh: ArrayMesh = MB.build_curved_horn(0.16, 0.028, 0.005, -s_f * 0.022, 0.020, 6, 8)
 			MB.add_mesh(
-				head_root,
+				hair_root,
 				frame_mesh,
 				blonde_mat,
-				Vector3(s_f * 0.155, 0.375, 0.118),
+				Vector3(s_f * 0.154, 0.378, 0.115),
 				Vector3(160.0, 0.0, s_f * 16.0)
 			)
 
-	# --- RIGHT HAND: Swirling Layered Rasengan (Core + 3 Intersecting Tilted Spiral Ribbons) ---
+	# --- RIGHT HAND: Compact Intense Swirling Rasengan (no oversized chest-blocking beachball!) ---
 	if r_hand != null:
 		var ras_root := Node3D.new()
-		ras_root.position = Vector3(0.0, 0.02, 0.145)
+		ras_root.position = Vector3(0.0, 0.018, 0.105)
 		r_hand.add_child(ras_root)
 
-		var ras_core_mat: StandardMaterial3D = MB.make_glow_mat(Color(0.86, 0.98, 1.0), 3.1, 0.96)
+		var ras_core_mat: StandardMaterial3D = MB.make_glow_mat(Color(0.80, 0.96, 1.0), 2.5, 0.94)
 		var ras_mid_mat: ShaderMaterial = MB.make_aura_mat(
-			Color(0.18, 0.72, 1.0),
-			Color(0.84, 0.98, 1.0),
-			0.58,
-			2.1,
+			Color(0.18, 0.68, 0.96),
+			Color(0.80, 0.96, 1.0),
+			0.54,
+			1.85,
 			3.8,
 			5.5
 		)
 		var ras_ribbon_mat: ShaderMaterial = MB.make_aura_mat(
-			Color(0.42, 0.88, 1.0),
-			Color(1.0, 1.0, 1.0),
-			0.88,
-			2.6,
+			Color(0.38, 0.84, 1.0),
+			Color(0.96, 0.99, 1.0),
+			0.84,
+			2.25,
 			5.2,
 			6.6
 		)
 
-		# Inner radiant core + swirling mid chakra sphere
-		MB.add_sphere(ras_root, 0.092, Vector3.ZERO, ras_core_mat)
-		MB.add_sphere(ras_root, 0.152, Vector3.ZERO, ras_mid_mat)
+		MB.add_sphere(ras_root, 0.044, Vector3.ZERO, ras_core_mat)
+		MB.add_sphere(ras_root, 0.076, Vector3.ZERO, ras_mid_mat)
 
-		# 3 intersecting tilted 3D wind-chakra spiral ribbons wrapping around the Rasengan sphere
 		var spiral_tilts: Array[Vector3] = [
 			Vector3(24.0, 0.0, 14.0),
 			Vector3(-36.0, 58.0, -28.0),
@@ -799,7 +828,7 @@ static func _build_naruto(
 			var ribbon_pts := PackedVector3Array()
 			var ribbon_rads := PackedFloat32Array()
 			var steps: int = 20
-			var rad_shell: float = 0.168 + float(t_idx) * 0.016
+			var rad_shell: float = 0.084 + float(t_idx) * 0.008
 			for k in steps + 1:
 				var u: float = float(k) / float(steps)
 				var phi: float = u * TAU * 1.45
@@ -807,21 +836,20 @@ static func _build_naruto(
 				var r_ring: float = cos(lat) * rad_shell
 				ribbon_pts.append(Vector3(cos(phi) * r_ring, sin(lat) * rad_shell, sin(phi) * r_ring))
 				var taper: float = sin(u * PI)
-				ribbon_rads.append(maxf(0.005, 0.022 * taper))
+				ribbon_rads.append(maxf(0.003, 0.009 * taper))
 			var rib_mesh: ArrayMesh = MB.build_lofted_tube(ribbon_pts, ribbon_rads, 7, true, true, Vector2(2.2, 0.34))
 			MB.add_mesh(ras_root, rib_mesh, ras_ribbon_mat, Vector3.ZERO, spiral_tilts[t_idx])
 
-		# 2 outer loose wind-vortex streaks peeling slightly off the Rasengan surface
 		for w_idx in 2:
 			var wf: float = -1.0 if w_idx == 0 else 1.0
 			var wisp_pts := PackedVector3Array([
-				Vector3(wf * 0.18, -0.05, 0.04),
-				Vector3(wf * 0.14, 0.10, 0.14),
-				Vector3(0.0, 0.21, 0.06),
-				Vector3(-wf * 0.17, 0.14, -0.09),
-				Vector3(-wf * 0.22, -0.03, -0.11),
+				Vector3(wf * 0.090, -0.025, 0.02),
+				Vector3(wf * 0.070, 0.052, 0.070),
+				Vector3(0.0, 0.105, 0.030),
+				Vector3(-wf * 0.085, 0.070, -0.045),
+				Vector3(-wf * 0.108, -0.015, -0.055),
 			])
-			var wisp_rads := PackedFloat32Array([0.006, 0.015, 0.017, 0.012, 0.004])
+			var wisp_rads := PackedFloat32Array([0.003, 0.008, 0.009, 0.006, 0.002])
 			MB.add_mesh(
 				ras_root,
 				MB.build_lofted_tube(wisp_pts, wisp_rads, 6, true, true, Vector2(1.9, 0.32)),
@@ -830,124 +858,147 @@ static func _build_naruto(
 				Vector3(float(w_idx) * 52.0, float(w_idx) * 35.0, 0.0)
 			)
 
-	# Sleek black-and-orange shinobi wrist cuffs on actual wrists (y = -0.10)
 	for hand_node in [l_hand, r_hand]:
 		var h_n: Node3D = hand_node as Node3D
 		if h_n != null:
 			MB.add_mesh(h_n, MB.build_band_ring(0.048, 0.048, 0.088, 0.010, 14), black_cloth_mat, Vector3(0.0, -0.095, -0.018))
 			MB.add_mesh(h_n, MB.build_band_ring(0.050, 0.050, 0.020, 0.011, 14), naruto_orange_mat, Vector3(0.0, -0.055, -0.018))
 
-	# --- BACK: Iconic Giant Mount Myoboku Sage Scroll strapped diagonally ---
+	# --- BACK: Proportioned Mount Myoboku Sage Scroll + Shippuden Jacket Collar ---
 	if back_root != null:
 		var scroll_root := Node3D.new()
-		scroll_root.position = Vector3(0.0, -0.02, -0.145)
-		scroll_root.rotation_degrees = Vector3(0.0, 0.0, -34.0)
+		scroll_root.position = Vector3(0.0, -0.03, -0.115)
+		scroll_root.rotation_degrees = Vector3(0.0, 0.0, -36.0)
 		back_root.add_child(scroll_root)
 
 		var scroll_red_mat: ShaderMaterial = MB.make_toon_mat(
-			Color(0.76, 0.10, 0.12),
-			Color(1.0, 0.44, 0.36),
-			0.40,
-			0.018
+			Color(0.68, 0.10, 0.12),
+			Color(0.94, 0.40, 0.34),
+			0.36,
+			0.015
 		)
 		var parchment_mat: ShaderMaterial = MB.make_toon_mat(
-			Color(0.95, 0.89, 0.70),
-			Color(1.0, 0.98, 0.88),
-			0.32,
-			0.012
-		)
-		var wood_mat: ShaderMaterial = MB.make_toon_mat(
-			Color(0.24, 0.13, 0.07),
-			Color(0.56, 0.36, 0.20),
-			0.35,
-			0.013
-		)
-		var gold_mat: StandardMaterial3D = MB.make_metal_mat(
-			Color(0.96, 0.76, 0.22),
-			0.86,
-			0.22,
-			Color(0.58, 0.40, 0.08),
-			0.22,
-			0.012
-		)
-
-		# Main rolled crimson cloth scroll body
-		MB.add_cyl(scroll_root, 0.154, 0.154, 0.84, Vector3.ZERO, scroll_red_mat, Vector3.ZERO, 20)
-		# Cream-gold rolled parchment protruding cleanly from both ends
-		MB.add_cyl(scroll_root, 0.130, 0.130, 0.90, Vector3.ZERO, parchment_mat, Vector3.ZERO, 18)
-
-		# Ornate golden trim bands near both ends & center medallion collar
-		var end_ring: ArrayMesh = MB.build_band_ring(0.148, 0.148, 0.068, 0.015, 20)
-		MB.add_mesh(scroll_root, end_ring, gold_mat, Vector3(0.0, 0.34, 0.0))
-		MB.add_mesh(scroll_root, end_ring, gold_mat, Vector3(0.0, -0.34, 0.0))
-		var center_ring: ArrayMesh = MB.build_band_ring(0.150, 0.150, 0.090, 0.014, 20)
-		MB.add_mesh(scroll_root, center_ring, black_cloth_mat, Vector3(0.0, 0.0, 0.0))
-		var seal_ring: ArrayMesh = MB.build_band_ring(0.154, 0.154, 0.022, 0.016, 20)
-		MB.add_mesh(scroll_root, seal_ring, gold_mat, Vector3(0.0, 0.052, 0.0))
-		MB.add_mesh(scroll_root, seal_ring, gold_mat, Vector3(0.0, -0.052, 0.0))
-
-		# Ornate dark-wood end spindles + sculpted golden domed end caps
-		for end_sign in [-1.0, 1.0]:
-			var es: float = float(end_sign)
-			MB.add_cyl(scroll_root, 0.052, 0.052, 0.18, Vector3(0.0, es * 0.49, 0.0), wood_mat, Vector3.ZERO, 14)
-			MB.add_cyl(scroll_root, 0.068, 0.068, 0.036, Vector3(0.0, es * 0.565, 0.0), gold_mat, Vector3.ZERO, 14)
-			MB.add_sphere(scroll_root, 0.060, Vector3(0.0, es * 0.595, 0.0), gold_mat, Vector3(1.0, 0.85, 1.0))
-
-		# Standing Shippuden shinobi jacket collar rising behind/beside the neck
-		var collar_pts := PackedVector3Array([
-			Vector3(-0.135, 0.15, 0.145),
-			Vector3(-0.165, 0.17, 0.055),
-			Vector3(0.0, 0.20, -0.025),
-			Vector3(0.165, 0.17, 0.055),
-			Vector3(0.135, 0.15, 0.145),
-		])
-		var collar_rads := PackedFloat32Array([0.026, 0.036, 0.044, 0.036, 0.026])
-		MB.add_mesh(back_root, MB.build_lofted_tube(collar_pts, collar_rads, 8, true, true, Vector2(0.85, 1.35)), black_cloth_mat)
-		var trim_collar := PackedVector3Array([
-			Vector3(-0.138, 0.18, 0.145),
-			Vector3(-0.168, 0.205, 0.055),
-			Vector3(0.0, 0.238, -0.025),
-			Vector3(0.168, 0.205, 0.055),
-			Vector3(0.138, 0.18, 0.145),
-		])
-		var trim_rads := PackedFloat32Array([0.012, 0.014, 0.016, 0.014, 0.012])
-		MB.add_mesh(back_root, MB.build_lofted_tube(trim_collar, trim_rads, 6, true, true), naruto_orange_mat)
-
-	# --- TORSO: Braided White-Gold Diagonal Shoulder Strap ---
-	if torso_root != null:
-		var strap_white_mat: ShaderMaterial = MB.make_toon_mat(
-			Color(0.96, 0.94, 0.88),
-			Color(1.0, 0.98, 0.92),
-			0.32,
-			0.012
-		)
-		var strap_gold_mat: ShaderMaterial = MB.make_toon_mat(
-			Color(0.92, 0.74, 0.24),
-			Color(1.0, 0.92, 0.55),
-			0.40,
+			Color(0.90, 0.84, 0.66),
+			Color(0.98, 0.95, 0.84),
+			0.30,
 			0.011
 		)
-		var strap_base_pts := PackedVector3Array([
-			Vector3(-0.175, 0.445, -0.08),
-			Vector3(-0.180, 0.455, 0.04),
-			Vector3(-0.115, 0.345, 0.145),
-			Vector3(0.010, 0.205, 0.156),
-			Vector3(0.125, 0.075, 0.138),
-			Vector3(0.165, 0.030, 0.02),
-			Vector3(0.130, 0.055, -0.14),
-			Vector3(-0.020, 0.225, -0.18),
-			Vector3(-0.175, 0.445, -0.08),
+		var wood_mat: ShaderMaterial = MB.make_toon_mat(
+			Color(0.22, 0.12, 0.07),
+			Color(0.50, 0.32, 0.18),
+			0.32,
+			0.012
+		)
+		var gold_mat: StandardMaterial3D = MB.make_metal_mat(
+			Color(0.88, 0.70, 0.22),
+			0.84,
+			0.24,
+			Color(0.52, 0.36, 0.08),
+			0.16,
+			0.011
+		)
+
+		# Sleek proportioned Sage Scroll (radius 0.088 instead of bulky 0.154 oil drum!)
+		MB.add_cyl(scroll_root, 0.088, 0.088, 0.58, Vector3.ZERO, scroll_red_mat, Vector3.ZERO, 18)
+		MB.add_cyl(scroll_root, 0.074, 0.074, 0.63, Vector3.ZERO, parchment_mat, Vector3.ZERO, 16)
+
+		var end_ring: ArrayMesh = MB.build_band_ring(0.086, 0.086, 0.044, 0.010, 18)
+		MB.add_mesh(scroll_root, end_ring, gold_mat, Vector3(0.0, 0.24, 0.0))
+		MB.add_mesh(scroll_root, end_ring, gold_mat, Vector3(0.0, -0.24, 0.0))
+		var center_ring: ArrayMesh = MB.build_band_ring(0.087, 0.087, 0.062, 0.010, 18)
+		MB.add_mesh(scroll_root, center_ring, black_cloth_mat, Vector3(0.0, 0.0, 0.0))
+		var seal_ring: ArrayMesh = MB.build_band_ring(0.090, 0.090, 0.015, 0.011, 18)
+		MB.add_mesh(scroll_root, seal_ring, gold_mat, Vector3(0.0, 0.036, 0.0))
+		MB.add_mesh(scroll_root, seal_ring, gold_mat, Vector3(0.0, -0.036, 0.0))
+
+		for end_sign in [-1.0, 1.0]:
+			var es: float = float(end_sign)
+			MB.add_cyl(scroll_root, 0.032, 0.032, 0.12, Vector3(0.0, es * 0.34, 0.0), wood_mat, Vector3.ZERO, 12)
+			MB.add_cyl(scroll_root, 0.042, 0.042, 0.026, Vector3(0.0, es * 0.395, 0.0), gold_mat, Vector3.ZERO, 12)
+			MB.add_sphere(scroll_root, 0.036, Vector3(0.0, es * 0.415, 0.0), gold_mat, Vector3(1.0, 0.85, 1.0))
+
+		# Standing Shippuden black-orange jacket collar hugging neck cleanly
+		var collar_pts := PackedVector3Array([
+			Vector3(-0.115, 0.14, 0.135),
+			Vector3(-0.145, 0.17, 0.045),
+			Vector3(0.0, 0.195, -0.025),
+			Vector3(0.145, 0.17, 0.045),
+			Vector3(0.115, 0.14, 0.135),
 		])
-		# Two slightly braided strands (white + gold) hugging torso snugly over left shoulder & right hip
+		var collar_rads := PackedFloat32Array([0.022, 0.030, 0.036, 0.030, 0.022])
+		MB.add_mesh(back_root, MB.build_lofted_tube(collar_pts, collar_rads, 8, true, true, Vector2(0.85, 1.25)), black_cloth_mat)
+		var trim_collar := PackedVector3Array([
+			Vector3(-0.118, 0.165, 0.135),
+			Vector3(-0.148, 0.195, 0.045),
+			Vector3(0.0, 0.224, -0.025),
+			Vector3(0.148, 0.195, 0.045),
+			Vector3(0.118, 0.165, 0.135),
+		])
+		MB.add_mesh(back_root, MB.build_lofted_tube(trim_collar, PackedFloat32Array([0.010, 0.012, 0.014, 0.012, 0.010]), 6, true, true), naruto_orange_mat)
+
+	# --- TORSO: Sculpted Shippuden Black Shoulder Yoke Straps (Zero Chest Clipping) + Zipper + Scroll Strap ---
+	if torso_root != null:
+		# Clean arched black yoke bands over shoulders/clavicles + center zipper seam (zero curved_plate chest z-fighting!)
+		for yoke_z in [0.150, -0.158]:
+			var yz: float = float(yoke_z)
+			var is_front: bool = (yz > 0.0)
+			var y_top: float = 0.448 if is_front else 0.440
+			var y_mid: float = 0.415 if is_front else 0.398
+			var yoke_pts := PackedVector3Array([
+				Vector3(-0.188, y_top, yz * 0.52),
+				Vector3(-0.115, y_mid, yz * 0.94),
+				Vector3(0.0, y_mid - 0.015, yz * 1.05),
+				Vector3(0.115, y_mid, yz * 0.94),
+				Vector3(0.188, y_top, yz * 0.52),
+			])
+			MB.add_mesh(torso_root, MB.build_lofted_tube(yoke_pts, PackedFloat32Array([0.022, 0.028, 0.032, 0.028, 0.022]), 7, true, true, Vector2(1.4, 0.42)), black_cloth_mat)
+		for side in [-1.0, 1.0]:
+			var sh_cap := PackedVector3Array([
+				Vector3(side * 0.165, 0.455, 0.090),
+				Vector3(side * 0.190, 0.455, 0.0),
+				Vector3(side * 0.165, 0.450, -0.090),
+			])
+			MB.add_mesh(torso_root, MB.build_lofted_tube(sh_cap, PackedFloat32Array([0.024, 0.028, 0.024]), 7, true, true, Vector2(1.5, 0.45)), black_cloth_mat)
+		var zip_pts := PackedVector3Array([
+			Vector3(0.0, 0.43, 0.156),
+			Vector3(0.0, 0.24, 0.168),
+			Vector3(0.0, 0.05, 0.150),
+		])
+		MB.add_mesh(torso_root, MB.build_lofted_tube(zip_pts, PackedFloat32Array([0.008, 0.009, 0.008]), 6, true, true), black_cloth_mat)
+		MB.add_mesh(torso_root, MB.build_curved_plate(0.156, 0.130, 355.0, 0.042, 0.010, 18, 2, 0.003), black_cloth_mat, Vector3(0.0, 0.028, 0.0))
+
+		var strap_white_mat: ShaderMaterial = MB.make_toon_mat(
+			Color(0.92, 0.89, 0.80),
+			Color(0.98, 0.96, 0.88),
+			0.30,
+			0.011
+		)
+		var strap_gold_mat: ShaderMaterial = MB.make_toon_mat(
+			Color(0.84, 0.66, 0.22),
+			Color(0.96, 0.86, 0.50),
+			0.36,
+			0.010
+		)
+		var strap_base_pts := PackedVector3Array([
+			Vector3(-0.168, 0.440, -0.07),
+			Vector3(-0.172, 0.448, 0.04),
+			Vector3(-0.110, 0.340, 0.145),
+			Vector3(0.010, 0.205, 0.154),
+			Vector3(0.120, 0.075, 0.136),
+			Vector3(0.158, 0.030, 0.02),
+			Vector3(0.125, 0.055, -0.13),
+			Vector3(-0.020, 0.225, -0.16),
+			Vector3(-0.168, 0.440, -0.07),
+		])
 		for strand in 2:
 			var s_pts := PackedVector3Array()
 			var s_rads := PackedFloat32Array()
 			var off_dir: float = -1.0 if strand == 0 else 1.0
 			for i in strap_base_pts.size():
 				var bp: Vector3 = strap_base_pts[i]
-				var wave: float = sin(float(i) * 1.8) * 0.008 * off_dir
-				s_pts.append(bp + Vector3(0.009 * off_dir, wave, 0.003 * off_dir))
-				s_rads.append(0.016)
+				var wave: float = sin(float(i) * 1.8) * 0.007 * off_dir
+				s_pts.append(bp + Vector3(0.007 * off_dir, wave, 0.002 * off_dir))
+				s_rads.append(0.013)
 			var s_mat: ShaderMaterial = strap_white_mat if strand == 0 else strap_gold_mat
 			MB.add_mesh(torso_root, MB.build_lofted_tube(s_pts, s_rads, 7, false, false, Vector2(1.25, 0.72)), s_mat)
 

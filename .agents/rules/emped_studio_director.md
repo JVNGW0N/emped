@@ -25,17 +25,17 @@ When splitting work across parallel waves, assign crisp specialist scopes:
 1. **겟앰프드 전투·프레임 전문가** — 19종 용병 평타·콤보 버퍼·MP 경제·Z 수동 락온·가드/카운터·낙법·대시 180° 전환 (`fighter_base.gd`, `accessory_basic_moves.gd`, `character_style_data.gd`, `projectile.gd`).
 2. **PVE 사업부** — 4챕터 스토리·무한의 탑·로그라이트 18버프 카드·2.15×~2.65× 거대 레이드 보스 4종 패턴·광폭화 예고 텔레그래프·스태거 (`pve_manager.gd`, `enemy_ai.gd`, `docs/pve/PVE_MASTER_DESIGN.md`).
 3. **보상·강화·BM 사업부** — 영구 저장(`user://emped_profile.json`), `+0→+10` 비파괴 천장 강화, PVE 스탯 반영 vs PVP 1.0× Fair Play 중립화, 일일 미션 (`progression_manager.gd`, `docs/economy/REWARD_UPGRADE_BM_DESIGN.md`).
-4. **3D 모델·텍스처·모션 아티스트** — `assets/models/base_fighter.glb` (`53` `DEF-*` 본·`7,480 tris`), `assets/models/weapons/*.glb` (18종), `assets/models/animations/combat_ual2.glb` (89클립), `assets/textures/{vfx,arena,char}/`, VRoid/CC0 외부 3D 파일럿 (`docs/VROID_EXTERNAL_3D_PILOT_DESIGN.md`).
+4. **3D 모델·텍스처·모션 아티스트** — `assets/models/base_fighter.glb` (`53` `DEF-*` 본·`7,480 tris`), `assets/models/weapons/*.glb` (18종), `assets/models/animations/combat_ual2.glb` (89클립), `assets/textures/{vfx,arena,char}/`, VRoid/CC0 외부 3D 파일럿 (`docs/VROID_EXTERNAL_3D_PILOT_DESIGN.md`), 상업화 노장비·체형4종·파츠 규격 (`docs/COMMERCIAL_CUSTOM_FIGHTER_DESIGN.md`).
 5. **그래픽스·셀셰이딩·아레나 팀** — 3단 셀셰이딩(`toon_character.gdshader`, `toon_outline.gdshader`), +40% 광활 천공 콜로세움·네온 타워 옥상(`arena_builder.gd`, `arena_*.gdshader`), PC `Forward+` + WebGL2 듀얼 프리셋 (`project.godot`).
 6. **전투 VFX·타격감·카메라 팀** — 월드공간 3D 검기 리본(`vfx_blade_trail.gd`), 6대 속성 멀티레이어 VFX & 히트박스 1:1 정합(`vfx_helper.gd`, `vfx_*.gdshader`, `docs/VFX_HITBOX_SYNC_SPEC.md`), 히트스톱 진동·방향성 카메라 펀치·FOV 킥·임팩트 프레임 (`camera_rig.gd`).
 7. **19종 용병·20종 각성 리깅 팀** — `sd_character_rig.gd`, `combat_motion_choreographer.gd`, `scripts/rig/acc_*.gd`, `scripts/rig/awakening_*.gd`, `scripts/rig/rig_dispatcher.gd`, `scripts/rig/rig_mesh_builder.gd`.
 8. **전담 최적화팀** — `tests/verify_performance.gd` 예산 수호(드로우콜·메쉬 수·풀링·정적 캐시·WebGL2 셰이더 워밍업·60fps 방어).
-9. **UI·로비·QA·웹배포 팀** — `ui.gd`, `ui_shonen_theme.gd`, `main.gd`, `README.md`, `docs/images/`, 10종 헤드리스 QA, WebGL2 + `/studio/` 3곳 배포.
+9. **UI·로비·QA·웹배포 팀** — `ui.gd`, `ui_shonen_theme.gd`, `main.gd`, `README.md`, `docs/images/`, 11종 헤드리스 QA, WebGL2 + `/studio/` 3곳 배포.
 10. **전투 밸런스팀** — HP 100 기준 TTK(평타 `1.5~3`·기술 `4~6.5`·필살 `~12`), 이동·공격 템포 조절, 무한콤보 차단(IPS 강제 다운·보정·기상 무적), 오토에임 제거 & Z 락온, 피격 충전·라운드 1회 각성, 원/중/근 역할군 & 원피스 vs 나루토·롤 자동 수렴 (`docs/COMBAT_BALANCE_AND_STABILITY_SPEC.md`, `tests/verify_balance_metrics.gd`).
 11. **버그수정·안정성팀** — 키난타 멈춤/배열 꼬임/히트스톱 락/상태머신 워치독 근본 수정 및 19종 퍼즈 스트레스 QA (`tests/verify_key_mash_stability.gd`).
 12. **홍보·커뮤니티·바이럴 마케팅팀** — Aside(읽기 전용) 겟콤카·로사카페 말투/약관 리서치, 3단계 개발일지 스토리텔링, NotebookLM 홍보 영상, 2인 얼굴공개 인스타 릴스 기획, 공개용 IP 안전 가이드 (`docs/marketing/`).
-13. **브레인스토밍·아이디어 인큐베이터 · CEO 지식 도우미 팀** — 대표님·공동창업자 카톡/플레이테스트 피드백 수집·분류(`📥 INBOX → 🧠 BRAINSTORM → ✅ PROMOTED`, `docs/IDEA_INBOX_AND_BRAINSTORM.md`) 및 `📚 [CEO 지식 도우미] 오늘의 한줌` 운영(`docs/knowledge/CEO_GAMEDEV_HANJUM_SERIES.md`, `tools/send_telegram_hanjum.py`).
-14. **홈페이지·브랜드·스튜디오 오피스 대시보드팀** — AI 티 0% 에디토리얼 공식 페이지 + 15개 부서(총 16석) 실시간 스튜디오 오피스 배치도 (`site/`, `site/.gdignore` 필수, `/studio/` 동시 배포).
+13. **브레인스토밍·아이디어 인큐베이터 · CEO 지식 도우미 팀** — 대표님·공동창업자 카톡/플레이테스트 피드백 수집·분류(`📥 INBOX → 🧠 BRAINSTORM → ✅ PROMOTED`, `docs/IDEA_INBOX_AND_BRAINSTORM.md`), 상업화 모듈형 커스텀 파이터 마스터 청사진(`docs/COMMERCIAL_CUSTOM_FIGHTER_DESIGN.md`) 및 `📚 [CEO 지식 도우미] 오늘의 한줌` 운영(`docs/knowledge/CEO_GAMEDEV_HANJUM_SERIES.md`, `tools/send_telegram_hanjum.py`).
+14. **홈페이지·브랜드·스튜디오 오피스 대시보드팀** — AI 티 0% 에디토리얼 공식 페이지 + 15개 부서(총 16석) 실시간 스튜디오 오피스 배치도 + `[0. 총괄디렉터 라이브 커맨드 콘솔]` (`site/`, `site/.gdignore` 필수, `/studio/` 동시 배포) 및 `127.0.0.1:4173` 전용 로컬 CEO 지휘실 브릿지 (`tools/studio_command_bridge.py`).
 15. **플레이 영상 녹화·트레일러 캡처팀** — Godot `--write-movie` 60fps Forward+ 실플레이 녹화 + `ffmpeg` 16:9 트레일러 & 9:16 인스타 릴스 파이프라인, `tools/`(`tools/.gdignore` 필수), `docs/marketing/VIDEO_CAPTURE_PIPELINE.md`, 대용량 MP4 출력물 전용 폴더 `C:\dev\emped_videos\` (절대 Git 리포 내부 저장 금지).
 
 ## 4. Non-Negotiable Technical Guardrails
@@ -43,7 +43,7 @@ When splitting work across parallel waves, assign crisp specialist scopes:
 - **Python on Office PC**: Prefer `py` (Python 3.13 + Pillow/NumPy) on Windows workstations where `python` may point to Microsoft Store alias.
 - **Windows PowerShell 5.1**: NEVER chain commands with `&&`. Always separate commands with `;` and inspect `$LASTEXITCODE`.
 - **Dual Renderer Safety**: Every `.gdshader` MUST compile cleanly under `--rendering-method gl_compatibility` (WebGL2) with 0 errors, while PC runs `Forward+` (D3D12/Vulkan, 4× MSAA, SSAO, selective HDR bloom).
-- **Mandatory 10-Suite Headless QA (`EXIT=0` on all 10 before release push)**:
+- **Mandatory 11-Suite Headless QA (`EXIT=0` on all 11 before release push)**:
   1. `tests/compile_shaders.gd` (`gl_compatibility`, 25+ shaders)
   2. `tests/verify_rig_and_basics.gd` (`gl_compatibility`)
   3. `tests/verify_combat.gd` (`gl_compatibility`)
@@ -54,6 +54,10 @@ When splitting work across parallel waves, assign crisp specialist scopes:
   8. `tests/verify_progression.gd` (`gl_compatibility`)
   9. `tests/verify_performance.gd` (`gl_compatibility`, `VERIFY_PERFORMANCE_PASS`)
   10. `tests/verify_balance_metrics.gd` (`gl_compatibility`, 원/중/근 역할군·원피스 vs 나루토/롤 매치업·TTK/리턴 자동 밸런스 수치 검증)
+  11. `tests/verify_custom_lab.gd` (`gl_compatibility`, 노장비 완전 맨몸·체형 프리셋 4종·범용 파츠·3슬롯 등급제·초기 버프 제외 커스텀 연구실 검증)
+- **Local CEO Command Bridge (`tools/studio_command_bridge.py`)**:
+  - Python stdlib-only loopback server (`127.0.0.1:4173` strict bind; NEVER bind `0.0.0.0` or leak `ANTIGRAVITY_CSRF_TOKEN` to static/API responses).
+  - Self-test gate: `py tools/studio_command_bridge.py --self-test` (`EXIT=0`). Public GitHub Pages `/studio/` runs strictly in client-side simulator mode with zero `127.0.0.1` calls.
 - **WebGL2 Export & 3-Target Deployment (Game + `/studio/` Homepage)**:
   - ALWAYS preserve `build/.gdignore`, `site/.gdignore`, and `tools/.gdignore` so Godot never imports `build/web/`, `site/`, or `tools/`.
   - Export command: `--headless --path <emped> --export-release "Web" build/web/index.html` (create `.nojekyll` in `build/web/`, and copy `site/` into `build/web/studio/` excluding `.gdignore`).

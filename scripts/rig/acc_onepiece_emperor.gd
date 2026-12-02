@@ -41,176 +41,168 @@ static func build(acc_id: int, color: Color, sockets: Dictionary) -> bool:
 
 static func _add_marine_justice_coat(back_root: Node3D, torso_root: Node3D, trim_col: Color) -> void:
 	var white_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.95, 0.96, 0.99), Color(1.0, 1.0, 1.0), 0.34, 0.018, Color(0.05, 0.06, 0.12, 1.0)
+		Color(0.90, 0.92, 0.95), Color(0.98, 0.99, 1.0), 0.30, 0.016, Color(0.05, 0.06, 0.12, 1.0)
 	)
 	var trim_mat: ShaderMaterial = MB.make_toon_mat(
-		trim_col, trim_col.lightened(0.45), 0.42, 0.014, Color(0.04, 0.04, 0.08, 1.0)
+		trim_col, trim_col.lightened(0.36), 0.36, 0.014, Color(0.04, 0.04, 0.08, 1.0)
 	)
 	var navy_ink_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.08, 0.13, 0.28), Color(0.26, 0.38, 0.64), 0.25, 0.0
+		Color(0.08, 0.12, 0.24), Color(0.24, 0.34, 0.56), 0.24, 0.0
 	)
 	var gold_mat: StandardMaterial3D = MB.make_metal_mat(
-		Color(0.98, 0.80, 0.20), 0.88, 0.18, Color(0.95, 0.72, 0.12), 0.22, 0.012
+		Color(0.88, 0.72, 0.22), 0.84, 0.22, Color(0.80, 0.62, 0.14), 0.14, 0.011
 	)
 
 	if back_root != null:
 		# Main billowing white Marine Justice Coat
-		var coat_mesh: ArrayMesh = MB.build_curved_cape(0.62, 1.15, 1.12, 0.24, -0.34)
-		MB.add_mesh(back_root, coat_mesh, white_mat, Vector3(0.0, -0.07, -0.01))
+		var coat_mesh: ArrayMesh = MB.build_curved_cape(0.56, 1.08, 1.12, 0.22, -0.36)
+		MB.add_mesh(back_root, coat_mesh, white_mat, Vector3(0.0, -0.09, -0.01))
 
 		# Colored inner lining & lower hem peek
-		var inner_mesh: ArrayMesh = MB.build_curved_cape(0.56, 1.08, 1.09, 0.22, -0.32, 8, 7, 0.016)
-		MB.add_mesh(back_root, inner_mesh, trim_mat, Vector3(0.0, -0.085, 0.016))
+		var inner_mesh: ArrayMesh = MB.build_curved_cape(0.51, 1.02, 1.09, 0.20, -0.33, 8, 7, 0.015)
+		MB.add_mesh(back_root, inner_mesh, trim_mat, Vector3(0.0, -0.105, 0.015))
 
 		# Stylized dark-navy "正義" (Justice) brush-crest strokes hugging the outer coat curve
 		_add_justice_back_crest(back_root, navy_ink_mat, trim_mat)
 
-		# Dangling empty white Admiral coat sleeves billowing beside the cloak
+		# Sleek backward-billowing empty Admiral coat sleeves draping naturally beside cape
 		for side: float in [-1.0, 1.0]:
 			var sleeve_pts: PackedVector3Array = PackedVector3Array([
-				Vector3(side * 0.35, 0.14, 0.06),
-				Vector3(side * 0.44, -0.02, -0.02),
-				Vector3(side * 0.50, -0.22, -0.10),
-				Vector3(side * 0.54, -0.43, -0.18),
-				Vector3(side * 0.56, -0.55, -0.22),
+				Vector3(side * 0.27, 0.11, 0.01),
+				Vector3(side * 0.30, -0.07, -0.11),
+				Vector3(side * 0.33, -0.27, -0.22),
+				Vector3(side * 0.35, -0.45, -0.31),
+				Vector3(side * 0.36, -0.53, -0.35),
 			])
 			var sleeve_rads: PackedFloat32Array = PackedFloat32Array([
-				0.095, 0.092, 0.088, 0.096, 0.104,
+				0.062, 0.058, 0.058, 0.062, 0.068,
 			])
 			var sleeve_mesh: ArrayMesh = MB.build_lofted_tube(
-				sleeve_pts, sleeve_rads, 10, true, true, Vector2(0.84, 1.12)
+				sleeve_pts, sleeve_rads, 10, true, true, Vector2(1.18, 0.50)
 			)
 			MB.add_mesh(back_root, sleeve_mesh, white_mat)
 
-			# Colored Admiral sleeve cuff & golden stripe
 			var cuff_pts: PackedVector3Array = PackedVector3Array([
-				Vector3(side * 0.535, -0.42, -0.175),
-				Vector3(side * 0.558, -0.545, -0.218),
+				Vector3(side * 0.346, -0.44, -0.305),
+				Vector3(side * 0.362, -0.535, -0.352),
 			])
-			var cuff_rads: PackedFloat32Array = PackedFloat32Array([0.102, 0.112])
+			var cuff_rads: PackedFloat32Array = PackedFloat32Array([0.064, 0.070])
 			var cuff_mesh: ArrayMesh = MB.build_lofted_tube(
-				cuff_pts, cuff_rads, 10, true, true, Vector2(0.86, 1.12)
+				cuff_pts, cuff_rads, 10, true, true, Vector2(1.18, 0.50)
 			)
 			MB.add_mesh(back_root, cuff_mesh, trim_mat)
 			MB.add_torus(
-				back_root, 0.086, 0.108,
-				Vector3(side * 0.540, -0.435, -0.180), gold_mat,
-				Vector3(18.0, 0.0, side * 12.0)
+				back_root, 0.052, 0.068,
+				Vector3(side * 0.348, -0.448, -0.310), gold_mat,
+				Vector3(-32.0, 0.0, side * 10.0)
 			)
 
 	if torso_root != null:
-		# High standing open-front white Admiral collar + colored inner trim
-		var outer_collar: ArrayMesh = _build_open_collar_mesh(0.20, 0.255, 0.19, 0.024, 130.0, 14)
-		MB.add_mesh(torso_root, outer_collar, white_mat, Vector3(0.0, 0.45, -0.02))
-		var trim_collar: ArrayMesh = _build_open_collar_mesh(0.186, 0.236, 0.175, 0.016, 124.0, 14)
-		MB.add_mesh(torso_root, trim_collar, trim_mat, Vector3(0.0, 0.465, -0.015))
+		# Snug standing open-front white Admiral collar + colored inner trim
+		var outer_collar: ArrayMesh = _build_open_collar_mesh(0.174, 0.222, 0.155, 0.020, 138.0, 14)
+		MB.add_mesh(torso_root, outer_collar, white_mat, Vector3(0.0, 0.44, -0.02))
+		var trim_collar: ArrayMesh = _build_open_collar_mesh(0.162, 0.208, 0.142, 0.014, 132.0, 14)
+		MB.add_mesh(torso_root, trim_collar, trim_mat, Vector3(0.0, 0.452, -0.015))
 
-		# Bold golden Admiral epaulettes at (±0.34, 0.45, -0.02) with golden fringe tassels
-		var tassel_mesh: ArrayMesh = MB.build_curved_horn(0.155, 0.018, 0.008, 0.02, -0.01, 5, 6)
+		# Refined golden Admiral epaulettes hugging shoulders
+		var tassel_mesh: ArrayMesh = MB.build_curved_horn(0.125, 0.015, 0.006, 0.015, -0.01, 5, 6)
 		for side: float in [-1.0, 1.0]:
 			var ep_pts: PackedVector3Array = PackedVector3Array([
-				Vector3(side * 0.21, 0.485, -0.02),
-				Vector3(side * 0.34, 0.465, -0.02),
-				Vector3(side * 0.445, 0.432, -0.02),
+				Vector3(side * 0.19, 0.465, -0.02),
+				Vector3(side * 0.29, 0.445, -0.02),
+				Vector3(side * 0.375, 0.415, -0.02),
 			])
-			var ep_rads: PackedFloat32Array = PackedFloat32Array([0.054, 0.068, 0.072])
+			var ep_rads: PackedFloat32Array = PackedFloat32Array([0.044, 0.056, 0.060])
 			var ep_mesh: ArrayMesh = MB.build_lofted_tube(
-				ep_pts, ep_rads, 10, true, true, Vector2(1.45, 0.44)
+				ep_pts, ep_rads, 10, true, true, Vector2(1.35, 0.40)
 			)
 			MB.add_mesh(torso_root, ep_mesh, gold_mat)
 
-			# Colored inner trim bar inset on epaulette
 			var bar_pts: PackedVector3Array = PackedVector3Array([
-				Vector3(side * 0.24, 0.495, -0.02),
-				Vector3(side * 0.40, 0.465, -0.02),
+				Vector3(side * 0.22, 0.475, -0.02),
+				Vector3(side * 0.34, 0.448, -0.02),
 			])
-			var bar_rads: PackedFloat32Array = PackedFloat32Array([0.036, 0.044])
+			var bar_rads: PackedFloat32Array = PackedFloat32Array([0.030, 0.036])
 			MB.add_mesh(
 				torso_root,
-				MB.build_lofted_tube(bar_pts, bar_rads, 8, true, true, Vector2(1.25, 0.36)),
+				MB.build_lofted_tube(bar_pts, bar_rads, 8, true, true, Vector2(1.20, 0.34)),
 				trim_mat
 			)
 
-			# Epaulette collar stud button
-			MB.add_sphere(torso_root, 0.024, Vector3(side * 0.23, 0.505, -0.01), gold_mat)
+			MB.add_sphere(torso_root, 0.020, Vector3(side * 0.21, 0.485, -0.01), gold_mat)
 
-			# 5 Golden fringe tassels cascading off the outer epaulette rim
-			for ti: int in 5:
-				var tz: float = -0.072 + float(ti) * 0.036
+			for ti: int in 4:
+				var tz: float = -0.054 + float(ti) * 0.036
 				MB.add_mesh(
 					torso_root,
 					tassel_mesh,
 					gold_mat,
-					Vector3(side * 0.445, 0.425, tz),
+					Vector3(side * 0.375, 0.408, tz),
 					Vector3(0.0, 0.0, 180.0 - side * 14.0)
 				)
 
 		# Draped golden chest clasp cord linking the coat lapels
 		for side: float in [-1.0, 1.0]:
-			MB.add_sphere(torso_root, 0.028, Vector3(side * 0.165, 0.415, 0.165), gold_mat)
+			MB.add_sphere(torso_root, 0.024, Vector3(side * 0.155, 0.410, 0.155), gold_mat)
 		var cord_pts: PackedVector3Array = PackedVector3Array([
-			Vector3(-0.16, 0.415, 0.175),
-			Vector3(-0.08, 0.378, 0.205),
-			Vector3(0.0, 0.365, 0.215),
-			Vector3(0.08, 0.378, 0.205),
-			Vector3(0.16, 0.415, 0.175),
+			Vector3(-0.152, 0.410, 0.162),
+			Vector3(-0.078, 0.376, 0.190),
+			Vector3(0.0, 0.364, 0.198),
+			Vector3(0.078, 0.376, 0.190),
+			Vector3(0.152, 0.410, 0.162),
 		])
-		var cord_rads: PackedFloat32Array = PackedFloat32Array([0.015, 0.017, 0.018, 0.017, 0.015])
+		var cord_rads: PackedFloat32Array = PackedFloat32Array([0.013, 0.015, 0.016, 0.015, 0.013])
 		MB.add_mesh(torso_root, MB.build_lofted_tube(cord_pts, cord_rads, 8, true, true), gold_mat)
 
 static func _add_justice_back_crest(back_root: Node3D, ink_mat: Material, trim_mat: Material) -> void:
-	# Curve-hugging stylized vertical "正義" calligraphy bars on outer coat back
-	var spine_pts: PackedVector3Array = PackedVector3Array()
-	var spine_rads: PackedFloat32Array = PackedFloat32Array()
+	# Curve-hugging stylized "正義" brush crest on outer coat back (y = 0.21 - ty * 1.12)
+	var eval_coat_z := func(ty: float) -> float:
+		return -0.01 - 0.36 * pow(ty, 1.25) - sin(ty * PI) * 0.06 - 0.025
+	var spine_pts := PackedVector3Array()
+	var spine_rads := PackedFloat32Array()
 	for i: int in 6:
-		var ty: float = 0.20 + float(i) * 0.095
-		var y: float = 0.21 - ty * 1.12
-		var z: float = -0.01 - 0.34 * pow(ty, 1.25) - sin(ty * PI) * 0.06 - 0.026
-		spine_pts.append(Vector3(0.0, y, z))
-		spine_rads.append(0.020 if (i == 0 or i == 5) else 0.024)
-	MB.add_mesh(
-		back_root,
-		MB.build_lofted_tube(spine_pts, spine_rads, 6, true, true, Vector2(1.1, 0.45)),
-		ink_mat
-	)
+		var ty: float = 0.24 + float(i) * 0.095
+		var y: float = 0.19 - ty * 1.12
+		spine_pts.append(Vector3(0.0, y, eval_coat_z.call(ty)))
+		spine_rads.append(0.016 if (i == 0 or i == 5) else 0.022)
+	MB.add_mesh(back_root, MB.build_lofted_tube(spine_pts, spine_rads, 6, true, true, Vector2(1.0, 0.45)), ink_mat)
 
-	# 4 bold horizontal kanji strokes + lower trim bar following the coat sweep
+	# Upper "正" top bar, middle right-branch bar, and base "義" sweeping strokes
 	var stroke_specs: Array = [
-		[0.24, 0.145, 0.022],
-		[0.35, 0.105, 0.020],
-		[0.47, 0.165, 0.022],
-		[0.60, 0.185, 0.022],
+		[0.24, 0.125, 0.020],
+		[0.37, 0.095, 0.018],
+		[0.50, 0.145, 0.019],
+		[0.64, 0.165, 0.020],
 	]
 	for spec_var: Variant in stroke_specs:
 		var spec: Array = spec_var as Array
 		var ty: float = float(spec[0])
 		var hw: float = float(spec[1])
 		var rad: float = float(spec[2])
-		var y: float = 0.21 - ty * 1.12
-		var z_c: float = -0.01 - 0.34 * pow(ty, 1.25) - sin(ty * PI) * 0.06 - 0.025
-		var h_pts: PackedVector3Array = PackedVector3Array([
-			Vector3(-hw, y, z_c + 0.012),
+		var y: float = 0.19 - ty * 1.12
+		var z_c: float = eval_coat_z.call(ty)
+		var h_pts := PackedVector3Array([
+			Vector3(-hw, y + 0.008, z_c + 0.012),
 			Vector3(0.0, y, z_c),
-			Vector3(hw, y, z_c + 0.012),
+			Vector3(hw, y + 0.012, z_c + 0.012),
 		])
-		var h_rads: PackedFloat32Array = PackedFloat32Array([rad * 0.85, rad, rad * 0.85])
-		MB.add_mesh(
-			back_root,
-			MB.build_lofted_tube(h_pts, h_rads, 6, true, true, Vector2(0.5, 1.1)),
-			ink_mat
-		)
-
-	# Colored decorative emblem chevron above the calligraphy
-	var ty_top: float = 0.14
-	var y_top: float = 0.21 - ty_top * 1.12
-	var z_top: float = -0.01 - 0.34 * pow(ty_top, 1.25) - sin(ty_top * PI) * 0.06 - 0.024
-	var chev_pts: PackedVector3Array = PackedVector3Array([
-		Vector3(-0.15, y_top + 0.02, z_top + 0.018),
-		Vector3(0.0, y_top - 0.025, z_top),
-		Vector3(0.15, y_top + 0.02, z_top + 0.018),
+		MB.add_mesh(back_root, MB.build_lofted_tube(h_pts, PackedFloat32Array([rad * 0.72, rad, rad * 0.78]), 6, true, true, Vector2(0.5, 1.1)), ink_mat)
+	# Subtle left vertical stroke of "正" for authentic kanji silhouette
+	var v_left := PackedVector3Array([
+		Vector3(-0.085, 0.19 - 0.34 * 1.12, eval_coat_z.call(0.34) + 0.005),
+		Vector3(-0.085, 0.19 - 0.46 * 1.12, eval_coat_z.call(0.46) + 0.005),
 	])
-	var chev_rads: PackedFloat32Array = PackedFloat32Array([0.016, 0.022, 0.016])
-	MB.add_mesh(back_root, MB.build_lofted_tube(chev_pts, chev_rads, 6, true, true), trim_mat)
+	MB.add_mesh(back_root, MB.build_lofted_tube(v_left, PackedFloat32Array([0.015, 0.017]), 6, true, true), ink_mat)
+
+	var ty_top: float = 0.14
+	var y_top: float = 0.19 - ty_top * 1.12
+	var z_top: float = eval_coat_z.call(ty_top)
+	var chev_pts: PackedVector3Array = PackedVector3Array([
+		Vector3(-0.13, y_top + 0.018, z_top + 0.015),
+		Vector3(0.0, y_top - 0.022, z_top),
+		Vector3(0.13, y_top + 0.018, z_top + 0.015),
+	])
+	MB.add_mesh(back_root, MB.build_lofted_tube(chev_pts, PackedFloat32Array([0.014, 0.019, 0.014]), 6, true, true), trim_mat)
 
 # ==============================================================================
 # 1. ADMIRAL AKAINU (ADMIRAL_MAGMA)
@@ -344,137 +336,164 @@ static func _build_admiral_ice(
 	back_root: Node3D,
 	torso_root: Node3D
 ) -> void:
-	var arctic_blue: Color = Color(0.22, 0.72, 0.96)
+	var arctic_blue: Color = Color(0.20, 0.64, 0.88)
 	_add_marine_justice_coat(back_root, torso_root, arctic_blue)
 
 	if head_root != null:
-		# Fitted cyan-green forehead sleep mask + sculpted curly black hair
+		# Fitted calm dark-emerald-teal quilted sleep mask + full voluminous Kuzan wavy-curly hair!
 		var strap_mat: ShaderMaterial = MB.make_toon_mat(
-			Color(0.08, 0.22, 0.26), Color(0.28, 0.62, 0.68), 0.34, 0.012
+			Color(0.08, 0.22, 0.22), Color(0.22, 0.48, 0.48), 0.30, 0.012
 		)
 		var mask_mat: ShaderMaterial = MB.make_toon_mat(
-			Color(0.22, 0.80, 0.68), Color(0.68, 1.0, 0.94), 0.44, 0.015, Color(0.03, 0.10, 0.12, 1.0)
+			Color(0.14, 0.44, 0.38), Color(0.36, 0.70, 0.62), 0.36, 0.014, Color(0.03, 0.10, 0.10, 1.0)
 		)
 		var pipe_mat: ShaderMaterial = MB.make_toon_mat(
-			Color(0.11, 0.48, 0.46), Color(0.45, 0.88, 0.82), 0.36, 0.010
+			Color(0.09, 0.30, 0.28), Color(0.26, 0.56, 0.52), 0.30, 0.010
 		)
 		var curly_hair_mat: ShaderMaterial = MB.make_toon_mat(
-			Color(0.06, 0.07, 0.10), Color(0.24, 0.28, 0.36), 0.34, 0.014
+			Color(0.055, 0.062, 0.090), Color(0.20, 0.24, 0.34), 0.34, 0.014
 		)
 
-		# Curly black hair crown cap + tousled curls around crown, temples & nape
+		# Voluminous Kuzan wavy-curly afro/hair covering 100% of crown, temples & nape (zero bald scalp/sea-urchins!)
 		var hair_root := Node3D.new()
 		hair_root.name = "AokijiCurlyHair"
 		head_root.add_child(hair_root)
-		MB.add_mesh(
-			hair_root,
-			MB.build_band_ring(0.184, 0.172, 0.105, 0.034, 18),
-			curly_hair_mat,
-			Vector3(0.0, 0.470, -0.015),
-			Vector3(0.0, 0.0, 0.0),
-			Vector3(0.95, 1.0, 1.12)
-		)
-		MB.add_sphere(hair_root, 0.165, Vector3(0.0, 0.478, -0.018), curly_hair_mat, Vector3(1.06, 0.62, 1.16))
-		# Tousled curly locks around upper crown, temples & shoulder nape
-		var curl_defs: Array = [
-			[Vector3(0.0, 0.562, 0.015), Vector3(14.0, 0.0, 12.0), 0.13, 0.042, 0.04, -0.05],
-			[Vector3(-0.088, 0.542, 0.045), Vector3(22.0, -18.0, 32.0), 0.14, 0.040, -0.05, -0.04],
-			[Vector3(0.088, 0.542, 0.045), Vector3(22.0, 18.0, -32.0), 0.14, 0.040, 0.05, -0.04],
-			[Vector3(-0.155, 0.475, -0.010), Vector3(6.0, -22.0, 56.0), 0.16, 0.042, -0.06, -0.04],
-			[Vector3(0.155, 0.475, -0.010), Vector3(6.0, 22.0, -56.0), 0.16, 0.042, 0.06, -0.04],
-			[Vector3(-0.162, 0.360, 0.040), Vector3(148.0, -16.0, -24.0), 0.19, 0.036, -0.06, 0.04],
-			[Vector3(0.162, 0.360, 0.040), Vector3(148.0, 16.0, 24.0), 0.19, 0.036, 0.06, 0.04],
-			[Vector3(-0.105, 0.375, -0.178), Vector3(-142.0, -18.0, -18.0), 0.22, 0.044, -0.05, -0.08],
-			[Vector3(0.105, 0.375, -0.178), Vector3(-142.0, 18.0, 18.0), 0.22, 0.044, 0.05, -0.08],
-			[Vector3(0.0, 0.382, -0.195), Vector3(-148.0, 0.0, 10.0), 0.24, 0.046, 0.04, -0.09],
-		]
-		for cd: Array in curl_defs:
-			var cm: ArrayMesh = MB.build_curved_horn(float(cd[2]), float(cd[3]), 0.012, float(cd[4]), float(cd[5]), 7, 8)
-			MB.add_mesh(hair_root, cm, curly_hair_mat, cd[0] as Vector3, cd[1] as Vector3)
+		MB.add_sphere(hair_root, 0.198, Vector3(0.0, 0.415, -0.022), curly_hair_mat, Vector3(1.06, 0.90, 1.15))
+		MB.add_sphere(hair_root, 0.184, Vector3(0.0, 0.312, -0.092), curly_hair_mat, Vector3(1.04, 1.02, 1.02))
+		MB.add_sphere(hair_root, 0.144, Vector3(0.0, 0.225, -0.118), curly_hair_mat, Vector3(0.98, 0.86, 0.88))
 
-		# Elastic strap snugly encircling the forehead & curly crown
+		# Soft layered curly puffs forming Aokiji's signature fluffy silhouette around crown, temples & nape
+		var curl_puffs: Array = [
+			[Vector3(0.0, 0.548, 0.005), 0.092, Vector3(1.25, 0.85, 1.15)],
+			[Vector3(-0.095, 0.525, 0.020), 0.084, Vector3(1.12, 0.90, 1.08)],
+			[Vector3(0.095, 0.525, 0.020), 0.084, Vector3(1.12, 0.90, 1.08)],
+			[Vector3(-0.155, 0.465, -0.010), 0.078, Vector3(1.02, 0.96, 1.08)],
+			[Vector3(0.155, 0.465, -0.010), 0.078, Vector3(1.02, 0.96, 1.08)],
+			[Vector3(-0.105, 0.485, -0.125), 0.086, Vector3(1.08, 0.96, 1.08)],
+			[Vector3(0.105, 0.485, -0.125), 0.086, Vector3(1.08, 0.96, 1.08)],
+			[Vector3(0.0, 0.515, -0.115), 0.094, Vector3(1.20, 0.92, 1.12)],
+			[Vector3(-0.085, 0.365, -0.175), 0.078, Vector3(1.06, 1.02, 0.95)],
+			[Vector3(0.085, 0.365, -0.175), 0.078, Vector3(1.06, 1.02, 0.95)],
+			[Vector3(0.0, 0.355, -0.188), 0.082, Vector3(1.14, 1.05, 0.96)],
+			[Vector3(-0.068, 0.460, 0.135), 0.066, Vector3(1.08, 0.78, 0.92)],
+			[Vector3(0.068, 0.460, 0.135), 0.066, Vector3(1.08, 0.78, 0.92)],
+			[Vector3(0.0, 0.468, 0.148), 0.068, Vector3(1.15, 0.76, 0.92)],
+		]
+		for cp: Array in curl_puffs:
+			MB.add_sphere(hair_root, float(cp[1]), cp[0] as Vector3, curly_hair_mat, cp[2] as Vector3)
+
+		# Sleek temple & nape wavy tendrils framing jawline without blocking eyes
+		for side: float in [-1.0, 1.0]:
+			MB.add_mesh(
+				hair_root,
+				MB.build_curved_horn(0.17, 0.032, 0.008, side * 0.03, 0.02, 6, 7),
+				curly_hair_mat,
+				Vector3(side * 0.162, 0.360, 0.045),
+				Vector3(152.0, side * 14.0, side * 18.0)
+			)
+			MB.add_mesh(
+				hair_root,
+				MB.build_curved_horn(0.18, 0.036, 0.009, side * 0.03, -0.05, 6, 7),
+				curly_hair_mat,
+				Vector3(side * 0.092, 0.255, -0.168),
+				Vector3(-144.0, side * 12.0, side * 12.0)
+			)
+
+		# Snug dark-teal strap encircling the curly crown
 		MB.add_mesh(
 			head_root,
-			MB.build_band_ring(0.206, 0.204, 0.038, 0.012, 24),
+			MB.build_band_ring(0.208, 0.204, 0.032, 0.010, 24),
 			strap_mat,
-			Vector3(0.0, 0.432, -0.008),
-			Vector3(-6.0, 0.0, 0.0),
-			Vector3(0.94, 1.0, 1.12)
+			Vector3(0.0, 0.432, -0.010),
+			Vector3(-12.0, 0.0, 0.0),
+			Vector3(0.96, 1.0, 1.14)
 		)
 
-		# Sculpted rounded contoured binocular sleep-mask cushion on forehead
-		var cushion_mesh: ArrayMesh = _build_sleep_mask_mesh(0.188, 0.092, 0.036, 0.218, 16)
-		MB.add_mesh(head_root, cushion_mesh, mask_mat, Vector3(0.0, 0.440, 0.004))
+		# Sleek, contoured quilted sleep-mask resting snugly against hairline (harmonizes with cool half-lidded eyes)
+		var cushion_mesh: ArrayMesh = _build_sleep_mask_mesh(0.172, 0.072, 0.024, 0.206, 16)
+		MB.add_mesh(head_root, cushion_mesh, mask_mat, Vector3(0.0, 0.442, 0.002), Vector3(-12.0, 0.0, 0.0))
 
-		# Contoured outer piping rim + soft stitched eye-pad ovals on the sleep mask
-		var piping_mesh: ArrayMesh = _build_sleep_mask_mesh(0.196, 0.100, 0.026, 0.212, 16)
-		MB.add_mesh(head_root, piping_mesh, pipe_mat, Vector3(0.0, 0.440, 0.000))
+		var piping_mesh: ArrayMesh = _build_sleep_mask_mesh(0.178, 0.078, 0.018, 0.202, 16)
+		MB.add_mesh(head_root, piping_mesh, pipe_mat, Vector3(0.0, 0.442, -0.002), Vector3(-12.0, 0.0, 0.0))
 		for side: float in [-1.0, 1.0]:
 			var pad: MeshInstance3D = MB.add_sphere(
-				head_root, 0.036,
-				Vector3(side * 0.072, 0.442, 0.228),
+				head_root, 0.030,
+				Vector3(side * 0.064, 0.442, 0.208),
 				mask_mat,
-				Vector3(1.22, 0.76, 0.40)
+				Vector3(1.18, 0.72, 0.34)
 			)
-			pad.rotation_degrees = Vector3(-8.0, side * 16.0, 0.0)
+			pad.rotation_degrees = Vector3(-12.0, side * 15.0, 0.0)
+
+	# --- TORSO: Crisp Open White Dress Shirt Collar + Navy Vest Front inside Justice Coat ---
+	if torso_root != null:
+		var shirt_white_mat: ShaderMaterial = MB.make_toon_mat(
+			Color(0.92, 0.94, 0.98), Color(1.0, 1.0, 1.0), 0.30, 0.013
+		)
+		var vest_navy_mat: ShaderMaterial = MB.make_toon_mat(
+			Color(0.10, 0.16, 0.34), Color(0.28, 0.42, 0.72), 0.34, 0.013
+		)
+		for side: float in [-1.0, 1.0]:
+			var lapel := PackedVector3Array([
+				Vector3(side * 0.088, 0.43, 0.122),
+				Vector3(side * 0.058, 0.33, 0.160),
+				Vector3(0.0, 0.23, 0.172),
+			])
+			MB.add_mesh(torso_root, MB.build_lofted_tube(lapel, PackedFloat32Array([0.014, 0.017, 0.012]), 7, true, true, Vector2(1.3, 0.45)), shirt_white_mat)
+		var tie_pts := PackedVector3Array([
+			Vector3(0.0, 0.36, 0.158),
+			Vector3(0.0, 0.24, 0.168),
+			Vector3(0.0, 0.11, 0.158),
+		])
+		MB.add_mesh(torso_root, MB.build_lofted_tube(tie_pts, PackedFloat32Array([0.017, 0.015, 0.011]), 6, true, true, Vector2(1.4, 0.42)), vest_navy_mat)
 
 	var ice_solid_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.56, 0.92, 1.0), Color(0.95, 1.0, 1.0), 0.60, 0.014, Color(0.04, 0.18, 0.32, 1.0)
+		Color(0.44, 0.80, 0.95), Color(0.86, 0.98, 1.0), 0.52, 0.013, Color(0.04, 0.18, 0.32, 1.0)
 	)
 	var ice_deep_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.20, 0.68, 0.96), Color(0.76, 0.98, 1.0), 0.50, 0.013, Color(0.03, 0.12, 0.26, 1.0)
+		Color(0.18, 0.56, 0.84), Color(0.64, 0.92, 1.0), 0.46, 0.012, Color(0.03, 0.12, 0.26, 1.0)
 	)
 	var ice_aura_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(0.32, 0.86, 1.0), Color(0.92, 1.0, 1.0), 0.70, 1.9, 1.5, 3.2
+		Color(0.26, 0.78, 0.98), Color(0.84, 0.98, 1.0), 0.56, 1.55, 1.5, 3.2
 	)
 
-	# Right Hand: Sleek Crystalline Ice Saber gripped naturally in hand + Frost Wrist Armor
+	# Right Hand: Sleek Razor-Faceted Crystalline Ice Saber + Frost Wrist Armor
 	if right_hand != null:
 		_add_frost_gauntlet_cluster(right_hand, 1.0, ice_solid_mat, ice_deep_mat, ice_aura_mat)
 
-		# Sleek Ice Saber blade anchored through grip (z = -0.06..0.08 hilt -> 1.48 blade)
-		var saber_blade: ArrayMesh = MB.build_blade_mesh(1.42, 0.078, 0.022, 0.065, 10, false)
+		var saber_blade: ArrayMesh = MB.build_blade_mesh(1.38, 0.068, 0.020, 0.058, 12, false)
 		MB.add_mesh(right_hand, saber_blade, ice_solid_mat, Vector3(0.0, 0.0, 0.075))
 
-		var saber_aura: ArrayMesh = MB.build_blade_mesh(1.48, 0.104, 0.034, 0.068, 8, false)
-		MB.add_mesh(right_hand, saber_aura, ice_aura_mat, Vector3(0.0, 0.0, 0.065))
+		var saber_core: ArrayMesh = MB.build_blade_mesh(1.24, 0.036, 0.010, 0.042, 10, false)
+		MB.add_mesh(right_hand, saber_core, ice_deep_mat, Vector3(0.0, 0.0, 0.095))
 
-		# Multi-faceted crystalline crossguard spikes
-		var guard_shard: ArrayMesh = MB.build_faceted_shard(0.19, 0.034, 6, 0.28)
+		var saber_aura: ArrayMesh = MB.build_blade_mesh(1.42, 0.082, 0.026, 0.060, 8, false)
+		MB.add_mesh(right_hand, saber_aura, ice_aura_mat, Vector3(0.0, 0.0, 0.070))
+
+		var guard_shard: ArrayMesh = MB.build_faceted_shard(0.16, 0.028, 6, 0.28)
 		for side: float in [-1.0, 1.0]:
 			MB.add_mesh(
 				right_hand, guard_shard, ice_deep_mat,
 				Vector3(0.0, 0.0, 0.075),
 				Vector3(24.0, 0.0, -side * 76.0)
 			)
-			MB.add_mesh(
-				right_hand, guard_shard, ice_solid_mat,
-				Vector3(0.0, 0.015, 0.095),
-				Vector3(46.0, 0.0, -side * 58.0),
-				Vector3(0.72, 0.72, 0.72)
-			)
-		# Crisp crystalline grip & icicle pommel
-		MB.add_cyl(right_hand, 0.022, 0.024, 0.22, Vector3(0.0, 0.0, -0.04), ice_deep_mat, Vector3(90.0, 0.0, 0.0), 10)
-		var pommel_shard: ArrayMesh = MB.build_faceted_shard(0.15, 0.032, 6, 0.28)
-		MB.add_mesh(right_hand, pommel_shard, ice_deep_mat, Vector3(0.0, 0.0, -0.14), Vector3(-90.0, 0.0, 0.0))
+		MB.add_cyl(right_hand, 0.020, 0.022, 0.20, Vector3(0.0, 0.0, -0.04), ice_deep_mat, Vector3(90.0, 0.0, 0.0), 10)
+		var pommel_shard: ArrayMesh = MB.build_faceted_shard(0.13, 0.026, 6, 0.28)
+		MB.add_mesh(right_hand, pommel_shard, ice_deep_mat, Vector3(0.0, 0.0, -0.13), Vector3(-90.0, 0.0, 0.0))
 
-	# Left Hand: Slim Frost Wrist Armor + sharp ice knuckle claws
+	# Left Hand: Sleek Frost Wrist Armor + Swirling Hie-Hie Arctic Mist Ribbon (clean silhouette!)
 	if left_hand != null:
 		_add_frost_gauntlet_cluster(left_hand, -1.0, ice_solid_mat, ice_deep_mat, ice_aura_mat)
 
-		var claw_shard: ArrayMesh = MB.build_faceted_shard(0.28, 0.030, 6, 0.26)
-		for k: int in 4:
-			var kx: float = -0.045 + float(k) * 0.030
-			var ky: float = 0.018 if (k == 1 or k == 2) else -0.010
-			var s_len: float = 1.05 if (k == 1 or k == 2) else 0.85
-			MB.add_mesh(
-				left_hand,
-				claw_shard,
-				ice_solid_mat if (k % 2 == 0) else ice_deep_mat,
-				Vector3(kx, ky, 0.055),
-				Vector3(86.0 - ky * 120.0, kx * 65.0, 0.0),
-				Vector3(0.85, s_len, 0.85)
-			)
+		var mist_pts := PackedVector3Array()
+		var mist_rads := PackedFloat32Array()
+		for k: int in 14:
+			var u: float = float(k) / 13.0
+			var ang: float = u * TAU * 1.4
+			var rad: float = lerpf(0.068, 0.048, u)
+			mist_pts.append(Vector3(cos(ang) * rad, lerpf(0.035, -0.145, u), sin(ang) * rad + 0.015))
+			mist_rads.append(maxf(0.004, 0.014 * sin(u * PI)))
+		MB.add_mesh(left_hand, MB.build_lofted_tube(mist_pts, mist_rads, 6, true, true, Vector2(1.4, 0.45)), ice_aura_mat)
+		MB.add_sphere(left_hand, 0.034, Vector3(0.0, 0.018, 0.042), ice_aura_mat)
 
 static func _add_frost_gauntlet_cluster(
 	hand_root: Node3D,
@@ -494,8 +513,8 @@ static func _add_frost_gauntlet_cluster(
 	MB.add_mesh(hand_root, MB.build_lofted_tube(env_pts, env_rads, 10, true, true), ice_aura_mat)
 
 	# Sleek backward-swept frost crystals ringing wrist & lower forearm
-	var shard_big: ArrayMesh = MB.build_faceted_shard(0.18, 0.036, 6, 0.28)
-	var shard_mid: ArrayMesh = MB.build_faceted_shard(0.13, 0.028, 5, 0.32)
+	var shard_big: ArrayMesh = MB.build_faceted_shard(0.135, 0.028, 6, 0.28)
+	var shard_mid: ArrayMesh = MB.build_faceted_shard(0.102, 0.022, 5, 0.32)
 	for i: int in 6:
 		var ang: float = (float(i) / 6.0) * TAU + side * 0.3
 		MB.add_mesh(

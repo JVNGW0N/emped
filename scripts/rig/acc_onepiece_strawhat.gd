@@ -23,7 +23,7 @@ static func build(acc_id: int, color: Color, sockets: Dictionary) -> bool:
 			_build_ace(color, left_hand, right_hand, head, torso)
 			return true
 		CSD.AccessoryId.RUBBER_FIST:
-			_build_luffy(color, left_hand, right_hand, head, back)
+			_build_luffy(color, left_hand, right_hand, head, back, torso)
 			return true
 		CSD.AccessoryId.WIND_KATANA:
 			_build_zoro(color, left_hand, right_hand, head, torso)
@@ -41,78 +41,90 @@ static func build(acc_id: int, color: Color, sockets: Dictionary) -> bool:
 # 1. PORTGAS D. ACE — FLAME_GAUNTLET
 # =============================================================================
 static func _build_ace(color: Color, left_hand: Node3D, right_hand: Node3D, head: Node3D, torso: Node3D) -> void:
-	var flame_core_col: Color = color.lerp(Color(1.0, 0.44, 0.08), 0.55)
-	var hat_dark_mat: ShaderMaterial = MB.make_toon_mat(Color(0.72, 0.28, 0.06), Color(0.98, 0.58, 0.28), 0.30, 0.013)
+	var flame_core_col: Color = color.lerp(Color(0.95, 0.42, 0.08), 0.55)
+	var hat_dark_mat: ShaderMaterial = MB.make_toon_mat(Color(0.58, 0.22, 0.06), Color(0.88, 0.50, 0.24), 0.30, 0.013)
 	var black_hair_mat: ShaderMaterial = MB.make_toon_mat(Color(0.06, 0.06, 0.09), Color(0.24, 0.26, 0.34), 0.34, 0.014)
-	var leather_mat: ShaderMaterial = MB.make_toon_mat(Color(0.24, 0.14, 0.10), Color(0.55, 0.36, 0.24), 0.30, 0.014)
-	var brass_mat: StandardMaterial3D = MB.make_metal_mat(Color(0.84, 0.64, 0.24), 0.85, 0.24, Color(-1.0, 0.0, 0.0), 0.0, 0.012)
+	var leather_mat: ShaderMaterial = MB.make_toon_mat(Color(0.20, 0.12, 0.09), Color(0.46, 0.30, 0.20), 0.30, 0.014)
+	var brass_mat: StandardMaterial3D = MB.make_metal_mat(Color(0.84, 0.66, 0.26), 0.85, 0.24, Color(-1.0, 0.0, 0.0), 0.0, 0.012)
+	var silver_mat: StandardMaterial3D = MB.make_metal_mat(Color(0.80, 0.84, 0.90), 0.86, 0.20, Color(-1.0, 0.0, 0.0), 0.0, 0.010)
 	var ink_mat: ShaderMaterial = MB.make_toon_mat(Color(0.06, 0.06, 0.09), Color(0.20, 0.22, 0.30), 0.15, 0.008)
+	var coral_mat: ShaderMaterial = MB.make_toon_mat(Color(0.82, 0.18, 0.12), Color(0.96, 0.52, 0.36), 0.40, 0.013)
+	var ace_sash_mat: ShaderMaterial = MB.make_toon_mat(Color(0.84, 0.38, 0.09), Color(0.98, 0.66, 0.30), 0.34, 0.013)
 
-	# --- HEAD: Sculpted GLB Ace Cowboy Hat + Wavy Black Back/Temple Hair ---
+	# --- HEAD: Sculpted GLB Ace Cowboy Hat + Wavy Black Hair + Chin-Bead Cord ---
 	if head != null:
 		var hat_root := Node3D.new()
 		hat_root.name = "AceCowboyHat"
-		hat_root.position = Vector3(0.0, 0.405, -0.020)
-		hat_root.rotation_degrees = Vector3(-6.0, 0.0, 0.0)
-		hat_root.scale = Vector3.ONE * 1.92
+		hat_root.position = Vector3(0.0, 0.396, -0.016)
+		hat_root.rotation_degrees = Vector3(-8.0, 0.0, 0.0)
+		hat_root.scale = Vector3.ONE * 1.76
 		head.add_child(hat_root)
 
 		var hat_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/hat_ace_cowboy.glb", false)
 		if hat_glb != null:
 			hat_root.add_child(hat_glb)
-		# Slim hat cord knot + twin tassels at back crown
-		MB.add_sphere(hat_root, 0.018, Vector3(0.0, 0.020, -0.178), hat_dark_mat)
+		# Red bead cord clasp & twin hanging tassels trailing cleanly behind hat
+		MB.add_sphere(hat_root, 0.016, Vector3(0.0, 0.016, -0.145), coral_mat)
 		for side in [-1.0, 1.0]:
 			var hat_cord_pts := PackedVector3Array([
-				Vector3(side * 0.010, 0.016, -0.178),
-				Vector3(side * 0.028, -0.026, -0.205),
-				Vector3(side * 0.044, -0.072, -0.215),
+				Vector3(side * 0.010, 0.012, -0.145),
+				Vector3(side * 0.026, -0.032, -0.178),
+				Vector3(side * 0.038, -0.078, -0.192),
 			])
-			var hat_cord_rads := PackedFloat32Array([0.007, 0.006, 0.004])
-			MB.add_mesh(hat_root, MB.build_lofted_tube(hat_cord_pts, hat_cord_rads, 6, true, true), hat_dark_mat)
+			MB.add_mesh(hat_root, MB.build_lofted_tube(hat_cord_pts, PackedFloat32Array([0.006, 0.005, 0.004]), 6, true, true), hat_dark_mat)
 
-		# Wavy black back & temple hair flowing cleanly beneath cowboy hat brim
 		var hair_root := Node3D.new()
 		hair_root.name = "AceWavyHair"
 		head.add_child(hair_root)
 		for side in [-1.0, 1.0]:
-			var temple_lock: ArrayMesh = MB.build_curved_horn(0.20, 0.038, 0.007, side * 0.05, 0.04, 7, 8)
-			MB.add_mesh(hair_root, temple_lock, black_hair_mat, Vector3(side * 0.162, 0.365, 0.055), Vector3(150.0, side * 14.0, side * 20.0))
-			var ear_curl: ArrayMesh = MB.build_curved_horn(0.23, 0.042, 0.007, side * 0.06, -0.04, 7, 8)
-			MB.add_mesh(hair_root, ear_curl, black_hair_mat, Vector3(side * 0.165, 0.345, -0.055), Vector3(162.0, side * 18.0, side * 14.0))
-			var back_wave: ArrayMesh = MB.build_curved_horn(0.26, 0.046, 0.008, side * 0.05, -0.09, 7, 8)
-			MB.add_mesh(hair_root, back_wave, black_hair_mat, Vector3(side * 0.095, 0.340, -0.172), Vector3(-148.0, side * 10.0, side * 8.0))
-		MB.add_mesh(hair_root, MB.build_curved_horn(0.27, 0.050, 0.008, -0.02, -0.10, 7, 8), black_hair_mat, Vector3(0.0, 0.345, -0.188), Vector3(-152.0, 0.0, 0.0))
+			var temple_lock: ArrayMesh = MB.build_curved_horn(0.18, 0.030, 0.005, side * 0.035, 0.025, 7, 8)
+			MB.add_mesh(hair_root, temple_lock, black_hair_mat, Vector3(side * 0.156, 0.365, 0.048), Vector3(154.0, side * 12.0, side * 16.0))
+			var back_wave: ArrayMesh = MB.build_curved_horn(0.24, 0.040, 0.007, side * 0.04, -0.08, 7, 8)
+			MB.add_mesh(hair_root, back_wave, black_hair_mat, Vector3(side * 0.088, 0.340, -0.168), Vector3(-148.0, side * 10.0, side * 8.0))
+		MB.add_mesh(hair_root, MB.build_curved_horn(0.25, 0.046, 0.007, -0.01, -0.09, 7, 8), black_hair_mat, Vector3(0.0, 0.345, -0.182), Vector3(-152.0, 0.0, 0.0))
 
-	# --- TORSO: Red-orange coral bead necklace fitted snugly around neck & collarbones ---
+	# --- TORSO: Fitted Coral Bead Necklace + Ace Cowboy Belt + "A" Buckle + Hip Sash/Pouch ---
 	if torso != null:
 		var neck_root := Node3D.new()
 		neck_root.name = "AceBeadNecklace"
 		torso.add_child(neck_root)
 
-		var coral_mat: ShaderMaterial = MB.make_toon_mat(Color(0.95, 0.24, 0.14), Color(1.0, 0.64, 0.44), 0.45, 0.013)
 		var neck_beads: int = 16
 		var cord_pts := PackedVector3Array()
 		var cord_rads := PackedFloat32Array()
 		for i in neck_beads:
 			var ang: float = (float(i) / float(neck_beads)) * TAU
 			var front_factor: float = maxf(0.0, sin(ang))
-			var rx: float = 0.136
-			var rz: float = 0.145 if sin(ang) >= 0.0 else 0.112
-			var ny: float = 0.486 - front_factor * 0.108
-			var pos := Vector3(cos(ang) * rx, ny, sin(ang) * rz - 0.015)
+			var side_factor: float = absf(cos(ang))
+			var rx: float = 0.128 + front_factor * 0.010
+			var rz: float = (0.172 if sin(ang) >= 0.0 else 0.114)
+			var ny: float = 0.482 - side_factor * 0.022 - front_factor * 0.072
+			var pos := Vector3(cos(ang) * rx, ny, sin(ang) * rz - 0.004)
 			cord_pts.append(pos)
-			cord_rads.append(0.006)
-			var bead_r: float = 0.019 + front_factor * 0.008
+			cord_rads.append(0.0055)
+			var bead_r: float = 0.017 + front_factor * 0.006
 			MB.add_sphere(neck_root, bead_r, pos, coral_mat)
 		cord_pts.append(cord_pts[0])
-		cord_rads.append(0.006)
+		cord_rads.append(0.005)
 		MB.add_mesh(neck_root, MB.build_lofted_tube(cord_pts, cord_rads, 6, false, false), ink_mat)
 
-	# --- HANDS: Slim wrist bracers + Log Pose + sleek dorsal Mera-Mera flame gauntlets ---
-	var flame_aura_mat: ShaderMaterial = MB.make_aura_mat(flame_core_col, Color(1.0, 0.94, 0.46), 0.72, 1.85, 2.5, 4.4)
-	var flame_inner_mat: StandardMaterial3D = MB.make_glow_mat(Color(1.0, 0.86, 0.28), 2.25, 0.86)
-	var log_glass_mat: StandardMaterial3D = MB.make_glow_mat(Color(0.52, 0.92, 1.0), 1.4, 0.82)
+		var waist_belt := MB.build_curved_plate(0.152, 0.125, 355.0, 0.056, 0.014, 18, 2, 0.004)
+		MB.add_mesh(torso, waist_belt, leather_mat, Vector3(0.0, 0.024, 0.0))
+		MB.add_mesh(torso, MB.build_curved_plate(0.156, 0.129, 210.0, 0.036, 0.010, 14, 2, 0.004), ace_sash_mat, Vector3(0.0, 0.002, 0.0), Vector3(0.0, 125.0, 0.0))
+		MB.add_sphere(torso, 0.030, Vector3(0.0, 0.024, 0.136), silver_mat, Vector3(1.15, 0.92, 0.42))
+		MB.add_sphere(torso, 0.016, Vector3(0.0, 0.024, 0.144), coral_mat, Vector3(0.85, 0.85, 0.40))
+		MB.add_capsule(torso, 0.032, 0.044, Vector3(0.158, 0.012, 0.020), leather_mat, Vector3(8.0, 0.0, 12.0))
+		var sash_tail := PackedVector3Array([
+			Vector3(-0.148, 0.010, 0.045),
+			Vector3(-0.175, -0.095, 0.035),
+			Vector3(-0.188, -0.205, 0.010),
+		])
+		MB.add_mesh(torso, MB.build_lofted_tube(sash_tail, PackedFloat32Array([0.024, 0.028, 0.012]), 7, true, true, Vector2(1.4, 0.4)), ace_sash_mat)
+
+	# --- HANDS: Slim wrist bracers + Log Pose + sleek swirling Mera-Mera flame ribbons ---
+	var flame_aura_mat: ShaderMaterial = MB.make_aura_mat(flame_core_col, Color(0.98, 0.78, 0.34), 0.68, 1.65, 2.5, 4.4)
+	var flame_inner_mat: StandardMaterial3D = MB.make_glow_mat(Color(0.98, 0.72, 0.22), 1.95, 0.84)
+	var log_glass_mat: StandardMaterial3D = MB.make_glow_mat(Color(0.46, 0.86, 0.96), 1.25, 0.82)
 
 	var hands: Array[Node3D] = [left_hand, right_hand]
 	for idx in 2:
@@ -122,95 +134,105 @@ static func _build_ace(color: Color, left_hand: Node3D, right_hand: Node3D, head
 		var is_left: bool = (idx == 0)
 		var side_sign: float = -1.0 if is_left else 1.0
 
-		# Slim leather wrist bracer & brass rim rings fitted on actual wrist (y = -0.15..-0.05)
-		MB.add_cyl(hand, 0.049, 0.045, 0.105, Vector3(0.0, -0.102, -0.018), leather_mat, Vector3.ZERO, 14)
-		MB.add_mesh(hand, MB.build_band_ring(0.049, 0.049, 0.016, 0.007, 14), brass_mat, Vector3(0.0, -0.056, -0.018))
-		MB.add_mesh(hand, MB.build_band_ring(0.046, 0.046, 0.016, 0.007, 14), brass_mat, Vector3(0.0, -0.146, -0.018))
-		# Sleek brass knuckle ridge across back of fist
-		MB.add_capsule(hand, 0.016, 0.078, Vector3(0.0, -0.008, 0.056), brass_mat, Vector3(0.0, 0.0, 90.0))
+		MB.add_cyl(hand, 0.048, 0.044, 0.102, Vector3(0.0, -0.102, -0.018), leather_mat, Vector3.ZERO, 14)
+		MB.add_mesh(hand, MB.build_band_ring(0.048, 0.048, 0.015, 0.007, 14), brass_mat, Vector3(0.0, -0.056, -0.018))
+		MB.add_mesh(hand, MB.build_band_ring(0.045, 0.045, 0.015, 0.007, 14), brass_mat, Vector3(0.0, -0.146, -0.018))
 
-		# Authentic Ace Log Pose on left wrist
 		if is_left:
 			MB.add_cyl(hand, 0.022, 0.025, 0.016, Vector3(-0.054, -0.100, -0.018), brass_mat, Vector3(0.0, 0.0, 90.0), 12)
 			MB.add_sphere(hand, 0.018, Vector3(-0.064, -0.100, -0.018), log_glass_mat)
 
-		# Sleek dorsal flame cowl wrapping knuckles smoothly (no bulky mitt silhouette)
-		var env_pts := PackedVector3Array([
-			Vector3(0.0, 0.042, 0.032),
-			Vector3(0.0, -0.005, 0.056),
-			Vector3(0.0, -0.065, 0.026),
-			Vector3(0.0, -0.135, -0.014),
-		])
-		var env_rads := PackedFloat32Array([0.024, 0.056, 0.052, 0.028])
-		MB.add_mesh(hand, MB.build_lofted_tube(env_pts, env_rads, 12, true, true), flame_aura_mat)
-
-		# 4 crisp swept-back flame tongues licking along back of hand & forearm
-		for f_idx in 4:
-			var ang: float = (float(f_idx) / 4.0) * TAU + (0.35 if is_left else -0.35)
-			var is_inner: bool = (f_idx % 2 == 1)
-			var len_f: float = 0.165 if is_inner else 0.215
-			var base_r: float = 0.022 if is_inner else 0.028
-			var curl_x: float = cos(ang) * 0.055 + side_sign * 0.025
-			var curl_z: float = -0.05 + sin(ang) * 0.03
-			var tongue: ArrayMesh = MB.build_curved_horn(len_f, base_r, 0.004, curl_x, curl_z, 7, 8)
-			var base_pos := Vector3(cos(ang) * 0.042, -0.015, 0.032 + sin(ang) * 0.026)
-			var rot := Vector3(-135.0 + sin(ang) * 14.0, rad_to_deg(ang) * 0.2, -cos(ang) * 20.0)
-			MB.add_mesh(hand, tongue, flame_inner_mat if is_inner else flame_aura_mat, base_pos, rot)
+		for r_idx in 2:
+			var spiral_pts := PackedVector3Array()
+			var spiral_rads := PackedFloat32Array()
+			var phase: float = float(r_idx) * PI
+			for k in 13:
+				var u: float = float(k) / 12.0
+				var ang: float = u * TAU * 1.15 * side_sign + phase
+				var rad: float = lerpf(0.064, 0.052, u)
+				spiral_pts.append(Vector3(cos(ang) * rad, lerpf(0.024, -0.145, u), sin(ang) * rad + 0.012))
+				spiral_rads.append(maxf(0.004, 0.016 * sin(u * PI)))
+			MB.add_mesh(hand, MB.build_lofted_tube(spiral_pts, spiral_rads, 6, true, true, Vector2(1.4, 0.45)), flame_aura_mat if r_idx == 0 else flame_inner_mat)
+		MB.add_sphere(hand, 0.036, Vector3(0.0, 0.015, 0.038), flame_aura_mat, Vector3(1.1, 0.9, 0.85))
 
 
 # =============================================================================
 # 2. MONKEY D. LUFFY — RUBBER_FIST
 # =============================================================================
-static func _build_luffy(color: Color, left_hand: Node3D, right_hand: Node3D, head: Node3D, back: Node3D) -> void:
-	var crimson_col: Color = color.lerp(Color(0.86, 0.12, 0.15), 0.65)
-	var straw_mat: ShaderMaterial = MB.make_toon_mat(Color(0.95, 0.78, 0.28), Color(1.0, 0.94, 0.64), 0.36, 0.017)
-	var straw_trim_mat: ShaderMaterial = MB.make_toon_mat(Color(0.76, 0.56, 0.16), Color(0.95, 0.80, 0.42), 0.28, 0.012)
-	var red_cloth_mat: ShaderMaterial = MB.make_toon_mat(crimson_col, Color(1.0, 0.48, 0.42), 0.36, 0.015)
-	var coat_red_mat: ShaderMaterial = MB.make_toon_mat(Color(0.80, 0.10, 0.13), Color(1.0, 0.42, 0.36), 0.36, 0.016)
-	var gold_mat: StandardMaterial3D = MB.make_metal_mat(Color(0.96, 0.78, 0.22), 0.88, 0.20, Color(-1.0, 0.0, 0.0), 0.0, 0.012)
+static func _build_luffy(color: Color, left_hand: Node3D, right_hand: Node3D, head: Node3D, back: Node3D, torso: Node3D = null) -> void:
+	var crimson_col: Color = color.lerp(Color(0.74, 0.10, 0.12), 0.68)
+	var straw_mat: ShaderMaterial = MB.make_toon_mat(Color(0.88, 0.70, 0.24), Color(0.98, 0.88, 0.56), 0.34, 0.016)
+	var red_cloth_mat: ShaderMaterial = MB.make_toon_mat(crimson_col, Color(0.92, 0.38, 0.34), 0.34, 0.015)
+	var coat_red_mat: ShaderMaterial = MB.make_toon_mat(Color(0.68, 0.09, 0.11), Color(0.92, 0.36, 0.32), 0.34, 0.016)
+	var sash_gold_mat: ShaderMaterial = MB.make_toon_mat(Color(0.88, 0.68, 0.16), Color(0.98, 0.88, 0.48), 0.38, 0.014)
+	var gold_mat: StandardMaterial3D = MB.make_metal_mat(Color(0.88, 0.70, 0.22), 0.82, 0.24, Color(-1.0, 0.0, 0.0), 0.0, 0.012)
 
-	# --- HEAD: Sculpted GLB Straw Hat + Jagged Black Anime Hair Spikes (child_count >= 3 preserved) ---
+	# --- HEAD: Sculpted GLB Straw Hat + Jagged Black Anime Hair Spikes ---
 	if head != null:
 		var hat_root := Node3D.new()
 		hat_root.name = "LuffyStrawHat"
-		hat_root.position = Vector3(0.0, 0.480, -0.025)
-		hat_root.rotation_degrees = Vector3(-9.0, 0.0, 0.0)
+		hat_root.position = Vector3(0.0, 0.458, -0.018)
+		hat_root.rotation_degrees = Vector3(-11.0, 0.0, 0.0)
 		head.add_child(hat_root)
 
 		var hat_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/straw_hat_hero.glb", false)
 		if hat_glb != null:
 			hat_glb.name = "StrawHatGLB"
-			hat_glb.scale = Vector3.ONE * 1.92
+			hat_glb.scale = Vector3.ONE * 1.72
 			hat_root.add_child(hat_glb)
 		else:
-			var brim_mesh: ArrayMesh = _build_sculpted_brim_mesh(0.285, 0.63, 0.028, -0.072, -0.072, 30)
+			var brim_mesh: ArrayMesh = _build_sculpted_brim_mesh(0.24, 0.54, 0.024, -0.062, -0.062, 28)
 			MB.add_mesh(hat_root, brim_mesh, straw_mat)
-			var dome_mesh: ArrayMesh = _build_hat_dome_mesh(0.328, 0.335, 0.255, 24, 9, 0.03)
+			var dome_mesh: ArrayMesh = _build_hat_dome_mesh(0.28, 0.29, 0.22, 22, 9, 0.03)
 			MB.add_mesh(hat_root, dome_mesh, straw_mat, Vector3(0.0, 0.005, 0.0))
-			var ribbon_mesh: ArrayMesh = MB.build_band_ring(0.314, 0.320, 0.088, 0.020, 26)
-			MB.add_mesh(hat_root, ribbon_mesh, red_cloth_mat, Vector3(0.0, 0.048, 0.0))
+			var ribbon_mesh: ArrayMesh = MB.build_band_ring(0.27, 0.28, 0.078, 0.018, 24)
+			MB.add_mesh(hat_root, ribbon_mesh, red_cloth_mat, Vector3(0.0, 0.042, 0.0))
 
-		# Jagged raven-black spiky hair peeking neatly under the straw hat brim (above brow line, zero eye occlusion)
-		var luffy_hair_mat: ShaderMaterial = MB.make_toon_mat(Color(0.06, 0.06, 0.09), Color(0.24, 0.28, 0.42), 0.32, 0.013)
+		var luffy_hair_mat: ShaderMaterial = MB.make_toon_mat(Color(0.06, 0.06, 0.09), Color(0.22, 0.26, 0.38), 0.32, 0.013)
 		var luffy_hair_specs: Array = [
-			{"pos": Vector3(-0.115, -0.058, 0.165), "rot": Vector3(114.0, -18.0, -24.0), "len": 0.105, "r": 0.032, "cx": -0.02, "cz": 0.01},
-			{"pos": Vector3(-0.042, -0.054, 0.190), "rot": Vector3(112.0, -8.0, -12.0), "len": 0.098, "r": 0.030, "cx": -0.01, "cz": 0.01},
-			{"pos": Vector3(0.042, -0.054, 0.190), "rot": Vector3(112.0, 8.0, 12.0), "len": 0.098, "r": 0.030, "cx": 0.01, "cz": 0.01},
-			{"pos": Vector3(0.115, -0.058, 0.165), "rot": Vector3(114.0, 18.0, 24.0), "len": 0.105, "r": 0.032, "cx": 0.02, "cz": 0.01},
-			{"pos": Vector3(-0.155, -0.075, 0.055), "rot": Vector3(132.0, -42.0, -22.0), "len": 0.125, "r": 0.034, "cx": -0.02, "cz": 0.01},
-			{"pos": Vector3(0.155, -0.075, 0.055), "rot": Vector3(132.0, 42.0, 22.0), "len": 0.125, "r": 0.034, "cx": 0.02, "cz": 0.01},
-			{"pos": Vector3(0.0, -0.135, -0.185), "rot": Vector3(-136.0, 0.0, 0.0), "len": 0.180, "r": 0.046, "cx": 0.0, "cz": -0.04},
+			{"pos": Vector3(-0.110, -0.054, 0.160), "rot": Vector3(114.0, -18.0, -24.0), "len": 0.100, "r": 0.030, "cx": -0.02, "cz": 0.01},
+			{"pos": Vector3(-0.040, -0.050, 0.184), "rot": Vector3(112.0, -8.0, -12.0), "len": 0.095, "r": 0.028, "cx": -0.01, "cz": 0.01},
+			{"pos": Vector3(0.040, -0.050, 0.184), "rot": Vector3(112.0, 8.0, 12.0), "len": 0.095, "r": 0.028, "cx": 0.01, "cz": 0.01},
+			{"pos": Vector3(0.110, -0.054, 0.160), "rot": Vector3(114.0, 18.0, 24.0), "len": 0.100, "r": 0.030, "cx": 0.02, "cz": 0.01},
+			{"pos": Vector3(-0.150, -0.072, 0.055), "rot": Vector3(132.0, -40.0, -22.0), "len": 0.120, "r": 0.032, "cx": -0.02, "cz": 0.01},
+			{"pos": Vector3(0.150, -0.072, 0.055), "rot": Vector3(132.0, 40.0, 22.0), "len": 0.120, "r": 0.032, "cx": 0.02, "cz": 0.01},
+			{"pos": Vector3(0.0, -0.130, -0.180), "rot": Vector3(-136.0, 0.0, 0.0), "len": 0.170, "r": 0.044, "cx": 0.0, "cz": -0.04},
 		]
 		for sp: Dictionary in luffy_hair_specs:
 			var sm: ArrayMesh = MB.build_curved_horn(float(sp["len"]), float(sp["r"]), 0.006, float(sp["cx"]), float(sp["cz"]), 6, 8)
 			MB.add_mesh(hat_root, sm, luffy_hair_mat, sp["pos"] as Vector3, sp["rot"] as Vector3)
 
-	# --- HANDS: Glossy Busoshoku Haki obsidian-crimson armored fists + flared red wrist bands ---
+	# --- TORSO: Iconic Golden-Yellow Pleated Waist Sash (Obi) + Captain Chest Detail ---
+	if torso != null:
+		var obi_plate: ArrayMesh = MB.build_curved_plate(0.152, 0.126, 355.0, 0.112, 0.016, 18, 3, 0.006)
+		MB.add_mesh(torso, obi_plate, sash_gold_mat, Vector3(0.0, 0.020, 0.0))
+		MB.add_mesh(torso, MB.build_curved_plate(0.158, 0.132, 355.0, 0.028, 0.010, 18, 2, 0.003), coat_red_mat, Vector3(0.0, 0.068, 0.0))
+		# Clean crimson tunic neckline + center placket trim so vest looks crisp above golden obi
+		MB.add_mesh(torso, MB.build_band_ring(0.112, 0.112, 0.028, 0.012, 16), coat_red_mat, Vector3(0.0, 0.462, -0.004), Vector3(10.0, 0.0, 0.0), Vector3(1.02, 1.0, 1.06))
+		var placket_pts := PackedVector3Array([
+			Vector3(0.0, 0.455, 0.124),
+			Vector3(0.0, 0.320, 0.158),
+			Vector3(0.0, 0.175, 0.162),
+			Vector3(0.0, 0.068, 0.146),
+		])
+		MB.add_mesh(torso, MB.build_lofted_tube(placket_pts, PackedFloat32Array([0.018, 0.022, 0.022, 0.018]), 7, true, true, Vector2(1.45, 0.34)), coat_red_mat)
+		for side in [-1.0, 1.0]:
+			var lapel_pts := PackedVector3Array([
+				Vector3(side * 0.095, 0.445, 0.118),
+				Vector3(side * 0.072, 0.325, 0.155),
+				Vector3(side * 0.044, 0.185, 0.159),
+				Vector3(side * 0.032, 0.075, 0.146),
+			])
+			MB.add_mesh(torso, MB.build_lofted_tube(lapel_pts, PackedFloat32Array([0.014, 0.016, 0.016, 0.013]), 7, true, true, Vector2(1.4, 0.40)), red_cloth_mat)
+		for b_i in 3:
+			MB.add_sphere(torso, 0.014, Vector3(0.020, 0.138 + float(b_i) * 0.088, 0.166), gold_mat, Vector3(1.0, 1.0, 0.52))
+
+	# --- HANDS: Calm Deep-Obsidian Busoshoku Haki Fists + Slim Crimson Cuffs ---
 	var haki_obsidian_mat: StandardMaterial3D = MB.make_metal_mat(
-		Color(0.07, 0.04, 0.09), 0.92, 0.13, Color(0.76, 0.08, 0.18), 0.44, 0.015
+		Color(0.08, 0.05, 0.10), 0.78, 0.22, Color(0.64, 0.10, 0.18), 0.34, 0.014
 	)
 	var haki_rim_aura: ShaderMaterial = MB.make_aura_mat(
-		Color(0.90, 0.10, 0.20), Color(1.0, 0.44, 0.46), 0.68, 1.85, 2.2, 4.2
+		Color(0.78, 0.10, 0.18), Color(0.96, 0.40, 0.42), 0.62, 1.65, 2.2, 4.0
 	)
 
 	var hands: Array[Node3D] = [left_hand, right_hand]
@@ -220,69 +242,63 @@ static func _build_luffy(color: Color, left_hand: Node3D, right_hand: Node3D, he
 			continue
 		var side_sign: float = -1.0 if idx == 0 else 1.0
 
-		# Sculpted angular Busoshoku Haki obsidian-crimson fist gauntlet (calibrated to +Y=knuckles, -Y=forearm)
 		var h_palm := BoxMesh.new()
-		h_palm.size = Vector3(0.104, 0.092, 0.080)
+		h_palm.size = Vector3(0.098, 0.088, 0.076)
 		MB.add_mesh(hand, h_palm, haki_obsidian_mat, Vector3(0.0, 0.004, 0.008))
 		for k in 4:
-			var kx: float = lerpf(-0.036, 0.036, float(k) / 3.0)
-			MB.add_capsule(hand, 0.015, 0.058, Vector3(kx, 0.044, 0.020), haki_obsidian_mat, Vector3(72.0, 0.0, 0.0))
-			MB.add_sphere(hand, 0.017, Vector3(kx, 0.022, 0.042), haki_obsidian_mat)
-		MB.add_capsule(hand, 0.017, 0.060, Vector3(-side_sign * 0.046, 0.028, 0.038), haki_obsidian_mat, Vector3(16.0, 0.0, -side_sign * 72.0))
+			var kx: float = lerpf(-0.034, 0.034, float(k) / 3.0)
+			MB.add_capsule(hand, 0.014, 0.054, Vector3(kx, 0.042, 0.018), haki_obsidian_mat, Vector3(72.0, 0.0, 0.0))
+			MB.add_sphere(hand, 0.016, Vector3(kx, 0.020, 0.040), haki_obsidian_mat)
+		MB.add_capsule(hand, 0.016, 0.056, Vector3(-side_sign * 0.044, 0.026, 0.036), haki_obsidian_mat, Vector3(16.0, 0.0, -side_sign * 72.0))
 
-		# Glossy obsidian forearm armor + flared crimson wrist cuff + gold accent band on wrist (-Y)
-		MB.add_cyl(hand, 0.066, 0.072, 0.115, Vector3(0.0, -0.088, -0.018), haki_obsidian_mat, Vector3.ZERO, 16)
-		MB.add_cyl(hand, 0.074, 0.094, 0.056, Vector3(0.0, -0.145, -0.018), red_cloth_mat, Vector3.ZERO, 18)
-		MB.add_mesh(hand, MB.build_band_ring(0.074, 0.074, 0.020, 0.012, 18), gold_mat, Vector3(0.0, -0.116, -0.018))
+		MB.add_cyl(hand, 0.058, 0.064, 0.108, Vector3(0.0, -0.088, -0.018), haki_obsidian_mat, Vector3.ZERO, 16)
+		MB.add_cyl(hand, 0.064, 0.076, 0.044, Vector3(0.0, -0.142, -0.018), red_cloth_mat, Vector3.ZERO, 18)
+		MB.add_mesh(hand, MB.build_band_ring(0.064, 0.064, 0.016, 0.010, 18), gold_mat, Vector3(0.0, -0.118, -0.018))
 
-		# 4 swept crimson Haki flame wisps curling back along the fist/forearm
-		for w_idx in 4:
-			var ang: float = (float(w_idx) / 4.0) * TAU + 0.45
-			var wisp: ArrayMesh = MB.build_curved_horn(0.20, 0.028, 0.004, cos(ang) * 0.07, -0.06, 7, 8)
-			MB.add_mesh(
-				hand,
-				wisp,
-				haki_rim_aura,
-				Vector3(cos(ang) * 0.072, -0.020, -0.012 + sin(ang) * 0.062),
-				Vector3(-135.0, rad_to_deg(ang) * 0.2, -cos(ang) * 18.0)
-			)
+		var h_pts := PackedVector3Array()
+		var h_rads := PackedFloat32Array()
+		for k in 12:
+			var u: float = float(k) / 11.0
+			var ang: float = u * TAU * 1.25 * side_sign
+			var rad: float = lerpf(0.068, 0.058, u)
+			h_pts.append(Vector3(cos(ang) * rad, lerpf(0.025, -0.135, u), sin(ang) * rad))
+			h_rads.append(maxf(0.004, 0.014 * sin(u * PI)))
+		MB.add_mesh(hand, MB.build_lofted_tube(h_pts, h_rads, 6, true, true, Vector2(1.4, 0.45)), haki_rim_aura)
 
-	# --- BACK: Sculpted billowing red Pirate Captain coat draped off shoulders ---
+	# --- BACK: Sleek Billowing Onigashima Pirate Captain Coat (Natural Draped Sleeves!) ---
 	if back != null:
 		var coat_root := Node3D.new()
 		coat_root.name = "LuffyCaptainCoat"
 		back.add_child(coat_root)
 
-		# Top of build_curved_cape is at local y=+0.28; placing at y=-0.13 aligns top right at shoulders (torso y=0.43)
-		var cape_mesh: ArrayMesh = MB.build_curved_cape(0.68, 1.18, 1.06, 0.22, -0.34, 10, 8, 0.032)
-		MB.add_mesh(coat_root, cape_mesh, coat_red_mat, Vector3(0.0, -0.13, -0.012))
+		var cape_mesh: ArrayMesh = MB.build_curved_cape(0.56, 1.06, 1.08, 0.22, -0.36, 10, 8, 0.028)
+		MB.add_mesh(coat_root, cape_mesh, coat_red_mat, Vector3(0.0, -0.12, -0.012))
 
-		# Standing open-front captain collar framing the neck
-		var collar_mesh: ArrayMesh = _build_open_collar_mesh(0.195, 0.245, 0.135, 0.024, 225.0, 16)
-		MB.add_mesh(coat_root, collar_mesh, coat_red_mat, Vector3(0.0, 0.145, 0.155), Vector3(-8.0, 0.0, 0.0))
+		var collar_mesh: ArrayMesh = _build_open_collar_mesh(0.170, 0.215, 0.115, 0.020, 210.0, 16)
+		MB.add_mesh(coat_root, collar_mesh, coat_red_mat, Vector3(0.0, 0.140, 0.135), Vector3(-6.0, 0.0, 0.0))
 
-		# Gold shoulder epaulettes + draped empty captain sleeves with golden cuffs
 		for side in [-1.0, 1.0]:
-			MB.add_capsule(
-				coat_root, 0.056, 0.165,
-				Vector3(side * 0.335, 0.165, 0.095), gold_mat,
+			var ep := MB.add_capsule(
+				coat_root, 0.032, 0.105,
+				Vector3(side * 0.255, 0.148, 0.055), gold_mat,
 				Vector3(0.0, 0.0, side * 78.0)
 			)
+			ep.scale = Vector3(1.0, 1.0, 0.64)
 			var sleeve_pts := PackedVector3Array([
-				Vector3(side * 0.34, 0.13, 0.05),
-				Vector3(side * 0.42, -0.05, -0.04),
-				Vector3(side * 0.47, -0.24, -0.12),
-				Vector3(side * 0.50, -0.40, -0.19),
+				Vector3(side * 0.255, 0.118, 0.005),
+				Vector3(side * 0.285, -0.065, -0.105),
+				Vector3(side * 0.305, -0.265, -0.205),
+				Vector3(side * 0.315, -0.445, -0.285),
 			])
-			var sleeve_rads := PackedFloat32Array([0.088, 0.082, 0.086, 0.098])
-			MB.add_mesh(coat_root, MB.build_lofted_tube(sleeve_pts, sleeve_rads, 10, true, true), coat_red_mat)
-			# Golden cuff turn-back band at the end of each empty sleeve
+			var sleeve_rads := PackedFloat32Array([0.060, 0.056, 0.058, 0.064])
+			MB.add_mesh(coat_root, MB.build_lofted_tube(sleeve_pts, sleeve_rads, 10, true, true, Vector2(1.18, 0.50)), coat_red_mat)
 			MB.add_mesh(
 				coat_root,
-				MB.build_band_ring(0.096, 0.096, 0.068, 0.018, 16),
+				MB.build_band_ring(0.062, 0.062, 0.038, 0.011, 16),
 				gold_mat,
-				Vector3(side * 0.50, -0.39, -0.185),
-				Vector3(-18.0, 0.0, side * 12.0)
+				Vector3(side * 0.312, -0.432, -0.280),
+				Vector3(-28.0, 0.0, side * 8.0),
+				Vector3(1.15, 1.0, 0.52)
 			)
 
 
@@ -290,155 +306,177 @@ static func _build_luffy(color: Color, left_hand: Node3D, right_hand: Node3D, he
 # 3. RORONOA ZORO — WIND_KATANA (Santoryu / 3-Sword Style)
 # =============================================================================
 static func _build_zoro(color: Color, left_hand: Node3D, right_hand: Node3D, head: Node3D, torso: Node3D) -> void:
-	var gold_mat: StandardMaterial3D = MB.make_metal_mat(Color(0.95, 0.76, 0.22), 0.88, 0.20, Color(-1.0, 0.0, 0.0), 0.0, 0.011)
-	var dark_steel_mat: StandardMaterial3D = MB.make_metal_mat(Color(0.20, 0.22, 0.27), 0.88, 0.26, Color(-1.0, 0.0, 0.0), 0.0, 0.011)
-	var lilac_mat: ShaderMaterial = MB.make_toon_mat(Color(0.58, 0.36, 0.80), Color(0.85, 0.72, 1.0), 0.38, 0.013)
-	var kitetsu_red_mat: ShaderMaterial = MB.make_toon_mat(Color(0.76, 0.13, 0.16), Color(1.0, 0.48, 0.46), 0.36, 0.013)
-	var white_wrap_mat: ShaderMaterial = MB.make_toon_mat(Color(0.96, 0.97, 0.99), Color(0.88, 0.94, 1.0), 0.32, 0.013)
-	var ink_wrap_mat: ShaderMaterial = MB.make_toon_mat(Color(0.09, 0.10, 0.14), Color(0.26, 0.30, 0.40), 0.22, 0.010)
-	var bandana_mat: ShaderMaterial = MB.make_toon_mat(Color(0.09, 0.27, 0.16), Color(0.32, 0.68, 0.44), 0.34, 0.015)
+	var gold_mat: StandardMaterial3D = MB.make_metal_mat(Color(0.88, 0.70, 0.22), 0.86, 0.22, Color(-1.0, 0.0, 0.0), 0.0, 0.011)
+	var lilac_mat: ShaderMaterial = MB.make_toon_mat(Color(0.48, 0.28, 0.70), Color(0.76, 0.60, 0.92), 0.36, 0.013)
+	var kitetsu_red_mat: ShaderMaterial = MB.make_toon_mat(Color(0.68, 0.12, 0.14), Color(0.92, 0.42, 0.40), 0.34, 0.013)
+	var white_wrap_mat: ShaderMaterial = MB.make_toon_mat(Color(0.92, 0.93, 0.96), Color(0.84, 0.90, 0.96), 0.30, 0.013)
+	var bandana_mat: ShaderMaterial = MB.make_toon_mat(Color(0.08, 0.22, 0.13), Color(0.24, 0.52, 0.32), 0.34, 0.015)
 
-	var enma_gleam: Color = color.lerp(Color(0.46, 0.18, 0.84), 0.55)
+	var enma_gleam: Color = color.lerp(Color(0.42, 0.16, 0.76), 0.55)
 	var enma_blade_mat: StandardMaterial3D = MB.make_metal_mat(
-		Color(0.88, 0.94, 0.96), 0.93, 0.14, enma_gleam, 0.42, 0.011
+		Color(0.86, 0.92, 0.96), 0.90, 0.16, enma_gleam, 0.34, 0.011
 	)
 	var enma_aura_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(0.56, 0.18, 0.92), Color(0.24, 0.96, 0.64), 0.36, 1.55, 2.0, 3.8
+		Color(0.50, 0.18, 0.84), Color(0.26, 0.86, 0.56), 0.34, 1.45, 2.0, 3.8
 	)
 	var kitetsu_blade_mat: StandardMaterial3D = MB.make_metal_mat(
-		Color(0.86, 0.89, 0.94), 0.92, 0.16, Color(0.68, 0.10, 0.18), 0.24, 0.011
+		Color(0.84, 0.88, 0.92), 0.90, 0.18, Color(0.62, 0.10, 0.16), 0.20, 0.011
 	)
 	var wado_blade_mat: StandardMaterial3D = MB.make_metal_mat(
-		Color(0.94, 0.96, 0.99), 0.94, 0.12, Color(0.72, 0.88, 1.0), 0.16, 0.011
+		Color(0.92, 0.94, 0.98), 0.92, 0.14, Color(0.68, 0.84, 0.96), 0.14, 0.011
 	)
 
-	# --- RIGHT HAND: Sculpted GLB Enma (katana_hamon_albedo on Surface 0 + subtle violet Haki edge) ---
+	# --- RIGHT HAND: Sculpted GLB Enma + Aligned Haki Blade Ribbon ---
 	if right_hand != null:
 		var enma := Node3D.new()
 		enma.name = "ZoroEnma"
 		right_hand.add_child(enma)
 
-		var enma_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/katana_enma.glb", true, Color(0.95, 0.90, 1.0))
+		var enma_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/katana_enma.glb", true, Color(0.94, 0.88, 1.0))
 		if enma_glb != null:
-			enma_glb.rotation_degrees = Vector3(90.0, -8.0, 0.0)
+			enma_glb.rotation_degrees = Vector3(90.0, -6.0, 0.0)
 			enma.add_child(enma_glb)
 		else:
-			MB.add_mesh(enma, MB.build_blade_mesh(1.62, 0.085, 0.024, 0.09, 12, false), enma_blade_mat, Vector3(0.0, 0.0, 0.065), Vector3(0.0, -8.0, 0.0))
-		MB.add_mesh(enma, MB.build_blade_mesh(1.02, 0.044, 0.008, 0.04, 8, false), enma_aura_mat, Vector3(0.0, 0.0, 0.145), Vector3(0.0, -8.0, 0.0))
+			MB.add_mesh(enma, MB.build_blade_mesh(1.56, 0.082, 0.022, 0.08, 12, false), enma_blade_mat, Vector3(0.0, 0.0, 0.065), Vector3(0.0, -6.0, 0.0))
+		MB.add_mesh(enma, MB.build_blade_mesh(1.04, 0.036, 0.008, 0.04, 8, false), enma_aura_mat, Vector3(0.0, 0.0, 0.18), Vector3(0.0, -6.0, 0.0))
 
-	# --- LEFT HAND: Sculpted GLB Sandai Kitetsu (katana_hamon_albedo on Surface 0) ---
+	# --- LEFT HAND: Sculpted GLB Sandai Kitetsu ---
 	if left_hand != null:
 		var kitetsu := Node3D.new()
 		kitetsu.name = "ZoroSandaiKitetsu"
 		left_hand.add_child(kitetsu)
 
-		var kitetsu_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/katana_kitetsu.glb", true, Color(1.0, 0.92, 0.90))
+		var kitetsu_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/katana_kitetsu.glb", true, Color(1.0, 0.90, 0.88))
 		if kitetsu_glb != null:
-			kitetsu_glb.rotation_degrees = Vector3(90.0, 14.0, 0.0)
+			kitetsu_glb.rotation_degrees = Vector3(90.0, 10.0, 0.0)
 			kitetsu.add_child(kitetsu_glb)
 		else:
-			MB.add_mesh(kitetsu, MB.build_blade_mesh(1.62, 0.085, 0.024, 0.09, 12, false), kitetsu_blade_mat, Vector3(0.0, 0.0, 0.065))
+			MB.add_mesh(kitetsu, MB.build_blade_mesh(1.56, 0.082, 0.022, 0.08, 12, false), kitetsu_blade_mat, Vector3(0.0, 0.0, 0.065))
 
-	# --- HEAD: Multi-layered Spiky Emerald Anime Hair + Snug Bandana Ribbon + GLB Wado Ichimonji in Mouth ---
+	# --- HEAD: Full Skull-Covering Emerald Moss Hair (ZERO Bald Back/Top!) + Bandana + Wado ---
 	if head != null:
 		var hair_root := Node3D.new()
 		hair_root.name = "ZoroBandana"
 		head.add_child(hair_root)
 
 		var zoro_hair_mat: ShaderMaterial = MB.make_toon_mat(
-			Color(0.14, 0.56, 0.24), Color(0.40, 0.92, 0.50), 0.44, 0.015
+			Color(0.14, 0.44, 0.22), Color(0.36, 0.78, 0.46), 0.38, 0.015
 		)
-		# Sleek emerald crown cap + tighter skull-hugging anime spikes above bandana
-		MB.add_mesh(hair_root, _build_hat_dome_mesh(0.180, 0.212, 0.145, 18, 7, 0.02), zoro_hair_mat, Vector3(0.0, 0.402, -0.016))
+		MB.add_sphere(hair_root, 0.194, Vector3(0.0, 0.398, -0.022), zoro_hair_mat, Vector3(1.04, 0.90, 1.15))
+		MB.add_sphere(hair_root, 0.182, Vector3(0.0, 0.305, -0.092), zoro_hair_mat, Vector3(1.02, 1.02, 0.98))
+		MB.add_sphere(hair_root, 0.146, Vector3(0.0, 0.215, -0.118), zoro_hair_mat, Vector3(0.96, 0.85, 0.86))
 		var zoro_spikes: Array = [
-			{"pos": Vector3(0.0, 0.495, -0.015), "rot": Vector3(-18.0, 0.0, 0.0), "len": 0.125, "r": 0.044, "cx": 0.0, "cz": -0.04},
-			{"pos": Vector3(-0.076, 0.482, 0.020), "rot": Vector3(8.0, -14.0, 34.0), "len": 0.120, "r": 0.042, "cx": -0.03, "cz": -0.03},
-			{"pos": Vector3(0.076, 0.482, 0.020), "rot": Vector3(8.0, 14.0, -34.0), "len": 0.120, "r": 0.042, "cx": 0.03, "cz": -0.03},
-			{"pos": Vector3(-0.132, 0.448, -0.010), "rot": Vector3(4.0, -24.0, 56.0), "len": 0.125, "r": 0.038, "cx": -0.04, "cz": -0.03},
-			{"pos": Vector3(0.132, 0.448, -0.010), "rot": Vector3(4.0, 24.0, -56.0), "len": 0.125, "r": 0.038, "cx": 0.04, "cz": -0.03},
-			{"pos": Vector3(-0.068, 0.452, 0.132), "rot": Vector3(84.0, -10.0, 12.0), "len": 0.11, "r": 0.030, "cx": -0.015, "cz": 0.015},
-			{"pos": Vector3(0.005, 0.458, 0.140), "rot": Vector3(86.0, 2.0, -3.0), "len": 0.115, "r": 0.032, "cx": 0.01, "cz": 0.015},
-			{"pos": Vector3(0.072, 0.452, 0.130), "rot": Vector3(84.0, 12.0, -14.0), "len": 0.11, "r": 0.030, "cx": 0.015, "cz": 0.015},
-			{"pos": Vector3(0.0, 0.478, -0.118), "rot": Vector3(-44.0, 0.0, 0.0), "len": 0.19, "r": 0.046, "cx": 0.0, "cz": -0.06},
-			{"pos": Vector3(-0.095, 0.445, -0.125), "rot": Vector3(-50.0, -20.0, 28.0), "len": 0.175, "r": 0.040, "cx": -0.03, "cz": -0.05},
-			{"pos": Vector3(0.095, 0.445, -0.125), "rot": Vector3(-50.0, 20.0, -28.0), "len": 0.175, "r": 0.040, "cx": 0.03, "cz": -0.05},
-			{"pos": Vector3(-0.058, 0.340, -0.188), "rot": Vector3(-98.0, -14.0, 12.0), "len": 0.15, "r": 0.034, "cx": -0.015, "cz": -0.03},
-			{"pos": Vector3(0.058, 0.340, -0.188), "rot": Vector3(-98.0, 14.0, -12.0), "len": 0.15, "r": 0.034, "cx": 0.015, "cz": -0.03},
-			{"pos": Vector3(0.0, 0.320, -0.200), "rot": Vector3(-106.0, 0.0, 0.0), "len": 0.165, "r": 0.036, "cx": 0.0, "cz": -0.04},
+			{"pos": Vector3(0.0, 0.505, -0.015), "rot": Vector3(-18.0, 0.0, 0.0), "len": 0.13, "r": 0.048, "cx": 0.0, "cz": -0.04},
+			{"pos": Vector3(-0.078, 0.488, 0.020), "rot": Vector3(8.0, -14.0, 34.0), "len": 0.125, "r": 0.044, "cx": -0.03, "cz": -0.03},
+			{"pos": Vector3(0.078, 0.488, 0.020), "rot": Vector3(8.0, 14.0, -34.0), "len": 0.125, "r": 0.044, "cx": 0.03, "cz": -0.03},
+			{"pos": Vector3(-0.135, 0.452, -0.010), "rot": Vector3(4.0, -24.0, 56.0), "len": 0.13, "r": 0.040, "cx": -0.04, "cz": -0.03},
+			{"pos": Vector3(0.135, 0.452, -0.010), "rot": Vector3(4.0, 24.0, -56.0), "len": 0.13, "r": 0.040, "cx": 0.04, "cz": -0.03},
+			{"pos": Vector3(-0.068, 0.452, 0.130), "rot": Vector3(86.0, -10.0, 12.0), "len": 0.115, "r": 0.032, "cx": -0.015, "cz": 0.015},
+			{"pos": Vector3(0.005, 0.458, 0.138), "rot": Vector3(88.0, 2.0, -3.0), "len": 0.12, "r": 0.034, "cx": 0.01, "cz": 0.015},
+			{"pos": Vector3(0.072, 0.452, 0.128), "rot": Vector3(86.0, 12.0, -14.0), "len": 0.115, "r": 0.032, "cx": 0.015, "cz": 0.015},
+			{"pos": Vector3(-0.158, 0.375, 0.055), "rot": Vector3(152.0, -14.0, -16.0), "len": 0.14, "r": 0.032, "cx": -0.01, "cz": 0.01},
+			{"pos": Vector3(0.158, 0.375, 0.055), "rot": Vector3(152.0, 14.0, 16.0), "len": 0.14, "r": 0.032, "cx": 0.01, "cz": 0.01},
+			{"pos": Vector3(0.0, 0.478, -0.118), "rot": Vector3(-44.0, 0.0, 0.0), "len": 0.19, "r": 0.048, "cx": 0.0, "cz": -0.06},
+			{"pos": Vector3(-0.095, 0.445, -0.125), "rot": Vector3(-50.0, -20.0, 28.0), "len": 0.18, "r": 0.042, "cx": -0.03, "cz": -0.05},
+			{"pos": Vector3(0.095, 0.445, -0.125), "rot": Vector3(-50.0, 20.0, -28.0), "len": 0.18, "r": 0.042, "cx": 0.03, "cz": -0.05},
+			{"pos": Vector3(-0.065, 0.310, -0.188), "rot": Vector3(-118.0, -14.0, 12.0), "len": 0.17, "r": 0.038, "cx": -0.015, "cz": -0.03},
+			{"pos": Vector3(0.065, 0.310, -0.188), "rot": Vector3(-118.0, 14.0, -12.0), "len": 0.17, "r": 0.038, "cx": 0.015, "cz": -0.03},
+			{"pos": Vector3(0.0, 0.285, -0.198), "rot": Vector3(-124.0, 0.0, 0.0), "len": 0.18, "r": 0.042, "cx": 0.0, "cz": -0.04},
 		]
 		for zsp: Dictionary in zoro_spikes:
-			var zm: ArrayMesh = MB.build_curved_horn(float(zsp["len"]), float(zsp["r"]), 0.006, float(zsp["cx"]), float(zsp["cz"]), 7, 8)
+			var zm: ArrayMesh = MB.build_curved_horn(float(zsp["len"]) * 1.15, float(zsp["r"]) * 0.92, 0.0035, float(zsp["cx"]), float(zsp["cz"]), 7, 8)
 			MB.add_mesh(hair_root, zm, zoro_hair_mat, zsp["pos"] as Vector3, zsp["rot"] as Vector3)
 
-		# Sleek dark-green rolled bandana hugging forehead snugly (elliptical match to skull rx=0.188, rz=0.228!)
 		MB.add_mesh(
 			hair_root,
-			MB.build_band_ring(0.204, 0.198, 0.054, 0.014, 24),
+			MB.build_band_ring(0.206, 0.200, 0.048, 0.012, 24),
 			bandana_mat,
-			Vector3(0.0, 0.418, -0.008),
+			Vector3(0.0, 0.414, -0.012),
 			Vector3(-8.0, 0.0, 0.0),
-			Vector3(0.92, 1.0, 1.12)
+			Vector3(0.94, 1.0, 1.14)
 		)
-		MB.add_sphere(hair_root, 0.036, Vector3(0.0, 0.422, -0.236), bandana_mat)
+		MB.add_sphere(hair_root, 0.034, Vector3(0.0, 0.418, -0.238), bandana_mat)
 		for side in [-1.0, 1.0]:
 			var tail_pts := PackedVector3Array([
-				Vector3(side * 0.014, 0.416, -0.240),
-				Vector3(side * 0.078, 0.380, -0.355),
-				Vector3(side * 0.145, 0.315, -0.475),
-				Vector3(side * 0.195, 0.245, -0.585),
+				Vector3(side * 0.014, 0.412, -0.242),
+				Vector3(side * 0.072, 0.372, -0.345),
+				Vector3(side * 0.135, 0.295, -0.455),
+				Vector3(side * 0.180, 0.215, -0.550),
 			])
-			var tail_rads := PackedFloat32Array([0.026, 0.038, 0.030, 0.009])
+			var tail_rads := PackedFloat32Array([0.024, 0.034, 0.028, 0.008])
 			MB.add_mesh(
 				hair_root,
 				MB.build_lofted_tube(tail_pts, tail_rads, 8, true, true, Vector2(1.45, 0.42)),
 				bandana_mat
 			)
 
-		# 3rd Katana: Sculpted GLB Wado Ichimonji gripped cleanly at lip height below nose
 		var wado := Node3D.new()
 		wado.name = "ZoroWadoIchimonji"
-		wado.position = Vector3(-0.012, 0.168, 0.228)
-		wado.rotation_degrees = Vector3(0.0, 6.0, -90.0)
-		wado.scale = Vector3.ONE * 1.18
+		wado.position = Vector3(-0.042, 0.172, 0.224)
+		wado.rotation_degrees = Vector3(0.0, 16.0, -88.0)
+		wado.scale = Vector3.ONE * 0.96
 		head.add_child(wado)
 
 		var wado_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/katana_wado.glb", true, Color(1.0, 1.0, 1.0))
 		if wado_glb != null:
 			wado.add_child(wado_glb)
 		else:
-			MB.add_mesh(wado, MB.build_blade_mesh(1.75, 0.085, 0.024, 0.095, 12, false), wado_blade_mat, Vector3(0.0, 0.0, 0.148))
+			MB.add_mesh(wado, MB.build_blade_mesh(1.65, 0.082, 0.022, 0.09, 12, false), wado_blade_mat, Vector3(0.0, 0.0, 0.148))
 
-	# --- TORSO: Green haramaki waist sash + 3 angled scabbards (white, red, lilac) at left hip ---
+	# --- TORSO: Snug Ribbed Haramaki Waist Sash + Wano Yukata Collar + 3 Scabbards at Left Hip (+X) ---
 	if torso != null:
 		var hip_root := Node3D.new()
 		hip_root.name = "ZoroScabbards"
 		torso.add_child(hip_root)
 
-		var haramaki_mat: ShaderMaterial = MB.make_toon_mat(Color(0.24, 0.48, 0.26), Color(0.52, 0.78, 0.50), 0.30, 0.014)
-		MB.add_mesh(hip_root, MB.build_band_ring(0.205, 0.186, 0.135, 0.018, 24), haramaki_mat, Vector3(0.0, 0.045, 0.0))
+		var yukata_mat: ShaderMaterial = MB.make_toon_mat(Color(0.10, 0.28, 0.16), Color(0.28, 0.54, 0.34), 0.30, 0.014)
+		var collar_trim_mat: ShaderMaterial = MB.make_toon_mat(Color(0.05, 0.12, 0.08), Color(0.16, 0.30, 0.20), 0.24, 0.010)
+		var neck_skin_mat: ShaderMaterial = MB.make_toon_mat(Color(0.84, 0.66, 0.54), Color(0.95, 0.78, 0.67), 0.10, 0.0)
+		var neck_v := PackedVector3Array([
+			Vector3(0.0, 0.472, 0.116),
+			Vector3(0.0, 0.392, 0.150),
+			Vector3(0.0, 0.305, 0.158),
+		])
+		MB.add_mesh(hip_root, MB.build_lofted_tube(neck_v, PackedFloat32Array([0.042, 0.026, 0.008]), 6, true, true, Vector2(1.25, 0.26)), neck_skin_mat)
+		for side in [-1.0, 1.0]:
+			var lapel_pts := PackedVector3Array([
+				Vector3(side * 0.098, 0.460, 0.112),
+				Vector3(side * 0.064, 0.362, 0.156),
+				Vector3(0.0, 0.275, 0.166),
+			])
+			MB.add_mesh(hip_root, MB.build_lofted_tube(lapel_pts, PackedFloat32Array([0.018, 0.021, 0.016]), 7, true, true, Vector2(1.75, 0.34)), yukata_mat)
+		var overlap_seam := PackedVector3Array([
+			Vector3(0.0, 0.275, 0.166),
+			Vector3(0.012, 0.180, 0.164),
+			Vector3(0.018, 0.088, 0.148),
+		])
+		MB.add_mesh(hip_root, MB.build_lofted_tube(overlap_seam, PackedFloat32Array([0.016, 0.016, 0.013]), 7, true, true, Vector2(1.5, 0.35)), collar_trim_mat)
+
+		var haramaki_mat: ShaderMaterial = MB.make_toon_mat(Color(0.22, 0.42, 0.24), Color(0.46, 0.68, 0.44), 0.30, 0.014)
+		MB.add_mesh(hip_root, MB.build_curved_plate(0.152, 0.126, 355.0, 0.118, 0.014, 18, 3, 0.004), haramaki_mat, Vector3(0.0, 0.024, 0.0))
+		MB.add_mesh(hip_root, MB.build_curved_plate(0.158, 0.132, 355.0, 0.028, 0.010, 18, 2, 0.003), kitetsu_red_mat, Vector3(0.0, 0.016, 0.0))
 
 		var saya_mats: Array[Material] = [white_wrap_mat, kitetsu_red_mat, lilac_mat]
 		for s_idx in 3:
 			var scabbard := Node3D.new()
-			scabbard.position = Vector3(-0.24 - float(s_idx) * 0.016, 0.075 - float(s_idx) * 0.048, -0.02)
-			scabbard.rotation_degrees = Vector3(-16.0 - float(s_idx) * 5.0, -14.0 - float(s_idx) * 3.0, 0.0)
+			scabbard.position = Vector3(0.164 + float(s_idx) * 0.014, 0.068 - float(s_idx) * 0.044, -0.010)
+			scabbard.rotation_degrees = Vector3(-18.0 - float(s_idx) * 5.0, 16.0 + float(s_idx) * 3.0, 0.0)
 			hip_root.add_child(scabbard)
 
 			var saya_pts := PackedVector3Array([
-				Vector3(0.0, 0.0, 0.18),
+				Vector3(0.0, 0.0, 0.16),
 				Vector3(0.0, -0.008, -0.14),
-				Vector3(0.0, -0.028, -0.50),
-				Vector3(0.0, -0.064, -0.88),
+				Vector3(0.0, -0.028, -0.48),
+				Vector3(0.0, -0.060, -0.82),
 			])
-			var saya_rads := PackedFloat32Array([0.032, 0.030, 0.028, 0.024])
+			var saya_rads := PackedFloat32Array([0.028, 0.026, 0.024, 0.020])
 			MB.add_mesh(
 				scabbard,
 				MB.build_lofted_tube(saya_pts, saya_rads, 10, true, true, Vector2(0.58, 1.0)),
 				saya_mats[s_idx]
 			)
-			# Gold mouth collar & end cap (kojiri)
-			MB.add_cyl(scabbard, 0.030, 0.030, 0.035, Vector3(0.0, 0.0, 0.175), gold_mat, Vector3(90.0, 0.0, 0.0), 10)
-			MB.add_cyl(scabbard, 0.024, 0.022, 0.042, Vector3(0.0, -0.064, -0.88), gold_mat, Vector3(90.0, 0.0, 0.0), 10)
+			MB.add_cyl(scabbard, 0.027, 0.027, 0.032, Vector3(0.0, 0.0, 0.155), gold_mat, Vector3(90.0, 0.0, 0.0), 10)
+			MB.add_cyl(scabbard, 0.021, 0.019, 0.038, Vector3(0.0, -0.060, -0.82), gold_mat, Vector3(90.0, 0.0, 0.0), 10)
 
 
 # =============================================================================

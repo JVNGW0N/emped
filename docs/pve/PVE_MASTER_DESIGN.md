@@ -1,9 +1,9 @@
 # EMPED — PVE 중장기 마스터 기획서 (`PVE_MASTER_DESIGN.md`)
 
-> **문서 소속:** `[14. PVE 사업부 — 챌린지 · 보스 레이드 · 로그라이트 설계 & 엔진 전담 세션]`  
-> **구현 엔진:** [`scripts/pve_manager.gd`](../../scripts/pve_manager.gd) (`class_name PveManager extends RefCounted`)  
-> **검증 스위트:** [`tests/verify_pve.gd`](../../tests/verify_pve.gd)  
-> **관련 코어 스펙:** [`GAME.md`](../../GAME.md) · [`CROSSOVER_ROSTER_BIBLE.md`](../CROSSOVER_ROSTER_BIBLE.md) · [`04_FUN_IDEAS_BACKLOG.md`](../character_bible/04_FUN_IDEAS_BACKLOG.md)
+> **문서 소속:** `[2. PVE 사업부 + 3. 보상·강화·BM 사업부]`  
+> **구현 엔진:** [`scripts/pve_manager.gd`](../../scripts/pve_manager.gd) (`class_name PveManager`) · [`scripts/progression_manager.gd`](../../scripts/progression_manager.gd) (`class_name ProgressionManager`)  
+> **검증 스위트:** [`tests/verify_pve.gd`](../../tests/verify_pve.gd) · [`tests/verify_progression.gd`](../../tests/verify_progression.gd)  
+> **관련 코어 스펙:** [`GAME.md`](../../GAME.md) · [`COMBAT_BALANCE_AND_STABILITY_SPEC.md`](../COMBAT_BALANCE_AND_STABILITY_SPEC.md) · [`REWARD_UPGRADE_BM_DESIGN.md`](../economy/REWARD_UPGRADE_BM_DESIGN.md)
 
 ---
 
@@ -70,23 +70,34 @@ EMPED는 대전 문법(14슬롯 기술표, `C/X` 콤보, `Z` 록온, `X+C` 가�
 #### (1) 바닥 장판 텔레그래프 (Ground Telegraph System)
 * **시각 규격:** WebGL2 호환 전용 셰이더(`shaders/vfx_pve_telegraph.gdshader`) + 풀링 3D 데칼(`VfxHelper.create_pve_telegraph_visual`) 기반 원형(`circle`) · 링(`ring`) · 직선 빔(`line`) · 부채꼴(`cone`) 예고 장판.
 * **진행 흐름:** `예고 생성 (0.0 → 1.0 중심-외곽 채움 진행도, 1.0~2.2초)` → `발동 판정 (Active + 폭발 충격파/SFX)` → `후딜레이 공략 창(Punish Window)`.
-* **전술적 상호작용 (`COUNTER BREAK!!`):** 보스가 장판을 충전(`Telegraphing`)하는 동안 **강공격(`X`) / 차지 가드브레이크 / 스페셜**을 적중시키면 장판에 골드 카운터 플래시가 발동하며 **그로기 피해 1.35배**가 누적됩니다. 충전 중 그로기 게이지가 가득 차면 **장판 시전이 즉시 캔슬(`boss_telegraph_interrupted` / `COUNTER BREAK!!` 스파크 폭발 + 히트스톱 + 카메라 펀치)** 되며 `telegraph_interrupt_count`가 기록됩니다!
+* **전술적 상호작용 (`COUNTER BREAK!! · 1.35×`):** 보스가 장판을 충전(`Telegraphing`)하는 동안 **강공격(`X`) / 차지 가드브레이크 / `Z+XC` 필살기(`16~20` 데미지 + 하이퍼아머)**를 적중시키면 **`telegraph_counter_hit`** 이 발동해 **피해 `1.35×` · 그로기 피해 `1.35×` · `+12.0 MP` 회복 · 쿨감 `0.6s`** 이 즉시 부여됩니다. 충전 중 그로기 게이지가 가득 차면 **장판 시전이 즉시 캔슬(`boss_telegraph_interrupted` / `COUNTER BREAK!!`)** 되며 챕터 보스별 **`counter_bonus_mp` (`+26~32 MP`) + 쿨감 `2.2~2.8s` (`-25% CDR`)** 와 결산 **`stagger_reward_mult = 1.35×`** 이 확정 적용됩니다!
 
-#### (2) 그로기(브레이크 / Stagger) 게이지 & 폭딜 타임
+#### (2) 그로기(브레이크 / Stagger) 게이지 & 3연속 스태거 공명
 * **누적 공식:**  
-  `실제 그로기 누적 = 기본 Stagger 피해 × (1 + 버프_stagger_bonus) × (장판 충전 중이면 1.35)`
+  `실제 그로기 누적 = 기본 Stagger 피해 × (1 + 버프_stagger_bonus) × (장판 충전 중이면 1.35) × (강타/스페셜이면 1.15)`
 * **그로기 상태 (`BossState.STAGGERED`, 기본 4.5초):**
   * 보스의 상시 슈퍼아머 및 진행 중이던 장판 즉시 해제.
-  * 보스가 무방비 경직에 빠지며 **받는 모든 피해 `1.65x` (폭딜 타임!)** 적용.
-  * 2~4인 협동 레이드에서는 1명이 브레이크를 터뜨리고 나머지 파티원이 `[Q]` 각성 · `Z+XC` 궁극기를 집중 투하하는 협동 쾌감 극대화!
+  * 보스가 무방비 경직에 빠지며 **받는 모든 피해 `1.65× ~ 1.75×` (폭딜 타임!)** + 일반 브레이크 시 `+20 MP / -1.8s CDR` 부여.
+  * **3연속 스태거 공명 (`triple_stagger_achieved`):** 동일 보스전 내 노데스로 스태거 3회 이상 달성 시 추가 **`+12 MP` · `-1.0s CDR` · 랭크 기술점수 `+20점` · 추가 보스 코어 `+1` · 영구 등 장식 파츠(`back_stagger_halo`) 해금**!
 * **연속 브레이크 보정:** 그로기 복구 후 다음 최대 Stagger 게이지는 `+15%`씩 상승(최대 `2.0x` 상한)해 무한 경직을 방지합니다.
 
-#### (3) HP 50% 페이즈 2 광폭화 예고 & 각성 변신 (`BossState.PHASE_TRANSITION → PHASE_2`)
+#### (3) HP 50% 페이즈 2 광폭화 예고 & 패턴 전환 메타데이터 (`BossState.PHASE_TRANSITION → PHASE_2`)
 * **발동 조건:** 보스 HP가 `50%` 이하로 내려가는 순간 자동 발동 (`1회성`).
 * **광폭화 예고 텔레그래프 & 전환 연출 (`1.4~1.8초` 윈도우, 기본 `1.4초`, `enrage_telegraph_ratio: 0.0 → 1.0`):**
-  1. **전조 개시:** 순간 무적(`PHASE_TRANSITION`) + 진행 중이던 1페이즈 장판 초기화 + 보스 발밑 **진홍-황금 이중 경계 링 · 내측 충전 원 · 수직 경고 에너지 기둥(`VfxHelper.spawn_boss_enrage_windup`, OmniLight 0)** 가동 + 상단 HUD 경보 스트립(`⚠ BOSS ENRAGE IMMINENT`) 카운트다운 + 경고 사이렌 SFX + 카메라 포커스 풀/FOV 킥.
-  2. **광폭화 대폭발 (`boss_enrage_completed`):** 전환 완료 순간 화염 기둥·충격파·2프레임 임팩트 프레임 폭발 + `5.4m` 넉백 판정(가드 미사용/미회피 피격, 회피 시 `EVADE!!` 콜아웃) + 원작 전용 `[Q]` 각성 폼 변신(`kaido_dragon`, `susanoo`, `lol_ascended`, `haki_emperor`) + 컷인 배너.
-  3. **Phase 2 변화:** 공격력 `+18%`, 장판 충전 속도 단축(`×0.85`), 2페이즈 전용 대형 장판 패턴(`화룡대거`, `토츠카의 검`, `최후의 숨결 폭풍` 등) 해금.
+  1. **전조 개시 & 메타데이터 전달:** 순간 무적(`PHASE_TRANSITION`) + 1페이즈 장판 초기화 + `apply_boss_hit()` / `tick_boss()` / `start_boss_raid_pattern()` 에서 **`phase2_callout`**, **`counter_bonus_mp`**, **`archetype_tip`**, **`pattern_tip`** 메타데이터를 즉시 제공.
+  2. **광폭화 대폭발 (`boss_enrage_completed`):** 전환 완료 순간 화염 기둥·충격파·2프레임 임팩트 프레임 폭발 + `5.4m` 넉백 판정(가드/낙법 `0.65s` 무적 회피 시 `EVADE!!` + `+5 MP`) + 원작 전용 `[Q]` 각성 폼 변신.
+  3. **Phase 2 변화 & 챕터별 난이도 곡선 (`recommended_power: 100 → 180 → 230 → 280`):**
+     * **Ch.1 (`샹크스`, 155 HP, `2.20×`):** Phase 2 ATK `1.15×`, 카운터 `+26 MP` / `-2.2s CDR`, `SKY_ARENA` 2층 석조 발코니 활용 입문
+     * **Ch.2 (`카이도우`, 205 HP, `2.50×`):** Phase 2 ATK `1.16×`, 카운터 `+30 MP` / `-2.5s CDR`, `1.70×` 스태거 폭딜 & 세이프존 공방
+     * **Ch.3 (`이타치 스사노오`, 185 HP, `2.35×`):** Phase 2 ATK `1.18×`, 카운터 `+28 MP` / `-2.5s CDR`, 페인 호위 & 3연속 포격 캔슬
+     * **Ch.4 (`어둠의 인도자 야스오`, 195 HP, `2.15×`):** Phase 2 ATK `1.20×`, 카운터 `+32 MP` / `-2.8s CDR`, `ROOFTOP_RING` 2층 헬리데크(`2.70m`) 4면 링아웃 결전
+
+#### (4) Wave 5 역할군(`근/중/원`) · 2층 아레나 · 낙법 연동 가이드 (`get_archetype_raid_advice`)
+| 역할군 | 기본 HP | Wave 5 전투 특성 | PVE 보스 레이드 & 2층(`2.70m`) 공략 포인트 |
+| :--- | :---: | :--- | :--- |
+| **근거리 (`close`)** | **`108`** | 빠른 근접 선딜(`0.88×`) · 높은 근접 화력 | 가드 반격 + 강타로 스태거 전담 브레이커 수행, `Z+XC` 하이퍼아머로 장판 맞딜 카운터 |
+| **중거리 (`mid`)** | **`100`** | 돌진·연계·견제 균형형 | `0.65s` 낙법 무적(`+5 MP`) 직후 `D+X`/`Z+X`로 1·2층 오가며 3연속 스태거 연계 |
+| **원거리 (`ranged`)** | **`90~94`** | 광역/원거리 특화 · **MP 소모 `+35%`** | 2층 발코니(`2.68~2.75m`) 선점 후 `Z+X` 단축 선딜 카운터로 **`+26~32 MP` 환급** 순환 유지 |
 
 #### (4) 1인 / 2~4인 파티 스케일링 규칙
 | 파티 인원 (`party_size`) | 보스 HP 배율 | 보스 Stagger 게이지 배율 | 적 공격력 보정 | 협동 규칙 |
@@ -162,9 +173,32 @@ EMPED는 대전 문법(14슬롯 기술표, `C/X` 콤보, `Z` 록온, `X+C` 가�
 * **읽기 전용 레퍼런스:** `scripts/character_style_data.gd`의 `StyleId`, `AccessoryId`만 `preload`하여 참조하며 기존 전투/경제/UI 스크립트를 침범하지 않음.
 
 ### 3.2 타 사업부 연동 포인트 (15 · 16 · 연출 리드 연동 규격)
-1. **경제/성장 사업부 연동:** `evaluate_run_rank(...)`가 반환하는 `reward_mult`, `gold_mult`, `exp_mult`, `breakdown`(`time_score`, `survival_score`, `combo_score`, `ko_score`, `technique_score`), `inputs`(`boss_stagger_count`, `telegraph_interrupt_count`, `boss_defeated`)를 성장/재화 지급 및 일일 미션 결산 모달에 그대로 연결.
+1. **경제/성장 사업부 연동:** `evaluate_run_rank(...)`가 반환하는 `reward_mult`, `gold_mult`, `exp_mult`, `breakdown`(`time_score`, `survival_score`, `combo_score`, `ko_score`, `technique_score`, `triple_stagger_bonus`), `inputs`(`boss_stagger_count`, `telegraph_interrupt_count`, `triple_stagger_achieved`, `boss_defeated`) 및 `finish_run()` 의 `stagger_reward_mult(1.35×)` 를 [`ProgressionManager.grant_pve_run_reward()`](../../scripts/progression_manager.gd) 로 연결합니다.
 2. **전투/VFX/UI 통합 연동 (`main.gd` / `ui.gd` / `vfx_helper.gd` / `camera_rig.gd` / `sfx_helper.gd`):**
    * **웨이브/층 스폰:** `start_story_chapter()` 또는 `build_endless_floor(n)`의 `enemies` 배열을 순회하며 `EnemyAIFighter` 생성·배치.
    * **전투 스탯 보정:** `get_aggregated_modifiers()`의 `atk_mult`, `def_mult`, `mp_regen_mult`, `lifesteal_pct`, `knockback_mult`, `stagger_damage_mult`, `awakening_duration_bonus`, `wave_shield`를 플레이어 스탯/피격/타격 훅에 연결.
-   * **보스 레이드 HUD & 3D 텔레그래프:** `get_boss_state()`의 `hp`, `max_hp`, `stagger`, `max_stagger`, `phase`, `state`, `is_enrage_telegraph`, `enrage_telegraph_ratio`, `transition_duration`, `telegraphs`를 상단 보스 바 + **광폭화 경보 스트립(`_boss_enrage_strip`)** 및 **WebGL2 호환 풀링 텔레그래프(`shaders/vfx_pve_telegraph.gdshader`, `VfxHelper.create_pve_telegraph_visual`, `spawn_boss_enrage_windup`, OmniLight 0)** 에 바인딩.
+   * **보스 레이드 HUD & 3D 텔레그래프:** `get_boss_state()`의 `hp`, `max_hp`, `stagger`, `max_stagger`, `phase`, `state`, `is_enrage_telegraph`, `enrage_telegraph_ratio`, `phase2_callout`, `counter_bonus_mp`, `archetype_tip`, `telegraphs`를 상단 보스 바 + **광폭화 경보 스트립(`_boss_enrage_strip`)** 및 **WebGL2 호환 풀링 텔레그래프** 에 바인딩.
    * **웨이브 버프 & 전용 보상 결산 모달:** 웨이브/층 클리어 시 `roll_buff_choices(3)` 결과를 3장 카드로 표시하고, 런 종료 시 `finish_run()` (`active_buffs` 딕셔너리 배열 + 5대 점수 브레이크다운 포함) 결과를 **랭크 스탬프 슬램 + 6카드 보상 루트 팝업(`show_pve_result_modal`)** 으로 표시.
+
+---
+
+## 4. Wave 5~6 커스텀 코스메틱 · 일일/주간 도전 · PVP Fair Play 순환 루프
+
+### 4.1 모듈형 커스텀 코스튬 / 스킬 VFX 파츠 해금 훅 (`Zero P2W`)
+* **영구 프로필 필드 (`PROFILE_VERSION = 2`, v1 세이브 자동 하위호환 마이그레이션):**
+  * `unlocked_custom_parts`: 5부위(`head`, `body`, `weapon_skin`, `vfx_pack`, `back_accessory`) 모듈 파츠 해금 배열 (`CUSTOM_PART_CATALOG`, 모든 파츠 `p2w = false`).
+  * `equipped_custom_parts`: 현재 장착 중인 모듈 파츠 슬롯 딕셔너리.
+  * `saved_custom_presets`: `preset_slot_count`(`3~10`) 내 사용자 커스텀 조합 프리셋 (`slot`, `name`, `base_mercenary_id`, `parts`, `updated_at`) 저장·불러오기 (`save_custom_preset`, `apply_custom_preset`).
+* **PVE 보스 클리어 & 전술 업적 마일스톤 드랍:**
+  * **Ch.1~4 보스 클리어 / S랭크 정복:** 각 챕터 상징 헤드·아머·무기 외형·스킬 VFX 파츠 자동 해금 (`head_shanks_straw`, `head_kaido_horns`, `back_dragon_wings`, `body_akatsuki_cloak`, `back_susanoo_ribs`, `head_yasuo_mask`, `body_nightbringer_armor` 등).
+  * **무한의 탑 10층+ / 전술 위업:** 탑 10층 도달 시 `head_tower_crown`, 보스 카운터 브레이크 성공 시 `skill_vfx_counter_gold`, 3연속 스태거 공명 시 `back_stagger_halo` 자동 해금.
+* **PVP 1.0× Fair Play 절대 사수:** `+0→+10` 비파괴 천장 강화, 모듈 커스텀 파츠, 저장 프리셋 모두 PVE 보람·꾸미기 전용이며, 일반 PVP(`duel_1v1`, `ffa_4p`, `team_2v2`) 진입 시 `get_match_stat_bonus()` 는 항상 `1.00×` 평준화를 유지합니다.
+
+### 4.2 일일 전술 도전 & 주간 미션 풍부화 (`ProgressionManager`)
+* **기본 일일 미션 4종 유지 (`get_daily_missions()`):** 기존 `daily_pve_clear`, `daily_pvp_match`, `daily_boss_or_tower`, `daily_enhance_gear` 4종 계약 100% 보존.
+* **일일 전술 보너스 2종 (`get_daily_bonus_missions()`):**
+  * `daily_boss_counter_break`: 보스 텔레그래프 카운터 브레이크 2회 (`GM 320 / 강화석 6 / 코어 1 / 크리스탈 15`)
+  * `daily_triple_stagger`: 단일 PVE 런 3연속 스태거 달성 1회 (`GM 380 / 강화석 8 / 코어 1 / 크리스탈 20`)
+* **주간 챌린지 4종 (`get_weekly_missions()`, 매주 자동 리셋) + 영구 업적 3종 추가:**
+  * `weekly_counter_break_master` (카운터 브레이크 6회), `weekly_triple_stagger_3x` (3스태거 런 3회), `weekly_raid_conqueror` (레이드/보스 5회), `weekly_allround_fighter` (PVE/PVP 8승).
+  * 신규 영구 업적: `ach_boss_counter_break` (5회), `ach_triple_stagger_master` (3회), `ach_custom_parts_collector` (파츠 8종).
