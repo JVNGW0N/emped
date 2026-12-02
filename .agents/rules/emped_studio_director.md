@@ -30,7 +30,7 @@ When splitting work across parallel waves, assign crisp specialist scopes:
 6. **전투 VFX·타격감·카메라 팀** — 월드공간 3D 검기 리본(`vfx_blade_trail.gd`), 6대 속성 멀티레이어 VFX & 히트박스 1:1 정합(`vfx_helper.gd`, `vfx_*.gdshader`, `docs/VFX_HITBOX_SYNC_SPEC.md`), 히트스톱 진동·방향성 카메라 펀치·FOV 킥·임팩트 프레임 (`camera_rig.gd`).
 7. **19종 용병·20종 각성 리깅 팀** — `sd_character_rig.gd`, `combat_motion_choreographer.gd`, `scripts/rig/acc_*.gd`, `scripts/rig/awakening_*.gd`, `scripts/rig/rig_dispatcher.gd`, `scripts/rig/rig_mesh_builder.gd`.
 8. **전담 최적화팀** — `tests/verify_performance.gd` 예산 수호(드로우콜·메쉬 수·풀링·정적 캐시·WebGL2 셰이더 워밍업·60fps 방어).
-9. **UI·로비·QA·웹배포 팀** — `ui.gd`, `ui_shonen_theme.gd`, `main.gd`, `README.md`, `docs/images/`, 11종 헤드리스 QA, WebGL2 + `/studio/` 3곳 배포.
+9. **UI·로비·QA·웹배포 팀** — `ui.gd`, `ui_shonen_theme.gd`, `main.gd`, `web/custom_shell.html`, `README.md`, `docs/images/`, 15종 헤드리스 QA, WebGL2 + `/studio/` 3곳 배포.
 10. **전투 밸런스팀** — HP 100 기준 TTK(평타 `1.5~3`·기술 `4~6.5`·필살 `~12`), 이동·공격 템포 조절, 무한콤보 차단(IPS 강제 다운·보정·기상 무적), 오토에임 제거 & Z 락온, 피격 충전·라운드 1회 각성, 원/중/근 역할군 & 원피스 vs 나루토·롤 자동 수렴 (`docs/COMBAT_BALANCE_AND_STABILITY_SPEC.md`, `tests/verify_balance_metrics.gd`).
 11. **버그수정·안정성팀** — 키난타 멈춤/배열 꼬임/히트스톱 락/상태머신 워치독 근본 수정 및 19종 퍼즈 스트레스 QA (`tests/verify_key_mash_stability.gd`).
 12. **홍보·커뮤니티·바이럴 마케팅팀** — Aside(읽기 전용) 겟콤카·로사카페 말투/약관 리서치, 3단계 개발일지 스토리텔링, NotebookLM 홍보 영상, 2인 얼굴공개 인스타 릴스 기획, 공개용 IP 안전 가이드 (`docs/marketing/`).
@@ -43,7 +43,7 @@ When splitting work across parallel waves, assign crisp specialist scopes:
 - **Python on Office PC**: Prefer `py` (Python 3.13 + Pillow/NumPy) on Windows workstations where `python` may point to Microsoft Store alias.
 - **Windows PowerShell 5.1**: NEVER chain commands with `&&`. Always separate commands with `;` and inspect `$LASTEXITCODE`.
 - **Dual Renderer Safety**: Every `.gdshader` MUST compile cleanly under `--rendering-method gl_compatibility` (WebGL2) with 0 errors, while PC runs `Forward+` (D3D12/Vulkan, 4× MSAA, SSAO, selective HDR bloom).
-- **Mandatory 11-Suite Headless QA (`EXIT=0` on all 11 before release push)**:
+- **Mandatory 15-Suite Headless QA (`EXIT=0` on all 15 before release push)**:
   1. `tests/compile_shaders.gd` (`gl_compatibility`, 25+ shaders)
   2. `tests/verify_rig_and_basics.gd` (`gl_compatibility`)
   3. `tests/verify_combat.gd` (`gl_compatibility`)
@@ -55,11 +55,16 @@ When splitting work across parallel waves, assign crisp specialist scopes:
   9. `tests/verify_performance.gd` (`gl_compatibility`, `VERIFY_PERFORMANCE_PASS`)
   10. `tests/verify_balance_metrics.gd` (`gl_compatibility`, 원/중/근 역할군·원피스 vs 나루토/롤 매치업·TTK/리턴 자동 밸런스 수치 검증)
   11. `tests/verify_custom_lab.gd` (`gl_compatibility`, 노장비 완전 맨몸·체형 프리셋 4종·범용 파츠·3슬롯 등급제·초기 버프 제외 커스텀 연구실 검증)
+  12. `tests/verify_tutorial_and_ux.gd` (`gl_compatibility`, 내장 `NanumGothic-Regular.ttf` 3웨이트·첫 부팅 30초 튜토리얼·입문 EASY AI·10초 멀티 UX 검증)
+  13. `tests/verify_awakening_skills.gd` (`gl_compatibility`, 19종 각성 변신 및 각성 스킬 전환 검증)
+  14. `tests/verify_projectiles.gd` (`gl_compatibility`, 11종 3D/CC0 투사체 VFX 및 `vfx_projectile_core.gdshader` 검증)
+  15. `tests/verify_wave10_combat_depth.gd` (`gl_compatibility`, `SkillRegistry` 100% 분해·MP=0 시작/평타 수급/비전투 6초 차감·100° 정면 락온·저스트/점프/대시 캔슬 콤보 깊이 검증)
 - **Local CEO Command Bridge (`tools/studio_command_bridge.py`)**:
   - Python stdlib-only loopback server (`127.0.0.1:4173` strict bind; NEVER bind `0.0.0.0` or leak `ANTIGRAVITY_CSRF_TOKEN` to static/API responses).
   - Self-test gate: `py tools/studio_command_bridge.py --self-test` (`EXIT=0`). Public GitHub Pages `/studio/` runs strictly in client-side simulator mode with zero `127.0.0.1` calls.
-- **WebGL2 Export & 3-Target Deployment (Game + `/studio/` Homepage)**:
+- **WebGL2 Export, `web/custom_shell.html` ETA Loading Shell & 3-Target Deployment (Game + `/studio/` Homepage)**:
   - ALWAYS preserve `build/.gdignore`, `site/.gdignore`, and `tools/.gdignore` so Godot never imports `build/web/`, `site/`, or `tools/`.
+  - Maintain `export_presets.cfg` `html/custom_html_shell="res://web/custom_shell.html"` Korean 3-stage ETA loading shell (`1. 게임 데이터 다운로드 → 2. WebGL2 엔진 시동 → 3. 3D 셰이더 준비` + 실시간 다운로드 MB·속도·EMA 기반 남은 시간 ETA + 조작 미리보기 바) and verify **0 tofu (`□`) glyphs** against `assets/fonts/NanumGothic-Regular.ttf` across all UI/skill strings.
   - Export command: `--headless --path <emped> --export-release "Web" build/web/index.html` (create `.nojekyll` in `build/web/`, and copy `site/` into `build/web/studio/` excluding `.gdignore`).
   - Deploy cleanly from a temporary `$env:TEMP` git folder (never pollute main repo worktree) to all 3 live URLs:
     1. Official: `https://github.com/emped-team/emped.git` (`main:gh-pages`) → https://emped-team.github.io/emped/ (Studio Page: https://emped-team.github.io/emped/studio/)

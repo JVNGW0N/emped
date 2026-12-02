@@ -211,20 +211,27 @@ func _run_all() -> void:
 	)
 
 	# ------------------------------------------------------------------
-	# 3) Micro Soft Lock-On (<=2.2m +-65 deg + <=2.8m post-passthrough) vs pure manual
+	# 3) Micro Soft Lock-On (<=3.2m +-50 deg = 100 deg FOV + <=2.8m post-passthrough) vs pure manual
 	# ------------------------------------------------------------------
 	_release_inputs()
 	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
-	enemy.reset_for_match(Vector3(1.5, 0.05, 0.8), Vector3.LEFT) # 1.7m ahead ~28 deg
+	enemy.reset_for_match(Vector3(1.5, 0.05, 0.8), Vector3.LEFT) # 1.7m ahead ~28 deg (inside 100 deg)
 	player.equip_accessory(CharacterStyleData.AccessoryId.LOL_LEESIN)
 	await _step(4)
 	player.try_weak_attack()
 	var to_close := Vector3(enemy.global_position.x - player.global_position.x, 0.0, enemy.global_position.z - player.global_position.z).normalized()
 	var micro_close_ok := player.facing_dir.dot(to_close) >= 0.94
 
-	# Far target (>2.2m) should NOT snap without Z
+	# Close sidestep target (~2.26m, ~65 deg > +-50 deg) MUST NOT snap!
 	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
-	enemy.reset_for_match(Vector3(3.0, 0.05, 1.5), Vector3.LEFT) # 3.35m > 2.2m
+	enemy.reset_for_match(Vector3(0.95, 0.05, 2.05), Vector3.LEFT)
+	await _step(4)
+	player.try_weak_attack()
+	var flank_no_snap_ok := player.facing_dir.x > 0.95 and absf(player.facing_dir.z) < 0.05
+
+	# Far target (>3.2m) should NOT snap without Z
+	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(3.0, 0.05, 1.5), Vector3.LEFT) # 3.35m > 3.2m
 	await _step(4)
 	player.try_weak_attack()
 	var mid_manual_ok := absf(player.facing_dir.x - 1.0) < 0.05 and absf(player.facing_dir.z) < 0.05
@@ -245,9 +252,9 @@ func _run_all() -> void:
 	var to_pass := Vector3(enemy.global_position.x - player.global_position.x, 0.0, enemy.global_position.z - player.global_position.z).normalized()
 	var passthrough_lock_ok := player.facing_dir.dot(to_pass) >= 0.94
 	_assert(
-		micro_close_ok and mid_manual_ok and behind_no_snap_ok and passthrough_lock_ok,
+		micro_close_ok and flank_no_snap_ok and mid_manual_ok and behind_no_snap_ok and passthrough_lock_ok,
 		"pillar3_micro_soft_lock_and_passthrough_correction",
-		"close=%.2f manual=%.2f behind=%s pass=%.2f" % [player.facing_dir.dot(to_close), player.facing_dir.x, str(behind_no_snap_ok), player.facing_dir.dot(to_pass)]
+		"close=%.2f flank=%.2f manual=%.2f behind=%s pass=%.2f" % [player.facing_dir.dot(to_close), player.facing_dir.x, player.facing_dir.x, str(behind_no_snap_ok), player.facing_dir.dot(to_pass)]
 	)
 
 	# ------------------------------------------------------------------
@@ -290,7 +297,7 @@ func _run_all() -> void:
 	)
 
 	# ------------------------------------------------------------------
-	# 5) Anti-Turtle Attacker Rewards (+3.5 hit / +2.2 block pressure / 1.45x guard shred / Grab) & AI Anti-Stall (<1.8s)
+	# 5) Anti-Turtle Attacker Rewards (+2.5 weak / +3.0 strong / +1.5 block pressure / 0.0 defender gain) & AI Anti-Stall (<1.8s)
 	# ------------------------------------------------------------------
 	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
 	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
@@ -315,7 +322,7 @@ func _run_all() -> void:
 	enemy.receive_hit(player, 10.0, Vector3.RIGHT, 2.0, 0.0, 0.30, Color.WHITE)
 	var guard_drain_ok := enemy.guard_hp <= 86.0 and enemy.guard_hp >= 85.0
 
-	# Clean unguarded hit gives +3.5 MP (+tiny passive regen over ~4-10 frames)
+	# Clean unguarded weak hit gives +2.5 MP and strong hit gives +3.0 MP (0 passive regen!)
 	(enemy as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
 	enemy.try_guard(false)
 	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
@@ -328,6 +335,17 @@ func _run_all() -> void:
 		if player._attack_landed_this_move:
 			break
 	var clean_atk_gain := player.mp - 40.0
+
+	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
+	player.mp = 40.0
+	await _step(6)
+	player.try_strong_attack()
+	for _f in 28:
+		await _step(1)
+		if player._attack_landed_this_move:
+			break
+	var strong_atk_gain := player.mp - 40.0
 
 	# Grab reliability at 1.95m vs guarder
 	(enemy as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_GUARD)
@@ -352,9 +370,9 @@ func _run_all() -> void:
 			break
 	(enemy as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
 	_assert(
-		guard_atk_gain >= 2.15 and guard_atk_gain <= 2.85 and guard_def_gain < 0.90 and guard_atk_gain >= guard_def_gain * 2.5 and guard_drain_ok and clean_atk_gain >= 3.45 and clean_atk_gain <= 4.15 and grab_ok and ai_broke_stall,
+		guard_atk_gain >= 1.45 and guard_atk_gain <= 1.55 and is_equal_approx(guard_def_gain, 0.0) and guard_drain_ok and clean_atk_gain >= 2.45 and clean_atk_gain <= 2.55 and strong_atk_gain >= 2.95 and strong_atk_gain <= 3.05 and grab_ok and ai_broke_stall,
 		"pillar5_attacker_mp_rewards_grab_and_ai_deadlock_breaker",
-		"gAtk=%.2f gDef=%.2f gShred=%s clean=%.2f grab=%s ai=%s" % [guard_atk_gain, guard_def_gain, str(guard_drain_ok), clean_atk_gain, str(grab_ok), str(ai_broke_stall)]
+		"gAtk=%.2f gDef=%.2f gShred=%s clean=%.2f strong=%.2f grab=%s ai=%s" % [guard_atk_gain, guard_def_gain, str(guard_drain_ok), clean_atk_gain, strong_atk_gain, str(grab_ok), str(ai_broke_stall)]
 	)
 
 	# ------------------------------------------------------------------

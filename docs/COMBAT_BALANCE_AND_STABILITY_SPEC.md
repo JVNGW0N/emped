@@ -172,3 +172,41 @@
 
 ### 8-3. Pillar 9 자동 검증 연계
 - `tests/verify_balance_metrics.gd`의 `pillar9_zero_instant_underfoot_zx_lockon`이 19종 용병 전원을 `6.5m` 거리 Z 락온 상태로 테스트해 `windup < 0.40s` 즉발 발밑 폭발 `0/19`건을 상시 보증하며, `tests/verify_combat.gd` Test 61에서 전방 비텔레포트 · 투사체 횡이동 회피 · 근중거리 명중 신뢰성을 교차 검증합니다.
+
+---
+
+## 9. [Wave 10A] 4대 핵심 전투 개혁 — 스킬 100% 분해 · MP=0 수급 개편 · 정면 100° 락온 · 테크니컬 콤보 천장
+
+적용 범위: `scripts/skill_registry.gd` (신규), `scripts/fighter_base.gd`, `scripts/character_style_data.gd`, `tests/verify_wave10_combat_depth.gd` (신규 15번째 스위트), `tests/verify_combat.gd`, `tests/verify_balance_metrics.gd`
+
+### 9-1. 캐릭터 바디 / 특수기 100% 완전 분해 (`SkillRegistry`)
+- `FighterBase`에 하드코딩되어 있던 19종 용병 × 5슬롯(`a_s` / `Z+C`, `a_b` / `Z+X`, `a_x` / `Z+XC`, `d_x` / `D+XC`, `j_x` / `V+XC`) 특수기와 변형(`z_emperor`, `a_s_leesin_q2`, `z_bijuu_beam`)을 `class_name SkillRegistry extends RefCounted` (`scripts/skill_registry.gd`)로 완전 추출했습니다.
+- 정적 API: `get_slot_move(source_acc_id, slot_key, ctx)`, `get_skill_by_id(skill_id, ctx)`, `list_all_skill_ids()`, `get_catalog_by_slot(slot_key)`.
+- `FighterBase` 독립 장착 필드:
+  - `skill_source_accessory_id: int = -1` (외형 `accessory_id`와 무관하게 다른 용병 전체 특수기·각성 셋 적용)
+  - `decoupled_skill_slots: Dictionary = {}` (`set_decoupled_skill(slot_key, skill_id)`, `clear_decoupled_skills()`, 슬롯별 개별 기술/VFX 원소 교체 및 리 신 Q1→Q2 연계 지원)
+  - `equip_accessory()` 실행 시 기존 보유 MP를 초기화하지 않고 유지(`recompute_resource_caps(false, ...)`)해 태그 콤보 중 MP 손실을 방지했습니다.
+
+### 9-2. MP 수급 전면 개편 (도망·스킬 무한 루프 원천 차단)
+- **시작·부활 MP**: `START_MP_RATIO = 0.0` (일반/랭크/PVE 모두 `0.0` MP 시작, `training_infinite_mp = true` 연습장·튜토리얼만 `max_mp` 무한 유지).
+- **자연 회복 & 피격·가드 수급 제거**: `PASSIVE_MP_REGEN = 0.0` (PVE 로그라이트 `pve_mp_regen_mult > 1.0` 카드만 예외 보너스), `HIT_TAKEN_MP_GAIN = 0.0`, `GUARD_TAKEN_MP_GAIN = 0.0` (단 컴백 각성 게이지 피격 충전은 기존대로 유지).
+- **평타 적중 전용 수급**:
+  - 약평타(`C` / `D+C` / `V+C`): **`+2.5 MP`** (`ATTACK_HIT_MP_GAIN`)
+  - 강평타(`X` / `D+X` / `V+X` / 차지 / 다운타 OTG): **`+3.0 MP`** (`STRONG_HIT_MP_GAIN`)
+  - 평타 가드 압박: **`+1.5 MP`** (`GUARD_PRESSURE_MP_GAIN`)
+  - 특수기 자체(`a_s`, `a_b`, `a_x`, `d_x`, `j_x`, `z_*`, `awk_*`) 및 투사체 적중: **`0.0 MP`**
+- **비전투 6초 MP 자동 차감 (도주 페널티)**: `MP_NONCOMBAT_GRACE = 6.0s`, `MP_NONCOMBAT_DECAY_PER_SEC = 6.0` — 공중 헛치기(`try_weak_attack` 미적중)는 타이머를 초기화하지 않으며, 실타격/가드 압박으로만 `mp_noncombat_idle_sec = 0.0` 초기화. `6.0s` 경과 시 `is_mp_decaying = true`로 초당 `6.0`씩 감소.
+
+### 9-3. 정면 100° (`±50°`) 시야각 미세 평타 락온
+- `MICRO_LOCK_COS_LIMIT = 0.642788` (`cos(50°)` → 정면 좌우 ±50° = **100°** 시야각), `MICRO_LOCK_RADIUS = 3.2m`.
+- `_apply_micro_soft_lock_on()`이 수평 정면 벡터(`flat_face`) 기준 `dot < 0.642788`인 측면(55°~65° 등)·후방 적에게는 절대 자동 회전하지 않습니다 (`Z` 수동 락온 및 통과 보정은 기존대로 유지).
+
+### 9-4. 테크니컬 콤보 천장 (Just-Frame · Dash Cancel · Jump Cancel · 텔레메트리)
+- **저스트 프레임 캔슬 (`JUST_FRAME_WINDOW = 0.085s`)**: 공격 적중 직후 `0.0 ~ 0.085s` 이내 다음 체인/스페셜/대시/점프 캔슬 입력 시 황금 `JUST!` 스파크 + 차임 + **`+1.2` 추가 대미지** + **IPS 보정 1단계 완화(`maxi(0, ips_idx - 1)`)** + 다음 기술 선딜 **`0.80×`** 가속 (`IPS_MAX_HITS = 5` 강제 다운은 엄격 유지).
+- **대시 캔슬 (`_can_dash_cancel_now()`, 콤보당 `MAX_COMBO_DASH_CANCELS = 1`회)** & **확장 점프 캔슬 (`c3`, `cx_branch`, `x1`, `x2`, `d_c`, `d_x`)**:
+  - 초심자(`C→C→C→X`, 조로 `16.00` / 에이스 `10.77`) 대비 고수 테크니컬 루트(`C1 → JUST! C2 → JUST! Dash Cancel → D+C → JUST! Jump Cancel → V+X → OTG`, 조로 `19.42~21.71` / 에이스 `14.45`)가 **`+3.68 ~ +5.71` 실대미지** 우위 확보.
+- **연습모드 HUD 텔레메트리**: `combo_total_damage`, `combo_max_damage`, `combo_just_count`, `last_just_frame_timer`, `last_move_startup_f`, `last_move_recovery_f`, `reset_combo_lab_records()`.
+- **CJK 한자 일괄 제거**: `skill_registry.gd`, `character_style_data.gd`, `fighter_base.gd` 유저 노출 한자 **0건** (`NanumGothic` WebGL2 두부 방지).
+
+### 9-5. 15번째 자동 QA 스위트 (`tests/verify_wave10_combat_depth.gd`)
+- `verify_wave10_combat_depth.gd` (`--rendering-method gl_compatibility`)가 `SkillRegistry` 19×5 + 바디/스킬 100% 분리 + MP=0/비전투 6초 차감 + 정면 100° 락온 + 저스트 프레임(85ms 경계)/대시(1회 상한)/점프 캔슬 + 고수 vs 초심자 대미지 격차 + 0 한자를 매 빌드 자동 검증합니다.

@@ -1345,7 +1345,7 @@ static func _build_shanks() -> Dictionary:
 		}),
 		"a_x": _build_slot_move("a_x", {
 			"id": "z_awk_shanks_kamusari",
-			"label": "[각성] 신피·카무사리(神避)!!",
+			"label": "[각성] 신피·카무사리!!",
 			"damage": 23.6,
 			"mp_cost": 32.0,
 			"windup": 0.12,

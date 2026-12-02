@@ -395,9 +395,9 @@ static func parse_accessory_command_rows(acc_id: CharacterStyleData.AccessoryId,
 		CharacterStyleData.AccessoryId.FLAME_GAUNTLET:
 			c_txt = "화권 연타"
 			x_txt = "화염 어퍼컷"
-			zc = "화권(火拳) 관통포"
+			zc = "화권 관통포"
 			zx = "염계 화염기둥"
-			zxc = "대염제 (大炎帝)"
+			zxc = "대염제"
 		CharacterStyleData.AccessoryId.CYBER_BLADE:
 			c_txt = "광선검 연타"
 			x_txt = "사이버 런지"
@@ -415,7 +415,7 @@ static func parse_accessory_command_rows(acc_id: CharacterStyleData.AccessoryId,
 			x_txt = "카미라 어퍼"
 			zc = "비뢰신 배후 이동"
 			zx = "치도리 번개 관통"
-			zxc = "기린(麒麟) 낙뢰"
+			zxc = "기린 낙뢰"
 		CharacterStyleData.AccessoryId.WIND_KATANA:
 			c_txt = "삼도류 참격 3연"
 			x_txt = "용권 올려베기"
@@ -437,7 +437,7 @@ static func parse_accessory_command_rows(acc_id: CharacterStyleData.AccessoryId,
 		CharacterStyleData.AccessoryId.ADMIRAL_MAGMA:
 			c_txt = "마그마 펀치"
 			x_txt = "용암 분출 어퍼"
-			zc = "명구(冥狗) 돌진"
+			zc = "명구 돌진"
 			zx = "대분화 (가드브레이크)"
 			zxc = "유성화산 5연발"
 		CharacterStyleData.AccessoryId.ADMIRAL_ICE:
@@ -463,11 +463,11 @@ static func parse_accessory_command_rows(acc_id: CharacterStyleData.AccessoryId,
 			x_txt = "패왕 올려베기"
 			zc = "패기 섬광참"
 			zx = "패왕색 위압 (흑적)"
-			zxc = "신피(神避 · 카무사리)"
+			zxc = "신피 · 카무사리"
 		CharacterStyleData.AccessoryId.NARUTO_ITACHI:
 			c_txt = "까마귀 분신 연격"
 			x_txt = "환술 배후 베기"
-			zc = "호화구(豪火球) 폭격"
+			zc = "호화구 폭격"
 			zx = "아마테라스 (흑염)"
 			zxc = "스사노오 토츠카의 검"
 		CharacterStyleData.AccessoryId.NARUTO_PAIN:

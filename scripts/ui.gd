@@ -96,6 +96,10 @@ var _p_hp_val_lbl: Label
 var _p_mp_bar: ProgressBar
 var _p_mp_fill: StyleBoxFlat
 var _p_mp_val_lbl: Label
+var _p_mp_decay_chip: PanelContainer
+var _p_mp_decay_style: StyleBoxFlat
+var _p_mp_decay_lbl: Label
+var _mp_decay_pulse_t: float = 0.0
 var _p_gd_bar: ProgressBar
 var _p_gd_fill: StyleBoxFlat
 var _p_gd_val_lbl: Label
@@ -123,6 +127,14 @@ var _hud_cache_p_mp_f: float = -1.0
 var _hud_cache_p_mmp_f: float = -1.0
 var _hud_cache_p_mp_i: int = -1
 var _hud_cache_p_sp_ready: int = -1
+var _hud_cache_p_mp_decay: int = -1
+var _hud_cache_combo_lab_vis: int = -1
+var _hud_cache_combo_dmg_tenths: int = -1
+var _hud_cache_combo_max_tenths: int = -1
+var _hud_cache_combo_just_cnt: int = -1
+var _hud_cache_combo_just_act: int = -1
+var _hud_cache_combo_st_f: int = -1
+var _hud_cache_combo_rec_f: int = -1
 var _hud_cache_p_gd_f: float = -1.0
 var _hud_cache_p_mgd_f: float = -1.0
 var _hud_cache_p_gd_pct: int = -1
@@ -210,15 +222,29 @@ var _match_ended: bool = false
 
 # Arcade Combo Counter (Right-Mid) + Grade Ribbon & Milestone Popup
 var _combo_box: VBoxContainer
+var _combo_just_badge: PanelContainer
+var _combo_just_lbl: Label
 var _combo_grade_panel: PanelContainer
 var _combo_grade_style: StyleBoxFlat
 var _combo_rank_lbl: Label
 var _combo_count_lbl: Label
+var _combo_dmg_lbl: Label
 var _combo_milestone_lbl: Label
 var _combo_move_lbl: Label
 var _combo_pop_scale: float = 1.0
 var _combo_milestone_timer: float = 0.0
 var _last_combo_count: int = 0
+
+# Training Mode Combo Lab Telemetry Panel (HQ_TRAINING only)
+var _training_combo_panel: PanelContainer
+var _training_combo_dmg_lbl: Label
+var _training_combo_max_lbl: Label
+var _training_combo_just_panel: PanelContainer
+var _training_combo_just_style: StyleBoxFlat
+var _training_combo_just_lbl: Label
+var _training_combo_frame_lbl: Label
+var _training_combo_tip_lbl: Label
+var _just_flash_pulse_t: float = 0.0
 
 # Shonen [Q] Awakening Slanted Cut-In Banner (0.9s)
 const CUTIN_DURATION := 0.9
@@ -597,6 +623,14 @@ func bind_fighters_list(player: FighterBase, all_fighters: Array) -> void:
 	_hud_cache_p_mhp_f = -1.0
 	_hud_cache_p_mp_f = -1.0
 	_hud_cache_p_mmp_f = -1.0
+	_hud_cache_p_mp_decay = -1
+	_hud_cache_combo_lab_vis = -1
+	_hud_cache_combo_dmg_tenths = -1
+	_hud_cache_combo_max_tenths = -1
+	_hud_cache_combo_just_cnt = -1
+	_hud_cache_combo_just_act = -1
+	_hud_cache_combo_st_f = -1
+	_hud_cache_combo_rec_f = -1
 	_hud_cache_p_gd_f = -1.0
 	_hud_cache_p_mgd_f = -1.0
 	_hud_cache_p_awk_mode = -1
@@ -633,6 +667,10 @@ func refresh_mode_ui() -> void:
 	var is_hq := (_main.current_mode == MainGame.GameMode.HQ_TRAINING)
 	if _hq_bar:
 		_hq_bar.visible = is_hq and not is_tut
+	if _training_combo_panel:
+		var show_lab := is_hq and not is_tut
+		_training_combo_panel.visible = show_lab
+		_hud_cache_combo_lab_vis = 1 if show_lab else 0
 	if _match_menu_btn:
 		_match_menu_btn.visible = (not is_hq) and not is_tut
 	if _quick_dock_sep:
@@ -798,10 +836,13 @@ func _auto_join_query_room(room_code: String) -> void:
 		_main.net.join_room(r_url, room_code, _get_player_nickname())
 
 func _sync_tutorial_hud_visibility() -> void:
-	if _tutorial_banner_panel == null:
-		return
 	var active_tut := (_main != null and _main.is_tutorial_active())
-	_tutorial_banner_panel.visible = active_tut
+	if _tutorial_banner_panel != null:
+		_tutorial_banner_panel.visible = active_tut
+	if _training_combo_panel != null:
+		var show_lab := (_main != null and _main.current_mode == MainGame.GameMode.HQ_TRAINING and not active_tut)
+		_training_combo_panel.visible = show_lab
+		_hud_cache_combo_lab_vis = 1 if show_lab else 0
 
 func open_welcome_modal() -> void:
 	if _welcome_overlay != null:
@@ -836,7 +877,7 @@ func on_tutorial_state_changed(info: Dictionary) -> void:
 	if _tutorial_step_lbl:
 		_tutorial_step_lbl.text = "STEP %d / %d" % [s_num, tot]
 	if _tutorial_title_lbl:
-		_tutorial_title_lbl.text = "✓ STEP 완료! 다음 미션 준비 중..." if flashed else title
+		_tutorial_title_lbl.text = "★ STEP 완료! 다음 미션 준비 중..." if flashed else title
 		_tutorial_title_lbl.add_theme_color_override("font_color", COL_GREEN if flashed else UIShonenTheme.COL_IVORY)
 	if _tutorial_desc_lbl:
 		_tutorial_desc_lbl.text = desc
@@ -1309,6 +1350,7 @@ func _on_player_combo_updated(count: int, move_label: String) -> void:
 		_combo_pop_scale = 1.14 if count >= 10 else 1.10
 		_combo_box.pivot_offset = Vector2(_combo_box.size.x, _combo_box.size.y * 0.5)
 		_last_combo_count = count
+		_refresh_combo_and_decay_telemetry()
 	else:
 		_combo_box.visible = false
 		_combo_box.scale = Vector2.ONE
@@ -1317,6 +1359,10 @@ func _on_player_combo_updated(count: int, move_label: String) -> void:
 		if _combo_milestone_lbl:
 			_combo_milestone_lbl.visible = false
 			_combo_milestone_timer = 0.0
+		if _combo_dmg_lbl:
+			_combo_dmg_lbl.visible = false
+		if _combo_just_badge:
+			_combo_just_badge.visible = false
 
 func show_awakening_cutin(title: String, accent_col: Color = COL_GOLD, fighter_label: String = "") -> void:
 	if _cutin_root == null:
@@ -1462,6 +1508,19 @@ func _process(delta: float) -> void:
 			_combo_milestone_timer -= delta
 			if _combo_milestone_timer <= 0.0 and _combo_milestone_lbl:
 				_combo_milestone_lbl.visible = false
+
+		_refresh_combo_and_decay_telemetry()
+
+		if _p_mp_decay_chip != null and _p_mp_decay_chip.visible and _p_mp_decay_style != null:
+			_mp_decay_pulse_t += delta * 10.0
+			var mw := 0.5 + 0.5 * sin(_mp_decay_pulse_t)
+			_p_mp_decay_style.bg_color = Color(0.36, 0.08, 0.05, 0.95).lerp(Color(0.58, 0.16, 0.04, 0.98), mw)
+			_p_mp_decay_style.border_color = COL_ORANGE.lerp(COL_CRIMSON.lightened(0.2), mw)
+
+		if _training_combo_panel != null and _training_combo_panel.visible and _hud_cache_combo_just_act == 1 and _training_combo_just_style != null:
+			_just_flash_pulse_t += delta * 18.0
+			var jw := 0.5 + 0.5 * sin(_just_flash_pulse_t)
+			_training_combo_just_style.bg_color = COL_GOLD.lerp(Color(1.0, 0.94, 0.55), jw)
 
 	# Tick Shonen [Q] Awakening Slanted Cut-In (0.9s total: snap-in -> hold -> fade)
 	if _cutin_timer > 0.0 and _cutin_root != null:
@@ -1708,6 +1767,90 @@ func _rebuild_other_cards() -> void:
 		_other_cards[f] = entry
 		_other_card_entries.append(entry)
 
+func _read_player_float(prop: String, fallback: float = 0.0) -> float:
+	if not is_instance_valid(_player):
+		return fallback
+	var v: Variant = _player.get(prop)
+	return float(v) if v != null else fallback
+
+func _read_player_int(prop: String, fallback: int = 0) -> int:
+	if not is_instance_valid(_player):
+		return fallback
+	var v: Variant = _player.get(prop)
+	return int(v) if v != null else fallback
+
+func _read_player_bool(prop: String, fallback: bool = false) -> bool:
+	if not is_instance_valid(_player):
+		return fallback
+	var v: Variant = _player.get(prop)
+	return bool(v) if v != null else fallback
+
+func _refresh_combo_and_decay_telemetry() -> void:
+	if _hud_layer != null and not _hud_layer.visible:
+		return
+	var is_decay := _read_player_bool("is_mp_decaying", false)
+	var decay_i := 1 if is_decay else 0
+	if decay_i != _hud_cache_p_mp_decay:
+		_hud_cache_p_mp_decay = decay_i
+		if _p_mp_decay_chip:
+			_p_mp_decay_chip.visible = is_decay
+
+	var show_lab := (_main != null and _main.current_mode == MainGame.GameMode.HQ_TRAINING and not _main.is_tutorial_active())
+	var lab_i := 1 if show_lab else 0
+	if lab_i != _hud_cache_combo_lab_vis:
+		_hud_cache_combo_lab_vis = lab_i
+		if _training_combo_panel:
+			_training_combo_panel.visible = show_lab
+
+	var c_dmg := _read_player_float("combo_total_damage", 0.0)
+	var c_max := _read_player_float("combo_max_damage", 0.0)
+	var j_cnt := _read_player_int("combo_just_count", 0)
+	var j_tmr := _read_player_float("last_just_frame_timer", 0.0)
+	var st_f := _read_player_int("last_move_startup_f", 0)
+	var rec_f := _read_player_int("last_move_recovery_f", 0)
+
+	var dmg_tenths := int(round(maxf(0.0, c_dmg) * 10.0))
+	var max_tenths := int(round(maxf(0.0, c_max) * 10.0))
+	var j_act := 1 if j_tmr > 0.0 else 0
+
+	if dmg_tenths != _hud_cache_combo_dmg_tenths:
+		_hud_cache_combo_dmg_tenths = dmg_tenths
+		if _training_combo_dmg_lbl:
+			_training_combo_dmg_lbl.text = "누적 대미지: %.1f" % (float(dmg_tenths) * 0.1)
+			_training_combo_dmg_lbl.add_theme_color_override("font_color", COL_CYAN.lightened(0.28) if dmg_tenths > 0 else COL_TEXT)
+		if _combo_dmg_lbl:
+			_combo_dmg_lbl.visible = (dmg_tenths > 0)
+			if dmg_tenths > 0:
+				_combo_dmg_lbl.text = "%.1f DMG" % (float(dmg_tenths) * 0.1)
+
+	if max_tenths != _hud_cache_combo_max_tenths:
+		_hud_cache_combo_max_tenths = max_tenths
+		if _training_combo_max_lbl:
+			_training_combo_max_lbl.text = "최고 기록: %.1f" % (float(max_tenths) * 0.1)
+
+	if j_cnt != _hud_cache_combo_just_cnt or j_act != _hud_cache_combo_just_act:
+		_hud_cache_combo_just_cnt = j_cnt
+		_hud_cache_combo_just_act = j_act
+		if _training_combo_just_lbl:
+			_training_combo_just_lbl.text = ("JUST CANCEL! ×%d" % j_cnt) if j_act == 1 else ("JUST ×%d" % j_cnt)
+			_training_combo_just_lbl.add_theme_color_override("font_color", UIShonenTheme.COL_INK_PURE if j_act == 1 else COL_GOLD)
+		if _training_combo_just_style:
+			_training_combo_just_style.bg_color = COL_GOLD if j_act == 1 else Color(0.16, 0.13, 0.10, 0.94)
+			_training_combo_just_style.border_color = Color.WHITE if j_act == 1 else COL_GOLD.darkened(0.35)
+		if _combo_just_badge:
+			_combo_just_badge.visible = (j_act == 1)
+
+	if st_f != _hud_cache_combo_st_f or rec_f != _hud_cache_combo_rec_f:
+		_hud_cache_combo_st_f = st_f
+		_hud_cache_combo_rec_f = rec_f
+		if _training_combo_frame_lbl:
+			if st_f > 0 or rec_f > 0:
+				_training_combo_frame_lbl.text = "발생 %dF · 후딜 %dF" % [st_f, rec_f]
+				_training_combo_frame_lbl.add_theme_color_override("font_color", Color(0.76, 0.94, 1.0))
+			else:
+				_training_combo_frame_lbl.text = "발생 --F · 후딜 --F"
+				_training_combo_frame_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
+
 func _refresh_hud() -> void:
 	var hud_visible := (_hud_layer == null or _hud_layer.visible)
 	if is_instance_valid(_player):
@@ -1918,6 +2061,8 @@ func _refresh_hud() -> void:
 				elif _hud_cache_p_pve_active != 0:
 					_hud_cache_p_pve_active = 0
 					_p_pve_chip.visible = false
+
+			_refresh_combo_and_decay_telemetry()
 
 		if style_changed or acc_changed or squad_changed or custom_changed or awk_changed:
 			_last_p_style_id = int(_player.style_id)
@@ -2248,6 +2393,27 @@ func _build_in_match_hud(parent: Control) -> void:
 	_p_mp_val_lbl = mp_row["val"]
 	lv.add_child(mp_row["container"])
 
+	_p_mp_decay_chip = PanelContainer.new()
+	_p_mp_decay_chip.visible = false
+	_p_mp_decay_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_p_mp_decay_style = StyleBoxFlat.new()
+	_p_mp_decay_style.bg_color = Color(0.42, 0.10, 0.05, 0.95)
+	_p_mp_decay_style.border_color = COL_ORANGE
+	_p_mp_decay_style.set_border_width_all(1)
+	_p_mp_decay_style.set_corner_radius_all(2)
+	_p_mp_decay_style.content_margin_left = 7
+	_p_mp_decay_style.content_margin_right = 7
+	_p_mp_decay_style.content_margin_top = 1
+	_p_mp_decay_style.content_margin_bottom = 1
+	_p_mp_decay_chip.add_theme_stylebox_override("panel", _p_mp_decay_style)
+	lv.add_child(_p_mp_decay_chip)
+	_p_mp_decay_lbl = Label.new()
+	_p_mp_decay_lbl.text = "! 비전투 MP 감소"
+	_p_mp_decay_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_p_mp_decay_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIShonenTheme.style_bold_label(_p_mp_decay_lbl, 10, Color(1.0, 0.94, 0.78), 2)
+	_p_mp_decay_chip.add_child(_p_mp_decay_lbl)
+
 	var gd_row := _make_slim_bar_row("GD", COL_GOLD, 8, true, 26, true)
 	_p_gd_bar = gd_row["bar"]
 	_p_gd_fill = gd_row["fill"]
@@ -2438,7 +2604,7 @@ func _build_in_match_hud(parent: Control) -> void:
 	ev.add_child(e_top)
 
 	_boss_enrage_title_lbl = Label.new()
-	_boss_enrage_title_lbl.text = "⚠ BOSS ENRAGE IMMINENT"
+	_boss_enrage_title_lbl.text = "[!] BOSS ENRAGE IMMINENT"
 	_boss_enrage_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_boss_enrage_title_lbl.clip_text = true
 	_boss_enrage_title_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -2552,8 +2718,31 @@ func _build_in_match_hud(parent: Control) -> void:
 
 	var grade_align := HBoxContainer.new()
 	grade_align.alignment = BoxContainer.ALIGNMENT_END
+	grade_align.add_theme_constant_override("separation", 6)
 	grade_align.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_combo_box.add_child(grade_align)
+
+	_combo_just_badge = PanelContainer.new()
+	_combo_just_badge.visible = false
+	_combo_just_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var jb_st := StyleBoxFlat.new()
+	jb_st.bg_color = Color(0.10, 0.06, 0.02, 0.96)
+	jb_st.border_color = COL_GOLD
+	jb_st.set_border_width_all(2)
+	jb_st.skew = Vector2(-0.20, 0.0)
+	jb_st.set_corner_radius_all(2)
+	jb_st.content_margin_left = 8
+	jb_st.content_margin_right = 8
+	jb_st.content_margin_top = 2
+	jb_st.content_margin_bottom = 2
+	_combo_just_badge.add_theme_stylebox_override("panel", jb_st)
+	grade_align.add_child(_combo_just_badge)
+
+	_combo_just_lbl = Label.new()
+	_combo_just_lbl.text = "JUST!"
+	_combo_just_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIShonenTheme.style_title_label(_combo_just_lbl, 14, COL_GOLD, 3)
+	_combo_just_badge.add_child(_combo_just_lbl)
 
 	_combo_grade_panel = PanelContainer.new()
 	_combo_grade_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2586,6 +2775,14 @@ func _build_in_match_hud(parent: Control) -> void:
 	UIShonenTheme.style_title_label(_combo_count_lbl, 46, COL_GOLD, 9)
 	_combo_box.add_child(_combo_count_lbl)
 
+	_combo_dmg_lbl = Label.new()
+	_combo_dmg_lbl.text = "0.0 DMG"
+	_combo_dmg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_combo_dmg_lbl.visible = false
+	_combo_dmg_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIShonenTheme.style_bold_label(_combo_dmg_lbl, 14, Color(0.74, 0.96, 1.0), 5)
+	_combo_box.add_child(_combo_dmg_lbl)
+
 	_combo_milestone_lbl = Label.new()
 	_combo_milestone_lbl.text = "10 HIT!"
 	_combo_milestone_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -2599,6 +2796,113 @@ func _build_in_match_hud(parent: Control) -> void:
 	_combo_move_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UIShonenTheme.style_bold_label(_combo_move_lbl, 13, COL_TEXT, 3)
 	_combo_box.add_child(_combo_move_lbl)
+
+	# 5A) Training Mode Combo Lab Telemetry Panel (HQ_TRAINING only, left-mid free space)
+	_training_combo_panel = PanelContainer.new()
+	_training_combo_panel.name = "TrainingComboLabPanel"
+	_training_combo_panel.anchor_left = 0.0
+	_training_combo_panel.anchor_right = 0.0
+	_training_combo_panel.anchor_top = 0.50
+	_training_combo_panel.anchor_bottom = 0.50
+	_training_combo_panel.offset_left = 24
+	_training_combo_panel.offset_right = 282
+	_training_combo_panel.offset_top = -56
+	_training_combo_panel.offset_bottom = 0
+	_training_combo_panel.custom_minimum_size = Vector2(258, 0)
+	_training_combo_panel.visible = false
+	_training_combo_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var clab_st := StyleBoxFlat.new()
+	clab_st.bg_color = Color(0.068, 0.052, 0.072, 0.92)
+	clab_st.border_color = UIShonenTheme.COL_INK_PURE
+	clab_st.border_width_left = 5
+	clab_st.border_width_top = 2
+	clab_st.border_width_right = 2
+	clab_st.border_width_bottom = 3
+	clab_st.set_corner_radius_all(3)
+	clab_st.content_margin_left = 10
+	clab_st.content_margin_right = 10
+	clab_st.content_margin_top = 8
+	clab_st.content_margin_bottom = 8
+	clab_st.shadow_size = 4
+	clab_st.shadow_offset = Vector2(2, 2)
+	clab_st.shadow_color = Color(0.0, 0.0, 0.0, 0.72)
+	_training_combo_panel.add_theme_stylebox_override("panel", clab_st)
+	parent.add_child(_training_combo_panel)
+
+	var clab_v := VBoxContainer.new()
+	clab_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clab_v.add_theme_constant_override("separation", 5)
+	_training_combo_panel.add_child(clab_v)
+
+	var clab_head := HBoxContainer.new()
+	clab_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clab_head.add_theme_constant_override("separation", 6)
+	clab_v.add_child(clab_head)
+
+	var clab_title := Label.new()
+	clab_title.text = "콤보 연구 계기판"
+	clab_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	clab_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIShonenTheme.style_bold_label(clab_title, 12, COL_GOLD, 2)
+	clab_head.add_child(clab_title)
+
+	_training_combo_just_panel = PanelContainer.new()
+	_training_combo_just_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_training_combo_just_style = StyleBoxFlat.new()
+	_training_combo_just_style.bg_color = Color(0.16, 0.13, 0.10, 0.94)
+	_training_combo_just_style.border_color = COL_GOLD.darkened(0.35)
+	_training_combo_just_style.set_border_width_all(1)
+	_training_combo_just_style.set_corner_radius_all(2)
+	_training_combo_just_style.content_margin_left = 6
+	_training_combo_just_style.content_margin_right = 6
+	_training_combo_just_style.content_margin_top = 1
+	_training_combo_just_style.content_margin_bottom = 1
+	_training_combo_just_panel.add_theme_stylebox_override("panel", _training_combo_just_style)
+	clab_head.add_child(_training_combo_just_panel)
+
+	_training_combo_just_lbl = Label.new()
+	_training_combo_just_lbl.text = "JUST ×0"
+	_training_combo_just_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIShonenTheme.style_bold_label(_training_combo_just_lbl, 10, COL_GOLD, 1)
+	_training_combo_just_panel.add_child(_training_combo_just_lbl)
+
+	var clab_sep := ColorRect.new()
+	clab_sep.custom_minimum_size = Vector2(0, 1)
+	clab_sep.color = Color(COL_GOLD.r, COL_GOLD.g, COL_GOLD.b, 0.35)
+	clab_sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clab_v.add_child(clab_sep)
+
+	var clab_dmg_row := HBoxContainer.new()
+	clab_dmg_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clab_dmg_row.add_theme_constant_override("separation", 6)
+	clab_v.add_child(clab_dmg_row)
+
+	_training_combo_dmg_lbl = Label.new()
+	_training_combo_dmg_lbl.text = "누적 대미지: 0.0"
+	_training_combo_dmg_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_training_combo_dmg_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIShonenTheme.style_bold_label(_training_combo_dmg_lbl, 11, COL_TEXT, 1)
+	clab_dmg_row.add_child(_training_combo_dmg_lbl)
+
+	_training_combo_max_lbl = Label.new()
+	_training_combo_max_lbl.text = "최고 기록: 0.0"
+	_training_combo_max_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_training_combo_max_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIShonenTheme.style_bold_label(_training_combo_max_lbl, 11, COL_GOLD, 1)
+	clab_dmg_row.add_child(_training_combo_max_lbl)
+
+	_training_combo_frame_lbl = Label.new()
+	_training_combo_frame_lbl.text = "발생 --F · 후딜 --F"
+	_training_combo_frame_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIShonenTheme.style_bold_label(_training_combo_frame_lbl, 11, COL_SUBTEXT, 1)
+	clab_v.add_child(_training_combo_frame_lbl)
+
+	_training_combo_tip_lbl = Label.new()
+	_training_combo_tip_lbl.text = "히트 직후(0.08초) 저스트·점프/대시캔슬로 +4~7 DMG 연구!"
+	_training_combo_tip_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_training_combo_tip_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIShonenTheme.style_regular_label(_training_combo_tip_lbl, 10, COL_SUBTEXT)
+	clab_v.add_child(_training_combo_tip_lbl)
 
 	# 5B) Bottom-Right Collapsible Command Mini Cheat-Sheet ([Tab] or [H])
 	_cmd_sheet_wrap = VBoxContainer.new()
@@ -2841,7 +3145,7 @@ func _build_in_match_hud(parent: Control) -> void:
 	_quick_dock_sep = VSeparator.new()
 	dock_row.add_child(_quick_dock_sep)
 
-	_dock_univ_btn = _make_dock_btn("원피스 ▸")
+	_dock_univ_btn = _make_dock_btn("원피스 ▼")
 	_dock_univ_btn.pressed.connect(func() -> void:
 		var idx := UNIVERSE_ORDER.find(_dock_universe)
 		_dock_universe = UNIVERSE_ORDER[(idx + 1) % UNIVERSE_ORDER.size()]
@@ -2886,7 +3190,7 @@ func _rebuild_dock_accessories() -> void:
 
 	if _dock_univ_btn:
 		var u_short := _universe_display_short(_dock_universe)
-		_dock_univ_btn.text = "%s ▸" % u_short
+		_dock_univ_btn.text = "%s ▼" % u_short
 		_style_dock_btn(_dock_univ_btn, true, _universe_color(_dock_universe))
 
 	var acc_ids := CharacterStyleData.get_accessories_by_universe(_dock_universe)
@@ -4128,7 +4432,7 @@ func _build_lobby_screen(parent: Control) -> void:
 	_lobby_enh_rate_lbl.text = "0%"
 	UIShonenTheme.style_bold_label(_lobby_enh_rate_lbl, 10, COL_TEXT, 1)
 	l_enh_r2.add_child(_lobby_enh_rate_lbl)
-	_lobby_enh_btn = _make_compact_pill_btn("⚡ 강화", COL_ORANGE)
+	_lobby_enh_btn = _make_compact_pill_btn("★ 강화", COL_ORANGE)
 	_lobby_enh_btn.custom_minimum_size = Vector2(68, 24)
 	_lobby_enh_btn.pressed.connect(func() -> void: _on_enhance_pressed(false))
 	l_enh_r2.add_child(_lobby_enh_btn)
@@ -6002,7 +6306,7 @@ func _refresh_room_overlay() -> void:
 		_net_code_display.text = "ROOM CODE: %s" % _main.net.room_code
 		_net_copy_btn.visible = true
 		if _net_ready_btn:
-			_net_ready_btn.text = "준비 완료 ✓" if _main.net.my_ready else "준비 READY"
+			_net_ready_btn.text = "준비 완료 ★" if _main.net.my_ready else "준비 READY"
 		if _net_team_blue_btn:
 			_net_team_blue_btn.visible = is_team
 			_net_team_blue_btn.text = "★ BLUE" if _main.net.my_team == "BLUE" else "BLUE"
@@ -6350,7 +6654,7 @@ func _build_myroom_screen(parent: Control) -> void:
 	UIShonenTheme.style_bold_label(_myroom_enh_feedback_lbl, 10, COL_SUBTEXT, 1)
 	m_cost_v.add_child(_myroom_enh_feedback_lbl)
 
-	_myroom_enh_btn = _make_pill_btn("⚡ 강화", COL_ORANGE, true)
+	_myroom_enh_btn = _make_pill_btn("★ 강화", COL_ORANGE, true)
 	_myroom_enh_btn.custom_minimum_size = Vector2(96, 32)
 	_myroom_enh_btn.pressed.connect(func() -> void: _on_enhance_pressed(true))
 	m_act_h.add_child(_myroom_enh_btn)
@@ -6452,7 +6756,7 @@ func _build_myroom_screen(parent: Control) -> void:
 	)
 	bot_row.add_child(test_hq_btn)
 
-	var open_lab_btn := _make_pill_btn("🧪 커스텀 연구실 (DEV)", Color(0.32, 0.22, 0.64), true)
+	var open_lab_btn := _make_pill_btn("◆ 커스텀 연구실 (DEV)", Color(0.32, 0.22, 0.64), true)
 	open_lab_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	open_lab_btn.custom_minimum_size = Vector2(0, 44)
 	open_lab_btn.add_theme_font_size_override("font_size", 14)
@@ -7126,7 +7430,7 @@ func _refresh_enhancement_panels() -> void:
 		_lobby_enh_cost_lbl.text = cost_txt
 	if _lobby_enh_btn:
 		_lobby_enh_btn.disabled = is_max or not can_aff
-		_lobby_enh_btn.text = "MAX" if is_max else "⚡ 강화"
+		_lobby_enh_btn.text = "MAX" if is_max else "★ 강화"
 
 	if _myroom_enh_title_lbl:
 		_myroom_enh_title_lbl.text = "용병 강화 +%d / +10 (%s)" % [cur_lv, aura]
@@ -7142,7 +7446,7 @@ func _refresh_enhancement_panels() -> void:
 		_myroom_enh_cost_lbl.text = cost_txt
 	if _myroom_enh_btn:
 		_myroom_enh_btn.disabled = is_max or not can_aff
-		_myroom_enh_btn.text = "MAX +10" if is_max else "⚡ 강화"
+		_myroom_enh_btn.text = "MAX +10" if is_max else "★ 강화"
 
 func _on_enhance_pressed(from_myroom: bool) -> void:
 	if _main == null or _main.progression == null or not is_instance_valid(_player):

@@ -83,6 +83,7 @@ func _run_all() -> void:
 	# 4) Directional front guard + Guard Counter + Back Hit bypass
 	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
 	enemy.reset_for_match(Vector3(1.5, 0.05, 0.0), Vector3.LEFT)
+	player.mp = 50.0
 	enemy._ai_attack_cooldown = 99.0
 	await _step(12)
 	player.facing_dir = Vector3.RIGHT
@@ -751,12 +752,12 @@ func _run_all() -> void:
 	var mp_after_special_hits: float = player.mp
 	var enemy_mp_after_hit: float = enemy.mp
 	_assert(
-		absf(mp_after_cast - (50.0 - exp_spec_cost)) < 0.35 and mp_after_special_hits < (50.0 - exp_spec_cost) + 2.5 and enemy.hp <= 193.5 and enemy_mp_after_hit > 52.0,
-		"mp_special_no_refund_and_defender_gain",
+		absf(mp_after_cast - (50.0 - exp_spec_cost)) < 0.35 and mp_after_special_hits <= mp_after_cast + 0.01 and enemy.hp <= 193.5 and is_equal_approx(enemy_mp_after_hit, 50.0),
+		"mp_special_no_refund_and_defender_zero_gain",
 		"cast=%.2f exp=%.2f after=%.2f enemy_hp=%.1f enemy_mp=%.2f" % [mp_after_cast, 50.0 - exp_spec_cost, mp_after_special_hits, enemy.hp, enemy_mp_after_hit]
 	)
 
-	# Multi-hit basic move (Zoro C2 = 2 hits) grants MP at most once per attack
+	# Multi-hit basic move (Zoro C2 = 2 hits) grants MP at most once per attack (+2.5 weak hit)
 	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
 	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
 	enemy._ai_attack_cooldown = 99.0
@@ -764,13 +765,13 @@ func _run_all() -> void:
 	player.mp = 40.0
 	enemy.hp = 200.0
 	await _step(4)
-	player.try_weak_attack() # C1 (+3 MP)
+	player.try_weak_attack() # C1 (+2.5 MP)
 	for _f in 25:
 		await _step(1)
 		if player._attack_landed_this_move:
 			break
 	var mp_pre_c2: float = player.mp
-	player.try_weak_attack() # C2 (2 hits -> should gain +3 once, NOT +6)
+	player.try_weak_attack() # C2 (2 hits -> should gain +2.5 once, NOT +5.0)
 	for _f in 30:
 		await _step(1)
 		if str(player._active_move.get("id", "")) == "c2" and player._multi_hit_stage >= 2:
@@ -778,7 +779,7 @@ func _run_all() -> void:
 	await _step(4)
 	var mp_post_c2: float = player.mp
 	_assert(
-		mp_post_c2 >= mp_pre_c2 + 2.8 and mp_post_c2 < mp_pre_c2 + 4.5,
+		mp_post_c2 >= mp_pre_c2 + 2.4 and mp_post_c2 < mp_pre_c2 + 3.2,
 		"mp_multihit_basic_capped_once_per_move",
 		"pre=%.2f post=%.2f stage=%d" % [mp_pre_c2, mp_post_c2, player._multi_hit_stage]
 	)

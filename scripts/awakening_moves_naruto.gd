@@ -281,7 +281,7 @@ static func _build_sasuke_moves() -> Dictionary:
 		),
 		"a_x": _make_awk_move(
 			"awk_z_sasuke_kirin",
-			"[각성] 뇌둔·기린(麒麟) 낙뢰!!",
+			"[각성] 뇌둔·기린 낙뢰!!",
 			"a_x",
 			"awk_sasuke_kirin_thunder",
 			21.8, 0.135, 0.24, 0.30, 19.5, 8.8, 1.06, 4.6, col_chidori,
@@ -297,7 +297,7 @@ static func _build_sasuke_moves() -> Dictionary:
 		),
 		"d_x": _make_awk_move(
 			"awk_d_z_sasuke_nagashi",
-			"[각성] 치도리 유(流) 광속 베기",
+			"[각성] 치도리 류 광속 베기",
 			"d_x",
 			"awk_sasuke_chidori_stream",
 			11.0, 0.065, 0.20, 0.24, 18.0, 5.8, 0.90, 3.4, col_chidori,
@@ -457,7 +457,7 @@ static func _build_pain_moves() -> Dictionary:
 		),
 		"a_x": _make_awk_move(
 			"awk_z_pain_chibaku",
-			"[각성] 윤회안·지폭천성(地爆天星)!!",
+			"[각성] 윤회안·지폭천성!!",
 			"a_x",
 			"awk_pain_chibaku_tensei",
 			23.0, 0.155, 0.28, 0.34, 21.0, 9.0, 1.10, 5.4, col_chibaku,
