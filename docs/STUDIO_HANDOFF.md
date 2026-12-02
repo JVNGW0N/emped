@@ -7,11 +7,13 @@
 ---
 
 ## 1. Strategic Decision Log
-- **Engine Direction (Locked):** Stay on **Godot 4.7.2 (Route A Full Studio Pipeline)** rather than restarting from zero in Unity.
-  - *Why:* Visually proven via locked-camera Before/After showcase (`c60c9cd` → `ecd51e2`) that real painted textures, resculpted smooth 3D character mesh, 18 beveled 3D `.glb` weapons, 89 MoCap clips, `BladeTrail3D`, and Cel-Shading v2 achieve AAA-indie anime fighting-game fidelity while maintaining `6.799 ms` 4P awakened frame time, instant browser play, and 3-second headless AI QA iteration speed.
-- **Game Vision (User & Co-founder Alignment):**
-  - Core feel: GetAmped × Lost Saga hybrid combat + anime/LoL 19-hero crossover roster.
-  - Long-term retention focus: **PVE Division** (Story Chapters, Endless Tower, Roguelite 3-choice buffs, Boss Stagger/Phase 2) + **Progression/Enhancement/BM Division** (`+0→+10` no-destroy pity upgrade that applies in PVE while remaining **1.0× Fair Play neutralized in PVP**), keeping PVP light, snappy, and accessible.
+- **Engine Direction (Locked):** Stay on **Godot 4.7.2 (Route A Studio Pipeline)** rather than restarting from zero in Unity.
+  - *Why:* Proven via locked-camera Before/After showcase (`c60c9cd` → `ecd51e2`) that Godot 4.7 runs 4P awakened combat at `6.799 ms` with instant WebGL2 browser play and fast 3-second headless AI QA iteration.
+  - *Honest Visual Assessment (Current Limit vs Next Leap):* In quarter-view combat, arenas, lighting, BladeTrail3D ribbons, and awakenings read well; however, in close-up gallery views, the code-resculpted `base_fighter.glb` + 2D face sticker overlay still shows procedural 3D limits (cylindrical limb proportions, identical idle silhouette, `#03 Gravity Hammer` overlapping `#19 Kaido` color/silhouette). **The next true visual leap requires real external 3D character meshes (`VRoid Studio` `.vrm`/`.glb` — `J_Bip_C_*` bones are already mapped in `sd_character_rig.gd` — or `Blender`/`Tripo3D`/`Meshy` rigged GLBs) rather than further Python primitive sculpting.**
+- **Game Vision & IP Roadmap (User & Co-founder Alignment):**
+  - Core feel: GetAmped × Lost Saga hybrid combat + high-impact crossover brawler roster.
+  - Long-term retention focus: **PVE Division** (Story Chapters, Endless Tower, Roguelite 3-choice buffs, Boss Stagger/Phase 2) + **Progression/Enhancement/BM Division** (`+0→+10` no-destroy pity upgrade that applies in PVE while remaining **1.0× Fair Play neutralized in PVP**).
+  - **IP Risk Notice:** Current roster uses anime/LoL homage names and designs suitable only for private/friends prototype testing. Before any public marketing, Steam/mobile release, or real monetization (BM), replace characters/names/assets with original EMPED IP designs.
 
 ---
 

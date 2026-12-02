@@ -12,7 +12,7 @@ This rule preserves the **EMPED Studio Director (`0. 총괄디렉터`)** workflo
 - When the user delegates broad or multi-part work, orchestrate specialized parallel sessions with strict non-overlapping file ownership rather than cramming everything into one monolithic turn.
 
 ## 2. Autonomous Multi-Session Relay Protocol
-- **Spawning worker sessions**: Use `ConversationService/CreateConversation` (`http://$env:ANTIGRAVITY_LS_ADDRESS/product.v1.ConversationService/CreateConversation`, headers `Content-Type: application/json`, `Connect-Protocol-Version: 1`, `x-antigravity-csrf-token: $env:ANTIGRAVITY_CSRF_TOKEN`, `"model": "pro"`, `"projectId": $env:ANTIGRAVITY_PROJECT_ID`).
+- **Spawning worker sessions**: Use `ConversationService/CreateConversation` (`http://$env:ANTIGRAVITY_LS_ADDRESS/product.v1.ConversationService/CreateConversation`, headers `Content-Type: application/json`, `Connect-Protocol-Version: 1`, `x-antigravity-csrf-token: $env:ANTIGRAVITY_CSRF_TOKEN`, `"model": "pro"`, `"projectId": $env:ANTIGRAVITY_PROJECT_ID`). On any new workstation, run a 1-time `ListConversations` check first; if `ConversationService` is unavailable in that environment, fall back to `invoke_subagent`.
 - **Monitoring**: Query `ListConversations` (`pageSize: 10..30`, plus `parentConversationId` for subagents) and schedule one-shot `schedule` timers (120–240s). Never busy-poll or use shell `sleep` loops.
 - **Strict Disjoint File Ownership**:
   - Two simultaneously active sessions MUST NEVER edit overlapping files.

@@ -37,8 +37,8 @@ This workspace (`emped`) is a Godot 4.7 3D quarter-view brawler inspired by **Ge
    - Mode selector: **1:1 듀얼** / **4인 난투 (FFA)** / **2:2 팀전 (Red vs Blue)** / **챌린지 (3-Wave Boss)** / **본부 연습장**.
    - RED TEAM vs BLUE TEAM / 4-slot character cards with host crown, `READY` toggle, AI bot slots, style/accessory preview.
    - Map preview, match rules (`1/3/5` stocks, items ON/OFF), 4-char online Room Code copy/share.
-3. **3D My Room / Loadout (마이룸)**: Interactive 360° rotatable 3D character pedestal, 4 Base Styles (`F1~F4`), 10 Anime/Admiral Accessories (`1~0`: Ace, Cyber, Gravity, Chidori, Zoro, Luffy, Rasengan, Akainu, Aokiji, Kizaru), 5-stat bars (`STR/TEC/SPD/JMP/DEF`), and move command guide.
+3. **3D My Room / Loadout (마이룸)**: Interactive 360° rotatable 3D character pedestal, 4 Base Styles (`F1~F4`), 19 Crossover Accessories (`1~0` quick slots + full 19-roster selector in Lobby/My Room), 5-stat bars (`STR/TEC/SPD/JMP/DEF`), PVE `+0→+10` Enhancement UI (PVP 1.0× Fair Play neutralized), and move command guide.
 
 ## 4. Multi-Agent Team Workflow
-- For multi-file sprints (Lobby UI + Shaders/VFX + Combat + QA), activate the **`emped-agent-team`** skill (`.agents/skills/emped-agent-team/SKILL.md`) and follow its 5-role file ownership matrix and Visual Reference Bible (`references/visual_bible.md`).
+- Follow [emped_studio_director.md](emped_studio_director.md) (9-division Studio Roster, strict disjoint file ownership, real GPU visual eye-inspection, 8-suite headless QA, and 3-target WebGL2 deploy). Visual Reference Bible lives in `.agents/skills/emped-agent-team/references/visual_bible.md`.
 
