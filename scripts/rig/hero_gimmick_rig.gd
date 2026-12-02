@@ -673,16 +673,9 @@ func update_gimmicks(
 			_leesin_root.visible = false
 
 	# 5. Lost Saga Kneel Stagger Golden Halo + Wakeup Invulnerability Cyan Shimmer
-	var is_kneel: bool = (active_hit_kind == "kneel" or state == 9)
+	# Floating yellow halo ring removed by CEO direction — GetAmped facial expressions (`> <` / `@ @` / `X X`) carry hit/stun readability cleanly!
 	if _kneel_halo_root != null:
-		_kneel_halo_root.visible = is_kneel
-		if is_kneel:
-			_kneel_halo_root.position = Vector3(head_local.x, clampf(head_local.y + 0.34, 0.96, 1.85), head_local.z)
-			_kneel_halo_root.rotation.y = anim_time * 3.8
-			for si in _kneel_stars.size():
-				var st := _kneel_stars[si]
-				st.rotation.y = anim_time * 6.0 + float(si)
-				st.position.y = sin(anim_time * 8.0 + float(si) * 2.1) * 0.03
+		_kneel_halo_root.visible = false
 
 	if _wakeup_shell != null:
 		_wakeup_shell.visible = is_wakeup_invul

@@ -170,6 +170,8 @@ var _accessory_pool: Dictionary = {}
 var _active_acc_key: String = ""
 var _active_acc_id: int = -1
 var _face_patch_mesh_inst: MeshInstance3D = null
+var _cur_face_expr: String = "neutral"
+var _custom_neutral_face_path: String = ""
 var _awakening_pool: Dictionary = {}
 var _active_awk_key: String = ""
 var _custom_modular_active: bool = false
@@ -1415,6 +1417,48 @@ static func _get_face_tex_path_for_accessory(acc_id: int) -> String:
 		_:
 			return "res://assets/textures/char/face_default_hero.png"
 
+static func _get_face_expr_tex_path(acc_id: int, expr: String, custom_neutral_path: String = "") -> String:
+	if expr == "" or expr == "neutral":
+		if custom_neutral_path != "":
+			return custom_neutral_path
+		return _get_face_tex_path_for_accessory(acc_id)
+	var hero_key := "generic"
+	match acc_id:
+		CharacterStyleData.AccessoryId.RUBBER_FIST:
+			hero_key = "luffy"
+		CharacterStyleData.AccessoryId.OP_KAIDO:
+			hero_key = "kaido"
+		CharacterStyleData.AccessoryId.LOL_ZED:
+			hero_key = "zed"
+		CharacterStyleData.AccessoryId.OP_LAW:
+			hero_key = "law"
+		CharacterStyleData.AccessoryId.LOL_LEESIN:
+			hero_key = "leesin"
+		CharacterStyleData.AccessoryId.OP_SHANKS:
+			hero_key = "shanks"
+	return "res://assets/textures/char/expr/expr_%s_%s.png" % [hero_key, expr]
+
+func _update_face_expression(state: int, active_hit_kind: String, attack_phase: String) -> void:
+	if _face_patch_mesh_inst == null or _is_vroid_or_external_mesh:
+		return
+	var target_expr := "neutral"
+	if state == 10 or state == 13 or active_hit_kind == "downed":
+		target_expr = "downed"
+	elif active_hit_kind in ["kneel", "wall_splat", "ground_bounce"]:
+		target_expr = "stun"
+	elif state == 9 or active_hit_kind in ["light", "heavy", "launch", "knockback"]:
+		target_expr = "hit"
+	elif state == 8:
+		target_expr = "guard"
+	elif state == 11 or (state == 4 and attack_phase in ["active", "windup"]):
+		target_expr = "attack"
+	if target_expr == _cur_face_expr:
+		return
+	_cur_face_expr = target_expr
+	var neutral_override := _custom_neutral_face_path if _custom_modular_active else ""
+	var tex_path := _get_face_expr_tex_path(_active_acc_id, target_expr, neutral_override)
+	_face_patch_mesh_inst.material_override = RIG_BUILDER.get_cached_face_mat(tex_path)
+
 func _apply_fabric_normal_to_mat(mat: ShaderMaterial) -> void:
 	if mat == null:
 		return
@@ -1923,6 +1967,8 @@ func update_pose(
 	_update_awakening_animations(delta, state, eff_attack_phase, attack_id)
 
 	_collect_gimmick_telemetry(fighter)
+	var face_hit_k: String = _hit_reaction_kind if (_hit_reaction_timer > 0.0 and state != 4) else ""
+	_update_face_expression(state, face_hit_k, eff_attack_phase)
 	if _hero_gimmick_rig != null:
 		var atk_hit_k: String = _hit_reaction_kind if (_hit_reaction_timer > 0.0 and state != 4) else ""
 		var sp_g: String = _get_lol_stance_profile(_active_acc_id)
@@ -2978,6 +3024,8 @@ func apply_accessory_visuals(acc_id: int, acc_col: Color, held_item_visual: Node
 	if style_ornament_root != null and (_glb_root == null or _glb_root.visible):
 		style_ornament_root.visible = (not _is_vroid_or_external_mesh and not _acc_provides_own_full_hair(_active_acc_id))
 	if _face_patch_mesh_inst != null:
+		_cur_face_expr = "neutral"
+		_custom_neutral_face_path = ""
 		_face_patch_mesh_inst.material_override = RIG_BUILDER.get_cached_face_mat(_get_face_tex_path_for_accessory(acc_id))
 	if _awakening_form == "" and not _saved_style_cfg.is_empty():
 		_apply_style_uniforms_only(_saved_style_id, _saved_style_cfg)
@@ -3525,6 +3573,8 @@ func apply_modular_custom_config(cfg: Dictionary, held_item_visual: Node3D = nul
 	var face_presets := CUSTOM_LAB.get_face_presets()
 	var face_tex_path := str((face_presets.get(face_id, face_presets["basic"]) as Dictionary)["tex_path"])
 	if _face_patch_mesh_inst != null:
+		_cur_face_expr = "neutral"
+		_custom_neutral_face_path = face_tex_path
 		_face_patch_mesh_inst.visible = not _is_vroid_or_external_mesh
 		_face_patch_mesh_inst.material_override = RIG_BUILDER.get_cached_face_mat(face_tex_path)
 	if face_id == "goggles" and accessory_head_attach != null:

@@ -290,18 +290,28 @@ func _run() -> void:
 			)
 			assert(diff >= 0.15, "Hit reactions %s and %s too similar (diff=%.3f)" % [a["kind"], b["kind"], diff])
 
-	# Verify Wave 15B additions: Lost Saga kneel/downed hitstun + HeroGimmickRig showcase pools + 3-beat recovery hold
+	# Verify Wave 17 additions: NO floating head halo, GetAmped 6-state dynamic facial expressions (`> <` / `@ @` / `X X` / shout / guard), grounded kneel/downed hitstun + HeroGimmickRig pools
+	p.sd_rig.set_hit_reaction("light", Vector3.BACK, 1.0)
+	for _lf in 4:
+		p.sd_rig.update_pose(0.02, FighterBase.State.STUNNED, true, 0.0, "", "", 0.0, "fist")
+	assert(p.sd_rig._cur_face_expr == "hit", "Light hitstun must display GetAmped > < hit expression")
 	p.sd_rig.set_hit_reaction("kneel", Vector3.BACK, 1.0)
 	for _kf in 8:
 		p.sd_rig.update_pose(0.02, FighterBase.State.STUNNED, true, 0.0, "", "", 0.0, "fist")
 	var hg_test := p.sd_rig.get_hero_gimmick_rig()
-	assert(hg_test != null and hg_test._kneel_halo_root.visible, "Lost Saga kneel hitstun must display stun halo")
+	assert(hg_test != null and not hg_test._kneel_halo_root.visible, "Wave 17: floating yellow head stun halo must stay hidden")
+	assert(p.sd_rig._cur_face_expr == "stun", "Kneel hitstun must display GetAmped @ @ stun expression")
 	assert(p.sd_rig.body_pivot.position.y >= -0.05, "Kneel hitstun must not sink body_pivot below floor")
 	p.sd_rig.set_hit_reaction("downed", Vector3.BACK, 1.0)
 	for _df in 6:
 		p.sd_rig.update_pose(0.02, FighterBase.State.DOWNED, true, 0.0, "", "", 0.0, "fist")
+	assert(p.sd_rig._cur_face_expr == "downed", "Downed hitstun must display GetAmped X X downed expression")
 	assert(p.sd_rig.body_pivot.rotation.x <= -1.0, "Downed hitstun must sprawl character horizontally")
 	p.sd_rig.set_hit_reaction("")
+	p.sd_rig.update_pose(0.02, FighterBase.State.GUARD, true, 0.0, "", "", 0.0, "fist")
+	assert(p.sd_rig._cur_face_expr == "guard", "Guard state must display clenched-teeth guard expression")
+	p.sd_rig.update_pose(0.02, FighterBase.State.ATTACK, true, 0.0, "active", "c1", 0.35, "fist")
+	assert(p.sd_rig._cur_face_expr == "attack", "Active attack must display battle shout expression")
 	p.sd_rig.set_gimmick_preview({
 		"active_rubber_stretch_len": 3.8,
 		"active_rubber_limb": "right_arm",
