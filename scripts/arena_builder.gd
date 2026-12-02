@@ -150,6 +150,7 @@ static func _build_sky_colosseum(parent: Node3D) -> void:
 	var col_fluted_mat := _get_pillar_shader_mat("col_fluted", 0.82, 14.0, 0.65, 0.32, Color(0.63, 0.58, 0.49), Color(0.43, 0.39, 0.33))
 	var arch_stone_mat := _get_pillar_shader_mat("col_arch", 0.22, 10.0, 0.68, 0.28, Color(0.61, 0.56, 0.47), Color(0.42, 0.38, 0.32))
 	var dais_stone_mat := _get_pillar_shader_mat("col_dais", 0.10, 10.0, 0.68, 0.24, Color(0.58, 0.53, 0.45), Color(0.39, 0.35, 0.30))
+	var dais_step_mat := _get_pillar_shader_mat("col_dais_step", 0.0, 10.0, 0.0, 0.22, Color(0.61, 0.56, 0.47), Color(0.42, 0.38, 0.32))
 	var ruin_stone_mat := _get_pillar_shader_mat("col_ruin", 0.65, 12.0, 0.42, 0.52, Color(0.56, 0.51, 0.43), Color(0.38, 0.34, 0.29))
 	var gold_mat := _get_cached_metal_mat("col_gold", Color(0.74, 0.59, 0.28), 0.72, 0.32, Color(0.70, 0.56, 0.24), 0.03)
 	var bronze_mat := _get_cached_metal_mat("col_bronze", Color(0.48, 0.36, 0.22), 0.64, 0.40, Color(-1.0, 0.0, 0.0), 0.0)
@@ -287,19 +288,21 @@ static func _build_sky_colosseum(parent: Node3D) -> void:
 			var is_outer := absf(x_pos) > 19.0
 			_build_fluted_column(parent, "SouthCol_%d" % int(x_pos * 10), Vector3(x_pos, 0.0, ARENA_HALF_Z - 0.3), 3.3 if is_outer else 2.65, 0.44, false, true, col_fluted_mat, wall_stone_mat, gold_mat, crystal_mat)
 
-	# 3) Elevated 2nd-Floor Stone Balconies (Platform_1 covers (-8.0, 0.0) for test compatibility; top_y = 2.68..2.75m for single-jump reachability!)
+	# 3) Solid Stepped Stone Dais Pedestals (grounded at y=0.0, zero blind ceiling overhang!; Platform_1 covers (-8.0, 0.0) & top_y >= 1.38m for b2_item_lands_on_elevated_platform > 1.8)
 	var plat_defs: Array[Dictionary] = [
-		{"pos": Vector3(-11.2, 2.41, -1.0), "size": Vector3(8.4, 0.54, 7.6)},
-		{"pos": Vector3(11.2, 2.41, -1.0), "size": Vector3(8.4, 0.54, 7.6)},
-		{"pos": Vector3(0.0, 2.48, -11.2), "size": Vector3(11.4, 0.54, 4.4)},
+		{"pos": Vector3(-11.4, 0.70, -1.0), "size": Vector3(8.0, 1.40, 6.8)},
+		{"pos": Vector3(11.4, 0.70, -1.0), "size": Vector3(8.0, 1.40, 6.8)},
+		{"pos": Vector3(0.0, 0.72, -11.0), "size": Vector3(11.0, 1.44, 4.0)},
 	]
 	for i in plat_defs.size():
 		var pd: Dictionary = plat_defs[i]
 		var pos: Vector3 = pd["pos"]
 		var sz: Vector3 = pd["size"]
 		var plat := _create_static_box_mat(parent, "Platform_%d" % (i + 1), pos, sz, dais_stone_mat, true)
+		_add_box_collider(plat, Vector3(0.0, -sz.y * 0.5 + 0.18, 0.0), Vector3(sz.x + 0.80, 0.36, sz.z + 0.80))
+		_add_box_collider(plat, Vector3(0.0, -sz.y * 0.5 + 0.36, 0.0), Vector3(sz.x + 0.40, 0.72, sz.z + 0.40))
 		if build_decor:
-			_build_floating_dais_details(plat, pos, sz, gold_mat, bronze_mat, wall_stone_mat, col_fluted_mat, floor_pad_mat)
+			_build_floating_dais_details(plat, pos, sz, gold_mat, bronze_mat, dais_step_mat, col_fluted_mat, floor_pad_mat, dais_step_mat)
 
 	# 4) Multi-Tiered Floating Sky Islands, Ancient Temple Ruins, Wind-Crystals & Waterfalls!
 	# CONTRACT: Keep SkyIslandTop_0 .. SkyIslandTop_6 named "SkyIslandTop_%d" with SHADOW_CASTING_SETTING_OFF!
@@ -487,15 +490,17 @@ static func _build_rooftop_stage(parent: Node3D) -> void:
 				var beacon := _create_visual_sphere_mat(pil, "Beacon", Vector3(0.0, 4.50, 0.0), 0.16, beacon_red_mat)
 				beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Two Elevated 2nd-Floor Steel Helideck Balconies (top_y = 2.70m, supported by grounded steel stilts down to y=0!)
-	var deck_l := _create_static_box_mat(parent, "RoofDeckL", Vector3(-11.2, 2.45, -5.4), Vector3(5.6, 0.50, 4.6), roof_concrete_mat, true)
-	var deck_r := _create_static_box_mat(parent, "RoofDeckR", Vector3(11.2, 2.45, -5.4), Vector3(5.6, 0.50, 4.6), roof_concrete_mat, true)
+	# Two Solid Grounded Steel Helideck Pedestals (grounded at y=0.0 to top_y = 1.32m, zero ceiling overhang!)
+	var dk_sz := Vector3(5.6, 1.32, 4.6)
+	var deck_l := _create_static_box_mat(parent, "RoofDeckL", Vector3(-11.2, 0.66, -5.4), dk_sz, roof_concrete_mat, true)
+	var deck_r := _create_static_box_mat(parent, "RoofDeckR", Vector3(11.2, 0.66, -5.4), dk_sz, roof_concrete_mat, true)
+	for dk_col in [deck_l, deck_r]:
+		_add_box_collider(dk_col, Vector3(0.0, -dk_sz.y * 0.5 + 0.09, 0.0), Vector3(dk_sz.x + 0.28, 0.18, dk_sz.z + 0.28))
 	if build_decor:
 		for dk_idx in 2:
 			var dk: StaticBody3D = deck_l if dk_idx == 0 else deck_r
 			var dk_accent := neon_cyan_mat if dk_idx == 0 else neon_mag_mat
-			var dk_sz := Vector3(5.6, 0.50, 4.6)
-			_build_rooftop_deck_supports(dk, 2.45, dk_sz, dark_steel_mat, slate_trim_mat, floor_pad_mat, dk_accent)
+			_build_rooftop_deck_supports(dk, 0.66, dk_sz, dark_steel_mat, slate_trim_mat, floor_pad_mat, dk_accent)
 
 		# Exterior Holo-Banners fluttering on flanking comms pylons (outside 38m battle deck!)
 		var holo_cyan_mat := _get_banner_shader_mat(
@@ -767,10 +772,32 @@ static func _build_floating_dais_details(
 	bronze_mat: Material,
 	stone_mat: Material,
 	col_mat: Material,
-	floor_pad_mat: Material
+	floor_pad_mat: Material,
+	cornice_mat: Material = null
 ) -> void:
-	# 1) Crisp inlaid golden perimeter border strips on top face (zero glare)
-	var strip_y := sz.y * 0.5 + 0.012
+	var cap_stone_mat := cornice_mat if cornice_mat != null else stone_mat
+	var floor_local_y := -world_pos.y
+	var top_local_y := sz.y * 0.5
+
+	# 1) Grounded 2-tier stepped stone plinth wrapping the solid pedestal perimeter
+	_create_visual_box_mat(plat_body, "DaisFloorPad", Vector3(0.0, floor_local_y + 0.006, 0.0), Vector3(sz.x + 0.96, 0.012, sz.z + 0.96), floor_pad_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_create_visual_box_mat(plat_body, "PlinthStep1", Vector3(0.0, floor_local_y + 0.18, 0.0), Vector3(sz.x + 0.80, 0.36, sz.z + 0.80), stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_create_visual_box_mat(plat_body, "PlinthStep1Lip", Vector3(0.0, floor_local_y + 0.35, 0.0), Vector3(sz.x + 0.84, 0.04, sz.z + 0.84), cap_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_create_visual_box_mat(plat_body, "PlinthStep2", Vector3(0.0, floor_local_y + 0.54, 0.0), Vector3(sz.x + 0.40, 0.36, sz.z + 0.40), stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_create_visual_box_mat(plat_body, "PlinthBronzeBand", Vector3(0.0, floor_local_y + 0.72, 0.0), Vector3(sz.x + 0.44, 0.05, sz.z + 0.44), bronze_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# 2) Corner stone buttresses, top cornice coping, and golden frieze molding
+	var pil_h := maxf(0.24, sz.y - 0.86)
+	var pil_y := floor_local_y + 0.74 + pil_h * 0.5
+	for px in [-sz.x * 0.5 + 0.18, sz.x * 0.5 - 0.18]:
+		for pz in [-sz.z * 0.5 + 0.18, sz.z * 0.5 - 0.18]:
+			_create_visual_box_mat(plat_body, "DaisButtress_%d_%d" % [int(px * 10), int(pz * 10)], Vector3(px, pil_y, pz), Vector3(0.46, pil_h, 0.46), stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	_create_visual_box_mat(plat_body, "DaisGoldFrieze", Vector3(0.0, top_local_y - 0.19, 0.0), Vector3(sz.x + 0.08, 0.07, sz.z + 0.08), gold_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_create_visual_box_mat(plat_body, "DaisFascia", Vector3(0.0, top_local_y - 0.08, 0.0), Vector3(sz.x + 0.18, 0.16, sz.z + 0.18), cap_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# 3) Crisp inlaid golden perimeter border strips on top face + low sculpted corner bollards
+	var strip_y := top_local_y + 0.012
 	var strip_t := 0.14
 	var strip_h := 0.024
 	_create_visual_box_mat(plat_body, "GoldTrimN", Vector3(0.0, strip_y, -sz.z * 0.5 + strip_t * 0.5), Vector3(sz.x, strip_h, strip_t), gold_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -778,37 +805,12 @@ static func _build_floating_dais_details(
 	_create_visual_box_mat(plat_body, "GoldTrimW", Vector3(-sz.x * 0.5 + strip_t * 0.5, strip_y, 0.0), Vector3(strip_t, strip_h, maxf(0.2, sz.z - strip_t * 2.0)), gold_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_create_visual_box_mat(plat_body, "GoldTrimE", Vector3(sz.x * 0.5 - strip_t * 0.5, strip_y, 0.0), Vector3(strip_t, strip_h, maxf(0.2, sz.z - strip_t * 2.0)), gold_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	for cx in [-sz.x * 0.5 + 0.18, sz.x * 0.5 - 0.18]:
-		for cz in [-sz.z * 0.5 + 0.18, sz.z * 0.5 - 0.18]:
-			var cap := _create_visual_box_mat(plat_body, "CornerBoss_%d_%d" % [int(cx * 10), int(cz * 10)], Vector3(cx, strip_y + 0.008, cz), Vector3(0.32, 0.04, 0.32), bronze_mat)
-			cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	# 2) Crisp stepped side fascia & under-architrave frame connecting platform to support columns
-	var fascia := _create_visual_box_mat(plat_body, "DaisFascia", Vector3(0.0, sz.y * 0.5 - 0.14, 0.0), Vector3(sz.x + 0.14, 0.14, sz.z + 0.14), stone_mat)
-	fascia.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var sub_fascia := _create_visual_box_mat(plat_body, "DaisSubFascia", Vector3(0.0, -sz.y * 0.5 - 0.10, 0.0), Vector3(sz.x * 0.96, 0.22, sz.z * 0.95), stone_mat)
-	sub_fascia.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var architrave := _create_visual_box_mat(plat_body, "DaisArchitrave", Vector3(0.0, -sz.y * 0.5 - 0.25, 0.0), Vector3(sz.x * 0.90, 0.12, sz.z * 0.88), bronze_mat)
-	architrave.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	# 3) Grounded fluted stone support columns reaching cleanly down to arena floor y=0.0
-	var floor_local_y := -world_pos.y
-	var underside_y := -sz.y * 0.5 - 0.16
-	var col_span := underside_y - floor_local_y
-	var shaft_h := maxf(0.4, col_span - 0.52)
-	var col_xs: Array[float] = [-sz.x * 0.5 + 0.85, sz.x * 0.5 - 0.85]
-	if sz.x > 10.0:
-		col_xs = [-sz.x * 0.5 + 0.85, 0.0, sz.x * 0.5 - 0.85]
-	var col_zs: Array[float] = [-sz.z * 0.5 + 0.85, sz.z * 0.5 - 0.85]
-	for px in col_xs:
-		for pz in col_zs:
-			var tag := "%d_%d" % [int(px * 10), int(pz * 10)]
-			_create_visual_box_mat(plat_body, "ColPad_%s" % tag, Vector3(px, floor_local_y + 0.006, pz), Vector3(1.06, 0.012, 1.06), floor_pad_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_create_visual_box_mat(plat_body, "ColPlinth_%s" % tag, Vector3(px, floor_local_y + 0.12, pz), Vector3(0.84, 0.24, 0.84), stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_create_visual_box_mat(plat_body, "ColBaseTrim_%s" % tag, Vector3(px, floor_local_y + 0.285, pz), Vector3(0.68, 0.09, 0.68), bronze_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_create_visual_cylinder_mat(plat_body, "ColShaft_%s" % tag, Vector3(px, floor_local_y + 0.33 + shaft_h * 0.5, pz), 0.25, 0.28, shaft_h, col_mat, 12).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_create_visual_box_mat(plat_body, "ColCapGold_%s" % tag, Vector3(px, underside_y - 0.19, pz), Vector3(0.66, 0.07, 0.66), gold_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_create_visual_box_mat(plat_body, "ColCapStone_%s" % tag, Vector3(px, underside_y - 0.07, pz), Vector3(0.76, 0.18, 0.76), stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for cx in [-sz.x * 0.5 + 0.24, sz.x * 0.5 - 0.24]:
+		for cz in [-sz.z * 0.5 + 0.24, sz.z * 0.5 - 0.24]:
+			var b_tag := "%d_%d" % [int(cx * 10), int(cz * 10)]
+			_create_visual_box_mat(plat_body, "BollardBase_%s" % b_tag, Vector3(cx, top_local_y + 0.04, cz), Vector3(0.36, 0.08, 0.36), bronze_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_create_visual_cylinder_mat(plat_body, "BollardShaft_%s" % b_tag, Vector3(cx, top_local_y + 0.18, cz), 0.11, 0.135, 0.20, col_mat, 10).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_create_visual_box_mat(plat_body, "BollardCap_%s" % b_tag, Vector3(cx, top_local_y + 0.31, cz), Vector3(0.28, 0.06, 0.28), gold_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 static func _build_rooftop_deck_supports(
 	deck_body: StaticBody3D,
@@ -819,33 +821,46 @@ static func _build_rooftop_deck_supports(
 	floor_pad_mat: Material,
 	accent_mat: Material
 ) -> void:
-	# Top steel fascia frame + restrained front indicator bar + compact vents
-	_create_visual_box_mat(deck_body, "DeckCapTrim", Vector3(0.0, sz.y * 0.5 - 0.04, 0.0), Vector3(sz.x + 0.12, 0.08, sz.z + 0.12), slate_trim_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_create_visual_box_mat(deck_body, "DeckNeonFront", Vector3(0.0, 0.10, sz.z * 0.5 + 0.02), Vector3(sz.x - 0.30, 0.07, 0.06), accent_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_create_visual_box_mat(deck_body, "DeckUnderGirder", Vector3(0.0, -sz.y * 0.5 - 0.09, 0.0), Vector3(sz.x * 0.94, 0.22, sz.z * 0.92), dark_steel_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	for fx in [-1.55, 1.55]:
-		_create_visual_cylinder_mat(deck_body, "FanShroud_%d" % int(fx * 10), Vector3(fx, sz.y * 0.5 + 0.05, -0.75), 0.72, 0.76, 0.10, dark_steel_mat, 12).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_create_visual_cylinder_mat(deck_body, "FanHub_%d" % int(fx * 10), Vector3(fx, sz.y * 0.5 + 0.08, -0.75), 0.26, 0.26, 0.06, slate_trim_mat, 10).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	# 4 heavy steel H-beam legs anchored cleanly to rooftop floor y=0.0 + cross-beams
 	var floor_local_y := -deck_y
-	var leg_top_y := -sz.y * 0.5 - 0.04
-	var leg_h := maxf(0.4, leg_top_y - (floor_local_y + 0.18))
-	var lx := sz.x * 0.5 - 0.55
-	var lz := sz.z * 0.5 - 0.52
-	for px in [-lx, lx]:
-		for pz in [-lz, lz]:
-			var tag := "%d_%d" % [int(px * 10), int(pz * 10)]
-			_create_visual_box_mat(deck_body, "LegPad_%s" % tag, Vector3(px, floor_local_y + 0.006, pz), Vector3(0.84, 0.012, 0.84), floor_pad_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_create_visual_box_mat(deck_body, "LegFoot_%s" % tag, Vector3(px, floor_local_y + 0.09, pz), Vector3(0.62, 0.18, 0.62), slate_trim_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_create_visual_box_mat(deck_body, "LegShaft_%s" % tag, Vector3(px, floor_local_y + 0.18 + leg_h * 0.5, pz), Vector3(0.36, leg_h, 0.36), dark_steel_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_create_visual_box_mat(deck_body, "LegGusset_%s" % tag, Vector3(px, -sz.y * 0.5 - 0.16, pz), Vector3(0.54, 0.16, 0.54), slate_trim_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var top_local_y := sz.y * 0.5
 
-	for bz in [-lz, lz]:
-		_create_visual_box_mat(deck_body, "TieBeamFB_%d" % int(bz * 10), Vector3(0.0, -sz.y * 0.5 - 0.30, bz), Vector3(lx * 2.0, 0.16, 0.22), slate_trim_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for bx in [-lx, lx]:
-		_create_visual_box_mat(deck_body, "TieBeamLR_%d" % int(bx * 10), Vector3(bx, -sz.y * 0.5 - 0.30, 0.0), Vector3(0.22, 0.16, lz * 2.0), slate_trim_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# 1) Grounded industrial steel base skirt + floor contact border (exposes hazard chevron stripe above skirt)
+	_create_visual_box_mat(deck_body, "DeckFloorPad", Vector3(0.0, floor_local_y + 0.006, 0.0), Vector3(sz.x + 0.44, 0.012, sz.z + 0.44), floor_pad_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_create_visual_box_mat(deck_body, "DeckBaseSkirt", Vector3(0.0, floor_local_y + 0.09, 0.0), Vector3(sz.x + 0.28, 0.18, sz.z + 0.28), dark_steel_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_create_visual_box_mat(deck_body, "DeckSkirtLip", Vector3(0.0, floor_local_y + 0.195, 0.0), Vector3(sz.x + 0.16, 0.04, sz.z + 0.16), slate_trim_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# 2) Exterior steel wall ribs, corner pilasters, and mid-belt girder
+	var rib_h := maxf(0.40, sz.y - 0.24)
+	var rib_y := floor_local_y + 0.21 + rib_h * 0.5
+	_create_visual_box_mat(deck_body, "DeckMidBelt", Vector3(0.0, floor_local_y + sz.y * 0.52, 0.0), Vector3(sz.x + 0.10, 0.09, sz.z + 0.10), dark_steel_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for px in [-sz.x * 0.5 + 0.04, sz.x * 0.5 - 0.04]:
+		for pz in [-sz.z * 0.5 + 0.04, sz.z * 0.5 - 0.04]:
+			_create_visual_box_mat(deck_body, "CornerRib_%d_%d" % [int(px * 10), int(pz * 10)], Vector3(px, rib_y, pz), Vector3(0.26, rib_h + 0.04, 0.26), dark_steel_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for rx in [-1.65, 0.0, 1.65]:
+		for rz_sign in [-1.0, 1.0]:
+			_create_visual_box_mat(deck_body, "SideRibFB_%d_%d" % [int(rx * 10), int(rz_sign)], Vector3(rx, rib_y, rz_sign * (sz.z * 0.5 + 0.03)), Vector3(0.18, rib_h, 0.10), slate_trim_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for rz in [-1.15, 1.15]:
+		for rx_sign in [-1.0, 1.0]:
+			_create_visual_box_mat(deck_body, "SideRibLR_%d_%d" % [int(rz * 10), int(rx_sign)], Vector3(rx_sign * (sz.x * 0.5 + 0.03), rib_y, rz), Vector3(0.10, rib_h, 0.18), slate_trim_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# 3) Top steel coping frame + crisp perimeter neon trim bars
+	_create_visual_box_mat(deck_body, "DeckCapTrim", Vector3(0.0, top_local_y - 0.045, 0.0), Vector3(sz.x + 0.16, 0.09, sz.z + 0.16), slate_trim_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_create_visual_box_mat(deck_body, "DeckNeonN", Vector3(0.0, top_local_y - 0.13, -sz.z * 0.5 - 0.03), Vector3(sz.x - 0.24, 0.06, 0.06), accent_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_create_visual_box_mat(deck_body, "DeckNeonS", Vector3(0.0, top_local_y - 0.13, sz.z * 0.5 + 0.03), Vector3(sz.x - 0.24, 0.06, 0.06), accent_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_create_visual_box_mat(deck_body, "DeckNeonW", Vector3(-sz.x * 0.5 - 0.03, top_local_y - 0.13, 0.0), Vector3(0.06, 0.06, sz.z - 0.24), accent_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_create_visual_box_mat(deck_body, "DeckNeonE", Vector3(sz.x * 0.5 + 0.03, top_local_y - 0.13, 0.0), Vector3(0.06, 0.06, sz.z - 0.24), accent_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# 4) Low-profile top HVAC exhaust fans & louver vent housing along north side
+	_create_visual_box_mat(deck_body, "VentHousing", Vector3(0.0, top_local_y + 0.03, -1.20), Vector3(1.75, 0.06, 0.44), dark_steel_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_create_visual_box_mat(deck_body, "VentCap", Vector3(0.0, top_local_y + 0.068, -1.20), Vector3(1.60, 0.025, 0.32), slate_trim_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_create_visual_box_mat(deck_body, "VentAccent", Vector3(0.0, top_local_y + 0.04, -0.97), Vector3(1.10, 0.035, 0.04), accent_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for fx in [-1.65, 1.65]:
+		var ftag := int(fx * 10)
+		_create_visual_cylinder_mat(deck_body, "FanShroud_%d" % ftag, Vector3(fx, top_local_y + 0.045, -1.15), 0.62, 0.68, 0.09, slate_trim_mat, 12).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_create_visual_cylinder_mat(deck_body, "FanWell_%d" % ftag, Vector3(fx, top_local_y + 0.055, -1.15), 0.50, 0.50, 0.08, dark_steel_mat, 12).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_create_visual_cylinder_mat(deck_body, "FanHub_%d" % ftag, Vector3(fx, top_local_y + 0.082, -1.15), 0.20, 0.22, 0.05, slate_trim_mat, 10).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_create_visual_box_mat(deck_body, "FanBladeA_%d" % ftag, Vector3(fx, top_local_y + 0.072, -1.15), Vector3(0.96, 0.02, 0.09), slate_trim_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_create_visual_box_mat(deck_body, "FanBladeB_%d" % ftag, Vector3(fx, top_local_y + 0.072, -1.15), Vector3(0.09, 0.02, 0.96), slate_trim_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 static func _build_sky_island(
 	parent: Node3D,
@@ -1332,6 +1347,12 @@ static func _create_visual_plane(parent: Node3D, node_name: String, local_pos: V
 	mi.material_override = mat
 	parent.add_child(mi)
 	return mi
+
+static func _add_box_collider(body: StaticBody3D, local_pos: Vector3, size: Vector3) -> void:
+	var col := CollisionShape3D.new()
+	col.position = local_pos
+	col.shape = _get_box_shape(size)
+	body.add_child(col)
 
 static func _create_static_box_mat(parent: Node3D, node_name: String, pos: Vector3, size: Vector3, mat: Material, cast_shadow_on: bool = true) -> StaticBody3D:
 	var body := StaticBody3D.new()
