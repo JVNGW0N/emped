@@ -1,0 +1,70 @@
+# EMPED Studio Handoff & Architecture Master State (Sessions 1 → 39)
+
+> **Purpose:** Complete workstation migration & Director handoff document so any new Antigravity session (e.g., on an office PC with Remote Control enabled) resumes with 100% of our accumulated project history, architectural decisions, asset inventory, QA benchmarks, and next-step priorities.
+> **Baseline Commit (`origin/main`):** `ecd51e2` (WebGL2 Deploy `3660fcf`)
+> **Engine:** Godot `4.7.2-stable` (`Forward+` on PC D3D12/Vulkan, `gl_compatibility` on WebGL2)
+
+---
+
+## 1. Strategic Decision Log
+- **Engine Direction (Locked):** Stay on **Godot 4.7.2 (Route A Full Studio Pipeline)** rather than restarting from zero in Unity.
+  - *Why:* Visually proven via locked-camera Before/After showcase (`c60c9cd` → `ecd51e2`) that real painted textures, resculpted smooth 3D character mesh, 18 beveled 3D `.glb` weapons, 89 MoCap clips, `BladeTrail3D`, and Cel-Shading v2 achieve AAA-indie anime fighting-game fidelity while maintaining `6.799 ms` 4P awakened frame time, instant browser play, and 3-second headless AI QA iteration speed.
+- **Game Vision (User & Co-founder Alignment):**
+  - Core feel: GetAmped × Lost Saga hybrid combat + anime/LoL 19-hero crossover roster.
+  - Long-term retention focus: **PVE Division** (Story Chapters, Endless Tower, Roguelite 3-choice buffs, Boss Stagger/Phase 2) + **Progression/Enhancement/BM Division** (`+0→+10` no-destroy pity upgrade that applies in PVE while remaining **1.0× Fair Play neutralized in PVP**), keeping PVP light, snappy, and accessible.
+
+---
+
+## 2. Completed Production Milestones (Sessions 1 → 39)
+
+| Phase | Sessions | Key Deliverables |
+|---|---|---|
+| **Foundation & Core** | `1`–`13` | 53-bone humanoid base rig + 46 clips (`docs/BASE_MODEL_SPEC.md`), 13 CC0 audio assets (`docs/AUDIO_ASSET_SPEC.md`, `bgm_manager.gd`), Shonen HUD/Lobby (`ui_shonen_theme.gd`), 3-Wave Boss AI (`enemy_ai.gd`), Online Relay Multiplayer (`relay_server/server.mjs`, `net_manager.gd`, `remote_player.gd`), GetAmped 13 P0 combat/MP/Z-aim/guard/ukemi fixes (`docs/GETAMPED_COMBAT_AUDIT.md`), `docs/character_bible/` & `docs/refs/`. |
+| **PVE & Economy Divisions** | `14`–`16` | `pve_manager.gd` + `tests/verify_pve.gd` (17/17 PASS: 4 story chapters, Endless Tower, 18 roguelite buff cards, S/A/B/C rank) and `progression_manager.gd` + `tests/verify_progression.gd` (82/82 PASS: persistent `user://emped_profile.json`, `+0→+10` pity upgrade, PVP Fair Play, 4 daily missions). |
+| **Playtest Polish & Perf** | `17`–`24` | 60-screen UI layout QA (`test_ui_layout.gd`), 19-accessory combo buffer fix, authentic Lee Sin `Q1→mark→Q2` / `E slow` / `R knockback`, anti-glare translucent Susanoo shader, dash 180° reversal & 0.10s grace window fix, dedicated Optimization Team (`verify_performance.gd`, arena/VFX/awakening pooling & WebGL2 warmup). |
+| **Full-Body Motion & Living Awakenings** | `25`–`28` | `combat_motion_choreographer.gd` (14 martial arts procedural overlays, 6 directional hit reactions, limb/weapon-tip VFX sockets), Kurama rebuilt into articulated 4-leg 3-joint quadruped gallop + 3-segment spine + opening jaw + mouth Bijuu-dama, all 20 awakenings state-animated, 247 basic move slots audited with 0 consecutive repeats. |
+| **Studio Visual Overhaul — Pilot + Pipeline** | `29`–`33` | 25 painterly textures (`assets/textures/{vfx,arena,char}/`), first 5 sculpted `.glb` weapons, **CC0 Quaternius UAL2 43-clip MoCap pack** (`assets/models/animations/combat_ual2.glb`, 53/53 bone match → 89 total clips!), Cel-Shading v2 (`toon_character.gdshader` + `toon_outline.gdshader`), Sky Colosseum travertine overhaul, PC `Forward+` unlock (4× MSAA, SSAO, HDR bloom), `BladeTrail3D` spline weapon ribbons, anime impact frames, directional camera punch & FOV kick (`docs/VISUAL_ASSET_PACK_SPEC.md`). |
+| **Full 19-Hero Studio Completion** | `34`–`39` | **`base_fighter.glb` resculpted** (removed 84 robotic dummy shells → continuous smooth `7,480 tris` shonen anime body, V-line jaw, continuous full-body UVs, 100% 53-bone/89-clip compatible), **all 19/19 bespoke 512×512 anime faces** (`20` PNGs), **all 18 beveled 3D `.glb` weapons/helmets/pauldrons** (`docs/FULL_19_ROSTER_ASSET_SPEC.md`), **Neon Tower Rooftop** cyberpunk skyline overhaul + fluttering wind banners (`arena_banner_wind.gdshader`) + Lobby 3D podium lighting, **all 20 awakenings** upgraded with swirling flame/spirit noise shaders, full 19-hero + 2-arena + 6-awakening GPU eye-audit & polish, refreshed `docs/images/` & `README.md`. |
+
+---
+
+## 3. Verified Baseline Metrics (`ecd51e2`, 8 / 8 QA Suites `EXIT=0`)
+- `tests/compile_shaders.gd` — **24 shaders**, 0 errors (`gl_compatibility`)
+- `tests/verify_rig_and_basics.gd` — `accs=19`, `acc_meshes=986`, `awk_meshes=1676`, `basic_vfx_checks=114`, `motion_slots=247`, `hit_react_types=6`
+- `tests/verify_combat.gd` — **55 passed, 0 failed**
+- `tests/test_ui_layout.gd` — **60 screens checked, 0 violations**
+- `tests/verify_multiplayer.gd` — **23 passed, 0 failed**
+- `tests/verify_pve.gd` — **17 passed, 0 failed**
+- `tests/verify_progression.gd` — **82 passed, 0 failed**
+- `tests/verify_performance.gd` — `boot_ms=1234.38`, `ffa4p_awakened_120f_avg_ms=6.799`, `p95=9.783ms`, `ui_process_60f_ms=0.146`, `obj_delta=0`, `omni=0`
+
+---
+
+## 4. Live URLs & Infrastructure
+- **Primary GitHub Repo:** `https://github.com/emped-team/emped` (`origin/main`)
+- **Official WebGL2:** https://emped-team.github.io/emped/ (`emped-team/emped:gh-pages`)
+- **Mirror 1:** https://ljh-9809.github.io/emped-play/ (`ljh-9809/emped-play:main`)
+- **Mirror 2:** https://jvngw0n.github.io/emped/ (`JVNGW0N/emped:gh-pages`)
+- **Public Online Relay Server:** `wss://emped-relay.onrender.com` (`relay_server/server.mjs`)
+
+---
+
+## 5. Office PC Migration & Antigravity Remote Control Checklist
+1. Install **Antigravity 2.0**, **Git** (authenticated to `emped-team/emped`), **Godot `4.7.2-stable`** (+ Web Export Templates), **Node.js LTS**, and **Python 3.12** (`pip install pillow numpy`).
+2. Clone outside OneDrive:
+   ```powershell
+   mkdir C:\dev
+   cd C:\dev
+   git clone https://github.com/emped-team/emped.git
+   ```
+3. Open **`C:\dev\emped`** directly as the Antigravity project root (auto-loads `.agents/rules/emped_design_context.md` and `.agents/rules/emped_studio_director.md`!).
+4. Enable **Antigravity Settings → App Settings**: `Enable Remote Control = ON`, `Keep computer awake = ON`, `Run in background = ON`, plus Windows Power Plan `Sleep = Never`.
+5. Control remotely anytime from mobile or laptop browser at **https://antigravity.google.com**.
+
+---
+
+## 6. Recommended Next Production Roadmap (When Ready)
+1. **PVE Expansion & Replayability:** Dedicated 3rd/4th PVE Raid Arenas (Onigashima Roof / Valley of the End), named multi-phase Raid Boss encounters with telegraphed AoE patterns & co-op 2P–4P online PVE mode.
+2. **Combat Feel & Audio Impact:** Per-character iconic attack SFX layers & dramatic awakening cut-in portraits using the new 19-hero GPU renders.
+3. **Multiplayer & Social Polish:** Online ranked/ELO leaderboard, quick-match queue, spectator mode, and WebRTC/low-latency relay interpolation tuning.
+4. **Live-Ops & Progression Depth:** Weapon skin unlocks, title/emblem cosmetics, weekly Endless Tower challenges, and cloud profile export/import code.
