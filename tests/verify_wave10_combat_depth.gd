@@ -243,25 +243,23 @@ func _run_all() -> void:
 	player.on_attack_landed(true, enemy, false, true, true, false, false)
 	var proj_zero_mp := is_equal_approx(player.mp, 25.0)
 
-	# Non-combat 6s MP decay: air whiffs must NOT reset timer; >=6s decays 6/s; hit resets immediately
+	# Zero Non-Combat MP Auto-Decay (GetAmped intuitive MP): waiting 7.3s+ never evaporates earned MP!
 	player.reset_for_match(Vector3(-4.0, 0.05, 0.0), Vector3.RIGHT)
 	enemy.reset_for_match(Vector3(4.0, 0.05, 0.0), Vector3.LEFT)
 	player.mp = 30.0
 	player.mp_noncombat_idle_sec = 0.0
 	player.is_mp_decaying = false
 	await _step(180) # 3.0s
-	player.try_weak_attack() # air whiff far from enemy — MUST NOT reset idle timer!
-	await _step(168) # total ~5.8s
-	var pre_6s_ok := player.mp_noncombat_idle_sec >= 5.5 and player.mp_noncombat_idle_sec < 6.0 and not player.is_mp_decaying and is_equal_approx(player.mp, 30.0)
-	await _step(90) # total ~7.3s (~1.3s decaying at 6/s -> ~7.8 drained -> ~22.2 MP)
-	var decaying_ok := player.is_mp_decaying and player.mp < 24.5 and player.mp > 18.0
-	# Landing a hit stops decay and resets idle sec
+	player.try_weak_attack() # air whiff far from enemy
+	await _step(258) # total ~7.3s idle + whiff
+	var zero_decay_ok := is_equal_approx(FighterBase.MP_NONCOMBAT_DECAY_PER_SEC, 0.0) and is_equal_approx(player.mp, 30.0) and not player.is_mp_decaying
+	# Landing a basic hit still gains +2.5 MP cleanly
 	player.global_position = Vector3(-0.7, 0.05, 0.0)
 	enemy.global_position = Vector3(0.7, 0.05, 0.0)
 	player.state = FighterBase.State.IDLE
 	player.try_weak_attack()
 	await _wait_for_hit(player)
-	var decay_reset_on_hit := (not player.is_mp_decaying) and player.mp_noncombat_idle_sec < 0.1
+	var post_hit_mp_gain := is_equal_approx(player.mp, 32.5) and not player.is_mp_decaying
 
 	_assert(
 		start_mp_zero and respawn_mp_zero and no_passive_ok and no_guard_mp_ok and no_hit_taken_mp_ok,
@@ -274,9 +272,9 @@ func _run_all() -> void:
 		"w=%.2f s=%.2f gp=%.2f otg=%.2f" % [mp_after_weak, mp_after_strong - 2.5, mp_after_gp, mp_after_otg]
 	)
 	_assert(
-		pre_6s_ok and decaying_ok and decay_reset_on_hit,
-		"mp_noncombat_6s_decay_and_hit_reset",
-		"pre6s=%s dec=%s(mp=%.2f,t=%.2f) rst=%s" % [str(pre_6s_ok), str(decaying_ok), player.mp, player.mp_noncombat_idle_sec, str(decay_reset_on_hit)]
+		zero_decay_ok and post_hit_mp_gain,
+		"mp_zero_noncombat_decay_and_hit_gain",
+		"zero_dec=%s mp=%.2f gain_ok=%s dec_flag=%s" % [str(zero_decay_ok), player.mp, str(post_hit_mp_gain), str(player.is_mp_decaying)]
 	)
 
 	# ==================================================================

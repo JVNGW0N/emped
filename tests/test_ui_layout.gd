@@ -1,10 +1,10 @@
 extends SceneTree
 
 # Multi-resolution headless UI layout & visual-regression guard:
-# Verifies In-Match HUD (including 10-item One Piece dock & 4P FFA non-overlap),
-# Battle FX, Lobby (Normal + Inline Enhancement + Challenge/PVE),
-# Full-Screen Waiting Room (1v1, 2v2, HQ Training w/ Susanoo awakened + Online Adv),
-# MyRoom Armory + Enhancement, PVE 3-Choice Buff Modal, and PVE Result Modal
+# Verifies In-Match HUD (Elite-6 squad dock & 4P FFA non-overlap),
+# Battle FX, Clean Elite-6 Main Lobby (0 enhancement/currency clutter),
+# Full-Screen Waiting Room (1v1, 2v2, HQ Training w/ Kaido Dragon awakened + Online Adv),
+# Clean Elite-6 MyRoom Armory, PVE 3-Choice Buff Modal, and PVE Result Modal
 # across 1280x720, 1366x768, 1600x900, 1920x1080, 1600x720, and 1152x864.
 
 const SIZES: Array[Vector2i] = [
@@ -36,23 +36,25 @@ func _run() -> void:
 
 		var screen := Rect2(Vector2(-1, -1), Vector2(sz) + Vector2(2, 2))
 
-		# Verify Pure Mercenary HUD (4-slot squad, zero legacy class wording, zero duplicate name)
+		# Verify Pure Mercenary HUD (Elite-6 4-slot squad, zero legacy class wording)
 		main.player.try_tag_switch_mercenary(1)
 		await process_frame
 
-		# 1) Check In-Match HUD with Mercenary Squad F1~F4 + HUD left/center non-overlap
+		# 1) Check In-Match HUD with Elite-6 Mercenary Squad F1~F4 + HUD left/center non-overlap
 		main.hud.close_all_modals()
-		main.hud._dock_universe = "원피스"
 		main.hud._rebuild_dock_accessories()
 		await process_frame
 		await process_frame
 		var p_name_txt: String = main.hud._p_name_lbl.text
-		if p_name_txt.contains("스파이") or not p_name_txt.contains("사이버 블레이드"):
+		if p_name_txt.contains("스파이") or not p_name_txt.contains("카이도우"):
 			failed += 1
 			printerr("[HUD PURE MERC NAME] %s -> %s" % [str(sz), p_name_txt])
-		if main.hud._quick_squad_btns.size() != 4 or not main.hud._quick_squad_btns[1].text.contains("사이버"):
+		if main.hud._quick_squad_btns.size() != 4 or not main.hud._quick_squad_btns[1].text.contains("카이도우"):
 			failed += 1
-			printerr("[HUD SQUAD DOCK] Expected 4 squad btns with F2 Cyber at %s" % str(sz))
+			printerr("[HUD SQUAD DOCK] Expected 4 squad btns with F2 Kaido at %s" % str(sz))
+		if p_name_txt.contains("강화+") or (main.hud._p_mp_decay_chip != null and main.hud._p_mp_decay_chip.visible):
+			failed += 1
+			printerr("[HUD CLEAN CHECK] Unexpected enhancement badge or MP decay warning at %s -> %s" % [str(sz), p_name_txt])
 		failed += _check_no_legacy_class_text(main.hud, "HUD@%s" % str(sz))
 		var pill_txt: String = main.hud._mode_pill_lbl.text
 		if pill_txt.contains("3D 연습장") or pill_txt.contains("3D 본부"):
@@ -110,28 +112,27 @@ func _run() -> void:
 		main.start_mode(MainGame.GameMode.HQ_TRAINING)
 		await process_frame
 
-		# 2) Check Main Lobby (Normal Game tab + Currency Bar + Enhancement Panel + 19 accessories + chat focus)
+		# 2) Check Clean Elite-6 Main Lobby (6 hero cards, 4-slot squad, 0 enhancement/currency clutter, chat focus)
+		main.player.try_tag_switch_mercenary(0)
 		main.hud.show_lobby()
 		main.hud.set_lobby_main_tab("normal")
 		await process_frame
 		await process_frame
-		if main.hud._lobby_acc_btns.size() != 19:
+		if main.hud._lobby_acc_btns.size() != 6:
 			failed += 1
-			printerr("[LOBBY INLINE ACC COUNT] Expected 19 accessories in My Info, got %d" % main.hud._lobby_acc_btns.size())
+			printerr("[LOBBY ELITE 6 COUNT] Expected 6 heroes in Main Lobby, got %d" % main.hud._lobby_acc_btns.size())
 		if main.hud._lobby_squad_btns.size() != 4:
 			failed += 1
 			printerr("[LOBBY SQUAD COUNT] Expected 4 squad slot btns, got %d" % main.hud._lobby_squad_btns.size())
 		failed += _check_no_legacy_class_text(main.hud._lobby_overlay, "Lobby@%s" % str(sz))
-		if main.hud._lobby_currency_lbl == null or not main.hud._lobby_currency_lbl.text.contains("GM"):
-			failed += 1
-			printerr("[LOBBY CURRENCY BAR] Missing currency text at %s" % str(sz))
-		if main.hud._lobby_enh_btn == null:
-			failed += 1
-			printerr("[LOBBY ENH PANEL] Missing _lobby_enh_btn at %s" % str(sz))
 		var lobby_norm_txt := _collect_visible_text(main.hud._lobby_overlay)
-		if lobby_norm_txt.contains("10000%"):
+		for forbidden in ["강화", "강화석", "보스코어", "GM", "크리스탈", "일일 미션", "무한의 탑", "10000%"]:
+			if lobby_norm_txt.contains(forbidden):
+				failed += 1
+				printerr("[LOBBY DECLUTTER BUG] Found forbidden '%s' in visible lobby text at %s" % [forbidden, str(sz)])
+		if main.hud._lobby_quick_btn == null or not main.hud._lobby_quick_btn.visible or main.hud._lobby_multi_btn == null or not main.hud._lobby_multi_btn.visible or main.hud._lobby_practice_btn == null or not main.hud._lobby_practice_btn.visible:
 			failed += 1
-			printerr("[LOBBY 10000% BUG] Found '10000%' in visible lobby text at %s" % str(sz))
+			printerr("[LOBBY PRIMARY CTAS] Expected 3 primary CTA buttons visible at %s" % str(sz))
 		if not main.hud._lobby_chat_edit.get_global_rect().size.y >= 24.0:
 			failed += 1
 			printerr("[LOBBY CHAT HEIGHT] Lobby chat input too short at %s" % str(sz))
@@ -146,30 +147,9 @@ func _run() -> void:
 		failed += _check_visible_controls(main.hud, screen, "LobbyNormal@%s" % str(sz))
 		checked += 1
 
-		# 3) Check Main Lobby (Challenge & PVE tab: Practice + Endless Tower + 4 Story Chapters + 4 Daily Missions)
-		main.hud.set_lobby_main_tab("challenge")
-		await process_frame
-		await process_frame
-		if not main.hud._lobby_challenge_container.visible:
-			failed += 1
-			printerr("[LOBBY CHALLENGE TAB] Expected _lobby_challenge_container visible at %s" % str(sz))
-		var chal_txt := _collect_visible_text(main.hud._lobby_challenge_container)
-		if not chal_txt.contains("연습장") or not chal_txt.contains("무한의 탑") or not chal_txt.contains("CH.1") or not chal_txt.contains("CH.4") or not chal_txt.contains("일일 미션"):
-			failed += 1
-			printerr("[LOBBY CHALLENGE PVE] Missing Practice/Tower/4Chapters/Missions in Challenge tab at %s" % str(sz))
-		if chal_txt.contains("3D 연습장") or chal_txt.contains("3D 본부"):
-			failed += 1
-			printerr("[LOBBY CHALLENGE WORDING] Found forbidden '3D 연습장' text at %s" % str(sz))
-		for dup_n in range(1, 5):
-			if chal_txt.contains("CH.%d  Ch.%d" % [dup_n, dup_n]) or chal_txt.contains("CH.%d Ch.%d" % [dup_n, dup_n]):
-				failed += 1
-				printerr("[LOBBY CHALLENGE DUP TITLE] Found duplicate CH.%d Ch.%d at %s" % [dup_n, dup_n, str(sz)])
-		failed += _check_visible_controls(main.hud, screen, "LobbyChallenge@%s" % str(sz))
-		checked += 1
-
-		# 4) Check Full-Screen Waiting Room across 1v1, 2v2, and HQ Training (w/ Awakened Susanoo + Online Adv Box)
+		# 3) Check Full-Screen Waiting Room across 1v1, 2v2, and HQ Training (w/ Awakened Kaido Dragon + Online Adv Box)
 		main.hud.close_all_modals()
-		main.player.equip_accessory(CharacterStyleData.AccessoryId.NARUTO_ITACHI)
+		main.player.equip_accessory(CharacterStyleData.AccessoryId.OP_KAIDO)
 		await process_frame
 		await process_frame
 		main.player.try_activate_awakening()
@@ -178,7 +158,7 @@ func _run() -> void:
 		var room_modes := [
 			{"mode": MainGame.GameMode.DUEL_1V1, "adv": false, "tag": "Waiting1v1"},
 			{"mode": MainGame.GameMode.TEAM_2V2, "adv": false, "tag": "Waiting2v2"},
-			{"mode": MainGame.GameMode.HQ_TRAINING, "adv": true, "tag": "WaitingTrainingSusanooOnline"},
+			{"mode": MainGame.GameMode.HQ_TRAINING, "adv": true, "tag": "WaitingTrainingKaidoOnline"},
 		]
 		for rm in room_modes:
 			main.current_mode = rm["mode"]
@@ -194,37 +174,23 @@ func _run() -> void:
 		if main.hud._room_net_adv_box != null:
 			main.hud._room_net_adv_box.visible = false
 
-		# 5) Check Full-Screen MyRoom Armory & Enhancement Panel (and Currency live update + non-squish)
+		# 4) Check Clean Elite-6 MyRoom Armory (0 enhancement/currency clutter + non-squish)
 		main.hud.toggle_myroom()
 		await process_frame
 		await process_frame
 		await process_frame
-		if not main.hud._myroom_overlay.visible or main.hud._myroom_enh_btn == null or main.hud._myroom_currency_lbl == null:
+		if not main.hud._myroom_overlay.visible or main.hud._myroom_acc_btns.size() != 6:
 			failed += 1
-			printerr("[MYROOM] Overlay or enhancement/currency panel missing at %s" % str(sz))
-		else:
-			if main.hud._myroom_currency_lbl.size.x < 190.0:
-				failed += 1
-				printerr("[MYROOM CURRENCY SQUISHED] _myroom_currency_lbl width=%.1f (<190) at %s" % [main.hud._myroom_currency_lbl.size.x, str(sz)])
+			printerr("[MYROOM] Overlay missing or expected 6 Elite heroes at %s (got %d)" % [str(sz), main.hud._myroom_acc_btns.size()])
 		var myroom_txt := _collect_visible_text(main.hud._myroom_overlay)
-		if myroom_txt.contains("10000%"):
-			failed += 1
-			printerr("[MYROOM 10000% BUG] Found '10000%' in MyRoom text at %s" % str(sz))
+		for forbidden in ["강화", "강화석", "보스코어", "GM", "크리스탈", "19종", "10000%"]:
+			if myroom_txt.contains(forbidden):
+				failed += 1
+				printerr("[MYROOM DECLUTTER BUG] Found forbidden '%s' in MyRoom text at %s" % [forbidden, str(sz)])
 		if main.hud._myroom_squad_btns.size() != 4:
 			failed += 1
 			printerr("[MYROOM SQUAD COUNT] Expected 4 squad btns, got %d" % main.hud._myroom_squad_btns.size())
 		failed += _check_no_legacy_class_text(main.hud._myroom_overlay, "MyRoom@%s" % str(sz))
-		if sz == SIZES[0]:
-			var test_acc := int(main.player.accessory_id)
-			main.progression.accessories[str(test_acc)] = {"unlocked": true, "level": 0, "pity": 0.0}
-			var pre_lv := main.progression.get_enhance_level(test_acc)
-			main.progression.add_currencies({"gold": 500, "enhance_stones": 10}, false)
-			main.hud._on_enhance_pressed(true)
-			await process_frame
-			var post_lv := main.progression.get_enhance_level(test_acc)
-			if post_lv != pre_lv + 1:
-				failed += 1
-				printerr("[MYROOM ENHANCE] Expected enhance %d -> %d, got %d" % [pre_lv, pre_lv + 1, post_lv])
 		failed += _check_visible_controls(main.hud, screen, "MyRoom@%s" % str(sz))
 		checked += 1
 
@@ -372,8 +338,9 @@ func _check_waiting_room_invariants(hud: GameHUD, sz: Vector2i, screen: Rect2, t
 	if expect_susanoo_zoom:
 		var s0: Dictionary = r_slots[0]
 		var cam0: Camera3D = s0.get("camera", null)
-		if str(s0.get("form_id", "")) != "susanoo" or cam0 == null or cam0.position.z < 4.4:
-			printerr("[ROOM SUSANOO ZOOM] %s form=%s cam_z=%.2f" % [tag, str(s0.get("form_id", "")), cam0.position.z if cam0 else -1.0])
+		var f0 := str(s0.get("form_id", ""))
+		if not (f0 in ["kaido_dragon", "susanoo"]) or cam0 == null or cam0.position.z < 4.4:
+			printerr("[ROOM GIANT ZOOM] %s form=%s cam_z=%.2f" % [tag, f0, cam0.position.z if cam0 else -1.0])
 			errs += 1
 
 	return errs

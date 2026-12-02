@@ -22,6 +22,21 @@ enum GameMode {
 
 const MAX_CHALLENGE_WAVES := 4
 const TUTORIAL_DONE_FLAG_PATH := "user://emped_tutorial_done.flag"
+const ELITE_SQUAD_SAVE_PATH := "user://emped_elite_squad.json"
+const ELITE_SIX_ORDER: Array[CharacterStyleData.AccessoryId] = [
+	CharacterStyleData.AccessoryId.RUBBER_FIST,
+	CharacterStyleData.AccessoryId.OP_KAIDO,
+	CharacterStyleData.AccessoryId.LOL_ZED,
+	CharacterStyleData.AccessoryId.OP_LAW,
+	CharacterStyleData.AccessoryId.LOL_LEESIN,
+	CharacterStyleData.AccessoryId.OP_SHANKS,
+]
+const ELITE_DEFAULT_SQUAD: Array[int] = [
+	int(CharacterStyleData.AccessoryId.RUBBER_FIST),
+	int(CharacterStyleData.AccessoryId.OP_KAIDO),
+	int(CharacterStyleData.AccessoryId.LOL_ZED),
+	int(CharacterStyleData.AccessoryId.OP_SHANKS),
+]
 const RIG_DISPATCHER := preload("res://scripts/rig/rig_dispatcher.gd")
 const CUSTOM_LAB := preload("res://scripts/custom_fighter_lab.gd")
 const TUTORIAL_DIR_SCRIPT := preload("res://scripts/tutorial_director.gd")
@@ -75,6 +90,96 @@ var _pvp_reward_granted: bool = false
 var _pve_ko_lifesteal_pct: float = 0.0
 var _pve_boss_break_mult: float = 1.0
 var _last_pve_acc_id: int = -1
+var _last_saved_squad_ver: int = -1
+
+static func is_elite_six_accessory(acc_id: int) -> bool:
+	for e_acc in ELITE_SIX_ORDER:
+		if int(e_acc) == acc_id:
+			return true
+	return false
+
+static func sanitize_elite_squad(raw_squad: Array) -> Array[int]:
+	if raw_squad.size() == 4:
+		var legacy_def := CharacterStyleData.get_default_mercenary_squad()
+		if int(raw_squad[0]) == int(legacy_def[0]) and int(raw_squad[1]) == int(legacy_def[1]) and int(raw_squad[2]) == int(legacy_def[2]):
+			return ELITE_DEFAULT_SQUAD.duplicate()
+	var out: Array[int] = [-1, -1, -1, -1]
+	var used: Dictionary = {}
+	var had_invalid := (raw_squad.size() != 4)
+	for i in 4:
+		var cand := int(raw_squad[i]) if i < raw_squad.size() else -1
+		if is_elite_six_accessory(cand):
+			out[i] = cand
+			used[cand] = true
+		else:
+			had_invalid = true
+	if had_invalid:
+		for i in 4:
+			if out[i] < 0:
+				var pick := -1
+				for def_id in ELITE_DEFAULT_SQUAD:
+					if not used.has(def_id):
+						pick = def_id
+						break
+				if pick < 0:
+					for e_acc in ELITE_SIX_ORDER:
+						var e_id := int(e_acc)
+						if not used.has(e_id):
+							pick = e_id
+							break
+				if pick < 0:
+					pick = ELITE_DEFAULT_SQUAD[i]
+				out[i] = pick
+				used[pick] = true
+	return out
+
+func _load_and_sanitize_player_squad() -> void:
+	if not is_instance_valid(player):
+		return
+	var raw_sq: Array = player.mercenary_squad.duplicate()
+	var needs_resave := false
+	if DisplayServer.get_name() != "headless" and FileAccess.file_exists(ELITE_SQUAD_SAVE_PATH):
+		var fa := FileAccess.open(ELITE_SQUAD_SAVE_PATH, FileAccess.READ)
+		if fa != null:
+			var parsed: Variant = JSON.parse_string(fa.get_as_text())
+			fa.close()
+			if parsed is Dictionary:
+				var d := parsed as Dictionary
+				if d.has("squad") and d["squad"] is Array:
+					raw_sq = d["squad"] as Array
+			elif parsed is Array:
+				raw_sq = parsed as Array
+	var clean_sq := sanitize_elite_squad(raw_sq)
+	if clean_sq != raw_sq:
+		needs_resave = true
+	player.squad_slot_idx = 0
+	player.set_mercenary_squad(clean_sq)
+	if not is_elite_six_accessory(int(player.accessory_id)):
+		player.equip_accessory(clean_sq[0] as CharacterStyleData.AccessoryId)
+	_last_saved_squad_ver = player.squad_version
+	if needs_resave and DisplayServer.get_name() != "headless":
+		_save_player_elite_squad()
+
+func _save_player_elite_squad() -> void:
+	if DisplayServer.get_name() == "headless" or not is_instance_valid(player):
+		return
+	var clean_sq := sanitize_elite_squad(player.mercenary_squad)
+	var fa := FileAccess.open(ELITE_SQUAD_SAVE_PATH, FileAccess.WRITE)
+	if fa != null:
+		fa.store_string(JSON.stringify({"version": 1, "squad": clean_sq}))
+		fa.close()
+
+func _pick_elite_opponents(count: int, exclude_acc: int = -1) -> Array[CharacterStyleData.AccessoryId]:
+	var pool: Array[CharacterStyleData.AccessoryId] = []
+	for e_acc in ELITE_SIX_ORDER:
+		if int(e_acc) != exclude_acc:
+			pool.append(e_acc)
+	if pool.is_empty():
+		pool = ELITE_SIX_ORDER.duplicate()
+	var res: Array[CharacterStyleData.AccessoryId] = []
+	for i in count:
+		res.append(pool[i % pool.size()])
+	return res
 
 func _ensure_arena_built() -> void:
 	var sid := int(selected_stage)
@@ -147,6 +252,7 @@ func _ready() -> void:
 	tutorial.tutorial_stopped.connect(_on_tutorial_stopped)
 
 	_local_hud_fighter = player
+	_load_and_sanitize_player_squad()
 	hud.bind_main(self)
 	_enhance_podium_viewports()
 	progression.currencies_changed.emit(progression.get_currencies())
@@ -255,9 +361,20 @@ func start_tutorial() -> void:
 		hud.close_all_modals()
 	start_mode(GameMode.HQ_TRAINING)
 	_entering_tutorial = false
+	if is_instance_valid(player):
+		var clean_sq := sanitize_elite_squad(player.mercenary_squad)
+		var luffy_slot := clean_sq.find(int(CharacterStyleData.AccessoryId.RUBBER_FIST))
+		if luffy_slot < 0:
+			clean_sq[0] = int(CharacterStyleData.AccessoryId.RUBBER_FIST)
+			luffy_slot = 0
+		player.squad_slot_idx = luffy_slot
+		player.set_mercenary_squad(clean_sq)
+		player.equip_accessory(CharacterStyleData.AccessoryId.RUBBER_FIST)
 	if is_instance_valid(enemy_ai):
+		enemy_ai.apply_style(CharacterStyleData.get_mercenary_native_style(int(CharacterStyleData.AccessoryId.LOL_LEESIN)) as CharacterStyleData.StyleId, true)
+		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.LOL_LEESIN)
 		enemy_ai.set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
-		enemy_ai.fighter_name = "훈련 더미 (반격 안 함)"
+		enemy_ai.fighter_name = "훈련 더미 · 리신"
 	player.training_infinite_mp = true
 	if tutorial != null:
 		tutorial.start_tutorial(player, enemy_ai)
@@ -399,6 +516,10 @@ func _get_awakening_display(f: FighterBase, stage: int) -> Dictionary:
 	}
 
 func _on_any_fighter_stats_changed() -> void:
+	if is_instance_valid(player) and player.squad_version != _last_saved_squad_ver:
+		_last_saved_squad_ver = player.squad_version
+		_save_player_elite_squad()
+
 	if net != null and is_instance_valid(player):
 		var st_i := int(player.style_id)
 		var ac_i := int(player.accessory_id)
@@ -505,43 +626,62 @@ func start_mode(mode: GameMode) -> void:
 
 	if mode == GameMode.HQ_TRAINING:
 		enemy_ai.team_id = -1
-		enemy_ai.apply_style(CharacterStyleData.StyleId.AI_ENEMY, true)
-		enemy_ai.fighter_name = "연습 샌드백"
+		var hq_acc := CharacterStyleData.AccessoryId.LOL_LEESIN
+		enemy_ai.apply_style(CharacterStyleData.get_mercenary_native_style(int(hq_acc)) as CharacterStyleData.StyleId, true)
+		enemy_ai.equip_accessory(hq_acc)
+		enemy_ai.fighter_name = "연습 샌드백 · 리신"
 		enemy_ai.set_difficulty(EnemyAIFighter.Difficulty.NORMAL)
 		enemy_ai.set_boss_wave(0)
 		enemy_ai.set_brain_mode(dummy_mode)
 	elif mode == GameMode.DUEL_1V1:
 		enemy_ai.team_id = -1
-		enemy_ai.apply_style(CharacterStyleData.StyleId.AI_ENEMY, true)
-		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
-		enemy_ai.fighter_name = "AI 에이스"
+		var duel_picks := _pick_elite_opponents(1, int(player.accessory_id))
+		var duel_acc := duel_picks[0]
+		var duel_cfg := CharacterStyleData.get_accessory_config(duel_acc)
+		enemy_ai.apply_style(CharacterStyleData.get_mercenary_native_style(int(duel_acc)) as CharacterStyleData.StyleId, true)
+		enemy_ai.equip_accessory(duel_acc)
+		enemy_ai.fighter_name = "AI %s" % str(duel_cfg.get("short", "리신"))
 		enemy_ai.set_difficulty(selected_ai_difficulty)
 		enemy_ai.set_boss_wave(0)
 		enemy_ai.set_brain_mode(EnemyAIFighter.BrainMode.FIGHT)
 	elif mode == GameMode.FFA_4P:
+		var ffa_picks := _pick_elite_opponents(3, int(player.accessory_id))
+		var a0 := ffa_picks[0]
+		var a1 := ffa_picks[1]
+		var a2 := ffa_picks[2]
+		var n0 := str(CharacterStyleData.get_accessory_config(a0).get("short", "카이도우"))
+		var n1 := str(CharacterStyleData.get_accessory_config(a1).get("short", "제드"))
+		var n2 := str(CharacterStyleData.get_accessory_config(a2).get("short", "리신"))
 		enemy_ai.team_id = -1
-		enemy_ai.apply_style(CharacterStyleData.get_mercenary_native_style(int(CharacterStyleData.AccessoryId.LOL_YASUO)) as CharacterStyleData.StyleId, true)
-		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.LOL_YASUO)
-		enemy_ai.fighter_name = "AI 야스오"
+		enemy_ai.apply_style(CharacterStyleData.get_mercenary_native_style(int(a0)) as CharacterStyleData.StyleId, true)
+		enemy_ai.equip_accessory(a0)
+		enemy_ai.fighter_name = "AI %s" % n0
 		enemy_ai.set_difficulty(selected_ai_difficulty)
 		enemy_ai.set_boss_wave(0)
 		enemy_ai.set_brain_mode(EnemyAIFighter.BrainMode.FIGHT)
 
-		var bot2 := _spawn_bot("AI 제드", CharacterStyleData.get_mercenary_native_style(int(CharacterStyleData.AccessoryId.LOL_ZED)) as CharacterStyleData.StyleId, CharacterStyleData.AccessoryId.LOL_ZED, -1)
-		var bot3 := _spawn_bot("AI 이타치", CharacterStyleData.get_mercenary_native_style(int(CharacterStyleData.AccessoryId.NARUTO_ITACHI)) as CharacterStyleData.StyleId, CharacterStyleData.AccessoryId.NARUTO_ITACHI, -1)
+		var bot2 := _spawn_bot("AI %s" % n1, CharacterStyleData.get_mercenary_native_style(int(a1)) as CharacterStyleData.StyleId, a1, -1)
+		var bot3 := _spawn_bot("AI %s" % n2, CharacterStyleData.get_mercenary_native_style(int(a2)) as CharacterStyleData.StyleId, a2, -1)
 		_all_fighters.append(bot2)
 		_all_fighters.append(bot3)
 	elif mode == GameMode.TEAM_2V2:
+		var t_picks := _pick_elite_opponents(3, int(player.accessory_id))
+		var ally_acc := t_picks[0]
+		var red1_acc := t_picks[1]
+		var red2_acc := t_picks[2]
+		var ally_n := str(CharacterStyleData.get_accessory_config(ally_acc).get("short", "로우"))
+		var red1_n := str(CharacterStyleData.get_accessory_config(red1_acc).get("short", "샹크스"))
+		var red2_n := str(CharacterStyleData.get_accessory_config(red2_acc).get("short", "카이도우"))
 		enemy_ai.team_id = 1
-		enemy_ai.apply_style(CharacterStyleData.get_mercenary_native_style(int(CharacterStyleData.AccessoryId.OP_SHANKS)) as CharacterStyleData.StyleId, true)
-		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.OP_SHANKS)
-		enemy_ai.fighter_name = "[RED] 샹크스"
+		enemy_ai.apply_style(CharacterStyleData.get_mercenary_native_style(int(red1_acc)) as CharacterStyleData.StyleId, true)
+		enemy_ai.equip_accessory(red1_acc)
+		enemy_ai.fighter_name = "[RED] %s" % red1_n
 		enemy_ai.set_difficulty(selected_ai_difficulty)
 		enemy_ai.set_boss_wave(0)
 		enemy_ai.set_brain_mode(EnemyAIFighter.BrainMode.FIGHT)
 
-		var ally := _spawn_bot("[BLUE] 로우", CharacterStyleData.get_mercenary_native_style(int(CharacterStyleData.AccessoryId.OP_LAW)) as CharacterStyleData.StyleId, CharacterStyleData.AccessoryId.OP_LAW, 0)
-		var red2 := _spawn_bot("[RED] 럭스", CharacterStyleData.get_mercenary_native_style(int(CharacterStyleData.AccessoryId.LOL_LUX)) as CharacterStyleData.StyleId, CharacterStyleData.AccessoryId.LOL_LUX, 1)
+		var ally := _spawn_bot("[BLUE] %s" % ally_n, CharacterStyleData.get_mercenary_native_style(int(ally_acc)) as CharacterStyleData.StyleId, ally_acc, 0)
+		var red2 := _spawn_bot("[RED] %s" % red2_n, CharacterStyleData.get_mercenary_native_style(int(red2_acc)) as CharacterStyleData.StyleId, red2_acc, 1)
 		_all_fighters.append(ally)
 		_all_fighters.append(red2)
 
@@ -573,7 +713,9 @@ func start_online_match(mode: GameMode) -> void:
 			else:
 				t_id = 0 if i < 2 else 1
 		var is_local_host := (pid == net.my_peer_id)
-		var ac_idx := int(player.accessory_id) if is_local_host else int(p.get("acc", i % 19))
+		var fallback_acc := int(ELITE_SIX_ORDER[i % ELITE_SIX_ORDER.size()])
+		var raw_acc := int(p.get("acc", fallback_acc))
+		var ac_idx := int(player.accessory_id) if is_local_host else (raw_acc if is_elite_six_accessory(raw_acc) else fallback_acc)
 		var st_idx := CharacterStyleData.get_mercenary_native_style(ac_idx)
 		roster.append({
 			"peer_id": pid,
@@ -586,20 +728,24 @@ func start_online_match(mode: GameMode) -> void:
 
 	var target_total := 4 if mode in [GameMode.FFA_4P, GameMode.TEAM_2V2] else maxi(2, human_count)
 	var bot_idx := 0
-	var bot_names := ["AI 야스오", "AI 제드", "AI 이타치"]
-	var bot_styles := [int(CharacterStyleData.StyleId.WIND_SAMURAI), int(CharacterStyleData.StyleId.SPY), int(CharacterStyleData.StyleId.ESPER)]
-	var bot_accs := [int(CharacterStyleData.AccessoryId.LOL_YASUO), int(CharacterStyleData.AccessoryId.LOL_ZED), int(CharacterStyleData.AccessoryId.NARUTO_ITACHI)]
+	var bot_accs: Array[int] = [
+		int(CharacterStyleData.AccessoryId.OP_KAIDO),
+		int(CharacterStyleData.AccessoryId.LOL_ZED),
+		int(CharacterStyleData.AccessoryId.LOL_LEESIN),
+	]
 	while roster.size() < target_total:
 		var t_id := -1
 		if mode == GameMode.TEAM_2V2:
 			t_id = 1 if roster.size() >= 2 else 0
+		var b_acc: int = bot_accs[bot_idx % bot_accs.size()]
+		var b_short := str(CharacterStyleData.get_accessory_config(b_acc as CharacterStyleData.AccessoryId).get("short", "용병"))
 		roster.append({
 			"peer_id": 0,
-			"name": ("[RED] " if t_id == 1 else ("[BLUE] " if t_id == 0 else "")) + bot_names[bot_idx % bot_names.size()],
+			"name": ("[RED] " if t_id == 1 else ("[BLUE] " if t_id == 0 else "")) + "AI " + b_short,
 			"is_bot": true,
 			"team_id": t_id,
-			"style": bot_styles[bot_idx % bot_styles.size()],
-			"acc": bot_accs[bot_idx % bot_accs.size()],
+			"style": CharacterStyleData.get_mercenary_native_style(b_acc),
+			"acc": b_acc,
 		})
 		bot_idx += 1
 
@@ -775,7 +921,7 @@ func _on_net_game_packet(from_peer: int, data: Dictionary) -> void:
 			var a_val := int(data.get("acc", -1))
 			if a_val in CharacterStyleData.AccessoryId.values():
 				if fb.mercenary_squad.size() != 4:
-					fb.mercenary_squad = CharacterStyleData.get_default_mercenary_squad()
+					fb.mercenary_squad = ELITE_DEFAULT_SQUAD.duplicate()
 				fb.mercenary_squad[s_idx] = a_val
 			fb.try_tag_switch_mercenary(s_idx)
 	elif k == "snap" and not net.is_host() and is_online_match:
@@ -886,14 +1032,8 @@ func _grant_pvp_match_reward_once(won: bool) -> String:
 		else:
 			rank_str = "B"
 	var rw_res := progression.grant_match_reward(current_mode, rank_str, 1, won)
-	var rw: Dictionary = rw_res.get("rewards", {})
 	var lv_info: Dictionary = rw_res.get("level_up", {})
-	var txt := "[Fair Play PVP · %s등급]  +%d GM · +%d 강화석 · +%d XP" % [
-		rank_str,
-		int(rw.get("gold", 0)),
-		int(rw.get("enhance_stones", 0)),
-		int(rw.get("xp", 0)),
-	]
+	var txt := "[Fair Play PVP · %s등급]  대전 완료!" % rank_str
 	if bool(lv_info.get("leveled_up", false)):
 		txt += "  ★ LV.%d 달성!" % int(lv_info.get("new_level", progression.level))
 	return txt
@@ -1913,7 +2053,7 @@ func _enhance_single_podium_stage(stage: Dictionary, is_slot: bool, slot_idx: in
 		if ch is WorldEnvironment:
 			var we := ch as WorldEnvironment
 			if not is_slot:
-				we.environment = _get_podium_studio_env("studio_lobby", Color(0.032, 0.036, 0.095), Color(0.38, 0.12, 0.22), Color(0.04, 0.03, 0.08))
+				we.environment = _get_podium_studio_env("studio_lobby", Color(0.022, 0.032, 0.068), Color(0.072, 0.112, 0.210), Color(0.016, 0.022, 0.048))
 			elif is_blue_slot:
 				we.environment = _get_podium_studio_env("studio_blue", Color(0.024, 0.045, 0.125), Color(0.11, 0.28, 0.54), Color(0.03, 0.04, 0.10))
 			else:
@@ -1923,8 +2063,8 @@ func _enhance_single_podium_stage(stage: Dictionary, is_slot: bool, slot_idx: in
 			key_l.name = "PodiumKeyLight"
 			key_l.shadow_enabled = false
 			key_l.rotation_degrees = Vector3(-24.0, 36.0, 0.0)
-			key_l.light_color = Color(1.0, 0.90, 0.74)
-			key_l.light_energy = 1.42
+			key_l.light_color = Color(0.98, 0.96, 0.94) if not is_slot else Color(1.0, 0.90, 0.74)
+			key_l.light_energy = 1.38 if not is_slot else 1.42
 		elif is_slot and ch is MeshInstance3D:
 			var mi := ch as MeshInstance3D
 			if mi.mesh is PlaneMesh:
@@ -1941,20 +2081,20 @@ func _enhance_single_podium_stage(stage: Dictionary, is_slot: bool, slot_idx: in
 				bar_mat.emission_energy_multiplier = 1.45
 				mi.material_override = bar_mat
 
-	# 2) Cool Electric-Cyan Back Rim Light + Subtle Floor Bounce Fill (DirectionalLight3D, zero OmniLight3D!)
+	# 2) Subtle Gold Rim Light on Lobby Stage / Electric-Cyan Rim on Room Slots + Subtle Floor Bounce Fill
 	var rim_l := DirectionalLight3D.new()
 	rim_l.name = "PodiumRimLight"
 	rim_l.shadow_enabled = false
 	rim_l.rotation_degrees = Vector3(-16.0, -142.0, 0.0)
-	rim_l.light_color = Color(0.28, 0.84, 1.0) if (not is_slot or is_blue_slot) else Color(0.42, 0.82, 1.0)
-	rim_l.light_energy = 0.82
+	rim_l.light_color = Color(1.0, 0.84, 0.42) if not is_slot else (Color(0.28, 0.84, 1.0) if is_blue_slot else Color(0.42, 0.82, 1.0))
+	rim_l.light_energy = 0.86 if not is_slot else 0.82
 	vp.add_child(rim_l)
 
 	var bounce_l := DirectionalLight3D.new()
 	bounce_l.name = "PodiumFloorBounce"
 	bounce_l.shadow_enabled = false
 	bounce_l.rotation_degrees = Vector3(38.0, -24.0, 0.0)
-	bounce_l.light_color = Color(0.46, 0.60, 0.96)
+	bounce_l.light_color = Color(0.42, 0.58, 0.92)
 	bounce_l.light_energy = 0.24
 	vp.add_child(bounce_l)
 
@@ -1970,41 +2110,41 @@ func _enhance_single_podium_stage(stage: Dictionary, is_slot: bool, slot_idx: in
 		studio_floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		studio_floor.mesh = _get_podium_cached_mesh("studio_floor_disc", func() -> Mesh:
 			var cm := CylinderMesh.new()
-			cm.top_radius = 1.30
-			cm.bottom_radius = 1.30
+			cm.top_radius = 1.42
+			cm.bottom_radius = 1.42
 			cm.height = 0.04
-			cm.radial_segments = 28
+			cm.radial_segments = 32
 			return cm
 		)
 		studio_floor.position = Vector3(0.0, -0.095, 0.0)
 		var sf_mat := StandardMaterial3D.new()
-		sf_mat.albedo_color = Color(0.055, 0.055, 0.095)
-		sf_mat.metallic = 0.66
-		sf_mat.roughness = 0.20
+		sf_mat.albedo_color = Color(0.036, 0.048, 0.088)
+		sf_mat.metallic = 0.72
+		sf_mat.roughness = 0.22
 		studio_floor.material_override = sf_mat
 		vp.add_child(studio_floor)
-
-	var pillar_mesh := _get_podium_cached_mesh("studio_fin_bar", func() -> Mesh:
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.06, 2.1, 0.06)
-		return bm
-	)
-	var fin_mat := StandardMaterial3D.new()
-	fin_mat.albedo_color = team_col
-	fin_mat.emission_enabled = true
-	fin_mat.emission = team_col
-	fin_mat.emission_energy_multiplier = 1.28
-	var fin_x := 1.18 if is_slot else 1.44
-	var fin_z := -1.55 if is_slot else -1.42
-	for sx_v in [-fin_x, fin_x]:
-		var sx: float = float(sx_v)
-		var fin := MeshInstance3D.new()
-		fin.name = "StudioLightFin_%d" % int(sx * 10.0)
-		fin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		fin.mesh = pillar_mesh
-		fin.material_override = fin_mat
-		fin.position = Vector3(sx, 0.98, fin_z)
-		vp.add_child(fin)
+	else:
+		var pillar_mesh := _get_podium_cached_mesh("studio_fin_bar", func() -> Mesh:
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.06, 2.1, 0.06)
+			return bm
+		)
+		var fin_mat := StandardMaterial3D.new()
+		fin_mat.albedo_color = team_col
+		fin_mat.emission_enabled = true
+		fin_mat.emission = team_col
+		fin_mat.emission_energy_multiplier = 1.28
+		var fin_x := 1.18
+		var fin_z := -1.55
+		for sx_v in [-fin_x, fin_x]:
+			var sx: float = float(sx_v)
+			var fin := MeshInstance3D.new()
+			fin.name = "StudioLightFin_%d" % int(sx * 10.0)
+			fin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			fin.mesh = pillar_mesh
+			fin.material_override = fin_mat
+			fin.position = Vector3(sx, 0.98, fin_z)
+			vp.add_child(fin)
 
 	# 4) Stepped Circular Glowing Podium Collar, Inner Inlay Ring & Holographic Rim Aura
 	var outer_collar := MeshInstance3D.new()
@@ -2106,7 +2246,7 @@ func _apply_podium_hero_framing(stage: Dictionary) -> void:
 		stage["_ui_base_y"] = cur_y
 	var base_z := float(stage.get("_ui_base_z", cur_z))
 	var base_y := float(stage.get("_ui_base_y", cur_y))
-	var x_off := -0.18 if not is_slot else (-0.14 if slot_idx < 2 else 0.14)
+	var x_off := -0.06 if not is_slot else (-0.14 if slot_idx < 2 else 0.14)
 
 	if form_id in ["susanoo", "kaido_dragon", "kurama_9tails", "kaido_hybrid"]:
 		var min_giant_z := 4.65 if form_id in ["susanoo", "kaido_dragon"] else 4.10
@@ -2115,8 +2255,8 @@ func _apply_podium_hero_framing(stage: Dictionary) -> void:
 		var cam_y := maxf(0.88, base_y * 0.94)
 		cam.look_at_from_position(Vector3(x_off, cam_y, dist), Vector3(0.0, target_y, 0.0), Vector3.UP)
 	else:
-		var dist := clampf(base_z * (0.91 if not is_slot else 0.94), 3.35, 9.0)
-		var cam_y := 0.84 if not is_slot else 0.86
-		var target_y := 0.92
+		var dist := clampf(base_z * (1.04 if not is_slot else 0.94), 3.65 if not is_slot else 3.40, 9.0)
+		var cam_y := 1.00 if not is_slot else 0.86
+		var target_y := 0.90 if not is_slot else 0.92
 		cam.look_at_from_position(Vector3(x_off, cam_y, dist), Vector3(0.0, target_y, 0.0), Vector3.UP)
 

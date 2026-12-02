@@ -3,10 +3,10 @@ extends Node3D
 
 const IMPACT_SHADER := preload("res://shaders/vfx_impact_frame.gdshader")
 
-@export var follow_speed: float = 7.0
-@export var base_offset: Vector3 = Vector3(0.0, 12.6, 13.5)
-@export var pitch_degrees: float = -42.5
-@export var base_fov: float = 46.0
+@export var follow_speed: float = 11.5
+@export var base_offset: Vector3 = Vector3(0.0, 6.8, 9.6)
+@export var pitch_degrees: float = -31.5
+@export var base_fov: float = 44.0
 
 var targets: Array[Node3D] = []
 var target_a: Node3D
@@ -14,6 +14,7 @@ var target_b: Node3D
 var camera: Camera3D
 var boss_scale_hint: float = 1.0
 var _boss_hint_smooth: float = 1.0
+var _facing_look_smooth: Vector3 = Vector3.ZERO
 
 var _trauma: float = 0.0
 var _shake_time: float = 0.0
@@ -218,25 +219,57 @@ func _process(delta: float) -> void:
 		if _impact_timer > 0.0 or _impact_frames_left > 0 or _speedline_timer > 0.0 or _impact_rect.visible:
 			_apply_impact_uniforms()
 
-	var active_pts: Array[Vector3] = []
-	for t in targets:
-		if not is_instance_valid(t):
-			continue
-		if t is FighterBase and (t as FighterBase).is_dead_or_respawning:
-			continue
-		var t_pos: Vector3 = t.get_global_transform_interpolated().origin if (t.is_inside_tree() and t.has_method("get_global_transform_interpolated")) else t.global_position
-		active_pts.append(_clamped_focus(t_pos))
-
+	var primary := _resolve_primary_player()
 	var focus := Vector3.ZERO
-	var separation := 0.0
-	if active_pts.size() > 0:
-		var min_p := active_pts[0]
-		var max_p := active_pts[0]
-		for p in active_pts:
-			min_p = Vector3(minf(min_p.x, p.x), minf(min_p.y, p.y), minf(min_p.z, p.z))
-			max_p = Vector3(maxf(max_p.x, p.x), maxf(max_p.y, p.y), maxf(max_p.z, p.z))
-		focus = (min_p + max_p) * 0.5
-		separation = min_p.distance_to(max_p)
+	var duel_dist := 0.0
+	var engage_alpha := 0.0
+	if is_instance_valid(primary):
+		var p_raw := _clamped_focus(_get_node_pos(primary))
+		var player_anchor := Vector3(p_raw.x, maxf(p_raw.y, 0.0) * 0.72 + 1.05, p_raw.z)
+
+		var raw_face: Variant = primary.get("facing_dir")
+		var target_face := Vector3.ZERO
+		if raw_face is Vector3 and (raw_face as Vector3).is_finite():
+			var fv := Vector3((raw_face as Vector3).x, 0.0, (raw_face as Vector3).z)
+			if fv.length_squared() > 0.0001:
+				target_face = fv.normalized()
+		if _facing_look_smooth.length_squared() < 0.0001 and target_face.length_squared() > 0.0001:
+			_facing_look_smooth = target_face
+		elif target_face.length_squared() > 0.0001:
+			_facing_look_smooth = _facing_look_smooth.lerp(target_face, clampf(real_dt * 6.5, 0.0, 1.0))
+		else:
+			_facing_look_smooth = _facing_look_smooth.lerp(Vector3.ZERO, clampf(real_dt * 6.5, 0.0, 1.0))
+
+		var enemy_info := _find_focus_enemy(primary, p_raw)
+		var enemy: Node3D = enemy_info.get("node", null)
+		var enemy_dist: float = float(enemy_info.get("dist", 0.0))
+		var is_z_locked: bool = bool(enemy_info.get("locked", false))
+
+		var enemy_lead := Vector3.ZERO
+		if is_instance_valid(enemy):
+			var e_raw := _clamped_focus(_get_node_pos(enemy))
+			var lead_vec := Vector3(e_raw.x - p_raw.x, (e_raw.y - p_raw.y) * 0.35, e_raw.z - p_raw.z)
+			if is_z_locked and enemy_dist <= 16.0:
+				engage_alpha = 1.0
+			elif enemy_dist <= 14.0:
+				engage_alpha = 1.0
+			elif enemy_dist < 16.0:
+				engage_alpha = 1.0 - (enemy_dist - 14.0) * 0.5
+			else:
+				engage_alpha = 0.0
+
+			var lead_weight := 0.22 if (is_z_locked or enemy_dist <= 9.0) else 0.15
+			var max_lead := 2.8 if is_z_locked else 2.4
+			var lead_xz := Vector2(lead_vec.x, lead_vec.z) * lead_weight
+			if lead_xz.length() > max_lead:
+				lead_xz = lead_xz.normalized() * max_lead
+			var lead_y := clampf(lead_vec.y * lead_weight, -1.2, 1.8)
+			enemy_lead = Vector3(lead_xz.x, lead_y, lead_xz.y)
+			duel_dist = minf(enemy_dist, 14.0)
+
+		var idle_lead := _facing_look_smooth * 0.65
+		var tactical_lead := idle_lead.lerp(enemy_lead, engage_alpha)
+		focus = _clamped_focus(player_anchor + tactical_lead)
 
 	var dramatic_pull := 0.0
 	if _dramatic_timer > 0.0:
@@ -247,19 +280,20 @@ func _process(delta: float) -> void:
 		dramatic_pull = eff_w
 
 	_boss_hint_smooth = lerpf(_boss_hint_smooth, boss_scale_hint, clampf(real_dt * 4.5, 0.0, 1.0))
-	var boss_zoom_extra := clampf((_boss_hint_smooth - 1.0) * 2.5, 0.0, 4.6)
+	var boss_zoom_extra := clampf((_boss_hint_smooth - 1.0) * 1.6, 0.0, 2.8)
 	var boss_y_lift := clampf((_boss_hint_smooth - 1.0) * 0.45, 0.0, 0.85)
 	var boss_fov_bonus := clampf((_boss_hint_smooth - 1.0) * 2.1, 0.0, 3.8)
 	focus.y += boss_y_lift
 
-	var zoom_extra := clampf((separation - 7.0) * 0.52, 0.0, 16.5)
+	var zoom_extra := clampf((duel_dist - 5.2) * 0.22, 0.0, 3.4) * engage_alpha
 	var desired_pos := focus + base_offset + Vector3(
 		0.0,
 		zoom_extra * 0.78 + boss_zoom_extra * 0.72 - dramatic_pull * 1.35,
 		zoom_extra * 0.88 + boss_zoom_extra * 0.94 - dramatic_pull * 1.45
 	)
 	var eff_follow := follow_speed * (1.45 if dramatic_pull > 0.01 else 1.0)
-	global_position = global_position.lerp(desired_pos, clampf(eff_follow * real_dt, 0.0, 1.0))
+	if desired_pos.is_finite():
+		global_position = global_position.lerp(desired_pos, clampf(eff_follow * real_dt, 0.0, 1.0))
 
 	# Combine legacy add_fov_punch + bidirectional kick_fov + giant boss wide framing
 	var fov_kick_target_here := 0.0
@@ -323,12 +357,93 @@ func _process(delta: float) -> void:
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
 
+func _get_node_pos(node: Node3D) -> Vector3:
+	var pos: Vector3 = node.get_global_transform_interpolated().origin if (node.is_inside_tree() and node.has_method("get_global_transform_interpolated")) else node.global_position
+	return pos if pos.is_finite() else node.global_position
+
+## Resolves the local player fighter to anchor the camera on (never abandoning them for distant bots/peers).
+func _resolve_primary_player() -> Node3D:
+	var eliminated_primary: Node3D = null
+	for t in targets:
+		if not is_instance_valid(t):
+			continue
+		if t is FighterBase:
+			var ipc: Variant = t.get("is_player_controlled")
+			if ipc is bool and ipc:
+				var fb := t as FighterBase
+				if not fb.is_dead_or_respawning or fb.stocks > 0:
+					return t
+				if eliminated_primary == null:
+					eliminated_primary = t
+	for t in targets:
+		if not is_instance_valid(t):
+			continue
+		if t is PlayerFighter:
+			var pf := t as PlayerFighter
+			if not pf.is_dead_or_respawning or pf.stocks > 0:
+				return t
+			if eliminated_primary == null:
+				eliminated_primary = t
+	if is_instance_valid(target_a):
+		if not (target_a is FighterBase and (target_a as FighterBase).is_dead_or_respawning):
+			return target_a
+	for t in targets:
+		if not is_instance_valid(t):
+			continue
+		if not (t is FighterBase and (t as FighterBase).is_dead_or_respawning):
+			return t
+	if is_instance_valid(eliminated_primary):
+		return eliminated_primary
+	if is_instance_valid(target_a):
+		return target_a
+	for t in targets:
+		if is_instance_valid(t):
+			return t
+	return null
+
+func _resolve_locked_enemy(primary: Node3D) -> Node3D:
+	if not is_instance_valid(primary):
+		return null
+	for prop in ["locked_target", "aim_target", "_aim_locked_target"]:
+		var cand: Variant = primary.get(prop)
+		if cand is Node3D and is_instance_valid(cand) and cand != primary:
+			if cand is FighterBase and (cand as FighterBase).is_dead_or_respawning:
+				continue
+			if primary is FighterBase and (primary as FighterBase).is_allied_with(cand):
+				continue
+			return cand as Node3D
+	return null
+
+func _find_focus_enemy(primary: Node3D, primary_pos: Vector3) -> Dictionary:
+	var locked := _resolve_locked_enemy(primary)
+	if is_instance_valid(locked):
+		var l_pos := _clamped_focus(_get_node_pos(locked))
+		return {"node": locked, "dist": primary_pos.distance_to(l_pos), "locked": true}
+	var best_enemy: Node3D = null
+	var best_dist := INF
+	for t in targets:
+		if not is_instance_valid(t) or t == primary:
+			continue
+		if t is FighterBase and (t as FighterBase).is_dead_or_respawning:
+			continue
+		if primary is FighterBase and (primary as FighterBase).is_allied_with(t):
+			continue
+		var d := primary_pos.distance_to(_clamped_focus(_get_node_pos(t)))
+		if d < best_dist:
+			best_dist = d
+			best_enemy = t
+	if is_instance_valid(best_enemy):
+		return {"node": best_enemy, "dist": best_dist, "locked": false}
+	return {"node": null, "dist": 0.0, "locked": false}
+
 func _clamped_focus(pos: Vector3) -> Vector3:
 	var is_roof := ArenaBuilder.current_stage == ArenaBuilder.StageId.ROOFTOP_RING
-	var lim_x: float = (ArenaBuilder.ROOFTOP_HALF_X if is_roof else ArenaBuilder.ARENA_HALF_X) - 0.8
-	var lim_z: float = (ArenaBuilder.ROOFTOP_HALF_Z if is_roof else ArenaBuilder.ARENA_HALF_Z) - 0.8
+	var stage_x: float = ArenaBuilder.ROOFTOP_HALF_X if is_roof else ArenaBuilder.ARENA_HALF_X
+	var stage_z: float = ArenaBuilder.ROOFTOP_HALF_Z if is_roof else ArenaBuilder.ARENA_HALF_Z
+	var lim_x: float = maxf(26.0, stage_x + 3.0)
+	var lim_z: float = maxf(26.0, stage_z + 3.0)
 	return Vector3(
 		clampf(pos.x, -lim_x, lim_x),
-		clampf(pos.y, -2.0, 8.5),
+		clampf(pos.y, -2.0, 12.0),
 		clampf(pos.z, -lim_z, lim_z)
 	)

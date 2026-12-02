@@ -33,6 +33,7 @@ func _parse_args() -> Dictionary:
 		"rounds": 1,
 		"stage": "SKY_ARENA",
 		"pair_limit": -1,
+		"roster": "all",
 	}
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if args.is_empty():
@@ -63,6 +64,8 @@ func _parse_args() -> Dictionary:
 				cfg["stage"] = v.to_upper()
 			"pair-limit", "pair_limit":
 				cfg["pair_limit"] = int(v)
+			"roster":
+				cfg["roster"] = v.to_lower()
 	return cfg
 
 
@@ -314,7 +317,7 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 
-	var accs := CharacterStyleData.get_all_accessory_ids()
+	var accs := CharacterStyleData.get_playable_roster_ids() if str(cfg["roster"]) == "elite6" else CharacterStyleData.get_all_accessory_ids()
 	var pairs: Array[Dictionary] = []
 	var rounds := int(cfg["rounds"])
 	for r in rounds:

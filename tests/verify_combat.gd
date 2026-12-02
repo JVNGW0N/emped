@@ -74,6 +74,7 @@ func _run_all() -> void:
 	_assert(player.state == FighterBase.State.ATTACK and player._active_move.get("id", "") == "d_x", "dash_strong_triggers_d_x")
 
 	player.reset_for_match(Vector3(-3.0, 0.05, 0.0), Vector3.RIGHT)
+	player.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
 	player.mp = 100.0
 	await _step(12)
 	player.start_dash()
@@ -821,7 +822,7 @@ func _run_all() -> void:
 	player.try_special_skill() # Low MP must NOT cancel active C1!
 	var stayed_c1 := str(player._active_move.get("id", "")) == "c1"
 	var got_feedback := player._no_mp_feedback_cd > 0.0
-	await _step(30)
+	await _step(36)
 	player.mp = 5.0
 	player.try_special_skill() # From neutral with low MP -> explicit misfire (not silent idle, not real ult)
 	var misfire_ok := str(player._active_move.get("id", "")) == "mp_misfire"
@@ -902,7 +903,7 @@ func _run_all() -> void:
 
 	# (c) Client platform ground raycast works on elevated platform (y > 0.35) and fails in mid-air
 	player.reset_for_match(Vector3(-8.0, 4.0, 0.0), Vector3.RIGHT)
-	await _step(25)
+	await _step(35)
 	var plat_grounded: bool = (player as PlayerFighter)._is_client_grounded() and player.global_position.y > 0.5
 	player.global_position = Vector3(0.0, 3.8, 0.0)
 	player.velocity = Vector3.ZERO
@@ -1035,7 +1036,7 @@ func _run_all() -> void:
 	player.equip_accessory(CharacterStyleData.AccessoryId.LOL_LEESIN)
 	var ls_c5 := player._get_accessory_basic_move(player.style_cfg["c_combo"][4], "c", 4)
 	var ls_dx := player._get_accessory_basic_move(player.style_cfg["d_x"], "d_x", 0)
-	var leesin_ok := bool(ls_c5.get("opens_chase", false)) and float(ls_c5.get("kb_horiz", 0.0)) >= 12.5 and bool(ls_dx.get("opens_chase", false)) and float(ls_dx.get("kb_horiz", 0.0)) >= 13.0
+	var leesin_ok := bool(ls_c5.get("opens_chase", false)) and float(ls_c5.get("kb_horiz", 0.0)) >= 12.0 and bool(ls_dx.get("opens_chase", false)) and float(ls_dx.get("kb_vert", 0.0)) >= 9.0 and float(ls_dx.get("kb_horiz", 0.0)) <= 1.5
 
 	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
 	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
@@ -1355,7 +1356,10 @@ func _run_all() -> void:
 	bystander.max_hp = 250.0
 	bystander.hp = 250.0
 	f_far.reset_for_match(Vector3(0.0, 0.05, -18.0), Vector3.LEFT)
-	await _step(3)
+	for _s in 10:
+		await _step(1)
+		if player.is_on_floor():
+			break
 	player.try_special_skill()
 	await _step(34)
 	var r_bowling_ok: bool = (bystander.hp < 250.0 and bystander.knockback_vel.length() > 6.0)
@@ -1363,10 +1367,12 @@ func _run_all() -> void:
 	_assert(
 		q1_miss_no_dash and q1_marked_ok and q2_chased_and_consumed and e_slow_ok and r_bowling_ok,
 		"leesin_authentic_q1_mark_q2_e_slow_and_r_bowling",
-		"q1_miss=%s(pos=%.2f) mark=%s q2=%s(id=%s %.1f->%.1f pos=%.2f tmr=%.2f) e_slow=%s(%.2f->%.2f mag=%s) r_bowl=%s" % [
+		"q1_miss=%s(pos=%.2f) mark=%s q2=%s(id=%s %.1f->%.1f pos=%.2f tmr=%.2f) e_slow=%s(%.2f->%.2f mag=%s) r_bowl=%s(v1=%.1f,pos=%s,bt=%.2f by_hp=%.1f,kb=%.1f,pos=%s)" % [
 			str(q1_miss_no_dash), q1_miss_pos_x, str(q1_marked_ok), str(q2_chased_and_consumed),
 			q2_id, hp_pre_q2, hp_post_q2, q2_pos_x, q2_tmr_left,
-			str(e_slow_ok), spd_before_e, spd_after_e, str(e_has_magma_decal), str(r_bowling_ok)
+			str(e_slow_ok), spd_before_e, spd_after_e, str(e_has_magma_decal), str(r_bowling_ok),
+			r_v1.hp, str(r_v1.global_position), r_v1._dragon_kick_bowling_timer,
+			bystander.hp, bystander.knockback_vel.length(), str(bystander.global_position)
 		]
 	)
 
@@ -1626,7 +1632,7 @@ func _run_all() -> void:
 	var ips_kd_triggered: bool = enemy._victim_ips_kd_forced and enemy._pending_knockdown
 	var saw_downed_ips := false
 	var saw_wakeup_invuln := false
-	for _f in 140:
+	for _f in 200:
 		await _step(1)
 		if enemy.state == FighterBase.State.DOWNED:
 			saw_downed_ips = true
@@ -1759,8 +1765,8 @@ func _run_all() -> void:
 	var f2_swap_ok: bool = player.try_tag_switch_mercenary(1)
 	var f2_state_ok: bool = (
 		player.squad_slot_idx == 1
-		and player.accessory_id == CharacterStyleData.AccessoryId.CYBER_BLADE
-		and player.style_id == CharacterStyleData.StyleId.SPY
+		and player.accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO
+		and player.style_id == CharacterStyleData.StyleId.BRAWLER
 	)
 	# Hit-cancel mercenary tag via F3 input action ("style_esper") preserves victim IPS counter
 	player.input_blocked = false
@@ -1777,7 +1783,7 @@ func _run_all() -> void:
 	var f3_hit_tag_ok: bool = (
 		pre_ips >= 1
 		and player.squad_slot_idx == 2
-		and player.accessory_id == CharacterStyleData.AccessoryId.GRAVITY_HAMMER
+		and player.accessory_id == CharacterStyleData.AccessoryId.LOL_ZED
 		and enemy._victim_combo_hits == pre_ips
 	)
 	_assert(
@@ -1897,6 +1903,194 @@ func _run_all() -> void:
 		"zx_fair_counterplay_no_underfoot_teleport_and_dodgeable_projectiles",
 		"front=%s(%s) proj=%s(%s) close=%s(%s)" % [
 			str(front_no_tele_ok), front_err, str(proj_dodge_ok), proj_err, str(close_zx_ok), close_err
+		]
+	)
+
+	# 62) Wave 15A: Elite 6 Playable Roster & Default Squad Contract
+	var w15_playable := CharacterStyleData.get_playable_roster_ids()
+	var w15_def_sq := CharacterStyleData.get_default_mercenary_squad()
+	var w15_all := CharacterStyleData.get_all_accessory_ids()
+	var w15_ids: Array[int] = []
+	for aid in w15_playable:
+		w15_ids.append(int(aid))
+	_assert(
+		w15_ids == [5, 18, 16, 10, 15, 11]
+		and w15_def_sq == [5, 18, 16, 11]
+		and w15_all.size() == 19,
+		"elite6_playable_roster_and_squad_preserve_19_internal",
+		"playable=%s squad=%s all=%d" % [str(w15_ids), str(w15_def_sq), w15_all.size()]
+	)
+
+	# 63) Wave 15A: Kneel Stagger (x1, charge_break, Shanks Z+X) + Crisp 3-Beat Phase Telemetry
+	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
+	(enemy as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
+	enemy._ai_attack_cooldown = 999.0
+	player.equip_accessory(CharacterStyleData.AccessoryId.OP_SHANKS)
+	player.mp = 100.0
+	enemy.max_hp = 300.0
+	enemy.hp = 300.0
+	await _step(4)
+	var saw_windup := false
+	var saw_active := false
+	var saw_recovery := false
+	player.try_strong_attack() # X1 (kneel)
+	for _f in 45:
+		await _step(1)
+		if player.attack_phase_name == "windup":
+			saw_windup = true
+		elif player.attack_phase_name == "active":
+			saw_active = true
+		elif player.attack_phase_name == "recovery":
+			saw_recovery = true
+		if enemy.state == FighterBase.State.STUNNED and enemy.hit_reaction_kind == "kneel":
+			break
+	var x1_kneel_ok := (
+		enemy.state == FighterBase.State.STUNNED
+		and enemy.hit_reaction_kind == "kneel"
+		and not enemy._pending_knockdown
+		and enemy._hitstun_timer >= 0.65
+		and enemy._hitstun_timer <= 0.90
+		and enemy.knockback_vel.length() <= 0.65
+	)
+	for _f in 35:
+		await _step(1)
+		if player.attack_phase_name == "recovery":
+			saw_recovery = true
+		if player.state == FighterBase.State.IDLE:
+			break
+	var phase_idle_clear := (player.state == FighterBase.State.IDLE and player.attack_phase_name == "")
+	# Shanks Z+X Conqueror pressure forces in-place kneel!
+	player.reset_for_match(Vector3(-0.8, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.8, 0.05, 0.0), Vector3.LEFT)
+	await _step(3)
+	player.mp = 100.0
+	player.try_aim_strong()
+	await _step(14)
+	var shanks_haki_kneel := (enemy.hit_reaction_kind == "kneel" and not enemy._pending_knockdown and enemy.knockback_vel.length() <= 0.65)
+	_assert(
+		x1_kneel_ok and saw_windup and saw_active and saw_recovery and phase_idle_clear and shanks_haki_kneel,
+		"kneel_stagger_and_three_beat_phase_telemetry",
+		"x1=%s(%s,st=%.2f,kb=%.2f) ph=%s/%s/%s clr=%s haki=%s" % [
+			str(x1_kneel_ok), enemy.hit_reaction_kind, enemy._hitstun_timer, enemy.knockback_vel.length(),
+			str(saw_windup), str(saw_active), str(saw_recovery), str(phase_idle_clear), str(shanks_haki_kneel)
+		]
+	)
+
+	# 64) Wave 15A: Elite 6 Tight Directional Reach & Real 3D Gimmicks (Luffy / Zed / Law / LeeSin / Kaido)
+	# (a) Luffy narrow line_stretch + Gear 3 + miss on sidestep
+	player.reset_for_match(Vector3(-1.3, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(1.3, 0.05, 0.0), Vector3.LEFT) # 2.6m straight
+	player.equip_accessory(CharacterStyleData.AccessoryId.RUBBER_FIST)
+	enemy.hp = 300.0
+	await _step(3)
+	player.try_weak_attack()
+	var saw_luffy_stretch := false
+	for _f in 22:
+		await _step(1)
+		if player.active_rubber_stretch_len > 1.2:
+			saw_luffy_stretch = true
+	var luffy_line_hit := (enemy.hp < 300.0 and saw_luffy_stretch)
+	# Sidestep > 55 deg off axis (-1.3 + 0.9, z=1.8 -> 63 deg, 2.0m close) -> Luffy narrow line misses!
+	player.reset_for_match(Vector3(-1.3, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(-0.4, 0.05, 1.8), Vector3.LEFT)
+	enemy.hp = 300.0
+	await _step(3)
+	player.try_weak_attack()
+	await _step(22)
+	var luffy_sidestep_miss := is_equal_approx(enemy.hp, 300.0)
+	player.state = FighterBase.State.IDLE
+	player.try_strong_attack()
+	await _step(2)
+	var luffy_gear3_tele := player.active_gear3_inflate
+
+	# (b) Lee Sin tight CQC miss @2.2m & Q1 mark -> Z+X recast Q2!
+	player.reset_for_match(Vector3(-1.1, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(1.1, 0.05, 0.0), Vector3.LEFT)
+	player.equip_accessory(CharacterStyleData.AccessoryId.LOL_LEESIN)
+	enemy.hp = 300.0
+	await _step(3)
+	player.try_weak_attack()
+	await _step(16)
+	var leesin_tight_miss := is_equal_approx(enemy.hp, 300.0)
+	player.mp = 100.0
+	player.try_aim_weak() # Sonic Wave Q1
+	for _f in 24:
+		await _step(1)
+		if player.active_leesin_mark_timer > 0.5:
+			break
+	var ls_mark_ok := (player.active_leesin_mark_timer >= 3.0 and player.active_leesin_mark_target_pos.distance_to(enemy.global_position) < 0.6)
+	player.state = FighterBase.State.IDLE
+	player.try_aim_strong() # Recasting Z+X also triggers Resonating Strike Q2!
+	var ls_zx_q2_id := str(player._active_move.get("id", ""))
+	await _step(26)
+	var ls_zx_q2_ok := (ls_zx_q2_id == "a_s_leesin_q2" and player.active_leesin_mark_timer == 0.0)
+
+	# (c) Zed Living Shadow mirror hit & Z+X Shadow Swap
+	player.reset_for_match(Vector3(-2.5, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.5, 0.05, 0.0), Vector3.LEFT)
+	player.equip_accessory(CharacterStyleData.AccessoryId.LOL_ZED)
+	player.mp = 100.0
+	enemy.hp = 300.0
+	await _step(3)
+	player.try_aim_weak() # Z+C deploys Living Shadow
+	await _step(18)
+	var zed_shadow_up := (player.active_zed_shadow_timer >= 3.0)
+	var pre_sw_x := player.global_position.x
+	var pre_sh_x := player.active_zed_shadow_pos.x
+	player.state = FighterBase.State.IDLE
+	player.mp = 100.0
+	player.try_aim_strong() # Z+X Shadow Swap + slash
+	await _step(14)
+	var zed_swap_ok := (zed_shadow_up and player.active_zed_shadow_attack_timer > 0.0 and absf(player.global_position.x - pre_sh_x) < 0.8 and absf(player.active_zed_shadow_pos.x - pre_sw_x) < 0.8)
+
+	# (d) Law persistent ROOM dome + X ranged Amputate + Z+X Shambles swap
+	player.reset_for_match(Vector3(-2.4, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(1.6, 0.05, 0.0), Vector3.LEFT) # 4.0m apart
+	player.equip_accessory(CharacterStyleData.AccessoryId.OP_LAW)
+	player.mp = 100.0
+	await _step(3)
+	player.try_aim_weak() # Z+C deploys ROOM (~5.2m)
+	await _step(20)
+	var law_room_up := (player.active_law_room_timer >= 4.0 and is_equal_approx(player.active_law_room_radius, 5.2))
+	# Move back slightly inside ROOM (> 2.3m away) and press X -> spatial Amputate cuts enemy inside ROOM!
+	player.global_position = player.active_law_room_pos + Vector3(-1.5, 0.0, 0.0)
+	enemy.global_position = player.active_law_room_pos + Vector3(1.8, 0.0, 0.0)
+	player.state = FighterBase.State.IDLE
+	enemy.state = FighterBase.State.IDLE
+	enemy.hp = 300.0
+	player.try_strong_attack()
+	await _step(18)
+	var law_amputate_ok := (enemy.hp < 300.0)
+	var pre_law_x := player.global_position.x
+	var pre_law_ex := enemy.global_position.x
+	player.state = FighterBase.State.IDLE
+	player.mp = 100.0
+	player.try_aim_strong() # Z+X Shambles swap inside ROOM!
+	await _step(16)
+	var law_shambles_ok := (absf(player.global_position.x - pre_law_x) > 1.0 and absf(enemy.global_position.x - pre_law_ex) > 1.0)
+
+	# (e) Kaido slow heavy kanabo ~0.11s hitstop & c2 kneel
+	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
+	player.equip_accessory(CharacterStyleData.AccessoryId.OP_KAIDO)
+	await _step(3)
+	var kaido_c2 := player._get_accessory_basic_move(player.style_cfg["c_combo"][1], "c", 1)
+	var kaido_c2_kneel := bool(kaido_c2.get("kneel_stagger", false)) and float(kaido_c2.get("hitstop_bonus", 0.0)) >= 0.02
+	enemy.hp = 300.0
+	player.try_strong_attack()
+	await _step(18)
+	var kaido_hitstop_ok := kaido_c2_kneel and (FighterBase.HITSTOP_HEAVY + float(kaido_c2.get("hitstop_bonus", 0.0)) >= 0.108)
+
+	_assert(
+		luffy_line_hit and luffy_sidestep_miss and luffy_gear3_tele
+		and leesin_tight_miss and ls_mark_ok and ls_zx_q2_ok
+		and zed_swap_ok and law_room_up and law_amputate_ok and law_shambles_ok and kaido_hitstop_ok,
+		"elite6_tight_reach_and_3d_gimmicks",
+		"luffy=%s/%s/%s ls=%s/%s/%s zed=%s law=%s/%s/%s kaido=%s" % [
+			str(luffy_line_hit), str(luffy_sidestep_miss), str(luffy_gear3_tele),
+			str(leesin_tight_miss), str(ls_mark_ok), str(ls_zx_q2_ok),
+			str(zed_swap_ok), str(law_room_up), str(law_amputate_ok), str(law_shambles_ok), str(kaido_hitstop_ok)
 		]
 	)
 

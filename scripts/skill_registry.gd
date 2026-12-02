@@ -82,6 +82,14 @@ static func _make_special(
 		mv["breaks_guard"] = bool(opts["breaks_guard"])
 	if opts.has("causes_knockdown"):
 		mv["causes_knockdown"] = bool(opts["causes_knockdown"])
+	if opts.has("kneel_stagger"):
+		mv["kneel_stagger"] = bool(opts["kneel_stagger"])
+	if opts.has("fighter_hit_reaction"):
+		mv["fighter_hit_reaction"] = str(opts["fighter_hit_reaction"])
+	if opts.has("hitbox_shape"):
+		mv["hitbox_shape"] = str(opts["hitbox_shape"])
+	if opts.has("melee_line_width"):
+		mv["melee_line_width"] = float(opts["melee_line_width"])
 	return mv
 
 
@@ -147,11 +155,11 @@ static func _ensure_registry() -> void:
 	_register(_make_special(4, "j_x", "j_z_wind", "zoro_tiger_hunt", "삼도류 · 호랑이 사냥!", 5.8, 0.10, 0.65, 0.30, 17.0, 6.5, 0.88, 4.2, Color(0.22, 0.94, 0.62), {"causes_knockdown": true}))
 
 	# 5: RUBBER_FIST (루피)
-	_register(_make_special(5, "a_s", "a_s_pistol", "aim_rubber_pistol", "고무고무 피스톨!", 5.2, 0.09, 0.18, 0.22, 16.0, 3.8, 0.68, 2.4, Color(0.96, 0.18, 0.24)))
-	_register(_make_special(5, "a_b", "a_b_bazooka", "aim_rubber_bazooka", "고무고무 바주카!", 6.2, 0.15, 0.20, 0.30, 23.0, 6.5, 0.92, 3.4, Color(0.96, 0.18, 0.24), {"breaks_guard": true, "causes_knockdown": true}))
-	_register(_make_special(5, "a_x", "z_gatling", "rubber_gatling", "고무고무 제트 개틀링!", 11.5, 0.09, 0.44, 0.26, 18.5, 6.4, 0.86, 3.2, Color(0.96, 0.18, 0.24), {"causes_knockdown": true}))
-	_register(_make_special(5, "d_x", "d_z_jet", "luffy_jet_rifle", "기어2 제트 블릿!", 5.8, 0.06, 0.20, 0.28, 17.5, 5.8, 0.88, 3.2, Color(0.95, 0.18, 0.24), {"causes_knockdown": true}))
-	_register(_make_special(5, "j_x", "j_z_axe", "luffy_gigant_axe", "고무고무 거인 도끼!", 6.2, 0.10, 0.65, 0.34, 18.0, 7.0, 0.92, 4.4, Color(0.95, 0.18, 0.24), {"causes_knockdown": true}))
+	_register(_make_special(5, "a_s", "a_s_pistol", "aim_rubber_pistol", "고무고무 피스톨!", 5.2, 0.09, 0.18, 0.22, 14.0, 3.4, 0.68, 1.8, Color(0.96, 0.18, 0.24), {"hitbox_shape": "line_stretch", "melee_line_width": 0.65}))
+	_register(_make_special(5, "a_b", "a_b_bazooka", "aim_rubber_bazooka", "고무고무 바주카!", 6.2, 0.15, 0.20, 0.30, 19.5, 5.8, 0.90, 2.3, Color(0.96, 0.18, 0.24), {"breaks_guard": true, "causes_knockdown": true, "hitbox_shape": "line_stretch", "melee_line_width": 0.75}))
+	_register(_make_special(5, "a_x", "z_gatling", "rubber_gatling", "고무고무 제트 개틀링!", 11.5, 0.09, 0.44, 0.28, 18.5, 6.4, 0.86, 2.2, Color(0.96, 0.18, 0.24), {"causes_knockdown": true, "hitbox_shape": "line_stretch", "melee_line_width": 0.72}))
+	_register(_make_special(5, "d_x", "d_z_jet", "luffy_jet_rifle", "기어2 제트 블릿!", 5.8, 0.06, 0.20, 0.28, 16.5, 5.4, 0.86, 2.2, Color(0.95, 0.18, 0.24), {"causes_knockdown": true}))
+	_register(_make_special(5, "j_x", "j_z_axe", "luffy_gigant_axe", "고무고무 거인 도끼!", 6.2, 0.10, 0.65, 0.34, 15.0, 6.2, 0.90, 2.8, Color(0.95, 0.18, 0.24), {"causes_knockdown": true}))
 
 	# 6: RASENGAN_SCROLL (나루토)
 	_register(_make_special(6, "a_s", "a_s_clone", "aim_shadow_clone", "그림자 분신 연격!", 5.0, 0.09, 0.22, 0.22, 10.5, 4.5, 0.66, 2.8, Color(1.0, 0.56, 0.14), {"opens_chase": true}))
@@ -183,18 +191,18 @@ static func _ensure_registry() -> void:
 	_register(_make_special(9, "j_x", "j_z_yasakani", "light_yasakani", "팔척경 곡옥 폭격!", 6.0, 0.10, 0.52, 0.28, 16.0, 5.5, 0.85, 4.2, Color(1.0, 0.90, 0.18), {"breaks_guard": true, "causes_knockdown": true}))
 
 	# 10: OP_LAW (로우)
-	_register(_make_special(10, "a_s", "a_s_shambles", "aim_law_shambles", "ROOM · 샴블즈!", 5.2, 0.09, 0.20, 0.24, 9.0, 4.6, 0.70, 2.8, Color(0.24, 0.92, 1.0), {"opens_chase": true}))
-	_register(_make_special(10, "a_b", "a_b_radio", "aim_law_radio", "라디오 나이프!", 5.8, 0.09, 0.22, 0.28, 16.5, 5.4, 0.88, 3.0, Color(0.20, 1.0, 0.74), {"breaks_guard": true, "causes_knockdown": true}))
-	_register(_make_special(10, "a_x", "z_gamma", "law_gamma_knife", "ROOM · 감마 나이프!", 12.4, 0.16, 0.24, 0.34, 18.5, 7.4, 0.98, 5.2, Color(0.20, 1.0, 0.70), {"breaks_guard": true, "causes_knockdown": true}))
-	_register(_make_special(10, "d_x", "d_z_injection", "law_takt_surge", "인젝션 샷 (Injection Shot)!", 6.0, 0.08, 0.20, 0.28, 17.5, 5.8, 0.90, 3.4, Color(0.22, 0.96, 0.80), {"breaks_guard": true, "causes_knockdown": true}))
-	_register(_make_special(10, "j_x", "j_z_takt", "law_takt_air", "ROOM · 택트 (TAKT) 낙하!", 6.0, 0.10, 0.65, 0.32, 15.0, 9.0, 0.92, 4.6, Color(0.20, 1.0, 0.72), {"breaks_guard": true, "causes_knockdown": true}))
+	_register(_make_special(10, "a_s", "a_s_shambles", "aim_law_shambles", "ROOM · 샴블즈!", 5.2, 0.09, 0.20, 0.26, 1.2, 1.4, 0.78, 2.1, Color(0.24, 0.92, 1.0), {"opens_chase": true}))
+	_register(_make_special(10, "a_b", "a_b_radio", "aim_law_radio", "라디오 나이프 (앰퓨테이트)!", 5.8, 0.09, 0.22, 0.28, 12.5, 4.8, 0.86, 2.1, Color(0.20, 1.0, 0.74), {"breaks_guard": true, "causes_knockdown": true}))
+	_register(_make_special(10, "a_x", "z_gamma", "law_gamma_knife", "ROOM · 감마 나이프!", 12.4, 0.16, 0.24, 0.34, 18.5, 7.2, 0.98, 3.3, Color(0.20, 1.0, 0.70), {"breaks_guard": true, "causes_knockdown": true}))
+	_register(_make_special(10, "d_x", "d_z_injection", "law_takt_surge", "인젝션 샷 (Injection Shot)!", 6.0, 0.08, 0.20, 0.28, 15.5, 5.4, 0.88, 2.3, Color(0.22, 0.96, 0.80), {"breaks_guard": true, "causes_knockdown": true}))
+	_register(_make_special(10, "j_x", "j_z_takt", "law_takt_air", "ROOM · 택트 (TAKT) 낙하!", 6.0, 0.10, 0.65, 0.32, 13.5, 8.2, 0.90, 3.0, Color(0.20, 1.0, 0.72), {"breaks_guard": true, "causes_knockdown": true}))
 
 	# 11: OP_SHANKS (샹크스)
-	_register(_make_special(11, "a_s", "a_s_shanks_slash", "aim_shanks_slash", "패기 섬광참!", 5.2, 0.09, 0.18, 0.24, 15.0, 4.0, 0.68, 2.6, Color(0.96, 0.12, 0.22)))
-	_register(_make_special(11, "a_b", "a_b_shanks_haki", "aim_shanks_haki", "패왕색 위압!", 5.6, 0.12, 0.22, 0.30, 15.0, 4.5, 1.25, 4.6, Color(0.92, 0.08, 0.20), {"breaks_guard": true, "causes_knockdown": true}))
-	_register(_make_special(11, "a_x", "z_kamusari", "shanks_kamusari", "신피 · 카무사리!", 12.8, 0.12, 0.22, 0.34, 24.5, 7.2, 1.0, 3.8, Color(1.0, 0.12, 0.25), {"breaks_guard": true, "causes_knockdown": true}))
-	_register(_make_special(11, "d_x", "d_z_gryphon", "shanks_charge", "그리폰 패기 일섬!", 6.2, 0.07, 0.20, 0.28, 19.5, 6.4, 0.92, 3.5, Color(0.98, 0.12, 0.24), {"breaks_guard": true, "causes_knockdown": true}))
-	_register(_make_special(11, "j_x", "j_z_haki_dive", "shanks_divine_dive", "패왕의 천격!", 6.2, 0.10, 0.65, 0.32, 18.5, 7.0, 0.94, 4.4, Color(1.0, 0.12, 0.25), {"breaks_guard": true, "causes_knockdown": true}))
+	_register(_make_special(11, "a_s", "a_s_shanks_slash", "aim_shanks_slash", "패기 섬광참!", 5.2, 0.09, 0.18, 0.26, 13.5, 3.6, 0.68, 1.9, Color(0.96, 0.12, 0.22)))
+	_register(_make_special(11, "a_b", "a_b_shanks_haki", "aim_shanks_haki", "패왕색 위압!", 5.6, 0.11, 0.20, 0.28, 0.45, 0.0, 0.86, 3.0, Color(0.92, 0.08, 0.20), {"breaks_guard": true, "causes_knockdown": false, "kneel_stagger": true, "fighter_hit_reaction": "kneel"}))
+	_register(_make_special(11, "a_x", "z_kamusari", "shanks_kamusari", "신피 · 카무사리!", 12.8, 0.12, 0.22, 0.34, 24.5, 7.2, 1.0, 2.6, Color(1.0, 0.12, 0.25), {"breaks_guard": true, "causes_knockdown": true}))
+	_register(_make_special(11, "d_x", "d_z_gryphon", "shanks_charge", "그리폰 패기 일섬!", 6.2, 0.07, 0.20, 0.28, 17.5, 5.8, 0.90, 2.3, Color(0.98, 0.12, 0.24), {"breaks_guard": true, "causes_knockdown": true}))
+	_register(_make_special(11, "j_x", "j_z_haki_dive", "shanks_divine_dive", "패왕의 천격!", 6.2, 0.10, 0.65, 0.32, 16.5, 6.4, 0.92, 2.8, Color(1.0, 0.12, 0.25), {"breaks_guard": true, "causes_knockdown": true}))
 
 	# 12: NARUTO_ITACHI (이타치)
 	_register(_make_special(12, "a_s", "a_s_itachi_fireball", "aim_itachi_fireball", "화둔 · 호화구의 술!", 5.4, 0.11, 0.20, 0.24, 15.0, 4.2, 0.68, 2.8, Color(1.0, 0.34, 0.08)))
@@ -218,19 +226,19 @@ static func _ensure_registry() -> void:
 	_register(_make_special(14, "j_x", "j_z_windwall", "yasuo_airblade", "질풍검 · 에어블레이드!", 5.8, 0.10, 0.65, 0.30, 15.0, 8.8, 0.92, 4.2, Color(0.25, 0.92, 1.0), {"opens_chase": true, "causes_knockdown": false}))
 
 	# 15: LOL_LEESIN (리 신)
-	_register(_make_special(15, "a_s", "a_s_leesin_q", "aim_leesin_q", "음파 (Sonic Wave)!", 4.5, 0.06, 0.16, 0.18, 4.0, 1.5, 0.50, 2.0, Color(0.58, 0.95, 1.0)))
-	_register(_make_special(15, "a_s", "a_s_leesin_q2", "aim_leesin_q2", "공명의 일격 (Resonating Strike)!", 5.4, 0.05, 0.36, 0.22, 13.5, 5.8, 0.85, 2.8, Color(0.58, 0.95, 1.0), {"mp_cost": 0.0, "opens_chase": true}), false)
-	_register(_make_special(15, "a_b", "a_b_leesin_e", "aim_leesin_e", "폭풍 · 무력화!", 5.6, 0.11, 0.20, 0.28, 14.5, 5.6, 0.92, 3.8, Color(0.56, 0.94, 1.0), {"breaks_guard": true, "causes_knockdown": true}))
-	_register(_make_special(15, "a_x", "z_dragon_kick", "leesin_dragon_kick", "용의 분노 (Dragon's Rage)!", 12.2, 0.12, 0.20, 0.34, 27.0, 7.5, 1.0, 3.4, Color(1.0, 0.50, 0.10), {"breaks_guard": true, "causes_knockdown": true}))
-	_register(_make_special(15, "d_x", "d_z_safeguard", "leesin_iron_rush", "방호 · 폭풍 연격!", 6.0, 0.07, 0.20, 0.28, 18.5, 6.0, 0.90, 3.3, Color(1.0, 0.52, 0.12), {"breaks_guard": true, "causes_knockdown": true}))
-	_register(_make_special(15, "j_x", "j_z_tempest", "leesin_resonating_drop", "공명의 일격 · 강하!", 6.0, 0.10, 0.65, 0.32, 17.5, 6.8, 0.92, 4.2, Color(1.0, 0.56, 0.14), {"breaks_guard": true, "causes_knockdown": true}))
+	_register(_make_special(15, "a_s", "a_s_leesin_q", "aim_leesin_q", "음파 (Sonic Wave)!", 4.5, 0.06, 0.16, 0.20, 3.5, 1.2, 0.50, 1.4, Color(0.58, 0.95, 1.0)))
+	_register(_make_special(15, "a_s", "a_s_leesin_q2", "aim_leesin_q2", "공명의 일격 (Resonating Strike)!", 5.4, 0.05, 0.36, 0.24, 1.4, 8.6, 0.84, 1.95, Color(0.58, 0.95, 1.0), {"mp_cost": 0.0, "opens_chase": true}), false)
+	_register(_make_special(15, "a_b", "a_b_leesin_e", "aim_leesin_e", "폭풍 · 무력화!", 5.6, 0.11, 0.20, 0.28, 14.5, 5.6, 0.92, 2.5, Color(0.56, 0.94, 1.0), {"breaks_guard": true, "causes_knockdown": true}))
+	_register(_make_special(15, "a_x", "z_dragon_kick", "leesin_dragon_kick", "용의 분노 (Dragon's Rage)!", 12.2, 0.12, 0.20, 0.34, 27.0, 7.5, 1.0, 2.5, Color(1.0, 0.50, 0.10), {"breaks_guard": true, "causes_knockdown": true}))
+	_register(_make_special(15, "d_x", "d_z_safeguard", "leesin_iron_rush", "방호 · 폭풍 연격!", 6.0, 0.07, 0.20, 0.28, 16.5, 5.6, 0.88, 2.2, Color(1.0, 0.52, 0.12), {"breaks_guard": true, "causes_knockdown": true}))
+	_register(_make_special(15, "j_x", "j_z_tempest", "leesin_resonating_drop", "공명의 일격 · 강하!", 6.0, 0.10, 0.65, 0.32, 15.5, 6.2, 0.90, 2.7, Color(1.0, 0.56, 0.14), {"breaks_guard": true, "causes_knockdown": true}))
 
 	# 16: LOL_ZED (제드)
-	_register(_make_special(16, "a_s", "a_s_zed_q", "aim_zed_q", "예리한 표창 3연발!", 4.8, 0.08, 0.18, 0.22, 10.5, 2.6, 0.52, 2.2, Color(0.92, 0.14, 0.50)))
-	_register(_make_special(16, "a_b", "a_b_zed_e", "aim_zed_e", "그림자 베기!", 5.6, 0.08, 0.20, 0.24, 15.0, 4.6, 0.80, 3.5, Color(0.90, 0.14, 0.48), {"breaks_guard": true, "causes_knockdown": true}))
-	_register(_make_special(16, "a_x", "z_death_mark", "zed_death_mark", "죽음의 표식 (Death Mark)!", 12.6, 0.12, 0.24, 0.32, 19.5, 7.0, 1.0, 4.2, Color(0.92, 0.14, 0.50), {"breaks_guard": true, "causes_knockdown": true}))
-	_register(_make_special(16, "d_x", "d_z_zed_dash", "zed_shadow_dash", "살아있는 그림자 일섬!", 6.0, 0.07, 0.20, 0.28, 17.5, 5.8, 0.90, 3.4, Color(0.92, 0.14, 0.50), {"breaks_guard": true, "causes_knockdown": true}))
-	_register(_make_special(16, "j_x", "j_z_shadow", "zed_shadow_drop", "그림자 분신 급습!", 6.0, 0.10, 0.65, 0.32, 17.0, 6.4, 0.92, 4.2, Color(0.92, 0.14, 0.50), {"breaks_guard": true, "causes_knockdown": true}))
+	_register(_make_special(16, "a_s", "a_s_zed_q", "aim_zed_q", "살아있는 그림자 표창!", 4.8, 0.08, 0.18, 0.24, 9.5, 2.2, 0.56, 1.6, Color(0.92, 0.14, 0.50)))
+	_register(_make_special(16, "a_b", "a_b_zed_e", "aim_zed_e", "그림자 교대 베기!", 5.6, 0.08, 0.20, 0.26, 13.5, 4.4, 0.82, 2.3, Color(0.90, 0.14, 0.48), {"breaks_guard": true, "causes_knockdown": true}))
+	_register(_make_special(16, "a_x", "z_death_mark", "zed_death_mark", "죽음의 표식 (Death Mark)!", 12.6, 0.12, 0.24, 0.32, 19.5, 7.0, 1.0, 2.8, Color(0.92, 0.14, 0.50), {"breaks_guard": true, "causes_knockdown": true}))
+	_register(_make_special(16, "d_x", "d_z_zed_dash", "zed_shadow_dash", "살아있는 그림자 일섬!", 6.0, 0.07, 0.20, 0.28, 16.0, 5.4, 0.88, 2.2, Color(0.92, 0.14, 0.50), {"breaks_guard": true, "causes_knockdown": true}))
+	_register(_make_special(16, "j_x", "j_z_shadow", "zed_shadow_drop", "그림자 분신 급습!", 6.0, 0.10, 0.65, 0.32, 15.5, 6.0, 0.90, 2.7, Color(0.92, 0.14, 0.50), {"breaks_guard": true, "causes_knockdown": true}))
 
 	# 17: LOL_LUX (럭스)
 	_register(_make_special(17, "a_s", "a_s_lux_q", "aim_lux_q", "빛의 속박!", 4.6, 0.09, 0.18, 0.24, 3.0, 1.2, 1.30, 2.4, Color(1.0, 0.92, 0.35)))
@@ -240,11 +248,11 @@ static func _ensure_registry() -> void:
 	_register(_make_special(17, "j_x", "j_z_prism", "lux_prismatic_drop", "광휘의 폭발 강하!", 6.0, 0.10, 0.65, 0.32, 17.5, 6.8, 0.92, 4.5, Color(1.0, 0.94, 0.42), {"breaks_guard": true, "causes_knockdown": true}))
 
 	# 18: OP_KAIDO (카이도우)
-	_register(_make_special(18, "a_s", "a_s_kaido_bolo", "kaido_bolo_breath", "열식 보로 브레스!", 5.6, 0.12, 0.22, 0.28, 14.5, 4.2, 0.72, 2.8, Color(1.0, 0.36, 0.08), {"causes_knockdown": true}))
-	_register(_make_special(18, "a_b", "a_b_kaido_gust", "kaido_demolition_gust", "괴풍 (Demolition Gust)!", 6.2, 0.12, 0.22, 0.28, 16.5, 5.5, 0.85, 3.2, Color(0.28, 0.94, 0.98), {"breaks_guard": true, "causes_knockdown": true}))
-	_register(_make_special(18, "a_x", "z_kaido_flaming_dragon", "kaido_flaming_dragon", "화룡대거 · 승룡화염!", 13.0, 0.18, 0.26, 0.36, 21.0, 8.4, 1.05, 5.0, Color(1.0, 0.34, 0.08), {"breaks_guard": true, "causes_knockdown": true}))
-	_register(_make_special(18, "d_x", "d_z_kaido_ragnaraku", "kaido_ragnaraku", "인수형 · 고우세이 라그나라쿠!", 6.4, 0.09, 0.24, 0.32, 20.5, 7.4, 0.98, 4.0, Color(0.68, 0.22, 1.0), {"breaks_guard": true, "causes_knockdown": true}))
-	_register(_make_special(18, "j_x", "j_z_kaido_twister", "kaido_dragon_twister", "괴풍 · 용권!", 6.4, 0.10, 0.65, 0.34, 18.0, 7.6, 0.94, 4.6, Color(0.45, 0.65, 1.0), {"breaks_guard": true, "causes_knockdown": true}))
+	_register(_make_special(18, "a_s", "a_s_kaido_bolo", "kaido_bolo_breath", "열식 보로 브레스!", 5.6, 0.12, 0.22, 0.30, 14.5, 4.2, 0.72, 2.0, Color(1.0, 0.36, 0.08), {"causes_knockdown": true}))
+	_register(_make_special(18, "a_b", "a_b_kaido_gust", "kaido_demolition_gust", "괴풍 (Demolition Gust)!", 6.2, 0.12, 0.22, 0.30, 15.5, 5.2, 0.85, 2.2, Color(0.28, 0.94, 0.98), {"breaks_guard": true, "causes_knockdown": true}))
+	_register(_make_special(18, "a_x", "z_kaido_flaming_dragon", "kaido_flaming_dragon", "화룡대거 · 승룡화염!", 13.0, 0.18, 0.26, 0.36, 21.0, 8.4, 1.05, 3.1, Color(1.0, 0.34, 0.08), {"breaks_guard": true, "causes_knockdown": true}))
+	_register(_make_special(18, "d_x", "d_z_kaido_ragnaraku", "kaido_ragnaraku", "인수형 · 고우세이 라그나라쿠!", 6.4, 0.09, 0.24, 0.32, 18.5, 6.8, 0.94, 2.6, Color(0.68, 0.22, 1.0), {"breaks_guard": true, "causes_knockdown": true}))
+	_register(_make_special(18, "j_x", "j_z_kaido_twister", "kaido_dragon_twister", "괴풍 · 용권!", 6.4, 0.10, 0.65, 0.34, 16.5, 7.0, 0.92, 3.0, Color(0.45, 0.65, 1.0), {"breaks_guard": true, "causes_knockdown": true}))
 
 
 static func _apply_ctx(mv: Dictionary, ctx: Dictionary) -> Dictionary:

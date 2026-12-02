@@ -11,6 +11,7 @@ const RIG_DISPATCHER := preload("res://scripts/rig/rig_dispatcher.gd")
 const RIG_BUILDER := preload("res://scripts/rig/rig_mesh_builder.gd")
 const HERO_COLOR_SCRIPT := preload("res://scripts/rig/hero_color_script.gd")
 const MOTION_CHOREOGRAPHER := preload("res://scripts/rig/combat_motion_choreographer.gd")
+const HERO_GIMMICK_RIG := preload("res://scripts/rig/hero_gimmick_rig.gd")
 const CUSTOM_LAB := preload("res://scripts/custom_fighter_lab.gd")
 const BASE_MODEL_PATH := "res://assets/models/base_fighter.glb"
 const UAL2_GLB_PATH := "res://assets/models/animations/combat_ual2.glb"
@@ -83,7 +84,7 @@ const ANIM_DASH_AIR: PackedStringArray = ["ual2/NinjaJump_Idle", "Jump", "Sprint
 const ANIM_DASH_GND: PackedStringArray = ["Sprint", "Jog_Fwd"]
 const ANIM_BRAKE: PackedStringArray = ["ual2/NinjaJump_Land", "Jump_Land", "Crouch_Idle", "Idle"]
 const ANIM_GUARD: PackedStringArray = ["ual2/Sword_Block", "Crouch_Idle", "Spell_Simple_Enter", "Idle"]
-const ANIM_STUN: PackedStringArray = ["ual2/Hit_Knockback", "Hit_Head", "Hit_Chest"]
+const ANIM_STUN: PackedStringArray = ["Hit_Chest", "Hit_Head", "kk/Hit_A"]
 const ANIM_DOWN: PackedStringArray = ["Death01", "Hit_Head"]
 const ANIM_CHARGE: PackedStringArray = ["Spell_Simple_Enter", "Crouch_Idle", "Idle"]
 const ANIM_GRAB: PackedStringArray = ["PickUp_Table", "Punch_Cross", "Idle"]
@@ -177,6 +178,30 @@ var _custom_body_vec: Vector3 = Vector3.ONE
 var _custom_bone_scales: Dictionary = {}
 var _custom_wants_hair: bool = true
 var _custom_weapon_archetype: String = "fist"
+var _hero_gimmick_rig: HeroGimmickRig = null
+var _fighter_owner: Node = null
+var _invincible_alpha_last: float = 1.0
+var _last_synced_fighter_hit_kind: String = ""
+var _gimmick_bone_arm_r: int = -1
+var _gimmick_bone_arm_l: int = -1
+var _gimmick_bone_hip_r: int = -1
+var _gimmick_bone_head: int = -1
+var _gimmick_telemetry: Dictionary = {
+	"active_rubber_stretch_len": 0.0,
+	"active_rubber_limb": "right_arm",
+	"active_gear3_inflate": false,
+	"active_gear2_steam": false,
+	"active_zed_shadow_pos": Vector3.ZERO,
+	"active_zed_shadow_facing": Vector3(0.0, 0.0, 1.0),
+	"active_zed_shadow_timer": 0.0,
+	"active_zed_shadow_attack_timer": 0.0,
+	"active_law_room_pos": Vector3.ZERO,
+	"active_law_room_radius": 5.2,
+	"active_law_room_timer": 0.0,
+	"active_leesin_mark_target_pos": Vector3.ZERO,
+	"active_leesin_mark_timer": 0.0,
+}
+var _gimmick_preview: Dictionary = {}
 
 func _init() -> void:
 	name = "SDCharacterRig"
@@ -276,6 +301,7 @@ func build() -> void:
 	body_pivot = Node3D.new()
 	body_pivot.name = "BodyPivot"
 	add_child(body_pivot)
+	_ensure_gimmick_rig()
 
 	var glb_instance: Node3D = _load_base_model()
 	if glb_instance != null:
@@ -576,6 +602,7 @@ func _build_glb_rig(glb_instance: Node3D, skel: Skeleton3D) -> void:
 
 	_choreographer = MOTION_CHOREOGRAPHER.new()
 	_choreographer.bind_skeleton(_skeleton)
+	_cache_gimmick_bones()
 	if _is_vroid_or_external_mesh:
 		_calibrate_vroid_socket_offsets()
 
@@ -1522,6 +1549,7 @@ func set_frozen(active: bool) -> void:
 			am.set_shader_parameter("freeze_amount", val)
 
 func set_invincible_alpha(alpha: float) -> void:
+	_invincible_alpha_last = alpha
 	for m in _toon_mats:
 		m.set_shader_parameter("alpha_val", alpha)
 
@@ -1540,6 +1568,10 @@ func set_hit_reaction(kind: String, local_hit_dir: Vector3 = Vector3(0.0, 0.0, -
 			_hit_reaction_duration = 0.28
 		"heavy":
 			_hit_reaction_duration = 0.46
+		"kneel":
+			_hit_reaction_duration = 0.78
+		"downed":
+			_hit_reaction_duration = 0.90
 		"launch":
 			_hit_reaction_duration = 0.72
 		"knockback":
@@ -1811,11 +1843,43 @@ func update_pose(
 		if _hit_flash_timer <= 0.0:
 			_apply_flash_state(false)
 
+	var fighter: Node = _resolve_fighter_owner()
+	var eff_attack_phase: String = attack_phase
+	var eff_phase_prog: float = phase_progress
+	var tel_hit_kind: String = ""
+	var tel_wakeup_invul: bool = (_invincible_alpha_last < 0.96)
+	if fighter != null:
+		var t_hk: Variant = fighter.get("hit_reaction_kind")
+		if t_hk is String:
+			tel_hit_kind = String(t_hk)
+		var t_ap: Variant = fighter.get("attack_phase_name")
+		if t_ap is String and String(t_ap) != "" and eff_attack_phase == "":
+			eff_attack_phase = String(t_ap)
+		var t_pp: Variant = fighter.get("attack_phase_progress")
+		if (t_pp is float or t_pp is int) and eff_phase_prog <= 0.0:
+			eff_phase_prog = float(t_pp)
+		var t_winv: Variant = fighter.get("wakeup_invincible_timer")
+		if (t_winv is float or t_winv is int) and float(t_winv) > 0.0:
+			tel_wakeup_invul = true
+
 	if state == 4:
 		if _hit_reaction_timer > 0.0:
 			_hit_reaction_timer = 0.0
 			_hit_reaction_kind = ""
 			_hit_reaction_restart = false
+		_last_synced_fighter_hit_kind = ""
+	elif tel_hit_kind != "":
+		if tel_hit_kind != _last_synced_fighter_hit_kind:
+			_last_synced_fighter_hit_kind = tel_hit_kind
+			set_hit_reaction(tel_hit_kind, _hit_reaction_dir, 1.0)
+		elif state == 9 or state == 10:
+			_hit_reaction_timer = maxf(_hit_reaction_timer, 0.12)
+			_hit_reaction_restart = false
+	elif _last_synced_fighter_hit_kind != "":
+		_last_synced_fighter_hit_kind = ""
+		_hit_reaction_timer = 0.0
+		_hit_reaction_kind = ""
+		_hit_reaction_restart = false
 	elif _hit_reaction_timer > 0.0:
 		if not _hit_reaction_restart:
 			_hit_reaction_timer = maxf(0.0, _hit_reaction_timer - delta)
@@ -1823,7 +1887,7 @@ func update_pose(
 				_hit_reaction_kind = ""
 	else:
 		if state == 9 and _prev_state != 9:
-			set_hit_reaction("light" if is_on_floor else "launch", Vector3(0.0, 0.0, -1.0), 0.95)
+			set_hit_reaction("light" if is_on_floor else "launch", Vector3(0.0, 0.0, -1.0), 0.90)
 
 	if _use_glb_model:
 		_update_glb_pose(
@@ -1831,21 +1895,21 @@ func update_pose(
 			state,
 			is_on_floor,
 			move_speed_ratio,
-			attack_phase,
+			eff_attack_phase,
 			attack_id,
 			attack_progress,
 			weapon_archetype,
-			phase_progress,
+			eff_phase_prog,
 			motion_style,
 			combo_step
 		)
 	else:
 		_update_primitive_pose(
-			delta, state, is_on_floor, move_speed_ratio, attack_phase, attack_id, attack_progress, weapon_archetype, phase_progress
+			delta, state, is_on_floor, move_speed_ratio, eff_attack_phase, attack_id, attack_progress, weapon_archetype, eff_phase_prog
 		)
 
 	_hit_reaction_restart = false
-	_prev_attack_phase = attack_phase
+	_prev_attack_phase = eff_attack_phase
 	_prev_attack_id = attack_id
 	_prev_state = state
 	_was_airborne = not is_on_floor
@@ -1853,10 +1917,47 @@ func update_pose(
 	_awakening_anim_parts["_move_speed_ratio"] = move_speed_ratio
 	_awakening_anim_parts["_is_on_floor"] = is_on_floor
 	_awakening_anim_parts["_attack_progress"] = attack_progress
-	_awakening_anim_parts["_phase_progress"] = phase_progress
+	_awakening_anim_parts["_phase_progress"] = eff_phase_prog
 	_awakening_anim_parts["_hit_reaction_timer"] = _hit_reaction_timer
 	_awakening_anim_parts["_hit_reaction_kind"] = _hit_reaction_kind
-	_update_awakening_animations(delta, state, attack_phase, attack_id)
+	_update_awakening_animations(delta, state, eff_attack_phase, attack_id)
+
+	_collect_gimmick_telemetry(fighter)
+	if _hero_gimmick_rig != null:
+		var atk_hit_k: String = _hit_reaction_kind if (_hit_reaction_timer > 0.0 and state != 4) else ""
+		var sp_g: String = _get_lol_stance_profile(_active_acc_id)
+		var b_xf: Transform3D = body_pivot.transform if body_pivot != null else Transform3D.IDENTITY
+		var sh_r: Vector3 = _get_gimmick_bone_local(_gimmick_bone_arm_r, Vector3(-0.20, 1.38, 0.04)) + Vector3(0.0, -0.04, 0.08)
+		var sh_l: Vector3 = _get_gimmick_bone_local(_gimmick_bone_arm_l, Vector3(0.20, 1.38, 0.04)) + Vector3(0.0, -0.04, 0.08)
+		var hp_r: Vector3 = _get_gimmick_bone_local(_gimmick_bone_hip_r, Vector3(-0.10, 0.90, 0.04)) + Vector3(0.0, 0.0, 0.06)
+		var hd_p: Vector3 = _get_gimmick_bone_local(_gimmick_bone_head, Vector3(0.0, 1.56, 0.04))
+		if _awakening_replace_human or _awakening_hide_human:
+			var sc_a: float = maxf(_awakening_rig_scale, 1.0)
+			sh_r = Vector3(-0.22 * sc_a, 1.36 * sc_a, 0.10)
+			sh_l = Vector3(0.22 * sc_a, 1.36 * sc_a, 0.10)
+			hp_r = Vector3(-0.11 * sc_a, 0.88 * sc_a, 0.08)
+			hd_p = Vector3(0.0, 1.62 * sc_a, 0.08)
+		_hero_gimmick_rig.update_gimmicks(
+			delta,
+			_anim_time,
+			b_xf,
+			state,
+			_active_acc_id,
+			sp_g,
+			eff_attack_phase,
+			eff_phase_prog,
+			attack_id,
+			motion_style,
+			atk_hit_k,
+			_awakening_form,
+			_awakening_rig_scale,
+			tel_wakeup_invul,
+			sh_r,
+			sh_l,
+			hp_r,
+			hd_p,
+			_gimmick_telemetry
+		)
 
 func _update_glb_pose(
 	delta: float,
@@ -1876,6 +1977,8 @@ func _update_glb_pose(
 	var speed: float = 1.0
 	var restart: bool = false
 	var is_sword_wep: bool = weapon_archetype in SWORD_ARCHETYPES
+	if _choreographer != null:
+		_choreographer.stance_profile = "" if (_awakening_hide_human or _awakening_replace_human) else _get_lol_stance_profile(_active_acc_id)
 	var resolved_style: String = ""
 	if state == 4:
 		resolved_style = MOTION_CHOREOGRAPHER.resolve_motion_style(motion_style, attack_id, weapon_archetype, combo_step, state)
@@ -2687,7 +2790,128 @@ static func _get_lol_stance_profile(acc_id: int) -> String:
 			return "lol_yasuo"
 		CharacterStyleData.AccessoryId.LOL_LUX:
 			return "lol_lux"
+		CharacterStyleData.AccessoryId.OP_KAIDO:
+			return "op_kaido"
+		CharacterStyleData.AccessoryId.OP_LAW:
+			return "op_law"
+		CharacterStyleData.AccessoryId.OP_SHANKS:
+			return "op_shanks"
+		CharacterStyleData.AccessoryId.RUBBER_FIST:
+			return "op_luffy"
 	return ""
+
+func _ensure_gimmick_rig() -> void:
+	if _hero_gimmick_rig != null and is_instance_valid(_hero_gimmick_rig):
+		return
+	var rig := HERO_GIMMICK_RIG.new()
+	add_child(rig)
+	rig.ensure_built()
+	_hero_gimmick_rig = rig
+
+func get_hero_gimmick_rig() -> HeroGimmickRig:
+	_ensure_gimmick_rig()
+	return _hero_gimmick_rig
+
+func set_gimmick_preview(overrides: Dictionary) -> void:
+	_gimmick_preview = overrides.duplicate()
+
+func clear_gimmick_preview() -> void:
+	_gimmick_preview.clear()
+
+func _cache_gimmick_bones() -> void:
+	_gimmick_bone_arm_r = -1
+	_gimmick_bone_arm_l = -1
+	_gimmick_bone_hip_r = -1
+	_gimmick_bone_head = -1
+	if _skeleton == null:
+		return
+	for b_cand in ["DEF-upper_arm.R", "RightUpperArm", "J_Bip_R_UpperArm", "mixamorig:RightArm"]:
+		var bi: int = _skeleton.find_bone(b_cand)
+		if bi >= 0:
+			_gimmick_bone_arm_r = bi
+			break
+	for b_cand in ["DEF-upper_arm.L", "LeftUpperArm", "J_Bip_L_UpperArm", "mixamorig:LeftArm"]:
+		var bi: int = _skeleton.find_bone(b_cand)
+		if bi >= 0:
+			_gimmick_bone_arm_l = bi
+			break
+	for b_cand in ["DEF-thigh.R", "RightUpperLeg", "J_Bip_R_UpperLeg", "mixamorig:RightUpLeg"]:
+		var bi: int = _skeleton.find_bone(b_cand)
+		if bi >= 0:
+			_gimmick_bone_hip_r = bi
+			break
+	for b_cand in HEAD_BONE_CANDIDATES:
+		var bi: int = _skeleton.find_bone(b_cand)
+		if bi >= 0:
+			_gimmick_bone_head = bi
+			break
+
+func _get_gimmick_bone_local(bone_idx: int, fallback: Vector3) -> Vector3:
+	if _skeleton == null or bone_idx < 0:
+		return fallback
+	var p: Vector3 = _skeleton.get_bone_global_pose(bone_idx).origin
+	if _custom_modular_active:
+		p = _skeleton.transform * p
+	if _glb_root != null and _glb_root != _skeleton:
+		p = _glb_root.transform * p
+	return p
+
+func _resolve_fighter_owner() -> Node:
+	if _fighter_owner != null and is_instance_valid(_fighter_owner):
+		return _fighter_owner
+	var cur: Node = get_parent()
+	for _depth in 3:
+		if cur == null:
+			break
+		if cur.get("active_rubber_stretch_len") != null or cur.get("hit_reaction_kind") != null or cur.get("wakeup_invincible_timer") != null:
+			_fighter_owner = cur
+			return cur
+		cur = cur.get_parent()
+	return null
+
+func _collect_gimmick_telemetry(fighter: Node) -> void:
+	if fighter != null:
+		var rl: Variant = fighter.get("active_rubber_stretch_len")
+		_gimmick_telemetry["active_rubber_stretch_len"] = float(rl) if (rl is float or rl is int) else 0.0
+		var rlimb: Variant = fighter.get("active_rubber_limb")
+		_gimmick_telemetry["active_rubber_limb"] = String(rlimb) if rlimb is String else "right_arm"
+		var g3: Variant = fighter.get("active_gear3_inflate")
+		_gimmick_telemetry["active_gear3_inflate"] = bool(g3) if g3 is bool else false
+		var g2: Variant = fighter.get("active_gear2_steam")
+		_gimmick_telemetry["active_gear2_steam"] = bool(g2) if g2 is bool else false
+
+		var zp: Variant = fighter.get("active_zed_shadow_pos")
+		_gimmick_telemetry["active_zed_shadow_pos"] = zp if zp is Vector3 else Vector3.ZERO
+		var zf: Variant = fighter.get("active_zed_shadow_facing")
+		_gimmick_telemetry["active_zed_shadow_facing"] = zf if zf is Vector3 else Vector3(0.0, 0.0, 1.0)
+		var zt: Variant = fighter.get("active_zed_shadow_timer")
+		_gimmick_telemetry["active_zed_shadow_timer"] = float(zt) if (zt is float or zt is int) else 0.0
+		var zat: Variant = fighter.get("active_zed_shadow_attack_timer")
+		_gimmick_telemetry["active_zed_shadow_attack_timer"] = float(zat) if (zat is float or zat is int) else 0.0
+
+		var lp: Variant = fighter.get("active_law_room_pos")
+		_gimmick_telemetry["active_law_room_pos"] = lp if lp is Vector3 else Vector3.ZERO
+		var lr: Variant = fighter.get("active_law_room_radius")
+		_gimmick_telemetry["active_law_room_radius"] = float(lr) if (lr is float or lr is int) else 5.2
+		var lt: Variant = fighter.get("active_law_room_timer")
+		_gimmick_telemetry["active_law_room_timer"] = float(lt) if (lt is float or lt is int) else 0.0
+
+		var mp: Variant = fighter.get("active_leesin_mark_target_pos")
+		_gimmick_telemetry["active_leesin_mark_target_pos"] = mp if mp is Vector3 else Vector3.ZERO
+		var mt: Variant = fighter.get("active_leesin_mark_timer")
+		_gimmick_telemetry["active_leesin_mark_timer"] = float(mt) if (mt is float or mt is int) else 0.0
+	else:
+		_gimmick_telemetry["active_rubber_stretch_len"] = 0.0
+		_gimmick_telemetry["active_rubber_limb"] = "right_arm"
+		_gimmick_telemetry["active_gear3_inflate"] = false
+		_gimmick_telemetry["active_gear2_steam"] = false
+		_gimmick_telemetry["active_zed_shadow_timer"] = 0.0
+		_gimmick_telemetry["active_law_room_timer"] = 0.0
+		_gimmick_telemetry["active_leesin_mark_timer"] = 0.0
+
+	if not _gimmick_preview.is_empty():
+		for k in _gimmick_preview:
+			_gimmick_telemetry[k] = _gimmick_preview[k]
 
 static func _acc_provides_own_full_hair(acc_id: int) -> bool:
 	return acc_id in [

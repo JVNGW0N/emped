@@ -290,6 +290,29 @@ func _run() -> void:
 			)
 			assert(diff >= 0.15, "Hit reactions %s and %s too similar (diff=%.3f)" % [a["kind"], b["kind"], diff])
 
+	# Verify Wave 15B additions: Lost Saga kneel/downed hitstun + HeroGimmickRig showcase pools + 3-beat recovery hold
+	p.sd_rig.set_hit_reaction("kneel", Vector3.BACK, 1.0)
+	for _kf in 8:
+		p.sd_rig.update_pose(0.02, FighterBase.State.STUNNED, true, 0.0, "", "", 0.0, "fist")
+	var hg_test := p.sd_rig.get_hero_gimmick_rig()
+	assert(hg_test != null and hg_test._kneel_halo_root.visible, "Lost Saga kneel hitstun must display stun halo")
+	assert(p.sd_rig.body_pivot.position.y >= -0.05, "Kneel hitstun must not sink body_pivot below floor")
+	p.sd_rig.set_hit_reaction("downed", Vector3.BACK, 1.0)
+	for _df in 6:
+		p.sd_rig.update_pose(0.02, FighterBase.State.DOWNED, true, 0.0, "", "", 0.0, "fist")
+	assert(p.sd_rig.body_pivot.rotation.x <= -1.0, "Downed hitstun must sprawl character horizontally")
+	p.sd_rig.set_hit_reaction("")
+	p.sd_rig.set_gimmick_preview({
+		"active_rubber_stretch_len": 3.8,
+		"active_rubber_limb": "right_arm",
+		"active_gear3_inflate": true,
+		"active_law_room_radius": 5.5,
+		"active_law_room_timer": 2.0,
+	})
+	p.sd_rig.update_pose(0.016, 4, true, 0.0, "active", "x2", 0.5, "fist", 0.5)
+	assert(hg_test._luffy_root.visible and hg_test._limb_haki_fists[0].visible and hg_test._law_root.visible, "HeroGimmickRig must activate rubber stretch & Law ROOM pools")
+	p.sd_rig.clear_gimmick_preview()
+
 	print("VERIFY_RIG_AND_BASICS_PASS: accs=%d acc_meshes=%d awk_meshes=%d basic_vfx_checks=%d motion_slots=%d hit_react_types=%d" % [
 		all_accs.size(), total_acc_meshes, total_awk_meshes, total_basic_checks, total_motion_slots_checked, react_sigs.size()
 	])

@@ -45,20 +45,20 @@ static func _get_motion_sync_table() -> Dictionary:
 			"air_x_s1": ["air_dive_kick", "chest", 6.0, 6.0, "ground_bounce"],
 		},
 		CSD.AccessoryId.RUBBER_FIST: {
-			"c1": ["jab_left", "left_hand", 6.6, 7.4, "light"],
-			"c2": ["cross_right", "right_hand", 7.8, 8.2, "light"],
-			"c3": ["rapid_flurry", "right_hand", 7.8, 8.4, "light"],
-			"c4": ["roundhouse_kick", "right_foot", 9.8, 10.2, "heavy"],
-			"c5": ["beam_cast", "chest", 10.0, 10.5, "knockback"],
-			"cx_branch": ["roundhouse_kick", "right_foot", 8.6, 9.2, "launch"],
-			"x1": ["cross_right", "right_hand", 9.2, 9.8, "heavy"],
-			"x2": ["uppercut_launch", "right_hand", 9.6, 10.2, "launch"],
-			"x3": ["beam_cast", "right_hand", 10.5, 11.0, "knockback"],
-			"x3_awk": ["overhead_slam", "right_hand", 11.0, 11.0, "knockback"],
-			"d_c": ["cross_right", "right_hand", 12.2, 13.0, "light"],
-			"d_x": ["dash_shoulder_ram", "chest", 14.5, 15.5, "knockback"],
-			"d_x_awk": ["overhead_slam", "right_hand", 15.5, 15.5, "knockback"],
-			"air_c": ["roundhouse_kick", "right_foot", 4.5, 5.0, "light"],
+			"c1": ["jab_left", "left_hand", 4.6, 5.4, "light"],
+			"c2": ["cross_right", "right_hand", 5.2, 5.8, "light"],
+			"c3": ["rapid_flurry", "right_hand", 5.4, 6.2, "heavy"],
+			"c4": ["roundhouse_kick", "right_foot", 5.8, 6.8, "heavy"],
+			"c5": ["beam_cast", "chest", 8.2, 9.0, "knockback"],
+			"cx_branch": ["roundhouse_kick", "right_foot", 7.2, 8.0, "launch"],
+			"x1": ["cross_right", "right_hand", 6.2, 7.0, "heavy"],
+			"x2": ["uppercut_launch", "right_hand", 7.4, 8.2, "launch"],
+			"x3": ["beam_cast", "right_hand", 8.5, 9.2, "knockback"],
+			"x3_awk": ["overhead_slam", "right_hand", 9.0, 9.5, "knockback"],
+			"d_c": ["cross_right", "right_hand", 10.2, 11.2, "light"],
+			"d_x": ["dash_shoulder_ram", "chest", 11.5, 12.5, "launch"],
+			"d_x_awk": ["overhead_slam", "right_hand", 12.0, 12.8, "launch"],
+			"air_c": ["roundhouse_kick", "right_foot", 4.2, 4.8, "light"],
 			"air_x": ["air_dive_kick", "right_foot", 3.5, 4.0, "ground_bounce"],
 		},
 		CSD.AccessoryId.WIND_KATANA: {
@@ -309,17 +309,17 @@ static func _get_motion_sync_table() -> Dictionary:
 		CSD.AccessoryId.LOL_ZED: {
 			"c1": ["jab_left", "left_hand", 4.5, 5.5, "light"],
 			"c2": ["cross_right", "right_hand", 5.5, 6.5, "light"],
-			"c3": ["kunai_throw", "right_hand", 3.5, 4.0, "light"],
-			"c4": ["spin_slash_360", "weapon_tip", 7.5, 8.5, "heavy"],
-			"c5": ["overhead_slam", "weapon_tip", 9.5, 10.5, "knockback"],
+			"c3": ["iaido_draw_slash", "weapon_tip", 5.8, 6.5, "light"],
+			"c4": ["spin_slash_360", "weapon_tip", 7.2, 8.2, "heavy"],
+			"c5": ["overhead_slam", "weapon_tip", 9.0, 10.0, "knockback"],
 			"cx_branch": ["uppercut_launch", "weapon_tip", 6.5, 7.5, "launch"],
-			"x1": ["cross_right", "weapon_tip", 6.5, 7.5, "heavy"],
+			"x1": ["cross_right", "weapon_tip", 6.2, 7.2, "heavy"],
 			"x2": ["uppercut_launch", "weapon_tip", 7.0, 8.0, "launch"],
 			"x3": ["iaido_draw_slash", "weapon_tip", 8.5, 9.5, "knockback"],
-			"d_c": ["spin_slash_360", "weapon_tip", 11.5, 12.5, "light"],
-			"d_x": ["iaido_draw_slash", "weapon_tip", 13.5, 15.0, "knockback"],
-			"air_c": ["kunai_throw", "right_hand", 2.5, 3.0, "light"],
-			"air_x": ["air_dive_kick", "right_foot", 9.0, 10.0, "ground_bounce"],
+			"d_c": ["spin_slash_360", "weapon_tip", 10.5, 11.5, "light"],
+			"d_x": ["iaido_draw_slash", "weapon_tip", 11.0, 12.0, "launch"],
+			"air_c": ["cross_right", "weapon_tip", 3.2, 3.8, "light"],
+			"air_x": ["air_dive_kick", "right_foot", 7.5, 8.5, "ground_bounce"],
 		},
 		CSD.AccessoryId.LOL_LUX: {
 			"c1": ["iaido_draw_slash", "weapon_tip", 3.0, 3.5, "light"],
@@ -606,30 +606,45 @@ static func customize_move(
 				elif is_ax:
 					_add_stats(mv, 1.2, 0.32)
 			else:
-				# Base Kaido
+				# Base Kaido: slow heavy 2-handed kanabo 3-hit focus + tight 2.15~2.35m reach + c2 kneel + 0.11s hitstop!
 				mv["fx_color"] = Color(0.62, 0.22, 0.96)
 				mv["acc_vfx_tag"] = "kaido_bagua"
 				_apply_slot_labels(
 					mv, slot_kind, step,
-					["팔재계 철봉 1타", "팔재계 철봉 2타", "뇌명 내리찍기!", "패기 꼬리 후리기!", "대위덕 팔재계 강타!"],
-					["뇌명 강타!", "대위덕 어퍼!"],
-					"뇌명 팔재계 돌진",
-					"대위덕 철봉 강습!",
+					["팔재계 철봉 1타", "팔재계 복부 강타!", "뇌명 내리찍기!", "패기 횡타 후리기!", "대위덕 팔재계 강타!"],
+					["뇌명 철봉 강타!", "대위덕 어퍼!"],
+					"뇌명 철봉 돌진타",
+					"대위덕 철봉 올려치기!",
 					"공중 철봉 내려치기",
 					"뇌명 철봉 낙하!"
 				)
-				_add_stats(mv, 1.5, 0.35, 1.02, 0.0, 0.06)
-				if is_c and step == 2:
-					_apply_multi_hit(mv, 2, 0.8)
+				_add_stats(mv, 1.5, 0.0, 1.18, 0.0, 0.06)
+				mv["hitstop_bonus"] = 0.022
+				mv["melee_reach"] = 2.35 if (step >= 4 or is_x or is_dx) else (2.25 if step >= 2 else 2.15)
+				mv["melee_width"] = 0.82
+				mv["melee_arc_dot"] = 0.12
+				if is_c and step == 1:
+					mv["hits"] = 1
+					mv["fighter_hit_reaction"] = "kneel"
+					mv["kneel_stagger"] = true
+					mv["kb_horiz"] = 0.52
+					mv["hitstun"] = 0.78
+				elif is_c and step == 2:
+					_apply_multi_hit(mv, 2, 0.0)
+					mv["damage"] = 1.6
 				elif is_c and step == 3:
-					_add_stats(mv, 0.8, 0.35, 1.0, 0.0, 0.06)
+					_add_stats(mv, 0.8, 0.0, 1.0, 0.0, 0.06)
 				elif is_c and step == 4:
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 8.2
 				elif is_x and step >= 1:
-					_tune_launcher(mv, 9.0, 0.84)
+					_tune_launcher(mv, 9.4, 0.86)
 				elif is_dx:
-					_add_stats(mv, 0.8, 0.18, 1.0, 2.2)
+					_tune_launcher(mv, 9.6, 0.92)
+			mv["hitstop_bonus"] = 0.022 if (not is_c or step >= 1) else 0.014
+			mv["melee_reach"] = float(mv.get("melee_reach", 2.25))
+			mv["melee_width"] = float(mv.get("melee_width", 0.82))
+			mv["melee_arc_dot"] = float(mv.get("melee_arc_dot", 0.12))
 
 		CSD.AccessoryId.LOL_LEESIN:
 			if is_awakened:
@@ -638,57 +653,75 @@ static func customize_move(
 				mv["acc_vfx_tag"] = "storm_dragon_leesin"
 				_apply_slot_labels(
 					mv, slot_kind, step,
-					["폭풍용 뇌전권", "전격 2연타!", "폭풍 선풍각!", "뇌룡 연환각!", "폭풍용 천뢰격!"],
-					["뇌룡 승룡각!", "천둥 용권 강타!"],
-					"뇌전 음파 대시킥!",
-					"폭풍용 뇌격 차기!",
+					["폭풍용 뇌전권", "폭풍 돌려차기", "폭풍 하단 쓸기!", "뇌룡 선풍각!", "폭풍용 천뢰격!"],
+					["뇌룡 무쇠 장타!", "천둥 승룡각!"],
+					"뇌전 음파 대시타!",
+					"폭풍용 승룡 올려차기!",
 					"공중 뇌전 연환각",
 					"폭풍용 낙뢰 강하!"
 				)
-				_add_stats(mv, 1.8, 0.28, 0.84)
-				if is_c and (step == 1 or step == 2):
-					_apply_multi_hit(mv, 2, 1.0)
+				_add_stats(mv, 1.6, 0.0, 0.80)
+				if is_c and step == 1:
+					_apply_multi_hit(mv, 2, 0.0)
+				elif is_c and step == 2:
+					mv["hits"] = 1
+					mv["fighter_hit_reaction"] = "kneel"
+					mv["kneel_stagger"] = true
+					mv["kb_horiz"] = 0.50
+					mv["hitstun"] = 0.78
+				elif is_c and step == 3:
+					_apply_multi_hit(mv, 2, 0.0)
 				elif is_c and step == 4:
 					mv["opens_chase"] = true
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 8.2
-					mv["kb_horiz"] = maxf(float(mv.get("kb_horiz", 9.0)), 13.5)
+					mv["kb_horiz"] = 13.5
 				elif is_x:
 					_tune_launcher(mv, 9.6, 0.86)
 				elif is_dc:
-					_add_stats(mv, 0.6, 0.22, 0.92)
+					_add_stats(mv, 0.6, 0.0, 0.90)
 				elif is_dx:
-					_add_stats(mv, 1.0, 0.20, 1.0, 3.6)
+					_tune_launcher(mv, 9.8, 0.94)
 					mv["opens_chase"] = true
-					mv["kb_horiz"] = maxf(float(mv.get("kb_horiz", 9.0)), 14.2)
 				elif is_ac:
-					_apply_multi_hit(mv, 2, 0.8)
+					_apply_multi_hit(mv, 2, 0.0)
 			else:
 				mv["fx_color"] = Color(1.0, 0.56, 0.16)
 				mv["acc_vfx_tag"] = "leesin_strike"
 				_apply_slot_labels(
 					mv, slot_kind, step,
-					["질풍권 1타", "방호 2연타!", "무쇠 선풍각!", "이연 돌려차기!", "용의 일격 피니시!"],
-					["승룡각!", "폭풍 회전각!"],
-					"음파 대시킥!",
-					"용의 분노 대시킥!",
+					["질풍 장타 1타", "고속 돌려차기", "하단 쓸기 (무릎 꿇기)!", "선풍 회오리 킥!", "용의 일격 피니시!"],
+					["무쇠 장타!", "용의 승룡각!"],
+					"음파 대시타!",
+					"승룡 올려차기!",
 					"공중 공명 발차기",
 					"폭풍 강하 급습각!"
 				)
-				_add_stats(mv, 0.6, 0.12, 0.88)
-				if is_c and (step == 1 or step == 2):
-					_apply_multi_hit(mv, 2, 0.7)
+				_add_stats(mv, 2.25, 0.0, 0.76)
+				if is_c and (step == 1 or step == 3):
+					_apply_multi_hit(mv, 2, 0.0)
+				elif is_c and step == 2:
+					mv["hits"] = 1
+					mv["fighter_hit_reaction"] = "kneel"
+					mv["kneel_stagger"] = true
+					mv["kb_horiz"] = 0.50
+					mv["hitstun"] = 0.76
 				elif is_c and step == 4:
 					mv["opens_chase"] = true
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 7.9
-					mv["kb_horiz"] = maxf(float(mv.get("kb_horiz", 8.0)), 12.8)
+					mv["kb_horiz"] = 12.8
 				elif is_x and step == 0:
-					_tune_launcher(mv, 8.8, 0.78)
+					_tune_launcher(mv, 9.2, 0.78)
 				elif is_dx:
-					_add_stats(mv, 0.8, 0.14, 1.0, 2.8)
+					_tune_launcher(mv, 9.6, 0.92)
 					mv["opens_chase"] = true
-					mv["kb_horiz"] = maxf(float(mv.get("kb_horiz", 8.0)), 13.5)
+			mv["melee_reach"] = 1.88 if (step >= 4 or is_x or is_dx) else (1.78 if step >= 2 else 1.66)
+			mv["melee_width"] = 0.72
+			mv["melee_arc_dot"] = 0.22
+			mv["radius"] = minf(float(mv.get("radius", 1.85)), 1.85)
+			if is_c and step <= 1:
+				mv["step_in_impulse"] = maxf(float(mv.get("step_in_impulse", 7.0)), 10.5)
 
 		CSD.AccessoryId.LOL_YASUO:
 			if is_awakened:
@@ -767,55 +800,62 @@ static func customize_move(
 				mv["acc_vfx_tag"] = "galaxy_zed"
 				_apply_slot_labels(
 					mv, slot_kind, step,
-					["코스믹 쌍단검!", "성운 회전 2연참!", "성운 표창!", "은하 차원 참격!", "성운 소멸 일섬!"],
-					["은하 차원 올려베기!", "블랙홀 절단참!"],
+					["코스믹 쌍단검 1타", "성운 회전 2연참!", "코스믹 그림자 교차 스텝!", "은하 쌍검 2연참!", "성운 소멸 일섬!"],
+					["은하 차원 횡베기!", "블랙홀 올려베기!"],
 					"성운 차원 대시참!",
-					"은하계 학살 돌진!",
-					"공중 성운 표창!",
+					"은하계 올려베기!",
+					"공중 성운 쌍검참!",
 					"코스믹 차원 강하!"
 				)
-				_add_stats(mv, 1.8, 0.32, 0.85)
+				_add_stats(mv, 1.8, 0.0, 0.82)
 				if is_c and (step == 0 or step == 1):
-					_apply_multi_hit(mv, 2, 1.0)
+					_apply_multi_hit(mv, 2, 0.0)
 				elif is_c and step == 2:
-					mv["spawns_projectile"] = true
+					mv["spawns_projectile"] = false
+					mv["zed_c3_shadow_step"] = true
 				elif is_c and step == 4:
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 8.2
 				elif is_x:
 					_tune_launcher(mv, 9.4, 0.84)
 				elif is_dc:
-					_apply_multi_hit(mv, 2, 0.8)
+					_apply_multi_hit(mv, 2, 0.0)
 				elif is_dx:
-					_add_stats(mv, 1.0, 0.20, 1.0, 2.8)
-				elif is_ac:
-					mv["spawns_projectile"] = true
+					_tune_launcher(mv, 9.6, 0.94)
 			else:
 				mv["fx_color"] = Color(0.92, 0.14, 0.46)
 				mv["acc_vfx_tag"] = "zed_shadow"
 				_apply_slot_labels(
 					mv, slot_kind, step,
-					["그림자 단검 1타", "쌍표창 회전!", "예리한 표창!", "그림자 교차 참격!", "그림자 처형 베기!"],
-					["그림자 교차 올려베기!", "암살자 분신 강타!"],
+					["쌍수 암살검 1타", "고속 쌍검 2연참!", "그림자 교차 스텝!", "그림자 X자 참격!", "그림자 처형 베기!"],
+					["그림자 급소 베기!", "암살자 올려베기!"],
 					"그림자 베기 돌진",
-					"살아있는 그림자 일섬!",
-					"공중 예리한 표창!",
+					"살아있는 그림자 띄우기!",
+					"공중 쌍검 참격!",
 					"그림자 급습 낙하!"
 				)
-				_add_stats(mv, 0.6, 0.16, 0.86)
+				_add_stats(mv, 2.15, 0.0, 0.77)
 				if is_c and step == 1:
-					_apply_multi_hit(mv, 2, 0.6)
+					_apply_multi_hit(mv, 2, 0.0)
 				elif is_c and step == 2:
-					mv["spawns_projectile"] = true
+					mv["spawns_projectile"] = false
+					mv["zed_c3_shadow_step"] = true
 				elif is_c and step == 4:
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 7.9
 				elif is_x and step == 0:
-					_tune_launcher(mv, 8.6, 0.76)
+					_tune_launcher(mv, 9.0, 0.76)
 				elif is_dc:
-					_apply_multi_hit(mv, 2, 0.5)
-				elif is_ac:
-					mv["spawns_projectile"] = true
+					_apply_multi_hit(mv, 2, 0.0)
+				elif is_dx:
+					_tune_launcher(mv, 9.4, 0.92)
+			mv["spawns_projectile"] = false
+			mv["melee_reach"] = 1.92 if (step >= 3 or is_x or is_dx) else (1.82 if step >= 1 else 1.72)
+			mv["melee_width"] = 0.72
+			mv["melee_arc_dot"] = 0.20
+			mv["radius"] = minf(float(mv.get("radius", 1.9)), 1.90)
+			if is_c and step <= 1:
+				mv["step_in_impulse"] = maxf(float(mv.get("step_in_impulse", 7.0)), 10.5)
 
 		CSD.AccessoryId.LOL_LUX:
 			if is_awakened:
@@ -879,18 +919,22 @@ static func customize_move(
 				mv["acc_vfx_tag"] = "gear5_punch"
 				_apply_slot_labels(
 					mv, slot_kind, step,
-					["기어5 하얀 펀치", "하얀 도넛 2연타!", "하얀 개틀링 3연타!", "니카 자이언트 스탬프!", "하얀 별 바주카!"],
-					["니카 자이언트 어퍼!", "하얀 도넛 자이언트 스탬프!"],
-					"기어5 하얀 로켓!",
-					"태양신 자이언트 스탬프!",
+					["기어5 하얀 피스톨", "하얀 고무 채찍!", "하얀 배틀 액스 (무릎 꿇기)!", "하얀 제트 개틀링!", "니카 자이언트 바주카!"],
+					["기어3·5 자이언트 횡타!", "하얀 자이언트 어퍼!"],
+					"기어5 하얀 제트 피스톨!",
+					"태양신 자이언트 올려치기!",
 					"공중 하얀 채찍 킥",
 					"기어5 자이언트 풋 스탬프!"
 				)
-				_add_stats(mv, 2.0, 0.65, 0.92)
-				if is_c and step == 1:
-					_apply_multi_hit(mv, 2, 1.0)
-				elif is_c and step == 2:
-					_apply_multi_hit(mv, 3, 1.4)
+				_add_stats(mv, 2.0, 0.0, 0.90)
+				if is_c and step == 2:
+					mv["hits"] = 1
+					mv["fighter_hit_reaction"] = "kneel"
+					mv["kneel_stagger"] = true
+					mv["kb_horiz"] = 0.52
+					mv["hitstun"] = 0.80
+				elif is_c and step == 3:
+					_apply_multi_hit(mv, 3, 0.0)
 				elif is_c and step == 4:
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 8.5
@@ -899,32 +943,78 @@ static func customize_move(
 					if step >= 1:
 						mv["breaks_guard"] = true
 				elif is_dx:
-					_add_stats(mv, 1.2, 0.25, 1.0, 3.2)
+					_tune_launcher(mv, 9.8, 0.94)
 					mv["breaks_guard"] = true
 			else:
 				mv["fx_color"] = Color(1.0, 0.30, 0.24)
 				mv["acc_vfx_tag"] = "rubber_stretch"
 				_apply_slot_labels(
 					mv, slot_kind, step,
-					["고무 신축 펀치 1타", "고무 채찍 연타", "고무 개틀링 3연타!", "고무 스탬프!", "고무 바주카 피니시!"],
-					["기어2 제트 어퍼!", "고무 배틀 액스!"],
-					"고무 제트 피스톨!",
-					"고무 로켓 돌진!",
+					["고무고무 피스톨 1타", "고무고무 채찍 후리기", "고무고무 도끼 (무릎 꿇기)!", "고무고무 제트 개틀링!", "기어3 고무 바주카!"],
+					["기어3 거인 횡펀치!", "기어3 자이언트 어퍼!"],
+					"기어2 제트 피스톨!",
+					"고무 로켓 어퍼!",
 					"공중 고무 채찍 킥",
-					"고무 도끼 낙하!"
+					"기어3 거인 도끼 낙하!"
 				)
-				_add_stats(mv, 0.7, 0.50, 0.96)
+				_add_stats(mv, -1.05, 0.0, 1.16)
 				if is_c and step == 1:
-					_add_stats(mv, 0.4, 0.35)
+					_add_stats(mv, 0.0, 0.0)
 				elif is_c and step == 2:
-					_apply_multi_hit(mv, 3, 0.8)
+					mv["hits"] = 1
+					mv["fighter_hit_reaction"] = "kneel"
+					mv["kneel_stagger"] = true
+					mv["kb_horiz"] = 0.50
+					mv["hitstun"] = 0.76
+				elif is_c and step == 3:
+					_apply_multi_hit(mv, 3, 0.0)
 				elif is_c and step == 4:
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 8.3
 				elif is_x and step == 0:
-					_tune_launcher(mv, 8.8, 0.78)
+					_tune_launcher(mv, 9.2, 0.78)
 				elif is_dx:
-					_add_stats(mv, 0.8, 0.20, 1.0, 2.6)
+					_tune_launcher(mv, 9.6, 0.92)
+			mv["hitbox_shape"] = "line_stretch"
+			if is_c:
+				var stretch_table := [2.65, 2.95, 3.25, 3.15, 3.50]
+				var limb_table := ["right_arm", "left_arm", "right_leg", "both_arms", "both_arms"]
+				var wid_table := [0.54, 0.58, 0.62, 0.66, 0.70]
+				var ci := clampi(step, 0, 4)
+				mv["melee_reach"] = stretch_table[ci]
+				mv["melee_line_width"] = wid_table[ci]
+				mv["rubber_limb"] = limb_table[ci]
+				mv["gear2_steam"] = (ci >= 3)
+				mv["gear3_inflate"] = (ci >= 4)
+				mv["recovery"] = float(mv.get("recovery", 0.24)) + 0.045
+			elif is_x:
+				mv["melee_reach"] = 3.55 if step >= 2 else (3.25 if step == 1 else 3.05)
+				mv["melee_line_width"] = 0.70
+				mv["rubber_limb"] = "both_arms" if step >= 2 else "right_arm"
+				mv["gear3_inflate"] = true
+				mv["gear2_steam"] = false
+				mv["recovery"] = float(mv.get("recovery", 0.28)) + 0.050
+			elif is_dc:
+				mv["melee_reach"] = 3.10
+				mv["melee_line_width"] = 0.62
+				mv["rubber_limb"] = "right_arm"
+				mv["gear2_steam"] = true
+				mv["gear3_inflate"] = false
+			elif is_dx:
+				mv["melee_reach"] = 3.40
+				mv["melee_line_width"] = 0.68
+				mv["rubber_limb"] = "both_arms"
+				mv["gear2_steam"] = true
+				mv["gear3_inflate"] = false
+			elif is_ac:
+				mv["melee_reach"] = 2.85
+				mv["melee_line_width"] = 0.65
+				mv["rubber_limb"] = "right_leg"
+			elif is_ax:
+				mv["melee_reach"] = 3.25
+				mv["melee_line_width"] = 0.72
+				mv["rubber_limb"] = "right_leg"
+				mv["gear3_inflate"] = true
 
 		CSD.AccessoryId.WIND_KATANA:
 			if is_awakened:
@@ -1038,20 +1128,24 @@ static func customize_move(
 				mv["acc_vfx_tag"] = "shanks_emperor"
 				_apply_slot_labels(
 					mv, slot_kind, step,
-					["패왕색 적패 일섬", "황제 패기 2연참!", "신피 검기 참격!", "패왕색 공간 절단!", "황제 일격 피니시!"],
-					["패왕색 천상 올려베기!", "적패 가드 분쇄참!"],
-					"적패 초고속 일섬!",
-					"신피 돌진 참격!",
+					["패왕색 발도 일섬", "적패 고속 2연참!", "패왕색 위압 (무릎 꿇기)!", "그리폰 가로 절단!", "황제 일격 피니시!"],
+					["패왕색 발도 횡참!", "패왕색 올려베기!"],
+					"적패 발도 대시참!",
+					"신피 올려베기!",
 					"공중 적패 검기!",
 					"패왕색 뇌명 강하참!"
 				)
-				_add_stats(mv, 2.3, 0.48, 0.90, 0.0, 0.08)
+				_add_stats(mv, 2.3, 0.0, 0.90, 0.0, 0.08)
 				if is_c and step == 1:
-					_apply_multi_hit(mv, 2, 1.2)
+					_apply_multi_hit(mv, 2, 0.0)
 				elif is_c and step == 2:
-					mv["spawns_projectile"] = true
+					mv["spawns_projectile"] = false
+					mv["fighter_hit_reaction"] = "kneel"
+					mv["kneel_stagger"] = true
+					mv["kb_horiz"] = 0.45
+					mv["hitstun"] = 0.80
 				elif is_c and step == 3:
-					_add_stats(mv, 1.0, 0.35, 1.0, 0.0, 0.06)
+					_add_stats(mv, 1.0, 0.0, 1.0, 0.0, 0.06)
 				elif is_c and step == 4:
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 8.3
@@ -1061,34 +1155,43 @@ static func customize_move(
 					if step >= 1:
 						mv["breaks_guard"] = true
 				elif is_dc:
-					_apply_multi_hit(mv, 2, 0.9)
+					_apply_multi_hit(mv, 2, 0.0)
 				elif is_dx:
-					_add_stats(mv, 1.2, 0.24, 1.0, 3.6)
+					_tune_launcher(mv, 9.8, 0.94)
 					mv["breaks_guard"] = true
 			else:
 				mv["fx_color"] = Color(0.96, 0.14, 0.26)
 				mv["acc_vfx_tag"] = "shanks_haki"
 				_apply_slot_labels(
 					mv, slot_kind, step,
-					["그리폰 패기 베기 1타", "적패 고속 2연참!", "패왕색 진격 베기!", "그리폰 가로 일섬!", "적패 패왕 강타!"],
-					["그리폰 패기 올려베기!", "패왕색 일도양단!"],
-					"그리폰 패기 대시참",
-					"적패 패기 돌진 일섬!",
+					["그리폰 발도 베기", "적패 고속 2연참!", "패왕색 위압 (무릎 꿇기)!", "그리폰 납도 일섬!", "적패 패왕 강타!"],
+					["패왕색 횡베기!", "패왕색 올려베기!"],
+					"그리폰 발도 대시참",
+					"적패 올려베기!",
 					"공중 그리폰 패기참",
 					"패왕색 천격 강하!"
 				)
-				_add_stats(mv, 1.2, 0.32, 0.94, 0.0, 0.05)
+				_add_stats(mv, 1.2, 0.0, 0.92, 0.0, 0.05)
 				if is_c and step == 1:
-					_apply_multi_hit(mv, 2, 0.7)
+					_apply_multi_hit(mv, 2, 0.0)
+				elif is_c and step == 2:
+					mv["fighter_hit_reaction"] = "kneel"
+					mv["kneel_stagger"] = true
+					mv["kb_horiz"] = 0.45
+					mv["hitstun"] = 0.78
 				elif is_c and step == 3:
-					_add_stats(mv, 0.7, 0.32, 1.0, 0.0, 0.05)
+					_add_stats(mv, 0.7, 0.0, 1.0, 0.0, 0.05)
 				elif is_c and step == 4:
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 8.1
 				elif is_x:
-					_tune_launcher(mv, 9.0, 0.82)
+					_tune_launcher(mv, 9.4, 0.82)
 				elif is_dx:
-					_add_stats(mv, 0.8, 0.18, 1.0, 2.8)
+					_tune_launcher(mv, 9.6, 0.92)
+			mv["melee_reach"] = 2.30 if (step >= 4 or is_x or is_dx) else (2.22 if step >= 2 else 2.10)
+			mv["melee_width"] = 0.76
+			mv["melee_arc_dot"] = 0.16
+			mv["radius"] = minf(float(mv.get("radius", 2.2)), 2.25)
 
 		CSD.AccessoryId.OP_LAW:
 			if is_awakened:
@@ -1096,18 +1199,23 @@ static func customize_move(
 				mv["acc_vfx_tag"] = "law_kroom"
 				_apply_slot_labels(
 					mv, slot_kind, step,
-					["K-ROOM 외과 절단", "K-ROOM 진동 2연참!", "쇼크 윌리 충격파!", "K-ROOM 장리치 관통!", "아네스시어 폭발참!"],
-					["K-ROOM 충격 올려치기!", "쇼크 윌리 지반 파쇄!"],
+					["키코쿠 외과 찌르기", "카운터 쇼크 (무릎 꿇기)!", "K-ROOM 외과 절개!", "K-ROOM 장리치 참격!", "아네스시어 폭발참!"],
+					["K-ROOM 앰퓨테이트 절단!", "쇼크 윌리 올려치기!"],
 					"K-ROOM 아네스시어 찌르기!",
-					"K-ROOM 충격파 돌진!",
+					"K-ROOM 충격 올려치기!",
 					"공중 K-ROOM 공간 절단",
 					"K-ROOM 외과 충격 강하!"
 				)
-				_add_stats(mv, 2.0, 0.68, 0.92)
+				_add_stats(mv, 2.0, 0.0, 0.90)
 				if is_c and step == 1:
-					_apply_multi_hit(mv, 2, 1.1)
+					mv["hits"] = 1
+					mv["fighter_hit_reaction"] = "kneel"
+					mv["kneel_stagger"] = true
+					mv["kb_horiz"] = 0.50
+					mv["hitstun"] = 0.78
 				elif is_c and step == 2:
-					mv["spawns_projectile"] = true
+					mv["spawns_projectile"] = false
+					_apply_multi_hit(mv, 2, 0.0)
 				elif is_c and step == 4:
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 8.2
@@ -1116,33 +1224,45 @@ static func customize_move(
 					if step >= 1:
 						mv["breaks_guard"] = true
 				elif is_dc:
-					_add_stats(mv, 0.6, 0.26)
+					_add_stats(mv, 0.6, 0.0)
 				elif is_dx:
-					_add_stats(mv, 1.0, 0.25, 1.0, 3.0)
+					_tune_launcher(mv, 9.8, 0.94)
 			else:
 				mv["fx_color"] = Color(0.22, 0.92, 1.0)
 				mv["acc_vfx_tag"] = "law_room"
 				_apply_slot_labels(
 					mv, slot_kind, step,
-					["키코쿠 장리치 절단", "ROOM 외과 베기", "심장 압박 메스!", "ROOM 공간 절단!", "라디오 나이프 피니시!"],
-					["ROOM 택트 올려치기!", "키코쿠 관통 찌르기!"],
-					"샴블즈 고속 찌르기",
-					"인젝션 대시 관통!",
-					"공중 키코쿠 장리치 베기",
+					["키코쿠 정밀 찌르기", "카운터 쇼크 (무릎 꿇기)!", "대각 외과 절개!", "키코쿠 회전 참격!", "라디오 나이프 피니시!"],
+					["ROOM 앰퓨테이트!", "ROOM 택트 올려치기!"],
+					"샴블즈 정밀 찌르기",
+					"인젝션 올려치기!",
+					"공중 키코쿠 절단 베기",
 					"ROOM 메스 강하 절단!"
 				)
-				_add_stats(mv, 0.8, 0.48, 0.95)
-				if is_c and step == 2:
-					_apply_multi_hit(mv, 2, 0.7)
+				_add_stats(mv, 0.8, 0.0, 0.92)
+				if is_c and step == 1:
+					mv["fighter_hit_reaction"] = "kneel"
+					mv["kneel_stagger"] = true
+					mv["kb_horiz"] = 0.50
+					mv["hitstun"] = 0.76
+				elif is_c and step == 2:
+					_apply_multi_hit(mv, 2, 0.0)
 				elif is_c and step == 3:
 					mv["opens_chase"] = true
 				elif is_c and step == 4:
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 8.0
 				elif is_x and step == 0:
-					_tune_launcher(mv, 8.8, 0.80)
+					_tune_launcher(mv, 9.2, 0.80)
 				elif is_dc:
-					_add_stats(mv, 0.4, 0.20)
+					_add_stats(mv, 0.4, 0.0)
+				elif is_dx:
+					_tune_launcher(mv, 9.6, 0.92)
+			mv["spawns_projectile"] = false
+			mv["melee_reach"] = 2.25 if (step >= 4 or is_x or is_dx) else (2.15 if step >= 2 else 2.05)
+			mv["melee_width"] = 0.72
+			mv["melee_arc_dot"] = 0.16
+			mv["radius"] = minf(float(mv.get("radius", 2.15)), 2.20)
 
 		CSD.AccessoryId.ADMIRAL_MAGMA:
 			if is_awakened:
@@ -1712,6 +1832,48 @@ static func customize_move(
 			var x_max: float = 5.4 if archetype == "ranged" else 6.5
 			mv["damage"] = snappedf(clampf(cur_dmg, 4.0, x_max), 0.1)
 
+	# Wave 15A: Tighten oversized Legacy/Generic melee reach + Lost Saga sticky KB, kneel linkers & 3-beat recovery clarity
+	if not mv.has("melee_reach"):
+		mv["radius"] = snappedf(clampf(float(mv.get("radius", 2.2)) * 0.72, 1.45, 2.35), 0.05)
+	if acc_id == CSD.AccessoryId.OP_KAIDO and is_c and step < 4:
+		mv["windup"] = clampf(maxf(float(mv.get("windup", 0.10)), 0.105), 0.105, 0.155)
+	if is_c and step < 4:
+		mv["kb_vert"] = 0.0
+		mv["causes_knockdown"] = false
+		if not bool(mv.get("opens_chase", false)) or acc_id != CSD.AccessoryId.LOL_YASUO:
+			var tgt_kbh: float = 0.50 if bool(mv.get("kneel_stagger", false)) else clampf(float(mv.get("kb_horiz", 0.85)), 0.50, 1.45)
+			mv["kb_horiz"] = tgt_kbh
+		mv["hitstun"] = maxf(float(mv.get("hitstun", 0.54)), 0.54)
+		mv["recovery"] = clampf(float(mv.get("recovery", 0.22)), 0.21, 0.29)
+	elif is_c and step >= 4:
+		mv["kb_horiz"] = clampf(float(mv.get("kb_horiz", 12.8)), 10.5, 14.5)
+		mv["kb_vert"] = clampf(float(mv.get("kb_vert", 4.8)), 4.2, 6.0)
+		mv["causes_knockdown"] = true
+		mv["recovery"] = clampf(float(mv.get("recovery", 0.30)), 0.26, 0.34)
+	elif is_dc:
+		mv["kb_horiz"] = 0.54
+		mv["kb_vert"] = 0.0
+		mv["causes_knockdown"] = false
+		mv["hitstun"] = clampf(float(mv.get("hitstun", 0.78)), 0.72, 0.88)
+		mv["fighter_hit_reaction"] = "kneel"
+		mv["kneel_stagger"] = true
+		mv["recovery"] = clampf(float(mv.get("recovery", 0.24)), 0.22, 0.30)
+	elif is_dx:
+		mv["kb_horiz"] = clampf(float(mv.get("kb_horiz", 1.1)), 0.70, 1.40)
+		mv["kb_vert"] = clampf(float(mv.get("kb_vert", 9.6)), 9.2, 10.4)
+		mv["opens_chase"] = true
+		mv["causes_knockdown"] = false
+		mv["causes_bounce"] = false
+		mv["hitstun"] = maxf(float(mv.get("hitstun", 0.96)), 0.94)
+		mv["recovery"] = clampf(float(mv.get("recovery", 0.28)), 0.25, 0.34)
+	elif is_ac:
+		mv["kb_horiz"] = clampf(float(mv.get("kb_horiz", 1.1)), 0.50, 1.50)
+		mv["causes_knockdown"] = false
+		mv["recovery"] = clampf(float(mv.get("recovery", 0.24)), 0.21, 0.30)
+	elif is_ax:
+		mv["kb_horiz"] = clampf(float(mv.get("kb_horiz", 1.4)), 0.50, 1.80)
+		mv["recovery"] = clampf(float(mv.get("recovery", 0.28)), 0.24, 0.34)
+
 	resolve_motion_sync(mv, acc_id, _slot_key_from_parts(slot_kind, step), is_awakened, awakening_stage)
 	return mv
 
@@ -2279,7 +2441,7 @@ static func _epic_x3_profile(acc_id: int, is_awakened: bool, awakening_stage: in
 					"x2": "승룡화염 어퍼!",
 					"x3": "강삼제 뇌명 내려찍기!",
 					"cx": "패왕색 뇌명 올려치기!",
-					"x3_break": true, "x3_proj": false, "x3_hits": 2, "x3_kbh": 11.5, "x3_kbv": 4.2, "x3_rad": 3.4, "x3_bounce": true, "x3_bounce_vy": 8.4,
+					"x3_break": true, "x3_proj": false, "x3_hits": 2, "x3_kbh": 14.0, "x3_kbv": 4.4, "x3_rad": 2.35, "x3_bounce": true, "x3_bounce_vy": 8.4,
 				}
 			elif is_awakened:
 				return {
@@ -2287,14 +2449,14 @@ static func _epic_x3_profile(acc_id: int, is_awakened: bool, awakening_stage: in
 					"x2": "청룡 용꼬리 올려치기!",
 					"x3": "열식 화염 포효 강타!",
 					"cx": "염운 회전 꼬리치기!",
-					"x3_break": true, "x3_proj": true, "x3_hits": 1, "x3_kbh": 11.0, "x3_kbv": 5.0, "x3_rad": 3.5,
+					"x3_break": true, "x3_proj": true, "x3_hits": 1, "x3_kbh": 13.6, "x3_kbv": 5.0, "x3_rad": 2.35,
 				}
 			return {
-				"x1": "팔재계 횡강타!",
+				"x1": "팔재계 복부 타격 (무릎 꿇기)!",
 				"x2": "대위덕 어퍼 띄우기!",
 				"x3": "뇌명 철봉 내려찍기!",
 				"cx": "팔재계 쇄도 올려치기!",
-				"x3_break": true, "x3_proj": false, "x3_hits": 1, "x3_kbh": 10.5, "x3_kbv": 3.8, "x3_rad": 3.0, "x3_bounce": true, "x3_bounce_vy": 8.2,
+				"x3_break": true, "x3_proj": false, "x3_hits": 1, "x3_kbh": 14.0, "x3_kbv": 4.6, "x3_rad": 2.35, "x3_bounce": true, "x3_bounce_vy": 8.2,
 			}
 		CSD.AccessoryId.NARUTO_ITACHI:
 			if is_awakened:
@@ -2322,19 +2484,19 @@ static func _epic_x3_profile(acc_id: int, is_awakened: bool, awakening_stage: in
 			}
 		CSD.AccessoryId.RUBBER_FIST:
 			return {
-				"x1": "기어5 자이언트 횡펀치!" if is_awakened else "고무고무 채찍 횡타!",
-				"x2": "니카 도넛 어퍼 띄우기!" if is_awakened else "고무고무 라이플 올려치기!",
+				"x1": "기어5 자이언트 횡펀치!" if is_awakened else "기어3 거인 주먹 (무릎 꿇기)!",
+				"x2": "니카 도넛 어퍼 띄우기!" if is_awakened else "기어3 자이언트 어퍼!",
 				"x3": "태양신 자이언트 스탬프!" if is_awakened else "고무고무 쌍팔 바주카!",
 				"cx": "고무고무 도끼 올려치기!",
-				"x3_break": true, "x3_proj": false, "x3_hits": 1, "x3_kbh": 11.4, "x3_kbv": 4.6, "x3_rad": 3.2, "x3_bounce": true, "x3_bounce_vy": 8.5 if is_awakened else 8.3,
+				"x3_break": true, "x3_proj": false, "x3_hits": 1, "x3_kbh": 13.4, "x3_kbv": 4.8, "x3_rad": 2.4, "x3_bounce": true, "x3_bounce_vy": 8.5 if is_awakened else 8.3,
 			}
 		CSD.AccessoryId.LOL_LEESIN:
 			return {
-				"x1": "폭풍용 뇌전 장타!" if is_awakened else "방호 무쇠 장타!",
+				"x1": "폭풍용 뇌전 장타!" if is_awakened else "방호 무쇠 장타 (무릎 꿇기)!",
 				"x2": "폭풍 뇌룡 승룡각!" if is_awakened else "용의 승룡각 띄우기!",
 				"x3": "폭풍용 낙뢰 찍기!" if is_awakened else "용의 발꿈치 바운스 킥!",
 				"cx": "폭풍 돌려차기 파생!" if is_awakened else "선풍각 올려차기!",
-				"x3_break": is_awakened, "x3_proj": false, "x3_hits": 2 if is_awakened else 1, "x3_kbh": 11.8, "x3_kbv": 4.8, "x3_rad": 2.8, "x3_bounce": true, "x3_bounce_vy": 8.2,
+				"x3_break": is_awakened, "x3_proj": false, "x3_hits": 2 if is_awakened else 1, "x3_kbh": 12.8, "x3_kbv": 4.8, "x3_rad": 1.68, "x3_bounce": true, "x3_bounce_vy": 8.2,
 			}
 		CSD.AccessoryId.LOL_YASUO:
 			return {
@@ -2342,15 +2504,15 @@ static func _epic_x3_profile(acc_id: int, is_awakened: bool, awakening_stage: in
 				"x2": "흑염 용권 올려베기!" if is_awakened else "풍신 회오리 올려베기!",
 				"x3": "어둠의 인도자 흑염 회오리!" if is_awakened else "강철 폭풍 회오리 발사!",
 				"cx": "질풍 역베기 파생!",
-				"x3_break": is_awakened, "x3_proj": true, "x3_hits": 1, "x3_kbh": 9.8, "x3_kbv": 6.2, "x3_rad": 3.0,
+				"x3_break": is_awakened, "x3_proj": true, "x3_hits": 1, "x3_kbh": 12.2, "x3_kbv": 6.2, "x3_rad": 2.1,
 			}
 		CSD.AccessoryId.LOL_ZED:
 			return {
-				"x1": "코스믹 쌍단검 교차베기!" if is_awakened else "그림자 교차 베기!",
+				"x1": "코스믹 쌍단검 교차베기!" if is_awakened else "그림자 급소 베기!",
 				"x2": "성운 올려베기!" if is_awakened else "그림자 올려베기!",
-				"x3": "은하계 학살자 표식 폭발!" if is_awakened else "그림자 3연 표창 파쇄!",
+				"x3": "은하계 학살자 표식 폭발!" if is_awakened else "그림자 교차 처형참!",
 				"cx": "그림자 분신 협공 베기!",
-				"x3_break": false, "x3_proj": true, "x3_hits": 2, "x3_kbh": 10.2, "x3_kbv": 4.2, "x3_rad": 2.9,
+				"x3_break": false, "x3_proj": false, "x3_hits": 2, "x3_kbh": 12.4, "x3_kbv": 4.4, "x3_rad": 1.75,
 			}
 		CSD.AccessoryId.LOL_LUX:
 			return {
@@ -2386,19 +2548,19 @@ static func _epic_x3_profile(acc_id: int, is_awakened: bool, awakening_stage: in
 			}
 		CSD.AccessoryId.OP_SHANKS:
 			return {
-				"x1": "그리폰 패기 횡참!",
+				"x1": "패왕색 발도 압박 (무릎 꿇기)!",
 				"x2": "적패 올려베기!",
 				"x3": "패왕색 일섬 파쇄!",
 				"cx": "패기 발도 올려베기!",
-				"x3_break": true, "x3_proj": true, "x3_hits": 1, "x3_kbh": 11.4, "x3_kbv": 4.6, "x3_rad": 3.1,
+				"x3_break": true, "x3_proj": false, "x3_hits": 1, "x3_kbh": 13.8, "x3_kbv": 4.6, "x3_rad": 2.30,
 			}
 		CSD.AccessoryId.OP_LAW:
 			return {
-				"x1": "키코쿠 장거리 횡절단!",
+				"x1": "키코쿠 정밀 절단 (무릎 꿇기)!",
 				"x2": "ROOM 텍트 지반 융기!",
 				"x3": "K-ROOM 외과 충격 찌르기!" if is_awakened else "ROOM 라디오 절단!",
 				"cx": "ROOM 절단 올려베기!",
-				"x3_break": false, "x3_proj": false, "x3_hits": 2, "x3_kbh": 10.2, "x3_kbv": 5.4, "x3_rad": 3.3,
+				"x3_break": false, "x3_proj": false, "x3_hits": 2, "x3_kbh": 13.0, "x3_kbv": 5.2, "x3_rad": 2.25,
 			}
 		CSD.AccessoryId.ADMIRAL_MAGMA:
 			return {
@@ -2481,13 +2643,16 @@ static func get_c_combo_chain(
 		mv["id"] = "c%d" % (step + 1)
 		if step < count - 1:
 			if not bool(mv.get("opens_chase", false)) or acc_id != CSD.AccessoryId.LOL_YASUO:
-				mv["kb_horiz"] = minf(float(mv.get("kb_horiz", 0.9)), 1.05)
+				if bool(mv.get("kneel_stagger", false)):
+					mv["kb_horiz"] = minf(float(mv.get("kb_horiz", 0.50)), 0.55)
+				else:
+					mv["kb_horiz"] = clampf(float(mv.get("kb_horiz", 0.80)), 0.50, 1.45)
 				mv["kb_vert"] = 0.0
-			mv["hitstun"] = maxf(float(mv.get("hitstun", 0.50)), 0.52)
+			mv["hitstun"] = maxf(float(mv.get("hitstun", 0.54)), 0.54)
 			mv["causes_knockdown"] = false
 		else:
-			mv["kb_horiz"] = maxf(float(mv.get("kb_horiz", 12.0)), 12.0)
-			mv["kb_vert"] = maxf(float(mv.get("kb_vert", 4.4)), 4.4)
+			mv["kb_horiz"] = clampf(float(mv.get("kb_horiz", 13.0)), 10.5, 14.5)
+			mv["kb_vert"] = clampf(float(mv.get("kb_vert", 4.8)), 4.2, 6.0)
 			mv["causes_knockdown"] = true
 		out.append(mv)
 	return out
@@ -2503,21 +2668,24 @@ static func get_x_combo_chain(
 	var tmpl: Dictionary = base_x_list[0] if not base_x_list.is_empty() else {}
 	var prof: Dictionary = _epic_x3_profile(acc_id, is_awakened, awakening_stage)
 
-	# X1: Heavy Stagger Starter (keeps opponent grounded & staggered for X2 / Z-skill confirm!)
+	# X1: Lost Saga Kneel Stagger Starter (keeps opponent kneeling in place right in front for X2 / Z-skill confirm!)
 	var x1: Dictionary = customize_move(tmpl, acc_id, "x", 0, is_awakened, awakening_stage, acc_col)
 	x1["id"] = "x1"
 	x1["label"] = str(prof["x1"])
 	x1["damage"] = snappedf(clampf(float(x1.get("damage", 4.6)) * 0.92, 4.0, 5.2), 0.1)
 	x1["windup"] = clampf(float(x1.get("windup", 0.13)), 0.09, 0.16)
 	x1["active"] = 0.16
-	x1["recovery"] = 0.24
-	x1["kb_horiz"] = 1.9
-	x1["kb_vert"] = 2.0
-	x1["hitstun"] = 0.82
+	x1["recovery"] = 0.25
+	x1["kb_horiz"] = 0.50
+	x1["kb_vert"] = 0.0
+	x1["hitstun"] = 0.80
+	x1["fighter_hit_reaction"] = "kneel"
+	x1["kneel_stagger"] = true
+	x1["causes_knockdown"] = false
 	x1["opens_chase"] = false
 	x1["spawns_projectile"] = false
 
-	# X2: Epic Launcher (high vertical launch + opens_chase for air combo / X3 bounce!)
+	# X2: Epic Vertical Launcher (tight 0.7..1.4 horiz, 9.2..10.4 vert + opens_chase!)
 	var x2_base: Dictionary = base_x_list[1] if base_x_list.size() >= 2 else tmpl
 	var x2: Dictionary = customize_move(x2_base, acc_id, "x", 1, is_awakened, awakening_stage, acc_col)
 	x2["id"] = "x2"
@@ -2526,12 +2694,12 @@ static func get_x_combo_chain(
 	x2["windup"] = clampf(float(x2.get("windup", 0.12)), 0.09, 0.16)
 	x2["active"] = 0.20
 	x2["recovery"] = 0.28
-	x2["kb_horiz"] = 1.6
-	x2["kb_vert"] = maxf(9.6, float(x2.get("kb_vert", 9.6)))
+	x2["kb_horiz"] = 1.0
+	x2["kb_vert"] = clampf(maxf(9.4, float(x2.get("kb_vert", 9.8))), 9.2, 10.4)
 	x2["hitstun"] = maxf(0.98, float(x2.get("hitstun", 0.98)))
 	x2["opens_chase"] = true
 
-	# X3: Epic Character-Signature Finisher (bounce slam / projectile wave / multi-hit cleave!)
+	# X3: Epic Character-Signature Finisher (10.5..14.5 knockback finisher!)
 	var x3: Dictionary = customize_move(tmpl, acc_id, "x", 2, is_awakened, awakening_stage, acc_col)
 	x3["id"] = "x3"
 	x3["label"] = str(prof["x3"])
@@ -2541,10 +2709,11 @@ static func get_x_combo_chain(
 	x3["windup"] = 0.14
 	x3["active"] = 0.24 if x3_hits > 1 else 0.20
 	x3["recovery"] = 0.34
-	x3["kb_horiz"] = float(prof.get("x3_kbh", 10.6))
-	x3["kb_vert"] = float(prof.get("x3_kbv", 4.4))
+	x3["kb_horiz"] = clampf(float(prof.get("x3_kbh", 13.6)), 10.5, 14.5)
+	x3["kb_vert"] = float(prof.get("x3_kbv", 4.6))
 	x3["hitstun"] = 0.78
-	x3["radius"] = maxf(float(x3.get("radius", 2.6)), float(prof.get("x3_rad", 2.9)))
+	if not x3.has("melee_reach"):
+		x3["radius"] = minf(float(x3.get("radius", 2.35)), float(prof.get("x3_rad", 2.35)))
 	x3["opens_chase"] = false
 	x3["causes_knockdown"] = true
 	x3["breaks_guard"] = bool(prof.get("x3_break", false))
@@ -2573,12 +2742,12 @@ static func get_cx_branch_move(
 	mv["damage"] = snappedf(clampf(float(mv.get("damage", 5.2)), 4.5, 6.2), 0.1)
 	mv["windup"] = 0.072
 	mv["active"] = 0.18
-	mv["recovery"] = 0.24
-	mv["kb_horiz"] = 1.6
+	mv["recovery"] = 0.25
+	mv["kb_horiz"] = 1.0
 	mv["kb_vert"] = 9.8
 	mv["hitstun"] = 1.04
 	mv["opens_chase"] = true
 	if acc_id == CSD.AccessoryId.LOL_YASUO:
-		mv["kb_vert"] = maxf(float(mv.get("kb_vert", 9.8)), 10.8)
+		mv["kb_vert"] = 10.4
 	resolve_motion_sync(mv, acc_id, "cx_branch", is_awakened, awakening_stage)
 	return mv

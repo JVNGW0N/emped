@@ -6,6 +6,7 @@
   [double]$MaxSec = 35.0,
   [int]$Seed = 20261202,
   [string]$Stage = "SKY_ARENA",
+  [string]$Roster = "all",
   [string]$Tag = "latest",
   [string]$OutDir = ""
 )
@@ -38,15 +39,16 @@ New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 Get-ChildItem -Path $OutDir -Filter "shard_*.json" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
 
 $swTotal = [System.Diagnostics.Stopwatch]::StartNew()
-Write-Host ("=== EMPED BALANCE TOURNAMENT [{0}] | Shards={1} | Rounds={2} ({3} matches) | Stage={4} | MaxSec={5} ===" -f $Tag, $Shards, $Rounds, (19 * 18 * $Rounds), $Stage, $MaxSec)
+$nChars = if ($Roster -eq "elite6") { 6 } else { 19 }
+Write-Host ("=== EMPED BALANCE TOURNAMENT [{0}] | Roster={1} | Shards={2} | Rounds={3} ({4} matches) | Stage={5} | MaxSec={6} ===" -f $Tag, $Roster, $Shards, $Rounds, ($nChars * ($nChars - 1) * $Rounds), $Stage, $MaxSec)
 
 $jobs = @()
 for ($s = 0; $s -lt $Shards; $s++) {
   $shardJson = Join-Path $OutDir ("shard_{0}.json" -f $s)
   $job = Start-Job -ScriptBlock {
-    param($g, $p, $sIdx, $sTotal, $outJson, $sd, $mSec, $rnd, $stg)
+    param($g, $p, $sIdx, $sTotal, $outJson, $sd, $mSec, $rnd, $stg, $rost)
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
-    $out = & $g --headless --fixed-fps 60 --rendering-method gl_compatibility --path $p -s "res://tools/run_balance_arena_sim.gd" -- ("--shard=" + $sIdx) ("--shards=" + $sTotal) ("--out=" + $outJson) ("--seed=" + $sd) ("--max-sec=" + $mSec) ("--rounds=" + $rnd) ("--stage=" + $stg) 2>&1
+    $out = & $g --headless --fixed-fps 60 --rendering-method gl_compatibility --path $p -s "res://tools/run_balance_arena_sim.gd" -- ("--shard=" + $sIdx) ("--shards=" + $sTotal) ("--out=" + $outJson) ("--seed=" + $sd) ("--max-sec=" + $mSec) ("--rounds=" + $rnd) ("--stage=" + $stg) ("--roster=" + $rost) 2>&1
     $code = $LASTEXITCODE
     $sw.Stop()
     [PSCustomObject]@{
@@ -55,7 +57,7 @@ for ($s = 0; $s -lt $Shards; $s++) {
       Sec   = [math]::Round($sw.Elapsed.TotalSeconds, 2)
       Out   = ($out -join "`n")
     }
-  } -ArgumentList $GodotPath, $ProjectPath, $s, $Shards, $shardJson, $Seed, $MaxSec, $Rounds, $Stage
+  } -ArgumentList $GodotPath, $ProjectPath, $s, $Shards, $shardJson, $Seed, $MaxSec, $Rounds, $Stage, $Roster
   $jobs += $job
 }
 

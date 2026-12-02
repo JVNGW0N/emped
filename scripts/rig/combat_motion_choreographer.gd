@@ -27,17 +27,32 @@ const MOTION_STYLES: PackedStringArray = [
 const HIT_KINDS: PackedStringArray = [
 	"light",
 	"heavy",
+	"kneel",
 	"launch",
 	"knockback",
+	"downed",
 	"wall_splat",
 	"ground_bounce",
 ]
 
 const SWORD_ARCHETYPES: PackedStringArray = ["sword", "dual_sword", "heavy"]
-const _CLIPS_HIT_LIGHT: PackedStringArray = ["kk/Hit_A", "Hit_Head", "Hit_Chest"]
-const _CLIPS_HIT_HEAVY: PackedStringArray = ["kk/Hit_B", "ual2/Hit_Knockback", "Hit_Chest", "Hit_Head"]
-const _CLIPS_JUMP_HIT: PackedStringArray = ["kk/Hit_B", "ual2/Hit_Knockback", "Jump", "Hit_Head"]
-const _CLIPS_IDLE_HIT: PackedStringArray = ["kk/Hit_A", "ual2/Hit_Knockback", "Idle", "Hit_Chest"]
+const _CLIPS_HIT_LIGHT: PackedStringArray = ["Hit_Chest", "Hit_Head", "kk/Hit_A"]
+const _CLIPS_HIT_HEAVY: PackedStringArray = ["Hit_Chest", "Hit_Head", "kk/Hit_A"]
+const _CLIPS_HIT_KNEEL: PackedStringArray = ["Idle", "Hit_Chest"]
+const _CLIPS_HIT_DOWNED: PackedStringArray = ["Death01", "Hit_Head", "Idle"]
+const _CLIPS_JUMP_HIT: PackedStringArray = ["ual2/Hit_Knockback", "kk/Hit_B", "Jump", "Hit_Head"]
+const _CLIPS_IDLE_HIT: PackedStringArray = ["Hit_Chest", "Hit_Head", "kk/Hit_A", "Idle"]
+# Elite 6 signature melee clip pools (used only when stance_profile identifies the mercenary)
+const _CLIPS_LEESIN_PALM: PackedStringArray = ["cmu/karate_knifehand_strike", "cmu/martial_punch_strike", "cmu/karate_lunge_punch", "kk/Melee_Unarmed_Attack_Kick"]
+const _CLIPS_LEESIN_KICK: PackedStringArray = ["cmu/karate_roundhouse_kick", "cmu/karate_front_kick", "cmu/karate_side_kick", "kk/Melee_Unarmed_Attack_Kick"]
+const _CLIPS_LEESIN_HEAVY_KICK: PackedStringArray = ["cmu/karate_side_kick", "cmu/brawler_heavy_kick", "cmu/karate_roundhouse_kick", "kk/Melee_Unarmed_Attack_Kick"]
+const _CLIPS_LEESIN_FLURRY: PackedStringArray = ["cmu/karate_elbow_combo", "cmu/combo_punch_and_kick", "cmu/karate_heian_combo", "kk/Melee_Unarmed_Attack_Kick"]
+const _CLIPS_SHANKS_A: PackedStringArray = ["ual2/Sword_Regular_A", "ual2/Sword_Regular_B", "ual2/Sword_Regular_C", "Sword_Attack"]
+const _CLIPS_SHANKS_B: PackedStringArray = ["ual2/Sword_Regular_B", "ual2/Sword_Regular_C", "ual2/Sword_Regular_A", "Sword_Attack"]
+const _CLIPS_SHANKS_C: PackedStringArray = ["ual2/Sword_Regular_C", "ual2/Sword_Heavy_Combo", "ual2/Sword_Regular_A", "Sword_Attack"]
+const _CLIPS_SHANKS_DASH: PackedStringArray = ["ual2/Sword_Dash", "ual2/Sword_Regular_C", "ual2/Sword_Regular_A", "Sword_Attack"]
+const _CLIPS_LUFFY_PUNCH: PackedStringArray = ["cmu/karate_lunge_punch", "kk/Melee_Unarmed_Attack_Punch_A", "cmu/martial_punch_strike", "Punch_Cross"]
+const _CLIPS_LUFFY_FLURRY: PackedStringArray = ["cmu/boxing_combo_a", "cmu/martial_punch_strike", "cmu/boxing_jab_cross", "kk/Melee_Unarmed_Attack_Punch_A"]
 const _CLIPS_PUNCH_JAB: PackedStringArray = ["cmu/boxing_jab_cross", "cmu/karate_lunge_punch", "kk/Melee_Unarmed_Attack_Punch_A", "Punch_Jab", "ual2/Melee_Hook", "Idle"]
 const _CLIPS_PUNCH_CROSS: PackedStringArray = ["cmu/martial_punch_strike", "cmu/boxing_combo_a", "kk/Melee_Unarmed_Attack_Punch_A", "ual2/Melee_Hook", "Punch_Cross", "Idle"]
 const _CLIPS_PUNCH_UPPER: PackedStringArray = ["cmu/boxing_hook_upper", "cmu/karate_elbow_combo", "kk/Melee_Unarmed_Attack_Punch_A", "Punch_Cross", "Idle"]
@@ -129,6 +144,10 @@ var _bone_idx: PackedInt32Array = PackedInt32Array()
 var _parent_rest_g: Array[Quaternion] = []
 var _parent_rest_g_inv: Array[Quaternion] = []
 var _local_rest_rot: Array[Quaternion] = []
+var _local_rest_pos: Array[Vector3] = []
+var _tgt_hips_y_offset: float = 0.0
+var _cur_hips_y_offset: float = 0.0
+var _hips_pos_dirty: bool = false
 
 # Output body_pivot targets computed in-place (zero allocation)
 var out_body_pos: Vector3 = Vector3.ZERO
@@ -207,11 +226,13 @@ func _init() -> void:
 	_parent_rest_g.resize(BoneSlot.COUNT)
 	_parent_rest_g_inv.resize(BoneSlot.COUNT)
 	_local_rest_rot.resize(BoneSlot.COUNT)
+	_local_rest_pos.resize(BoneSlot.COUNT)
 	for i in BoneSlot.COUNT:
 		_bone_idx[i] = -1
 		_parent_rest_g[i] = Quaternion.IDENTITY
 		_parent_rest_g_inv[i] = Quaternion.IDENTITY
 		_local_rest_rot[i] = Quaternion.IDENTITY
+		_local_rest_pos[i] = Vector3.ZERO
 
 func _find_anim_player_in_tree(node: Node) -> AnimationPlayer:
 	if node == null:
@@ -273,9 +294,11 @@ func bind_skeleton(skel: Skeleton3D) -> void:
 		if found_idx >= 0:
 			var pi: int = skel.get_bone_parent(found_idx)
 			var p_g: Quaternion = skel.get_bone_global_rest(pi).basis.orthonormalized().get_rotation_quaternion() if pi >= 0 else Quaternion.IDENTITY
+			var b_rest: Transform3D = skel.get_bone_rest(found_idx)
 			_parent_rest_g[slot] = p_g
 			_parent_rest_g_inv[slot] = p_g.inverse()
-			_local_rest_rot[slot] = skel.get_bone_rest(found_idx).basis.orthonormalized().get_rotation_quaternion()
+			_local_rest_rot[slot] = b_rest.basis.orthonormalized().get_rotation_quaternion()
+			_local_rest_pos[slot] = b_rest.origin
 
 func notify_hit_reaction() -> void:
 	_hit_snap_pending = true
@@ -410,6 +433,10 @@ func pick_base_clip_candidates(
 				return _CLIPS_HIT_LIGHT
 			"heavy":
 				return _CLIPS_HIT_HEAVY
+			"kneel":
+				return _CLIPS_HIT_KNEEL
+			"downed":
+				return _CLIPS_HIT_DOWNED
 			"launch", "knockback":
 				return _CLIPS_JUMP_HIT
 			"wall_splat", "ground_bounce":
@@ -430,10 +457,6 @@ func pick_base_clip_candidates(
 		return _CLIPS_AWAKENING_TAUNT
 
 	if state == 4:
-		if low_style == "roundhouse_kick":
-			return _CLIPS_KICK_ROUNDHOUSE
-		if low_style == "air_dive_kick":
-			return _CLIPS_KICK_DIVE
 		if low_style == "beam_cast":
 			return _CLIPS_MAGIC_BEAM
 		if low_style == "rasengan_charge":
@@ -442,6 +465,81 @@ func pick_base_clip_candidates(
 			return _CLIPS_UNARMED_THROW
 		if low_style == "grab_throw":
 			return _CLIPS_GRAB_THROW
+
+		# Elite 6 mercenary-specific basic-attack clip routing
+		if stance_profile != "":
+			match stance_profile:
+				"lol_leesin":
+					match low_style:
+						"jab_left", "iaido_draw_slash":
+							return _CLIPS_LEESIN_PALM
+						"uppercut_launch", "air_dive_kick", "overhead_slam":
+							return _CLIPS_LEESIN_HEAVY_KICK
+						"rapid_flurry":
+							return _CLIPS_LEESIN_FLURRY
+						"dash_shoulder_ram":
+							return _CLIPS_LEESIN_KICK
+						_:
+							return _CLIPS_LEESIN_KICK
+				"op_kaido":
+					match low_style:
+						"overhead_slam", "uppercut_launch":
+							return _CLIPS_HEAVY_CHOP
+						"spin_slash_360":
+							return _CLIPS_HEAVY_SPIN
+						"dash_shoulder_ram", "iaido_draw_slash":
+							return _CLIPS_HEAVY_STAB
+						_:
+							return _CLIPS_HEAVY_SLICE
+				"lol_zed":
+					match low_style:
+						"jab_left", "iaido_draw_slash":
+							return _CLIPS_DUAL_A
+						"cross_right", "rapid_flurry", "overhead_slam", "uppercut_launch":
+							return _CLIPS_DUAL_B
+						"dash_shoulder_ram":
+							return _CLIPS_DUAL_C
+						"spin_slash_360":
+							return _CLIPS_DUAL_SPIN
+						_:
+							return _CLIPS_DUAL_A
+				"op_law":
+					match low_style:
+						"jab_left", "dash_shoulder_ram", "iaido_draw_slash":
+							return _CLIPS_SWORD_C
+						"cross_right", "uppercut_launch":
+							return _CLIPS_SWORD_A
+						"overhead_slam":
+							return _CLIPS_SWORD_HEAVY
+						"spin_slash_360":
+							return _CLIPS_SWORD_SPIN
+						_:
+							return _CLIPS_SWORD_B
+				"op_shanks":
+					match low_style:
+						"jab_left", "iaido_draw_slash":
+							return _CLIPS_SHANKS_A
+						"cross_right", "rapid_flurry":
+							return _CLIPS_SHANKS_B
+						"dash_shoulder_ram":
+							return _CLIPS_SHANKS_DASH
+						_:
+							return _CLIPS_SHANKS_C
+				"op_luffy":
+					match low_style:
+						"roundhouse_kick", "air_dive_kick":
+							return _CLIPS_KICK_FRONT
+						"rapid_flurry":
+							return _CLIPS_LUFFY_FLURRY
+						"uppercut_launch", "overhead_slam":
+							return _CLIPS_PUNCH_SLAM
+						_:
+							return _CLIPS_LUFFY_PUNCH
+
+		if low_style == "roundhouse_kick":
+			return _CLIPS_KICK_ROUNDHOUSE
+		if low_style == "air_dive_kick":
+			return _CLIPS_KICK_DIVE
 
 		if weapon_archetype == "heavy":
 			match low_style:
@@ -507,11 +605,20 @@ func pick_base_clip_candidates(
 				return _CLIPS_PUNCH_CROSS
 	return _CLIPS_IDLE_ONLY
 
+static func _recovery_snap_u(p: float, hold_frac: float = 0.60) -> float:
+	if p <= hold_frac:
+		return 0.0
+	var raw: float = clampf((p - hold_frac) / maxf(1.0 - hold_frac, 0.01), 0.0, 1.0)
+	return raw * raw * (3.0 - 2.0 * raw)
+
+
 func _get_active_mocap_clip() -> String:
 	if _anim_player == null or not is_instance_valid(_anim_player):
 		return ""
 	var cur: String = str(_anim_player.current_animation)
 	if cur.begins_with("kk/") or cur.begins_with("cmu/"):
+		return cur
+	if stance_profile == "op_shanks" and cur.begins_with("ual2/Sword_"):
 		return cur
 	return ""
 
@@ -521,13 +628,18 @@ func _sync_mocap_attack_phase(clip_name: String, attack_phase: String, phase_pro
 	var anim: Animation = _anim_player.get_animation(clip_name)
 	if anim == null or anim.length <= 0.01:
 		return
+	var pp: float = clampf(phase_progress, 0.0, 1.0)
 	var u: float = clampf(attack_progress, 0.0, 1.0)
 	if attack_phase == "windup":
-		u = lerpf(0.06, 0.34, clampf(phase_progress, 0.0, 1.0))
+		u = lerpf(0.04, 0.28, pp)
 	elif attack_phase == "active":
-		u = lerpf(0.35, 0.68, clampf(phase_progress, 0.0, 1.0))
+		# Explosive strike snap + ~0.06s impact apex hold
+		var hit_snap: float = clampf(pp / 0.72, 0.0, 1.0)
+		u = lerpf(0.30, 0.60, hit_snap)
 	elif attack_phase == "recovery":
-		u = lerpf(0.69, 0.96, clampf(phase_progress, 0.0, 1.0))
+		# Lost Saga signature follow-through freeze for the first 60% of recovery, then crisp snap-back
+		var snap_u: float = _recovery_snap_u(pp, 0.60)
+		u = lerpf(0.62, 0.95, snap_u)
 	_anim_player.seek(u * anim.length, true)
 	_anim_player.advance(0.0)
 
@@ -557,6 +669,13 @@ func evaluate(
 	out_wrap_yaw_on_entry = false
 
 	var in_hit: bool = (hit_kind != "" and state != 4)
+	if not in_hit and _hips_pos_dirty and _skeleton != null:
+		_cur_hips_y_offset = 0.0
+		var hips_reset_idx: int = _bone_idx[BoneSlot.HIPS]
+		if hips_reset_idx >= 0:
+			_skeleton.set_bone_pose_position(hips_reset_idx, _local_rest_pos[BoneSlot.HIPS])
+		_hips_pos_dirty = false
+
 	var mocap_clip: String = _get_active_mocap_clip()
 	if not in_hit and mocap_clip != "" and state == 4:
 		if _was_active_spin:
@@ -566,13 +685,29 @@ func evaluate(
 		_last_attack_style = motion_style
 		_last_phase = attack_phase
 		_sync_mocap_attack_phase(mocap_clip, attack_phase, phase_progress, attack_progress)
-		if attack_phase == "active":
-			out_body_pos = Vector3(0.0, 0.0, 0.14)
-			out_blend_speed = 32.0
+		var pp_m: float = clampf(phase_progress, 0.0, 1.0)
+		if attack_phase == "windup":
+			out_body_pos = Vector3(0.0, -0.04, lerpf(-0.04, -0.14, pp_m))
+			out_body_rot = Vector3(lerpf(-0.04, -0.14, pp_m), lerpf(-0.18, -0.52, pp_m), 0.0)
+			out_body_scale = Vector3(1.06, 0.94, 1.06)
+			out_blend_speed = 28.0
+		elif attack_phase == "active":
+			var apex_hold: float = clampf(pp_m / 0.55, 0.0, 1.0)
+			out_body_pos = Vector3(0.0, -0.01, lerpf(0.06, 0.26, apex_hold))
+			out_body_rot = Vector3(0.14, lerpf(-0.18, 0.34, apex_hold), 0.0)
+			out_body_scale = Vector3(0.95, 1.03, 1.12)
+			out_blend_speed = 36.0
 			out_instant_snap = true
 		elif attack_phase == "recovery":
-			out_body_pos = Vector3(0.0, 0.0, lerpf(0.10, 0.0, clampf(phase_progress, 0.0, 1.0)))
-			out_blend_speed = 18.0
+			var rec_u: float = _recovery_snap_u(pp_m, 0.60)
+			if stance_profile == "op_shanks":
+				# Regal Shanks follow-through & hip-sheathe composure before returning to ready pose
+				out_body_pos = Vector3(0.0, -0.01 * (1.0 - rec_u), lerpf(0.22, 0.0, rec_u))
+				out_body_rot = Vector3(lerpf(0.10, 0.0, rec_u), lerpf(-0.32, 0.0, rec_u), lerpf(-0.06, 0.0, rec_u))
+			else:
+				out_body_pos = Vector3(0.0, -0.02 * (1.0 - rec_u), lerpf(0.22, 0.0, rec_u))
+				out_body_rot = Vector3(lerpf(0.14, 0.0, rec_u), lerpf(0.32, 0.0, rec_u), 0.0)
+			out_blend_speed = 26.0 if rec_u > 0.01 else 18.0
 		else:
 			out_blend_speed = 24.0
 		if stance_profile == "lol_lux":
@@ -613,6 +748,7 @@ func evaluate(
 	_apply_bones_to_skeleton()
 
 func _reset_targets() -> void:
+	_tgt_hips_y_offset = 0.0
 	_tgt_hips = Vector3.ZERO
 	_tgt_spine = Vector3.ZERO
 	_tgt_head = Vector3.ZERO
@@ -691,11 +827,11 @@ func _eval_locomotion_and_status(
 			_tw_spine = 0.70
 			_tw_arm_r = 0.92
 			_tw_arm_l = 0.92
-		9: # STUNNED fallback when hit timer has elapsed
-			var wobble: float = sin(t * 28.0) * 0.12
-			out_body_rot = Vector3(-0.22, 0.0, wobble)
-			_tgt_spine = Vector3(-0.26, 0.0, wobble)
-			_tgt_head = Vector3(-0.32, wobble * 0.8, 0.0)
+		9: # STUNNED fallback when hit timer has elapsed (feet planted upright — NEVER falls backward!)
+			var wobble: float = sin(t * 24.0) * 0.08
+			out_body_rot = Vector3(0.0, 0.0, wobble * 0.45)
+			_tgt_spine = Vector3(-0.14, 0.0, wobble * 0.85)
+			_tgt_head = Vector3(-0.20, wobble * 0.7, 0.0)
 			_tw_spine = 0.65
 			_tw_head = 0.75
 		10: # DOWNED fallback: lying supine cleanly ON TOP of arena floor (never underground!)
@@ -1057,6 +1193,87 @@ func _eval_combat_idle_stance(t: float, weapon_archetype: String) -> void:
 			_tw_leg_l = 0.90
 			_tw_leg_r = 0.90
 
+		"op_kaido":
+			# Yonko Emperor Heavy Kanabo Shoulder-Rest Stance: broad intimidating chest + Hassaikai swung over right shoulder
+			out_body_pos = Vector3(0.0, -0.014 + br * 0.008, 0.0)
+			_tgt_hips = Vector3(0.04, 0.22, 0.0)
+			_tgt_spine = Vector3(0.10 + br * 0.025, 0.28, 0.0)
+			_tgt_head = Vector3(-0.08, -0.44, 0.0)
+			_tgt_sh_r = Vector3(0.0, -0.10, -0.05)
+			_tgt_ua_r = Vector3(0.16, 0.28, 1.08 + br_sub * 0.02)
+			_tgt_fa_r = Vector3(0.0, 1.92, 0.0)
+			_tgt_hand_r = Vector3(0.18, -0.22, 0.08)
+			_tgt_sh_l = Vector3(0.0, -0.06, 0.04)
+			_tgt_ua_l = Vector3(0.0, -0.78, -0.82 - br_sub * 0.02)
+			_tgt_fa_l = Vector3(0.0, -1.12, 0.0)
+			_tgt_th_l = Vector3(-0.30, 0.14, 0.14)
+			_tgt_sn_l = Vector3(0.48, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.16, 0.0, 0.0)
+			_tgt_th_r = Vector3(0.20, -0.26, -0.16)
+			_tgt_sn_r = Vector3(0.32, 0.0, 0.0)
+			_tgt_ft_r = Vector3(-0.14, 0.0, 0.0)
+			_tw_hips = 0.88
+			_tw_spine = 0.90
+			_tw_head = 0.90
+			_tw_arm_l = 0.92
+			_tw_arm_r = 0.95
+			_tw_leg_l = 0.90
+			_tw_leg_r = 0.90
+
+		"op_law":
+			# Surgeon of Death Kikoku Shoulder-Rest Stance: calm oblique torso, Kikoku nodachi balanced over right shoulder
+			out_body_pos = Vector3(0.0, -0.004 + br * 0.005, 0.0)
+			_tgt_hips = Vector3(0.02, 0.22, 0.0)
+			_tgt_spine = Vector3(0.04 + br * 0.015, 0.28, 0.0)
+			_tgt_head = Vector3(-0.04, -0.46, 0.0)
+			_tgt_sh_r = Vector3(0.0, -0.08, -0.04)
+			_tgt_ua_r = Vector3(0.10, 0.34, 1.02 + br_sub * 0.02)
+			_tgt_fa_r = Vector3(0.0, 1.88, 0.0)
+			_tgt_hand_r = Vector3(-0.12, -0.18, 0.08)
+			_tgt_sh_l = Vector3(0.0, -0.06, 0.04)
+			_tgt_ua_l = Vector3(0.0, -0.52, -1.04 - br_sub * 0.02)
+			_tgt_fa_l = Vector3(0.0, -0.82, 0.0)
+			_tgt_th_l = Vector3(-0.22, 0.12, 0.09)
+			_tgt_sn_l = Vector3(0.36, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.12, 0.0, 0.0)
+			_tgt_th_r = Vector3(0.14, -0.22, -0.10)
+			_tgt_sn_r = Vector3(0.24, 0.0, 0.0)
+			_tgt_ft_r = Vector3(-0.12, 0.0, 0.0)
+			_tw_hips = 0.86
+			_tw_spine = 0.88
+			_tw_head = 0.90
+			_tw_arm_l = 0.92
+			_tw_arm_r = 0.95
+			_tw_leg_l = 0.88
+			_tw_leg_r = 0.88
+
+		"op_shanks":
+			# Red-Haired Emperor One-Arm Iaido Draw Stance: calm upright poise, left arm tucked, right hand ready on Gryphon hilt
+			out_body_pos = Vector3(0.0, 0.0 + br * 0.005, 0.0)
+			_tgt_hips = Vector3(0.02, 0.24, 0.0)
+			_tgt_spine = Vector3(0.04 + br * 0.015, 0.32, 0.0)
+			_tgt_head = Vector3(-0.04, -0.50, 0.0)
+			_tgt_sh_r = Vector3(0.0, -0.12, -0.05)
+			_tgt_ua_r = Vector3(0.22, -0.46, 0.94 + br_sub * 0.02)
+			_tgt_fa_r = Vector3(0.0, 0.88, 0.0)
+			_tgt_hand_r = Vector3(0.26, -0.18, 0.10)
+			_tgt_sh_l = Vector3(0.0, 0.02, 0.04)
+			_tgt_ua_l = Vector3(0.0, -0.32, -1.16)
+			_tgt_fa_l = Vector3(0.0, -1.72, 0.0)
+			_tgt_th_l = Vector3(-0.20, 0.12, 0.09)
+			_tgt_sn_l = Vector3(0.32, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.11, 0.0, 0.0)
+			_tgt_th_r = Vector3(0.14, -0.22, -0.10)
+			_tgt_sn_r = Vector3(0.22, 0.0, 0.0)
+			_tgt_ft_r = Vector3(-0.11, 0.0, 0.0)
+			_tw_hips = 0.86
+			_tw_spine = 0.90
+			_tw_head = 0.92
+			_tw_arm_l = 0.94
+			_tw_arm_r = 0.96
+			_tw_leg_l = 0.88
+			_tw_leg_r = 0.88
+
 		_:
 			# Upgraded Naruto/One Piece base combat stances for all other archetypes
 			out_body_pos = Vector3(0.0, -0.012 + br * 0.006, 0.0)
@@ -1118,29 +1335,87 @@ func _eval_hit_reaction(
 
 	match kind:
 		"light":
-			# Immediate whiplash of head & upper torso opposite to incoming hit direction
-			var whiplash: float = clampf(snap_decay * 1.15, 0.0, 1.0) * amp
-			out_body_pos = d * (0.14 * whiplash)
-			out_body_rot = Vector3(d.z * 0.14 * whiplash, -d.x * 0.12 * whiplash, -d.x * 0.14 * whiplash)
-			out_body_scale = Vector3(1.0 + 0.05 * whiplash, 1.0 - 0.04 * whiplash, 1.0 + 0.05 * whiplash)
-			_tgt_spine = Vector3(d.z * 0.48 * whiplash, -d.x * 0.35 * whiplash, -d.x * 0.36 * whiplash)
-			_tgt_head = Vector3(d.z * 0.72 * whiplash, -d.x * 0.45 * whiplash, -d.x * 0.50 * whiplash)
-			_tgt_ua_r = Vector3(0.0, 0.25, 0.55)
-			_tgt_fa_r = Vector3(0.0, 0.95, 0.0)
-			_tgt_ua_l = Vector3(0.0, -0.25, -0.55)
-			_tgt_fa_l = Vector3(0.0, -0.95, 0.0)
+			# Upright standing flinch: both feet stay firmly planted on floor (NO falling backward!), crisp upper-body/head snap-back
+			var whiplash: float = clampf((1.0 if progress < 0.36 else 1.0 - (progress - 0.36) / 0.64) * amp, 0.0, 1.15)
+			out_body_pos = Vector3(d.x * 0.06 * whiplash, 0.0, d.z * 0.06 * whiplash)
+			out_body_rot = Vector3(0.0, -d.x * 0.10 * whiplash, -d.x * 0.05 * whiplash)
+			out_body_scale = Vector3(1.0 + 0.04 * whiplash, 1.0 - 0.03 * whiplash, 1.0 + 0.04 * whiplash)
+			_tgt_spine = Vector3(clampf(d.z * 0.30 * whiplash, -0.34, 0.30), -d.x * 0.28 * whiplash, -d.x * 0.22 * whiplash)
+			_tgt_head = Vector3(clampf(d.z * 0.52 * whiplash, -0.55, 0.48), -d.x * 0.40 * whiplash, -d.x * 0.32 * whiplash)
+			_tgt_ua_r = Vector3(0.0, 0.32, 0.58)
+			_tgt_fa_r = Vector3(0.0, 1.08, 0.0)
+			_tgt_ua_l = Vector3(0.0, -0.32, -0.58)
+			_tgt_fa_l = Vector3(0.0, -1.08, 0.0)
 			_tw_spine = 0.88
+			_tw_head = 0.94
+			_tw_arm_r = 0.65 * clampf(whiplash, 0.25, 1.0)
+			_tw_arm_l = 0.65 * clampf(whiplash, 0.25, 1.0)
+
+		"kneel":
+			# Lost Saga Kneel Stagger: hips drop -0.38m, dropped knee pose, torso hunched +32 deg clutching gut, dizzy head droop
+			var k_hold: float = 1.0 if progress < 0.78 else clampf(1.0 - (progress - 0.78) / 0.22, 0.15, 1.0)
+			var dizzy_w: float = sin(t * 9.5) * 0.08 * k_hold
+			out_body_pos = Vector3(d.x * 0.08 * k_hold, 0.0, d.z * 0.10 * k_hold)
+			out_body_rot = Vector3(0.08 * k_hold, 0.0, dizzy_w * 0.5)
+			out_body_scale = Vector3(1.04, 0.96, 1.04)
+			_tgt_hips_y_offset = -0.38 * k_hold
+			_tgt_hips = Vector3(0.18 * k_hold, 0.0, dizzy_w * 0.4)
+			_tgt_spine = Vector3(0.56 * k_hold, dizzy_w * 0.8, dizzy_w * 0.5) # +32 deg forward gut-clutch hunch
+			_tgt_head = Vector3(0.54 * k_hold, sin(t * 7.5) * 0.16 * k_hold, dizzy_w)
+			# Both arms hunched inward clutching stomach
+			_tgt_sh_r = Vector3(0.0, 0.12, 0.08)
+			_tgt_ua_r = Vector3(0.0, 1.12, 0.82)
+			_tgt_fa_r = Vector3(0.0, 1.75, 0.0)
+			_tgt_sh_l = Vector3(0.0, -0.12, -0.08)
+			_tgt_ua_l = Vector3(0.0, -1.12, -0.82)
+			_tgt_fa_l = Vector3(0.0, -1.75, 0.0)
+			# Dropped-knee asymmetrical kneel silhouette (left knee raised planted, right knee dropped down)
+			_tgt_th_l = Vector3(-1.08 * k_hold, 0.0, 0.14)
+			_tgt_sn_l = Vector3(1.44 * k_hold, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.34 * k_hold, 0.0, 0.0)
+			_tgt_th_r = Vector3(0.32 * k_hold, 0.0, -0.14)
+			_tgt_sn_r = Vector3(1.36 * k_hold, 0.0, 0.0)
+			_tgt_ft_r = Vector3(0.34 * k_hold, 0.0, 0.0)
+			_tw_hips = 0.94
+			_tw_spine = 0.98
 			_tw_head = 0.95
-			_tw_arm_r = 0.55 * whiplash
-			_tw_arm_l = 0.55 * whiplash
+			_tw_arm_r = 0.92
+			_tw_arm_l = 0.92
+			_tw_leg_l = 0.94
+			_tw_leg_r = 0.94
+
+		"downed":
+			# Lost Saga Flat Ground Sprawl + clear recovery readiness
+			var down_f: float = 1.0 if progress < 0.82 else clampf(1.0 - (progress - 0.82) / 0.18, 0.0, 1.0)
+			out_body_pos = Vector3(0.0, 0.18 * down_f, 0.0)
+			out_body_rot = Vector3(-1.44 * down_f, 0.0, 0.14 * down_f)
+			out_body_scale = Vector3(1.02, 0.96, 1.02)
+			_tgt_hips = Vector3(-0.08 * down_f, 0.0, 0.0)
+			_tgt_spine = Vector3(0.06 * down_f, 0.0, 0.0)
+			_tgt_head = Vector3(0.22 * down_f, 0.0, 0.14 * down_f)
+			_tgt_ua_r = Vector3(0.0, 0.20, -0.45 * down_f)
+			_tgt_fa_r = Vector3(0.0, 0.28, 0.0)
+			_tgt_ua_l = Vector3(0.0, -0.20, 0.45 * down_f)
+			_tgt_fa_l = Vector3(0.0, -0.28, 0.0)
+			_tgt_th_l = Vector3(-0.12 * down_f, 0.0, 0.18 * down_f)
+			_tgt_sn_l = Vector3(0.18 * down_f, 0.0, 0.0)
+			_tgt_th_r = Vector3(-0.10 * down_f, 0.0, -0.18 * down_f)
+			_tgt_sn_r = Vector3(0.16 * down_f, 0.0, 0.0)
+			_tw_hips = 0.92
+			_tw_spine = 0.90
+			_tw_head = 0.90
+			_tw_arm_r = 0.92
+			_tw_arm_l = 0.92
+			_tw_leg_l = 0.90
+			_tw_leg_r = 0.90
 
 		"heavy":
 			# Gut/torso folds sharply into a "ㄱ" shape immediately on impact with squash & knees buckling
 			var rise: float = clampf(0.78 + progress * 1.8, 0.0, 1.0)
 			var tail: float = clampf(1.0 - maxf(0.0, progress - 0.35) / 0.65, 0.0, 1.0)
 			var fold: float = rise * tail * minf(amp, 1.45)
-			out_body_pos = Vector3(d.x * 0.24 * fold, -0.04 * fold, d.z * 0.28 * fold)
-			out_body_rot = Vector3(0.24 * fold, -d.x * 0.18 * fold, -d.x * 0.22 * fold)
+			out_body_pos = Vector3(d.x * 0.12 * fold, -0.02 * fold, d.z * 0.14 * fold)
+			out_body_rot = Vector3(0.08 * fold, -d.x * 0.14 * fold, -d.x * 0.10 * fold)
 			out_body_scale = Vector3(1.0 + 0.15 * fold, 1.0 - 0.16 * fold, 1.0 + 0.14 * fold)
 			_tgt_hips = Vector3(0.32 * fold, 0.0, -d.x * 0.24 * fold)
 			_tgt_spine = Vector3(0.95 * fold, -d.x * 0.25 * fold, -d.x * 0.20 * fold)
@@ -1283,6 +1558,8 @@ func _eval_attack(
 ) -> void:
 	var ph: String = attack_phase if attack_phase != "" else "active"
 	var p: float = clampf(phase_progress if phase_progress > 0.0 else attack_progress, 0.0, 1.0)
+	if ph == "recovery":
+		p = _recovery_snap_u(p, 0.58)
 	var changed_move: bool = (_last_attack_id != attack_id or _last_attack_style != style)
 	var entering_active: bool = (ph == "active" and (_last_phase != "active" or p < 0.22 or changed_move))
 	_last_attack_id = attack_id
@@ -2071,6 +2348,7 @@ func _eval_attack(
 				_tw_arm_r = 0.65 * (1.0 - p)
 
 func _step_bone_state(b: float) -> void:
+	_cur_hips_y_offset = lerpf(_cur_hips_y_offset, _tgt_hips_y_offset, b)
 	_w_hips = lerpf(_w_hips, _tw_hips, b)
 	_w_spine = lerpf(_w_spine, _tw_spine, b)
 	_w_head = lerpf(_w_head, _tw_head, b)
@@ -2108,6 +2386,16 @@ func _apply_bones_to_skeleton() -> void:
 
 	if _w_hips > 0.002:
 		_apply_rest_target(BoneSlot.HIPS, _cur_hips, _w_hips)
+
+	var hips_idx: int = _bone_idx[BoneSlot.HIPS]
+	if hips_idx >= 0:
+		if absf(_cur_hips_y_offset) > 0.002:
+			var hips_delta: Vector3 = _parent_rest_g_inv[BoneSlot.HIPS] * Vector3(0.0, _cur_hips_y_offset, 0.0)
+			_skeleton.set_bone_pose_position(hips_idx, _local_rest_pos[BoneSlot.HIPS] + hips_delta)
+			_hips_pos_dirty = true
+		elif _hips_pos_dirty:
+			_skeleton.set_bone_pose_position(hips_idx, _local_rest_pos[BoneSlot.HIPS])
+			_hips_pos_dirty = false
 
 	if _w_spine > 0.002:
 		_apply_rest_target(BoneSlot.SPINE1, _cur_spine * 0.26, _w_spine)

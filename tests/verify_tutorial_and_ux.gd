@@ -98,59 +98,63 @@ func _run() -> void:
 	if FileAccess.file_exists(tmp_flag):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_flag))
 
-	# Verify Lobby simplification, 4 Beginner Cards, Welcome Modal & Hidden Enhancement
+	# Verify Clean Elite-6 Lobby, Welcome Modal & Zero Enhancement/Currency Clutter
 	main.hud.show_lobby()
 	await process_frame
 	await process_frame
 
 	_assert(
-		main.hud._lobby_left_enh_box != null and not main.hud._lobby_left_enh_box.visible,
-		"lobby_enhancement_hidden_by_default_for_beginners"
+		main.hud._lobby_left_enh_box == null and main.hud._lobby_enh_btn == null and main.hud._lobby_currency_lbl == null,
+		"lobby_enhancement_and_currency_removed_cleanly"
 	)
+	var exp_sq := main.hud.ELITE_DEFAULT_SQUAD
+	var cur_sq := main.player.mercenary_squad
 	_assert(
 		main.hud._lobby_squad_btns.size() == 4
 		and main.hud._lobby_squad_hint_lbl != null
 		and main.hud._lobby_squad_hint_lbl.text.find("F1") >= 0
-		and main.hud._lobby_acc_btns.size() == 19,
-		"lobby_lost_saga_4slot_deck_and_19_mercenaries",
-		"hint=%s" % (main.hud._lobby_squad_hint_lbl.text if main.hud._lobby_squad_hint_lbl else "")
+		and main.hud._lobby_acc_btns.size() == 6
+		and cur_sq.size() == 4
+		and int(cur_sq[0]) == int(exp_sq[0])
+		and int(cur_sq[1]) == int(exp_sq[1])
+		and int(cur_sq[2]) == int(exp_sq[2])
+		and int(cur_sq[3]) == int(exp_sq[3]),
+		"lobby_elite6_4slot_deck_and_6_mercenaries",
+		"acc_btns=%d squad=%s" % [main.hud._lobby_acc_btns.size(), str(cur_sq)]
 	)
 	var badge_cnt := 0
 	for a_id in main.hud._lobby_acc_badge_lbls.keys():
 		var bl: Label = main.hud._lobby_acc_badge_lbls[a_id]
-		if bl.text.find("장착중") >= 0:
+		if bl.text.begins_with("F"):
 			badge_cnt += 1
 	_assert(
 		badge_cnt == 4,
-		"lobby_shows_4_equipped_badges_on_roster",
+		"lobby_shows_4_equipped_badges_on_elite6_roster",
 		"badges=%d" % badge_cnt
 	)
 	_assert(
-		main.hud._lobby_hero_tut_btn != null and main.hud._lobby_hero_tut_btn.visible
-		and main.hud._lobby_hero_friend_btn != null and main.hud._lobby_hero_friend_btn.visible
-		and main.hud._lobby_hero_ai_btn != null and main.hud._lobby_hero_ai_btn.visible
-		and main.hud._lobby_hero_raid_btn != null and main.hud._lobby_hero_raid_btn.visible,
-		"lobby_4_beginner_one_click_hero_cards_visible"
+		main.hud._lobby_quick_btn != null and main.hud._lobby_quick_btn.visible
+		and main.hud._lobby_multi_btn != null and main.hud._lobby_multi_btn.visible
+		and main.hud._lobby_practice_btn != null and main.hud._lobby_practice_btn.visible,
+		"lobby_3_primary_action_buttons_visible"
 	)
 
 	var lobby_texts: Array[String] = []
 	_collect_visible_text(main.hud._lobby_overlay, lobby_texts)
 	var joined_lobby := "\n".join(lobby_texts)
-	var no_jargon := (
+	var clean_lobby := (
 		joined_lobby.find("MODE FILTER") < 0
 		and joined_lobby.find("CH-01") < 0
 		and joined_lobby.find("BATTLE LIST") < 0
 		and joined_lobby.find("QUICK START") < 0
+		and joined_lobby.find("강화") < 0
+		and joined_lobby.find("강화석") < 0
+		and joined_lobby.find("보스코어") < 0
+		and joined_lobby.find("크리스탈") < 0
+		and joined_lobby.find("GM") < 0
+		and joined_lobby.find("일일 미션") < 0
 	)
-	_assert(no_jargon, "lobby_cleaned_english_jargon_and_slashes")
-
-	main.hud._set_lobby_left_subtab("enh")
-	await process_frame
-	_assert(
-		main.hud._lobby_left_enh_box.visible and main.hud._lobby_enh_btn != null,
-		"lobby_enhancement_subtab_toggles_cleanly"
-	)
-	main.hud._set_lobby_left_subtab("deck")
+	_assert(clean_lobby, "lobby_decluttered_and_zero_enhancement_currency")
 
 	# Welcome modal reopenable via Guide button
 	main.hud.open_welcome_modal()
@@ -160,18 +164,20 @@ func _run() -> void:
 	_assert(not main.hud._welcome_overlay.visible, "welcome_modal_dismisses_cleanly")
 
 	# ------------------------------------------------------------------
-	# 3. Playable 30s 6-Step Tutorial against Passive DUMMY_IDLE Dummy
+	# 3. Playable 30s 6-Step Tutorial against Passive DUMMY_IDLE Dummy (Luffy vs LeeSin)
 	# ------------------------------------------------------------------
 	main.start_tutorial()
 	await _tick_physics(6)
 	_assert(
 		main.is_tutorial_active()
 		and main.tutorial.current_step == 0
+		and int(main.player.accessory_id) == int(CharacterStyleData.AccessoryId.RUBBER_FIST)
+		and int(main.enemy_ai.accessory_id) == int(CharacterStyleData.AccessoryId.LOL_LEESIN)
 		and main.enemy_ai.brain_mode == EnemyAIFighter.BrainMode.DUMMY_IDLE
 		and main.hud._tutorial_banner_panel != null
 		and main.hud._tutorial_banner_panel.visible,
-		"tutorial_starts_with_banner_and_idle_dummy",
-		"step=%d mode=%d" % [main.tutorial.current_step, int(main.enemy_ai.brain_mode)]
+		"tutorial_starts_with_luffy_vs_leesin_and_idle_dummy",
+		"step=%d p_acc=%d e_acc=%d mode=%d" % [main.tutorial.current_step, int(main.player.accessory_id), int(main.enemy_ai.accessory_id), int(main.enemy_ai.brain_mode)]
 	)
 
 	# Confirm dummy stays peaceful during 25 frames
