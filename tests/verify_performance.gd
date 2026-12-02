@@ -60,6 +60,67 @@ func _percentile_sorted(sorted_vals: Array[float], pct: float) -> float:
 	var idx := clampi(int(ceil(float(sorted_vals.size()) * pct)) - 1, 0, sorted_vals.size() - 1)
 	return sorted_vals[idx]
 
+func _count_visible_vfx(effects_node: Node) -> int:
+	if effects_node == null or not is_instance_valid(effects_node):
+		return 0
+	var vis := 0
+	for ch in effects_node.get_children():
+		if ch is Node3D and (ch as Node3D).visible:
+			vis += 1
+	return vis
+
+func _step_combat_vfx_stress(
+	main: MainGame,
+	step_idx: int,
+	stress_fighters: Array[FighterBase],
+	vfx_colors: Array,
+	elem_ids: Array,
+	proj_kinds: Array
+) -> float:
+	for fi in stress_fighters.size():
+		var sf := stress_fighters[fi]
+		if is_instance_valid(sf):
+			sf.hp = sf.max_hp
+			sf.mp = 100.0
+			if absf(sf.global_position.x) > 10.0 or absf(sf.global_position.z) > 10.0 or sf.global_position.y < -1.0:
+				sf.global_position = Vector3(-2.5 + float(fi) * 1.7, 0.6, 0.0)
+				sf.velocity = Vector3.ZERO
+	if not stress_fighters.is_empty() and is_instance_valid(stress_fighters[0]):
+		var pf := stress_fighters[0]
+		if step_idx % 12 == 0:
+			pf.try_weak_attack()
+		elif step_idx % 12 == 6:
+			pf.try_strong_attack()
+
+	var pos := Vector3(sin(float(step_idx) * 0.25) * 4.0, 1.0, cos(float(step_idx) * 0.25) * 3.0)
+	var col: Color = vfx_colors[step_idx % vfx_colors.size()]
+	var eid: String = elem_ids[step_idx % elem_ids.size()]
+
+	var sp_t0 := Time.get_ticks_usec()
+	VfxHelper.spawn_hit_sparks(main.effects_node, pos, col, 8, 2.2, 0.16)
+	VfxHelper.spawn_slash_arc(main.effects_node, pos, Vector3.RIGHT, col, Vector3(2.0, 0.24, 0.9), 0.16, 12.0)
+	VfxHelper.spawn_burst(main.effects_node, pos, col, 0.30, 2.2, 0.16)
+	if step_idx % 2 == 0:
+		VfxHelper.spawn_shockwave_ring(main.effects_node, pos, col, 0.25, 2.4, 0.16)
+		VfxHelper.spawn_dust(main.effects_node, pos, 3)
+		VfxHelper.spawn_web_sparks(main.effects_node, pos, col, 6, 5.5, 0.16, 0.075)
+	if step_idx % 3 == 0:
+		VfxHelper.spawn_elemental_attack_vfx(main.effects_node, pos, Vector3.RIGHT, eid, 2.4, 0.9, col, false)
+		VfxHelper.spawn_elemental_hit_burst(main.effects_node, pos, Vector3.LEFT, eid, col, false, false)
+	if step_idx % 3 == 0 and proj_kinds.size() > 0:
+		var pr := CombatProjectile.new()
+		main.projectiles_node.add_child(pr)
+		pr.global_position = Vector3(pos.x, 1.0, pos.z)
+		pr.setup({
+			"kind": int(proj_kinds[(step_idx / 3) % proj_kinds.size()]),
+			"owner": stress_fighters[0] if not stress_fighters.is_empty() else null,
+			"velocity": Vector3(cos(float(step_idx)) * 9.0, 0.0, sin(float(step_idx)) * 9.0),
+			"damage": 0.0,
+			"lifetime": 0.14,
+			"color": col,
+		})
+	return float(Time.get_ticks_usec() - sp_t0) / 1000.0
+
 func _run() -> void:
 	var t_boot0 := Time.get_ticks_usec()
 	var scene := load("res://main.tscn") as PackedScene
@@ -270,6 +331,110 @@ func _run() -> void:
 	assert(ui_refresh_idle_60_ms < 3.0, "Idle _refresh_hud() 60x cost exceeded budget")
 	var _unused_lobby_mode := lobby_vp_mode
 
+	# ------------------------------------------------------------------
+	# 7. Physics Interpolation, Shader Warmup & 300-Frame Stress QA
+	# ------------------------------------------------------------------
+	var physics_interp_enabled: bool = bool(ProjectSettings.get_setting("physics/common/physics_interpolation", false))
+	var physics_jitter_fix: float = float(ProjectSettings.get_setting("physics/common/physics_jitter_fix", -1.0))
+	if not physics_interp_enabled or not is_equal_approx(physics_jitter_fix, 0.5):
+		push_error("Physics interpolation settings invalid: interp=%s jitter=%.3f" % [str(physics_interp_enabled), physics_jitter_fix])
+		quit(1)
+		return
+	if main.camera_rig.physics_interpolation_mode != Node.PHYSICS_INTERPOLATION_MODE_OFF:
+		push_error("CameraRig physics_interpolation_mode must be OFF to prevent double interpolation")
+		quit(1)
+		return
+
+	var warmup_shaders: Array[Shader] = main.get_warmup_shader_list()
+	var has_proj_core_shader := false
+	for sh in warmup_shaders:
+		if sh != null and sh.resource_path.ends_with("vfx_projectile_core.gdshader"):
+			has_proj_core_shader = true
+			break
+	if not has_proj_core_shader:
+		push_error("main.gd warmup list must include vfx_projectile_core.gdshader")
+		quit(1)
+		return
+
+	main.start_mode(MainGame.GameMode.FFA_4P)
+	main.hud.close_all_modals()
+	await process_frame
+	await process_frame
+	var stress_fighters: Array[FighterBase] = []
+	for f in main._all_fighters:
+		if is_instance_valid(f):
+			f.training_infinite_mp = true
+			if f is EnemyAIFighter:
+				(f as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
+			stress_fighters.append(f)
+
+	var proj_kinds := CombatProjectile.ProjKind.values()
+	var elem_ids := ["fire", "ice", "light", "wind", "shadow", "crimson"]
+
+	# Warm up all VFX pools, parked nodes, and lazy projectile caches for 300 frames before baseline
+	for w in 300:
+		var _w_ms := _step_combat_vfx_stress(main, w, stress_fighters, vfx_colors, elem_ids, proj_kinds)
+		await process_frame
+
+	var settle_pre_t0 := Time.get_ticks_usec()
+	for _s in 600:
+		await process_frame
+		if main.projectiles_node.get_child_count() == 0 and _count_visible_vfx(main.effects_node) == 0 and (Time.get_ticks_usec() - settle_pre_t0) >= 700000:
+			break
+	for _f in 4:
+		await process_frame
+
+	var stress_obj_before := int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	var stress_res_before := int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT))
+	var stress_orphan_before := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var vfx_spawn_spike_ms := 0.0
+	var vfx_spawn_total_ms := 0.0
+	var stress_max_frame_ms := 0.0
+	var stress_total_frame_ms := 0.0
+
+	for i in 300:
+		var f_t0 := Time.get_ticks_usec()
+		var sp_ms := _step_combat_vfx_stress(main, i, stress_fighters, vfx_colors, elem_ids, proj_kinds)
+		vfx_spawn_total_ms += sp_ms
+		if sp_ms > vfx_spawn_spike_ms:
+			vfx_spawn_spike_ms = sp_ms
+
+		await process_frame
+		var frame_ms := float(Time.get_ticks_usec() - f_t0) / 1000.0
+		stress_total_frame_ms += frame_ms
+		if frame_ms > stress_max_frame_ms:
+			stress_max_frame_ms = frame_ms
+
+	var settle_post_t0 := Time.get_ticks_usec()
+	for _s in 600:
+		await process_frame
+		if main.projectiles_node.get_child_count() == 0 and _count_visible_vfx(main.effects_node) == 0 and (Time.get_ticks_usec() - settle_post_t0) >= 700000:
+			break
+	for _f in 4:
+		await process_frame
+
+	var stress_obj_after := int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	var stress_res_after := int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT))
+	var stress_orphan_after := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var stress_obj_delta := stress_obj_after - stress_obj_before
+	var stress_res_delta := stress_res_after - stress_res_before
+	var stress_orphan_delta := stress_orphan_after - stress_orphan_before
+	var vfx_spawn_avg_ms := vfx_spawn_total_ms / 300.0
+	var stress_avg_frame_ms := stress_total_frame_ms / 300.0
+
+	if not is_finite(main.camera_rig.global_position.length()):
+		push_error("CameraRig transform became non-finite during 300-frame stress test")
+		quit(1)
+		return
+	if stress_res_delta > 0 or stress_orphan_delta > 0 or stress_obj_delta > 32:
+		push_error("300-frame stress leak detected: obj_delta=%d (before=%d after=%d) res_delta=%d orphan_delta=%d" % [stress_obj_delta, stress_obj_before, stress_obj_after, stress_res_delta, stress_orphan_delta])
+		quit(1)
+		return
+	if vfx_spawn_spike_ms > 10.0:
+		push_error("VFX+projectile spawn spike exceeded budget: %.2f ms" % vfx_spawn_spike_ms)
+		quit(1)
+		return
+
 	print("=== PERF BENCHMARK SUMMARY ===")
 	print("boot_ms=%.2f" % boot_ms)
 	print("awakening_susanoo_cold_ms=%.2f warm_ms=%.2f" % [sus_cold_ms, sus_warm_ms])
@@ -288,6 +453,9 @@ func _run() -> void:
 	])
 	print("ui_process_60f_ms=%.3f obj_delta=%d ui_refresh_idle_60_ms=%.3f ui_refresh_active_60_ms=%.3f" % [
 		ui_process_60_ms, (obj_after_idle - obj_before_idle), ui_refresh_idle_60_ms, ui_refresh_active_60_ms
+	])
+	print("stress_300f_physics_interp=%s warmup_proj_shader=%s obj_delta=%d vfx_spawn_avg_ms=%.3f vfx_spawn_spike_ms=%.3f frame_avg_ms=%.3f frame_max_ms=%.3f" % [
+		str(physics_interp_enabled), str(has_proj_core_shader), stress_obj_delta, vfx_spawn_avg_ms, vfx_spawn_spike_ms, stress_avg_frame_ms, stress_max_frame_ms
 	])
 	print("VERIFY_PERFORMANCE_PASS")
 	quit(0)

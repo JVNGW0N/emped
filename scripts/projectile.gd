@@ -67,6 +67,9 @@ var opens_chase: bool = false
 var sonic_mark_duration: float = 0.0
 var hit_reaction_kind: String = ""
 var vfx_style: String = ""
+var hero_acc_id: int = -1
+var move_id: String = ""
+var is_awakened: bool = false
 var homing_strength: float = 0.0
 var fx_color: Color = Color.WHITE
 var lifetime: float = 2.5
@@ -86,6 +89,93 @@ var _trail_timer: float = 0.0
 var _keep_upright: bool = false
 var _base_pitch_rad: float = 0.0
 var _target_visual_scale: float = 1.0
+
+
+static func resolve_hero_vfx_style(acc_id: int, p_kind: ProjKind, p_move_id: String = "", p_awakened: bool = false) -> String:
+	if p_kind == ProjKind.BAT_THROWN or p_kind == ProjKind.BOMB_THROWN:
+		return ""
+	var mid := p_move_id.to_lower()
+	if mid.begins_with("a_s_custom_") or mid.begins_with("a_b_custom_") or mid.begins_with("z_custom_"):
+		return ""
+	match acc_id:
+		0: # FLAME_GAUNTLET · 에이스
+			return "ace_fire_fist"
+		1: # CYBER_BLADE · 사이버 블레이드
+			return "cyber_plasma_slash"
+		2: # GRAVITY_HAMMER · 사황 중력 해머
+			return "gravity_singularity"
+		3: # LIGHTNING_CLAW · 사스케
+			return "sasuke_chidori"
+		4: # WIND_KATANA · 조로
+			return "zoro_triple_slash"
+		5: # RUBBER_FIST · 루피
+			return "luffy_rubber_fist"
+		6: # RASENGAN_SCROLL · 나루토
+			if mid.find("rasenshuriken") >= 0 or p_kind == ProjKind.SHURIKEN or p_kind == ProjKind.TORNADO_MINI:
+				return "naruto_rasenshuriken"
+			if p_awakened or mid.find("bijuu") >= 0:
+				return "naruto_bijuu"
+			return "naruto_rasengan"
+		7: # ADMIRAL_MAGMA · 아카이누
+			return "akainu_magma_fist"
+		8: # ADMIRAL_ICE · 아오키지
+			return "aokiji_ice_partisan"
+		9: # ADMIRAL_LIGHT · 키자루
+			return "kizaru_yasakani"
+		10: # OP_LAW · 로우
+			return "law_room_slash"
+		11: # OP_SHANKS · 샹크스
+			return "shanks_haki_slash"
+		12: # NARUTO_ITACHI · 이타치
+			if mid.find("amaterasu") >= 0 or mid.find("tsukuyomi") >= 0:
+				return "itachi_amaterasu"
+			if mid.find("yasaka") >= 0:
+				return "itachi_yasaka"
+			return "itachi_crow_fire"
+		13: # NARUTO_PAIN · 페인
+			return "pain_gravity"
+		14: # LOL_YASUO · 야스오
+			return "yasuo_tornado"
+		15: # LOL_LEESIN · 리신
+			return "leesin_sonic"
+		16: # LOL_ZED · 제드
+			return "zed_shuriken"
+		17: # LOL_LUX · 럭스
+			return "lux_starlight"
+		18: # OP_KAIDO · 카이도우
+			if mid.find("gust") >= 0 or p_kind == ProjKind.TORNADO_MINI:
+				return "kaido_gust"
+			return "kaido_boro_breath"
+	return ""
+
+
+static func _normalize_vfx_style(raw_style: String) -> String:
+	var st := raw_style.to_lower().strip_edges()
+	match st:
+		"magma", "magma_eruption":
+			return "akainu_magma_fist"
+		"amaterasu", "black_flame":
+			return "itachi_amaterasu"
+		"yasaka", "magatama":
+			return "itachi_yasaka"
+		"wind_rasen", "rasenshuriken":
+			return "naruto_rasenshuriken"
+		"rasengan":
+			return "naruto_rasengan"
+		"bijuu", "bijuudama":
+			return "naruto_bijuu"
+		"gravity", "blackhole":
+			return "gravity_singularity"
+		"rinnegan", "chibaku":
+			return "pain_gravity"
+		"lux_singularity", "prism":
+			return "lux_starlight"
+		"shadow", "galaxy":
+			return "zed_shuriken"
+		"dragon_gust":
+			return "kaido_gust"
+		_:
+			return st
 
 
 func setup(params: Dictionary) -> void:
@@ -111,7 +201,12 @@ func setup(params: Dictionary) -> void:
 	opens_chase = bool(params.get("opens_chase", false))
 	sonic_mark_duration = maxf(0.0, float(params.get("sonic_mark_duration", 0.0)))
 	hit_reaction_kind = str(params.get("hit_reaction_kind", ""))
+	hero_acc_id = int(params.get("hero_acc_id", -1))
+	move_id = str(params.get("move_id", ""))
+	is_awakened = bool(params.get("is_awakened", false))
 	vfx_style = str(params.get("vfx_style", ""))
+	if vfx_style == "" and hero_acc_id >= 0:
+		vfx_style = resolve_hero_vfx_style(hero_acc_id, kind, move_id, is_awakened)
 	homing_strength = maxf(0.0, float(params.get("homing", 0.0)))
 	fx_color = params.get("color", Color(0.85, 0.35, 1.0))
 	lifetime = clampf(float(params.get("lifetime", 2.5)), 0.05, 10.0)
@@ -208,9 +303,9 @@ static func _make_fx_mat(cfg: Dictionary) -> ShaderMaterial:
 	var is_alpha: float = float(cfg.get("tex_is_alpha", 1.0))
 	var prio: int = int(cfg.get("render_priority", 0))
 
-	var key := "fx:%.1f:%s:%s:%s:%s:%.2f:%.1f:%.2f:%.2f:%.1f:%.2f:%.2f:%.1f:%.3f:%.1f:%.1f:%.1f:%s:%.1f:%d" % [
+	var key := "fx:%.1f:%s:%s:%s:%s:%.2f:%.1f:%.2f:%.2f:%.1f:%.2f:%.2f:%.1f:%.1f:%.3f:%.1f:%.1f:%.1f:%s:%.1f:%d:%d" % [
 		m_mode, core_c.to_html(), pri_c.to_html(), sec_c.to_html(), ink_c.to_html(),
-		intens, f_pow, f_str, alpha, scr_spd, scr_dir.x, scr_dir.y, tile.x, wob, spn, dcore, fade_e, tex_path, is_alpha, int(bb > 0.5)
+		intens, f_pow, f_str, alpha, scr_spd, scr_dir.x, scr_dir.y, tile.x, tile.y, wob, spn, dcore, fade_e, tex_path, is_alpha, int(bb > 0.5), prio
 	]
 	if _mat_cache.has(key):
 		return _mat_cache[key] as ShaderMaterial
@@ -1013,6 +1108,591 @@ static func _get_bomb_fuse_mesh() -> ArrayMesh:
 	return mesh_res
 
 
+static func _st_add_tri_outward(
+	st: SurfaceTool,
+	a: Vector3,
+	b: Vector3,
+	c: Vector3,
+	uv_a: Vector2,
+	uv_b: Vector2,
+	uv_c: Vector2,
+	outward_hint: Vector3
+) -> void:
+	var n := (c - a).cross(b - a)
+	if n.dot(outward_hint) >= 0.0:
+		st.set_uv(uv_a); st.add_vertex(a)
+		st.set_uv(uv_b); st.add_vertex(b)
+		st.set_uv(uv_c); st.add_vertex(c)
+	else:
+		st.set_uv(uv_a); st.add_vertex(a)
+		st.set_uv(uv_c); st.add_vertex(c)
+		st.set_uv(uv_b); st.add_vertex(b)
+
+
+static func _st_add_quad_outward(
+	st: SurfaceTool,
+	p00: Vector3,
+	p10: Vector3,
+	p11: Vector3,
+	p01: Vector3,
+	u00: Vector2,
+	u10: Vector2,
+	u11: Vector2,
+	u01: Vector2,
+	outward_hint: Vector3
+) -> void:
+	_st_add_tri_outward(st, p00, p10, p11, u00, u10, u11, outward_hint)
+	_st_add_tri_outward(st, p00, p11, p01, u00, u11, u01, outward_hint)
+
+
+static func _st_add_beveled_prism(
+	st: SurfaceTool,
+	xf: Transform3D,
+	half: Vector3,
+	bevel_xy: float = 0.28,
+	front_taper: float = 0.88,
+	back_taper: float = 0.92
+) -> void:
+	var c_world := xf.origin
+	var b := clampf(bevel_xy, 0.08, 0.46)
+	var hx := half.x
+	var hy := half.y
+	var hz := half.z
+	var pts2 := [
+		Vector2(hx, hy * (1.0 - b)),
+		Vector2(hx * (1.0 - b), hy),
+		Vector2(-hx * (1.0 - b), hy),
+		Vector2(-hx, hy * (1.0 - b)),
+		Vector2(-hx, -hy * (1.0 - b)),
+		Vector2(-hx * (1.0 - b), -hy),
+		Vector2(hx * (1.0 - b), -hy),
+		Vector2(hx, -hy * (1.0 - b)),
+	]
+	var z_slices := [-hz, -hz * 0.42, hz * 0.42, hz]
+	var scl_slices := [back_taper, 1.0, 1.0, front_taper]
+	var rings: Array = []
+	for zi in z_slices.size():
+		var ring := PackedVector3Array()
+		var zz := float(z_slices[zi])
+		var sc := float(scl_slices[zi])
+		for pt in pts2:
+			ring.append(xf * Vector3(pt.x * sc, pt.y * sc, zz))
+		rings.append(ring)
+
+	for zi in z_slices.size() - 1:
+		var r0: PackedVector3Array = rings[zi]
+		var r1: PackedVector3Array = rings[zi + 1]
+		var v0 := float(zi) / float(z_slices.size() - 1)
+		var v1 := float(zi + 1) / float(z_slices.size() - 1)
+		for s in 8:
+			var sn := (s + 1) % 8
+			var u0 := float(s) / 8.0
+			var u1 := float(s + 1) / 8.0
+			var mid := (r0[s] + r0[sn] + r1[sn] + r1[s]) * 0.25
+			_st_add_quad_outward(
+				st, r0[s], r0[sn], r1[sn], r1[s],
+				Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1),
+				mid - c_world
+			)
+
+	var c_back := xf * Vector3(0.0, 0.0, -hz * 1.02)
+	var c_front := xf * Vector3(0.0, 0.0, hz * 1.02)
+	var r_back: PackedVector3Array = rings[0]
+	var r_front: PackedVector3Array = rings[rings.size() - 1]
+	var dir_back := xf.basis * Vector3(0.0, 0.0, -1.0)
+	var dir_front := xf.basis * Vector3(0.0, 0.0, 1.0)
+	for s in 8:
+		var sn := (s + 1) % 8
+		_st_add_tri_outward(st, c_back, r_back[sn], r_back[s], Vector2(0.5, 0.0), Vector2(1.0, 0.0), Vector2(0.0, 0.0), dir_back)
+		_st_add_tri_outward(st, c_front, r_front[s], r_front[sn], Vector2(0.5, 1.0), Vector2(0.0, 1.0), Vector2(1.0, 1.0), dir_front)
+
+
+static func _st_add_taper_spike(
+	st: SurfaceTool,
+	xf: Transform3D,
+	base_r: float,
+	length: float,
+	sides: int = 6,
+	mid_bulge: float = 1.15
+) -> void:
+	var c_base := xf.origin
+	var dir_f := (xf.basis * Vector3(0.0, 0.0, 1.0)).normalized()
+	var z_vals := [0.0, length * 0.28, length]
+	var r_vals := [base_r, base_r * mid_bulge, 0.004]
+	var rings: Array = []
+	for zi in z_vals.size():
+		var ring := PackedVector3Array()
+		var zz := float(z_vals[zi])
+		var rr := float(r_vals[zi])
+		for s in sides:
+			var a := (TAU * float(s)) / float(sides)
+			ring.append(xf * Vector3(cos(a) * rr, sin(a) * rr, zz))
+		rings.append(ring)
+	for zi in z_vals.size() - 1:
+		var r0: PackedVector3Array = rings[zi]
+		var r1: PackedVector3Array = rings[zi + 1]
+		var v0 := float(zi) / float(z_vals.size() - 1)
+		var v1 := float(zi + 1) / float(z_vals.size() - 1)
+		for s in sides:
+			var sn := (s + 1) % sides
+			var u0 := float(s) / float(sides)
+			var u1 := float(s + 1) / float(sides)
+			var mid := (r0[s] + r0[sn] + r1[sn] + r1[s]) * 0.25
+			_st_add_quad_outward(
+				st, r0[s], r0[sn], r1[sn], r1[s],
+				Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1),
+				mid - (c_base + dir_f * (length * 0.35))
+			)
+	var r_b: PackedVector3Array = rings[0]
+	for s in sides:
+		var sn := (s + 1) % sides
+		_st_add_tri_outward(st, c_base, r_b[sn], r_b[s], Vector2(0.5, 0.0), Vector2(1.0, 0.0), Vector2(0.0, 0.0), -dir_f)
+
+
+static func _get_sculpted_fist_mesh() -> ArrayMesh:
+	if _mesh_cache.has("sculpted_fist"):
+		return _mesh_cache["sculpted_fist"] as ArrayMesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Palm body
+	_st_add_beveled_prism(st, Transform3D(Basis.IDENTITY, Vector3(0.0, -0.02, 0.04)), Vector3(0.27, 0.21, 0.23), 0.32, 0.94, 0.88)
+	# 4 curled finger knuckles across X (staggered naturally along Z and arched in Y)
+	var f_xs := [-0.198, -0.066, 0.066, 0.198]
+	var f_zs := [0.27, 0.30, 0.28, 0.24]
+	var f_ys := [0.06, 0.08, 0.065, 0.04]
+	var f_ws := [0.062, 0.066, 0.064, 0.058]
+	for i in 4:
+		var kx := float(f_xs[i])
+		var kz := float(f_zs[i])
+		var ky := float(f_ys[i])
+		var kw := float(f_ws[i])
+		# Upper knuckle ridge
+		_st_add_beveled_prism(st, Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-16.0)), Vector3(kx, ky, kz)), Vector3(kw, 0.088, 0.105), 0.36, 0.84, 0.96)
+		# Folded lower finger pad tucked beneath
+		_st_add_beveled_prism(st, Transform3D(Basis(Vector3.RIGHT, deg_to_rad(32.0)), Vector3(kx, ky - 0.145, kz - 0.045)), Vector3(kw * 0.94, 0.072, 0.088), 0.34, 0.86, 0.90)
+	# Tucked thumb clamping across index/middle side
+	var th_basis := Basis(Vector3.UP, deg_to_rad(28.0)) * Basis(Vector3.FORWARD, deg_to_rad(-24.0))
+	_st_add_beveled_prism(st, Transform3D(th_basis, Vector3(-0.255, 0.055, 0.15)), Vector3(0.072, 0.082, 0.155), 0.38, 0.78, 0.95)
+	# Sculpted wrist/forearm cuff tapering into wake
+	_st_add_beveled_prism(st, Transform3D(Basis.IDENTITY, Vector3(0.0, -0.03, -0.24)), Vector3(0.195, 0.172, 0.14), 0.36, 1.02, 0.80)
+	st.generate_normals()
+	var mesh_res := st.commit()
+	_mesh_cache["sculpted_fist"] = mesh_res
+	return mesh_res
+
+
+static func _get_magma_crust_fist_mesh() -> ArrayMesh:
+	if _mesh_cache.has("magma_crust_fist"):
+		return _mesh_cache["magma_crust_fist"] as ArrayMesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Cracked basalt armor plates sitting slightly outside the molten fist core, leaving glowing lava fissures!
+	_st_add_beveled_prism(st, Transform3D(Basis(Vector3.FORWARD, deg_to_rad(6.0)), Vector3(0.04, 0.15, -0.01)), Vector3(0.24, 0.095, 0.21), 0.24, 0.84, 0.88)
+	_st_add_beveled_prism(st, Transform3D(Basis(Vector3.FORWARD, deg_to_rad(-8.0)), Vector3(-0.04, -0.18, 0.01)), Vector3(0.23, 0.085, 0.19), 0.22, 0.86, 0.84)
+	_st_add_beveled_prism(st, Transform3D(Basis(Vector3.UP, deg_to_rad(-10.0)), Vector3(0.26, -0.02, 0.02)), Vector3(0.085, 0.18, 0.18), 0.24, 0.82, 0.86)
+	# 4 separated jagged volcanic knuckle crust caps
+	var f_xs := [-0.205, -0.068, 0.068, 0.205]
+	var f_zs := [0.29, 0.32, 0.30, 0.26]
+	for i in 4:
+		var tilt := deg_to_rad(-18.0 + float(i % 2) * 8.0)
+		_st_add_beveled_prism(st, Transform3D(Basis(Vector3.RIGHT, tilt), Vector3(float(f_xs[i]), 0.075, float(f_zs[i]))), Vector3(0.056, 0.078, 0.105), 0.22, 0.72, 0.90)
+	# Thumb basalt plate + jagged wrist collar
+	_st_add_beveled_prism(st, Transform3D(Basis(Vector3.UP, deg_to_rad(28.0)), Vector3(-0.275, 0.065, 0.15)), Vector3(0.065, 0.074, 0.135), 0.24, 0.74, 0.90)
+	_st_add_beveled_prism(st, Transform3D(Basis(Vector3.FORWARD, deg_to_rad(14.0)), Vector3(0.0, 0.12, -0.25)), Vector3(0.20, 0.075, 0.12), 0.24, 0.95, 0.76)
+	_st_add_beveled_prism(st, Transform3D(Basis(Vector3.FORWARD, deg_to_rad(-14.0)), Vector3(0.0, -0.14, -0.26)), Vector3(0.19, 0.070, 0.12), 0.24, 0.95, 0.74)
+	st.generate_normals()
+	var mesh_res := st.commit()
+	_mesh_cache["magma_crust_fist"] = mesh_res
+	return mesh_res
+
+
+static func _get_teardrop_droplet_mesh() -> ArrayMesh:
+	if _mesh_cache.has("teardrop_droplet"):
+		return _mesh_cache["teardrop_droplet"] as ArrayMesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings_info := [
+		[-0.22, 0.003],
+		[-0.08, 0.048],
+		[0.05, 0.095],
+		[0.14, 0.078],
+		[0.20, 0.004],
+	]
+	var segs := 10
+	var rings: Array = []
+	for ri in rings_info:
+		var ring := PackedVector3Array()
+		var z := float(ri[0])
+		var r := float(ri[1])
+		for s in segs + 1:
+			var a := (TAU * float(s)) / float(segs)
+			ring.append(Vector3(cos(a) * r, sin(a) * r, z))
+		rings.append(ring)
+	for i in rings_info.size() - 1:
+		var r0: PackedVector3Array = rings[i]
+		var r1: PackedVector3Array = rings[i + 1]
+		var v0 := float(i) / float(rings_info.size() - 1)
+		var v1 := float(i + 1) / float(rings_info.size() - 1)
+		for s in segs:
+			var u0 := float(s) / float(segs)
+			var u1 := float(s + 1) / float(segs)
+			var mid := (r0[s] + r0[s + 1] + r1[s + 1] + r1[s]) * 0.25
+			_st_add_quad_outward(st, r0[s], r0[s + 1], r1[s + 1], r1[s], Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1), mid)
+	st.generate_normals()
+	var mesh_res := st.commit()
+	_mesh_cache["teardrop_droplet"] = mesh_res
+	return mesh_res
+
+
+static func _get_rubber_arm_mesh() -> ArrayMesh:
+	if _mesh_cache.has("rubber_arm"):
+		return _mesh_cache["rubber_arm"] as ArrayMesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings_info := [
+		[-1.30, 0.068],
+		[-0.85, 0.095],
+		[-0.38, 0.122],
+		[0.04, 0.142],
+		[0.20, 0.130],
+	]
+	var segs := 14
+	var rings: Array = []
+	for ri in rings_info:
+		var ring := PackedVector3Array()
+		var z := float(ri[0])
+		var r := float(ri[1])
+		for s in segs + 1:
+			var a := (TAU * float(s)) / float(segs)
+			ring.append(Vector3(cos(a) * r, sin(a) * r, z))
+		rings.append(ring)
+	for i in rings_info.size() - 1:
+		var r0: PackedVector3Array = rings[i]
+		var r1: PackedVector3Array = rings[i + 1]
+		var v0 := float(i) / float(rings_info.size() - 1)
+		var v1 := float(i + 1) / float(rings_info.size() - 1)
+		for s in segs:
+			var u0 := float(s) / float(segs)
+			var u1 := float(s + 1) / float(segs)
+			var mid := (r0[s] + r0[s + 1] + r1[s + 1] + r1[s]) * 0.25
+			_st_add_quad_outward(st, r0[s], r0[s + 1], r1[s + 1], r1[s], Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1), Vector3(mid.x, mid.y, 0.0))
+	st.generate_normals()
+	var mesh_res := st.commit()
+	_mesh_cache["rubber_arm"] = mesh_res
+	return mesh_res
+
+
+static func _get_cyber_chevron_mesh() -> ArrayMesh:
+	if _mesh_cache.has("cyber_chevron"):
+		return _mesh_cache["cyber_chevron"] as ArrayMesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side in [-1.0, 1.0]:
+		var b := Basis(Vector3.UP, deg_to_rad(side * 28.0))
+		_st_add_beveled_prism(st, Transform3D(b, Vector3(side * 0.48, 0.0, -0.14)), Vector3(0.32, 0.032, 0.075), 0.18, 0.72, 0.96)
+		var b2 := Basis(Vector3.UP, deg_to_rad(side * 42.0))
+		_st_add_beveled_prism(st, Transform3D(b2, Vector3(side * 0.40, 0.02, -0.36)), Vector3(0.24, 0.026, 0.060), 0.18, 0.70, 0.96)
+	st.generate_normals()
+	var mesh_res := st.commit()
+	_mesh_cache["cyber_chevron"] = mesh_res
+	return mesh_res
+
+
+static func _get_zigzag_lightning_mesh(length: float = 1.60, amp: float = 0.26, ribbon_w: float = 0.068) -> ArrayMesh:
+	var key := "zz_bolt:%.2f:%.2f:%.3f" % [length, amp, ribbon_w]
+	if _mesh_cache.has(key):
+		return _mesh_cache[key] as ArrayMesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var z_start := -length * 0.56
+	var z_end := length * 0.44
+	var steps := 7
+	for arc in 3:
+		var ang := float(arc) * (TAU / 3.0) + 0.35
+		var radial := Vector3(cos(ang), sin(ang), 0.0)
+		var side := Vector3(-sin(ang), cos(ang), 0.0) * ribbon_w
+		var pts := PackedVector3Array()
+		for i in steps + 1:
+			var t := float(i) / float(steps)
+			var zz := lerpf(z_start, z_end, t)
+			var zig := 0.0 if (i == 0 or i == steps) else (amp * (1.0 if i % 2 == 1 else -0.78) * sin(t * PI))
+			var jitter_s := 0.0 if (i == 0 or i == steps) else (amp * 0.38 * (1.0 if i % 3 == 0 else -1.0))
+			pts.append(radial * (0.18 + zig) + side * (jitter_s * 3.0) + Vector3(0.0, 0.0, zz))
+		for i in steps:
+			var t0 := float(i) / float(steps)
+			var t1 := float(i + 1) / float(steps)
+			var w0 := ribbon_w * (0.65 + 0.55 * sin(t0 * PI))
+			var w1 := ribbon_w * (0.65 + 0.55 * sin(t1 * PI))
+			var s0 := Vector3(-sin(ang), cos(ang), 0.0) * w0
+			var s1 := Vector3(-sin(ang), cos(ang), 0.0) * w1
+			st.set_uv(Vector2(t0, 0.0)); st.add_vertex(pts[i] - s0)
+			st.set_uv(Vector2(t0, 1.0)); st.add_vertex(pts[i] + s0)
+			st.set_uv(Vector2(t1, 1.0)); st.add_vertex(pts[i + 1] + s1)
+			st.set_uv(Vector2(t0, 0.0)); st.add_vertex(pts[i] - s0)
+			st.set_uv(Vector2(t1, 1.0)); st.add_vertex(pts[i + 1] + s1)
+			st.set_uv(Vector2(t1, 0.0)); st.add_vertex(pts[i + 1] - s1)
+	st.generate_normals()
+	var mesh_res := st.commit()
+	_mesh_cache[key] = mesh_res
+	return mesh_res
+
+
+static func _get_chidori_senbon_cluster_mesh() -> ArrayMesh:
+	if _mesh_cache.has("chidori_senbon"):
+		return _mesh_cache["chidori_senbon"] as ArrayMesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var offsets := [
+		Vector3(0.24, 0.14, -0.14),
+		Vector3(-0.24, 0.14, -0.14),
+		Vector3(0.22, -0.16, -0.18),
+		Vector3(-0.22, -0.16, -0.18),
+	]
+	for off in offsets:
+		var dir := Vector3(-off.x * 0.14, -off.y * 0.14, 1.0).normalized()
+		var b := Basis.looking_at(-dir, Vector3.UP)
+		_st_add_taper_spike(st, Transform3D(b, off), 0.055, 0.96, 4, 1.25)
+	st.generate_normals()
+	var mesh_res := st.commit()
+	_mesh_cache["chidori_senbon"] = mesh_res
+	return mesh_res
+
+
+static func _get_accretion_disk_mesh() -> ArrayMesh:
+	if _mesh_cache.has("accretion_disk"):
+		return _mesh_cache["accretion_disk"] as ArrayMesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 32
+	var r_in := 0.36
+	var r_out := 0.92
+	for s in segs:
+		var u0 := float(s) / float(segs)
+		var u1 := float(s + 1) / float(segs)
+		var a0 := u0 * TAU
+		var a1 := u1 * TAU
+		var w0 := 0.065 * sin(a0 * 2.0)
+		var w1 := 0.065 * sin(a1 * 2.0)
+		var p0_in := Vector3(cos(a0) * r_in, w0 * 0.35, sin(a0) * r_in)
+		var p1_in := Vector3(cos(a1) * r_in, w1 * 0.35, sin(a1) * r_in)
+		var p0_out := Vector3(cos(a0) * r_out, w0, sin(a0) * r_out)
+		var p1_out := Vector3(cos(a1) * r_out, w1, sin(a1) * r_out)
+		st.set_uv(Vector2(u0, 0.0)); st.add_vertex(p0_in)
+		st.set_uv(Vector2(u1, 0.0)); st.add_vertex(p1_in)
+		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(p1_out)
+		st.set_uv(Vector2(u0, 0.0)); st.add_vertex(p0_in)
+		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(p1_out)
+		st.set_uv(Vector2(u0, 1.0)); st.add_vertex(p0_out)
+	st.generate_normals()
+	var mesh_res := st.commit()
+	_mesh_cache["accretion_disk"] = mesh_res
+	return mesh_res
+
+
+static func _get_ice_partisan_prongs_mesh() -> ArrayMesh:
+	if _mesh_cache.has("ice_partisan_prongs"):
+		return _mesh_cache["ice_partisan_prongs"] as ArrayMesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side in [-1.0, 1.0]:
+		var b := Basis(Vector3.UP, deg_to_rad(side * 22.0))
+		_st_add_taper_spike(st, Transform3D(b, Vector3(side * 0.16, 0.0, 0.08)), 0.072, 0.72, 6, 1.25)
+		var b_bar := Basis(Vector3.UP, deg_to_rad(side * 65.0))
+		_st_add_taper_spike(st, Transform3D(b_bar, Vector3(side * 0.06, 0.0, 0.04)), 0.055, 0.28, 6, 1.1)
+	st.generate_normals()
+	var mesh_res := st.commit()
+	_mesh_cache["ice_partisan_prongs"] = mesh_res
+	return mesh_res
+
+
+static func _get_starburst_cross_mesh() -> ArrayMesh:
+	if _mesh_cache.has("starburst_cross"):
+		return _mesh_cache["starburst_cross"] as ArrayMesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# 4-pointed cardinal rays in XY + axial rays along Z
+	var dirs := [
+		Vector3(1.0, 0.0, 0.0),
+		Vector3(-1.0, 0.0, 0.0),
+		Vector3(0.0, 1.0, 0.0),
+		Vector3(0.0, -1.0, 0.0),
+	]
+	for d in dirs:
+		var b := Basis.looking_at(-d, Vector3.FORWARD)
+		_st_add_taper_spike(st, Transform3D(b, d * 0.08), 0.11, 0.56, 4, 1.15)
+	_st_add_taper_spike(st, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.06)), 0.12, 0.54, 4, 1.1)
+	_st_add_taper_spike(st, Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.0, -0.06)), 0.12, 0.62, 4, 1.1)
+	st.generate_normals()
+	var mesh_res := st.commit()
+	_mesh_cache["starburst_cross"] = mesh_res
+	return mesh_res
+
+
+static func _get_star_8point_mesh() -> ArrayMesh:
+	if _mesh_cache.has("star_8point"):
+		return _mesh_cache["star_8point"] as ArrayMesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 8:
+		var ang := (TAU * float(i)) / 8.0
+		var d := Vector3(cos(ang), sin(ang), 0.0)
+		var is_major := (i % 2 == 0)
+		var len_r := 0.54 if is_major else 0.38
+		var rad_r := 0.095 if is_major else 0.068
+		var b := Basis.looking_at(-d, Vector3.FORWARD)
+		_st_add_taper_spike(st, Transform3D(b, d * 0.06), rad_r, len_r, 4, 1.15)
+	_st_add_taper_spike(st, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.05)), 0.10, 0.42, 4, 1.1)
+	_st_add_taper_spike(st, Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.0, -0.05)), 0.10, 0.42, 4, 1.1)
+	st.generate_normals()
+	var mesh_res := st.commit()
+	_mesh_cache["star_8point"] = mesh_res
+	return mesh_res
+
+
+static func _get_crow_silhouette_mesh() -> ArrayMesh:
+	if _mesh_cache.has("crow_silhouette"):
+		return _mesh_cache["crow_silhouette"] as ArrayMesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Sleek crow torso
+	_st_add_beveled_prism(st, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.0)), Vector3(0.048, 0.046, 0.135), 0.36, 0.72, 0.58)
+	# Pointed beak forward
+	_st_add_taper_spike(st, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.015, 0.115)), 0.032, 0.115, 4, 0.88)
+	# Splayed tail feathers backward
+	_st_add_beveled_prism(st, Transform3D(Basis(Vector3.RIGHT, deg_to_rad(8.0)), Vector3(0.0, -0.01, -0.175)), Vector3(0.072, 0.012, 0.085), 0.22, 0.62, 1.24)
+	# Swept curved left & right wings (dihedral up + swept back)
+	for side in [-1.0, 1.0]:
+		var inner_b := Basis(Vector3.UP, deg_to_rad(-side * 22.0)) * Basis(Vector3.FORWARD, deg_to_rad(side * 20.0))
+		_st_add_beveled_prism(st, Transform3D(inner_b, Vector3(side * 0.14, 0.042, 0.01)), Vector3(0.115, 0.015, 0.068), 0.24, 0.90, 0.82)
+		var outer_b := Basis(Vector3.UP, deg_to_rad(-side * 38.0)) * Basis(Vector3.FORWARD, deg_to_rad(side * 32.0))
+		_st_add_beveled_prism(st, Transform3D(outer_b, Vector3(side * 0.30, 0.105, -0.075)), Vector3(0.105, 0.012, 0.050), 0.26, 0.56, 0.72)
+	st.generate_normals()
+	var mesh_res := st.commit()
+	_mesh_cache["crow_silhouette"] = mesh_res
+	return mesh_res
+
+
+static func _get_rock_chunk_mesh(variant_idx: int = 0) -> ArrayMesh:
+	var key := "rock_chunk:%d" % variant_idx
+	if _mesh_cache.has(key):
+		return _mesh_cache[key] as ArrayMesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var b := Basis(Vector3.UP, float(variant_idx) * 0.85) * Basis(Vector3.RIGHT, float(variant_idx) * 0.55)
+	_st_add_beveled_prism(st, Transform3D(b, Vector3.ZERO), Vector3(0.115, 0.095, 0.125), 0.32, 0.68, 0.78)
+	var b2 := Basis(Vector3.FORWARD, float(variant_idx + 1) * 0.95)
+	_st_add_beveled_prism(st, Transform3D(b2, Vector3(0.04, 0.03, -0.02)), Vector3(0.085, 0.105, 0.078), 0.28, 0.74, 0.72)
+	st.generate_normals()
+	var mesh_res := st.commit()
+	_mesh_cache[key] = mesh_res
+	return mesh_res
+
+
+static func _get_shuriken_3blade_mesh() -> ArrayMesh:
+	if _mesh_cache.has("shuriken_3blade"):
+		return _mesh_cache["shuriken_3blade"] as ArrayMesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 8
+	for b_idx in 3:
+		var base_a := float(b_idx) * (TAU / 3.0)
+		var stations: Array = []
+		for i in segs + 1:
+			var t := float(i) / float(segs)
+			var rad := lerpf(0.13, 0.62, t)
+			var sweep := 0.72 * pow(t, 1.32)
+			var chord := lerpf(0.155, 0.007, pow(t, 0.88)) * (1.0 + 0.42 * sin(t * PI))
+			var th := lerpf(0.038, 0.004, t)
+			var a_mid := base_a + sweep
+			var dir_r := Vector3(cos(a_mid), 0.0, sin(a_mid))
+			var tan_r := Vector3(-sin(a_mid), 0.0, cos(a_mid))
+			var center := dir_r * rad
+			var p_lead := center + tan_r * (chord * 0.70)
+			var p_trail := center - tan_r * (chord * 0.30)
+			var p_top := center + Vector3(0.0, th, 0.0)
+			var p_bot := center - Vector3(0.0, th, 0.0)
+			stations.append([p_lead, p_top, p_trail, p_bot])
+
+		for i in segs:
+			var v0 := float(i) / float(segs)
+			var v1 := float(i + 1) / float(segs)
+			var r0: Array = stations[i]
+			var r1: Array = stations[i + 1]
+			for s in 4:
+				var sn := (s + 1) % 4
+				var u0 := float(s) * 0.25
+				var u1 := float(s + 1) * 0.25
+				st.set_uv(Vector2(u0, v0)); st.add_vertex(r0[s])
+				st.set_uv(Vector2(u1, v0)); st.add_vertex(r0[sn])
+				st.set_uv(Vector2(u1, v1)); st.add_vertex(r1[sn])
+				st.set_uv(Vector2(u0, v0)); st.add_vertex(r0[s])
+				st.set_uv(Vector2(u1, v1)); st.add_vertex(r1[sn])
+				st.set_uv(Vector2(u0, v1)); st.add_vertex(r1[s])
+	st.generate_normals()
+	var mesh_res := st.commit()
+	_mesh_cache["shuriken_3blade"] = mesh_res
+	return mesh_res
+
+
+static func prewarm() -> void:
+	for tp in [
+		TEX_FLAME_WISPS, TEX_ICE_FACETS, TEX_RASENGAN_VORTEX, TEX_BLACK_FLAME,
+		TEX_WIND_BLADES, TEX_BEAM_PLASMA, TEX_GRAVITY_RING, TEX_SLASH_ARC,
+		TEX_SLASH_RIBBON, TEX_LIGHTNING_INK, TEX_SHOCK_STAR, TEX_ENERGY_RIPPLE,
+		TEX_CC0_FLAME, TEX_CC0_FLAME_ALT, TEX_CC0_TWIRL_A, TEX_CC0_TWIRL_B,
+		TEX_CC0_STAR, TEX_CC0_SPARK_RAD, TEX_CC0_SPARK_BOLT, TEX_CC0_FLARE,
+		TEX_CC0_MAGIC, TEX_CC0_TRACE,
+	]:
+		_load_vfx_tex(tp)
+
+	_get_unit_quad()
+	_get_unit_plane()
+	for r in [0.085, 0.115, 0.22, 0.24, 0.28, 0.30, 0.32, 0.34, 0.41, 0.46, 0.48]:
+		_get_cached_sphere(r, 16, 10)
+	_get_cached_torus(0.28, 0.34, 20, 8)
+	_get_cached_torus(0.54, 0.62, 22, 8)
+	_get_cached_torus(0.14, 0.21, 18, 8)
+
+	_get_radial_fins_mesh(3, 1.62, 1.26, 0.28)
+	_get_radial_fins_mesh(2, 1.18, 0.42, -0.05)
+	_get_radial_fins_mesh(2, 1.05, 0.56, 0.05)
+	_get_lightning_bolt_fins_mesh(3, 1.62, 0.64, 0.78)
+	_get_flame_wake_mesh()
+	_get_ice_lance_mesh()
+	_get_ice_fin_mesh()
+	_get_shuriken_4blade_mesh()
+	_get_shuriken_3blade_mesh()
+	_get_yasaka_magatama_mesh()
+	_get_kunai_blade_mesh()
+	_get_open_taper_cone_mesh(0.28, -0.82, 0.05, 0.28, 14)
+	_get_open_taper_cone_mesh(0.20, -1.35, 0.20, 0.02, 16)
+	_get_crescent_wave_mesh()
+	_get_light_lance_mesh()
+	_get_double_helix_mesh()
+	_get_sonic_bullet_mesh()
+	_get_tornado_funnel_mesh()
+	_get_tornado_helix_mesh()
+	_get_bat_mesh()
+	_get_bomb_fuse_mesh()
+	_get_sculpted_fist_mesh()
+	_get_magma_crust_fist_mesh()
+	_get_teardrop_droplet_mesh()
+	_get_rubber_arm_mesh()
+	_get_cyber_chevron_mesh()
+	_get_zigzag_lightning_mesh()
+	_get_chidori_senbon_cluster_mesh()
+	_get_accretion_disk_mesh()
+	_get_ice_partisan_prongs_mesh()
+	_get_starburst_cross_mesh()
+	_get_star_8point_mesh()
+	_get_crow_silhouette_mesh()
+	for r_i in 3:
+		_get_rock_chunk_mesh(r_i)
+	_get_outline_mat(0.014)
+	_get_outline_mat(0.016)
+	_get_outline_mat(0.018)
+
+
 # ==============================================================================
 # PALETTE & VISUAL ASSEMBLY (11 ProjKinds + vfx_style Specializations)
 # ==============================================================================
@@ -1037,94 +1717,226 @@ func _add_mi(
 
 
 func _derive_palette() -> Dictionary:
-	var st_low := vfx_style.to_lower()
+	var st_norm := _normalize_vfx_style(vfx_style)
 	var base := fx_color
-	# Restrain over-exposed neon saturation slightly to stay faithful to Wave 5A calm anime palette
 	var pri := Color(clampf(base.r, 0.04, 0.98), clampf(base.g, 0.04, 0.96), clampf(base.b, 0.04, 0.98))
 	if pri.r + pri.g + pri.b < 0.18:
 		pri = Color(0.75, 0.38, 0.95)
 
-	if st_low.find("amaterasu") >= 0 or st_low.find("black_flame") >= 0:
-		return {
-			"core": Color(0.03, 0.01, 0.04),
-			"primary": Color(0.92, 0.14, 0.28),
-			"secondary": Color(0.38, 0.04, 0.16),
-			"ink": Color(0.02, 0.01, 0.03),
-			"dark_core": 1.0,
-		}
-	if st_low.find("magma") >= 0:
-		return {
-			"core": Color(1.0, 0.82, 0.30),
-			"primary": Color(0.95, 0.26, 0.05),
-			"secondary": Color(0.24, 0.04, 0.03),
-			"ink": Color(0.08, 0.02, 0.02),
-			"dark_core": 0.0,
-		}
-	if st_low.find("lux") >= 0 or st_low.find("prism") >= 0:
-		return {
-			"core": Color(1.0, 0.94, 0.62),
-			"primary": Color(0.95, 0.68, 0.14),
-			"secondary": Color(0.46, 0.14, 0.78),
-			"ink": Color(0.08, 0.02, 0.16),
-			"dark_core": 0.0,
-		}
-	if st_low.find("kaido") >= 0 or st_low.find("dragon_gust") >= 0:
-		return {
-			"core": Color(0.84, 0.96, 1.0),
-			"primary": Color(0.28, 0.84, 0.92),
-			"secondary": Color(0.54, 0.22, 0.88),
-			"ink": Color(0.05, 0.03, 0.14),
-			"dark_core": 0.0,
-		}
-	if st_low.find("gravity") >= 0 or st_low.find("blackhole") >= 0 or st_low.find("rinnegan") >= 0:
-		return {
-			"core": Color(0.05, 0.02, 0.10),
-			"primary": Color(0.68, 0.34, 0.96),
-			"secondary": Color(0.26, 0.06, 0.44),
-			"ink": Color(0.03, 0.01, 0.06),
-			"dark_core": 1.0,
-		}
-	if st_low.find("yasaka") >= 0 or st_low.find("magatama") >= 0:
-		return {
-			"core": Color(1.0, 0.92, 0.56),
-			"primary": Color(0.98, 0.44, 0.10),
-			"secondary": Color(0.60, 0.14, 0.04),
-			"ink": Color(0.10, 0.02, 0.02),
-			"dark_core": 0.0,
-		}
-	if st_low.find("wind") >= 0 or st_low.find("rasen") >= 0:
-		return {
-			"core": Color(0.90, 0.98, 1.0),
-			"primary": Color(0.26, 0.84, 0.94),
-			"secondary": Color(0.10, 0.40, 0.72),
-			"ink": Color(0.04, 0.10, 0.22),
-			"dark_core": 0.0,
-		}
-	if st_low.find("shadow") >= 0 or st_low.find("galaxy") >= 0 or st_low.find("zed") >= 0:
-		return {
-			"core": Color(0.95, 0.78, 0.92),
-			"primary": pri,
-			"secondary": Color(0.22, 0.04, 0.18),
-			"ink": Color(0.04, 0.01, 0.06),
-			"dark_core": 0.0,
-		}
+	match st_norm:
+		"ace_fire_fist":
+			return {
+				"core": Color(1.0, 0.95, 0.68),
+				"primary": Color(1.0, 0.46, 0.08),
+				"secondary": Color(0.72, 0.12, 0.02),
+				"ink": Color(0.16, 0.02, 0.01),
+				"dark_core": 0.0,
+			}
+		"akainu_magma_fist":
+			return {
+				"core": Color(1.0, 0.84, 0.32),
+				"primary": Color(0.96, 0.22, 0.03),
+				"secondary": Color(0.22, 0.04, 0.03),
+				"ink": Color(0.08, 0.02, 0.02),
+				"dark_core": 0.0,
+			}
+		"luffy_rubber_fist":
+			if is_awakened:
+				return {
+					"core": Color(0.99, 0.98, 1.0),
+					"primary": Color(0.84, 0.76, 1.0),
+					"secondary": Color(0.46, 0.20, 0.72),
+					"ink": Color(0.12, 0.04, 0.22),
+					"dark_core": 0.0,
+				}
+			return {
+				"core": Color(1.0, 0.80, 0.76),
+				"primary": Color(0.92, 0.14, 0.24),
+				"secondary": Color(0.16, 0.04, 0.08),
+				"ink": Color(0.04, 0.01, 0.03),
+				"dark_core": 0.0,
+			}
+		"cyber_plasma_slash":
+			return {
+				"core": Color(0.90, 1.0, 1.0),
+				"primary": Color(0.16, 0.92, 1.0),
+				"secondary": Color(0.88, 0.18, 0.84),
+				"ink": Color(0.04, 0.05, 0.16),
+				"dark_core": 0.0,
+			}
+		"gravity_singularity":
+			return {
+				"core": Color(0.04, 0.01, 0.08),
+				"primary": Color(0.58, 0.26, 0.96),
+				"secondary": Color(0.18, 0.04, 0.36),
+				"ink": Color(0.02, 0.01, 0.05),
+				"dark_core": 1.0,
+			}
+		"sasuke_chidori":
+			return {
+				"core": Color(0.95, 0.99, 1.0),
+				"primary": Color(0.26, 0.78, 1.0) if not is_awakened else Color(0.48, 0.56, 1.0),
+				"secondary": Color(0.06, 0.20, 0.60) if not is_awakened else Color(0.24, 0.08, 0.54),
+				"ink": Color(0.02, 0.05, 0.18),
+				"dark_core": 0.0,
+			}
+		"zoro_triple_slash":
+			return {
+				"core": Color(0.88, 1.0, 0.94),
+				"primary": Color(0.18, 0.94, 0.56),
+				"secondary": Color(0.60, 0.18, 0.92),
+				"ink": Color(0.03, 0.09, 0.07),
+				"dark_core": 0.0,
+			}
+		"naruto_rasenshuriken", "naruto_rasengan":
+			return {
+				"core": Color(0.92, 0.99, 1.0),
+				"primary": Color(0.24, 0.84, 0.98),
+				"secondary": Color(0.08, 0.36, 0.74),
+				"ink": Color(0.03, 0.09, 0.20),
+				"dark_core": 0.0,
+			}
+		"naruto_bijuu":
+			return {
+				"core": Color(0.06, 0.01, 0.04),
+				"primary": Color(0.96, 0.26, 0.10),
+				"secondary": Color(0.56, 0.06, 0.32),
+				"ink": Color(0.03, 0.01, 0.03),
+				"dark_core": 1.0,
+			}
+		"aokiji_ice_partisan":
+			return {
+				"core": Color(0.94, 0.99, 1.0),
+				"primary": Color(0.36, 0.88, 1.0),
+				"secondary": Color(0.08, 0.30, 0.66),
+				"ink": Color(0.03, 0.08, 0.22),
+				"dark_core": 0.0,
+			}
+		"kizaru_yasakani":
+			return {
+				"core": Color(1.0, 0.98, 0.84),
+				"primary": Color(1.0, 0.84, 0.18),
+				"secondary": Color(0.82, 0.44, 0.04),
+				"ink": Color(0.16, 0.07, 0.02),
+				"dark_core": 0.0,
+			}
+		"law_room_slash":
+			return {
+				"core": Color(0.90, 1.0, 1.0),
+				"primary": Color(0.16, 0.94, 1.0),
+				"secondary": Color(0.16, 0.96, 0.64),
+				"ink": Color(0.02, 0.14, 0.18),
+				"dark_core": 0.0,
+			}
+		"shanks_haki_slash":
+			return {
+				"core": Color(1.0, 0.48, 0.54),
+				"primary": Color(0.96, 0.08, 0.20),
+				"secondary": Color(0.14, 0.02, 0.05),
+				"ink": Color(0.03, 0.01, 0.02),
+				"dark_core": 0.0,
+			}
+		"itachi_crow_fire":
+			return {
+				"core": Color(1.0, 0.82, 0.42),
+				"primary": Color(0.96, 0.24, 0.06),
+				"secondary": Color(0.42, 0.04, 0.06),
+				"ink": Color(0.06, 0.01, 0.02),
+				"dark_core": 0.0,
+			}
+		"itachi_yasaka":
+			return {
+				"core": Color(1.0, 0.92, 0.56),
+				"primary": Color(0.98, 0.44, 0.10),
+				"secondary": Color(0.60, 0.14, 0.04),
+				"ink": Color(0.10, 0.02, 0.02),
+				"dark_core": 0.0,
+			}
+		"itachi_amaterasu":
+			return {
+				"core": Color(0.03, 0.01, 0.04),
+				"primary": Color(0.92, 0.14, 0.28),
+				"secondary": Color(0.38, 0.04, 0.16),
+				"ink": Color(0.02, 0.01, 0.03),
+				"dark_core": 1.0,
+			}
+		"pain_gravity":
+			return {
+				"core": Color(0.06, 0.02, 0.12),
+				"primary": Color(0.68, 0.36, 0.98),
+				"secondary": Color(0.28, 0.08, 0.48),
+				"ink": Color(0.03, 0.01, 0.06),
+				"dark_core": 1.0,
+			}
+		"yasuo_tornado":
+			if is_awakened:
+				return {
+					"core": Color(1.0, 0.88, 0.62),
+					"primary": Color(1.0, 0.34, 0.10),
+					"secondary": Color(0.32, 0.06, 0.04),
+					"ink": Color(0.08, 0.02, 0.02),
+					"dark_core": 0.0,
+				}
+			return {
+				"core": Color(0.90, 0.99, 1.0),
+				"primary": Color(0.26, 0.84, 0.96),
+				"secondary": Color(0.10, 0.34, 0.56),
+				"ink": Color(0.04, 0.10, 0.18),
+				"dark_core": 0.0,
+			}
+		"leesin_sonic":
+			return {
+				"core": Color(1.0, 0.97, 0.82),
+				"primary": Color(0.30, 0.90, 1.0),
+				"secondary": Color(0.96, 0.68, 0.14),
+				"ink": Color(0.08, 0.10, 0.16),
+				"dark_core": 0.0,
+			}
+		"zed_shuriken":
+			return {
+				"core": Color(1.0, 0.72, 0.88),
+				"primary": Color(0.92, 0.14, 0.46),
+				"secondary": Color(0.18, 0.03, 0.16),
+				"ink": Color(0.03, 0.01, 0.05),
+				"dark_core": 0.0,
+			}
+		"lux_starlight":
+			return {
+				"core": Color(1.0, 0.96, 0.72),
+				"primary": Color(0.98, 0.76, 0.18),
+				"secondary": Color(0.56, 0.24, 0.86),
+				"ink": Color(0.08, 0.02, 0.16),
+				"dark_core": 0.0,
+			}
+		"kaido_boro_breath":
+			return {
+				"core": Color(1.0, 0.86, 0.52),
+				"primary": Color(0.98, 0.30, 0.08),
+				"secondary": Color(0.52, 0.16, 0.84),
+				"ink": Color(0.06, 0.02, 0.12),
+				"dark_core": 0.0,
+			}
+		"kaido_gust":
+			return {
+				"core": Color(0.84, 0.96, 1.0),
+				"primary": Color(0.24, 0.88, 0.96),
+				"secondary": Color(0.56, 0.20, 0.92),
+				"ink": Color(0.05, 0.02, 0.14),
+				"dark_core": 0.0,
+			}
 
-	# Default color-aware calm anime gradient
 	var sec := pri.darkened(0.56)
 	var ink := pri.darkened(0.84)
 	var core := pri.lerp(Color(0.98, 0.96, 0.88), 0.62)
 	if pri.r > 0.70 and pri.g < 0.35 and pri.b < 0.35:
-		# Crimson Haki / Flame red -> deep obsidian ink accent
 		sec = Color(0.24, 0.03, 0.07)
 		ink = Color(0.04, 0.01, 0.03)
 		core = Color(1.0, 0.78, 0.62)
 	elif pri.b > 0.68 and pri.r > 0.44 and pri.g < 0.52:
-		# Deep violet / Rinnegan / Gravity
 		sec = Color(0.24, 0.06, 0.42)
 		ink = Color(0.04, 0.01, 0.07)
 		core = Color(0.92, 0.84, 1.0)
 	elif pri.g > 0.70 and pri.r < 0.45 and pri.b < 0.75:
-		# Emerald wind
 		sec = Color(0.06, 0.34, 0.28)
 		ink = Color(0.02, 0.09, 0.07)
 	return {
@@ -1159,34 +1971,1075 @@ func _build_visual() -> void:
 	var sec_c: Color = pal["secondary"]
 	var ink_c: Color = pal["ink"]
 	var dcore: float = float(pal["dark_core"])
-	var st_low := vfx_style.to_lower()
+	var st_norm := _normalize_vfx_style(vfx_style)
 
-	match kind:
-		ProjKind.FIRE_BALL:
-			_build_fire_ball(core_c, pri_c, sec_c, ink_c, dcore, st_low)
-		ProjKind.ICE_SPEAR:
-			_build_ice_spear(core_c, pri_c, sec_c, ink_c)
-		ProjKind.SHURIKEN:
-			_build_shuriken(core_c, pri_c, sec_c, ink_c, st_low)
-		ProjKind.SPY_KUNAI:
-			_build_spy_kunai(core_c, pri_c, sec_c, ink_c)
-		ProjKind.CYBER_WAVE:
-			_build_cyber_wave(core_c, pri_c, sec_c, ink_c)
-		ProjKind.ESPER_WAVE:
-			_build_esper_wave(core_c, pri_c, sec_c, ink_c, dcore, st_low)
-		ProjKind.LIGHT_BOLT:
-			_build_light_bolt(core_c, pri_c, sec_c, ink_c)
-		ProjKind.SONIC_WAVE:
-			_build_sonic_wave(core_c, pri_c, sec_c, ink_c)
-		ProjKind.TORNADO_MINI:
-			_build_tornado_mini(core_c, pri_c, sec_c, ink_c, st_low)
-		ProjKind.BAT_THROWN:
-			_build_bat_thrown(core_c, pri_c, sec_c, ink_c)
-		ProjKind.BOMB_THROWN:
-			_build_bomb_thrown(core_c, pri_c, sec_c, ink_c)
+	if kind == ProjKind.BAT_THROWN:
+		_build_bat_thrown(core_c, pri_c, sec_c, ink_c)
+	elif kind == ProjKind.BOMB_THROWN:
+		_build_bomb_thrown(core_c, pri_c, sec_c, ink_c)
+	else:
+		match st_norm:
+			"ace_fire_fist":
+				_build_ace_fire_fist(core_c, pri_c, sec_c, ink_c)
+			"cyber_plasma_slash":
+				_build_cyber_plasma_slash(core_c, pri_c, sec_c, ink_c)
+			"gravity_singularity":
+				_build_gravity_singularity(core_c, pri_c, sec_c, ink_c)
+			"sasuke_chidori":
+				_build_sasuke_chidori(core_c, pri_c, sec_c, ink_c)
+			"zoro_triple_slash":
+				_build_zoro_triple_slash(core_c, pri_c, sec_c, ink_c)
+			"luffy_rubber_fist":
+				_build_luffy_rubber_fist(core_c, pri_c, sec_c, ink_c)
+			"naruto_rasenshuriken":
+				_build_naruto_rasenshuriken(core_c, pri_c, sec_c, ink_c)
+			"naruto_rasengan":
+				_build_naruto_rasengan(core_c, pri_c, sec_c, ink_c)
+			"naruto_bijuu":
+				_build_naruto_bijuu(core_c, pri_c, sec_c, ink_c)
+			"akainu_magma_fist":
+				_build_akainu_magma_fist(core_c, pri_c, sec_c, ink_c)
+			"aokiji_ice_partisan":
+				_build_aokiji_ice_partisan(core_c, pri_c, sec_c, ink_c)
+			"kizaru_yasakani":
+				_build_kizaru_yasakani(core_c, pri_c, sec_c, ink_c)
+			"law_room_slash":
+				_build_law_room_slash(core_c, pri_c, sec_c, ink_c)
+			"shanks_haki_slash":
+				_build_shanks_haki_slash(core_c, pri_c, sec_c, ink_c)
+			"itachi_crow_fire":
+				_build_itachi_crow_fire(core_c, pri_c, sec_c, ink_c)
+			"itachi_yasaka":
+				_build_itachi_yasaka(core_c, pri_c, sec_c, ink_c)
+			"itachi_amaterasu":
+				_build_itachi_amaterasu(core_c, pri_c, sec_c, ink_c)
+			"pain_gravity":
+				_build_pain_gravity(core_c, pri_c, sec_c, ink_c)
+			"yasuo_tornado":
+				_build_yasuo_tornado(core_c, pri_c, sec_c, ink_c)
+			"leesin_sonic":
+				_build_leesin_sonic(core_c, pri_c, sec_c, ink_c)
+			"zed_shuriken":
+				_build_zed_shuriken(core_c, pri_c, sec_c, ink_c)
+			"lux_starlight":
+				_build_lux_starlight(core_c, pri_c, sec_c, ink_c)
+			"kaido_boro_breath":
+				_build_kaido_boro_breath(core_c, pri_c, sec_c, ink_c)
+			"kaido_gust":
+				_build_kaido_gust(core_c, pri_c, sec_c, ink_c)
+			_:
+				var st_low := vfx_style.to_lower()
+				match kind:
+					ProjKind.FIRE_BALL:
+						_build_fire_ball(core_c, pri_c, sec_c, ink_c, dcore, st_low)
+					ProjKind.ICE_SPEAR:
+						_build_ice_spear(core_c, pri_c, sec_c, ink_c)
+					ProjKind.SHURIKEN:
+						_build_shuriken(core_c, pri_c, sec_c, ink_c, st_low)
+					ProjKind.SPY_KUNAI:
+						_build_spy_kunai(core_c, pri_c, sec_c, ink_c)
+					ProjKind.CYBER_WAVE:
+						_build_cyber_wave(core_c, pri_c, sec_c, ink_c)
+					ProjKind.ESPER_WAVE:
+						_build_esper_wave(core_c, pri_c, sec_c, ink_c, dcore, st_low)
+					ProjKind.LIGHT_BOLT:
+						_build_light_bolt(core_c, pri_c, sec_c, ink_c)
+					ProjKind.SONIC_WAVE:
+						_build_sonic_wave(core_c, pri_c, sec_c, ink_c)
+					ProjKind.TORNADO_MINI:
+						_build_tornado_mini(core_c, pri_c, sec_c, ink_c, st_low)
+					ProjKind.BAT_THROWN:
+						_build_bat_thrown(core_c, pri_c, sec_c, ink_c)
+					ProjKind.BOMB_THROWN:
+						_build_bomb_thrown(core_c, pri_c, sec_c, ink_c)
 
 	_visual_root.scale = Vector3.ONE * (_target_visual_scale * 0.65)
 	_sync_orientation()
+
+
+# ==============================================================================
+# 19-MERCENARY SIGNATURE 3D PROJECTILE BUILDERS
+# ==============================================================================
+
+func _build_ace_fire_fist(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 1. Ace (에이스) — Giant sculpted 3D blazing flame fist + wrist flare + fire wake (NO round ball!)
+	_target_visual_scale = clampf(hit_radius / 1.05, 0.92, 1.65)
+	if explode_radius >= 4.0:
+		_target_visual_scale = maxf(_target_visual_scale, 1.40)
+
+	var fist_core_mat := _make_fx_mat({
+		"mode": 0.0, "core": core_c, "primary": core_c, "secondary": pri_c, "ink": ink_c,
+		"intensity": 1.36, "base_alpha": 0.95, "fresnel_power": 1.5, "scroll_speed": 6.4,
+		"tex": TEX_FLAME_WISPS, "tex_is_alpha": 0.0,
+	})
+	_mesh_inst = _add_mi(_visual_root, _get_sculpted_fist_mesh(), fist_core_mat, Vector3(0.0, 0.0, 0.24), Vector3(0.0, 0.0, -20.0), Vector3(1.22, 1.22, 1.28))
+
+	var fist_shell_mat := _make_fx_mat({
+		"mode": 0.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.28, "base_alpha": 0.64, "fresnel_power": 1.8, "fresnel_strength": 1.05,
+		"scroll_speed": 8.4, "scroll_dir": Vector2(0.15, -1.0), "uv_tile": Vector2(1.8, 1.8),
+		"wobble": 0.030, "tex": TEX_FLAME_WISPS, "tex_is_alpha": 0.0, "render_priority": 1,
+	})
+	_add_mi(_visual_root, _get_sculpted_fist_mesh(), fist_shell_mat, Vector3(0.0, 0.0, 0.24), Vector3(0.0, 0.0, -20.0), Vector3(1.42, 1.42, 1.44))
+
+	# Roaring orange-gold flame propulsion wake behind the wrist + swirling fire fins
+	var wake_mat := _make_fx_mat({
+		"mode": 0.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.24, "base_alpha": 0.72, "fade_ends": 1.0, "scroll_speed": 10.5,
+		"uv_tile": Vector2(2.2, 1.8), "tex": TEX_FLAME_WISPS, "tex_is_alpha": 0.0, "render_priority": 1,
+	})
+	_add_mi(_spin_pivot, _get_flame_wake_mesh(), wake_mat, Vector3(0.0, 0.0, -0.18), Vector3.ZERO, Vector3(0.95, 0.95, 1.08))
+
+	var fin_mat := _make_fx_mat({
+		"mode": 6.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.28, "base_alpha": 0.88,
+		"tex": TEX_CC0_FLAME_ALT, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_spin_pivot, _get_radial_fins_mesh(3, 1.56, 1.22, 0.14), fin_mat)
+
+	var cuff_mat := _make_fx_mat({
+		"mode": 6.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.24, "base_alpha": 0.76, "spin_speed": 16.0,
+		"tex": TEX_CC0_TWIRL_A, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_visual_root, _get_unit_plane(), cuff_mat, Vector3(0.0, 0.0, -0.02), Vector3(90.0, 0.0, 0.0), Vector3(1.10, 1.0, 1.10))
+
+	spin_speed = 9.5
+	_spin_axis = "z"
+
+
+func _build_akainu_magma_fist(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 8. Akainu (아카이누) — Cracked dark volcanic basalt fist glowing with red-hot magma fissures + dripping lava!
+	_target_visual_scale = clampf(hit_radius / 1.02, 0.96, 1.65) * 1.12
+	if explode_radius >= 4.0:
+		_target_visual_scale = maxf(_target_visual_scale, 1.44)
+
+	# 1) Incandescent molten magma fist core
+	var lava_core_mat := _make_fx_mat({
+		"mode": 0.0, "core": core_c, "primary": pri_c, "secondary": Color(0.55, 0.06, 0.02), "ink": ink_c,
+		"intensity": 1.38, "base_alpha": 0.95, "fresnel_power": 1.3, "scroll_speed": 4.2,
+		"uv_tile": Vector2(2.2, 2.2), "tex": TEX_FLAME_WISPS, "tex_is_alpha": 0.0,
+	})
+	_mesh_inst = _add_mi(_visual_root, _get_sculpted_fist_mesh(), lava_core_mat, Vector3(0.0, 0.0, 0.22), Vector3(0.0, 0.0, -16.0), Vector3(1.18, 1.18, 1.24))
+
+	# 2) Heavy dark basalt volcanic rock crust plates cracked open over the molten fist!
+	var basalt_mat := _make_toon_solid_mat(Color(0.13, 0.07, 0.07), Color(1.0, 0.34, 0.05), 0.78, 0.28, 0.018)
+	_add_mi(_visual_root, _get_magma_crust_fist_mesh(), basalt_mat, Vector3(0.0, 0.0, 0.22), Vector3(0.0, 0.0, -16.0), Vector3(1.24, 1.24, 1.28))
+
+	# 3) Heavy crimson volcanic wake plume
+	var wake_mat := _make_fx_mat({
+		"mode": 0.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.20, "base_alpha": 0.76, "fade_ends": 1.0, "scroll_speed": 7.5,
+		"uv_tile": Vector2(2.0, 1.6), "tex": TEX_FLAME_WISPS, "tex_is_alpha": 0.0, "render_priority": 1,
+	})
+	_add_mi(_visual_root, _get_flame_wake_mesh(), wake_mat, Vector3(0.0, 0.0, -0.16), Vector3.ZERO, Vector3(1.02, 1.02, 1.04))
+
+	# 4) 4 molten lava droplets + basalt chunks trailing & orbiting behind the fist!
+	var drop_mat := _make_fx_mat({
+		"mode": 0.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.32, "base_alpha": 0.92, "tex": TEX_FLAME_WISPS, "tex_is_alpha": 0.0, "render_priority": 2,
+	})
+	for di in 4:
+		var ang := float(di) * (TAU / 4.0) + 0.4
+		var z_off := -0.18 - float(di % 2) * 0.26
+		_add_mi(
+			_spin_pivot,
+			_get_teardrop_droplet_mesh(),
+			drop_mat,
+			Vector3(cos(ang) * 0.44, sin(ang) * 0.40, z_off),
+			Vector3(0.0, 0.0, rad_to_deg(ang)),
+			Vector3(1.15, 1.15, 1.25)
+		)
+
+	spin_speed = 7.0
+	_spin_axis = "z"
+
+
+func _build_luffy_rubber_fist(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 6. Luffy (루피) — Armament Haki black-crimson coated giant fist + stretched skin-tone rubber arm + white Gear 2 steam rings!
+	_target_visual_scale = clampf(hit_radius / 1.05, 0.92, 1.62)
+
+	var fist_col := Color(0.95, 0.96, 1.0) if is_awakened else Color(0.06, 0.03, 0.05)
+	var fist_rim := Color(0.72, 0.38, 1.0) if is_awakened else Color(0.98, 0.14, 0.22)
+	var fist_mat := _make_toon_solid_mat(fist_col, fist_rim, 0.72, 0.42, 0.020)
+	_mesh_inst = _add_mi(_visual_root, _get_sculpted_fist_mesh(), fist_mat, Vector3(0.0, 0.0, 0.40), Vector3(0.0, 0.0, -18.0), Vector3(1.26, 1.26, 1.30))
+
+	# Busoshoku Haki crimson-black aura tightly wrapping knuckles
+	var haki_mat := _make_fx_mat({
+		"mode": 4.0, "core": Color(0.18, 0.02, 0.04), "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.24, "base_alpha": 0.34, "fresnel_power": 1.7, "fresnel_strength": 1.25,
+		"scroll_speed": 10.0, "tex": TEX_BEAM_PLASMA, "tex_is_alpha": 0.0, "render_priority": 1,
+	})
+	_add_mi(_visual_root, _get_sculpted_fist_mesh(), haki_mat, Vector3(0.0, 0.0, 0.40), Vector3(0.0, 0.0, -18.0), Vector3(1.36, 1.36, 1.38))
+
+	# Stretched skin-tone rubber forearm trailing behind the Haki fist
+	var arm_col := Color(0.96, 0.94, 1.0) if is_awakened else Color(0.94, 0.69, 0.54)
+	var arm_rim := Color(0.70, 0.42, 1.0) if is_awakened else Color(0.98, 0.80, 0.66)
+	var arm_mat := _make_toon_solid_mat(arm_col, arm_rim, 0.22, 0.10, 0.015)
+	_add_mi(_visual_root, _get_rubber_arm_mesh(), arm_mat, Vector3(0.0, -0.02, 0.06), Vector3.ZERO, Vector3(0.98, 0.98, 1.26))
+
+	# 3 white Gear 2 steam & sonic rings along the stretched arm
+	var steam_mat := _make_toon_solid_mat(Color(0.95, 0.98, 1.0), pri_c, 0.38, 0.16, 0.010)
+	var ring_fx_mat := _make_fx_mat({
+		"mode": 7.0, "core": Color(1.0, 1.0, 1.0), "primary": Color(0.92, 0.96, 1.0), "secondary": pri_c, "ink": ink_c,
+		"intensity": 1.24, "base_alpha": 0.82, "spin_speed": 14.0,
+		"tex": TEX_ENERGY_RIPPLE, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	for rz in [0.10, -0.44, -0.92]:
+		var rs := 1.0 if rz > 0.0 else (0.86 if rz > -0.5 else 0.72)
+		_add_mi(_spin_pivot, _get_cached_torus(0.22 * rs, 0.27 * rs, 18, 7), steam_mat, Vector3(0.0, 0.0, rz), Vector3(90.0, 0.0, 0.0))
+		_add_mi(_spin_pivot, _get_unit_plane(), ring_fx_mat, Vector3(0.0, 0.0, rz), Vector3(90.0, 0.0, 0.0), Vector3(0.92 * rs, 1.0, 0.92 * rs))
+
+	spin_speed = 11.0
+	_spin_axis = "z"
+
+
+func _build_cyber_plasma_slash(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 2. Cyber Blade (사이버 블레이드) — Neon cyan + magenta cyber plasma crescent + digital chevron wings!
+	_target_visual_scale = clampf(hit_radius / 1.38, 0.78, 1.48)
+
+	var slash_cyan := _make_fx_mat({
+		"mode": 3.0, "core": core_c, "primary": pri_c, "secondary": Color(0.08, 0.34, 0.72), "ink": ink_c,
+		"intensity": 1.32, "base_alpha": 0.92, "scroll_speed": 11.0,
+		"tex": TEX_SLASH_RIBBON, "tex_is_alpha": 1.0, "render_priority": 1,
+	})
+	_mesh_inst = _add_mi(_visual_root, _get_crescent_wave_mesh(), slash_cyan, Vector3.ZERO, Vector3(0.0, 0.0, 8.0), Vector3(1.02, 1.25, 1.02))
+
+	var slash_mag := _make_fx_mat({
+		"mode": 3.0, "core": Color(1.0, 0.84, 0.98), "primary": sec_c, "secondary": pri_c, "ink": ink_c,
+		"intensity": 1.26, "base_alpha": 0.74, "scroll_speed": 13.0,
+		"tex": TEX_SLASH_RIBBON, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_visual_root, _get_crescent_wave_mesh(), slash_mag, Vector3(0.0, 0.03, -0.14), Vector3(0.0, 0.0, -8.0), Vector3(0.92, 1.12, 0.92))
+
+	# Digital cyan/magenta cyber chevron collar + rotating hologram ring
+	var chev_mat := _make_toon_solid_mat(Color(0.10, 0.14, 0.24), pri_c, 0.65, 0.50, 0.014)
+	_add_mi(_spin_pivot, _get_cyber_chevron_mesh(), chev_mat, Vector3(0.0, 0.0, -0.06))
+
+	var ring_mat := _make_fx_mat({
+		"mode": 7.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.28, "base_alpha": 0.84, "spin_speed": 16.0,
+		"tex": TEX_ENERGY_RIPPLE, "tex_is_alpha": 1.0, "render_priority": 3,
+	})
+	_add_mi(_spin_pivot, _get_unit_plane(), ring_mat, Vector3(0.0, 0.0, -0.18), Vector3(90.0, 0.0, 0.0), Vector3(1.18, 1.0, 1.18))
+
+	spin_speed = 6.5
+	_spin_axis = "z"
+
+
+func _build_gravity_singularity(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 3. Gravity Hammer (사황 중력 해머) — Deep black event horizon singularity + warped purple accretion disk!
+	_target_visual_scale = clampf(hit_radius / 1.08, 0.86, 1.56)
+
+	var core_mat := _make_fx_mat({
+		"mode": 2.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.36, "base_alpha": 0.96, "fresnel_power": 1.4, "fresnel_strength": 1.15,
+		"dark_core": 1.0, "spin_speed": 10.0, "tex": TEX_GRAVITY_RING, "tex_is_alpha": 1.0,
+	})
+	_mesh_inst = _add_mi(_spin_pivot, _get_cached_sphere(0.34, 18, 12), core_mat)
+
+	# Warped relativistic purple accretion disk around the event horizon
+	var disk_mat := _make_fx_mat({
+		"mode": 2.0, "core": Color(0.92, 0.78, 1.0), "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.32, "base_alpha": 0.88, "scroll_speed": 8.0, "spin_speed": 16.0,
+		"uv_tile": Vector2(2.4, 1.2), "tex": TEX_GRAVITY_RING, "tex_is_alpha": 1.0, "render_priority": 1,
+	})
+	_add_mi(_spin_pivot, _get_accretion_disk_mesh(), disk_mat, Vector3.ZERO, Vector3(22.0, 0.0, 16.0), Vector3(1.06, 1.0, 1.06))
+
+	var outer_torus_mat := _make_toon_solid_mat(Color(0.14, 0.04, 0.26), pri_c, 0.75, 0.42, 0.012)
+	_add_mi(_spin_pivot_b, _get_cached_torus(0.56, 0.61, 24, 8), outer_torus_mat, Vector3.ZERO, Vector3(-34.0, 18.0, -20.0))
+
+	var card_mat := _make_fx_mat({
+		"mode": 6.0, "core": Color(0.95, 0.85, 1.0), "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.24, "base_alpha": 0.76, "spin_speed": -14.0, "billboard": 1.0, "dark_core": 1.0,
+		"tex": TEX_GRAVITY_RING, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_visual_root, _get_unit_quad(), card_mat, Vector3.ZERO, Vector3.ZERO, Vector3(1.24, 1.24, 1.24))
+
+	spin_speed = 11.0
+	_spin_axis = "y"
+	_spin_speed_b = -13.0
+	_spin_axis_b = "x"
+
+
+func _build_sasuke_chidori(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 4. Sasuke (사스케) — White-cyan Chidori Senbon / Lightning Spear bundle + jagged 3D zigzag electric arcs!
+	_target_visual_scale = clampf(hit_radius / 0.96, 0.88, 1.50)
+
+	var lance_mat := _make_fx_mat({
+		"mode": 4.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.36, "base_alpha": 0.95, "fresnel_power": 1.6, "scroll_speed": 12.0,
+		"tex": TEX_BEAM_PLASMA, "tex_is_alpha": 0.0,
+	})
+	_mesh_inst = _add_mi(_spin_pivot, _get_light_lance_mesh(), lance_mat, Vector3.ZERO, Vector3.ZERO, Vector3(0.86, 0.86, 1.15))
+
+	# 4 surrounding Chidori Senbon lightning needles in tight formation
+	_add_mi(_spin_pivot, _get_chidori_senbon_cluster_mesh(), lance_mat)
+
+	# 3D jagged zigzag lightning ribbons crackling forward
+	var zz_mat := _make_fx_mat({
+		"mode": 4.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.34, "base_alpha": 0.94, "scroll_speed": 16.0,
+		"tex": TEX_LIGHTNING_INK, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_spin_pivot, _get_zigzag_lightning_mesh(1.62, 0.28, 0.072), zz_mat)
+
+	var bolt_fin_mat := _make_fx_mat({
+		"mode": 6.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.32, "base_alpha": 0.92,
+		"tex": TEX_LIGHTNING_INK, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_visual_root, _get_lightning_bolt_fins_mesh(3, 1.62, 0.68, 0.78), bolt_fin_mat)
+
+	var spark_mat := _make_fx_mat({
+		"mode": 6.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.34, "base_alpha": 0.88, "billboard": 1.0, "spin_speed": 12.0,
+		"tex": TEX_CC0_SPARK_RAD, "tex_is_alpha": 1.0, "render_priority": 3,
+	})
+	_add_mi(_visual_root, _get_unit_quad(), spark_mat, Vector3(0.0, 0.0, 0.66), Vector3.ZERO, Vector3(0.84, 0.84, 0.84))
+
+	spin_speed = 18.0
+	_spin_axis = "z"
+
+
+func _build_zoro_triple_slash(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 5. Zoro (조로) — Santoryu 3 intersecting crescents (1 vertical + 2 diagonal) in emerald & Enma violet rotating together!
+	_target_visual_scale = clampf(hit_radius / 1.28, 0.82, 1.50)
+
+	var emerald_mat := _make_fx_mat({
+		"mode": 3.0, "core": core_c, "primary": pri_c, "secondary": Color(0.06, 0.36, 0.26), "ink": ink_c,
+		"intensity": 1.32, "base_alpha": 0.94, "scroll_speed": 10.0,
+		"tex": TEX_SLASH_RIBBON, "tex_is_alpha": 1.0, "render_priority": 1,
+	})
+	var enma_mat := _make_fx_mat({
+		"mode": 3.0, "core": Color(0.95, 0.84, 1.0), "primary": sec_c, "secondary": pri_c, "ink": ink_c,
+		"intensity": 1.28, "base_alpha": 0.88, "scroll_speed": 11.5,
+		"tex": TEX_SLASH_RIBBON, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+
+	# Blade 1: Vertical Santoryu slash (90 deg roll)
+	_mesh_inst = _add_mi(_spin_pivot, _get_crescent_wave_mesh(), emerald_mat, Vector3(0.0, 0.0, 0.14), Vector3(0.0, 0.0, 90.0), Vector3(0.96, 1.22, 1.00))
+	# Blade 2: Diagonal +36 deg (Enma violet-emerald)
+	_add_mi(_spin_pivot, _get_crescent_wave_mesh(), enma_mat, Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.0, 36.0), Vector3(0.94, 1.15, 0.96))
+	# Blade 3: Diagonal -36 deg (Emerald razor)
+	_add_mi(_spin_pivot, _get_crescent_wave_mesh(), emerald_mat, Vector3(0.0, 0.0, -0.14), Vector3(0.0, 0.0, -36.0), Vector3(0.94, 1.15, 0.96))
+
+	# Center cyclone glint where the 3 blades cross
+	var glint_mat := _make_fx_mat({
+		"mode": 6.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.26, "base_alpha": 0.80, "billboard": 1.0, "spin_speed": 10.0,
+		"tex": TEX_CC0_STAR, "tex_is_alpha": 1.0, "render_priority": 3,
+	})
+	_add_mi(_visual_root, _get_unit_quad(), glint_mat, Vector3(0.0, 0.0, 0.36), Vector3.ZERO, Vector3(0.84, 0.84, 0.84))
+
+	spin_speed = 9.0
+	_spin_axis = "z"
+
+
+func _build_naruto_rasenshuriken(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 7A. Naruto Wind Rasenshuriken (나선수리검) — Dazzling cyan 4-blade fast spinning shuriken + bright white-cyan Rasengan core!
+	_target_visual_scale = clampf(hit_radius / 0.96, 0.92, 1.58)
+	_visual_root.rotation_degrees.z = 12.0
+
+	var wind_mat := _make_fx_mat({
+		"mode": 4.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.34, "base_alpha": 0.90, "fresnel_power": 1.4, "scroll_speed": 12.0,
+		"tex": TEX_WIND_BLADES, "tex_is_alpha": 0.0, "render_priority": 1,
+	})
+	_mesh_inst = _add_mi(_spin_pivot, _get_shuriken_4blade_mesh(), wind_mat, Vector3.ZERO, Vector3.ZERO, Vector3(1.14, 1.35, 1.14))
+
+	var blade_frame_mat := _make_toon_solid_mat(Color(0.76, 0.96, 1.0), core_c, 0.55, 0.45, 0.012)
+	_add_mi(_spin_pivot, _get_shuriken_4blade_mesh(), blade_frame_mat, Vector3.ZERO, Vector3.ZERO, Vector3(0.92, 0.96, 0.92))
+
+	# Central swirling white-cyan Rasengan orb
+	var rasen_core := _make_fx_mat({
+		"mode": 2.0, "core": core_c, "primary": core_c, "secondary": pri_c, "ink": ink_c,
+		"intensity": 1.36, "base_alpha": 0.96, "spin_speed": 18.0,
+		"tex": TEX_RASENGAN_VORTEX, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_spin_pivot, _get_cached_sphere(0.22, 16, 10), rasen_core)
+
+	var rasen_shell := _make_fx_mat({
+		"mode": 2.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.28, "base_alpha": 0.72, "spin_speed": -14.0, "fresnel_power": 1.8,
+		"tex": TEX_RASENGAN_VORTEX, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_spin_pivot, _get_cached_sphere(0.32, 16, 10), rasen_shell)
+
+	var vortex_disc := _make_fx_mat({
+		"mode": 6.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.26, "base_alpha": 0.76, "spin_speed": 28.0,
+		"tex": TEX_RASENGAN_VORTEX, "tex_is_alpha": 1.0, "render_priority": 3,
+	})
+	_add_mi(_visual_root, _get_unit_plane(), vortex_disc, Vector3.ZERO, Vector3.ZERO, Vector3(1.56, 1.0, 1.56))
+
+	spin_speed = 28.0
+	_spin_axis = "y"
+
+
+func _build_naruto_rasengan(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 7B. Naruto Rasengan (나선환) — Swirling white-cyan chakra sphere + tilted chakra flow rings
+	_target_visual_scale = clampf(hit_radius / 1.02, 0.88, 1.54)
+
+	var core_mat := _make_fx_mat({
+		"mode": 2.0, "core": core_c, "primary": core_c, "secondary": pri_c, "ink": ink_c,
+		"intensity": 1.36, "base_alpha": 0.96, "spin_speed": 14.0,
+		"tex": TEX_RASENGAN_VORTEX, "tex_is_alpha": 1.0,
+	})
+	_mesh_inst = _add_mi(_spin_pivot, _get_cached_sphere(0.28, 16, 10), core_mat)
+
+	var shell_mat := _make_fx_mat({
+		"mode": 2.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.28, "base_alpha": 0.76, "fresnel_power": 1.9, "fresnel_strength": 1.0,
+		"scroll_speed": 6.5, "spin_speed": 16.0, "uv_tile": Vector2(1.8, 1.8),
+		"tex": TEX_RASENGAN_VORTEX, "tex_is_alpha": 1.0, "render_priority": 1,
+	})
+	_add_mi(_spin_pivot, _get_cached_sphere(0.46, 18, 12), shell_mat)
+
+	var ring_mat := _make_fx_mat({
+		"mode": 6.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.26, "base_alpha": 0.84, "spin_speed": 18.0,
+		"tex": TEX_RASENGAN_VORTEX, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_spin_pivot, _get_unit_plane(), ring_mat, Vector3.ZERO, Vector3(58.0, 0.0, 26.0), Vector3(1.36, 1.0, 1.36))
+	_add_mi(_spin_pivot_b, _get_unit_plane(), ring_mat, Vector3.ZERO, Vector3(-52.0, 42.0, -24.0), Vector3(1.28, 1.0, 1.28))
+
+	var wake_mat := _make_fx_mat({
+		"mode": 6.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.20, "base_alpha": 0.62,
+		"tex": TEX_CC0_TRACE, "tex_is_alpha": 1.0, "render_priority": 1,
+	})
+	_add_mi(_visual_root, _get_radial_fins_mesh(2, 1.12, 0.56, 0.05), wake_mat)
+
+	spin_speed = 16.0
+	_spin_axis = "y"
+	_spin_speed_b = -18.0
+	_spin_axis_b = "x"
+
+
+func _build_naruto_bijuu(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 7C. Naruto Kurama Bijuudama (구미 미수옥) — Dense dark red-black Bijuudama orb + purple-red energy rings!
+	_target_visual_scale = clampf(hit_radius / 1.02, 0.94, 1.65)
+	if explode_radius >= 4.0:
+		_target_visual_scale = maxf(_target_visual_scale, 1.44)
+
+	var core_mat := _make_fx_mat({
+		"mode": 2.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.34, "base_alpha": 0.96, "fresnel_power": 1.4, "fresnel_strength": 1.15,
+		"dark_core": 1.0, "spin_speed": 12.0, "tex": TEX_GRAVITY_RING, "tex_is_alpha": 1.0,
+	})
+	_mesh_inst = _add_mi(_spin_pivot, _get_cached_sphere(0.32, 18, 12), core_mat)
+
+	var aura_mat := _make_fx_mat({
+		"mode": 0.0, "core": Color(1.0, 0.80, 0.30), "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.28, "base_alpha": 0.68, "wobble": 0.032, "scroll_speed": 8.0,
+		"dark_core": 1.0, "tex": TEX_FLAME_WISPS, "tex_is_alpha": 0.0, "render_priority": 1,
+	})
+	_add_mi(_spin_pivot, _get_cached_sphere(0.46, 16, 10), aura_mat)
+
+	var ring_a_mat := _make_fx_mat({
+		"mode": 7.0, "core": Color(0.96, 0.24, 0.20), "primary": Color(0.62, 0.14, 0.94), "secondary": Color(0.96, 0.22, 0.16), "ink": ink_c,
+		"intensity": 1.32, "base_alpha": 0.90, "spin_speed": 14.0,
+		"tex": TEX_ENERGY_RIPPLE, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_spin_pivot, _get_unit_plane(), ring_a_mat, Vector3.ZERO, Vector3(62.0, 0.0, 28.0), Vector3(1.56, 1.0, 1.56))
+	_add_mi(_spin_pivot_b, _get_unit_plane(), ring_a_mat, Vector3.ZERO, Vector3(-56.0, 42.0, -28.0), Vector3(1.50, 1.0, 1.50))
+	var ring_solid := _make_toon_solid_mat(Color(0.58, 0.12, 0.88), Color(1.0, 0.28, 0.18), 0.72, 0.35, 0.012)
+	_add_mi(_spin_pivot_b, _get_cached_torus(0.56, 0.62, 20, 6), ring_solid, Vector3.ZERO, Vector3(38.0, 24.0, 18.0))
+
+	var wake_mat := _make_fx_mat({
+		"mode": 6.0, "core": Color(1.0, 0.72, 0.28), "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.24, "base_alpha": 0.78, "dark_core": 1.0,
+		"tex": TEX_CC0_FLAME_ALT, "tex_is_alpha": 1.0, "render_priority": 1,
+	})
+	_add_mi(_visual_root, _get_radial_fins_mesh(3, 1.54, 1.12, 0.16), wake_mat)
+
+	spin_speed = 12.0
+	_spin_axis = "y"
+	_spin_speed_b = -15.0
+	_spin_axis_b = "x"
+
+
+func _build_aokiji_ice_partisan(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 9. Aokiji (아오키지) — Faceted crystal Ice Partisan spear + trident side prongs + frost ring!
+	_target_visual_scale = clampf(hit_radius / 0.98, 0.90, 1.58)
+
+	var spear_mat := _make_fx_mat({
+		"mode": 1.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.28, "base_alpha": 0.92, "fresnel_power": 1.5, "fresnel_strength": 1.18,
+		"scroll_speed": 1.8, "uv_tile": Vector2(1.8, 2.2),
+		"tex": TEX_ICE_FACETS, "tex_is_alpha": 0.0, "render_priority": 1,
+	})
+	_mesh_inst = _add_mi(_spin_pivot, _get_ice_lance_mesh(), spear_mat)
+
+	# Side trident / partisan crystal blades flaring from the spear collar
+	_add_mi(_spin_pivot, _get_ice_partisan_prongs_mesh(), spear_mat)
+
+	var spine_mat := _make_fx_mat({
+		"mode": 1.0, "core": core_c, "primary": core_c, "secondary": pri_c, "ink": ink_c,
+		"intensity": 1.34, "base_alpha": 0.94, "fresnel_power": 2.2,
+		"tex": TEX_ICE_FACETS, "tex_is_alpha": 0.0,
+	})
+	_add_mi(_spin_pivot, _get_ice_lance_mesh(), spine_mat, Vector3.ZERO, Vector3.ZERO, Vector3(0.46, 0.46, 0.94))
+
+	for i in 3:
+		var ang_deg := float(i) * 120.0
+		var fin_piv := Node3D.new()
+		fin_piv.rotation_degrees = Vector3(0.0, 0.0, ang_deg)
+		_spin_pivot.add_child(fin_piv)
+		_add_mi(fin_piv, _get_ice_fin_mesh(), spear_mat)
+
+	var halo_mat := _make_fx_mat({
+		"mode": 7.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.24, "base_alpha": 0.80, "spin_speed": -10.0,
+		"tex": TEX_SHOCK_STAR, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_visual_root, _get_unit_plane(), halo_mat, Vector3(0.0, 0.0, -0.14), Vector3(90.0, 0.0, 0.0), Vector3(0.96, 1.0, 0.96))
+
+	spin_speed = 8.0
+	_spin_axis = "z"
+
+
+func _build_kizaru_yasakani(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 10. Kizaru (키자루) — Dazzling gold 4-pointed cross starburst photon orb + golden lightspeed laser tail!
+	_target_visual_scale = clampf(hit_radius / 0.96, 0.90, 1.54)
+
+	var star_mat := _make_fx_mat({
+		"mode": 4.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.38, "base_alpha": 0.96, "fresnel_power": 1.5, "scroll_speed": 12.0,
+		"tex": TEX_BEAM_PLASMA, "tex_is_alpha": 0.0,
+	})
+	_mesh_inst = _add_mi(_spin_pivot, _get_starburst_cross_mesh(), star_mat, Vector3(0.0, 0.0, 0.16), Vector3.ZERO, Vector3(1.05, 1.05, 1.05))
+	_add_mi(_spin_pivot, _get_cached_sphere(0.22, 14, 10), star_mat, Vector3(0.0, 0.0, 0.16))
+
+	# Golden lightspeed laser tail cone trailing behind along -Z
+	var tail_cone_mat := _make_fx_mat({
+		"mode": 4.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.30, "base_alpha": 0.80, "fade_ends": 1.0, "scroll_speed": 16.0,
+		"uv_tile": Vector2(1.5, 2.0), "tex": TEX_BEAM_PLASMA, "tex_is_alpha": 0.0, "render_priority": 1,
+	})
+	_add_mi(_visual_root, _get_open_taper_cone_mesh(0.20, -1.35, 0.20, 0.02, 16), tail_cone_mat)
+
+	var streak_mat := _make_fx_mat({
+		"mode": 6.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.28, "base_alpha": 0.80,
+		"tex": TEX_CC0_TRACE, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_visual_root, _get_radial_fins_mesh(2, 1.48, 0.44, 0.25), streak_mat)
+
+	var flare_mat := _make_fx_mat({
+		"mode": 6.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.36, "base_alpha": 0.90, "billboard": 1.0, "spin_speed": 8.0,
+		"tex": TEX_CC0_STAR, "tex_is_alpha": 1.0, "render_priority": 3,
+	})
+	_add_mi(_visual_root, _get_unit_quad(), flare_mat, Vector3(0.0, 0.0, 0.26), Vector3.ZERO, Vector3(1.16, 1.16, 1.16))
+
+	spin_speed = 14.0
+	_spin_axis = "z"
+
+
+func _build_law_room_slash(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 11. Law (로우) — Translucent neon cyan ROOM curved scalpel slash + emerald Gamma Knife blade + rotating ROOM ring!
+	_target_visual_scale = clampf(hit_radius / 1.18, 0.84, 1.50)
+
+	# Curved surgical scalpel crescent
+	var room_slash_mat := _make_fx_mat({
+		"mode": 3.0, "core": core_c, "primary": pri_c, "secondary": Color(0.04, 0.34, 0.44), "ink": ink_c,
+		"intensity": 1.30, "base_alpha": 0.92, "scroll_speed": 10.0,
+		"tex": TEX_SLASH_RIBBON, "tex_is_alpha": 1.0, "render_priority": 1,
+	})
+	_mesh_inst = _add_mi(_visual_root, _get_crescent_wave_mesh(), room_slash_mat, Vector3.ZERO, Vector3(0.0, 0.0, 14.0), Vector3(0.96, 1.18, 0.96))
+
+	# Emerald Gamma Knife razor inner arc
+	var gamma_mat := _make_fx_mat({
+		"mode": 3.0, "core": Color(0.90, 1.0, 0.95), "primary": sec_c, "secondary": pri_c, "ink": ink_c,
+		"intensity": 1.32, "base_alpha": 0.86, "scroll_speed": 12.0,
+		"tex": TEX_SLASH_RIBBON, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_visual_root, _get_crescent_wave_mesh(), gamma_mat, Vector3(0.0, 0.02, -0.10), Vector3(0.0, 0.0, -10.0), Vector3(0.84, 1.12, 0.84))
+
+	# Translucent ROOM surgery bubble enclosing the slash
+	var dome_mat := _make_fx_mat({
+		"mode": 2.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.24, "base_alpha": 0.34, "fresnel_power": 2.4, "fresnel_strength": 1.25,
+		"spin_speed": 6.0, "tex": TEX_ENERGY_RIPPLE, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_spin_pivot, _get_cached_sphere(0.46, 18, 12), dome_mat, Vector3(0.0, 0.0, -0.05))
+
+	# Rotating cyan ROOM perimeter ring
+	var ring_mat := _make_toon_solid_mat(pri_c, core_c, 0.65, 0.45, 0.010)
+	_add_mi(_spin_pivot, _get_cached_torus(0.56, 0.60, 24, 7), ring_mat, Vector3(0.0, 0.0, -0.05), Vector3(32.0, 0.0, 18.0))
+
+	var op_ring_fx := _make_fx_mat({
+		"mode": 7.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.26, "base_alpha": 0.78, "spin_speed": 14.0,
+		"tex": TEX_ENERGY_RIPPLE, "tex_is_alpha": 1.0, "render_priority": 3,
+	})
+	_add_mi(_spin_pivot_b, _get_unit_plane(), op_ring_fx, Vector3(0.0, 0.0, -0.05), Vector3(68.0, 0.0, -22.0), Vector3(1.38, 1.0, 1.38))
+
+	spin_speed = 9.0
+	_spin_axis = "y"
+	_spin_speed_b = -12.0
+	_spin_axis_b = "z"
+
+
+func _build_shanks_haki_slash(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 12. Shanks (샹크스) — Massive Conqueror's Haki crimson+pitch-black crescent + zigzag black-red Haki lightning!
+	_target_visual_scale = clampf(hit_radius / 1.32, 0.88, 1.56)
+
+	var haki_slash := _make_fx_mat({
+		"mode": 3.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.34, "base_alpha": 0.95, "scroll_speed": 10.5,
+		"tex": TEX_SLASH_RIBBON, "tex_is_alpha": 1.0, "render_priority": 1,
+	})
+	_mesh_inst = _add_mi(_visual_root, _get_crescent_wave_mesh(), haki_slash, Vector3.ZERO, Vector3(0.0, 0.0, 12.0), Vector3(1.16, 1.42, 1.14))
+
+	# Pitch-black Conqueror's Haki inner shadow slash wake
+	var black_slash := _make_fx_mat({
+		"mode": 3.0, "core": pri_c, "primary": Color(0.18, 0.02, 0.06), "secondary": ink_c, "ink": ink_c,
+		"intensity": 1.18, "base_alpha": 0.88, "scroll_speed": 12.5,
+		"tex": TEX_SLASH_RIBBON, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_visual_root, _get_crescent_wave_mesh(), black_slash, Vector3(0.0, 0.04, -0.14), Vector3(0.0, 0.0, -6.0), Vector3(1.06, 1.32, 1.06))
+
+	# 3D jagged black-red Conqueror's Haki lightning bolts crackling across the slash
+	var zz_mat := _make_fx_mat({
+		"mode": 4.0, "core": Color(1.0, 0.52, 0.56), "primary": pri_c, "secondary": ink_c, "ink": ink_c,
+		"intensity": 1.32, "base_alpha": 0.94, "scroll_speed": 15.0,
+		"tex": TEX_LIGHTNING_INK, "tex_is_alpha": 1.0, "render_priority": 3,
+	})
+	_add_mi(_spin_pivot, _get_zigzag_lightning_mesh(1.52, 0.34, 0.082), zz_mat, Vector3(0.0, 0.0, 0.08), Vector3(0.0, 90.0, 0.0))
+
+	var spark_card := _make_fx_mat({
+		"mode": 6.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.28, "base_alpha": 0.82, "billboard": 1.0, "spin_speed": 6.0,
+		"tex": TEX_CC0_SPARK_BOLT, "tex_is_alpha": 1.0, "render_priority": 3,
+	})
+	_add_mi(_visual_root, _get_unit_quad(), spark_card, Vector3(0.0, 0.0, 0.42), Vector3.ZERO, Vector3(1.02, 1.02, 1.02))
+
+	spin_speed = 8.0
+	_spin_axis = "z"
+
+
+func _build_itachi_crow_fire(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 13A. Itachi (이타치 · 호화구/기본) — Crimson Uchiha fireball orbited by 5 sculpted black crow silhouettes!
+	_target_visual_scale = clampf(hit_radius / 1.05, 0.90, 1.56)
+
+	var core_mat := _make_fx_mat({
+		"mode": 0.0, "core": core_c, "primary": core_c, "secondary": pri_c, "ink": ink_c,
+		"intensity": 1.34, "base_alpha": 0.95, "fresnel_power": 1.4, "scroll_speed": 6.0,
+		"tex": TEX_FLAME_WISPS, "tex_is_alpha": 0.0,
+	})
+	_mesh_inst = _add_mi(_visual_root, _get_cached_sphere(0.24, 14, 8), core_mat)
+
+	var shell_mat := _make_fx_mat({
+		"mode": 0.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.26, "base_alpha": 0.84, "fresnel_power": 1.8, "wobble": 0.036,
+		"scroll_speed": 7.5, "uv_tile": Vector2(2.0, 1.8), "tex": TEX_FLAME_WISPS, "tex_is_alpha": 0.0, "render_priority": 1,
+	})
+	_add_mi(_visual_root, _get_cached_sphere(0.38, 16, 10), shell_mat, Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 1.0, 1.14))
+
+	var wake_mat := _make_fx_mat({
+		"mode": 0.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.22, "base_alpha": 0.68, "fade_ends": 1.0, "scroll_speed": 9.5,
+		"tex": TEX_FLAME_WISPS, "tex_is_alpha": 0.0, "render_priority": 1,
+	})
+	_add_mi(_visual_root, _get_flame_wake_mesh(), wake_mat)
+
+	# 5 black Uchiha crow silhouettes orbiting the fireball!
+	var crow_mat := _make_toon_solid_mat(Color(0.04, 0.03, 0.07), Color(0.95, 0.16, 0.26), 0.72, 0.30, 0.016)
+	for ci in 3:
+		var ang := (TAU * float(ci)) / 3.0
+		var orbit_r := 0.68
+		_add_mi(
+			_spin_pivot,
+			_get_crow_silhouette_mesh(),
+			crow_mat,
+			Vector3(cos(ang) * orbit_r, sin(ang) * 0.20, sin(ang) * orbit_r),
+			Vector3(10.0, -rad_to_deg(ang), 18.0),
+			Vector3(1.42, 1.42, 1.42)
+		)
+	for ci2 in 2:
+		var ang2 := float(ci2) * PI + 0.75
+		var orbit_r2 := 0.72
+		_add_mi(
+			_spin_pivot_b,
+			_get_crow_silhouette_mesh(),
+			crow_mat,
+			Vector3(cos(ang2) * orbit_r2, cos(ang2) * 0.28, sin(ang2) * orbit_r2),
+			Vector3(-14.0, -rad_to_deg(ang2), -20.0),
+			Vector3(1.36, 1.36, 1.36)
+		)
+
+	spin_speed = 9.0
+	_spin_axis = "y"
+	_spin_speed_b = -11.5
+	_spin_axis_b = "x"
+
+
+func _build_itachi_yasaka(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 13B. Itachi Susanoo Yasaka Magatama (야사카의 곡옥) — 3 rotating Magatama beads + golden chakra ring!
+	_target_visual_scale = clampf(hit_radius / 0.95, 0.88, 1.52)
+	_visual_root.rotation_degrees.z = 12.0
+
+	var bead_mat := _make_toon_solid_mat(pri_c, core_c, 0.58, 0.38, 0.016)
+	_mesh_inst = _add_mi(_spin_pivot, _get_yasaka_magatama_mesh(), bead_mat)
+
+	var aura_m := _make_fx_mat({
+		"mode": 0.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.32, "base_alpha": 0.78, "scroll_speed": 6.5,
+		"tex": TEX_FLAME_WISPS, "tex_is_alpha": 0.0, "render_priority": 1,
+	})
+	_add_mi(_spin_pivot, _get_yasaka_magatama_mesh(), aura_m, Vector3.ZERO, Vector3.ZERO, Vector3(1.14, 1.26, 1.14))
+
+	var ring_mat := _make_toon_solid_mat(Color(0.98, 0.76, 0.22), core_c, 0.48, 0.36, 0.014)
+	_add_mi(_spin_pivot, _get_cached_torus(0.28, 0.34, 20, 8), ring_mat)
+
+	var vortex_mat := _make_fx_mat({
+		"mode": 6.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.24, "base_alpha": 0.76, "spin_speed": 22.0,
+		"tex": TEX_RASENGAN_VORTEX, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_visual_root, _get_unit_plane(), vortex_mat, Vector3.ZERO, Vector3.ZERO, Vector3(1.48, 1.0, 1.48))
+
+	spin_speed = 24.0
+	_spin_axis = "y"
+
+
+func _build_itachi_amaterasu(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 13C. Itachi Amaterasu (아마테라스 흑염) — Pitch-black void core + crimson-magenta black-flame rim!
+	_target_visual_scale = clampf(hit_radius / 1.04, 0.92, 1.62) * 1.15
+	if explode_radius >= 4.0:
+		_target_visual_scale = maxf(_target_visual_scale, 1.42)
+
+	var pitch_core := _make_toon_solid_mat(Color(0.015, 0.010, 0.028), Color(0.95, 0.12, 0.34), 0.75, 0.20, 0.022)
+	_mesh_inst = _add_mi(_spin_pivot, _get_cached_sphere(0.31, 16, 10), pitch_core)
+
+	var core_mat := _make_fx_mat({
+		"mode": 0.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.24, "base_alpha": 0.78, "fresnel_power": 1.8, "dark_core": 1.0, "scroll_speed": 5.5,
+		"tex": TEX_BLACK_FLAME, "tex_is_alpha": 1.0, "render_priority": 1,
+	})
+	_add_mi(_spin_pivot, _get_cached_sphere(0.38, 14, 10), core_mat)
+
+	var shell_mat := _make_fx_mat({
+		"mode": 0.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.30, "base_alpha": 0.88, "fresnel_power": 1.8, "fresnel_strength": 1.0,
+		"scroll_speed": 7.4, "uv_tile": Vector2(2.0, 1.8), "wobble": 0.044, "dark_core": 1.0,
+		"tex": TEX_BLACK_FLAME, "tex_is_alpha": 1.0, "render_priority": 1,
+	})
+	_add_mi(_spin_pivot, _get_cached_sphere(0.42, 16, 10), shell_mat, Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 1.0, 1.18))
+
+	var wake_mat := _make_fx_mat({
+		"mode": 0.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.24, "base_alpha": 0.78, "fade_ends": 1.0, "scroll_speed": 9.5, "dark_core": 1.0,
+		"tex": TEX_BLACK_FLAME, "tex_is_alpha": 1.0, "render_priority": 1,
+	})
+	_add_mi(_visual_root, _get_flame_wake_mesh(), wake_mat)
+
+	var fin_mat := _make_fx_mat({
+		"mode": 6.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.30, "base_alpha": 0.92, "dark_core": 1.0,
+		"tex": TEX_BLACK_FLAME, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_visual_root, _get_radial_fins_mesh(3, 1.66, 1.32, 0.30), fin_mat)
+
+	spin_speed = 9.5
+	_spin_axis = "z"
+
+
+func _build_pain_gravity(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 14. Pain (페인) — Rinnegan concentric purple wave + Chibaku Tensei core orbited by 6 floating rock fragments!
+	_target_visual_scale = clampf(hit_radius / 1.06, 0.88, 1.56)
+
+	var core_mat := _make_fx_mat({
+		"mode": 2.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.34, "base_alpha": 0.95, "fresnel_power": 1.5, "fresnel_strength": 1.1,
+		"dark_core": 1.0, "spin_speed": 9.0, "tex": TEX_ENERGY_RIPPLE, "tex_is_alpha": 1.0,
+	})
+	_mesh_inst = _add_mi(_spin_pivot, _get_cached_sphere(0.32, 16, 10), core_mat)
+
+	# Concentric Rinnegan ripple discs
+	var ripple_mat := _make_fx_mat({
+		"mode": 7.0, "core": Color(0.92, 0.82, 1.0), "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.28, "base_alpha": 0.86, "spin_speed": 10.0,
+		"tex": TEX_ENERGY_RIPPLE, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_visual_root, _get_unit_plane(), ripple_mat, Vector3(0.0, 0.0, 0.12), Vector3(90.0, 0.0, 0.0), Vector3(1.26, 1.0, 1.26))
+	_add_mi(_visual_root, _get_unit_plane(), ripple_mat, Vector3(0.0, 0.0, -0.18), Vector3(90.0, 0.0, 0.0), Vector3(1.48, 1.0, 1.48))
+
+	# 6 sculpted floating rock fragments orbiting the Chibaku Tensei gravity core!
+	var rock_mat := _make_toon_solid_mat(Color(0.32, 0.28, 0.38), Color(0.76, 0.44, 1.0), 0.72, 0.22, 0.015)
+	for ri in 3:
+		var ang := (TAU * float(ri)) / 3.0
+		var r_orb := 0.56
+		_add_mi(
+			_spin_pivot,
+			_get_rock_chunk_mesh(ri),
+			rock_mat,
+			Vector3(cos(ang) * r_orb, sin(ang) * 0.22, sin(ang) * r_orb),
+			Vector3(float(ri) * 40.0, rad_to_deg(ang), 25.0),
+			Vector3(1.05, 1.05, 1.05)
+		)
+	for rj in 3:
+		var ang2 := (TAU * float(rj)) / 3.0 + 0.52
+		var r_orb2 := 0.60
+		_add_mi(
+			_spin_pivot_b,
+			_get_rock_chunk_mesh((rj + 1) % 3),
+			rock_mat,
+			Vector3(cos(ang2) * r_orb2, sin(ang2) * r_orb2, cos(ang2) * 0.24),
+			Vector3(25.0, float(rj) * 50.0, -35.0),
+			Vector3(0.95, 0.95, 0.95)
+		)
+
+	spin_speed = 6.8
+	_spin_axis = "y"
+	_spin_speed_b = -8.6
+	_spin_axis_b = "x"
+
+
+func _build_yasuo_tornado(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 15. Yasuo (야스오) — Steel-cyan whirlwind tornado column + wrapping wind blade ribbons + orbiting gale crescent!
+	_keep_upright = true
+	_base_pitch_rad = deg_to_rad(7.0)
+	_target_visual_scale = clampf(hit_radius / 1.24, 0.84, 1.48)
+
+	var funnel_mat := _make_fx_mat({
+		"mode": 5.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.20, "base_alpha": 0.76, "fade_ends": 0.90, "scroll_speed": 10.0,
+		"scroll_dir": Vector2(0.35, -1.0), "uv_tile": Vector2(2.4, 1.8),
+		"tex": TEX_WIND_BLADES, "tex_is_alpha": 0.0, "render_priority": 1,
+	})
+	_mesh_inst = _add_mi(_spin_pivot, _get_tornado_funnel_mesh(), funnel_mat)
+
+	var ribbon_mat := _make_fx_mat({
+		"mode": 3.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.24, "base_alpha": 0.88, "scroll_speed": 13.0,
+		"tex": TEX_SLASH_RIBBON, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_spin_pivot, _get_tornado_helix_mesh(), ribbon_mat)
+
+	# Sharp wind crescent encircling the gale column
+	_add_mi(_spin_pivot_b, _get_crescent_wave_mesh(), ribbon_mat, Vector3(0.0, 0.25, 0.0), Vector3(0.0, 0.0, 12.0), Vector3(0.72, 0.90, 0.72))
+
+	var swirl_mat := _make_fx_mat({
+		"mode": 6.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.20, "base_alpha": 0.72, "spin_speed": 20.0,
+		"tex": TEX_CC0_TWIRL_A, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_spin_pivot_b, _get_unit_plane(), swirl_mat, Vector3(0.0, -0.44, 0.0), Vector3.ZERO, Vector3(1.10, 1.0, 1.10))
+	_add_mi(_spin_pivot_b, _get_unit_plane(), swirl_mat, Vector3(0.0, 0.88, 0.0), Vector3.ZERO, Vector3(1.44, 1.0, 1.44))
+
+	spin_speed = 24.0
+	_spin_axis = "y"
+	_spin_speed_b = -16.0
+	_spin_axis_b = "y"
+
+
+func _build_leesin_sonic(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 16. Lee Sin (리 신) — Gold-cyan 3 concentric Dragon Sonic Wave rings + glowing chi palm bullet core!
+	_target_visual_scale = clampf(hit_radius / 1.04, 0.88, 1.50)
+
+	var core_mat := _make_fx_mat({
+		"mode": 4.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.34, "base_alpha": 0.95, "fresnel_power": 1.7, "scroll_speed": 10.0,
+		"tex": TEX_BEAM_PLASMA, "tex_is_alpha": 0.0,
+	})
+	_mesh_inst = _add_mi(_spin_pivot, _get_sonic_bullet_mesh(), core_mat, Vector3(0.0, 0.0, 0.22), Vector3.ZERO, Vector3(0.80, 0.80, 1.12))
+
+	# 3 crisp concentric gold-cyan Dragon Sonic Wave rings
+	var gold_torus := _make_toon_solid_mat(Color(1.0, 0.78, 0.18), core_c, 0.65, 0.42, 0.010)
+	var ring_configs := [
+		[0.36, 0.98, TEX_SHOCK_STAR, 10.0, 0.94, pri_c, 0.26],
+		[0.00, 1.34, TEX_ENERGY_RIPPLE, -14.0, 0.92, sec_c, 0.36],
+		[-0.36, 1.66, TEX_SHOCK_STAR, 8.0, 0.84, pri_c, 0.46],
+	]
+	for rc in ring_configs:
+		var rmat := _make_fx_mat({
+			"mode": 7.0, "core": core_c, "primary": rc[5], "secondary": sec_c, "ink": ink_c,
+			"intensity": 1.30, "base_alpha": float(rc[4]), "spin_speed": float(rc[3]),
+			"tex": str(rc[2]), "tex_is_alpha": 1.0, "render_priority": 2,
+		})
+		var s := float(rc[1])
+		_add_mi(_visual_root, _get_unit_plane(), rmat, Vector3(0.0, 0.0, float(rc[0])), Vector3(90.0, 0.0, 0.0), Vector3(s, 1.0, s))
+		var tr := float(rc[6])
+		_add_mi(_spin_pivot, _get_cached_torus(tr, tr + 0.045, 20, 7), gold_torus, Vector3(0.0, 0.0, float(rc[0])), Vector3(90.0, 0.0, 0.0))
+
+	var helix_mat := _make_fx_mat({
+		"mode": 4.0, "core": core_c, "primary": sec_c, "secondary": pri_c, "ink": ink_c,
+		"intensity": 1.24, "base_alpha": 0.72, "fade_ends": 0.9, "scroll_speed": 14.0,
+		"tex": TEX_BEAM_PLASMA, "tex_is_alpha": 0.0, "render_priority": 1,
+	})
+	_add_mi(_spin_pivot, _get_double_helix_mesh(), helix_mat, Vector3.ZERO, Vector3.ZERO, Vector3(0.88, 0.88, 0.94))
+
+	spin_speed = 16.0
+	_spin_axis = "z"
+
+
+func _build_zed_shuriken(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 17. Zed (제드) — Black-iron + crimson-edge 3-blade Shadow Shuriken + ink shadow afterimage!
+	_target_visual_scale = clampf(hit_radius / 0.95, 0.88, 1.52)
+	_visual_root.rotation_degrees.z = 10.0
+
+	var steel_mat := _make_toon_solid_mat(Color(0.11, 0.10, 0.15), pri_c, 0.52, 0.48, 0.014)
+	_mesh_inst = _add_mi(_spin_pivot, _get_shuriken_3blade_mesh(), steel_mat)
+
+	var edge_mat := _make_fx_mat({
+		"mode": 4.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.32, "base_alpha": 0.86, "fresnel_power": 1.4, "scroll_speed": 9.0,
+		"tex": TEX_BEAM_PLASMA, "tex_is_alpha": 0.0, "render_priority": 1,
+	})
+	_add_mi(_spin_pivot, _get_shuriken_3blade_mesh(), edge_mat, Vector3.ZERO, Vector3.ZERO, Vector3(1.09, 1.24, 1.09))
+
+	# Trailing dark ink shadow afterimage shuriken slightly offset behind
+	var shadow_ghost_mat := _make_fx_mat({
+		"mode": 4.0, "core": pri_c, "primary": Color(0.16, 0.02, 0.14), "secondary": ink_c, "ink": ink_c,
+		"intensity": 1.14, "base_alpha": 0.62, "dark_core": 1.0,
+		"tex": TEX_BLACK_FLAME, "tex_is_alpha": 1.0, "render_priority": 1,
+	})
+	_add_mi(_spin_pivot, _get_shuriken_3blade_mesh(), shadow_ghost_mat, Vector3(0.0, -0.05, -0.14), Vector3(0.0, 22.0, 0.0), Vector3(0.96, 1.0, 0.96))
+
+	_add_mi(_spin_pivot, _get_cached_torus(0.09, 0.16, 16, 7), steel_mat)
+	var blur_mat := _make_fx_mat({
+		"mode": 6.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.24, "base_alpha": 0.74, "spin_speed": 26.0,
+		"tex": TEX_CC0_TWIRL_A, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_visual_root, _get_unit_plane(), blur_mat, Vector3.ZERO, Vector3.ZERO, Vector3(1.48, 1.0, 1.48))
+
+	spin_speed = 26.0
+	_spin_axis = "y"
+
+
+func _build_lux_starlight(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 18. Lux (럭스) — Prismatic gold-white 8-pointed starlight radiance orb + rotating prism rings!
+	_target_visual_scale = clampf(hit_radius / 0.98, 0.90, 1.60) * 1.12
+
+	var star_mat := _make_fx_mat({
+		"mode": 4.0, "core": Color(1.0, 1.0, 0.94), "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.38, "base_alpha": 0.98, "fresnel_power": 1.4, "scroll_speed": 8.0,
+		"tex": TEX_BEAM_PLASMA, "tex_is_alpha": 0.0, "render_priority": 1,
+	})
+	_mesh_inst = _add_mi(_spin_pivot, _get_star_8point_mesh(), star_mat, Vector3.ZERO, Vector3.ZERO, Vector3(1.34, 1.34, 1.34))
+
+	var orb_mat := _make_fx_mat({
+		"mode": 2.0, "core": core_c, "primary": sec_c, "secondary": pri_c, "ink": ink_c,
+		"intensity": 1.28, "base_alpha": 0.86, "fresnel_power": 2.0, "fresnel_strength": 1.2,
+		"scroll_speed": 5.5, "spin_speed": 12.0, "wobble": 0.018,
+		"tex": TEX_CC0_MAGIC, "tex_is_alpha": 1.0,
+	})
+	_add_mi(_spin_pivot, _get_cached_sphere(0.30, 18, 12), orb_mat)
+
+	var ring_a := _make_fx_mat({
+		"mode": 6.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.26, "base_alpha": 0.88, "spin_speed": 12.0,
+		"tex": TEX_CC0_MAGIC, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_spin_pivot, _get_unit_plane(), ring_a, Vector3.ZERO, Vector3(72.0, 0.0, 26.0), Vector3(1.18, 1.0, 1.18))
+
+	var ring_b := _make_fx_mat({
+		"mode": 6.0, "core": core_c, "primary": sec_c, "secondary": pri_c, "ink": ink_c,
+		"intensity": 1.24, "base_alpha": 0.86, "spin_speed": -14.0,
+		"tex": TEX_SHOCK_STAR, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_spin_pivot_b, _get_unit_plane(), ring_b, Vector3.ZERO, Vector3(-62.0, 38.0, -24.0), Vector3(1.14, 1.0, 1.14))
+
+	var flare := _make_fx_mat({
+		"mode": 6.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.30, "base_alpha": 0.78, "billboard": 1.0, "spin_speed": 14.0,
+		"tex": TEX_CC0_STAR, "tex_is_alpha": 1.0, "render_priority": 3,
+	})
+	_add_mi(_visual_root, _get_unit_quad(), flare, Vector3.ZERO, Vector3.ZERO, Vector3(0.92, 0.92, 0.92))
+
+	spin_speed = 12.0
+	_spin_axis = "y"
+	_spin_speed_b = -15.0
+	_spin_axis_b = "x"
+
+
+func _build_kaido_boro_breath(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 19A. Kaido Boro Breath (열식 보로 브레스) — Violet-red dragon plasma orb + black thundercloud rings!
+	_target_visual_scale = clampf(hit_radius / 1.02, 0.94, 1.65) * 1.15
+
+	var core_mat := _make_fx_mat({
+		"mode": 0.0, "core": Color(0.76, 0.24, 1.0), "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.38, "base_alpha": 0.96, "fresnel_power": 1.4, "scroll_speed": 7.2,
+		"tex": TEX_FLAME_WISPS, "tex_is_alpha": 0.0,
+	})
+	_mesh_inst = _add_mi(_spin_pivot, _get_cached_sphere(0.32, 16, 10), core_mat, Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 1.0, 1.25))
+
+	var plasma_mat := _make_fx_mat({
+		"mode": 0.0, "core": core_c, "primary": pri_c, "secondary": Color(1.0, 0.36, 0.08), "ink": ink_c,
+		"intensity": 1.28, "base_alpha": 0.78, "wobble": 0.044, "scroll_speed": 8.5,
+		"uv_tile": Vector2(2.0, 1.8), "tex": TEX_FLAME_WISPS, "tex_is_alpha": 0.0, "render_priority": 1,
+	})
+	_add_mi(_spin_pivot, _get_cached_sphere(0.45, 18, 12), plasma_mat, Vector3.ZERO, Vector3.ZERO, Vector3(0.95, 0.95, 1.34))
+
+	# Dark thundercloud rings framing the trailing blast wake (never crossing the orb face like a bar!)
+	var cloud_mat := _make_toon_solid_mat(Color(0.11, 0.06, 0.18), Color(0.78, 0.32, 1.0), 0.72, 0.24, 0.014)
+	_add_mi(_spin_pivot, _get_cached_torus(0.42, 0.50, 20, 8), cloud_mat, Vector3(0.0, 0.0, -0.34), Vector3(90.0, 8.0, 0.0))
+	_add_mi(_spin_pivot_b, _get_cached_torus(0.32, 0.39, 18, 7), cloud_mat, Vector3(0.0, 0.0, -0.66), Vector3(90.0, -10.0, 0.0))
+
+	var wake_mat := _make_fx_mat({
+		"mode": 0.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.24, "base_alpha": 0.76, "fade_ends": 1.0, "scroll_speed": 10.5,
+		"tex": TEX_FLAME_WISPS, "tex_is_alpha": 0.0, "render_priority": 1,
+	})
+	_add_mi(_visual_root, _get_flame_wake_mesh(), wake_mat)
+
+	var bolt_mat := _make_fx_mat({
+		"mode": 6.0, "core": core_c, "primary": Color(0.72, 0.32, 1.0), "secondary": pri_c, "ink": ink_c,
+		"intensity": 1.28, "base_alpha": 0.86,
+		"tex": TEX_CC0_FLAME_ALT, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_visual_root, _get_radial_fins_mesh(3, 1.64, 1.24, 0.24), bolt_mat)
+
+	spin_speed = 9.5
+	_spin_axis = "z"
+	_spin_speed_b = -11.0
+	_spin_axis_b = "y"
+
+
+func _build_kaido_gust(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color) -> void:
+	# 19B. Kaido Demolition Gust (괴풍) — Cyan-violet dragon scythe wind blades + purple Conqueror lightning!
+	_keep_upright = true
+	_base_pitch_rad = deg_to_rad(8.0)
+	_target_visual_scale = clampf(hit_radius / 1.15, 0.88, 1.56) * 1.12
+
+	var wind_scythe := _make_fx_mat({
+		"mode": 3.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.32, "base_alpha": 0.94, "scroll_speed": 12.0,
+		"tex": TEX_SLASH_RIBBON, "tex_is_alpha": 1.0, "render_priority": 1,
+	})
+	_mesh_inst = _add_mi(_spin_pivot, _get_crescent_wave_mesh(), wind_scythe, Vector3(0.0, 0.14, 0.0), Vector3(0.0, 0.0, 26.0), Vector3(0.96, 1.18, 0.96))
+
+	var purple_scythe := _make_fx_mat({
+		"mode": 3.0, "core": Color(0.92, 0.84, 1.0), "primary": sec_c, "secondary": pri_c, "ink": ink_c,
+		"intensity": 1.28, "base_alpha": 0.88, "scroll_speed": 13.0,
+		"tex": TEX_SLASH_RIBBON, "tex_is_alpha": 1.0, "render_priority": 2,
+	})
+	_add_mi(_spin_pivot, _get_crescent_wave_mesh(), purple_scythe, Vector3(0.0, -0.14, -0.06), Vector3(0.0, 0.0, -26.0), Vector3(0.94, 1.14, 0.94))
+
+	# Twisted dragon gale funnel core
+	var funnel_mat := _make_fx_mat({
+		"mode": 5.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.18, "base_alpha": 0.66, "fade_ends": 0.9, "scroll_speed": 10.0,
+		"tex": TEX_WIND_BLADES, "tex_is_alpha": 0.0, "render_priority": 1,
+	})
+	_add_mi(_spin_pivot_b, _get_tornado_funnel_mesh(), funnel_mat, Vector3.ZERO, Vector3.ZERO, Vector3(0.84, 0.88, 0.84))
+
+	var twirl_mat := _make_fx_mat({
+		"mode": 6.0, "core": core_c, "primary": pri_c, "secondary": sec_c, "ink": ink_c,
+		"intensity": 1.24, "base_alpha": 0.78, "spin_speed": 22.0,
+		"tex": TEX_CC0_TWIRL_B, "tex_is_alpha": 1.0, "render_priority": 3,
+	})
+	_add_mi(_spin_pivot_b, _get_unit_plane(), twirl_mat, Vector3(0.0, 0.65, 0.0), Vector3.ZERO, Vector3(1.36, 1.0, 1.36))
+
+	spin_speed = 18.0
+	_spin_axis = "y"
+	_spin_speed_b = -22.0
+	_spin_axis_b = "y"
 
 
 func _build_fire_ball(core_c: Color, pri_c: Color, sec_c: Color, ink_c: Color, dcore: float, st_low: String) -> void:
@@ -1755,6 +3608,31 @@ func _emit_flight_trail(delta: float) -> void:
 		return
 	var flat_vel := Vector3(velocity.x, 0.0, velocity.z)
 	var back_dir := -velocity.normalized() if velocity.length_squared() > 0.01 else Vector3.BACK
+	if kind == ProjKind.BAT_THROWN:
+		return
+	if kind == ProjKind.BOMB_THROWN:
+		VfxHelper.spawn_hit_sparks(fx_parent, global_position + Vector3(0.0, 0.36, 0.0), Color(1.0, 0.62, 0.16), 3, 0.48, 0.12, Vector3.UP)
+		return
+	var s := _normalize_vfx_style(vfx_style)
+	if s != "":
+		match s:
+			"ace_fire_fist", "itachi_crow_fire", "itachi_yasaka":
+				VfxHelper.spawn_hit_sparks(fx_parent, global_position + back_dir * 0.36, fx_color, 4, 0.78, 0.16, back_dir)
+			"akainu_magma_fist":
+				VfxHelper.spawn_hit_sparks(fx_parent, global_position + back_dir * 0.38, Color(1.0, 0.28, 0.06), 4, 0.82, 0.18, back_dir)
+			"luffy_rubber_fist":
+				VfxHelper.spawn_hit_sparks(fx_parent, global_position + back_dir * 0.32, Color(0.98, 0.94, 0.92), 3, 0.56, 0.12, back_dir)
+			"itachi_amaterasu":
+				VfxHelper.spawn_hit_sparks(fx_parent, global_position + back_dir * 0.35, Color(0.88, 0.14, 0.30), 4, 0.74, 0.16, back_dir)
+			"aokiji_ice_partisan":
+				VfxHelper.spawn_hit_sparks(fx_parent, global_position + back_dir * 0.35, Color(0.55, 0.94, 1.0), 3, 0.68, 0.15, back_dir)
+			"yasuo_tornado", "zoro_triple_slash", "kaido_gust", "naruto_rasenshuriken":
+				if flat_vel.length_squared() > 0.01:
+					VfxHelper.spawn_dust(fx_parent, Vector3(global_position.x, maxf(0.05, global_position.y - 0.55), global_position.z), 1)
+				VfxHelper.spawn_hit_sparks(fx_parent, global_position + back_dir * 0.28, fx_color, 3, 0.60, 0.14, back_dir)
+			_:
+				VfxHelper.spawn_hit_sparks(fx_parent, global_position + back_dir * 0.28, fx_color, 3, 0.64, 0.14, back_dir)
+		return
 	match kind:
 		ProjKind.FIRE_BALL:
 			var f_col := Color(0.88, 0.14, 0.30) if vfx_style == "amaterasu" else fx_color
@@ -1785,21 +3663,37 @@ func _spawn_direct_impact_vfx(hit_pos: Vector3, is_wall: bool = false) -> void:
 	if is_wall:
 		return
 	var elem_id := "martial_impact"
-	match kind:
-		ProjKind.FIRE_BALL:
-			elem_id = "shadow_cyber" if vfx_style == "amaterasu" else "flame"
-		ProjKind.ICE_SPEAR:
-			elem_id = "ice_prism"
-		ProjKind.TORNADO_MINI:
-			elem_id = "wind_blade"
-		ProjKind.LIGHT_BOLT:
-			elem_id = "lightning_haki"
-		ProjKind.CYBER_WAVE, ProjKind.SHURIKEN:
-			elem_id = "wind_blade" if (fx_color.g > 0.68 and fx_color.r < 0.45) else "shadow_cyber"
-		ProjKind.SONIC_WAVE:
-			elem_id = "lightning_haki"
-		ProjKind.ESPER_WAVE:
-			elem_id = "shadow_cyber" if vfx_style == "amaterasu" else ("ice_prism" if vfx_style == "lux_singularity" else "lightning_haki")
+	var s := _normalize_vfx_style(vfx_style)
+	if kind != ProjKind.BAT_THROWN and kind != ProjKind.BOMB_THROWN and s != "":
+		match s:
+			"ace_fire_fist", "akainu_magma_fist", "kaido_boro_breath", "itachi_crow_fire", "itachi_yasaka":
+				elem_id = "flame"
+			"aokiji_ice_partisan", "lux_starlight", "kizaru_yasakani", "law_room_slash":
+				elem_id = "ice_prism"
+			"zoro_triple_slash", "yasuo_tornado", "kaido_gust", "naruto_rasenshuriken":
+				elem_id = "wind_blade"
+			"cyber_plasma_slash", "itachi_amaterasu", "zed_shuriken":
+				elem_id = "shadow_cyber"
+			"luffy_rubber_fist":
+				elem_id = "martial_impact"
+			_:
+				elem_id = "lightning_haki"
+	else:
+		match kind:
+			ProjKind.FIRE_BALL:
+				elem_id = "shadow_cyber" if vfx_style == "amaterasu" else "flame"
+			ProjKind.ICE_SPEAR:
+				elem_id = "ice_prism"
+			ProjKind.TORNADO_MINI:
+				elem_id = "wind_blade"
+			ProjKind.LIGHT_BOLT:
+				elem_id = "lightning_haki"
+			ProjKind.CYBER_WAVE, ProjKind.SHURIKEN:
+				elem_id = "wind_blade" if (fx_color.g > 0.68 and fx_color.r < 0.45) else "shadow_cyber"
+			ProjKind.SONIC_WAVE:
+				elem_id = "lightning_haki"
+			ProjKind.ESPER_WAVE:
+				elem_id = "shadow_cyber" if vfx_style == "amaterasu" else ("ice_prism" if vfx_style == "lux_singularity" else "lightning_haki")
 	VfxHelper.spawn_elemental_hit_burst(fx_parent, hit_pos, hit_dir, elem_id, fx_color, is_strong_mp or breaks_guard, breaks_guard)
 
 
@@ -1953,12 +3847,13 @@ func _trigger_explosion(center: Vector3) -> void:
 	if is_instance_valid(owner_fighter) and absf(center.y - owner_fighter.global_position.y) <= 1.8:
 		ground_p.y = owner_fighter.global_position.y
 	if fx_parent != null and is_instance_valid(fx_parent):
-		match vfx_style:
-			"amaterasu":
+		var s_exp := _normalize_vfx_style(vfx_style)
+		match s_exp:
+			"itachi_amaterasu":
 				VfxHelper.spawn_black_flames(fx_parent, ground_p, explode_radius, 1.05)
 				VfxHelper.spawn_amaterasu_flames(fx_parent, ground_p, explode_radius * 0.92, 1.0)
 				VfxHelper.spawn_shockwave_ring_exact(fx_parent, ground_p + Vector3(0.0, 0.16, 0.0), fx_color, explode_radius, 0.28)
-			"lux_singularity":
+			"lux_starlight":
 				VfxHelper.spawn_double_shell_orb(fx_parent, center, explode_radius, Color(1.0, 1.0, 0.92), fx_color, 0.48)
 				VfxHelper.spawn_floor_decal(fx_parent, ground_p, explode_radius, "light", 2.4)
 				VfxHelper.spawn_shockwave_ring_exact(fx_parent, ground_p + Vector3(0.0, 0.16, 0.0), fx_color, explode_radius, 0.32)
@@ -1966,9 +3861,15 @@ func _trigger_explosion(center: Vector3) -> void:
 				VfxHelper.spawn_dragon_twister(fx_parent, ground_p, explode_radius * 0.62, 5.2, Color(0.52, 0.30, 1.0), 0.56)
 				VfxHelper.spawn_haki_lightning(fx_parent, ground_p + Vector3(0.0, 1.0, 0.0), explode_radius, 8, 0.38)
 				VfxHelper.spawn_shockwave_ring_exact(fx_parent, ground_p + Vector3(0.0, 0.16, 0.0), Color(0.68, 0.24, 1.0), explode_radius, 0.32)
-			"magma_eruption":
+			"akainu_magma_fist":
 				VfxHelper.spawn_flame_pillar(fx_parent, ground_p, 5.4, explode_radius, fx_color, 0.46)
 				VfxHelper.spawn_floor_decal(fx_parent, ground_p, explode_radius, "magma", 2.4)
+				VfxHelper.spawn_shockwave_ring_exact(fx_parent, ground_p + Vector3(0.0, 0.16, 0.0), fx_color, explode_radius, 0.30)
+			"ace_fire_fist", "kaido_boro_breath", "itachi_crow_fire":
+				VfxHelper.spawn_flame_pillar(fx_parent, ground_p, 4.8, explode_radius * 0.92, fx_color, 0.40)
+				VfxHelper.spawn_shockwave_ring_exact(fx_parent, ground_p + Vector3(0.0, 0.16, 0.0), fx_color, explode_radius, 0.28)
+			"pain_gravity", "gravity_singularity", "naruto_bijuu":
+				VfxHelper.spawn_double_shell_orb(fx_parent, center, explode_radius * 0.95, Color(0.10, 0.04, 0.16), fx_color, 0.44)
 				VfxHelper.spawn_shockwave_ring_exact(fx_parent, ground_p + Vector3(0.0, 0.16, 0.0), fx_color, explode_radius, 0.30)
 			_:
 				VfxHelper.spawn_burst(fx_parent, center, Color(1.0, 0.45, 0.1), 0.55, explode_radius * 1.9, 0.32)

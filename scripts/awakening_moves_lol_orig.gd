@@ -7,6 +7,10 @@ extends RefCounted
 # Pure data module (zero circular preloads of CharacterStyleData).
 
 const SUPPORTED_IDS: Array[int] = [1, 2, 14, 15, 16, 17]
+const PROJ_ESPER_WAVE := 0
+const PROJ_CYBER_WAVE := 2
+const PROJ_SONIC_WAVE := 5
+const PROJ_SHURIKEN := 7
 static var _cache: Dictionary = {}
 
 
@@ -58,6 +62,8 @@ static func _make_awk_move(
 		"gains_mp": false,
 		"opens_chase": bool(opts.get("opens_chase", false)),
 		"spawns_projectile": bool(opts.get("spawns_projectile", false)),
+		"proj_kind": int(opts.get("proj_kind", -1)),
+		"vfx_style": str(opts.get("vfx_style", "")),
 		"fx_color": fx_color,
 		"hits": int(opts.get("hits", 1)),
 		"breaks_guard": bool(opts.get("breaks_guard", is_ax or slot == "a_b")),
@@ -88,7 +94,7 @@ static func _build_for_id(acc_id: int) -> Dictionary:
 					"a_s",
 					"awk_cyber_plasma3",
 					7.5, 0.070, 0.22, 0.20, 12.5, 3.4, 0.62, 2.8, col,
-					{"spawns_projectile": true, "hits": 3, "opens_chase": false, "causes_knockdown": true, "shape": "projectile", "vfx_element": "shadow_cyber", "motion_style": "iaido_draw_slash", "emit_socket": "weapon_tip", "step_in_impulse": 3.0, "hit_reaction_kind": "heavy"}
+					{"spawns_projectile": true, "proj_kind": PROJ_CYBER_WAVE, "vfx_style": "cyber_plasma_slash", "hits": 3, "opens_chase": false, "causes_knockdown": true, "shape": "projectile", "vfx_element": "shadow_cyber", "motion_style": "iaido_draw_slash", "emit_socket": "weapon_tip", "step_in_impulse": 3.0, "hit_reaction_kind": "heavy"}
 				),
 				"a_b": _make_awk_move(
 					"awk_a_b_cyber_orbital",
@@ -120,7 +126,7 @@ static func _build_for_id(acc_id: int) -> Dictionary:
 					"j_x",
 					"awk_cyber_meteor_rain",
 					10.2, 0.080, 0.26, 0.26, 16.5, 4.8, 0.78, 3.6, col,
-					{"spawns_projectile": true, "hits": 5, "breaks_guard": true, "causes_knockdown": true, "shape": "projectile", "vfx_element": "shadow_cyber", "motion_style": "beam_cast", "emit_socket": "weapon_tip", "step_in_impulse": 0.0}
+					{"spawns_projectile": true, "proj_kind": PROJ_CYBER_WAVE, "vfx_style": "cyber_plasma_slash", "hits": 5, "breaks_guard": true, "causes_knockdown": true, "shape": "projectile", "vfx_element": "shadow_cyber", "motion_style": "beam_cast", "emit_socket": "weapon_tip", "step_in_impulse": 0.0}
 				),
 			}
 
@@ -223,7 +229,7 @@ static func _build_for_id(acc_id: int) -> Dictionary:
 					"a_s",
 					"awk_leesin_storm_sonic",
 					7.4, 0.065, 0.18, 0.18, 8.5, 2.8, 0.60, 2.4, col,
-					{"spawns_projectile": true, "causes_knockdown": false, "shape": "projectile", "vfx_element": "lightning_haki", "motion_style": "beam_cast", "emit_socket": "right_hand", "step_in_impulse": 1.0, "hit_reaction_kind": "heavy"}
+					{"spawns_projectile": true, "proj_kind": PROJ_SONIC_WAVE, "vfx_style": "leesin_sonic", "causes_knockdown": false, "shape": "projectile", "vfx_element": "lightning_haki", "motion_style": "beam_cast", "emit_socket": "right_hand", "step_in_impulse": 1.0, "hit_reaction_kind": "heavy"}
 				),
 				"a_b": _make_awk_move(
 					"awk_a_b_leesin_resonate",
@@ -268,7 +274,7 @@ static func _build_for_id(acc_id: int) -> Dictionary:
 					"a_s",
 					"awk_zed_galaxy_shuriken",
 					7.8, 0.070, 0.20, 0.20, 12.5, 3.2, 0.60, 2.5, col,
-					{"spawns_projectile": true, "hits": 3, "causes_knockdown": true, "shape": "projectile", "vfx_element": "shadow_cyber", "motion_style": "kunai_throw", "emit_socket": "right_hand", "step_in_impulse": 2.0, "hit_reaction_kind": "heavy"}
+					{"spawns_projectile": true, "proj_kind": PROJ_SHURIKEN, "vfx_style": "zed_shuriken", "hits": 3, "causes_knockdown": true, "shape": "projectile", "vfx_element": "shadow_cyber", "motion_style": "kunai_throw", "emit_socket": "right_hand", "step_in_impulse": 2.0, "hit_reaction_kind": "heavy"}
 				),
 				"a_b": _make_awk_move(
 					"awk_a_b_zed_shadow_cross",
@@ -321,7 +327,7 @@ static func _build_for_id(acc_id: int) -> Dictionary:
 					"a_b",
 					"awk_lux_singularity",
 					12.0, 0.105, 0.22, 0.26, 18.0, 6.8, 0.94, 4.8, Color(0.96, 0.88, 1.0),
-					{"breaks_guard": true, "causes_knockdown": true, "shape": "aoe", "vfx_element": "ice_prism", "motion_style": "beam_cast", "emit_socket": "weapon_tip", "step_in_impulse": 0.0}
+					{"proj_kind": PROJ_ESPER_WAVE, "vfx_style": "lux_starlight", "breaks_guard": true, "causes_knockdown": true, "shape": "aoe", "vfx_element": "ice_prism", "motion_style": "beam_cast", "emit_socket": "weapon_tip", "step_in_impulse": 0.0}
 				),
 				"a_x": _make_awk_move(
 					"awk_z_lux_super_spark",

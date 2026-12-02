@@ -95,6 +95,30 @@ func _run_all() -> void:
 	var all_kinds: Array = CombatProjectile.ProjKind.values()
 	_assert(all_kinds.size() == 11, "proj_enum_11_kinds", "got=%d" % all_kinds.size())
 
+	# 0) Prewarm & 19-Hero Signature VFX Resolution checks (Wave 11B)
+	CombatProjectile.prewarm()
+	CombatProjectile.prewarm()
+	_assert(not CombatProjectile._mesh_cache.is_empty(), "proj_prewarm_populates_mesh_cache", "meshes=%d" % CombatProjectile._mesh_cache.size())
+
+	var hero_primary_styles: Dictionary = {}
+	for acc_i in 19:
+		var st_resolved := CombatProjectile.resolve_hero_vfx_style(acc_i, CombatProjectile.ProjKind.FIRE_BALL, "", false)
+		_assert(st_resolved != "", "hero_style_nonempty[%d]" % acc_i, "style=%s" % st_resolved)
+		hero_primary_styles[st_resolved] = acc_i
+	_assert(hero_primary_styles.size() == 19, "all_19_heroes_resolve_to_19_distinct_styles", "unique=%d" % hero_primary_styles.size())
+
+	_assert(CombatProjectile.resolve_hero_vfx_style(6, CombatProjectile.ProjKind.SHURIKEN, "rasenshuriken", false) == "naruto_rasenshuriken", "naruto_variant_rasenshuriken")
+	_assert(CombatProjectile.resolve_hero_vfx_style(6, CombatProjectile.ProjKind.ESPER_WAVE, "", false) == "naruto_rasengan", "naruto_variant_rasengan")
+	_assert(CombatProjectile.resolve_hero_vfx_style(6, CombatProjectile.ProjKind.FIRE_BALL, "awk_bijuu", true) == "naruto_bijuu", "naruto_variant_bijuu")
+	_assert(CombatProjectile.resolve_hero_vfx_style(12, CombatProjectile.ProjKind.FIRE_BALL, "aim_fireball", false) == "itachi_crow_fire", "itachi_variant_crow_fire")
+	_assert(CombatProjectile.resolve_hero_vfx_style(12, CombatProjectile.ProjKind.SHURIKEN, "awk_a_s_itachi_yasaka", true) == "itachi_yasaka", "itachi_variant_yasaka")
+	_assert(CombatProjectile.resolve_hero_vfx_style(12, CombatProjectile.ProjKind.FIRE_BALL, "aim_amaterasu", false) == "itachi_amaterasu", "itachi_variant_amaterasu")
+	_assert(CombatProjectile.resolve_hero_vfx_style(18, CombatProjectile.ProjKind.FIRE_BALL, "kaido_boro_breath", false) == "kaido_boro_breath", "kaido_variant_boro_breath")
+	_assert(CombatProjectile.resolve_hero_vfx_style(18, CombatProjectile.ProjKind.TORNADO_MINI, "aim_kaido_gust", false) == "kaido_gust", "kaido_variant_gust")
+	_assert(CombatProjectile.resolve_hero_vfx_style(0, CombatProjectile.ProjKind.BAT_THROWN, "", false) == "", "bat_thrown_excluded_from_hero_style")
+	_assert(CombatProjectile.resolve_hero_vfx_style(0, CombatProjectile.ProjKind.BOMB_THROWN, "", false) == "", "bomb_thrown_excluded_from_hero_style")
+	_assert(CombatProjectile.resolve_hero_vfx_style(0, CombatProjectile.ProjKind.FIRE_BALL, "a_s_custom_flame_shot", false) == "", "custom_skill_excluded_from_hero_style")
+
 	# 1) Exhaustive structure, shader, light, spin & flight finite checks across all 11 ProjKinds + vfx_style variants
 	var specs: Array[Dictionary] = [
 		{"kind": CombatProjectile.ProjKind.FIRE_BALL, "col": Color(1.0, 0.36, 0.08), "style": "", "rad": 1.15, "lbl": "fire_flame"},
@@ -196,6 +220,63 @@ func _run_all() -> void:
 		pr.queue_free()
 	await _step(2)
 
+	# 1b) All 24 Hero Signature Projectile Silhouette build + flight checks (auto-resolved via hero_acc_id + explicit vfx_style)
+	var hero_showcase_specs: Array[Dictionary] = [
+		{"acc": 0, "kind": CombatProjectile.ProjKind.FIRE_BALL, "mid": "", "awk": false, "exp": "ace_fire_fist"},
+		{"acc": 1, "kind": CombatProjectile.ProjKind.CYBER_WAVE, "mid": "", "awk": false, "exp": "cyber_plasma_slash"},
+		{"acc": 2, "kind": CombatProjectile.ProjKind.ESPER_WAVE, "mid": "", "awk": false, "exp": "gravity_singularity"},
+		{"acc": 3, "kind": CombatProjectile.ProjKind.LIGHT_BOLT, "mid": "", "awk": false, "exp": "sasuke_chidori"},
+		{"acc": 4, "kind": CombatProjectile.ProjKind.CYBER_WAVE, "mid": "", "awk": false, "exp": "zoro_triple_slash"},
+		{"acc": 5, "kind": CombatProjectile.ProjKind.ESPER_WAVE, "mid": "", "awk": false, "exp": "luffy_rubber_fist"},
+		{"acc": 6, "kind": CombatProjectile.ProjKind.SHURIKEN, "mid": "rasenshuriken", "awk": false, "exp": "naruto_rasenshuriken"},
+		{"acc": 6, "kind": CombatProjectile.ProjKind.ESPER_WAVE, "mid": "", "awk": false, "exp": "naruto_rasengan"},
+		{"acc": 6, "kind": CombatProjectile.ProjKind.FIRE_BALL, "mid": "bijuu", "awk": true, "exp": "naruto_bijuu"},
+		{"acc": 7, "kind": CombatProjectile.ProjKind.FIRE_BALL, "mid": "", "awk": false, "exp": "akainu_magma_fist"},
+		{"acc": 8, "kind": CombatProjectile.ProjKind.ICE_SPEAR, "mid": "", "awk": false, "exp": "aokiji_ice_partisan"},
+		{"acc": 9, "kind": CombatProjectile.ProjKind.LIGHT_BOLT, "mid": "", "awk": false, "exp": "kizaru_yasakani"},
+		{"acc": 10, "kind": CombatProjectile.ProjKind.CYBER_WAVE, "mid": "", "awk": false, "exp": "law_room_slash"},
+		{"acc": 11, "kind": CombatProjectile.ProjKind.CYBER_WAVE, "mid": "", "awk": false, "exp": "shanks_haki_slash"},
+		{"acc": 12, "kind": CombatProjectile.ProjKind.FIRE_BALL, "mid": "", "awk": false, "exp": "itachi_crow_fire"},
+		{"acc": 12, "kind": CombatProjectile.ProjKind.SHURIKEN, "mid": "awk_yasaka", "awk": true, "exp": "itachi_yasaka"},
+		{"acc": 12, "kind": CombatProjectile.ProjKind.FIRE_BALL, "mid": "amaterasu", "awk": false, "exp": "itachi_amaterasu"},
+		{"acc": 13, "kind": CombatProjectile.ProjKind.ESPER_WAVE, "mid": "", "awk": false, "exp": "pain_gravity"},
+		{"acc": 14, "kind": CombatProjectile.ProjKind.TORNADO_MINI, "mid": "", "awk": false, "exp": "yasuo_tornado"},
+		{"acc": 15, "kind": CombatProjectile.ProjKind.SONIC_WAVE, "mid": "", "awk": false, "exp": "leesin_sonic"},
+		{"acc": 16, "kind": CombatProjectile.ProjKind.SHURIKEN, "mid": "", "awk": false, "exp": "zed_shuriken"},
+		{"acc": 17, "kind": CombatProjectile.ProjKind.ESPER_WAVE, "mid": "", "awk": false, "exp": "lux_starlight"},
+		{"acc": 18, "kind": CombatProjectile.ProjKind.FIRE_BALL, "mid": "boro_breath", "awk": false, "exp": "kaido_boro_breath"},
+		{"acc": 18, "kind": CombatProjectile.ProjKind.TORNADO_MINI, "mid": "gust", "awk": false, "exp": "kaido_gust"},
+	]
+	var sig_built: Array[CombatProjectile] = []
+	for h_i in hero_showcase_specs.size():
+		var hsp: Dictionary = hero_showcase_specs[h_i]
+		var hp := CombatProjectile.new()
+		proj_layer.add_child(hp)
+		hp.global_position = Vector3(float(h_i % 6) * 3.0, 1.5, float(h_i / 6) * 3.0)
+		hp.setup({
+			"kind": hsp["kind"],
+			"hero_acc_id": hsp["acc"],
+			"move_id": hsp["mid"],
+			"is_awakened": hsp["awk"],
+			"vfx_style": "",
+			"velocity": Vector3(0.0, 0.0, 12.0),
+			"hit_radius": 1.15,
+			"lifetime": 2.5,
+		})
+		_assert(hp.vfx_style == str(hsp["exp"]), "auto_resolve_hero_style[%s]" % str(hsp["exp"]), "got=%s" % hp.vfx_style)
+		_validate_projectile_structure(hp, "hero_%s" % str(hsp["exp"]))
+		sig_built.append(hp)
+	await _step(6)
+	var all_sig_ok := true
+	for hp in sig_built:
+		if not is_instance_valid(hp) or not _vec3_is_finite(hp.global_position) or not _vec3_is_finite(hp._visual_root.scale):
+			all_sig_ok = false
+	_assert(all_sig_ok, "all_24_hero_signature_projectiles_fly_cleanly")
+	for hp in sig_built:
+		if is_instance_valid(hp):
+			hp.queue_free()
+	await _step(2)
+
 	# 2) Hitbox-to-visual scale intuition: larger hit_radius -> strictly larger visual scale
 	var small_p := CombatProjectile.new()
 	var big_p := CombatProjectile.new()
@@ -273,6 +354,43 @@ func _run_all() -> void:
 	var enemy: FighterBase = main.get_node("EnemyAI")
 	var spawned_from_skills := 0
 	var stray_children := 0
+
+	var hero_main_projs_checked := 0
+	for acc_i in 19:
+		var acc_enum := acc_i as CharacterStyleData.AccessoryId
+		for ch in main.projectiles_node.get_children():
+			ch.queue_free()
+		await _step(2)
+		player.reset_for_match(Vector3(-6.0, 0.05, 0.0), Vector3.RIGHT)
+		enemy.reset_for_match(Vector3(6.0, 0.05, 0.0), Vector3.LEFT)
+		enemy._ai_attack_cooldown = 999.0
+		player.equip_accessory(acc_enum)
+		player.is_awakened = false
+		player.mp = 100.0
+		player.try_aim_weak()
+		await _step(10)
+		var saw_for_hero := false
+		for ch in main.projectiles_node.get_children():
+			if ch is CombatProjectile:
+				var cp := ch as CombatProjectile
+				if cp.owner_fighter == player and cp.hero_acc_id == acc_i and cp.vfx_style != "":
+					saw_for_hero = true
+					_validate_projectile_structure(cp, "main_hero_%d_weak" % acc_i)
+		if not saw_for_hero:
+			player.reset_for_match(Vector3(-6.0, 0.05, 0.0), Vector3.RIGHT)
+			player.mp = 100.0
+			player.try_aim_strong()
+			await _step(10)
+			for ch in main.projectiles_node.get_children():
+				if ch is CombatProjectile:
+					var cp2 := ch as CombatProjectile
+					if cp2.owner_fighter == player and cp2.hero_acc_id == acc_i and cp2.vfx_style != "":
+						saw_for_hero = true
+						_validate_projectile_structure(cp2, "main_hero_%d_strong" % acc_i)
+		if saw_for_hero:
+			hero_main_projs_checked += 1
+
+	_assert(hero_main_projs_checked >= 10, "main_scene_heroes_spawn_character_matched_projectiles", "matched=%d" % hero_main_projs_checked)
 
 	var skill_accs: Array[CharacterStyleData.AccessoryId] = [
 		CharacterStyleData.AccessoryId.FLAME_GAUNTLET,

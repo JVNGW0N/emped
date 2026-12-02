@@ -133,6 +133,8 @@ theme/custom_font="res://assets/fonts/NanumGothic-Regular.ttf"
 
 3d/physics_engine="Jolt Physics"
 common/max_physics_steps_per_frame=4
+common/physics_interpolation=true
+common/physics_jitter_fix=0.5
 
 [rendering]
 

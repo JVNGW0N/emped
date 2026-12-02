@@ -1887,6 +1887,7 @@ func reset_for_match(spawn_pos: Vector3, face_dir: Vector3) -> void:
 	knockback_vel = Vector3.ZERO
 	facing_dir = face_dir.normalized() if face_dir.length_squared() > 0.001 else Vector3.FORWARD
 	_update_visual_facing()
+	reset_physics_interpolation()
 	state = State.IDLE
 	_set_invincible_visual(false)
 	guard_shield.visible = false
@@ -5797,10 +5798,10 @@ func _handle_active_frames(windup: float, active: float) -> void:
 	if _special_mode == "aim_cyber_twin":
 		if _multi_hit_stage == 0:
 			_multi_hit_stage = 1
-			_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, facing_dir, 28.0, 1.1, 2.5, 8.0, 2.0, 0.42, false, 4.0)
+			_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, facing_dir, 28.0, 1.1, 2.5, 8.0, 2.0, 0.42, false, 4.0, false, 0.0, 0.0, "cyber_plasma_slash")
 		elif _multi_hit_stage == 1 and active_progress >= 0.48:
 			_multi_hit_stage = 2
-			_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, facing_dir, 28.0, 1.1, 2.7, 11.5, 3.0, 0.50, false, 4.0)
+			_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, facing_dir, 28.0, 1.1, 2.7, 11.5, 3.0, 0.50, false, 4.0, false, 0.0, 0.0, "cyber_plasma_slash")
 		return
 
 	if _special_mode == "rubber_gatling":
@@ -6092,6 +6093,10 @@ func _handle_active_frames(windup: float, active: float) -> void:
 				qproj.setup({
 					"kind": CombatProjectile.ProjKind.SONIC_WAVE,
 					"owner": self,
+					"hero_acc_id": get_effective_skill_accessory_id(),
+					"move_id": str(_active_move.get("id", "aim_leesin_q")),
+					"is_awakened": is_awakened,
+					"vfx_style": "leesin_sonic",
 					"velocity": facing_dir * (30.0 * PROJ_SPEED_SCALE),
 					"gravity": 0.0,
 					"damage": float(_active_move.get("damage", 4.5)),
@@ -6287,7 +6292,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		var shanks_dmg := float(_active_move.get("damage", 5.2))
 		_perform_line_pierce(s_len, s_wid, shanks_dmg, 15.0, 4.0, 0.68, Color(0.96, 0.12, 0.22), false, true)
 		if not _line_pierce_hit_any:
-			_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, facing_dir, 30.0, 1.45, shanks_dmg, 14.0, 3.6, 0.62, false, 0.0)
+			_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, facing_dir, 30.0, 1.45, shanks_dmg, 14.0, 3.6, 0.62, false, 0.0, false, 0.0, 0.0, "shanks_haki_slash")
 		return
 
 	if _special_mode == "aim_shanks_haki":
@@ -6485,7 +6490,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		# LoL Zed Razor Shuriken: 3 magenta-black fan shurikens + shadow clone throw!
 		for deg in [-15.0, 0.0, 15.0]:
 			var d := facing_dir.rotated(Vector3.UP, deg_to_rad(deg))
-			_spawn_custom_projectile(CombatProjectile.ProjKind.SPY_KUNAI, d, 32.0, 1.05, 2.1, 10.5, 2.6, 0.52, false, 3.0)
+			_spawn_custom_projectile(CombatProjectile.ProjKind.SHURIKEN, d, 32.0, 1.05, 2.1, 10.5, 2.6, 0.52, false, 3.0, false, 0.0, 0.0, "zed_shuriken")
 		var right_v := facing_dir.cross(Vector3.UP).normalized()
 		var target_p := _get_locked_aim_point(6.0)
 		VfxHelper.spawn_shadow_clone_rush(vfx_parent, global_position + right_v * 1.6, target_p, Color(0.88, 0.14, 0.48))
@@ -6611,7 +6616,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		# Aokiji Ice Partisan: 5-way fan of crystalline ice spears!
 		for deg in [-22.0, -11.0, 0.0, 11.0, 22.0]:
 			var d := facing_dir.rotated(Vector3.UP, deg_to_rad(deg))
-			_spawn_custom_projectile(CombatProjectile.ProjKind.ICE_SPEAR, d, 30.0, 1.05, 1.8, 9.5, 2.4, 0.50, false, 3.5)
+			_spawn_custom_projectile(CombatProjectile.ProjKind.ICE_SPEAR, d, 30.0, 1.05, 1.8, 9.5, 2.4, 0.50, false, 3.5, false, 0.0, 0.0, "aokiji_ice_partisan")
 		VfxHelper.spawn_slash_arc_exact(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 1.4, facing_dir, Color(0.50, 0.95, 1.0), 2.3, 0.22, -16.0, "ice_prism")
 		return
 
@@ -6742,14 +6747,14 @@ func _handle_active_frames(windup: float, active: float) -> void:
 			SfxHelper.play(vfx_parent, "ukemi", -5.0, 1.35)
 			_perform_melee_check(2.6, h_dmg, 8.0, 4.4, 0.68, false, true, Color(1.0, 0.88, 0.22), false, false)
 		else:
-			_spawn_custom_projectile(CombatProjectile.ProjKind.SPY_KUNAI, facing_dir, 32.0, 1.05, h_dmg, 9.5, 2.6, 0.58, false, 7.5)
+			_spawn_custom_projectile(CombatProjectile.ProjKind.LIGHT_BOLT, facing_dir, 32.0, 1.05, h_dmg, 9.5, 2.6, 0.58, false, 7.5, false, 0.0, 0.0, "sasuke_chidori")
 		return
 
 	if _special_mode == "aim_zoro_pound":
 		# Zoro 108 Pound Phoenix: triple emerald intersecting slash waves!
 		for deg in [-14.0, 0.0, 14.0]:
 			var d := facing_dir.rotated(Vector3.UP, deg_to_rad(deg))
-			_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, d, 26.0, 1.25, 2.2, 11.5, 3.6, 0.62, false, 3.0)
+			_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, d, 26.0, 1.25, 2.2, 11.5, 3.6, 0.62, false, 3.0, false, 0.0, 0.0, "zoro_triple_slash")
 		VfxHelper.spawn_slash_arc_exact(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 1.4, facing_dir, Color(0.22, 0.94, 0.62), 2.5, 0.22, 14.0, "wind_blade")
 		return
 
@@ -6824,7 +6829,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		return
 
 	if _special_mode == "aim_cyber_laser":
-		_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, facing_dir, 22.0, 1.45, float(_active_move.get("damage", 5.8)), 15.5, 3.6, 0.72, true, 0.0, false, 0.0, 0.0, "", 0.68, false)
+		_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, facing_dir, 22.0, 1.45, float(_active_move.get("damage", 5.8)), 15.5, 3.6, 0.72, true, 0.0, false, 0.0, 0.0, "cyber_plasma_slash", 0.68, false)
 		VfxHelper.spawn_slash_arc_exact(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 1.4, facing_dir, Color(0.15, 0.98, 1.0), 2.4, 0.24, 10.0, "shadow_cyber")
 		return
 
@@ -6865,7 +6870,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		for deg in [-24.0, 0.0, 24.0]:
 			var dir := facing_dir.rotated(Vector3.UP, deg_to_rad(deg))
 			dir = (dir + Vector3(0.0, -0.35, 0.0)).normalized()
-			_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, dir, 22.0, 1.35, 2.3, 12.0, 3.0, 0.55)
+			_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, dir, 22.0, 1.35, 2.3, 12.0, 3.0, 0.55, false, 0.0, false, 0.0, 0.0, "cyber_plasma_slash")
 		return
 
 	if _special_mode == "guard_counter":
@@ -7345,7 +7350,9 @@ func _spawn_custom_projectile(kind: CombatProjectile.ProjKind, dir: Vector3, spe
 	var proj := CombatProjectile.new()
 	var spawn_pos := _get_attack_emit_transform().origin + facing_dir * 0.16
 	var fire_dir := dir
-	if vfx_style != "" or _special_mode == "aim_cyber_laser":
+	var flat_ground_styles := ["kaido_gust", "amaterasu", "itachi_amaterasu", "lux_singularity", "lux_starlight", "magma_eruption", "akainu_magma_fist"]
+	var is_flat_ground := ((vfx_style in flat_ground_styles) or _special_mode == "aim_cyber_laser") and absf(dir.y) < 0.15
+	if is_flat_ground:
 		var flat_fd := Vector3(dir.x, 0.0, dir.z)
 		flat_fd = flat_fd.normalized() if flat_fd.length_squared() > 0.001 else facing_dir
 		spawn_pos = global_position + Vector3(0.0, 0.92, 0.0) + flat_fd * 0.68
@@ -7364,9 +7371,19 @@ func _spawn_custom_projectile(kind: CombatProjectile.ProjKind, dir: Vector3, spe
 	projectiles_parent.add_child(proj)
 	proj.global_position = spawn_pos
 	var z_lock := _aim_locked_target if (homing > 0.0 and (_is_aiming() or _aim_was_active) and is_instance_valid(_aim_locked_target) and not _aim_locked_target.is_dead_or_respawning) else null
+	var eff_acc_id := -1 if _special_mode.begins_with("custom_zc_") else get_effective_skill_accessory_id()
+	var eff_move_id := str(_active_move.get("id", ""))
+	if eff_move_id == "" and _special_mode != "":
+		eff_move_id = _special_mode
+	var eff_style := vfx_style
+	if eff_style == "" and eff_acc_id >= 0:
+		eff_style = CombatProjectile.resolve_hero_vfx_style(eff_acc_id, kind, eff_move_id, is_awakened)
 	proj.setup({
 		"kind": kind,
 		"owner": self,
+		"hero_acc_id": eff_acc_id,
+		"move_id": eff_move_id,
+		"is_awakened": is_awakened,
 		"locked_target": z_lock,
 		"velocity": fire_dir * (speed * PROJ_SPEED_SCALE),
 		"gravity": 0.0,
@@ -7384,7 +7401,7 @@ func _spawn_custom_projectile(kind: CombatProjectile.ProjKind, dir: Vector3, spe
 		"sonic_mark_duration": sonic_mark_dur,
 		"homing": homing if z_lock != null else 0.0,
 		"hit_reaction_kind": str(_active_move.get("hit_reaction_kind", "")),
-		"vfx_style": vfx_style,
+		"vfx_style": eff_style,
 		"color": _active_move.get("fx_color", Color.WHITE),
 		"lifetime": proj_lifetime,
 	})
@@ -7444,9 +7461,19 @@ func _spawn_move_projectile() -> void:
 
 	projectiles_parent.add_child(proj)
 	proj.global_position = spawn_pos
+	var eff_acc_id := -1 if _special_mode.begins_with("custom_zc_") else get_effective_skill_accessory_id()
+	var eff_move_id := str(_active_move.get("id", ""))
+	if eff_move_id == "" and _special_mode != "":
+		eff_move_id = _special_mode
+	var eff_style := str(_active_move.get("vfx_style", ""))
+	if eff_style == "" and eff_acc_id >= 0:
+		eff_style = CombatProjectile.resolve_hero_vfx_style(eff_acc_id, kind, eff_move_id, is_awakened)
 	proj.setup({
 		"kind": kind,
 		"owner": self,
+		"hero_acc_id": eff_acc_id,
+		"move_id": eff_move_id,
+		"is_awakened": is_awakened,
 		"velocity": dir * (speed * PROJ_SPEED_SCALE),
 		"gravity": 0.0,
 		"damage": _active_move.get("damage", 5.0),
@@ -7460,6 +7487,7 @@ func _spawn_move_projectile() -> void:
 		"causes_knockdown": bool(_active_move.get("causes_knockdown", false)),
 		"opens_chase": bool(_active_move.get("opens_chase", false)),
 		"hit_reaction_kind": str(_active_move.get("hit_reaction_kind", "")),
+		"vfx_style": eff_style,
 		"color": _active_move.get("fx_color", Color.WHITE),
 		"lifetime": 1.4,
 	})
@@ -8415,7 +8443,7 @@ func _execute_awakened_active_frames(windup: float, active: float, active_progre
 			var degs := [-8.0, 0.0, 8.0]
 			var pdir := facing_dir.rotated(Vector3.UP, deg_to_rad(degs[idx]))
 			var sub_dmg := dmg * (0.40 if is_fin else 0.30)
-			_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, pdir, 32.0, 1.35, sub_dmg, kbh if is_fin else 6.5, kbv if is_fin else 2.0, stun if is_fin else 0.45, is_fin, 6.0, is_fin)
+			_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, pdir, 32.0, 1.35, sub_dmg, kbh if is_fin else 6.5, kbv if is_fin else 2.0, stun if is_fin else 0.45, is_fin, 6.0, is_fin, 0.0, 0.0, "cyber_plasma_slash")
 			var cx := global_position + Vector3(0.0, 1.0, 0.0) + pdir * 1.4
 			VfxHelper.spawn_slash_arc_exact(vfx_parent, cx, pdir, col, 2.5, 0.22, -18.0 + float(idx) * 18.0, "shadow_cyber")
 			if is_fin:
@@ -8614,7 +8642,7 @@ func _execute_awakened_active_frames(windup: float, active: float, active_progre
 		"awk_cyber_meteor_rain":
 			for deg in [-28.0, -14.0, 0.0, 14.0, 28.0]:
 				var dir := (facing_dir.rotated(Vector3.UP, deg_to_rad(deg)) + Vector3(0.0, -0.35, 0.0)).normalized()
-				_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, dir, 25.0, 1.45, dmg * 0.34, kbh, kbv, stun, breaks_g, 5.0, causes_kd)
+				_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, dir, 25.0, 1.45, dmg * 0.34, kbh, kbv, stun, breaks_g, 5.0, causes_kd, 0.0, 0.0, "cyber_plasma_slash")
 			VfxHelper.spawn_burst(vfx_parent, global_position + Vector3(0.0, 1.3, 0.0), col, 0.55, 3.2, 0.26)
 			SfxHelper.play(vfx_parent, "special", -5.0, 1.35)
 			return true
@@ -8687,7 +8715,7 @@ func _execute_awakened_active_frames(windup: float, active: float, active_progre
 			VfxHelper.spawn_shockwave_ring_exact(vfx_parent, muzzle, col, 2.8, 0.24)
 			VfxHelper.spawn_haki_lightning(vfx_parent, muzzle, 2.4, 6, 0.28)
 			SfxHelper.play(vfx_parent, "dash", -4.5, 1.44)
-			_spawn_custom_projectile(CombatProjectile.ProjKind.SONIC_WAVE, facing_dir, 34.0, 1.30, dmg, kbh, kbv, stun, false, 6.0, false, 4.5)
+			_spawn_custom_projectile(CombatProjectile.ProjKind.SONIC_WAVE, facing_dir, 34.0, 1.30, dmg, kbh, kbv, stun, false, 6.0, false, 4.5, 0.0, "leesin_sonic")
 			return true
 
 		"awk_leesin_thunder_resonate":
@@ -8752,7 +8780,7 @@ func _execute_awakened_active_frames(windup: float, active: float, active_progre
 		"awk_zed_galaxy_shuriken":
 			for deg in [-12.0, 0.0, 12.0]:
 				var d := facing_dir.rotated(Vector3.UP, deg_to_rad(deg))
-				_spawn_custom_projectile(CombatProjectile.ProjKind.SHURIKEN, d, 35.0, 1.20, dmg * 0.42, kbh, kbv, stun, false, 5.5, true)
+				_spawn_custom_projectile(CombatProjectile.ProjKind.SHURIKEN, d, 35.0, 1.20, dmg * 0.42, kbh, kbv, stun, false, 5.5, true, 0.0, 0.0, "zed_shuriken")
 			var right_v := facing_dir.cross(Vector3.UP).normalized()
 			var target_p := _get_locked_aim_point(6.0)
 			VfxHelper.spawn_shadow_clone_rush(vfx_parent, global_position - right_v * 1.6, target_p, col)
@@ -8872,7 +8900,7 @@ func _resolve_awakened_proj_kind(raw_pk: int, elem_id: String) -> CombatProjecti
 	match elem_id:
 		"flame", "magma":
 			return CombatProjectile.ProjKind.FIRE_BALL
-		"ice":
+		"ice", "ice_prism":
 			return CombatProjectile.ProjKind.ICE_SPEAR
 		"wind_blade":
 			return CombatProjectile.ProjKind.TORNADO_MINI
@@ -9006,12 +9034,13 @@ func _execute_generic_awakened_active_frames(
 		var sub_d := dmg if p_cnt == 1 else maxf(dmg / float(p_cnt), dmg * 0.40)
 		var base_dir := (facing_dir + Vector3(0.0, -0.40, 0.0)).normalized() if slot == "j_x" else facing_dir
 		var span_deg := clampf(p_spread, 14.0, 48.0) if p_cnt >= 3 else clampf(p_spread, 10.0, 22.0)
+		var awk_vfx_style := str(_active_move.get("vfx_style", ""))
 		for i in p_cnt:
 			var frac := 0.0 if p_cnt <= 1 else (float(i) / float(p_cnt - 1) - 0.5)
 			var spread_deg := frac * span_deg
 			var pdir := base_dir.rotated(Vector3.UP, deg_to_rad(spread_deg))
 			var hit_r := clampf(rad * 0.42, 1.05, 1.85)
-			_spawn_custom_projectile(pk, pdir, p_spd, hit_r, sub_d, kbh if p_cnt == 1 else maxf(kbh * 0.72, 10.0), kbv, stun, breaks_g, p_homing, causes_kd, 0.0, exp_r)
+			_spawn_custom_projectile(pk, pdir, p_spd, hit_r, sub_d, kbh if p_cnt == 1 else maxf(kbh * 0.72, 10.0), kbv, stun, breaks_g, p_homing, causes_kd, 0.0, exp_r, awk_vfx_style)
 		VfxHelper.spawn_burst(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 1.1, col, 0.60, maxf(rad, 2.8), 0.28)
 		VfxHelper.spawn_shockwave_ring_exact(vfx_parent, global_position + Vector3(0.0, 0.9, 0.0) + facing_dir * 1.2, col, maxf(rad * 0.85, 2.4), 0.24)
 		if is_ult or slot == "a_b":

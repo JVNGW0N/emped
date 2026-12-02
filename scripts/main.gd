@@ -26,6 +26,7 @@ const RIG_DISPATCHER := preload("res://scripts/rig/rig_dispatcher.gd")
 const CUSTOM_LAB := preload("res://scripts/custom_fighter_lab.gd")
 const TUTORIAL_DIR_SCRIPT := preload("res://scripts/tutorial_director.gd")
 const SUSANOO_CHAKRA_SHADER := preload("res://shaders/emped_susanoo_chakra.gdshader")
+const PROJECTILE_CORE_SHADER := preload("res://shaders/vfx_projectile_core.gdshader")
 
 var net: NetManager
 var bgm: BgmManager
@@ -107,12 +108,15 @@ func _ready() -> void:
 	progression.load_profile(save_path)
 
 	bgm = BgmManager.attach(self)
+	if effects_node != null:
+		effects_node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if DisplayServer.get_name() == "headless":
 		bgm.prewarm()
 		SfxHelper.prewarm()
 		_ensure_arena_built()
 		RigMeshBuilder.prewarm_core()
 		VfxHelper.prewarm(effects_node)
+		_prewarm_combat_projectile()
 	else:
 		bgm.prewarm([BgmManager.Track.LOBBY])
 		_ensure_arena_built()
@@ -689,6 +693,15 @@ func _apply_online_start(pkt: Dictionary, host_authority: bool) -> void:
 	_place_and_bind_fighters(is_hq, my_fighter, host_authority)
 	hud.close_all_modals()
 
+func _reset_node_physics_interp(node: Node) -> void:
+	if is_instance_valid(node) and node.has_method("reset_physics_interpolation"):
+		node.reset_physics_interpolation()
+
+func _prewarm_combat_projectile() -> void:
+	var cp_script: Script = CombatProjectile
+	if cp_script != null and cp_script.has_method("prewarm"):
+		cp_script.call("prewarm")
+
 func _place_and_bind_fighters(is_hq: bool, hud_local_fighter: FighterBase = null, run_spawner: bool = true) -> void:
 	var spawns: Array[Vector3] = [
 		Vector3(-4.8, 0.25, 0.0),
@@ -716,6 +729,7 @@ func _place_and_bind_fighters(is_hq: bool, hud_local_fighter: FighterBase = null
 		var sp := spawns[i % spawns.size()]
 		var dir := Vector3.RIGHT if sp.x < 0.0 else Vector3.LEFT
 		f.reset_for_match(sp, dir)
+		_reset_node_physics_interp(f)
 		f.stocks = 99 if is_hq else match_stocks
 		f.opponent = _all_fighters[(i + 1) % _all_fighters.size()]
 		f.stats_changed.emit()
@@ -728,6 +742,7 @@ func _place_and_bind_fighters(is_hq: bool, hud_local_fighter: FighterBase = null
 	_reset_awakening_tracking()
 	camera_rig.set_boss_scale_hint(1.0)
 	camera_rig.set_fighters(_all_fighters)
+	_reset_node_physics_interp(camera_rig)
 	hud.bind_fighters_list(local_f, _all_fighters)
 	hud.reset_banners()
 	hud.refresh_mode_ui()
@@ -928,10 +943,11 @@ func _on_fighter_ko_or_ringout(fighter: FighterBase, reason: String) -> void:
 		fighter.stocks = 99
 		_sync_bgm()
 		get_tree().create_timer(1.1).timeout.connect(func() -> void:
-			if gen != _match_generation:
+			if gen != _match_generation or not is_instance_valid(fighter):
 				return
 			var off_x := -2.5 if fighter == player else 2.5
 			fighter.respawn_at_center(Vector3(off_x, 4.5, 0.0))
+			_reset_node_physics_interp(fighter)
 		)
 		return
 
@@ -968,9 +984,10 @@ func _on_fighter_ko_or_ringout(fighter: FighterBase, reason: String) -> void:
 		elif fighter == player and player.stocks > 0:
 			_sync_bgm()
 			get_tree().create_timer(1.4).timeout.connect(func() -> void:
-				if gen != _match_generation or _match_over:
+				if gen != _match_generation or _match_over or not is_instance_valid(player):
 					return
 				player.respawn_at_center(Vector3(-3.5, 6.0, 0.0))
+				_reset_node_physics_interp(player)
 			)
 		else:
 			_sync_bgm()
@@ -982,11 +999,12 @@ func _on_fighter_ko_or_ringout(fighter: FighterBase, reason: String) -> void:
 	elif fighter.stocks > 0:
 		_sync_bgm()
 		get_tree().create_timer(1.5).timeout.connect(func() -> void:
-			if gen != _match_generation or _match_over:
+			if gen != _match_generation or _match_over or not is_instance_valid(fighter):
 				return
 			var off_x := randf_range(-2.4, 2.4)
 			var off_z := randf_range(-1.8, 1.8)
 			fighter.respawn_at_center(Vector3(off_x, 6.5, off_z))
+			_reset_node_physics_interp(fighter)
 		)
 	else:
 		_sync_bgm()
@@ -1021,6 +1039,7 @@ func _start_pve_mode(mode: GameMode) -> void:
 	player.team_id = 0
 	player.reset_pve_modifiers(false)
 	player.reset_for_match(Vector3(-4.5, 0.25, 0.0), Vector3.RIGHT)
+	_reset_node_physics_interp(player)
 	player.stocks = match_stocks
 	_last_pve_acc_id = int(player.accessory_id)
 	_apply_player_pve_modifiers(true)
@@ -1064,6 +1083,7 @@ func _spawn_current_pve_wave() -> void:
 	player.is_dead_or_respawning = false
 	player.invincible_timer = 0.8
 	player._clear_combat_timers()
+	_reset_node_physics_interp(player)
 	_apply_player_pve_modifiers(false)
 
 	enemy_ai.visible = true
@@ -1125,6 +1145,7 @@ func _spawn_current_pve_wave() -> void:
 			ai_f.set_reaction_speed(1.0)
 		ai_f.set_boss_wave(3 if (is_boss or is_escort) else (2 if e_diff_str == "HARD" else 1))
 		ai_f.reset_for_match(spawn_pos, Vector3.LEFT)
+		_reset_node_physics_interp(ai_f)
 		ai_f.scale = Vector3.ONE
 		ai_f.pve_atk_mult = e_atk
 		ai_f.max_hp = e_hp
@@ -1170,6 +1191,7 @@ func _spawn_current_pve_wave() -> void:
 	_reset_awakening_tracking()
 	camera_rig.set_boss_scale_hint(wave_boss_scale)
 	camera_rig.set_fighters(_all_fighters)
+	_reset_node_physics_interp(camera_rig)
 	hud.bind_fighters_list(player, _all_fighters)
 	hud.reset_banners()
 	hud.refresh_mode_ui()
@@ -1644,12 +1666,12 @@ func _web_notify_boot(js_expr: String) -> void:
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval(js_expr)
 
-func _start_shader_warmup_pass() -> void:
-	if not is_inside_tree() or effects_node == null or not is_instance_valid(effects_node):
-		_web_notify_boot("window.__empedFinishBoot && window.__empedFinishBoot()")
-		return
+func get_warmup_shader_list() -> Array[Shader]:
 	var shaders: Array[Shader] = []
 	shaders.append_array(RigMeshBuilder.get_all_rig_shaders())
+	var proj_shader: Shader = PROJECTILE_CORE_SHADER
+	if proj_shader == null:
+		proj_shader = load("res://shaders/vfx_projectile_core.gdshader") as Shader
 	shaders.append_array([
 		SUSANOO_CHAKRA_SHADER,
 		VfxHelper.SLASH_SHADER,
@@ -1660,11 +1682,19 @@ func _start_shader_warmup_pass() -> void:
 		VfxHelper.CEL_SMOKE_SHADER,
 		VfxHelper.STARBURST_SHADER,
 		VfxHelper.IMPACT_FRAME_SHADER,
+		proj_shader,
 		ArenaBuilder.FLOOR_SHADER,
 		ArenaBuilder.PILLAR_SHADER,
 		ArenaBuilder.CLOUDS_SHADER,
 		ArenaBuilder.BANNER_SHADER,
 	])
+	return shaders
+
+func _start_shader_warmup_pass() -> void:
+	if not is_inside_tree() or effects_node == null or not is_instance_valid(effects_node):
+		_web_notify_boot("window.__empedFinishBoot && window.__empedFinishBoot()")
+		return
+	var shaders := get_warmup_shader_list()
 	var total_shaders := shaders.size()
 	_web_notify_boot("window.__empedSetStage && window.__empedSetStage('shaders', 0, %d)" % total_shaders)
 	await get_tree().process_frame
@@ -1683,6 +1713,10 @@ func _start_shader_warmup_pass() -> void:
 	if not is_inside_tree():
 		return
 	VfxHelper.prewarm(effects_node)
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	_prewarm_combat_projectile()
 	await get_tree().process_frame
 	if not is_inside_tree():
 		return
@@ -1738,6 +1772,35 @@ func _start_shader_warmup_pass() -> void:
 				bn.queue_free()
 		idx = end_idx
 		_web_notify_boot("window.__empedSetStage && window.__empedSetStage('shaders', %d, %d)" % [idx, total_shaders])
+
+	# Emit 1 tiny invisible GPUParticles3D for 1 frame to warm up first-hit particle pipeline
+	var cam_fin := get_viewport().get_camera_3d()
+	if cam_fin != null:
+		warmup_root.global_transform = cam_fin.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -1.2))
+	var gpu_warm := GPUParticles3D.new()
+	gpu_warm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gpu_warm.amount = 1
+	gpu_warm.lifetime = 0.08
+	gpu_warm.one_shot = true
+	var gpu_pm := ParticleProcessMaterial.new()
+	gpu_pm.scale_min = 0.001
+	gpu_pm.scale_max = 0.001
+	gpu_warm.process_material = gpu_pm
+	var gpu_bm := BoxMesh.new()
+	gpu_bm.size = Vector3(0.002, 0.002, 0.002)
+	gpu_warm.draw_pass_1 = gpu_bm
+	var gpu_mat := StandardMaterial3D.new()
+	gpu_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gpu_mat.albedo_color = Color(1.0, 1.0, 1.0, 0.005)
+	gpu_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gpu_warm.material_override = gpu_mat
+	warmup_root.add_child(gpu_warm)
+	gpu_warm.emitting = true
+	await get_tree().process_frame
+	if is_instance_valid(gpu_warm):
+		gpu_warm.queue_free()
+	if not is_inside_tree():
+		return
 
 	if is_instance_valid(warmup_root):
 		warmup_root.queue_free()
@@ -1838,6 +1901,7 @@ func _enhance_single_podium_stage(stage: Dictionary, is_slot: bool, slot_idx: in
 		return
 	stage["_cinematic_enhanced"] = true
 	stage["_slot_idx"] = slot_idx
+	pivot.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 	var is_blue_slot := is_slot and slot_idx < 2
 	var team_col := Color(0.20, 0.82, 1.0) if is_blue_slot else Color(1.0, 0.26, 0.46)

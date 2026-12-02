@@ -45,11 +45,13 @@ var _speedline_total_dur: float = 0.0
 var _impact_accent: Color = Color.WHITE
 
 func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	camera = get_node_or_null("Camera3D")
 	if camera == null:
 		camera = Camera3D.new()
 		camera.name = "Camera3D"
 		add_child(camera)
+	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	camera.fov = base_fov
 	camera.current = true
 	camera.rotation_degrees = Vector3(pitch_degrees, 0.0, 0.0)
@@ -222,7 +224,8 @@ func _process(delta: float) -> void:
 			continue
 		if t is FighterBase and (t as FighterBase).is_dead_or_respawning:
 			continue
-		active_pts.append(_clamped_focus(t.global_position))
+		var t_pos: Vector3 = t.get_global_transform_interpolated().origin if (t.is_inside_tree() and t.has_method("get_global_transform_interpolated")) else t.global_position
+		active_pts.append(_clamped_focus(t_pos))
 
 	var focus := Vector3.ZERO
 	var separation := 0.0
