@@ -24,7 +24,7 @@
       "note": "Co-Founder Mirror"
     }
   ],
-  "updated_at": "2026-12-02 13:35 KST",
+  "updated_at": "2026-12-02 16:05 KST",
   "command_logs": [
     {
       "id": "S41-W6-04",
@@ -129,17 +129,17 @@
       "zone_id": "command_bridge",
       "role_tag": "15-DIV WAVE 6 RELAY",
       "status": "working",
-      "current_task": "Sprint 41 Wave 6 (6A 노장비 커스텀 연구실 · 6B 원나 6종 리파인 · 6C 보스/해금 · 6D 청사진 & CEO 지휘실) 병렬 총괄",
+      "current_task": "Sprint 41 Wave 9 (60fps 웹 트레일러 홈페이지 탑재 · 공동창업자 공용 아이디어 제출함 · 상업화 커스텀 연구실) 병렬 총괄",
       "recent_deliverables": [
-        "Wave 1~5 10종 QA 통과 및 Wave 6 4대 병렬 트랙 파일 소유권 분리 오케스트레이션",
-        "11번째 QA(verify_custom_lab.gd) 체계 등록 & 상업화 2트랙 전략 통합",
-        "로컬 CEO 지휘실(127.0.0.1:4173) + 공개 오피스 라이브 커맨드 콘솔 가동"
+        "Wave 1~6 11종 QA 통과 및 상업화 커스텀 연구실·60fps 트레일러 파이프라인 통합",
+        "가짜 시뮬레이터 콘솔 철거 → 실제 공유 REST API 기반 [공동창업자 아이디어 제출함] 개편",
+        "1280×720 60fps H.264 웹 스트리밍 플레이 영상(7.8MB faststart) 공식 홈페이지 탑재"
       ],
       "owned_files": [
         ".agents/rules/emped_studio_director.md",
         "docs/STUDIO_HANDOFF.md"
       ],
-      "speech_bubble": "대표님, 아래 지휘실 콘솔에 한 줄만 입력하시면 해당 부서가 바로 '도도도도!' 복귀합니다!",
+      "speech_bubble": "정원님·대표님, 아래 아이디어함에 메모 남겨주시면 텍스트 그대로 확인해서 바로 패치 반영합니다!",
       "desk_coord": {
         "x": 38,
         "y": 76,
@@ -551,22 +551,22 @@
       "full_title": "14. 홈페이지·오피스 대시보드팀",
       "wing": "PUBLISHING & GROWTH LOUNGE",
       "zone_id": "publishing_lounge",
-      "role_tag": "CEO CONSOLE · 127.0.0.1:4173",
+      "role_tag": "VIDEO · SHARED IDEA INBOX",
       "status": "working",
-      "current_task": "Wave 6D 오피스 하단 [0. 총괄디렉터 라이브 커맨드 콘솔] & 로컬 지휘실 브릿지(studio_command_bridge.py) 구축",
+      "current_task": "Wave 9C 스튜디오 홈페이지 60fps 실플레이 트레일러 탑재 & 공동창업자 실시간 공유 아이디어 제출함 구축",
       "recent_deliverables": [
-        "오피스 배치도 하단 [0. 총괄디렉터 라이브 커맨드 콘솔] & Sprint 41 지휘 로그 피드",
-        "공개 웹 시뮬레이터('도도도도!' 소집/휴식) + 127.0.0.1:4173 로컬 브릿지 자동 전환",
-        "Python stdlib 전용 로컬 CEO 브릿지 서버(tools/studio_command_bridge.py) & --self-test"
+        "가짜 봇 시뮬레이터 콘솔 제거 → relay_server /api/ideas 실시간 공유 제출함 & 원클릭 전체 복사",
+        "1280×720 60fps 웹 최적화 트레일러 MP4(7.8MB) & 10초 포스터 썸네일 갤러리 최상단 탑재",
+        "오피스 배치도 랜덤 소집·휴식 산책 인터랙션 유지 & localStorage 오프라인 백업 동기화"
       ],
       "owned_files": [
         "site/index.html",
         "site/styles.css",
         "site/app.js",
         "site/data/studio_status.json",
-        "tools/studio_command_bridge.py"
+        "relay_server/server.mjs"
       ],
-      "speech_bubble": "대표님이 콘솔에 명령 치시면 공개 웹에선 도도도 시뮬, 로컬 PC에선 실제 인박스·워커랑 직통 연결!",
+      "speech_bubble": "정원님이 폰/PC에서 아이디어 적으시면 대표님과 총괄디렉터 화면에 실시간으로 바로 뜹니다!",
       "desk_coord": {
         "x": 836,
         "y": 342,
@@ -585,10 +585,10 @@
       "zone_id": "publishing_lounge",
       "role_tag": "60FPS MOVIE & REELS",
       "status": "standby",
-      "current_task": "Godot --write-movie 60fps Forward+ 캡처 + 16:9 트레일러 & 9:16 릴스 파이프라인 완료 (Wave 6 녹화 대기)",
+      "current_task": "Godot --write-movie 60fps Forward+ 캡처 + 웹 스트리밍 최적화 7.8MB 16:9 트레일러 홈페이지 탑재 완료",
       "recent_deliverables": [
         "3씬 실전 전투 디렉팅(4인 덱 태그 → 2.5× 카이도우 브레이크 → 스사노오 링아웃)",
-        "1280×720 16:9 트레일러(35.7MB) & 1080×1920 9:16 릴스(34.9MB) 60fps MP4 생성",
+        "1280×720 60fps 웹 스트리밍 MP4(emped_trailer_web.mp4 · 7.8MB) & 10s 포스터 JPG 추출",
         "tools/.gdignore + C:\\dev\\emped_videos\\ 리포 외부 격리 및 키프레임 6종 눈검수 통과"
       ],
       "owned_files": [

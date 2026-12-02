@@ -897,6 +897,7 @@ func show_lobby() -> void:
 		_hud_layer.visible = false
 	if _main:
 		_main.set_menu_open(true)
+	ensure_lobby_preview_ready()
 	_sync_net_loadout()
 	_trigger_lobby_relay_sync()
 	_refresh_lobby_overlay()
@@ -933,6 +934,7 @@ func toggle_waiting_room() -> void:
 		_hud_layer.visible = false
 	if _main:
 		_main.set_menu_open(true)
+	ensure_room_podiums_ready()
 	_sync_net_loadout()
 	if _main and _main.net and DisplayServer.get_name() != "headless":
 		var r_url := _net_url_edit.text if _net_url_edit else NetManager.DEFAULT_RELAY_URL
@@ -971,6 +973,7 @@ func toggle_myroom() -> void:
 		_hud_layer.visible = false
 	if _main:
 		_main.set_menu_open(true)
+	ensure_myroom_preview_ready()
 	_refresh_myroom_overlay()
 	_sync_preview_viewports()
 	call_deferred("_apply_responsive_layout")
@@ -1006,6 +1009,7 @@ func toggle_custom_lab() -> void:
 		_hud_layer.visible = false
 	if _main:
 		_main.set_menu_open(true)
+	ensure_custom_lab_preview_ready()
 	_refresh_custom_lab_overlay()
 	_sync_preview_viewports()
 	call_deferred("_apply_responsive_layout")
@@ -1177,13 +1181,13 @@ func _apply_responsive_layout() -> void:
 	var r_slots: Array = _room_3d_stage.get("slots", [])
 	for sl_v in r_slots:
 		var sl: Dictionary = sl_v
-		if bool(sl.get("active", false)):
+		if bool(sl.get("ready", false)) and bool(sl.get("active", false)):
 			_update_preview_camera_framing(sl, str(sl.get("form_id", "")), float(sl.get("rig_scale", 1.0)), true)
-	if not _lobby_preview.is_empty():
+	if not _lobby_preview.is_empty() and bool(_lobby_preview.get("ready", false)):
 		_update_preview_camera_framing(_lobby_preview, str(_lobby_preview.get("form_id", "")), float(_lobby_preview.get("rig_scale", 1.0)), false)
-	if not _myroom_preview.is_empty():
+	if not _myroom_preview.is_empty() and bool(_myroom_preview.get("ready", false)):
 		_update_preview_camera_framing(_myroom_preview, str(_myroom_preview.get("form_id", "")), float(_myroom_preview.get("rig_scale", 1.0)), false)
-	if not _custom_lab_preview.is_empty():
+	if not _custom_lab_preview.is_empty() and bool(_custom_lab_preview.get("ready", false)):
 		_update_preview_camera_framing(_custom_lab_preview, str(_custom_lab_preview.get("form_id", "")), float(_custom_lab_preview.get("rig_scale", 1.0)), false)
 
 	# Lobby top tabs compact scaling for 1152px
@@ -1496,19 +1500,19 @@ func _process(delta: float) -> void:
 	# Animate live 3D Character Turnaround Pedestals ONLY when visible & non-headless
 	if DisplayServer.get_name() != "headless":
 		var arch := _player.get_weapon_archetype() if is_instance_valid(_player) else "fist"
-		if _lobby_overlay != null and _lobby_overlay.visible and not _lobby_preview.is_empty():
+		if _lobby_overlay != null and _lobby_overlay.visible and not _lobby_preview.is_empty() and bool(_lobby_preview.get("ready", false)):
 			var lpiv: Node3D = _lobby_preview["pivot"]
 			var lrig: SDCharacterRig = _lobby_preview["rig"]
 			if not bool(_lobby_preview.get("dragging", false)):
 				lpiv.rotation.y += delta * 0.42
 			lrig.update_pose(delta, 0, true, 0.0, "", "", 0.0, arch)
-		if _myroom_overlay != null and _myroom_overlay.visible and not _myroom_preview.is_empty():
+		if _myroom_overlay != null and _myroom_overlay.visible and not _myroom_preview.is_empty() and bool(_myroom_preview.get("ready", false)):
 			var mpiv: Node3D = _myroom_preview["pivot"]
 			var mrig: SDCharacterRig = _myroom_preview["rig"]
 			if not bool(_myroom_preview.get("dragging", false)):
 				mpiv.rotation.y += delta * 0.34
 			mrig.update_pose(delta, 0, true, 0.0, "", "", 0.0, arch)
-		if _custom_lab_overlay != null and _custom_lab_overlay.visible and not _custom_lab_preview.is_empty():
+		if _custom_lab_overlay != null and _custom_lab_overlay.visible and not _custom_lab_preview.is_empty() and bool(_custom_lab_preview.get("ready", false)):
 			var cpiv: Node3D = _custom_lab_preview["pivot"]
 			var crig: SDCharacterRig = _custom_lab_preview["rig"]
 			if not bool(_custom_lab_preview.get("dragging", false)):
@@ -1520,6 +1524,8 @@ func _process(delta: float) -> void:
 			var drag_i: int = int(_room_3d_stage.get("drag_slot", -1))
 			for idx in r_slots.size():
 				var sl: Dictionary = r_slots[idx]
+				if not bool(sl.get("ready", false)):
+					continue
 				var s_rig: SDCharacterRig = sl.get("rig", null)
 				if s_rig != null and s_rig.visible:
 					var rpiv: Node3D = sl["rig_pivot"]
@@ -3207,10 +3213,6 @@ func _create_3d_preview_stage(interactive_drag: bool, min_size: Vector2) -> Dict
 	overlay_box.clip_contents = true
 	frame.add_child(overlay_box)
 
-	var stage := _create_pedestal_viewport_rig(interactive_drag, false, 0.0)
-	var svc: SubViewportContainer = stage["container"]
-	overlay_box.add_child(svc)
-
 	if interactive_drag:
 		var hint_bg := PanelContainer.new()
 		hint_bg.anchor_left = 0.0
@@ -3234,7 +3236,31 @@ func _create_3d_preview_stage(interactive_drag: bool, min_size: Vector2) -> Dict
 		UIShonenTheme.style_bold_label(hint, 10, COL_GOLD, 1)
 		hint_bg.add_child(hint)
 
-	stage["frame"] = frame
+	return {
+		"frame": frame,
+		"overlay_box": overlay_box,
+		"interactive_drag": interactive_drag,
+		"ready": false,
+		"dragging": false,
+		"is_slot": false,
+		"form_id": "",
+		"rig_scale": 1.0,
+	}
+
+func _ensure_single_preview_ready(stage: Dictionary) -> void:
+	if stage.is_empty() or bool(stage.get("ready", false)):
+		return
+	var overlay_box: Control = stage.get("overlay_box", null)
+	if overlay_box == null:
+		return
+	var interactive_drag := bool(stage.get("interactive_drag", false))
+	var vp_data := _create_pedestal_viewport_rig(interactive_drag, false, 0.0)
+	for k in vp_data.keys():
+		stage[k] = vp_data[k]
+	stage["ready"] = true
+	var svc: SubViewportContainer = stage["container"]
+	overlay_box.add_child(svc)
+	overlay_box.move_child(svc, 0)
 	if interactive_drag:
 		svc.gui_input.connect(func(ev: InputEvent) -> void:
 			if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
@@ -3243,11 +3269,57 @@ func _create_3d_preview_stage(interactive_drag: bool, min_size: Vector2) -> Dict
 				var p: Node3D = stage["pivot"]
 				p.rotation.y += ev.relative.x * 0.014
 		)
+	if _main != null:
+		_main._enhance_podium_viewports()
 
-	return stage
+func ensure_lobby_preview_ready() -> void:
+	_ensure_single_preview_ready(_lobby_preview)
+
+func ensure_myroom_preview_ready() -> void:
+	_ensure_single_preview_ready(_myroom_preview)
+
+func ensure_custom_lab_preview_ready() -> void:
+	_ensure_single_preview_ready(_custom_lab_preview)
+
+func ensure_room_podiums_ready() -> void:
+	if _room_3d_stage.is_empty():
+		return
+	if _room_stage_thumb_rect != null and _room_stage_thumb_rect.texture == null and _main != null:
+		_room_stage_thumb_rect.texture = _make_stage_thumb_texture(_main.selected_stage)
+	if bool(_room_3d_stage.get("slots_ready", false)):
+		return
+	_room_3d_stage["slots_ready"] = true
+	var base_yaws := [0.22, 0.14, -0.14, -0.22]
+	var built_slots: Array = []
+	for idx in _room_slot_cards.size():
+		var sc: Dictionary = _room_slot_cards[idx]
+		var clip_host: Control = sc.get("clip_host", null)
+		var slot_3d := _create_pedestal_viewport_rig(true, true, base_yaws[idx])
+		slot_3d["ready"] = true
+		var svc: SubViewportContainer = slot_3d["container"]
+		if clip_host != null:
+			clip_host.add_child(svc)
+			clip_host.move_child(svc, 0)
+		var cap_idx := idx
+		svc.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+				if ev.pressed:
+					_room_3d_stage["drag_slot"] = cap_idx
+				elif int(_room_3d_stage.get("drag_slot", -1)) == cap_idx:
+					_room_3d_stage["drag_slot"] = -1
+			elif ev is InputEventMouseMotion and int(_room_3d_stage.get("drag_slot", -1)) == cap_idx:
+				var rp: Node3D = slot_3d["rig_pivot"]
+				rp.rotation.y += ev.relative.x * 0.015
+		)
+		sc["slot_3d"] = slot_3d
+		built_slots.append(slot_3d)
+	_room_3d_stage["slots"] = built_slots
+	_room_slot_last_sig = ["", "", "", ""]
+	if _main != null:
+		_main._enhance_podium_viewports()
 
 func _sync_preview_rig(stage: Dictionary) -> void:
-	if stage.is_empty() or not is_instance_valid(_player):
+	if stage.is_empty() or not bool(stage.get("ready", false)) or not is_instance_valid(_player):
 		return
 	var acc_col: Color = _player.accessory_cfg.get("color", COL_CYAN)
 	var awk_st_now: int = _player.awakening_stage if "awakening_stage" in _player else (1 if _player.is_awakened else 0)
@@ -3433,6 +3505,8 @@ func _sync_waiting_room_3d_slot(idx: int, active: bool, style_id: CharacterStyle
 	if idx < 0 or idx >= slots_arr.size():
 		return
 	var sl: Dictionary = slots_arr[idx]
+	if sl.is_empty() or not bool(sl.get("ready", false)):
+		return
 	var rmat: StandardMaterial3D = sl["ring_mat"]
 	var beam: MeshInstance3D = sl["beam"]
 	var bmat: StandardMaterial3D = sl["beam_mat"]
@@ -4984,6 +5058,7 @@ func _refresh_lobby_overlay() -> void:
 	if not _lobby_overlay.visible:
 		_lobby_dirty = true
 		return
+	ensure_lobby_preview_ready()
 	_lobby_dirty = false
 	_refresh_lobby_loadout_display()
 	if _lobby_main_tab == "challenge" and _challenge_list_dirty:
@@ -5343,7 +5418,6 @@ func _build_waiting_room_screen(parent: Control) -> void:
 	_room_stage_thumb_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_room_stage_thumb_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_room_stage_thumb_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_room_stage_thumb_rect.texture = _make_stage_thumb_texture(ArenaBuilder.StageId.SKY_ARENA)
 	thumb_wrap.add_child(_room_stage_thumb_rect)
 
 	var thumb_cap := PanelContainer.new()
@@ -5660,19 +5734,15 @@ func _make_player_slot_card(idx: int) -> Dictionary:
 	clip_host.mouse_filter = Control.MOUSE_FILTER_PASS
 	p.add_child(clip_host)
 
-	var slot_3d := _create_pedestal_viewport_rig(true, true, base_yaws[idx])
-	var svc: SubViewportContainer = slot_3d["container"]
-	clip_host.add_child(svc)
-	svc.gui_input.connect(func(ev: InputEvent) -> void:
-		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
-			if ev.pressed:
-				_room_3d_stage["drag_slot"] = idx
-			elif int(_room_3d_stage.get("drag_slot", -1)) == idx:
-				_room_3d_stage["drag_slot"] = -1
-		elif ev is InputEventMouseMotion and int(_room_3d_stage.get("drag_slot", -1)) == idx:
-			var rp: Node3D = slot_3d["rig_pivot"]
-			rp.rotation.y += ev.relative.x * 0.015
-	)
+	var slot_3d := {
+		"ready": false,
+		"idx": idx,
+		"base_yaw": base_yaws[idx],
+		"active": false,
+		"form_id": "",
+		"rig_scale": 1.0,
+		"is_slot": true,
+	}
 
 	var hud_pad := MarginContainer.new()
 	hud_pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -5843,6 +5913,7 @@ func _refresh_room_overlay() -> void:
 	if not _room_overlay.visible:
 		_room_dirty = true
 		return
+	ensure_room_podiums_ready()
 	_room_dirty = false
 	for m_id in _room_mode_btns.keys():
 		_set_card_btn_active(_room_mode_btns[m_id], m_id == _main.current_mode, COL_CYAN)
@@ -6420,6 +6491,7 @@ func _refresh_myroom_overlay() -> void:
 	if not _myroom_overlay.visible:
 		_myroom_dirty = true
 		return
+	ensure_myroom_preview_ready()
 	_myroom_dirty = false
 	for u_key in _myroom_univ_btns.keys():
 		_set_card_btn_active(_myroom_univ_btns[u_key], u_key == _myroom_active_univ, _universe_color(u_key))
@@ -6912,7 +6984,7 @@ func _refresh_custom_lab_overlay() -> void:
 	_sync_custom_lab_preview(accent)
 
 func _sync_custom_lab_preview(accent: Color = COL_PURPLE) -> void:
-	if _custom_lab_preview.is_empty():
+	if _custom_lab_preview.is_empty() or not bool(_custom_lab_preview.get("ready", false)):
 		return
 	var rig: SDCharacterRig = _custom_lab_preview.get("rig", null)
 	if rig == null:

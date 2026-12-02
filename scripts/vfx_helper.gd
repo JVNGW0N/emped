@@ -128,7 +128,7 @@ static func _ensure_pool_janitor(parent: Node) -> void:
 		return
 	_pool_janitor = _VfxPoolJanitor.new()
 	_pool_janitor.name = "_VfxPoolJanitor"
-	tree.root.add_child(_pool_janitor)
+	tree.root.add_child.call_deferred(_pool_janitor)
 
 static func _free_pool_list(pool: Array[Dictionary], key: String) -> void:
 	for entry in pool:

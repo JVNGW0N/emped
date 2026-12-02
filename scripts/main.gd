@@ -25,6 +25,7 @@ const TUTORIAL_DONE_FLAG_PATH := "user://emped_tutorial_done.flag"
 const RIG_DISPATCHER := preload("res://scripts/rig/rig_dispatcher.gd")
 const CUSTOM_LAB := preload("res://scripts/custom_fighter_lab.gd")
 const TUTORIAL_DIR_SCRIPT := preload("res://scripts/tutorial_director.gd")
+const SUSANOO_CHAKRA_SHADER := preload("res://shaders/emped_susanoo_chakra.gdshader")
 
 var net: NetManager
 var bgm: BgmManager
@@ -106,12 +107,16 @@ func _ready() -> void:
 	progression.load_profile(save_path)
 
 	bgm = BgmManager.attach(self)
-	bgm.prewarm()
-	SfxHelper.prewarm()
-	_ensure_arena_built()
-	RigMeshBuilder.prewarm_core()
-	VfxHelper.prewarm(effects_node)
-	if DisplayServer.get_name() != "headless":
+	if DisplayServer.get_name() == "headless":
+		bgm.prewarm()
+		SfxHelper.prewarm()
+		_ensure_arena_built()
+		RigMeshBuilder.prewarm_core()
+		VfxHelper.prewarm(effects_node)
+	else:
+		bgm.prewarm([BgmManager.Track.LOBBY])
+		_ensure_arena_built()
+		RigMeshBuilder.prewarm_core()
 		call_deferred("_start_shader_warmup_pass")
 
 	player.projectiles_parent = projectiles_node
@@ -1635,21 +1640,18 @@ func _evaluate_match_winner() -> Dictionary:
 		return {"ended": false}
 
 
+func _web_notify_boot(js_expr: String) -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval(js_expr)
+
 func _start_shader_warmup_pass() -> void:
 	if not is_inside_tree() or effects_node == null or not is_instance_valid(effects_node):
+		_web_notify_boot("window.__empedFinishBoot && window.__empedFinishBoot()")
 		return
-	var cam := get_viewport().get_camera_3d()
-	if cam == null:
-		return
-	var warmup_root := Node3D.new()
-	warmup_root.name = "ShaderWarmupPass"
-	effects_node.add_child(warmup_root)
-	warmup_root.global_transform = cam.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -1.2))
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.002, 0.002)
 	var shaders: Array[Shader] = []
 	shaders.append_array(RigMeshBuilder.get_all_rig_shaders())
 	shaders.append_array([
+		SUSANOO_CHAKRA_SHADER,
 		VfxHelper.SLASH_SHADER,
 		VfxHelper.ELEMENT_SHADER,
 		VfxHelper.HAKI_SHADER,
@@ -1657,29 +1659,91 @@ func _start_shader_warmup_pass() -> void:
 		VfxHelper.PVE_TELEGRAPH_SHADER,
 		VfxHelper.CEL_SMOKE_SHADER,
 		VfxHelper.STARBURST_SHADER,
+		VfxHelper.IMPACT_FRAME_SHADER,
 		ArenaBuilder.FLOOR_SHADER,
 		ArenaBuilder.PILLAR_SHADER,
 		ArenaBuilder.CLOUDS_SHADER,
 		ArenaBuilder.BANNER_SHADER,
 	])
-	for idx in shaders.size():
-		var sh: Shader = shaders[idx]
-		if sh == null:
-			continue
-		var mi := MeshInstance3D.new()
-		mi.mesh = quad
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var mat := ShaderMaterial.new()
-		mat.shader = sh
-		mi.material_override = mat
-		mi.position = Vector3(float(idx - shaders.size() / 2) * 0.003, 0.0, 0.0)
-		warmup_root.add_child(mi)
+	var total_shaders := shaders.size()
+	_web_notify_boot("window.__empedSetStage && window.__empedSetStage('shaders', 0, %d)" % total_shaders)
 	await get_tree().process_frame
 	if not is_inside_tree():
 		return
+
+	# Stagger secondary audio & VFX asset prewarm (1 per frame so main thread never freezes)
+	for tr in [BgmManager.Track.BATTLE, BgmManager.Track.AWAKENING, BgmManager.Track.VICTORY]:
+		if bgm != null and is_instance_valid(bgm):
+			bgm.prewarm([tr])
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	SfxHelper.prewarm()
 	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	VfxHelper.prewarm(effects_node)
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+
+	var warmup_root := Node3D.new()
+	warmup_root.name = "ShaderWarmupPass"
+	effects_node.add_child(warmup_root)
+	var canvas_warmup := CanvasLayer.new()
+	canvas_warmup.name = "ShaderWarmupCanvas"
+	canvas_warmup.layer = -5
+	add_child(canvas_warmup)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.002, 0.002)
+
+	const BATCH_SIZE := 2
+	var idx := 0
+	while idx < total_shaders:
+		var cam := get_viewport().get_camera_3d()
+		if cam != null:
+			warmup_root.global_transform = cam.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -1.2))
+		var batch_nodes: Array[Node] = []
+		var end_idx := mini(idx + BATCH_SIZE, total_shaders)
+		for bi in range(idx, end_idx):
+			var sh: Shader = shaders[bi]
+			if sh == null:
+				continue
+			if sh == VfxHelper.IMPACT_FRAME_SHADER:
+				var cr := ColorRect.new()
+				cr.size = Vector2(2.0, 2.0)
+				cr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				var cmat := ShaderMaterial.new()
+				cmat.shader = sh
+				cmat.set_shader_parameter("flash_alpha", 0.0)
+				cmat.set_shader_parameter("speedline_alpha", 0.0)
+				cr.material = cmat
+				canvas_warmup.add_child(cr)
+				batch_nodes.append(cr)
+			else:
+				var mi := MeshInstance3D.new()
+				mi.mesh = quad
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var mat := ShaderMaterial.new()
+				mat.shader = sh
+				mi.material_override = mat
+				mi.position = Vector3(float(bi - idx) * 0.004, 0.0, 0.0)
+				warmup_root.add_child(mi)
+				batch_nodes.append(mi)
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+		for bn in batch_nodes:
+			if is_instance_valid(bn):
+				bn.queue_free()
+		idx = end_idx
+		_web_notify_boot("window.__empedSetStage && window.__empedSetStage('shaders', %d, %d)" % [idx, total_shaders])
+
 	if is_instance_valid(warmup_root):
 		warmup_root.queue_free()
+	if is_instance_valid(canvas_warmup):
+		canvas_warmup.queue_free()
+	_web_notify_boot("window.__empedFinishBoot && window.__empedFinishBoot()")
 
 # ==============================================================================
 # LOBBY / WAITING ROOM / MYROOM 3D PODIUM CINEMATIC LIGHTING & FRAMING
@@ -1692,15 +1756,15 @@ func _enhance_podium_viewports() -> void:
 	if hud == null or not is_instance_valid(hud):
 		return
 	var lobby_stage: Dictionary = hud._lobby_preview
-	if not lobby_stage.is_empty():
+	if not lobby_stage.is_empty() and bool(lobby_stage.get("ready", false)):
 		_enhance_single_podium_stage(lobby_stage, false, -1)
 	var myroom_stage: Dictionary = hud._myroom_preview
-	if not myroom_stage.is_empty():
+	if not myroom_stage.is_empty() and bool(myroom_stage.get("ready", false)):
 		_enhance_single_podium_stage(myroom_stage, false, -2)
 	var room_slots: Array = hud._room_3d_stage.get("slots", [])
 	for idx in room_slots.size():
 		var sl: Variant = room_slots[idx]
-		if sl is Dictionary and not (sl as Dictionary).is_empty():
+		if sl is Dictionary and not (sl as Dictionary).is_empty() and bool((sl as Dictionary).get("ready", false)):
 			_enhance_single_podium_stage(sl as Dictionary, true, idx)
 
 	for ov in [hud._lobby_overlay, hud._myroom_overlay, hud._room_overlay]:
@@ -1943,13 +2007,13 @@ func _enhance_single_podium_stage(stage: Dictionary, is_slot: bool, slot_idx: in
 func _apply_all_podium_hero_framing() -> void:
 	if hud == null or not is_instance_valid(hud):
 		return
-	if not hud._lobby_preview.is_empty():
+	if not hud._lobby_preview.is_empty() and bool(hud._lobby_preview.get("ready", false)):
 		_apply_podium_hero_framing(hud._lobby_preview)
-	if not hud._myroom_preview.is_empty():
+	if not hud._myroom_preview.is_empty() and bool(hud._myroom_preview.get("ready", false)):
 		_apply_podium_hero_framing(hud._myroom_preview)
 	var room_slots: Array = hud._room_3d_stage.get("slots", [])
 	for sl_v in room_slots:
-		if sl_v is Dictionary and not (sl_v as Dictionary).is_empty():
+		if sl_v is Dictionary and not (sl_v as Dictionary).is_empty() and bool((sl_v as Dictionary).get("ready", false)):
 			_apply_podium_hero_framing(sl_v as Dictionary)
 
 func _apply_podium_hero_framing(stage: Dictionary) -> void:

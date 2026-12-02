@@ -53,8 +53,8 @@
 
         <nav class="site-nav" aria-label="주요 섹션">
           <a href="#overview" data-section="overview" class="is-current"><span class="nav-idx mono">01</span>게임 소개</a>
-          <a href="#office" data-section="office"><span class="nav-idx mono">02</span>스튜디오 오피스</a>
-          <a href="#gallery" data-section="gallery"><span class="nav-idx mono">03</span>실사 스크린샷</a>
+          <a href="#office" data-section="office"><span class="nav-idx mono">02</span>오피스 &amp; 아이디어함</a>
+          <a href="#gallery" data-section="gallery"><span class="nav-idx mono">03</span>플레이 영상 &amp; 갤러리</a>
           <a href="#changelog" data-section="changelog"><span class="nav-idx mono">04</span>개발 일지</a>
           <a href="#controls" data-section="controls"><span class="nav-idx mono">05</span>조작법</a>
         </nav>
@@ -87,8 +87,9 @@
       <div class="mobile-drawer" id="mobile-drawer" hidden>
         <nav class="mobile-nav-list" aria-label="모바일 내비게이션">
           <a href="#overview">01 · 게임 소개</a>
-          <a href="#office">02 · 실시간 스튜디오 오피스</a>
-          <a href="#gallery">03 · 실사 스크린샷</a>
+          <a href="#office">02 · 스튜디오 오피스</a>
+          <a href="#ceo-command-console">💡 공동창업자 아이디어 제출함</a>
+          <a href="#gallery">03 · 60fps 플레이 영상 &amp; 갤러리</a>
           <a href="#changelog">04 · 개발 일지</a>
           <a href="#controls">05 · 조작법</a>
           <a class="btn btn-vermilion play-cta mobile-play-btn" href="../">
@@ -108,7 +109,7 @@
           <div class="hero-meta-bar mono">
             <span>ISSUE NO. 41 // STUDIO DISPATCH</span>
             <span>ENGINE: GODOT 4.7.2 (FORWARD+ / WEBGL2 · 25 SHADERS)</span>
-            <span id="hero-updated-at">UPDATED: 2026-12-02 13:35 KST</span>
+            <span id="hero-updated-at">UPDATED: 2026-12-02 16:05 KST</span>
           </div>
 
           <div class="hero-grid">
@@ -154,8 +155,12 @@
                   <span>브라우저에서 바로 플레이</span>
                   <span aria-hidden="true">↗</span>
                 </a>
-                <a class="btn btn-ink-outline btn-lg" href="#office">
-                  <span>15-부서 오피스 배치도</span>
+                <a class="btn btn-ink-outline btn-lg" href="#gameplay-trailer">
+                  <span>▶ 60fps 플레이 영상</span>
+                  <span aria-hidden="true">↓</span>
+                </a>
+                <a class="btn btn-ink-outline btn-lg" href="#ceo-command-console">
+                  <span>💡 아이디어 제출함</span>
                   <span aria-hidden="true">↓</span>
                 </a>
               </div>
@@ -351,81 +356,141 @@
             </aside>
           </div>
 
-          <!-- 0. Director Live Command Console -->
-          <div class="command-console-panel" id="ceo-command-console" aria-label="0. 총괄디렉터 라이브 커맨드 콘솔">
-            <div class="console-topbar">
-              <div class="console-title-wrap">
-                <span class="console-kicker mono">00 // DIRECTOR COMMAND CONSOLE</span>
-                <h3 class="console-title">[0. 총괄디렉터 라이브 커맨드 콘솔]</h3>
+          <!-- Co-Founder Shared Idea & Feedback Inbox (replaces legacy simulator console) -->
+          <div
+            class="idea-inbox-panel"
+            id="ceo-command-console"
+            data-component="idea-inbox"
+            aria-label="공동창업자 아이디어 및 피드백 제출함"
+          >
+            <div class="inbox-topbar">
+              <div class="inbox-title-wrap">
+                <span class="inbox-kicker mono">IDEA INBOX // CO-FOUNDER &amp; TESTER FEEDBACK BOARD</span>
+                <h3 class="inbox-title">💡 공동창업자 아이디어 &amp; 피드백 제출함</h3>
               </div>
-              <div class="console-mode-badges">
-                <span class="console-mode-pill mono" id="console-mode-badge">
-                  <i class="led led-shipped" id="console-mode-led" aria-hidden="true"></i>
-                  <span id="console-mode-text">PUBLIC DEMO MODE · 오피스 시뮬레이터</span>
+              <div class="inbox-status-badges">
+                <span class="inbox-sync-pill mono" id="inbox-sync-pill">
+                  <i class="led led-shipped" id="inbox-sync-led" aria-hidden="true"></i>
+                  <span id="inbox-sync-text">공유 서버 동기화 확인 중...</span>
                 </span>
-                <span class="console-bridge-hint mono" id="console-bridge-hint">
-                  LOCAL BRIDGE: py tools/studio_command_bridge.py (127.0.0.1:4173)
-                </span>
+                <button
+                  type="button"
+                  class="inbox-api-badge mono"
+                  id="inbox-api-copy-btn"
+                  title="총괄디렉터가 텍스트를 즉시 읽어가는 직통 JSON API 주소를 복사합니다"
+                >
+                  API: GET https://emped-relay.onrender.com/api/ideas
+                </button>
               </div>
             </div>
 
-            <!-- Live Antigravity Worker Bar (shown ONLY when 127.0.0.1 local bridge is connected) -->
-            <div class="console-workers-bar" id="console-workers-bar" hidden>
-              <span class="workers-bar-label mono">LIVE WORKERS</span>
-              <div class="workers-bar-list" id="console-workers-list"></div>
-            </div>
-
-            <div class="console-body">
-              <div class="console-feed-col">
-                <div class="console-col-head mono">
-                  <span>CEO ↔ 0. 총괄디렉터 지휘 로그</span>
-                  <span id="console-log-count">4 LOGS</span>
-                </div>
-                <ul class="console-log-list" id="console-log-list" aria-live="polite"></ul>
-              </div>
-
-              <div class="console-input-col">
-                <div class="console-col-head mono">
-                  <span>DIRECTIVE PROMPT // 부서 소집 · 휴식 · 작업 지시</span>
-                  <span class="console-route-preview" id="console-route-preview">TARGET: READY</span>
+            <div class="inbox-body">
+              <!-- Left Column: 3-Second Frictionless Idea Compose Form -->
+              <div class="inbox-compose-col">
+                <div class="inbox-col-head mono">
+                  <span>NEW NOTE // 로그인 없이 3초 만에 등록</span>
+                  <span class="inbox-shortcut-hint">Ctrl+Enter 바로 등록</span>
                 </div>
 
-                <div class="console-quick-chips" aria-label="빠른 지시 예시">
-                  <button type="button" class="quick-cmd-chip mono" data-cmd="밸런스팀 일해!">⚡ 밸런스팀 일해!</button>
-                  <button type="button" class="quick-cmd-chip mono" data-cmd="3D모델 리디자인!">🎨 3D모델 리디자인!</button>
-                  <button type="button" class="quick-cmd-chip mono" data-cmd="전원 소집!">🚨 전원 소집!</button>
-                  <button type="button" class="quick-cmd-chip mono" data-cmd="전원 휴식">☕ 전원 휴식</button>
-                  <button type="button" class="quick-cmd-chip mono" data-cmd="커스텀 연구실 점검!">🛠️ 커스텀 연구실 점검!</button>
-                  <button type="button" class="quick-cmd-chip mono" data-cmd="홍보·릴스 가동!">🎬 홍보·릴스 가동!</button>
-                </div>
-
-                <form class="console-form" id="console-command-form">
-                  <label class="sr-only" for="console-prompt-input">총괄디렉터에게 보낼 명령어 또는 아이디어</label>
-                  <textarea
-                    id="console-prompt-input"
-                    class="console-textarea"
-                    rows="3"
-                    maxlength="2000"
-                    placeholder='명령어 입력 (예: "밸런스팀 일해!", "3D모델 리디자인!", "전원 소집!", "전원 휴식" 또는 새 아이디어)'
-                  ></textarea>
-
-                  <div class="console-form-footer">
-                    <div class="console-local-options" id="console-local-options" hidden>
-                      <label class="mono" for="console-dispatch-mode">DISPATCH</label>
-                      <select id="console-dispatch-mode" class="console-select mono">
-                        <option value="inbox">인박스 자동기록 + 오피스 반영</option>
-                        <option value="worker">새 Antigravity 워커 소환 (CreateConversation)</option>
-                        <option value="office_only">오피스 시뮬레이션만</option>
-                      </select>
+                <form class="inbox-form" id="idea-inbox-form">
+                  <div class="inbox-field">
+                    <div class="inbox-field-head">
+                      <label class="inbox-label mono" for="idea-author-input">작성자 (WHO)</label>
+                      <span class="inbox-field-note">칩 클릭 또는 직접 입력</span>
                     </div>
-                    <span class="console-public-note mono" id="console-public-note">
-                      공개 웹 시뮬레이터: 입력 즉시 해당 부서가 ‘도도도도!’ 자리로 복귀합니다
+                    <div class="inbox-author-row">
+                      <div class="inbox-chip-group" id="inbox-author-chips" role="group" aria-label="작성자 선택">
+                        <button type="button" class="inbox-chip is-selected" data-author="우정원">우정원</button>
+                        <button type="button" class="inbox-chip" data-author="임정혁">임정혁</button>
+                        <button type="button" class="inbox-chip" data-author="테스터">테스터</button>
+                      </div>
+                      <input
+                        type="text"
+                        id="idea-author-input"
+                        class="inbox-author-input"
+                        maxlength="32"
+                        value="우정원"
+                        placeholder="이름 자유 입력"
+                        aria-label="작성자 이름 직접 입력"
+                      />
+                    </div>
+                  </div>
+
+                  <div class="inbox-field">
+                    <div class="inbox-field-head">
+                      <span class="inbox-label mono">카테고리 (CATEGORY)</span>
+                    </div>
+                    <div class="inbox-chip-group" id="inbox-category-chips" role="group" aria-label="카테고리 선택">
+                      <button type="button" class="inbox-chip is-selected" data-category="밸런스">밸런스</button>
+                      <button type="button" class="inbox-chip" data-category="캐릭터·스킬">캐릭터·스킬</button>
+                      <button type="button" class="inbox-chip" data-category="이펙트·그래픽">이펙트·그래픽</button>
+                      <button type="button" class="inbox-chip" data-category="UI·멀티">UI·멀티</button>
+                      <button type="button" class="inbox-chip" data-category="상업화 아이디어">상업화 아이디어</button>
+                      <button type="button" class="inbox-chip" data-category="버그 제보">버그 제보</button>
+                    </div>
+                  </div>
+
+                  <div class="inbox-field">
+                    <div class="inbox-field-head">
+                      <label class="inbox-label mono" for="idea-text-input">메모 / 아이디어 / 피드백</label>
+                      <span class="inbox-char-count mono" id="idea-char-count">0 / 2000</span>
+                    </div>
+                    <textarea
+                      id="idea-text-input"
+                      class="inbox-textarea"
+                      rows="4"
+                      maxlength="2000"
+                      placeholder="예) 루피 기어5 각성 때 타격감은 좋은데 후딜 조금만 줄여줘&#10;예) 로비에서 덱 F1~F4 순서 바로 바꿀 수 있게 해주세요 (Ctrl+Enter 등록)"
+                      required
+                    ></textarea>
+                  </div>
+
+                  <div class="inbox-form-footer">
+                    <span class="inbox-form-feedback mono" id="idea-form-feedback" aria-live="polite">
+                      폰·PC 어디서든 등록하면 공유 목록 &amp; 로컬 백업에 동시 기록됩니다.
                     </span>
-                    <button type="submit" class="btn btn-vermilion console-submit-btn mono" id="console-submit-btn">
-                      지시 전송 ↵
+                    <button type="submit" class="btn btn-vermilion inbox-submit-btn" id="idea-submit-btn">
+                      📩 아이디어함에 등록
                     </button>
                   </div>
                 </form>
+              </div>
+
+              <!-- Right Column: Real-Time Shared Inbox List + 1-Click Extract -->
+              <div class="inbox-list-col">
+                <div class="inbox-list-toolbar">
+                  <div class="inbox-filter-group" role="tablist" aria-label="아이디어 상태 필터">
+                    <button type="button" class="inbox-filter-btn is-active" data-inbox-filter="all" aria-pressed="true">
+                      전체 <span class="mono" id="inbox-count-all">0</span>
+                    </button>
+                    <button type="button" class="inbox-filter-btn" data-inbox-filter="open" aria-pressed="false">
+                      미반영 <span class="mono" id="inbox-count-open">0</span>
+                    </button>
+                    <button type="button" class="inbox-filter-btn" data-inbox-filter="done" aria-pressed="false">
+                      반영완료 <span class="mono" id="inbox-count-done">0</span>
+                    </button>
+                  </div>
+
+                  <div class="inbox-toolbar-actions">
+                    <button type="button" class="inbox-tool-btn mono" id="inbox-refresh-btn" title="서버에서 최신 아이디어 다시 불러오기">
+                      🔄 새로고침
+                    </button>
+                    <button type="button" class="inbox-copy-all-btn" id="inbox-copy-all-btn">
+                      📋 전체 텍스트 복사 (총괄디렉터에게 바로 복붙)
+                    </button>
+                  </div>
+                </div>
+
+                <div class="inbox-director-banner mono" id="inbox-director-banner">
+                  <span>총괄디렉터 직통: <code>GET https://emped-relay.onrender.com/api/ideas</code> · 대표님이 “정원이 아이디어 확인해봐” 하시면 1초 만에 가져와 패치합니다.</span>
+                </div>
+
+                <ul class="idea-list" id="idea-list" aria-live="polite">
+                  <li class="idea-empty-state">
+                    <p class="idea-empty-title">공유 아이디어함을 불러오는 중입니다...</p>
+                    <p class="idea-empty-sub mono">Render 서버 절전 해제 시 최대 수십 초 걸릴 수 있으며, 로컬 백업은 즉시 표시됩니다.</p>
+                  </li>
+                </ul>
               </div>
             </div>
           </div>
@@ -441,25 +506,89 @@
         </div>
       </section>
 
-      <!-- 03. Editorial Contact Sheet Gallery -->
+      <!-- 03. 60fps Gameplay Video & Editorial Contact Sheet Gallery -->
       <section class="gallery-section" id="gallery">
         <div class="section-band-bar section-band-light mono">
           <div class="container band-bar-inner">
             <span class="band-chip">SECTION 03</span>
-            <span>CONTACT SHEET // UNEDITED ENGINE GPU CAPTURES</span>
-            <span class="band-end">5 FRAMES · CLICK TO ZOOM</span>
+            <span>60FPS TRAILER &amp; CONTACT SHEET // UNEDITED ENGINE GPU CAPTURES</span>
+            <span class="band-end">1 VIDEO · 5 FRAMES</span>
           </div>
         </div>
         <div class="container">
           <div class="section-head-split">
             <div>
-              <p class="eyebrow mono">03 / CONTACT SHEET</p>
-              <h2 class="section-title">실제 엔진 구동 GPU 스크린샷</h2>
+              <p class="eyebrow mono">03 / 60FPS GAMEPLAY &amp; CONTACT SHEET</p>
+              <h2 class="section-title">60fps 실플레이 영상 &amp; GPU 스크린샷</h2>
             </div>
             <p class="section-lead">
-              모형 렌더링이나 컨셉 아트가 아닌, Godot 4.7.2 <code>Forward+</code> 및 브라우저
-              <code>WebGL2</code>에서 직접 캡처한 무보정 실사 플레이 화면입니다. 클릭하면 크게 볼 수 있습니다.
+              Godot 4.7.2 <code>Forward+</code>로 60fps 직접 녹화한 실플레이 영상과 무보정
+              <code>WebGL2</code> 스크린샷입니다. 4인 용병 덱 태그·거대 보스 레이드·각성 임팩트를 바로 확인하세요.
             </p>
+          </div>
+
+          <!-- Featured 16:9 60fps Gameplay Video Player -->
+          <figure class="video-showcase-frame" id="gameplay-trailer">
+            <div class="frame-topbar mono">
+              <span class="frame-badge">60FPS GAMEPLAY REEL // FASTSTART</span>
+              <span>1280 × 720 · H.264 + AAC · 7.8 MB STREAMING</span>
+            </div>
+            <div class="video-stage">
+              <video
+                id="studio-gameplay-video"
+                class="studio-video-player"
+                controls
+                playsinline
+                muted
+                loop
+                preload="metadata"
+                poster="./assets/emped_trailer_poster.jpg"
+                width="1280"
+                height="720"
+              >
+                <source src="./assets/emped_trailer_web.mp4" type="video/mp4" />
+                브라우저가 HTML5 MP4 동영상 재생을 지원하지 않습니다.
+              </video>
+            </div>
+            <div class="video-control-strip">
+              <div class="video-reel-label mono">
+                <span class="reel-dot" aria-hidden="true"></span>
+                <span>EMPED PROMO TRAILER 16:9 · 20.8s · 60FPS</span>
+              </div>
+              <div class="video-control-actions">
+                <button type="button" class="video-ctrl-btn mono" id="video-play-btn">
+                  ▶ 재생
+                </button>
+                <button type="button" class="video-ctrl-btn mono is-muted" id="video-mute-btn" aria-pressed="true">
+                  🔊 음소거 해제
+                </button>
+                <button type="button" class="video-ctrl-btn mono" id="video-fullscreen-btn">
+                  ⛶ 전체화면
+                </button>
+              </div>
+            </div>
+            <figcaption class="video-highlights-grid" aria-label="플레이 영상 핵심 3대 포인트">
+              <div class="video-point-card">
+                <span class="video-point-kicker mono">01 // 4-MERC DECK TAG</span>
+                <h3>4인 용병 태그 <code>[F1~F4]</code></h3>
+                <p>공격 히트 리커버리를 다른 용병으로 즉시 캔슬해 콤보를 잇고, IPS 누적을 공유해 무한콤보는 공정하게 차단합니다.</p>
+              </div>
+              <div class="video-point-card">
+                <span class="video-point-kicker mono">02 // 2.5× BOSS RAID</span>
+                <h3>2.5× 거대 보스 레이드</h3>
+                <p>+40% 확장된 천공 콜로세움에서 사황 백수 카이도우의 광역 텔레그래프 장판을 끊고 1.35× 그로기 카운터를 꽂습니다.</p>
+              </div>
+              <div class="video-point-card">
+                <span class="video-point-kicker mono">03 // AWAKENING &amp; IMPACT</span>
+                <h3>완성체 각성 <code>[Q]</code></h3>
+                <p>피격·가드로 차오르는 라운드 1회 역전 각성과 6대 속성 VFX·월드공간 3D 검기 리본·2프레임 임팩트 프레임을 체감하세요.</p>
+              </div>
+            </figcaption>
+          </figure>
+
+          <div class="stills-subhead mono">
+            <span>UNEDITED ENGINE STILLS // 5 FRAMES</span>
+            <span>CLICK ANY FRAME TO ZOOM</span>
           </div>
 
           <div class="contact-sheet-grid" id="contact-sheet-grid">
@@ -629,13 +758,16 @@
                 <li class="sprint-entry is-current">
                   <div class="sprint-tag mono">
                     <span class="tag-badge tag-vermilion">SPRINT 41</span>
-                    <span>2026.12 · WAVE 4 → WAVE 6</span>
+                    <span>2026.12 · WAVE 4 → WAVE 9</span>
                   </div>
                   <div class="sprint-body">
-                    <h3>상업화 커스텀 청사진 · CEO 지휘실 콘솔 · Wave 5 실전 개혁 · LoL 4종 &amp; 6대 VFX</h3>
+                    <h3>60fps 웹 트레일러 &amp; 공용 아이디어 제출함 · 상업화 커스텀 · Wave 5 개혁 · LoL/6대 VFX</h3>
                     <ul>
                       <li>
-                        <strong>상업화 2트랙 청사진 &amp; Wave 6 4대 병렬 트랙 (<code>Wave 6A~6D</code>):</strong> 노장비 완전 맨몸 53본 + 체형 프리셋 4종(<code>슬림/표준/장신/헤비</code>) + 저작권 0% 파츠(밀짚모자·조끼·청반바지) + 3슬롯 등급제(초기 버프 제외) · <code>verify_custom_lab.gd</code> 11종 QA 체계 · 오피스 <code>[0. 총괄디렉터 라이브 커맨드 콘솔]</code> &amp; <code>127.0.0.1:4173</code> 로컬 브릿지 구축.
+                        <strong>Wave 9C 스튜디오 홈페이지 개편 (<code>14·15팀</code>):</strong> <code>1280×720</code> 60fps 웹 스트리밍 트레일러(7.8MB faststart) 공식 탑재 &amp; 가짜 시뮬레이터 콘솔 철거 → <code>relay_server</code> 실시간 공유 REST API 기반 <strong>공동창업자 아이디어·피드백 제출함</strong> 및 원클릭 마크다운 추출 도입.
+                      </li>
+                      <li>
+                        <strong>상업화 2트랙 청사진 &amp; Wave 6 4대 병렬 트랙 (<code>Wave 6A~6D</code>):</strong> 노장비 완전 맨몸 53본 + 체형 프리셋 4종(<code>슬림/표준/장신/헤비</code>) + 저작권 0% 파츠(밀짚모자·조끼·청반바지) + 3슬롯 등급제(초기 버프 제외) · <code>verify_custom_lab.gd</code> 11종 QA 체계 구축.
                       </li>
                       <li>
                         <strong>LoL 4종 비주얼·스탠스 리디자인 (<code>Wave 4A</code>):</strong> 제드·리신·야스오·럭스 <code>512×512</code> SDF 만화 얼굴 &amp; 3D 투구·클로·견갑·스태프 리모델링, 나루토/원피스식 <strong>비대칭 S-커브 전투 스탠스</strong> 적용.
@@ -832,6 +964,8 @@
                 </a>
               </li>
               <li><a href="#office">15-부서 실시간 오피스 배치도 ↑</a></li>
+              <li><a href="#ceo-command-console">💡 공동창업자 아이디어 제출함 ↑</a></li>
+              <li><a href="#gameplay-trailer">▶ 60fps 게임 플레이 영상 ↑</a></li>
               <li><a href="./data/studio_status.json" target="_blank" rel="noopener">studio_status.json 데이터 원본 ↗</a></li>
             </ul>
           </div>

@@ -95,8 +95,9 @@ const ANIM_ATK_CROSS: PackedStringArray = ["ual2/Melee_Hook", "Punch_Cross", "Pu
 
 static var _base_glb_scene: PackedScene = null
 static var _base_glb_checked: bool = false
-static var _ual2_lib: AnimationLibrary = null
-static var _ual2_checked: bool = false
+static var _base_loops_configured: bool = false
+static var _shared_ual2_library: AnimationLibrary = null
+static var _shared_ual2_checked: bool = false
 static var _shared_outline_mat: ShaderMaterial = null
 static var _rig_prim_cache: Dictionary = {}
 static var _rig_static_mat_cache: Dictionary = {}
@@ -778,11 +779,15 @@ func _configure_animation_player() -> void:
 			_glb_root.add_child(_anim_player)
 		else:
 			return
-	for cname in LOOPING_CLIP_NAMES:
-		if _anim_player.has_animation(cname):
-			var anim: Animation = _anim_player.get_animation(cname)
-			if anim != null:
-				anim.loop_mode = Animation.LOOP_LINEAR
+	var is_default_base := (not _is_vroid_or_external_mesh and _external_model_path == "")
+	if not is_default_base or not _base_loops_configured:
+		if is_default_base:
+			_base_loops_configured = true
+		for cname in LOOPING_CLIP_NAMES:
+			if _anim_player.has_animation(cname):
+				var anim: Animation = _anim_player.get_animation(cname)
+				if anim != null:
+					anim.loop_mode = Animation.LOOP_LINEAR
 	# Only mount DEF-bone UAL2 library directly when skeleton has DEF-hips (retargeted VRoid packs use SkeletonProfileHumanoid)
 	var has_def_bones: bool = (_skeleton != null and _skeleton.find_bone("DEF-hips") >= 0)
 	if has_def_bones or not _is_vroid_or_external_mesh:
@@ -793,10 +798,10 @@ func _configure_animation_player() -> void:
 	_anim_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 
 static func _get_or_load_ual2_library() -> AnimationLibrary:
-	if _ual2_checked:
-		return _ual2_lib
-	_ual2_checked = true
-	var ual_scene := RIG_BUILDER.load_cached_glb_scene(UAL2_GLB_PATH)
+	if _shared_ual2_checked:
+		return _shared_ual2_library
+	_shared_ual2_checked = true
+	var ual_scene: PackedScene = ResourceLoader.load(UAL2_GLB_PATH) as PackedScene if ResourceLoader.exists(UAL2_GLB_PATH) else null
 	if ual_scene == null:
 		return null
 	var ual_inst := ual_scene.instantiate()
@@ -817,14 +822,13 @@ static func _get_or_load_ual2_library() -> AnimationLibrary:
 			var orig: Animation = src_ap.get_animation(aname)
 			if orig == null:
 				continue
-			var anim: Animation = orig.duplicate() as Animation
 			if aname in UAL2_LOOP_CLIPS:
-				anim.loop_mode = Animation.LOOP_LINEAR
-			_sanitize_ual2_clip_root_motion(aname, anim)
-			lib.add_animation(aname, anim)
-		_ual2_lib = lib
+				orig.loop_mode = Animation.LOOP_LINEAR
+			_sanitize_ual2_clip_root_motion(aname, orig)
+			lib.add_animation(aname, orig)
+		_shared_ual2_library = lib
 	ual_inst.free()
-	return _ual2_lib
+	return _shared_ual2_library
 
 static func _sanitize_ual2_clip_root_motion(clip_name: String, anim: Animation) -> void:
 	if anim == null:

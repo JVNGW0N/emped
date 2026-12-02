@@ -299,9 +299,11 @@ func _run_all() -> void:
 		player.try_aim_strong()
 		var got_x: String = str(player._active_move.get("id", ""))
 		await _step(16)
-		if acc_id == CharacterStyleData.AccessoryId.LOL_LUX:
-			crossover_detail += "[afterX pst=%d pmv=%s pael=%.3f phs=%.3f est=%d ehp=%.1f pcnt=%d] " % [int(player.state), player._special_mode, player._attack_elapsed, player._hitstop_timer, int(enemy.state), enemy.hp, (player.projectiles_parent.get_child_count() if is_instance_valid(player.projectiles_parent) else -1)]
 
+		if is_instance_valid(player.projectiles_parent):
+			for pc in player.projectiles_parent.get_children():
+				if pc is CombatProjectile:
+					pc.queue_free()
 		player.reset_for_match(Vector3(-1.5, 0.05, 0.0), Vector3.RIGHT)
 		enemy.reset_for_match(Vector3(1.5, 0.05, 0.0), Vector3.LEFT)
 		enemy._ai_attack_cooldown = 99.0
@@ -310,19 +312,19 @@ func _run_all() -> void:
 		var got_xc: String = str(player._active_move.get("id", ""))
 		if acc_id == CharacterStyleData.AccessoryId.LOL_LEESIN:
 			leesin_kb_ok = float(player._active_move.get("kb_horiz", 0.0)) >= 27.0
-		for f_i in range(20):
-			await _step(1)
-			if acc_id == CharacterStyleData.AccessoryId.LOL_LUX and (f_i == 0 or f_i == 5 or f_i == 10 or f_i == 15 or f_i == 19 or enemy.state == FighterBase.State.STUNNED):
-				if f_i in [0, 5, 10, 15, 19]:
-					crossover_detail += "[f%d pael=%.3f phs=%.3f est=%d ehs=%.3f] " % [f_i, player._attack_elapsed, player._hitstop_timer, int(enemy.state), enemy._hitstop_timer]
+		await _step(20)
 
 		if not (has_costume and got_c == exp_c and got_x == exp_x and got_xc == exp_xc):
 			crossover_all_ok = false
 			crossover_detail += "[acc=%d costume=%s c=%s/%s x=%s/%s xc=%s/%s] " % [int(acc_id), str(has_costume), got_c, exp_c, got_x, exp_x, got_xc, exp_xc]
 
 	# Verify RemotePlayerFighter acc_10..acc_17 netcode loadout equip
-	player.reset_for_match(Vector3(-4.0, 0.05, 0.0), Vector3.RIGHT)
-	enemy.reset_for_match(Vector3(4.0, 0.05, 0.0), Vector3.LEFT)
+	if is_instance_valid(player.projectiles_parent):
+		for pc in player.projectiles_parent.get_children():
+			if pc is CombatProjectile:
+				pc.queue_free()
+	player.reset_for_match(Vector3(-4.0, 0.05, 0.0), Vector3.LEFT)
+	enemy.reset_for_match(Vector3(4.0, 0.05, 0.0), Vector3.RIGHT)
 	enemy._ai_attack_cooldown = 99.0
 	var rem_acc := RemotePlayerFighter.new()
 	main.add_child(rem_acc)
@@ -333,7 +335,6 @@ func _run_all() -> void:
 		rem_acc.apply_remote_input({"mx": 0.0, "mz": 0.0, "aim": false, "dash": false, "guard": false, "acts": ["acc_%d" % idx]})
 		if int(rem_acc.accessory_id) != idx:
 			remote_acc_ok = false
-			crossover_detail += "[rem idx=%d st=%d hp=%.1f/%.1f] " % [idx, int(rem_acc.state), rem_acc.hp, rem_acc.max_hp]
 	rem_acc.queue_free()
 
 	_assert(

@@ -4,13 +4,155 @@
 
 import http from "node:http";
 import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 
 const PORT = Number(process.env.PORT || 8765);
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I ambiguity
 const MAX_ROOM_SIZE = Math.max(2, Math.min(8, Number(process.env.MAX_ROOM_SIZE || 4)));
 const MAX_FRAME_BYTES = 512 * 1024; // 512 KB safety cap per WebSocket frame
+const MAX_IDEAS = 200;
+const MAX_IDEA_TEXT_CHARS = 2000;
+const MAX_IDEA_BODY_BYTES = 32 * 1024;
+const IDEAS_FILE = process.env.EMPED_IDEAS_FILE || path.join(os.tmpdir(), "emped_ideas.json");
 
 const rooms = new Map(); // code -> Room
+
+function formatKstMinute(isoOrMs = Date.now()) {
+  const ms = typeof isoOrMs === "number" ? isoOrMs : Date.parse(isoOrMs) || Date.now();
+  const kst = new Date(ms + 9 * 60 * 60 * 1000);
+  const yyyy = kst.getUTCFullYear();
+  const mm = String(kst.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(kst.getUTCDate()).padStart(2, "0");
+  const hh = String(kst.getUTCHours()).padStart(2, "0");
+  const mi = String(kst.getUTCMinutes()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd} ${hh}:${mi}`;
+}
+
+function sanitizeIdeaRecord(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const text = String(raw.text ?? "").trim().slice(0, MAX_IDEA_TEXT_CHARS);
+  if (!text) return null;
+  const id =
+    String(raw.id ?? "").trim().slice(0, 64) ||
+    `idea_${Date.now()}_${crypto.randomBytes(2).toString("hex")}`;
+  const author = String(raw.author ?? "익명").trim().slice(0, 40) || "익명";
+  const category = String(raw.category ?? "일반").trim().slice(0, 40) || "일반";
+  const status = String(raw.status ?? "open").trim().toLowerCase() === "done" ? "done" : "open";
+  const createdAt = String(raw.created_at ?? new Date().toISOString());
+  const updatedAt = String(raw.updated_at ?? createdAt);
+  const createdKst = String(raw.created_kst ?? formatKstMinute(createdAt));
+  return {
+    id,
+    author,
+    category,
+    text,
+    status,
+    created_at: createdAt,
+    created_kst: createdKst,
+    updated_at: updatedAt,
+  };
+}
+
+function loadIdeasFromDisk() {
+  try {
+    if (!fs.existsSync(IDEAS_FILE)) return [];
+    const rawText = fs.readFileSync(IDEAS_FILE, "utf8");
+    const parsed = JSON.parse(rawText);
+    const list = Array.isArray(parsed)
+      ? parsed
+      : Array.isArray(parsed?.ideas)
+        ? parsed.ideas
+        : [];
+    const cleaned = [];
+    for (const item of list) {
+      const rec = sanitizeIdeaRecord(item);
+      if (rec) cleaned.push(rec);
+      if (cleaned.length >= MAX_IDEAS) break;
+    }
+    return cleaned;
+  } catch {
+    return [];
+  }
+}
+
+function saveIdeasToDisk(list) {
+  const payload = JSON.stringify(list.slice(0, MAX_IDEAS), null, 2);
+  try {
+    const tmpFile = `${IDEAS_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tmpFile, payload, "utf8");
+    fs.renameSync(tmpFile, IDEAS_FILE);
+  } catch {
+    try {
+      fs.writeFileSync(IDEAS_FILE, payload, "utf8");
+    } catch {
+      // ignore disk failure on ephemeral/read-only filesystem
+    }
+  }
+}
+
+function sendHttpJson(res, statusCode, payload) {
+  res.writeHead(statusCode, {
+    "Content-Type": "application/json; charset=utf-8",
+    "X-Content-Type-Options": "nosniff",
+  });
+  res.end(JSON.stringify(payload));
+}
+
+function readJsonBody(req, maxBytes = MAX_IDEA_BODY_BYTES) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    let settled = false;
+
+    req.on("data", (chunk) => {
+      if (settled) return;
+      total += chunk.length;
+      if (total > maxBytes) {
+        settled = true;
+        const err = new Error("Request body too large");
+        err.statusCode = 413;
+        reject(err);
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+
+    req.on("end", () => {
+      if (settled) return;
+      settled = true;
+      const raw = Buffer.concat(chunks).toString("utf8").trim();
+      if (!raw) {
+        resolve({});
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          const err = new Error("JSON object expected");
+          err.statusCode = 400;
+          reject(err);
+          return;
+        }
+        resolve(parsed);
+      } catch {
+        const err = new Error("Invalid JSON");
+        err.statusCode = 400;
+        reject(err);
+      }
+    });
+
+    req.on("error", (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    });
+  });
+}
+
+let ideas = loadIdeasFromDisk();
 
 function genRoomCode() {
   for (let attempt = 0; attempt < 50; attempt++) {
@@ -540,9 +682,9 @@ function handleMessage(peer, rawText) {
   }
 }
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
   res.setHeader("Cache-Control", "no-store");
 
@@ -580,6 +722,115 @@ const server = http.createServer((req, res) => {
         timestamp: Date.now(),
       })
     );
+    return;
+  }
+
+  if (pathname === "/api/ideas") {
+    if (req.method === "GET") {
+      const statusFilter = String(parsedUrl.searchParams.get("status") || "").trim().toLowerCase();
+      const filtered =
+        statusFilter === "open" || statusFilter === "done"
+          ? ideas.filter((item) => item.status === statusFilter)
+          : ideas;
+      sendHttpJson(res, 200, {
+        ok: true,
+        ideas: filtered,
+        total: ideas.length,
+      });
+      return;
+    }
+
+    if (req.method === "POST") {
+      try {
+        const body = await readJsonBody(req);
+        const text = String(body.text ?? "").trim().slice(0, MAX_IDEA_TEXT_CHARS);
+        if (!text) {
+          sendHttpJson(res, 400, { ok: false, error: "내용을 입력해주세요." });
+          return;
+        }
+        const author = String(body.author ?? "익명").trim().slice(0, 40) || "익명";
+        const category = String(body.category ?? "일반").trim().slice(0, 40) || "일반";
+        const nowIso = new Date().toISOString();
+        const idea = {
+          id: `idea_${Date.now()}_${crypto.randomBytes(2).toString("hex")}`,
+          author,
+          category,
+          text,
+          status: "open",
+          created_at: nowIso,
+          created_kst: formatKstMinute(nowIso),
+          updated_at: nowIso,
+        };
+        ideas.unshift(idea);
+        if (ideas.length > MAX_IDEAS) ideas.length = MAX_IDEAS;
+        saveIdeasToDisk(ideas);
+        sendHttpJson(res, 200, { ok: true, idea });
+      } catch (err) {
+        sendHttpJson(res, err?.statusCode || 400, {
+          ok: false,
+          error: err?.message || "Invalid request",
+        });
+      }
+      return;
+    }
+
+    sendHttpJson(res, 405, { ok: false, error: "Method Not Allowed" });
+    return;
+  }
+
+  if (pathname.startsWith("/api/ideas/")) {
+    const rawId = pathname.slice("/api/ideas/".length);
+    let targetId = "";
+    try {
+      targetId = decodeURIComponent(rawId).trim();
+    } catch {
+      targetId = rawId.trim();
+    }
+    if (!targetId || targetId.includes("/")) {
+      sendHttpJson(res, 400, { ok: false, error: "Invalid idea id" });
+      return;
+    }
+
+    const idx = ideas.findIndex((item) => item.id === targetId);
+    if (idx < 0) {
+      sendHttpJson(res, 404, { ok: false, error: "Not found" });
+      return;
+    }
+
+    if (req.method === "PATCH") {
+      try {
+        const body = await readJsonBody(req);
+        const current = ideas[idx];
+        let nextStatus = current.status === "done" ? "open" : "done";
+        if (body.status !== undefined) {
+          const reqStatus = String(body.status).trim().toLowerCase();
+          if (reqStatus !== "open" && reqStatus !== "done") {
+            sendHttpJson(res, 400, { ok: false, error: "status must be 'open' or 'done'" });
+            return;
+          }
+          nextStatus = reqStatus;
+        }
+        current.status = nextStatus;
+        current.updated_at = new Date().toISOString();
+        saveIdeasToDisk(ideas);
+        sendHttpJson(res, 200, { ok: true, idea: current });
+      } catch (err) {
+        sendHttpJson(res, err?.statusCode || 400, {
+          ok: false,
+          error: err?.message || "Invalid request",
+        });
+      }
+      return;
+    }
+
+    if (req.method === "DELETE") {
+      ideas.splice(idx, 1);
+      saveIdeasToDisk(ideas);
+      sendHttpJson(res, 200, { ok: true, id: targetId, deleted: true });
+      return;
+    }
+
+    sendHttpJson(res, 405, { ok: false, error: "Method Not Allowed" });
     return;
   }
 

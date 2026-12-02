@@ -93,49 +93,8 @@
         "note": "Co-Founder Mirror"
       }
     ],
-    "updated_at": "2026-12-02 13:35 KST",
-    "command_logs": [
-      {
-        "id": "S41-W6-04",
-        "time": "13:25",
-        "sender": "임정혁 · 우정원 (CEO)",
-        "prompt": "상업화 2트랙 가자! 완전 맨몸(노장비)+체형4종+밀짚모자/조끼/청반바지 파츠+슬롯등급제(초기 버프 제외), 원나 6종 리파인 & 지휘실 콘솔까지!",
-        "director_reply": "Wave 6 4대 트랙(6A 커스텀 연구실 · 6B 원나 6종 리파인 · 6C 거대보스/해금 · 6D 청사진 & 127.0.0.1:4173 지휘실) 병렬 발진 완료!",
-        "action": "work",
-        "target_desks": ["0", "2", "3", "4", "7", "9", "13", "14"],
-        "source": "wave6-archive"
-      },
-      {
-        "id": "S41-W5-03",
-        "time": "12:45",
-        "sender": "우정원 · 임정혁 (실전테스트)",
-        "prompt": "형광 빼고 2층 플로어 올리고, 미끄덩 잡고 낙법 0.6s 무적 · 아오키지 빙결 상한 · 원/중/근 밸런스 맞추자!",
-        "director_reply": "Wave 5 실전 개선 9건 전원 적용 + verify_balance_metrics 10종 QA & CEO '오늘의 한줌 #01' 텔레그램 파이프라인 완료!",
-        "action": "work",
-        "target_desks": ["1", "5", "8", "10", "13"],
-        "source": "wave5-archive"
-      },
-      {
-        "id": "S41-W4-02",
-        "time": "11:40",
-        "sender": "대표단 지시",
-        "prompt": "롤 4종 비주얼 퀄리티 올리고 VFX 히트박스 1:1 맞추고, NotebookLM · 60fps 트레일러 릴스까지 뽑자.",
-        "director_reply": "Wave 4A~C 납품 완료! LoL 4종 512px 얼굴 & S-커브 스탠스, 6대 VFX 1:1 정합, 15부서 60fps 캡처 파이프라인 가동.",
-        "action": "work",
-        "target_desks": ["4", "6", "7", "12", "15"],
-        "source": "wave4-archive"
-      },
-      {
-        "id": "S41-W3-01",
-        "time": "03:22",
-        "sender": "임정혁 · 우정원 (카톡)",
-        "prompt": "기존 4대 기본 스타일 폐지하고 로사식 단일 용병(F1~F4)으로! #03 중력해머 vs #19 카이도우 완전 분리 + 키난타 멈춤 근절.",
-        "director_reply": "단일 용병 체제 전환 & 키난타 P0 워치독(19종 1,425프레임 0에러) · 피통 100 · Z 수동 락온 · 2.5× 보스전 완료!",
-        "action": "work",
-        "target_desks": ["0", "1", "9", "11"],
-        "source": "wave3-archive"
-      }
-    ],
+    "updated_at": "2026-12-02 16:05 KST",
+    "command_logs": [],
     "zones": [
       {
         "id": "command_bridge",
@@ -198,17 +157,17 @@
         "zone_id": "command_bridge",
         "role_tag": "15-DIV WAVE 6 RELAY",
         "status": "working",
-        "current_task": "Sprint 41 Wave 6 (6A 노장비 커스텀 연구실 · 6B 원나 6종 리파인 · 6C 보스/해금 · 6D 청사진 & CEO 지휘실) 병렬 총괄",
+        "current_task": "Sprint 41 Wave 9 (60fps 웹 트레일러 홈페이지 탑재 · 공동창업자 공용 아이디어 제출함 · 상업화 커스텀 연구실) 병렬 총괄",
         "recent_deliverables": [
-          "Wave 1~5 10종 QA 통과 및 Wave 6 4대 병렬 트랙 파일 소유권 분리 오케스트레이션",
-          "11번째 QA(verify_custom_lab.gd) 체계 등록 & 상업화 2트랙 전략 통합",
-          "로컬 CEO 지휘실(127.0.0.1:4173) + 공개 오피스 라이브 커맨드 콘솔 가동"
+          "Wave 1~6 11종 QA 통과 및 상업화 커스텀 연구실·60fps 트레일러 파이프라인 통합",
+          "가짜 시뮬레이터 콘솔 철거 → 실제 공유 REST API 기반 [공동창업자 아이디어 제출함] 개편",
+          "1280×720 60fps H.264 웹 스트리밍 플레이 영상(7.8MB faststart) 공식 홈페이지 탑재"
         ],
         "owned_files": [
           ".agents/rules/emped_studio_director.md",
           "docs/STUDIO_HANDOFF.md"
         ],
-        "speech_bubble": "대표님, 아래 지휘실 콘솔에 한 줄만 입력하시면 해당 부서가 바로 '도도도도!' 복귀합니다!",
+        "speech_bubble": "정원님·대표님, 아래 아이디어함에 메모 남겨주시면 텍스트 그대로 확인해서 바로 패치 반영합니다!",
         "desk_coord": {
           "x": 38,
           "y": 76,
@@ -620,22 +579,22 @@
         "full_title": "14. 홈페이지·오피스 대시보드팀",
         "wing": "PUBLISHING & GROWTH LOUNGE",
         "zone_id": "publishing_lounge",
-        "role_tag": "CEO CONSOLE · 127.0.0.1:4173",
+        "role_tag": "VIDEO · SHARED IDEA INBOX",
         "status": "working",
-        "current_task": "Wave 6D 오피스 하단 [0. 총괄디렉터 라이브 커맨드 콘솔] & 로컬 지휘실 브릿지(studio_command_bridge.py) 구축",
+        "current_task": "Wave 9C 스튜디오 홈페이지 60fps 실플레이 트레일러 탑재 & 공동창업자 실시간 공유 아이디어 제출함 구축",
         "recent_deliverables": [
-          "오피스 배치도 하단 [0. 총괄디렉터 라이브 커맨드 콘솔] & Sprint 41 지휘 로그 피드",
-          "공개 웹 시뮬레이터('도도도도!' 소집/휴식) + 127.0.0.1:4173 로컬 브릿지 자동 전환",
-          "Python stdlib 전용 로컬 CEO 브릿지 서버(tools/studio_command_bridge.py) & --self-test"
+          "가짜 봇 시뮬레이터 콘솔 제거 → relay_server /api/ideas 실시간 공유 제출함 & 원클릭 전체 복사",
+          "1280×720 60fps 웹 최적화 트레일러 MP4(7.8MB) & 10초 포스터 썸네일 갤러리 최상단 탑재",
+          "오피스 배치도 랜덤 소집·휴식 산책 인터랙션 유지 & localStorage 오프라인 백업 동기화"
         ],
         "owned_files": [
           "site/index.html",
           "site/styles.css",
           "site/app.js",
           "site/data/studio_status.json",
-          "tools/studio_command_bridge.py"
+          "relay_server/server.mjs"
         ],
-        "speech_bubble": "대표님이 콘솔에 명령 치시면 공개 웹에선 도도도 시뮬, 로컬 PC에선 실제 인박스·워커랑 직통 연결!",
+        "speech_bubble": "정원님이 폰/PC에서 아이디어 적으시면 대표님과 총괄디렉터 화면에 실시간으로 바로 뜹니다!",
         "desk_coord": {
           "x": 836,
           "y": 342,
@@ -654,10 +613,10 @@
         "zone_id": "publishing_lounge",
         "role_tag": "60FPS MOVIE & REELS",
         "status": "standby",
-        "current_task": "Godot --write-movie 60fps Forward+ 캡처 + 16:9 트레일러 & 9:16 릴스 파이프라인 완료 (Wave 6 녹화 대기)",
+        "current_task": "Godot --write-movie 60fps Forward+ 캡처 + 웹 스트리밍 최적화 7.8MB 16:9 트레일러 홈페이지 탑재 완료",
         "recent_deliverables": [
           "3씬 실전 전투 디렉팅(4인 덱 태그 → 2.5× 카이도우 브레이크 → 스사노오 링아웃)",
-          "1280×720 16:9 트레일러(35.7MB) & 1080×1920 9:16 릴스(34.9MB) 60fps MP4 생성",
+          "1280×720 60fps 웹 스트리밍 MP4(emped_trailer_web.mp4 · 7.8MB) & 10s 포스터 JPG 추출",
           "tools/.gdignore + C:\\dev\\emped_videos\\ 리포 외부 격리 및 키프레임 6종 눈검수 통과"
         ],
         "owned_files": [
@@ -2058,430 +2017,693 @@
     });
   }
 
-  const CMD_DEPT_KEYWORDS = {
-    '0': ['총괄', '디렉터', '지휘', '지휘실', '릴레이', 'director', 'bridge'],
-    '1': ['전투', '프레임', '콤보', '락온', '낙법', '가드', '손맛', '미끄덩', '조작', 'zx', 'z+xc', 'ukemi'],
-    '2': ['pve', '보스', '레이드', '무한의 탑', '스태거', '광폭화', '장판', '챌린지', 'ai', 'boss'],
-    '3': ['보상', '강화', 'bm', '골드', '해금', '상점', '천장', '과금', '크리스탈'],
-    '4': ['3d', '모델', '텍스처', '리디자인', '얼굴', '무기', 'glb', '루피', '조로', '카이도우', '나루토', '사스케', '이타치', '제드', '럭스', '야스오', '리신', '파오캐', '맨몸', '노장비', '체형', '파츠'],
-    '5': ['아레나', '맵', '셀셰이딩', '셰이더', '형광', '2층', '플로어', '배경', '콜로세움', '옥상'],
-    '6': ['vfx', '이펙트', '타격감', '검기', '카메라', '히트스톱', '임팩트'],
-    '7': ['리깅', '모션', '스탠스', '각성', '본', '용병', '스켈레톤'],
-    '8': ['최적화', '프레임드랍', '렉', 'webgl', '웹지엘', '성능', 'fps', '60fps', '로딩'],
-    '9': ['ui', '로비', '대기방', 'qa', '테스트', '배포', '웹배포', '허드', 'hud', '연구실', '커스텀 연구실'],
-    '10': ['밸런스', '데미지', 'ttk', '아오키지', '빙결', '니가와', '원거리', '근거리', '중거리', '트레이드오프', '슬롯'],
-    '11': ['버그', '키난타', '멈춤', '프리즈', '워치독', '퍼즈', '에러', '크래시', '안정성'],
-    '12': ['홍보', '마케팅', '카페', '겟콤카', '로사카페', '릴스', '쇼츠', 'notebooklm', '바이럴'],
-    '13': ['아이디어', '브레인스토밍', '한줌', '지식', '텔레그램', '청사진', '상업화', '카톡', '인박스', '커스텀'],
-    '14': ['홈페이지', '오피스', '사이트', '대시보드', '콘솔', '배치도'],
-    '15': ['영상', '녹화', '트레일러', '캡처', 'mp4', '동영상']
-  };
+  const DEFAULT_IDEA_API_BASE = 'https://emped-relay.onrender.com';
+  const IDEAS_STORAGE_KEY = 'emped_studio_ideas_v1';
+  const IDEA_AUTHOR_STORAGE_KEY = 'emped_studio_idea_author_v1';
 
-  let commandLogs = [];
-  let localBridgeActive = false;
-  let localBridgeTimer = null;
-
-  function isLoopbackHost() {
-    const protoOk = window.location.protocol === 'http:' || window.location.protocol === 'https:';
-    const host = (window.location.hostname || '').toLowerCase();
-    return protoOk && (host === '127.0.0.1' || host === 'localhost');
-  }
-
-  function routeDirectorPrompt(prompt) {
-    const raw = (prompt || '').trim();
-    const lower = raw.toLowerCase();
-    const allIds = studioData && studioData.desks
-      ? studioData.desks.map((d) => String(d.id))
-      : Object.keys(AGENT_SHORT_LABELS);
-
-    const restAll = ['전원 휴식', '전체 휴식', '모두 휴식', '다 쉬어', '전원 퇴근', 'all rest'];
-    if (restAll.some((kw) => lower.includes(kw))) {
-      return {
-        scope: 'all',
-        action: 'rest',
-        target_desks: allIds,
-        director_reply: '전 부서(16석) 휴식 산책 명령 하달! 에스프레소 바·라운지로 리프레시 보냈습니다.'
-      };
-    }
-
-    const workAll = ['전원 소집', '전체 소집', '비상 소집', '전원 일해', '다 일해', '모두 일해', '전원 복귀', 'all work'];
-    if (workAll.some((kw) => lower.includes(kw))) {
-      return {
-        scope: 'all',
-        action: 'work',
-        target_desks: allIds,
-        director_reply: '전원 비상 소집 발령! 16석 전 부서 "도도도도!" 전력 복귀 완료, 즉시 착수합니다.'
-      };
-    }
-
-    const restTokens = ['휴식', '쉬어', '쉬고', '산책', '커피', '퇴근', '정지', '대기'];
-    const isRest = restTokens.some((kw) => lower.includes(kw));
-    const action = isRest ? 'rest' : 'work';
-
-    const matched = [];
-    for (const did of allIds) {
-      const kws = CMD_DEPT_KEYWORDS[did] || [];
-      if (kws.some((kw) => lower.includes(kw))) {
-        matched.push(did);
-      }
-    }
-    if (matched.length === 0) {
-      matched.push('0', '13');
-    }
-
-    const names = matched.map((id) => AGENT_SHORT_LABELS[id] || `#${id}`).join(', ');
-    const reply = isRest
-      ? `[${names}] 휴식 모드 전환 완료! 자리 비우고 라운지 산책 중입니다.`
-      : `[${names}] 작업 소집 완료! 자리로 "도도도도!" 복귀해 [${raw.slice(0, 44)}] 처리에 착수했습니다.`;
-
-    return {
-      scope: 'targeted',
-      action,
-      target_desks: matched,
-      director_reply: reply
-    };
-  }
-
-  function pingDesksVisual(deskIds) {
-    deskIds.forEach((did) => {
-      const refs = deskNodesById.get(String(did));
-      if (!refs || !refs.g) return;
-      refs.g.classList.remove('is-command-ping');
-      void refs.g.getBoundingClientRect();
-      refs.g.classList.add('is-command-ping');
-      window.setTimeout(() => {
-        refs.g.classList.remove('is-command-ping');
-      }, 2400);
-    });
-  }
-
-  function renderCommandLogs() {
-    const list = document.getElementById('console-log-list');
-    const countEl = document.getElementById('console-log-count');
-    if (!list) return;
-    list.innerHTML = '';
-
-    commandLogs.slice(0, 20).forEach((entry) => {
-      const li = document.createElement('li');
-      const isLive = entry.source === 'live-demo' || entry.source === 'local-bridge';
-      const isRest = entry.action === 'rest';
-      li.className = `console-log-item${isLive ? ' is-live' : ''}${isRest ? ' is-rest' : ''}`;
-
-      const meta = document.createElement('div');
-      meta.className = 'log-meta-row mono';
-      const senderSpan = document.createElement('span');
-      senderSpan.className = 'log-sender';
-      senderSpan.textContent = entry.sender || '대표님(CEO)';
-      const timeSpan = document.createElement('span');
-      const suffix = entry.inbox_id ? ` · ${entry.inbox_id}` : (entry.worker_id ? ` · WORKER ${entry.worker_id.slice(0, 8)}` : '');
-      timeSpan.textContent = `${entry.time || ''}${suffix}`;
-      meta.appendChild(senderSpan);
-      meta.appendChild(timeSpan);
-
-      const promptP = document.createElement('p');
-      promptP.className = 'log-prompt-line';
-      promptP.textContent = `“${entry.prompt || ''}”`;
-
-      const replyP = document.createElement('p');
-      replyP.className = 'log-reply-line';
-      const prefix = document.createElement('span');
-      prefix.className = 'log-reply-prefix mono';
-      prefix.textContent = '[0. 총괄디렉터]';
-      replyP.appendChild(prefix);
-      replyP.appendChild(document.createTextNode(entry.director_reply || ''));
-
-      const tagsDiv = document.createElement('div');
-      tagsDiv.className = 'log-tags-row mono';
-      const targets = Array.isArray(entry.target_desks) ? entry.target_desks : [];
-      const shownTargets = targets.length >= 16 ? ['ALL-16'] : targets.slice(0, 6);
-      shownTargets.forEach((did) => {
-        const tag = document.createElement('span');
-        tag.className = 'log-dept-tag';
-        tag.textContent = did === 'ALL-16' ? '전 부서 16석' : (AGENT_SHORT_LABELS[String(did)] || `#${did}`);
-        tagsDiv.appendChild(tag);
-      });
-
-      li.appendChild(meta);
-      li.appendChild(promptP);
-      li.appendChild(replyP);
-      if (shownTargets.length > 0) li.appendChild(tagsDiv);
-      list.appendChild(li);
-    });
-
-    if (countEl) {
-      countEl.textContent = `${commandLogs.length} LOGS`;
-    }
-  }
-
-  function applyCommandToOffice(routed, prompt, serverLog) {
-    if (!studioData) return;
-    const isWork = routed.action !== 'rest';
-    const targets = Array.isArray(routed.target_desks) ? routed.target_desks : [];
-
-    targets.forEach((did) => {
-      const desk = studioData.desks.find((d) => String(d.id) === String(did));
-      if (desk) {
-        if (isWork) {
-          if (routed.scope === 'all') {
-            desk.speech_bubble = '대표님 전원 소집 접수! 즉시 착수합니다!';
-          } else if (String(did) !== '0') {
-            desk.speech_bubble = `지시 접수! “${prompt.slice(0, 28)}” 바로 처리 중입니다!`;
-          }
-        } else if (String(did) !== '0') {
-          desk.speech_bubble = '잠깐 커피 타임! 필요하실 때 콘솔로 바로 불러주세요.';
-        }
-      }
-      setDeskWorking(did, isWork);
-    });
-
-    const directorDesk = studioData.desks.find((d) => String(d.id) === '0');
-    if (directorDesk && routed.director_reply) {
-      directorDesk.speech_bubble = routed.director_reply;
-    }
-
-    pingDesksVisual(targets);
-
-    const focusId = routed.scope === 'all'
-      ? '0'
-      : (targets.find((id) => String(id) !== '0') || targets[0] || '0');
-    selectDesk(focusId);
-
-    const now = new Date();
-    const hhmmss = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
-    const entry = serverLog || {
-      id: `LIVE-${Date.now()}`,
-      time: hhmmss,
-      sender: '대표님 (오피스 콘솔)',
-      prompt,
-      director_reply: routed.director_reply,
-      action: routed.action,
-      target_desks: targets,
-      source: 'live-demo'
-    };
-
-    commandLogs.unshift(entry);
-    commandLogs = commandLogs.slice(0, 25);
-    renderCommandLogs();
-  }
-
-  function renderLocalWorkersBar(livePayload) {
-    const bar = document.getElementById('console-workers-bar');
-    const list = document.getElementById('console-workers-list');
-    if (!bar || !list) return;
-
-    const convs = Array.isArray(livePayload && livePayload.conversations) ? livePayload.conversations : [];
-    if (!localBridgeActive || convs.length === 0) {
-      bar.hidden = true;
-      list.innerHTML = '';
-      return;
-    }
-
-    bar.hidden = false;
-    list.innerHTML = '';
-    const sorted = convs.slice().sort((a, b) => {
-      const ra = a.runState === 'RUN_STATE_RUNNING' ? 0 : 1;
-      const rb = b.runState === 'RUN_STATE_RUNNING' ? 0 : 1;
-      return ra - rb;
-    });
-    sorted.slice(0, 5).forEach((conv) => {
-      const chip = document.createElement('span');
-      const isRunning = conv.runState === 'RUN_STATE_RUNNING';
-      chip.className = `worker-chip mono${isRunning ? ' is-running' : ''}`;
-      const dot = document.createElement('i');
-      dot.className = `led ${isRunning ? 'led-working' : 'led-standby'}`;
-      dot.setAttribute('aria-hidden', 'true');
-      const label = document.createElement('span');
-      const shortTitle = String(conv.title || conv.id || '').slice(0, 26);
-      label.textContent = `${isRunning ? 'RUN' : 'IDLE'} · ${shortTitle}`;
-      chip.title = String(conv.title || conv.id || '');
-      chip.appendChild(dot);
-      chip.appendChild(label);
-      list.appendChild(chip);
-    });
-  }
-
-  function setConsoleBridgeUI(isOnline, livePayload) {
-    localBridgeActive = isOnline;
-    const badge = document.getElementById('console-mode-badge');
-    const led = document.getElementById('console-mode-led');
-    const text = document.getElementById('console-mode-text');
-    const hint = document.getElementById('console-bridge-hint');
-    const localOpts = document.getElementById('console-local-options');
-    const pubNote = document.getElementById('console-public-note');
-
-    if (isOnline && livePayload) {
-      if (badge) badge.classList.add('is-local-online');
-      if (led) led.className = 'led led-working';
-      const agStatus = livePayload.antigravity_connected
-        ? `ANTIGRAVITY LS 연결됨 (${livePayload.running_workers_count || 0} RUNNING)`
-        : 'LOCAL INBOX READY';
-      if (text) text.textContent = `LOCAL CEO BRIDGE ONLINE · ${livePayload.bind || '127.0.0.1:4173'}`;
-      if (hint) hint.textContent = agStatus;
-      if (localOpts) localOpts.hidden = false;
-      if (pubNote) pubNote.hidden = true;
-      renderLocalWorkersBar(livePayload);
-    } else {
-      if (badge) badge.classList.remove('is-local-online');
-      if (led) led.className = 'led led-shipped';
-      if (text) text.textContent = 'PUBLIC DEMO MODE · 오피스 시뮬레이터';
-      if (hint) hint.textContent = 'LOCAL BRIDGE: py tools/studio_command_bridge.py (127.0.0.1:4173)';
-      if (localOpts) localOpts.hidden = true;
-      if (pubNote) pubNote.hidden = false;
-      renderLocalWorkersBar(null);
-    }
-  }
-
-  async function pollLocalBridge() {
-    if (!isLoopbackHost()) return;
+  function resolveIdeaApiBase() {
     try {
-      const res = await fetch('/api/live-status', { cache: 'no-store' });
-      if (!res.ok) return;
-      const payload = await res.json();
-      if (!payload || payload.mode !== 'local-bridge') return;
-
-      setConsoleBridgeUI(true, payload);
-
-      if (Array.isArray(payload.logs) && payload.logs.length > 0) {
-        const seen = new Set(commandLogs.map((l) => l.id));
-        const merged = [];
-        payload.logs.forEach((l) => {
-          merged.push(l);
-          seen.add(l.id);
-        });
-        commandLogs.forEach((l) => {
-          if (!seen.has(l.id)) merged.push(l);
-        });
-        commandLogs = merged.slice(0, 25);
-        renderCommandLogs();
-      }
-
-      if (studioData && payload.desk_overrides) {
-        Object.entries(payload.desk_overrides).forEach(([did, info]) => {
-          const desk = studioData.desks.find((d) => String(d.id) === String(did));
-          if (!desk || !info) return;
-          if (info.status === 'working' && desk.status !== 'working') {
-            if (info.live_title) {
-              desk.speech_bubble = `[LIVE] ${String(info.live_title).slice(0, 42)} 진행 중!`;
-            }
-            setDeskWorking(did, true);
-          }
-        });
+      const params = new URLSearchParams(window.location.search || '');
+      const override = (params.get('idea_api') || '').trim();
+      if (override && /^https?:\/\//i.test(override)) {
+        return override.replace(/\/+$/, '');
       }
     } catch (_err) {
-      // Static localhost server without bridge: quietly stay in Public Demo Mode
+      // ignore invalid URLSearchParams
+    }
+    return DEFAULT_IDEA_API_BASE;
+  }
+
+  function formatKstMinuteStr(isoOrDate) {
+    const ms = isoOrDate ? Date.parse(isoOrDate) : Date.now();
+    const safeMs = Number.isFinite(ms) ? ms : Date.now();
+    const kst = new Date(safeMs + 9 * 60 * 60 * 1000);
+    const yyyy = kst.getUTCFullYear();
+    const mm = String(kst.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(kst.getUTCDate()).padStart(2, '0');
+    const hh = String(kst.getUTCHours()).padStart(2, '0');
+    const mi = String(kst.getUTCMinutes()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd} ${hh}:${mi}`;
+  }
+
+  async function copyTextToClipboard(text) {
+    if (!text) return false;
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (_err) {
+        // fallback below
+      }
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      ta.style.top = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return Boolean(ok);
+    } catch (_err) {
+      return false;
     }
   }
 
-  function setupCommandConsole() {
-    const form = document.getElementById('console-command-form');
-    const input = document.getElementById('console-prompt-input');
-    const routePreview = document.getElementById('console-route-preview');
-    const dispatchSelect = document.getElementById('console-dispatch-mode');
+  function setupTrailerPlayer() {
+    const video = document.getElementById('studio-gameplay-video');
+    const playBtn = document.getElementById('video-play-btn');
+    const muteBtn = document.getElementById('video-mute-btn');
+    const fsBtn = document.getElementById('video-fullscreen-btn');
+    if (!video) return;
 
-    commandLogs = Array.isArray(studioData && studioData.command_logs)
-      ? studioData.command_logs.slice()
-      : [];
-    renderCommandLogs();
-
-    const updateRoutePreview = () => {
-      if (!routePreview || !input) return;
-      const val = input.value.trim();
-      if (!val) {
-        routePreview.textContent = 'TARGET: READY';
-        return;
+    const syncControls = () => {
+      if (playBtn) {
+        playBtn.textContent = video.paused ? '▶ 재생' : '⏸ 일시정지';
       }
-      const routed = routeDirectorPrompt(val);
-      if (routed.scope === 'all') {
-        routePreview.textContent = routed.action === 'rest' ? 'TARGET: 전원 16석 휴식' : 'TARGET: 전원 16석 도도도 소집';
-      } else {
-        const labels = routed.target_desks.map((id) => AGENT_SHORT_LABELS[id] || `#${id}`).join(', ');
-        routePreview.textContent = `TARGET: ${labels} (${routed.action === 'rest' ? '휴식' : '소집'})`;
+      if (muteBtn) {
+        const muted = video.muted;
+        muteBtn.textContent = muted ? '🔊 음소거 해제' : '🔇 음소거';
+        muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+        muteBtn.classList.toggle('is-muted', muted);
+        muteBtn.classList.toggle('is-unmuted', !muted);
       }
     };
 
-    const submitDirective = async (rawPrompt) => {
-      const prompt = (rawPrompt || '').trim();
-      if (!prompt) return;
+    if (playBtn) {
+      playBtn.addEventListener('click', () => {
+        if (video.paused) {
+          const p = video.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } else {
+          video.pause();
+        }
+      });
+    }
 
-      const localRouted = routeDirectorPrompt(prompt);
+    if (muteBtn) {
+      muteBtn.addEventListener('click', () => {
+        video.muted = !video.muted;
+        syncControls();
+      });
+    }
 
-      if (localBridgeActive && isLoopbackHost()) {
-        const dispatchMode = dispatchSelect ? dispatchSelect.value : 'inbox';
+    if (fsBtn) {
+      fsBtn.addEventListener('click', () => {
+        const target = video.parentElement || video;
+        if (document.fullscreenElement) {
+          if (document.exitFullscreen) document.exitFullscreen();
+          return;
+        }
+        if (video.requestFullscreen) {
+          video.requestFullscreen().catch(() => {});
+        } else if (target.requestFullscreen) {
+          target.requestFullscreen().catch(() => {});
+        } else if (video.webkitEnterFullscreen) {
+          video.webkitEnterFullscreen();
+        }
+      });
+    }
+
+    video.addEventListener('play', syncControls);
+    video.addEventListener('pause', syncControls);
+    video.addEventListener('volumechange', syncControls);
+    syncControls();
+  }
+
+  function setupIdeaInbox() {
+    const apiBase = resolveIdeaApiBase();
+    const form = document.getElementById('idea-inbox-form');
+    const authorInput = document.getElementById('idea-author-input');
+    const authorChips = Array.from(document.querySelectorAll('#inbox-author-chips .inbox-chip'));
+    const categoryChips = Array.from(document.querySelectorAll('#inbox-category-chips .inbox-chip'));
+    const textInput = document.getElementById('idea-text-input');
+    const charCount = document.getElementById('idea-char-count');
+    const feedbackEl = document.getElementById('idea-form-feedback');
+    const submitBtn = document.getElementById('idea-submit-btn');
+
+    const syncPill = document.getElementById('inbox-sync-pill');
+    const syncLed = document.getElementById('inbox-sync-led');
+    const syncText = document.getElementById('inbox-sync-text');
+    const apiCopyBtn = document.getElementById('inbox-api-copy-btn');
+    const bannerEl = document.getElementById('inbox-director-banner');
+
+    const filterBtns = Array.from(document.querySelectorAll('.inbox-filter-btn'));
+    const refreshBtn = document.getElementById('inbox-refresh-btn');
+    const copyAllBtn = document.getElementById('inbox-copy-all-btn');
+    const listEl = document.getElementById('idea-list');
+
+    if (!form || !listEl) return;
+
+    const apiEndpoint = `${apiBase}/api/ideas`;
+    if (apiCopyBtn) {
+      apiCopyBtn.textContent = `API: GET ${apiEndpoint}`;
+    }
+    if (bannerEl) {
+      bannerEl.innerHTML = '';
+      const span = document.createElement('span');
+      span.appendChild(document.createTextNode('총괄디렉터 직통: '));
+      const code = document.createElement('code');
+      code.textContent = `GET ${apiEndpoint}`;
+      span.appendChild(code);
+      span.appendChild(
+        document.createTextNode(' · 대표님이 “정원이 아이디어 확인해봐” 하시면 1초 만에 가져와 패치합니다.')
+      );
+      bannerEl.appendChild(span);
+    }
+
+    let selectedCategory = '밸런스';
+    let inboxFilter = 'all';
+    let ideas = [];
+    let isSyncing = false;
+
+    const loadCachedIdeas = () => {
+      try {
+        const raw = window.localStorage.getItem(IDEAS_STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_err) {
+        return [];
+      }
+    };
+
+    const saveCachedIdeas = (items) => {
+      try {
+        window.localStorage.setItem(IDEAS_STORAGE_KEY, JSON.stringify(items.slice(0, 200)));
+      } catch (_err) {
+        // ignore storage quota errors
+      }
+    };
+
+    const setSyncBadge = (mode, text) => {
+      if (!syncPill || !syncLed || !syncText) return;
+      syncPill.classList.remove('is-online', 'is-waking', 'is-offline');
+      if (mode === 'online') {
+        syncPill.classList.add('is-online');
+        syncLed.className = 'led led-working';
+      } else if (mode === 'waking') {
+        syncPill.classList.add('is-waking');
+        syncLed.className = 'led led-waking';
+      } else {
+        syncPill.classList.add('is-offline');
+        syncLed.className = 'led led-standby';
+      }
+      syncText.textContent = text;
+    };
+
+    const setFormFeedback = (tone, message) => {
+      if (!feedbackEl) return;
+      feedbackEl.classList.remove('is-ok', 'is-warn', 'is-err');
+      if (tone) feedbackEl.classList.add(`is-${tone}`);
+      feedbackEl.textContent = message;
+    };
+
+    const syncAuthorChipsFromInput = () => {
+      if (!authorInput) return;
+      const cur = authorInput.value.trim();
+      authorChips.forEach((chip) => {
+        chip.classList.toggle('is-selected', (chip.getAttribute('data-author') || '') === cur);
+      });
+      try {
+        if (cur) window.localStorage.setItem(IDEA_AUTHOR_STORAGE_KEY, cur);
+      } catch (_err) {
+        // ignore
+      }
+    };
+
+    try {
+      const savedAuthor = window.localStorage.getItem(IDEA_AUTHOR_STORAGE_KEY);
+      if (savedAuthor && authorInput) {
+        authorInput.value = savedAuthor;
+      }
+    } catch (_err) {
+      // ignore
+    }
+    syncAuthorChipsFromInput();
+
+    authorChips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const val = chip.getAttribute('data-author') || '';
+        if (authorInput) authorInput.value = val;
+        syncAuthorChipsFromInput();
+      });
+    });
+
+    if (authorInput) {
+      authorInput.addEventListener('input', syncAuthorChipsFromInput);
+    }
+
+    categoryChips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        selectedCategory = chip.getAttribute('data-category') || '밸런스';
+        categoryChips.forEach((c) => c.classList.toggle('is-selected', c === chip));
+      });
+    });
+
+    const updateCharCounter = () => {
+      if (!charCount || !textInput) return;
+      charCount.textContent = `${textInput.value.length} / 2000`;
+    };
+
+    if (textInput) {
+      textInput.addEventListener('input', updateCharCounter);
+      textInput.addEventListener('keydown', (ev) => {
+        if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
+          ev.preventDefault();
+          form.requestSubmit();
+        }
+      });
+      updateCharCounter();
+    }
+
+    const formatIdeaLine = (idea) => {
+      const ts = idea.created_kst || formatKstMinuteStr(idea.created_at);
+      const author = String(idea.author || '익명').trim() || '익명';
+      const category = String(idea.category || '일반').trim() || '일반';
+      const statusTag = idea.status === 'done' ? '[반영완료 ✓] ' : '';
+      const cleanBody = String(idea.text || '').replace(/\r?\n+/g, ' / ').trim();
+      return `- [${ts}] [${author} / ${category}] ${statusTag}${cleanBody}`;
+    };
+
+    const getAuthorBadgeClass = (author) => {
+      if (author.includes('정원')) return 'author-jw';
+      if (author.includes('정혁')) return 'author-jh';
+      if (author.includes('테스터')) return 'author-tester';
+      return '';
+    };
+
+    const updateCountsAndFilterUI = () => {
+      const openCount = ideas.filter((i) => i.status !== 'done').length;
+      const doneCount = ideas.filter((i) => i.status === 'done').length;
+      const map = [
+        ['inbox-count-all', ideas.length],
+        ['inbox-count-open', openCount],
+        ['inbox-count-done', doneCount]
+      ];
+      map.forEach(([id, val]) => {
+        const node = document.getElementById(id);
+        if (node) node.textContent = String(val);
+      });
+      filterBtns.forEach((btn) => {
+        const mode = btn.getAttribute('data-inbox-filter') || 'all';
+        const active = mode === inboxFilter;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    };
+
+    const renderIdeas = () => {
+      updateCountsAndFilterUI();
+      listEl.innerHTML = '';
+
+      const visible = ideas.filter((item) => {
+        if (inboxFilter === 'open') return item.status !== 'done';
+        if (inboxFilter === 'done') return item.status === 'done';
+        return true;
+      });
+
+      if (visible.length === 0) {
+        const empty = document.createElement('li');
+        empty.className = 'idea-empty-state';
+        const title = document.createElement('p');
+        title.className = 'idea-empty-title';
+        title.textContent =
+          ideas.length === 0
+            ? '아직 등록된 아이디어·피드백이 없습니다.'
+            : '선택한 필터에 해당하는 항목이 없습니다.';
+        const sub = document.createElement('p');
+        sub.className = 'idea-empty-sub mono';
+        sub.textContent =
+          ideas.length === 0
+            ? '왼쪽 메모창에 첫 피드백을 적고 [📩 아이디어함에 등록]을 눌러보세요!'
+            : '상단 [전체] 탭을 누르면 모든 항목을 볼 수 있습니다.';
+        empty.appendChild(title);
+        empty.appendChild(sub);
+        listEl.appendChild(empty);
+        return;
+      }
+
+      visible.forEach((idea) => {
+        const isDone = idea.status === 'done';
+        const isPending = Boolean(idea.pendingSync);
+
+        const li = document.createElement('li');
+        li.className = `idea-card${isDone ? ' is-done' : ''}${isPending ? ' is-pending' : ''}`;
+        li.setAttribute('data-idea-id', idea.id);
+
+        const meta = document.createElement('div');
+        meta.className = 'idea-card-meta';
+
+        const badges = document.createElement('div');
+        badges.className = 'idea-card-badges';
+
+        const authorBadge = document.createElement('span');
+        const extraAuthorCls = getAuthorBadgeClass(String(idea.author || ''));
+        authorBadge.className = `idea-author-badge${extraAuthorCls ? ` ${extraAuthorCls}` : ''}`;
+        authorBadge.textContent = idea.author || '익명';
+        badges.appendChild(authorBadge);
+
+        const catBadge = document.createElement('span');
+        catBadge.className = 'idea-cat-badge mono';
+        catBadge.textContent = idea.category || '일반';
+        badges.appendChild(catBadge);
+
+        const timeBadge = document.createElement('span');
+        timeBadge.className = 'idea-time-badge mono';
+        timeBadge.textContent = idea.created_kst || formatKstMinuteStr(idea.created_at);
+        badges.appendChild(timeBadge);
+
+        const rightBadges = document.createElement('div');
+        rightBadges.className = 'idea-card-badges';
+
+        if (isPending) {
+          const pendBadge = document.createElement('span');
+          pendBadge.className = 'idea-state-badge is-pending mono';
+          pendBadge.textContent = '로컬 대기 · 재전송 예정';
+          rightBadges.appendChild(pendBadge);
+        }
+
+        const stateBadge = document.createElement('span');
+        stateBadge.className = `idea-state-badge mono${isDone ? ' is-done' : ''}`;
+        stateBadge.textContent = isDone ? '반영완료 ✓' : '미반영';
+        rightBadges.appendChild(stateBadge);
+
+        meta.appendChild(badges);
+        meta.appendChild(rightBadges);
+
+        const bodyP = document.createElement('p');
+        bodyP.className = 'idea-card-text';
+        bodyP.textContent = idea.text || '';
+
+        const actions = document.createElement('div');
+        actions.className = 'idea-card-actions';
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'idea-act-btn mono';
+        copyBtn.textContent = '복사';
+        copyBtn.addEventListener('click', async () => {
+          const ok = await copyTextToClipboard(formatIdeaLine(idea));
+          if (ok) {
+            copyBtn.textContent = '복사됨 ✓';
+            copyBtn.classList.add('is-copied');
+            window.setTimeout(() => {
+              copyBtn.textContent = '복사';
+              copyBtn.classList.remove('is-copied');
+            }, 1400);
+          }
+        });
+
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = `idea-act-btn is-done-btn mono${isDone ? ' is-active' : ''}`;
+        toggleBtn.textContent = isDone ? '다시 열기' : '반영완료 ✓';
+        toggleBtn.addEventListener('click', () => handleToggleStatus(idea.id));
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'idea-act-btn is-del-btn mono';
+        delBtn.textContent = '삭제';
+        delBtn.addEventListener('click', () => handleDeleteIdea(idea.id));
+
+        actions.appendChild(copyBtn);
+        actions.appendChild(toggleBtn);
+        actions.appendChild(delBtn);
+
+        li.appendChild(meta);
+        li.appendChild(bodyP);
+        li.appendChild(actions);
+        listEl.appendChild(li);
+      });
+    };
+
+    const fetchWithTimeout = async (url, options = {}, timeoutMs = 22000) => {
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        window.clearTimeout(timer);
+      }
+    };
+
+    const pushPendingLocalIdeas = async () => {
+      const pending = ideas.filter((item) => item.pendingSync);
+      if (pending.length === 0) return;
+      for (const localItem of pending.slice().reverse()) {
         try {
-          const res = await fetch('/api/dispatch', {
+          const res = await fetchWithTimeout(
+            apiEndpoint,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                author: localItem.author,
+                category: localItem.category,
+                text: localItem.text
+              })
+            },
+            20000
+          );
+          if (!res.ok) continue;
+          const payload = await res.json();
+          if (payload && payload.ok && payload.idea) {
+            const idx = ideas.findIndex((i) => i.id === localItem.id);
+            if (idx >= 0) {
+              ideas[idx] = { ...payload.idea, pendingSync: false };
+            }
+          }
+        } catch (_err) {
+          // keep pending for next retry
+        }
+      }
+    };
+
+    const syncFromServer = async () => {
+      if (isSyncing) return;
+      isSyncing = true;
+      setSyncBadge('waking', '공유 서버 동기화 중...');
+
+      try {
+        await pushPendingLocalIdeas();
+        const res = await fetchWithTimeout(apiEndpoint, { cache: 'no-store' }, 22000);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data || data.ok !== true || !Array.isArray(data.ideas)) {
+          throw new Error('Unexpected payload');
+        }
+
+        const stillPending = ideas.filter((i) => i.pendingSync);
+        ideas = stillPending.concat(data.ideas.map((item) => ({ ...item, pendingSync: false })));
+        saveCachedIdeas(ideas);
+        renderIdeas();
+        setSyncBadge('online', `실시간 공유 연결됨 (${ideas.length}건)`);
+      } catch (_err) {
+        setSyncBadge('offline', '서버 절전/오프라인 · 로컬 백업 활성');
+      } finally {
+        isSyncing = false;
+      }
+    };
+
+    const handleToggleStatus = async (id) => {
+      const idx = ideas.findIndex((i) => i.id === id);
+      if (idx < 0) return;
+      const target = ideas[idx];
+      const nextStatus = target.status === 'done' ? 'open' : 'done';
+      target.status = nextStatus;
+      target.updated_at = new Date().toISOString();
+      saveCachedIdeas(ideas);
+      renderIdeas();
+
+      if (target.pendingSync || String(id).startsWith('local_')) {
+        return;
+      }
+
+      try {
+        const res = await fetchWithTimeout(
+          `${apiEndpoint}/${encodeURIComponent(id)}`,
+          {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: nextStatus })
+          },
+          18000
+        );
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ok && data.idea) {
+            const curIdx = ideas.findIndex((i) => i.id === id);
+            if (curIdx >= 0) ideas[curIdx] = { ...data.idea, pendingSync: false };
+            saveCachedIdeas(ideas);
+            renderIdeas();
+            setSyncBadge('online', `실시간 공유 연결됨 (${ideas.length}건)`);
+          }
+        }
+      } catch (_err) {
+        setSyncBadge('offline', '서버 연결 지연 · 로컬 상태 우선 반영됨');
+      }
+    };
+
+    const handleDeleteIdea = async (id) => {
+      const idx = ideas.findIndex((i) => i.id === id);
+      if (idx < 0) return;
+      const removed = ideas[idx];
+      ideas.splice(idx, 1);
+      saveCachedIdeas(ideas);
+      renderIdeas();
+
+      if (removed.pendingSync || String(id).startsWith('local_')) {
+        setFormFeedback('ok', '로컬 대기 항목을 삭제했습니다.');
+        return;
+      }
+
+      try {
+        const res = await fetchWithTimeout(
+          `${apiEndpoint}/${encodeURIComponent(id)}`,
+          { method: 'DELETE' },
+          18000
+        );
+        if (res.ok) {
+          setSyncBadge('online', `실시간 공유 연결됨 (${ideas.length}건)`);
+          setFormFeedback('ok', '공유 아이디어함에서 항목을 삭제했습니다.');
+        }
+      } catch (_err) {
+        setSyncBadge('offline', '서버 삭제 요청 대기 · 로컬 목록에서 제거됨');
+      }
+    };
+
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const rawText = textInput ? textInput.value.trim() : '';
+      if (!rawText) {
+        setFormFeedback('err', '등록할 아이디어 또는 피드백 내용을 입력해주세요.');
+        if (textInput) textInput.focus();
+        return;
+      }
+
+      const author = (authorInput ? authorInput.value.trim() : '') || '우정원';
+      const category = selectedCategory || '밸런스';
+      const nowIso = new Date().toISOString();
+      const tempId = `local_${Date.now()}_${Math.random().toString(16).slice(2, 6)}`;
+
+      const optimisticIdea = {
+        id: tempId,
+        author,
+        category,
+        text: rawText.slice(0, 2000),
+        status: 'open',
+        created_at: nowIso,
+        created_kst: formatKstMinuteStr(nowIso),
+        updated_at: nowIso,
+        pendingSync: true
+      };
+
+      ideas.unshift(optimisticIdea);
+      saveCachedIdeas(ideas);
+      renderIdeas();
+
+      if (textInput) {
+        textInput.value = '';
+        updateCharCounter();
+      }
+      if (submitBtn) submitBtn.disabled = true;
+      setFormFeedback('warn', '등록 중... (내 브라우저에 즉시 백업했고 공유 서버로 전송하고 있습니다)');
+
+      try {
+        const res = await fetchWithTimeout(
+          apiEndpoint,
+          {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              prompt,
-              dispatch_mode: dispatchMode,
-              sender: '임정혁(CEO)'
+              author,
+              category,
+              text: optimisticIdea.text
             })
-          });
-          if (res.ok) {
-            const resp = await res.json();
-            applyCommandToOffice(
-              {
-                scope: resp.scope || localRouted.scope,
-                action: resp.action || localRouted.action,
-                target_desks: resp.target_desks || localRouted.target_desks,
-                director_reply: resp.director_reply || localRouted.director_reply
-              },
-              prompt,
-              resp.log || null
-            );
-            if (input) {
-              input.value = '';
-              updateRoutePreview();
-            }
-            return;
-          }
-        } catch (_err) {
-          // Fall back gracefully to client simulator if bridge stopped
+          },
+          22000
+        );
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data || !data.ok || !data.idea) throw new Error('Invalid server reply');
+
+        const curIdx = ideas.findIndex((i) => i.id === tempId);
+        if (curIdx >= 0) {
+          ideas[curIdx] = { ...data.idea, pendingSync: false };
         }
+        saveCachedIdeas(ideas);
+        renderIdeas();
+        setSyncBadge('online', `실시간 공유 연결됨 (${ideas.length}건)`);
+        setFormFeedback('ok', '✅ 공유 아이디어함 등록 완료! 정혁·정원 화면에서 바로 확인할 수 있습니다.');
+      } catch (_err) {
+        setSyncBadge('offline', '서버 절전/오프라인 · 로컬 백업 저장됨');
+        setFormFeedback(
+          'warn',
+          '📌 로컬 백업에 안전 저장했습니다! Render 서버가 깨어나거나 [새로고침] 시 자동 전송됩니다.'
+        );
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
       }
+    });
 
-      applyCommandToOffice(localRouted, prompt, null);
-      if (input) {
-        input.value = '';
-        updateRoutePreview();
-      }
-    };
-
-    if (input) {
-      input.addEventListener('input', updateRoutePreview);
-      input.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Enter' && !ev.shiftKey) {
-          ev.preventDefault();
-          submitDirective(input.value);
-        }
-      });
-    }
-
-    if (form) {
-      form.addEventListener('submit', (ev) => {
-        ev.preventDefault();
-        if (input) submitDirective(input.value);
-      });
-    }
-
-    document.querySelectorAll('.quick-cmd-chip').forEach((chip) => {
-      chip.addEventListener('click', () => {
-        const cmd = chip.getAttribute('data-cmd') || chip.textContent || '';
-        if (input) {
-          input.value = cmd;
-          updateRoutePreview();
-        }
-        submitDirective(cmd);
+    filterBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        inboxFilter = btn.getAttribute('data-inbox-filter') || 'all';
+        renderIdeas();
       });
     });
 
-    setConsoleBridgeUI(false, null);
-    if (isLoopbackHost()) {
-      pollLocalBridge();
-      if (!localBridgeTimer) {
-        localBridgeTimer = window.setInterval(pollLocalBridge, 5000);
-      }
+    if (refreshBtn) {
+      refreshBtn.addEventListener('click', () => {
+        syncFromServer();
+      });
     }
+
+    if (copyAllBtn) {
+      const defaultCopyLabel = copyAllBtn.textContent;
+      copyAllBtn.addEventListener('click', async () => {
+        if (ideas.length === 0) {
+          setFormFeedback('warn', '복사할 아이디어가 아직 없습니다.');
+          return;
+        }
+        const markdown = ideas.map(formatIdeaLine).join('\n');
+        const ok = await copyTextToClipboard(markdown);
+        if (ok) {
+          copyAllBtn.textContent = `✅ 복사 완료! (${ideas.length}건)`;
+          copyAllBtn.classList.add('is-copied');
+          setFormFeedback('ok', `✅ ${ideas.length}건 전체 복사 완료! 총괄디렉터에게 바로 붙여넣기 하세요.`);
+          window.setTimeout(() => {
+            copyAllBtn.textContent = defaultCopyLabel;
+            copyAllBtn.classList.remove('is-copied');
+          }, 2000);
+        } else {
+          setFormFeedback('err', '클립보드 자동 복사가 차단되었습니다. 항목 텍스트를 직접 드래그해 복사해주세요.');
+        }
+      });
+    }
+
+    if (apiCopyBtn) {
+      const defaultApiLabel = apiCopyBtn.textContent;
+      apiCopyBtn.addEventListener('click', async () => {
+        const ok = await copyTextToClipboard(apiEndpoint);
+        if (ok) {
+          apiCopyBtn.textContent = '✅ API 주소 복사됨';
+          apiCopyBtn.classList.add('is-copied');
+          window.setTimeout(() => {
+            apiCopyBtn.textContent = defaultApiLabel;
+            apiCopyBtn.classList.remove('is-copied');
+          }, 1600);
+        }
+      });
+    }
+
+    ideas = loadCachedIdeas();
+    renderIdeas();
+    syncFromServer();
   }
 
   function setupInspectorSteppers() {
@@ -2642,16 +2864,17 @@
   async function init() {
     setupMobileMenu();
     setupLightbox();
+    setupTrailerPlayer();
     setupFilterButtons();
     setupInspectorSteppers();
     setupScrollSpy();
+    setupIdeaInbox();
 
     studioData = await loadStudioData();
     resolvePlayLinks(studioData);
     hydrateMeta(studioData);
     renderFloorplan(studioData);
     renderDeskPills(studioData);
-    setupCommandConsole();
 
     // Default active desk: #0 총괄디렉터
     selectDesk('0');
