@@ -142,6 +142,7 @@ var _mp_decay_pulse_t: float = 0.0
 var _p_gd_bar: ProgressBar
 var _p_gd_fill: StyleBoxFlat
 var _p_gd_val_lbl: Label
+var _p_awk_row: Control
 var _p_awk_bar: ProgressBar
 var _p_awk_fill: StyleBoxFlat
 var _p_awk_val_lbl: Label
@@ -1494,12 +1495,12 @@ func _refresh_command_sheet() -> void:
 			_cmd_sheet_title_lbl.text = "[%s × %s]" % [str(bmeta.get("name", "날렵이")), w_short]
 		if _player.body_morph_id == BODY_MORPH.BODY_AGILE:
 			rows = [
-				{"key": "C4 / C→X / X2", "move": "띄우기 시동! (상대 수직 상승)", "col": COL_TEXT},
-				{"key": "띄운 뒤 [V]", "move": "아쿠아 [V] 공중 추격!! (파바방!)", "col": COL_CYAN},
+				{"key": "C → C → C → C", "move": "고속 지상 연타 (띄우기·다운 X)", "col": COL_TEXT},
+				{"key": "D+X / C→X / X2", "move": "상디식 수직 올려차기! (띄우기)", "col": COL_ORANGE},
+				{"key": "띄운 뒤 [V]", "move": "아쿠아 [V] 공중 추격! (파바방!)", "col": COL_CYAN},
 				{"key": "X (꾹 · D꾹)", "move": ch_lbl, "col": COL_GOLD},
-				{"key": "공중 V+C/V+X", "move": "공중 3연타 → 추가 공중 바운딩!", "col": bcol},
-				{"key": "대시 C / X", "move": "그로기 슬라이딩 / 대시 띄우기", "col": COL_ORANGE},
-				{"key": "Z+C/X/XC", "move": "선택형 공중 변형 스킬 (MP)", "col": Color(0.76, 0.88, 1.0)},
+				{"key": "공중 V+C/V+X", "move": "공중 3연타 킥 → 뒤꿈치 바운딩!", "col": bcol},
+				{"key": "Z+C/X/XC", "move": "선택형 공중 발차기 스킬 (MP)", "col": Color(0.76, 0.88, 1.0)},
 			]
 		elif _player.body_morph_id == BODY_MORPH.BODY_HEAVY:
 			rows = [
@@ -2066,7 +2067,10 @@ func _refresh_hud() -> void:
 					_p_gd_val_lbl.text = "%d%%" % gd_pct
 					_p_gd_fill.bg_color = _guard_color(p_gd_ratio)
 
-			if _p_awk_bar:
+			var hide_awk_hud := (_player.body_morph_id != "" or _player.custom_lab_active)
+			if _p_awk_row:
+				_p_awk_row.visible = not hide_awk_hud
+			if _p_awk_bar and not hide_awk_hud:
 				var awk_max := _player.max_awakening_gauge
 				if awk_max != _hud_cache_p_awk_max:
 					_hud_cache_p_awk_max = awk_max
@@ -2104,7 +2108,7 @@ func _refresh_hud() -> void:
 					else:
 						_p_awk_fill.bg_color = Color(0.86, 0.42, 0.14)
 			if _p_awk_btn:
-				var awk_btn_vis := 1 if (not _player.is_awakened and _player.awakening_gauge >= _player.max_awakening_gauge) else 0
+				var awk_btn_vis := 1 if (not hide_awk_hud and not _player.is_awakened and _player.awakening_gauge >= _player.max_awakening_gauge) else 0
 				if awk_btn_vis != _hud_cache_p_awk_btn_vis:
 					_hud_cache_p_awk_btn_vis = awk_btn_vis
 					_p_awk_btn.visible = (awk_btn_vis == 1)
@@ -2515,10 +2519,11 @@ func _build_in_match_hud(parent: Control) -> void:
 	lv.add_child(gd_row["container"])
 
 	var awk_row := _make_slim_bar_row("AWK", COL_ORANGE, 8, true, 30, true)
+	_p_awk_row = awk_row["container"]
 	_p_awk_bar = awk_row["bar"]
 	_p_awk_fill = awk_row["fill"]
 	_p_awk_val_lbl = awk_row["val"]
-	lv.add_child(awk_row["container"])
+	lv.add_child(_p_awk_row)
 
 	_p_awk_btn = _make_compact_pill_btn("[Q] 각성 발동!", COL_ORANGE)
 	_p_awk_btn.custom_minimum_size = Vector2(0, 22)

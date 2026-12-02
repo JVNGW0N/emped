@@ -2001,7 +2001,9 @@ func update_pose(
 	_update_face_expression(state, face_hit_k, eff_attack_phase)
 	if _hero_gimmick_rig != null:
 		var atk_hit_k: String = _hit_reaction_kind if (_hit_reaction_timer > 0.0 and state != 4) else ""
-		var sp_g: String = _get_lol_stance_profile(_active_acc_id)
+		var suppress_legacy_gimmick: bool = (_body_morph_id != "" or _custom_modular_active)
+		var gimmick_acc_id: int = -1 if suppress_legacy_gimmick else _active_acc_id
+		var sp_g: String = "" if suppress_legacy_gimmick else _get_lol_stance_profile(_active_acc_id)
 		var b_xf: Transform3D = body_pivot.transform if body_pivot != null else Transform3D.IDENTITY
 		var sh_r: Vector3 = _get_gimmick_bone_local(_gimmick_bone_arm_r, Vector3(-0.20, 1.38, 0.04)) + Vector3(0.0, -0.04, 0.08)
 		var sh_l: Vector3 = _get_gimmick_bone_local(_gimmick_bone_arm_l, Vector3(0.20, 1.38, 0.04)) + Vector3(0.0, -0.04, 0.08)
@@ -2018,7 +2020,7 @@ func update_pose(
 			_anim_time,
 			b_xf,
 			state,
-			_active_acc_id,
+			gimmick_acc_id,
 			sp_g,
 			eff_attack_phase,
 			eff_phase_prog,
@@ -2055,6 +2057,7 @@ func _update_glb_pose(
 	var is_sword_wep: bool = weapon_archetype in SWORD_ARCHETYPES
 	if _choreographer != null:
 		_choreographer.stance_profile = _resolve_active_stance_profile()
+		_choreographer.body_morph_profile = _body_morph_id
 	var resolved_style: String = ""
 	if state == 4:
 		resolved_style = MOTION_CHOREOGRAPHER.resolve_motion_style(motion_style, attack_id, weapon_archetype, combo_step, state)
@@ -4011,6 +4014,7 @@ func apply_body_morph_visuals(body_id: String, held_item_visual: Node3D = null, 
 	_built_ornament_style_id = -999
 	if _choreographer != null:
 		_choreographer.stance_profile = _resolve_active_stance_profile()
+		_choreographer.body_morph_profile = _body_morph_id
 
 	var sockets: Dictionary = {
 		"left_hand": left_hand_attach,

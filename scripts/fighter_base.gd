@@ -1133,6 +1133,8 @@ func equip_body_morph(body_id: String, reset_resources: bool = false) -> void:
 		cs.height = height
 		collision_shape.position.y = height * 0.5
 	recompute_resource_caps(reset_resources, not reset_resources)
+	awakening_gauge = 0.0
+	awakening_used_this_round = false
 	if sd_rig:
 		sd_rig.apply_body_morph_visuals(body_id, held_item_visual, body_weapon_id)
 	stats_changed.emit()
@@ -2010,7 +2012,7 @@ func reset_for_match(spawn_pos: Vector3, face_dir: Vector3) -> void:
 	if is_awakened:
 		_end_awakening()
 	awakening_used_this_round = false
-	awakening_gauge = 100.0 if training_infinite_mp else 0.0
+	awakening_gauge = 100.0 if (training_infinite_mp and body_morph_id == "") else 0.0
 	held_item_type = -1
 	held_item_durability = 0
 	_rebuild_held_item_visual()
@@ -2562,7 +2564,11 @@ func _physics_process(delta: float) -> void:
 		if mp < max_mp:
 			mp = max_mp
 			_hud_dirty = true
-		if not is_awakened and awakening_gauge < 100.0:
+		if body_morph_id != "":
+			if awakening_gauge > 0.0:
+				awakening_gauge = 0.0
+				_hud_dirty = true
+		elif not is_awakened and awakening_gauge < 100.0:
 			awakening_gauge = 100.0
 			_hud_dirty = true
 	elif state != State.DEAD:
@@ -3262,7 +3268,7 @@ func _sample_trail_segment(is_secondary: bool) -> Array[Vector3]:
 
 	var is_kick_move := (
 		sock == "right_foot" or sock == "left_foot"
-		or mstyle in ["roundhouse_kick", "air_dive_kick"]
+		or mstyle in ["roundhouse_kick", "air_dive_kick", "sky_kick_launch", "aqua_rising_launch"]
 		or (arch == "fist" and move_id in SDCharacterRig.ATTACK_KICK_IDS)
 		or (accessory_id == CharacterStyleData.AccessoryId.LOL_LEESIN and (move_id in ["c3", "c4", "c5", "x2", "d_x", "air_c", "air_x", "aim_leesin_q2", "leesin_dragon_kick", "leesin_resonating_drop"] or move_id.begins_with("awk_z_leesin") or move_id.begins_with("awk_j_z_leesin")))
 	)
@@ -3396,7 +3402,8 @@ func _apply_rig_hit_reaction(kind: String, world_hit_dir: Vector3, intensity: fl
 		sd_rig.call("sync_hit_seq", hit_reaction_seq)
 
 func try_activate_awakening() -> bool:
-	if custom_lab_active or is_dead_or_respawning:
+	# Wave 22: Disable Awakening completely in 3-Body mode until basic combat & weapon morphs are finalized
+	if custom_lab_active or body_morph_id != "" or is_dead_or_respawning:
 		return false
 	if not (state in [State.IDLE, State.MOVE, State.AIMING, State.DASH, State.BRAKE, State.GUARD]):
 		return false
@@ -4209,6 +4216,12 @@ func try_jump() -> void:
 		SfxHelper.play(vfx_parent, "ukemi", -6.0)
 		return
 
+	if state == State.CHARGING and _charge_elapsed < CHARGE_BREAK_TIME * 0.60:
+		state = State.IDLE
+		_charge_elapsed = 0.0
+		_charge_ready_pinged = false
+		_charge_telegraph_spawned = false
+
 	if state == State.ATTACK and is_on_floor():
 		if _can_jump_cancel_now():
 			var hit_just := _is_just_frame_window_open()
@@ -4222,7 +4235,8 @@ func try_jump() -> void:
 				_trigger_just_frame_cancel(0.45)
 			else:
 				_just_frame_hit_elapsed = -1.0
-			VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.0, 0.0), "JUMP CANCEL!", Color(0.55, 0.94, 1.0), 0.65)
+			if not (body_morph_id != "" and is_instance_valid(_find_nearby_airborne_stunned_enemy(6.6))):
+				VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.0, 0.0), "JUMP CANCEL!", Color(0.55, 0.94, 1.0), 0.65)
 			state = State.IDLE
 		else:
 			_buffered_input = "jump"
@@ -4445,8 +4459,8 @@ func try_weak_attack() -> void:
 		_start_guard_counter()
 		return
 
-	# 1) Chase follow-up takes priority over floor pickups, unless finishing remaining steps of a grounded C chain!
-	if _chase_window_timer > 0.0 and is_instance_valid(_chase_target) and not _chase_target.is_dead_or_respawning:
+	# 1) Legacy chase follow-up (disabled in 3-Body mode so manual [V] handles Aqua air-chase, never auto-teleport on C!)
+	if body_morph_id == "" and _chase_window_timer > 0.0 and is_instance_valid(_chase_target) and not _chase_target.is_dead_or_respawning:
 		var mid_ground_c_chain := is_on_floor() and _combo_kind == "c" and _combo_reset_timer > 0.0 and _combo_step > 0
 		if not mid_ground_c_chain or (not _chase_target.is_on_floor() and _chase_target.position.y > 0.45):
 			_execute_chase_followup()
@@ -4508,6 +4522,11 @@ func try_strong_attack() -> void:
 		velocity.x = 0.0
 		velocity.z = 0.0
 		state = State.IDLE
+	if state == State.CHARGING and _charge_elapsed < CHARGE_BREAK_TIME * 0.55:
+		state = State.IDLE
+		_charge_elapsed = 0.0
+		_charge_ready_pinged = false
+		_charge_telegraph_spawned = false
 	if state == State.ATTACK:
 		if _can_chain_cancel_now("x"):
 			var hit_just := _is_just_frame_window_open()
@@ -4551,9 +4570,9 @@ func try_strong_attack() -> void:
 		_start_move(_get_cx_branch_move(c_step_used), "cx_branch")
 		return
 
-	# Air chase follow-up if launcher sent enemy airborne! (In 3-Body mode when ALREADY airborne, fire air_x directly so V+C -> V+X bound chains cleanly!)
-	if _chase_window_timer > 0.0 and is_instance_valid(_chase_target) and not _chase_target.is_dead_or_respawning:
-		if not (body_morph_id != "" and not is_on_floor()) and (not is_on_floor() or (not _chase_target.is_on_floor() and _chase_target.position.y > 0.55)):
+	# Air chase follow-up (Legacy roster ONLY — in 3-Body mode manual [V] handles Aqua air-chase, never auto-teleport on C/X!)
+	if body_morph_id == "" and _chase_window_timer > 0.0 and is_instance_valid(_chase_target) and not _chase_target.is_dead_or_respawning:
+		if not is_on_floor() or (not _chase_target.is_on_floor() and _chase_target.position.y > 0.55):
 			_chase_kind = "x"
 			_execute_chase_followup()
 			return
@@ -4775,6 +4794,14 @@ func _is_cancelable_for_special(is_ultimate_special: bool) -> bool:
 func _get_attack_timings() -> Vector3:
 	if _active_move.is_empty():
 		return Vector3(0.14, 0.18, 0.28)
+	if body_morph_id != "":
+		# Wave 22: Crisp Lost Saga combat cadence for 3-Body mode (zero sluggishness on rapid C/X chains!)
+		var bm_spd: float = clampf(float(style_cfg.get("atk_speed_mult", 1.0)) * (1.0 + pve_cdr * 0.35), 0.72, 1.25)
+		return Vector3(
+			maxf(float(_active_move.get("windup", 0.08)) / bm_spd, 0.052),
+			maxf((float(_active_move.get("active", 0.13)) * 1.05) / bm_spd, 0.095),
+			maxf(float(_active_move.get("recovery", 0.19)) / bm_spd, 0.140)
+		)
 	var spd_mult: float = clampf(float(style_cfg.get("atk_speed_mult", 1.0)) * (1.0 + pve_cdr * 0.35), 0.35, 1.05)
 	return Vector3(
 		maxf((float(_active_move.get("windup", 0.10)) * ATTACK_TEMPO_SCALE) / spd_mult, 0.105),
@@ -4829,10 +4856,16 @@ func _can_chain_cancel_now(_next_kind: String) -> bool:
 		var ax_ratio := float(prof.get("air_x_cancel_ratio", 0.28))
 		return _attack_elapsed >= windup + active + recovery * (ax_ratio if _attack_landed_this_move else 0.40)
 	if _attack_landed_this_move:
-		var hits_finished := (_attack_hit_done if total_hits <= 1 else (_multi_hit_stage >= total_hits))
+		var hits_finished := (_attack_hit_done if (_special_mode == "" or total_hits <= 1) else (_multi_hit_stage >= total_hits))
+		if body_morph_id != "":
+			if hits_finished and (_is_just_frame_window_open() or _attack_elapsed >= windup + active * 0.42):
+				return true
+			return _attack_elapsed >= windup + active + recovery * 0.12
 		if hits_finished and (_is_just_frame_window_open() or _attack_elapsed >= windup + active * 0.78):
 			return true
 		return _attack_elapsed >= windup + active + recovery * hit_ratio
+	if body_morph_id != "":
+		return _attack_elapsed >= windup + active * 0.88
 	return _attack_elapsed >= windup + active + recovery * 0.34
 
 func _can_special_cancel_now(is_ultimate_special: bool) -> bool:
@@ -5540,7 +5573,7 @@ func _start_move(move: Dictionary, kind_tag: String) -> void:
 		_special_mode = "air_dive"
 	elif kind_tag == "air_c" and style_id == CharacterStyleData.StyleId.ESPER:
 		_special_mode = "esper_air_c"
-	elif kind_tag == "air_c" and style_id == CharacterStyleData.StyleId.BRAWLER and not bool(_active_move.get("spawns_projectile", false)):
+	elif kind_tag == "air_c" and (style_id == CharacterStyleData.StyleId.BRAWLER or body_morph_id == BODY_MORPH.BODY_AGILE) and not bool(_active_move.get("spawns_projectile", false)):
 		_special_mode = "brawler_air_c"
 	_begin_attack_state()
 
@@ -5813,7 +5846,8 @@ func _process_chase_dash(delta: float) -> void:
 			else:
 				_start_move(cc, "c_chase")
 		else:
-			var x_chases: Array = style_cfg.get("x_chase", [])
+			var raw_xc: Variant = style_cfg.get("x_chase", [])
+			var x_chases: Array = raw_xc if raw_xc is Array else ([raw_xc] if raw_xc is Dictionary else [])
 			if _chase_step >= 0 and _chase_step < x_chases.size():
 				var mv: Dictionary = x_chases[_chase_step]
 				_chase_step += 1
@@ -6331,10 +6365,13 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		while _multi_hit_stage < ac_hits and active_progress >= float(_multi_hit_stage) / float(ac_hits):
 			var is_fin_ac := (_multi_hit_stage == ac_hits - 1)
 			_multi_hit_stage += 1
+			if body_morph_id == BODY_MORPH.BODY_AGILE and not is_on_floor():
+				# Buoy agile fighter cleanly alongside juggled opponent during mid-air 3-hit Sanji kick flurry!
+				velocity.y = maxf(velocity.y, 3.8 if not is_fin_ac else 2.2)
 			_spawn_attack_vfx()
 			var sub_d := float(_active_move.get("damage", 3.2)) / float(ac_hits) if body_morph_id != "" else (1.7 if is_fin_ac else 1.5)
-			var sub_kbv := (float(_active_move.get("kb_vert", 4.8)) if is_fin_ac else 3.2) if body_morph_id != "" else (2.2 if is_fin_ac else 1.8)
-			var sub_stun := (float(_active_move.get("hitstun", 0.86)) if is_fin_ac else 0.56) if body_morph_id != "" else (0.50 if is_fin_ac else 0.38)
+			var sub_kbv := (float(_active_move.get("kb_vert", 4.8)) if is_fin_ac else 3.4) if body_morph_id != "" else (2.2 if is_fin_ac else 1.8)
+			var sub_stun := (float(_active_move.get("hitstun", 0.86)) if is_fin_ac else 0.50) if body_morph_id != "" else (0.50 if is_fin_ac else 0.38)
 			_perform_move_basic_hit(is_fin_ac, sub_d, ac_kbh if is_fin_ac else minf(ac_kbh, 0.45), sub_kbv, sub_stun, is_fin_ac and body_morph_id != "", _active_move["fx_color"], false, false, false, 8.0)
 		return
 
@@ -6342,7 +6379,9 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		if not _attack_hit_done:
 			var bounce_flag: bool = bool(_active_move.get("causes_bounce", false))
 			var bounce_v: float = float(_active_move.get("bounce_vy", 8.2))
-			var hit_landed := _perform_melee_check(_active_move["radius"], _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], _active_move["is_strong_mp"], false, _active_move["fx_color"], false, true, 0.0, bounce_flag, bounce_v)
+			var air_kd: bool = bool(_active_move.get("causes_knockdown", body_morph_id == ""))
+			var air_chase: bool = bool(_active_move.get("opens_chase", false))
+			var hit_landed := _perform_melee_check(_active_move["radius"], _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], _active_move["is_strong_mp"], air_chase, _active_move["fx_color"], false, air_kd, 0.0, bounce_flag, bounce_v)
 			if hit_landed or is_on_floor():
 				_attack_hit_done = true
 				_combo_kind = "c"
@@ -6351,7 +6390,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 				_spawn_attack_vfx()
 				VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.15, 0.0), _active_move["fx_color"], 0.4, 3.6, 0.24)
 				if is_on_floor() and not hit_landed:
-					_perform_melee_check(_active_move["radius"], _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], _active_move["is_strong_mp"], false, _active_move["fx_color"], false, true, 0.0, bounce_flag, bounce_v)
+					_perform_melee_check(_active_move["radius"], _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], _active_move["is_strong_mp"], air_chase, _active_move["fx_color"], false, air_kd, 0.0, bounce_flag, bounce_v)
 				elif not is_on_floor():
 					velocity.y = minf(velocity.y, -12.0)
 				_attack_elapsed = windup + active
@@ -8036,7 +8075,7 @@ func _spawn_attack_vfx() -> void:
 
 	# Wave 21: Unmistakable signature VFX on EVERY basic air-launcher, ground-bounce, and ground-slam attack!
 	var vfx_ms := str(_active_move.get("motion_style", ""))
-	if vfx_ms == "aqua_rising_launch" or vfx_ms == "sky_upper_launch":
+	if vfx_ms == "aqua_rising_launch" or vfx_ms == "sky_upper_launch" or vfx_ms == "sky_kick_launch":
 		VfxHelper.spawn_rising_launch_vortex(vfx_parent, global_position + facing_dir * 0.78, col, 1.18)
 		VfxHelper.spawn_slash_arc_exact(vfx_parent, waist_pos + facing_dir * 0.80, facing_dir, col, maxf(eff_rad, 2.35), 0.24, 90.0, "lightning_haki")
 		if camera_rig:
@@ -8516,8 +8555,8 @@ func receive_hit(
 		else:
 			is_guarding = true
 
-	# Awakening charges ONLY from taking hits / blocking attacks (0.65x guarded, 1.55x unguarded), 1/round cap
-	if not is_awakened and not awakening_used_this_round and not training_infinite_mp:
+	# Awakening charges ONLY from taking hits / blocking attacks (0.65x guarded, 1.55x unguarded), 1/round cap (disabled in 3-Body mode)
+	if body_morph_id == "" and not is_awakened and not awakening_used_this_round and not training_infinite_mp:
 		var awk_mult := 0.65 if is_guarding else 1.55
 		awakening_gauge = minf(100.0, awakening_gauge + damage * awk_mult * pve_awk_gain_mult)
 

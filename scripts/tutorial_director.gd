@@ -52,10 +52,10 @@ const STEP_DEFS: Array[Dictionary] = [
 	{
 		"step": 6,
 		"total": 6,
-		"title": "체형 D꾹 강타 & 각성",
-		"keycaps": ["X (꾹)", "Q"],
-		"desc": "[X] 키를 꾹 눌러 체형 D꾹(아쿠아 띄우기/땅찍)을 발동한 뒤, [Q] 키로 각성하세요!",
-		"hint": "Tip. 날렵이는 X꾹/타격→V로 공중시동, 평범이는 바운딩, 뚱이는 세비지 땅찍이 나갑니다!",
+		"title": "체형 D꾹 강타 (시그니처)",
+		"keycaps": ["X (꾹)", "→ V"],
+		"desc": "[X] 키를 꾹 눌러 체형 D꾹(상디식 올려차기/바운딩/세비지 땅찍)을 발동하세요!",
+		"hint": "Tip. 날렵이는 D+X/X꾹 올려차기 후 [V]로 공중 추격, 평범이는 바운딩, 뚱이는 세비지 땅찍!",
 	},
 ]
 
@@ -173,7 +173,10 @@ func _enter_step(idx: int) -> void:
 			_step6_start_acc = int(_player.accessory_id)
 			_step6_start_sq_ver = _player.squad_version
 			_player.awakening_used_this_round = false
-			_player.awakening_gauge = 100.0
+			if _player.body_morph_id == "":
+				_player.awakening_gauge = 100.0
+			else:
+				_player.awakening_gauge = 0.0
 			_player.stats_changed.emit()
 
 	if is_instance_valid(_dummy):
@@ -226,6 +229,8 @@ func _build_progress_text() -> String:
 		4:
 			return "[Z] 누른 채 [C] 또는 [X] 스킬 발동 대기" if not _step5_skill_cast else "락온 스킬 발동 완료!"
 		5:
+			if is_instance_valid(_player) and _player.body_morph_id != "":
+				return "체형 D꾹 발동 완료!" if _step6_tagged else "[X] 키를 꾹 눌러 체형 D꾹 강타 발동 대기"
 			var t_s := "동료 교체 완료" if _step6_tagged else "[F2] 또는 [2] 용병 교체 대기"
 			var a_s := "각성 변신 완료" if _step6_awakened else "[Q] 각성 대기"
 			return "%s  ·  %s" % [t_s, a_s]
@@ -408,9 +413,11 @@ func _tick_step5() -> void:
 
 
 func _tick_step6() -> void:
-	_player.awakening_used_this_round = false
-	if not _player.is_awakened:
-		_player.awakening_gauge = 100.0
+	var is_body_morph := _player.body_morph_id != ""
+	if not is_body_morph:
+		_player.awakening_used_this_round = false
+		if not _player.is_awakened:
+			_player.awakening_gauge = 100.0
 	var mv_id := str(_player._active_move.get("id", ""))
 	if (
 		_player.state == FighterBase.State.CHARGING
@@ -421,6 +428,10 @@ func _tick_step6() -> void:
 		or _player.squad_version != _step6_start_sq_ver
 	):
 		_step6_tagged = true
+	if is_body_morph:
+		if _step6_tagged and _player.state != FighterBase.State.CHARGING:
+			_mark_current_step_done()
+		return
 	if _player.is_awakened:
 		_step6_awakened = true
 	if _step6_tagged and _step6_awakened:

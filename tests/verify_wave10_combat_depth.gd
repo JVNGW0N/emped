@@ -172,6 +172,7 @@ func _run_all() -> void:
 	# 3. MP Economy Overhaul (0 Start/Respawn, 0 Passive/Def, +2.5/+3.0/+1.5/OTG+3.0, 0 Special/Proj, 6s Decay)
 	# ==================================================================
 	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
 	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
 	var start_mp_zero := is_equal_approx(player.mp, 0.0) and is_equal_approx(enemy.mp, 0.0)
 	player.mp = 33.0
@@ -196,6 +197,7 @@ func _run_all() -> void:
 
 	# Basic hit rewards: Weak +2.5, Strong +3.0, Guard Pressure +1.5, OTG Down Hit +3.0, Special/Proj +0.0
 	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
 	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
 	player.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
 	enemy.max_hp = 300.0
@@ -215,6 +217,7 @@ func _run_all() -> void:
 	await _step(35)
 
 	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
 	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
 	(enemy as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_GUARD)
 	await _step(4)
@@ -227,6 +230,7 @@ func _run_all() -> void:
 	(enemy as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
 	enemy.try_guard(false)
 	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
 	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
 	await _step(4)
 	enemy.state = FighterBase.State.DOWNED
@@ -314,6 +318,7 @@ func _run_all() -> void:
 	# ==================================================================
 	# Measure late timing (>0.085s) must NOT trigger Just-Frame
 	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
 	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
 	player.equip_accessory(CharacterStyleData.AccessoryId.WIND_KATANA)
 	player.reset_combo_lab_records()
@@ -330,6 +335,7 @@ func _run_all() -> void:
 
 	# Clean reset for Beginner route C->C->C->X (waiting past 0.12s each step so no accidental JUST!)
 	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
 	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
 	player.equip_accessory(CharacterStyleData.AccessoryId.WIND_KATANA)
 	player.reset_combo_lab_records()
@@ -354,6 +360,7 @@ func _run_all() -> void:
 
 	# Technical Route A (Wind Katana): C1 -> JUST! C2 -> JUST! Dash Cancel -> D+C -> JUST! Jump Cancel -> V+X (+ OTG follow-up when downed!)
 	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
 	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
 	player.equip_accessory(CharacterStyleData.AccessoryId.WIND_KATANA)
 	player.reset_combo_lab_records()
@@ -408,6 +415,7 @@ func _run_all() -> void:
 	# Also verify pure 5-move non-OTG Just-Frame + Jump Cancel ceiling on FLAME_GAUNTLET:
 	# Beginner (C->C->C->X) vs Technical (C1 -> JUST! C2 -> JUST! Dash Cancel -> D+C -> JUST! Jump Cancel -> V+X)
 	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
 	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
 	player.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
 	player.reset_combo_lab_records()
@@ -429,6 +437,7 @@ func _run_all() -> void:
 	var flame_beg_dmg := 300.0 - enemy.hp
 
 	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
 	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
 	player.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
 	player.reset_combo_lab_records()
@@ -463,6 +472,7 @@ func _run_all() -> void:
 
 	# Verify IPS forced knockdown at >=5 hits still works cleanly (no infinite!)
 	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
 	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
 	enemy.max_hp = 300.0
 	enemy.hp = 300.0

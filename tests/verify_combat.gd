@@ -1716,6 +1716,7 @@ func _run_all() -> void:
 	enemy.training_infinite_mp = false
 	player.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
 	player.equip_accessory(CharacterStyleData.AccessoryId.OP_KAIDO)
+	enemy.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
 	player.awakening_gauge = 0.0
 	enemy.awakening_gauge = 0.0
 	await _step(3)
@@ -2036,12 +2037,16 @@ func _run_all() -> void:
 	enemy.max_hp = 200.0
 	enemy.hp = 200.0
 	await _step(4)
-	var gloves_agile_style: String = str(BODY_MORPH.get_body_weapon_config(BODY_MORPH.BODY_AGILE, BODY_MORPH.WEAPON_GLOVES)["c_combo"][3]["motion_style"])
+	var gloves_agile_cfg: Dictionary = BODY_MORPH.get_body_weapon_config(BODY_MORPH.BODY_AGILE, BODY_MORPH.WEAPON_GLOVES)
+	var gloves_agile_c4: Dictionary = gloves_agile_cfg["c_combo"][3]
+	var gloves_agile_launch_style: String = str(gloves_agile_cfg["dash_x"]["motion_style"])
 	var gloves_bal_style: String = str(BODY_MORPH.get_body_weapon_config(BODY_MORPH.BODY_BALANCED, BODY_MORPH.WEAPON_GLOVES)["c_combo"][3]["motion_style"])
 	var gloves_hvy_style: String = str(BODY_MORPH.get_body_weapon_config(BODY_MORPH.BODY_HEAVY, BODY_MORPH.WEAPON_GLOVES)["c_combo"][2]["motion_style"])
 	var sword_hvy_arch: String = str(BODY_MORPH.get_body_weapon_config(BODY_MORPH.BODY_HEAVY, BODY_MORPH.WEAPON_SWORD)["weapon_archetype"])
 	var morph_3x3_distinct: bool = (
-		gloves_agile_style == "sky_upper_launch"
+		str(gloves_agile_c4["motion_style"]) == "roundhouse_kick"
+		and float(gloves_agile_c4.get("kb_vert", 0.0)) <= 0.1
+		and gloves_agile_launch_style == "sky_kick_launch"
 		and gloves_bal_style == "bounce_axe_slam"
 		and gloves_hvy_style == "savage_ground_slam"
 		and sword_hvy_arch == "heavy"
@@ -2105,10 +2110,8 @@ func _run_all() -> void:
 	player.state = FighterBase.State.IDLE
 	player.awakening_gauge = 100.0
 	player.awakening_used_this_round = false
-	var bm_awk1_ok := player.try_activate_awakening() and player.awakening_stage == 1
-	player._awakening_stage_lock = 0.0
-	var bm_awk2_blocked := (not player.try_activate_awakening()) and player.awakening_stage == 1 and player.sd_rig._awakening_form == "core_aura"
-	player._end_awakening()
+	# Wave 22: Awakening is completely disabled in 3-Body mode!
+	var bm_awk_disabled_ok := (not player.try_activate_awakening()) and (not player.is_awakened)
 	player.equip_body_weapon(BODY_MORPH.WEAPON_BARE, true)
 	_assert(
 		morph_3x3_distinct
@@ -2118,13 +2121,117 @@ func _run_all() -> void:
 		and manual_v_peak_y >= 1.2
 		and tekken_air_bound_ok
 		and hvy_sword_d_dmg >= 10.5
-		and bm_awk1_ok
-		and bm_awk2_blocked,
+		and bm_awk_disabled_ok,
 		"wave21_shared_weapons_manual_v_aqua_chase_tekken_bound_and_no_ip_awk_leak",
-		"3x3=%s grnd=%s foe_y=%.2f mv=%s/%.2f bnd=%s hvy_sw=%.1f awk=%s/%s" % [
+		"3x3=%s grnd=%s foe_y=%.2f mv=%s/%.2f bnd=%s hvy_sw=%.1f awk_off=%s" % [
 			str(morph_3x3_distinct), str(stayed_grounded_on_launch), launch_enemy_peak_y,
 			str(manual_v_fired), manual_v_peak_y, str(tekken_air_bound_ok),
-			hvy_sword_d_dmg, str(bm_awk1_ok), str(bm_awk2_blocked)
+			hvy_sword_d_dmg, str(bm_awk_disabled_ok)
+		]
+	)
+
+	# 62D) Wave 22 Live-Bug Regressions:
+	# (a) Agile C-C-C-C across all 3 weapons = crisp ground flurry (NO launch, NO knockdown!)
+	var agile_cccc_clean := true
+	var agile_cccc_dbg := ""
+	for w_id in BODY_MORPH.WEAPON_ORDER:
+		player.equip_body_morph(BODY_MORPH.BODY_AGILE, true)
+		player.equip_body_weapon(w_id, true)
+		enemy.equip_body_morph(BODY_MORPH.BODY_BALANCED, true)
+		enemy.equip_body_weapon(BODY_MORPH.WEAPON_BARE, true)
+		player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+		enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
+		(enemy as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
+		enemy._ai_attack_cooldown = 999.0
+		enemy.max_hp = 200.0
+		enemy.hp = 200.0
+		await _step(4)
+		var peak_ey := 0.0
+		for _hit_i in 4:
+			player.try_weak_attack()
+			for _sf in 11:
+				await _step(1)
+				peak_ey = maxf(peak_ey, enemy.global_position.y)
+		await _step(6)
+		var dmg_4 := 200.0 - enemy.hp
+		var ok_w := (dmg_4 >= 5.0 and enemy.state != FighterBase.State.DOWNED and not enemy._pending_knockdown and peak_ey < 0.45)
+		if not ok_w:
+			agile_cccc_clean = false
+			agile_cccc_dbg += "%s(dmg=%.1f,st=%d,kd=%s,ey=%.2f) " % [w_id, dmg_4, int(enemy.state), str(enemy._pending_knockdown), peak_ey]
+
+	# (b) Agile D+X Sanji Sky-Kick -> rapid X mash NEVER crashes/locks in CHASE_DASH or CHARGING + manual V -> V+C 3-hit air kicks!
+	player.equip_body_morph(BODY_MORPH.BODY_AGILE, true)
+	player.equip_body_weapon(BODY_MORPH.WEAPON_BARE, true)
+	player.reset_for_match(Vector3(-1.2, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
+	enemy.hp = 200.0
+	await _step(4)
+	player.state = FighterBase.State.DASH
+	player.try_strong_attack() # D+X sky_kick_launch!
+	var dx_peak_y := 0.0
+	var air_c_dmg_before := 200.0
+	var air_c_fired := false
+	for _df in 46:
+		await _step(1)
+		dx_peak_y = maxf(dx_peak_y, enemy.global_position.y)
+		if not air_c_fired and enemy.global_position.y >= 1.05 and player._attack_landed_this_move:
+			player.try_jump()
+			await _step(10)
+			air_c_dmg_before = enemy.hp
+			player.try_weak_attack() # V+C brawler_air_c 3-hit kick flurry!
+			air_c_fired = true
+	await _step(18)
+	var air_c_landed := air_c_fired and (enemy.hp < air_c_dmg_before - 0.5)
+	# Rapid X mash right after launch NEVER locks in CHASE_DASH or CHARGING
+	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
+	enemy.hp = 200.0
+	await _step(4)
+	player.state = FighterBase.State.DASH
+	player.try_strong_attack()
+	var x_mash_stuck := false
+	for _xm in 18:
+		await _step(3)
+		player.try_strong_attack()
+		if player.state == FighterBase.State.CHASE_DASH:
+			x_mash_stuck = true
+	await _step(36)
+	if player.state in [FighterBase.State.CHASE_DASH, FighterBase.State.CHARGING]:
+		x_mash_stuck = true
+
+	# (c) Balanced C-C-C-C across Bare Fist has ZERO Luffy rubber arm / Gear-2 steam leak!
+	player.equip_body_morph(BODY_MORPH.BODY_BALANCED, true)
+	player.equip_body_weapon(BODY_MORPH.WEAPON_BARE, true)
+	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
+	enemy.hp = 200.0
+	await _step(4)
+	var rubber_arm_leaked := false
+	var bal_bounced := false
+	for _bh in 4:
+		player.try_weak_attack()
+		for _bf2 in 12:
+			await _step(1)
+			if player.sd_rig != null and player.sd_rig._hero_gimmick_rig != null:
+				var hg = player.sd_rig._hero_gimmick_rig
+				if (hg._luffy_root != null and hg._luffy_root.visible) or (hg._gear2_root != null and hg._gear2_root.visible):
+					rubber_arm_leaked = true
+			if enemy._ground_bounce_done or enemy._pending_ground_bounce:
+				bal_bounced = true
+	await _step(16)
+	if enemy._ground_bounce_done:
+		bal_bounced = true
+	_assert(
+		agile_cccc_clean
+		and dx_peak_y >= 1.2
+		and air_c_landed
+		and not x_mash_stuck
+		and not rubber_arm_leaked
+		and bal_bounced,
+		"wave22_agile_sanji_kicks_zero_x_crash_and_zero_balanced_rubber_arm",
+		"cccc=%s(%s) dx_y=%.2f airc=%s xstuck=%s rub=%s bnd=%s" % [
+			str(agile_cccc_clean), agile_cccc_dbg, dx_peak_y, str(air_c_landed),
+			str(x_mash_stuck), str(rubber_arm_leaked), str(bal_bounced)
 		]
 	)
 

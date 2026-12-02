@@ -4,7 +4,7 @@ extends FighterBase
 signal net_input_packet(pkt: Dictionary)
 
 const DOUBLE_TAP_WINDOW := 0.28
-const XC_CHORD_DEBOUNCE := 0.042
+const XC_CHORD_DEBOUNCE := 0.032
 const XC_GUARD_GRACE := 0.08
 const NET_INPUT_INTERVAL := 0.033
 
@@ -19,6 +19,7 @@ var _xc_pending_key: String = "" # "", "c", "x"
 var _xc_pending_timer: float = 0.0
 var _xc_pending_aim: bool = false
 var _xc_pending_strong_released: bool = false
+var _charge_started_via_input: bool = false
 var _net_queued_acts: Array[String] = []
 var _net_send_accum: float = 0.0
 
@@ -49,6 +50,7 @@ func _clear_combat_timers() -> void:
 	_xc_pending_timer = 0.0
 	_xc_pending_aim = false
 	_xc_pending_strong_released = false
+	_charge_started_via_input = false
 	_net_queued_acts.clear()
 
 func _is_xc_chord_held() -> bool:
@@ -114,6 +116,7 @@ func _flush_xc_pending(was_released: bool = false) -> void:
 		elif _guard_counter_timer > 0.0 and _has_enough_mp(_get_guard_counter_cost()) and state in [State.GUARD, State.IDLE, State.MOVE]:
 			try_strong_attack()
 		elif not strong_rel and can_start_charge_strong():
+			_charge_started_via_input = true
 			start_charge_strong()
 		else:
 			try_strong_attack()
@@ -178,6 +181,10 @@ func _trigger_xc_chord() -> void:
 				_combo_kind = ""
 			state = State.IDLE
 			try_guard(true)
+			return
+		elif state == State.ATTACK:
+			# Mid-combo fast C+X overlap: never swallow the input into thin air! Route to C->X branch/combo cleanly.
+			try_strong_attack()
 			return
 		elif state in [State.IDLE, State.MOVE]:
 			try_guard(true)
@@ -329,7 +336,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("grab"):
 		try_grab()
 	elif event.is_action_pressed("attack_weak"):
-		if _xc_pending_key == "x":
+		if state == State.ATTACK and is_on_floor() and not _is_aim_held() and _attack_elapsed > XC_GUARD_GRACE:
+			# Mid-combo ground C tap: fire/buffer immediately with 0ms debounce for snappy Lost Saga rapid combo feel!
+			_xc_pending_key = ""
+			_xc_pending_timer = 0.0
+			try_weak_attack()
+		elif _xc_pending_key == "x":
 			_trigger_xc_chord()
 		elif state == State.CHARGING and _charge_elapsed <= XC_GUARD_GRACE and Input.is_action_pressed("attack_strong"):
 			_trigger_xc_chord()
@@ -344,7 +356,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _xc_pending_key == "c":
 			_flush_xc_pending(true)
 	elif event.is_action_pressed("attack_strong"):
-		if _xc_pending_key == "c":
+		if state == State.ATTACK and is_on_floor() and not _is_aim_held() and _attack_elapsed > XC_GUARD_GRACE:
+			# Mid-combo ground X tap (e.g. fast C->X branch): fire/buffer immediately with 0ms debounce!
+			_xc_pending_key = ""
+			_xc_pending_timer = 0.0
+			try_strong_attack()
+		elif _xc_pending_key == "c":
 			_trigger_xc_chord()
 		else:
 			if _xc_pending_key == "x":
@@ -358,6 +375,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_xc_pending_strong_released = true
 			_flush_xc_pending(true)
 		elif state == State.CHARGING:
+			_charge_started_via_input = false
 			release_charge_strong()
 
 func _physics_process(delta: float) -> void:
@@ -398,6 +416,11 @@ func _physics_process(delta: float) -> void:
 			if _net_send_accum >= NET_INPUT_INTERVAL:
 				_flush_net_input()
 		else:
+			if state != State.CHARGING:
+				_charge_started_via_input = false
+			elif _charge_started_via_input and not Input.is_action_pressed("attack_strong") and not _is_xc_chord_held():
+				_charge_started_via_input = false
+				release_charge_strong()
 			if _is_guard_held():
 				try_guard(true)
 			elif state == State.GUARD:
