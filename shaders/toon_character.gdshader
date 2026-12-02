@@ -15,6 +15,7 @@ uniform float alpha_val : hint_range(0.0, 1.0) = 1.0;
 // Procedural multi-region anime clothing tinting for segmented base_fighter.glb (enabled only when use_region_palette > 0.5)
 uniform float use_region_palette : hint_range(0.0, 1.0) = 0.0;
 uniform float forearm_skin_mix : hint_range(0.0, 1.0) = 0.0;
+uniform float collar_skin_mix : hint_range(0.0, 1.0) = 0.0;
 uniform float shade_mult : hint_range(0.5, 1.5) = 1.0;
 uniform vec4 region_skin_color : source_color = vec4(0.93, 0.72, 0.57, 1.0);
 uniform vec4 region_pants_color : source_color = vec4(0.14, 0.17, 0.27, 1.0);
@@ -61,26 +62,28 @@ void fragment() {
 		float inv_tot = 1.0 / max(sum_w + w_boot, 0.0001);
 
 		vec3 fore_col = mix(albedo_color.rgb * shade_mult, region_skin_color.rgb, forearm_skin_mix);
+		float is_upper_collar = step(0.76, v_local_y);
+		vec3 trim_col_eff = mix(region_trim_color.rgb * shade_mult, region_skin_color.rgb, collar_skin_mix * is_upper_collar);
 		raw_col = (
 			albedo_color.rgb * w_jacket +
 			region_skin_color.rgb * w_skin +
 			region_pants_color.rgb * w_pants +
 			region_glove_color.rgb * w_glove +
 			fore_col * w_fore +
-			region_trim_color.rgb * shade_mult * w_trim +
+			trim_col_eff * w_trim +
 			region_boot_color.rgb * w_boot
 		) * inv_tot;
-		skin_mask = clamp((w_skin + w_fore * forearm_skin_mix) * inv_tot, 0.0, 1.0);
-		// Also catch bare-torso skin regions (e.g. Lee Sin chest) mapped onto primary/secondary slots
-		float raw_skin = smoothstep(0.06, 0.18, raw_col.r - raw_col.g)
-			* smoothstep(0.03, 0.13, raw_col.g - raw_col.b)
-			* smoothstep(0.45, 0.72, raw_col.r)
-			* smoothstep(0.28, 0.42, raw_col.b);
+		skin_mask = clamp((w_skin + w_fore * forearm_skin_mix + w_trim * collar_skin_mix * is_upper_collar) * inv_tot, 0.0, 1.0);
+		// Also catch bare-torso skin regions (e.g. Ace / Lee Sin chests) in linear color space
+		float raw_skin = smoothstep(0.14, 0.28, raw_col.r - raw_col.g)
+			* smoothstep(0.05, 0.14, raw_col.g - raw_col.b)
+			* smoothstep(0.32, 0.58, raw_col.r)
+			* smoothstep(0.08, 0.16, raw_col.b);
 		skin_mask = clamp(max(skin_mask, raw_skin), 0.0, 1.0);
 	} else {
-		float peach_skin = smoothstep(0.06, 0.18, raw_col.r - raw_col.g)
+		float peach_skin = smoothstep(0.12, 0.26, raw_col.r - raw_col.g)
 			* smoothstep(0.04, 0.14, raw_col.g - raw_col.b)
-			* smoothstep(0.35, 0.65, raw_col.r);
+			* smoothstep(0.30, 0.56, raw_col.r);
 		skin_mask = peach_skin * (1.0 - step(0.24, rim_strength));
 	}
 

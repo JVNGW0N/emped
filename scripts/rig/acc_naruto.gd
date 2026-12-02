@@ -419,25 +419,25 @@ static func _add_akatsuki_cloak(back_root: Node3D, torso_root: Node3D) -> void:
 		var inner_collar: ArrayMesh = MB.build_curved_plate(0.184, 0.192, 258.0, 0.158, 0.010, 14, 3, 0.022)
 		MB.add_mesh(torso_root, inner_collar, crimson_mat, Vector3(0.0, 0.468, -0.012), Vector3(0.0, 180.0, 0.0))
 
-		# Front coat center zipper seam + twin black shoulder drape lapels
+		# Front coat center zipper seam + twin black shoulder drape lapels hugging torso cleanly
 		var seam_pts := PackedVector3Array([
-			Vector3(0.0, 0.42, 0.205),
-			Vector3(0.0, 0.24, 0.218),
-			Vector3(0.0, 0.04, 0.208),
+			Vector3(0.0, 0.38, 0.148),
+			Vector3(0.0, 0.22, 0.156),
+			Vector3(0.0, 0.04, 0.144),
 		])
-		var seam_rads := PackedFloat32Array([0.010, 0.011, 0.010])
+		var seam_rads := PackedFloat32Array([0.008, 0.009, 0.008])
 		MB.add_mesh(torso_root, MB.build_lofted_tube(seam_pts, seam_rads, 6, true, true), crimson_mat)
 
 		for side in [-1.0, 1.0]:
 			var s_f: float = float(side)
 			var lapel_pts := PackedVector3Array([
-				Vector3(s_f * 0.115, 0.45, 0.145),
-				Vector3(s_f * 0.165, 0.34, 0.145),
-				Vector3(s_f * 0.155, 0.16, 0.148),
-				Vector3(s_f * 0.125, 0.02, 0.150),
+				Vector3(s_f * 0.096, 0.44, 0.122),
+				Vector3(s_f * 0.132, 0.34, 0.132),
+				Vector3(s_f * 0.122, 0.17, 0.132),
+				Vector3(s_f * 0.104, 0.03, 0.128),
 			])
-			var lapel_rads := PackedFloat32Array([0.022, 0.026, 0.024, 0.020])
-			var lapel_mesh: ArrayMesh = MB.build_lofted_tube(lapel_pts, lapel_rads, 8, true, true, Vector2(1.45, 0.50))
+			var lapel_rads := PackedFloat32Array([0.018, 0.020, 0.019, 0.016])
+			var lapel_mesh: ArrayMesh = MB.build_lofted_tube(lapel_pts, lapel_rads, 8, true, true, Vector2(1.40, 0.45))
 			MB.add_mesh(torso_root, lapel_mesh, cloak_black_mat)
 
 
@@ -452,7 +452,7 @@ static func _build_sasuke(
 	l_hand: Node3D,
 	r_hand: Node3D
 ) -> void:
-	# --- HEAD: Dark-navy Rogue Konoha Headband + Iconic Swept Ducktail Spikes ---
+	# --- HEAD: Dark-navy Rogue Konoha Headband + Swept-Back Uchiha Ducktail Spikes ---
 	if head_root != null:
 		_add_shinobi_headband(head_root, Color(0.09, 0.13, 0.29), true, "konoha")
 
@@ -462,20 +462,33 @@ static func _build_sasuke(
 			0.42,
 			0.016
 		)
-		# 5 signature swept-back Uchiha ducktail hair spikes fanning out from the back crown
+		# Dark navy hair crown base + swept-back ducktail spikes
+		MB.add_mesh(
+			head_root,
+			MB.build_band_ring(0.184, 0.168, 0.092, 0.024, 18),
+			hair_mat,
+			Vector3(0.0, 0.452, -0.014),
+			Vector3(0.0, 0.0, 0.0),
+			Vector3(0.95, 1.0, 1.12)
+		)
+		MB.add_sphere(head_root, 0.156, Vector3(0.0, 0.465, -0.018), hair_mat, Vector3(1.06, 0.54, 1.16))
+
+		# 7 signature swept-back Uchiha ducktail spikes fanning forcefully rearward
 		var ducktail_specs: Array = [
-			{"pos": Vector3(0.0, 0.50, -0.15), "rot": Vector3(-54.0, 0.0, 0.0), "len": 0.44, "r": 0.072, "cx": 0.0, "cz": -0.14},
-			{"pos": Vector3(-0.11, 0.47, -0.15), "rot": Vector3(-48.0, -18.0, 26.0), "len": 0.40, "r": 0.064, "cx": -0.10, "cz": -0.12},
-			{"pos": Vector3(0.11, 0.47, -0.15), "rot": Vector3(-48.0, 18.0, -26.0), "len": 0.40, "r": 0.064, "cx": 0.10, "cz": -0.12},
-			{"pos": Vector3(-0.18, 0.40, -0.16), "rot": Vector3(-62.0, -28.0, 42.0), "len": 0.34, "r": 0.056, "cx": -0.09, "cz": -0.11},
-			{"pos": Vector3(0.18, 0.40, -0.16), "rot": Vector3(-62.0, 28.0, -42.0), "len": 0.34, "r": 0.056, "cx": 0.09, "cz": -0.11},
+			{"pos": Vector3(0.0, 0.485, -0.135), "rot": Vector3(-58.0, 0.0, 0.0), "len": 0.36, "r": 0.058, "cx": 0.0, "cz": -0.10},
+			{"pos": Vector3(-0.085, 0.465, -0.135), "rot": Vector3(-54.0, -18.0, 24.0), "len": 0.33, "r": 0.052, "cx": -0.07, "cz": -0.09},
+			{"pos": Vector3(0.085, 0.465, -0.135), "rot": Vector3(-54.0, 18.0, -24.0), "len": 0.33, "r": 0.052, "cx": 0.07, "cz": -0.09},
+			{"pos": Vector3(-0.145, 0.405, -0.145), "rot": Vector3(-68.0, -28.0, 38.0), "len": 0.28, "r": 0.046, "cx": -0.06, "cz": -0.08},
+			{"pos": Vector3(0.145, 0.405, -0.145), "rot": Vector3(-68.0, 28.0, -38.0), "len": 0.28, "r": 0.046, "cx": 0.06, "cz": -0.08},
+			{"pos": Vector3(-0.065, 0.360, -0.175), "rot": Vector3(-92.0, -14.0, 14.0), "len": 0.24, "r": 0.042, "cx": -0.03, "cz": -0.06},
+			{"pos": Vector3(0.065, 0.360, -0.175), "rot": Vector3(-92.0, 14.0, -14.0), "len": 0.24, "r": 0.042, "cx": 0.03, "cz": -0.06},
 		]
 		for d_idx in ducktail_specs.size():
 			var ds: Dictionary = ducktail_specs[d_idx]
 			var h_mesh: ArrayMesh = MB.build_curved_horn(
 				float(ds["len"]),
 				float(ds["r"]),
-				0.008,
+				0.007,
 				float(ds["cx"]),
 				float(ds["cz"]),
 				7,
@@ -483,24 +496,24 @@ static func _build_sasuke(
 			)
 			MB.add_mesh(head_root, h_mesh, hair_mat, ds["pos"] as Vector3, ds["rot"] as Vector3)
 
-		# 2 iconic cheek-framing dark-blue Sasuke side bangs
+		# Cheek-framing dark-navy Sasuke side bangs clear of eyes and jawline
 		for side in [-1.0, 1.0]:
 			var s_f: float = float(side)
-			var bang_mesh: ArrayMesh = MB.build_curved_horn(0.32, 0.044, 0.007, -s_f * 0.055, 0.045, 7, 8)
+			var bang_mesh: ArrayMesh = MB.build_curved_horn(0.18, 0.032, 0.005, s_f * 0.008, 0.012, 7, 8)
 			MB.add_mesh(
 				head_root,
 				bang_mesh,
 				hair_mat,
-				Vector3(s_f * 0.195, 0.38, 0.155),
-				Vector3(168.0, 0.0, s_f * 14.0)
+				Vector3(s_f * 0.168, 0.378, 0.088),
+				Vector3(156.0, 0.0, s_f * 16.0)
 			)
 
-	# --- HANDS: Crackling Chidori Lightning Claws (Core + 5 Jagged 3D Arcs) ---
+	# --- HANDS: Right-hand GLB Kusanagi + Left-hand Crackling Chidori Lightning Claws ---
 	var chidori_core_mat: StandardMaterial3D = MB.make_glow_mat(Color(0.92, 0.99, 1.0), 3.4, 0.95)
 	var chidori_shell_mat: ShaderMaterial = MB.make_aura_mat(
 		Color(0.20, 0.78, 1.0),
 		Color(0.88, 0.99, 1.0),
-		0.64,
+		0.60,
 		2.25,
 		3.6,
 		6.8
@@ -508,78 +521,71 @@ static func _build_sasuke(
 	var chidori_arc_mat: ShaderMaterial = MB.make_aura_mat(
 		Color(0.38, 0.90, 1.0),
 		Color(1.0, 1.0, 1.0),
-		0.90,
+		0.88,
 		2.90,
 		5.2,
 		8.5
 	)
 	var wrist_tape_mat: ShaderMaterial = MB.make_toon_mat(Color(0.11, 0.14, 0.24), Color(0.36, 0.54, 0.88), 0.34, 0.012)
 
-	var hands: Array[Node3D] = [l_hand, r_hand]
-	for h_idx in hands.size():
-		var hand_node: Node3D = hands[h_idx]
-		if hand_node == null:
-			continue
-		var flip: float = -1.0 if h_idx == 0 else 1.0
+	if l_hand != null:
+		MB.add_mesh(l_hand, MB.build_band_ring(0.048, 0.048, 0.095, 0.010, 14), wrist_tape_mat, Vector3(0.0, -0.095, -0.018))
+		MB.add_sphere(l_hand, 0.068, Vector3(0.0, 0.0, 0.07), chidori_core_mat)
+		MB.add_sphere(l_hand, 0.112, Vector3(0.0, 0.0, 0.08), chidori_shell_mat)
 
-		# Dark shinobi forearm/wrist guard cuff
-		var cuff: ArrayMesh = MB.build_band_ring(0.082, 0.082, 0.11, 0.016, 14)
-		MB.add_mesh(hand_node, cuff, wrist_tape_mat, Vector3(0.0, 0.10, -0.02))
-
-		# Blinding cyan-white Chidori plasma core hugging the hand
-		MB.add_sphere(hand_node, 0.088, Vector3(0.0, 0.0, 0.08), chidori_core_mat)
-		MB.add_sphere(hand_node, 0.148, Vector3(0.0, 0.0, 0.09), chidori_shell_mat)
-
-		# 5 jagged 3D lightning arcs sparking tightly around hand & flaring forward as claws
 		var arc_sets: Array = [
-			# Forward upper-center Chidori lightning claw spear
 			PackedVector3Array([
-				Vector3(0.0, 0.05, 0.04),
-				Vector3(flip * 0.045, 0.11, 0.15),
-				Vector3(-flip * 0.035, 0.07, 0.28),
-				Vector3(flip * 0.030, 0.12, 0.42),
-				Vector3(0.0, 0.04, 0.56),
+				Vector3(0.0, 0.04, 0.04),
+				Vector3(-0.038, 0.09, 0.14),
+				Vector3(0.030, 0.05, 0.25),
+				Vector3(-0.025, 0.09, 0.36),
+				Vector3(0.0, 0.03, 0.46),
 			]),
-			# Forward outer-right lightning claw tendril
 			PackedVector3Array([
-				Vector3(flip * 0.07, 0.01, 0.04),
-				Vector3(flip * 0.14, 0.06, 0.16),
-				Vector3(flip * 0.09, -0.04, 0.29),
-				Vector3(flip * 0.15, 0.02, 0.41),
-				Vector3(flip * 0.08, -0.02, 0.52),
+				Vector3(-0.05, 0.01, 0.04),
+				Vector3(-0.11, 0.04, 0.15),
+				Vector3(-0.07, -0.03, 0.26),
+				Vector3(-0.12, 0.02, 0.35),
+				Vector3(-0.06, -0.02, 0.43),
 			]),
-			# Forward lower-inner lightning claw tendril
 			PackedVector3Array([
-				Vector3(-flip * 0.06, -0.03, 0.04),
-				Vector3(-flip * 0.13, -0.08, 0.15),
-				Vector3(-flip * 0.07, -0.02, 0.27),
-				Vector3(-flip * 0.12, -0.09, 0.39),
-				Vector3(-flip * 0.05, -0.05, 0.50),
+				Vector3(0.05, -0.02, 0.04),
+				Vector3(0.10, -0.06, 0.14),
+				Vector3(0.05, -0.01, 0.24),
+				Vector3(0.09, -0.07, 0.34),
+				Vector3(0.04, -0.04, 0.42),
 			]),
-			# Tight crackling upper-wrist cage bolt
 			PackedVector3Array([
-				Vector3(flip * 0.11, 0.08, -0.02),
-				Vector3(flip * 0.02, 0.16, 0.06),
-				Vector3(-flip * 0.11, 0.11, 0.12),
-				Vector3(-flip * 0.14, -0.02, 0.05),
-				Vector3(-flip * 0.06, -0.12, -0.02),
-			]),
-			# Tight crackling lower-knuckle cage bolt
-			PackedVector3Array([
-				Vector3(-flip * 0.09, -0.09, 0.00),
-				Vector3(0.01, -0.15, 0.10),
-				Vector3(flip * 0.13, -0.08, 0.16),
-				Vector3(flip * 0.12, 0.07, 0.09),
-				Vector3(flip * 0.04, 0.13, -0.03),
+				Vector3(-0.07, 0.06, -0.01),
+				Vector3(-0.01, 0.11, 0.06),
+				Vector3(0.08, 0.08, 0.10),
+				Vector3(0.10, -0.02, 0.04),
+				Vector3(0.04, -0.09, -0.02),
 			]),
 		]
-		var arc_rads := PackedFloat32Array([0.016, 0.019, 0.015, 0.012, 0.005])
+		var arc_rads := PackedFloat32Array([0.013, 0.015, 0.012, 0.010, 0.004])
 		for a_idx in arc_sets.size():
 			var pts: PackedVector3Array = arc_sets[a_idx] as PackedVector3Array
-			var bolt_mesh: ArrayMesh = MB.build_lofted_tube(pts, arc_rads, 6, true, true)
-			MB.add_mesh(hand_node, bolt_mesh, chidori_arc_mat)
+			MB.add_mesh(l_hand, MB.build_lofted_tube(pts, arc_rads, 6, true, true), chidori_arc_mat)
 
-	# --- TORSO: Thick Purple Shimenawa Waist Rope + Horizontal Kusanagi Scabbard ---
+	if r_hand != null:
+		MB.add_mesh(r_hand, MB.build_band_ring(0.048, 0.048, 0.095, 0.010, 14), wrist_tape_mat, Vector3(0.0, -0.095, -0.018))
+		var kusanagi_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/sword_kusanagi.glb", true, Color(1.0, 1.0, 1.0))
+		if kusanagi_glb != null:
+			kusanagi_glb.rotation_degrees = Vector3(90.0, -14.0, 0.0)
+			r_hand.add_child(kusanagi_glb)
+		# Crisp Chidori lightning wisp coiling along Kusanagi blade
+		var blade_arc_pts := PackedVector3Array()
+		var blade_arc_rads := PackedFloat32Array()
+		for k in 11:
+			var u: float = float(k) / 10.0
+			var ang: float = u * TAU * 1.8
+			var rad: float = lerpf(0.040, 0.014, u)
+			blade_arc_pts.append(Vector3(cos(ang) * rad, sin(ang) * rad, 0.12 + u * 0.96))
+			blade_arc_rads.append(maxf(0.003, 0.008 * sin(u * PI)))
+		MB.add_mesh(r_hand, MB.build_lofted_tube(blade_arc_pts, blade_arc_rads, 5, true, true), chidori_arc_mat, Vector3.ZERO, Vector3(0.0, -14.0, 0.0))
+
+	# --- TORSO: Fitted Thick Purple Shimenawa Waist Rope + Empty Back Kusanagi Scabbard ---
 	if torso_root != null:
 		var rope_mat: ShaderMaterial = MB.make_toon_mat(
 			Color(0.40, 0.22, 0.62),
@@ -594,7 +600,7 @@ static func _build_sasuke(
 			0.014
 		)
 
-		# Twin intertwined thick helical waist rope loops around y = 0.03
+		# Twin intertwined thick helical waist rope loops fitted around y = 0.03
 		var waist_segs: int = 24
 		for strand in 2:
 			var strand_pts := PackedVector3Array()
@@ -605,41 +611,39 @@ static func _build_sasuke(
 				var ang: float = t * TAU
 				var twist: float = sin(t * TAU * 6.0 + phase)
 				var twist_y: float = cos(t * TAU * 6.0 + phase)
-				var rx: float = 0.232 + twist * 0.016
-				var rz: float = 0.212 + twist * 0.015
-				strand_pts.append(Vector3(cos(ang) * rx, 0.030 + twist_y * 0.017, sin(ang) * rz))
-				strand_rads.append(0.044)
+				var rx: float = 0.168 + twist * 0.012
+				var rz: float = 0.150 + twist * 0.011
+				strand_pts.append(Vector3(cos(ang) * rx, 0.030 + twist_y * 0.013, sin(ang) * rz))
+				strand_rads.append(0.032)
 			var mat_use: ShaderMaterial = rope_mat if strand == 0 else rope_dark_mat
 			MB.add_mesh(torso_root, MB.build_lofted_tube(strand_pts, strand_rads, 9, false, false), mat_use)
 
-		# Iconic braided Shimenawa bow knot at the lower back (z = -0.24)
-		MB.add_sphere(torso_root, 0.068, Vector3(0.0, 0.035, -0.238), rope_mat, Vector3(1.15, 0.95, 0.95))
+		# Iconic braided Shimenawa bow knot at lower back (z = -0.175)
+		MB.add_sphere(torso_root, 0.052, Vector3(0.0, 0.032, -0.172), rope_mat, Vector3(1.15, 0.95, 0.95))
 		for side in [-1.0, 1.0]:
 			var s_f: float = float(side)
-			# Sculpted figure-8 ceremonial bow loop
 			var loop_pts := PackedVector3Array([
-				Vector3(s_f * 0.02, 0.045, -0.24),
-				Vector3(s_f * 0.13, 0.135, -0.29),
-				Vector3(s_f * 0.21, 0.065, -0.32),
-				Vector3(s_f * 0.16, -0.045, -0.30),
-				Vector3(s_f * 0.03, 0.010, -0.24),
+				Vector3(s_f * 0.016, 0.040, -0.172),
+				Vector3(s_f * 0.100, 0.105, -0.210),
+				Vector3(s_f * 0.160, 0.050, -0.230),
+				Vector3(s_f * 0.120, -0.038, -0.215),
+				Vector3(s_f * 0.022, 0.008, -0.172),
 			])
-			var loop_rads := PackedFloat32Array([0.040, 0.048, 0.052, 0.046, 0.038])
-			MB.add_mesh(torso_root, MB.build_lofted_tube(loop_pts, loop_rads, 9, true, true), rope_mat)
+			var loop_rads := PackedFloat32Array([0.030, 0.036, 0.038, 0.034, 0.028])
+			MB.add_mesh(torso_root, MB.build_lofted_tube(loop_pts, loop_rads, 8, true, true), rope_mat)
 
-			# Thick hanging rope tail draping down from the knot
 			var hang_pts := PackedVector3Array([
-				Vector3(s_f * 0.035, 0.010, -0.245),
-				Vector3(s_f * 0.085, -0.105, -0.275),
-				Vector3(s_f * 0.115, -0.235, -0.295),
-				Vector3(s_f * 0.130, -0.345, -0.300),
+				Vector3(s_f * 0.028, 0.008, -0.178),
+				Vector3(s_f * 0.068, -0.095, -0.205),
+				Vector3(s_f * 0.092, -0.215, -0.220),
+				Vector3(s_f * 0.105, -0.315, -0.225),
 			])
-			var hang_rads := PackedFloat32Array([0.042, 0.046, 0.040, 0.020])
-			MB.add_mesh(torso_root, MB.build_lofted_tube(hang_pts, hang_rads, 9, true, true), rope_dark_mat)
+			var hang_rads := PackedFloat32Array([0.032, 0.035, 0.030, 0.015])
+			MB.add_mesh(torso_root, MB.build_lofted_tube(hang_pts, hang_rads, 8, true, true), rope_dark_mat)
 
-		# Sleek straight black Kusanagi Sword Scabbard slung horizontally across lower back
+		# Sleek empty black Kusanagi scabbard slung horizontally across lower back (sword is drawn in right hand!)
 		var scabbard_root := Node3D.new()
-		scabbard_root.position = Vector3(0.02, 0.045, -0.278)
+		scabbard_root.position = Vector3(0.02, 0.045, -0.205)
 		scabbard_root.rotation_degrees = Vector3(0.0, 0.0, 9.0)
 		torso_root.add_child(scabbard_root)
 
@@ -653,32 +657,18 @@ static func _build_sasuke(
 		var uchiha_red: ShaderMaterial = MB.make_toon_mat(Color(0.84, 0.10, 0.12), Color(1.0, 0.42, 0.42), 0.35, 0.005)
 		var uchiha_white: ShaderMaterial = MB.make_toon_mat(Color(0.95, 0.96, 0.99), Color.WHITE, 0.25, 0.005)
 
-		# Sleek tapered straight scabbard body (-X tip to +X mouth)
 		var saya_pts := PackedVector3Array([
-			Vector3(-0.62, 0.0, 0.0),
-			Vector3(-0.22, 0.0, 0.0),
-			Vector3(0.18, 0.0, 0.0),
-			Vector3(0.32, 0.0, 0.0),
+			Vector3(-0.56, 0.0, 0.0),
+			Vector3(-0.20, 0.0, 0.0),
+			Vector3(0.16, 0.0, 0.0),
+			Vector3(0.30, 0.0, 0.0),
 		])
-		var saya_rads := PackedFloat32Array([0.026, 0.032, 0.033, 0.034])
+		var saya_rads := PackedFloat32Array([0.022, 0.027, 0.028, 0.029])
 		MB.add_mesh(scabbard_root, MB.build_lofted_tube(saya_pts, saya_rads, 10, true, true, Vector2(0.56, 1.38)), saya_mat)
-
-		# Metallic mouth collar (koiguchi) & butt cap (kojiri)
-		MB.add_cyl(scabbard_root, 0.037, 0.037, 0.042, Vector3(0.325, 0.0, 0.0), trim_metal, Vector3(0.0, 0.0, 90.0), 12)
-		MB.add_cyl(scabbard_root, 0.029, 0.025, 0.048, Vector3(-0.625, 0.0, 0.0), trim_metal, Vector3(0.0, 0.0, 90.0), 12)
-
-		# Sleek straight black Kusanagi hilt (tsuka) protruding cleanly to +X
-		var hilt_pts := PackedVector3Array([
-			Vector3(0.34, 0.0, 0.0),
-			Vector3(0.58, 0.0, 0.0),
-		])
-		var hilt_rads := PackedFloat32Array([0.030, 0.029])
-		MB.add_mesh(scabbard_root, MB.build_lofted_tube(hilt_pts, hilt_rads, 10, true, true, Vector2(0.56, 1.30)), saya_mat)
-		MB.add_cyl(scabbard_root, 0.032, 0.032, 0.026, Vector3(0.59, 0.0, 0.0), trim_metal, Vector3(0.0, 0.0, 90.0), 12)
-
-		# Tiny iconic red-and-white Uchiha fan crest medallion on the hilt side
-		MB.add_sphere(scabbard_root, 0.017, Vector3(0.46, 0.008, -0.022), uchiha_red, Vector3(1.0, 0.9, 0.45))
-		MB.add_sphere(scabbard_root, 0.013, Vector3(0.46, -0.007, -0.022), uchiha_white, Vector3(0.95, 0.8, 0.45))
+		MB.add_cyl(scabbard_root, 0.032, 0.032, 0.038, Vector3(0.305, 0.0, 0.0), trim_metal, Vector3(0.0, 0.0, 90.0), 12)
+		MB.add_cyl(scabbard_root, 0.025, 0.021, 0.044, Vector3(-0.565, 0.0, 0.0), trim_metal, Vector3(0.0, 0.0, 90.0), 12)
+		MB.add_sphere(scabbard_root, 0.016, Vector3(0.24, 0.008, -0.022), uchiha_red, Vector3(1.0, 0.9, 0.45))
+		MB.add_sphere(scabbard_root, 0.012, Vector3(0.24, -0.007, -0.022), uchiha_white, Vector3(0.95, 0.8, 0.45))
 
 
 # ==============================================================================
@@ -720,28 +710,38 @@ static func _build_naruto(
 			0.46,
 			0.016
 		)
-		# 13 energetic radial golden-blonde anime hair spikes fanning across crown, sides & forehead
+		# Golden-blonde skull hair dome + Shippuden radial outward/swept spikes wrapping above, beside & behind headband
+		MB.add_mesh(
+			head_root,
+			MB.build_band_ring(0.184, 0.168, 0.088, 0.024, 18),
+			blonde_mat,
+			Vector3(0.0, 0.462, -0.012),
+			Vector3(0.0, 0.0, 0.0),
+			Vector3(0.95, 1.0, 1.12)
+		)
+		MB.add_sphere(head_root, 0.156, Vector3(0.0, 0.474, -0.016), blonde_mat, Vector3(1.06, 0.52, 1.16))
+
 		var spike_specs: Array = [
-			{"pos": Vector3(0.0, 0.54, 0.04), "rot": Vector3(16.0, 0.0, 0.0), "len": 0.36, "r": 0.070, "cx": 0.0, "cz": -0.06},
-			{"pos": Vector3(-0.13, 0.51, 0.05), "rot": Vector3(12.0, -10.0, 32.0), "len": 0.34, "r": 0.064, "cx": -0.08, "cz": -0.05},
-			{"pos": Vector3(0.13, 0.51, 0.05), "rot": Vector3(12.0, 10.0, -32.0), "len": 0.34, "r": 0.064, "cx": 0.08, "cz": -0.05},
-			{"pos": Vector3(-0.21, 0.46, -0.04), "rot": Vector3(-12.0, -18.0, 56.0), "len": 0.31, "r": 0.058, "cx": -0.08, "cz": -0.08},
-			{"pos": Vector3(0.21, 0.46, -0.04), "rot": Vector3(-12.0, 18.0, -56.0), "len": 0.31, "r": 0.058, "cx": 0.08, "cz": -0.08},
-			{"pos": Vector3(0.0, 0.50, -0.14), "rot": Vector3(-42.0, 0.0, 0.0), "len": 0.33, "r": 0.066, "cx": 0.0, "cz": -0.10},
-			{"pos": Vector3(-0.12, 0.46, -0.16), "rot": Vector3(-48.0, -20.0, 28.0), "len": 0.30, "r": 0.058, "cx": -0.06, "cz": -0.09},
-			{"pos": Vector3(0.12, 0.46, -0.16), "rot": Vector3(-48.0, 20.0, -28.0), "len": 0.30, "r": 0.058, "cx": 0.06, "cz": -0.09},
-			{"pos": Vector3(-0.075, 0.470, 0.150), "rot": Vector3(96.0, -14.0, 16.0), "len": 0.17, "r": 0.040, "cx": -0.02, "cz": 0.02},
-			{"pos": Vector3(0.0, 0.480, 0.160), "rot": Vector3(100.0, 0.0, 0.0), "len": 0.18, "r": 0.042, "cx": 0.0, "cz": 0.02},
-			{"pos": Vector3(0.075, 0.470, 0.150), "rot": Vector3(96.0, 14.0, -16.0), "len": 0.17, "r": 0.040, "cx": 0.02, "cz": 0.02},
-			{"pos": Vector3(-0.15, 0.36, -0.17), "rot": Vector3(-86.0, -24.0, 32.0), "len": 0.22, "r": 0.046, "cx": -0.04, "cz": -0.05},
-			{"pos": Vector3(0.15, 0.36, -0.17), "rot": Vector3(-86.0, 24.0, -32.0), "len": 0.22, "r": 0.046, "cx": 0.04, "cz": -0.05},
+			{"pos": Vector3(0.0, 0.515, -0.025), "rot": Vector3(-42.0, 0.0, 0.0), "len": 0.24, "r": 0.052, "cx": 0.0, "cz": -0.08},
+			{"pos": Vector3(-0.088, 0.495, -0.010), "rot": Vector3(-28.0, -18.0, 48.0), "len": 0.23, "r": 0.048, "cx": -0.06, "cz": -0.06},
+			{"pos": Vector3(0.088, 0.495, -0.010), "rot": Vector3(-28.0, 18.0, -48.0), "len": 0.23, "r": 0.048, "cx": 0.06, "cz": -0.06},
+			{"pos": Vector3(-0.152, 0.445, -0.025), "rot": Vector3(-16.0, -24.0, 74.0), "len": 0.21, "r": 0.044, "cx": -0.06, "cz": -0.05},
+			{"pos": Vector3(0.152, 0.445, -0.025), "rot": Vector3(-16.0, 24.0, -74.0), "len": 0.21, "r": 0.044, "cx": 0.06, "cz": -0.05},
+			{"pos": Vector3(0.0, 0.470, -0.145), "rot": Vector3(-68.0, 0.0, 0.0), "len": 0.25, "r": 0.052, "cx": 0.0, "cz": -0.09},
+			{"pos": Vector3(-0.105, 0.440, -0.145), "rot": Vector3(-64.0, -22.0, 38.0), "len": 0.23, "r": 0.046, "cx": -0.05, "cz": -0.08},
+			{"pos": Vector3(0.105, 0.440, -0.145), "rot": Vector3(-64.0, 22.0, -38.0), "len": 0.23, "r": 0.046, "cx": 0.05, "cz": -0.08},
+			{"pos": Vector3(-0.125, 0.345, -0.165), "rot": Vector3(-96.0, -24.0, 32.0), "len": 0.19, "r": 0.040, "cx": -0.03, "cz": -0.05},
+			{"pos": Vector3(0.125, 0.345, -0.165), "rot": Vector3(-96.0, 24.0, -32.0), "len": 0.19, "r": 0.040, "cx": 0.03, "cz": -0.05},
+			{"pos": Vector3(-0.072, 0.460, 0.140), "rot": Vector3(82.0, -16.0, 22.0), "len": 0.14, "r": 0.032, "cx": -0.02, "cz": 0.015},
+			{"pos": Vector3(0.0, 0.470, 0.150), "rot": Vector3(84.0, 0.0, 0.0), "len": 0.15, "r": 0.034, "cx": 0.0, "cz": 0.015},
+			{"pos": Vector3(0.072, 0.460, 0.140), "rot": Vector3(82.0, 16.0, -22.0), "len": 0.14, "r": 0.032, "cx": 0.02, "cz": 0.015},
 		]
 		for s_idx in spike_specs.size():
 			var sp: Dictionary = spike_specs[s_idx]
 			var sp_mesh: ArrayMesh = MB.build_curved_horn(
 				float(sp["len"]),
 				float(sp["r"]),
-				0.008,
+				0.007,
 				float(sp["cx"]),
 				float(sp["cz"]),
 				7,
@@ -752,13 +752,13 @@ static func _build_naruto(
 		# Cheek-framing golden bangs (whiskers & eyes are crisply painted via face_naruto.png!)
 		for side in [-1.0, 1.0]:
 			var s_f: float = float(side)
-			var frame_mesh: ArrayMesh = MB.build_curved_horn(0.20, 0.036, 0.006, -s_f * 0.03, 0.03, 6, 8)
+			var frame_mesh: ArrayMesh = MB.build_curved_horn(0.17, 0.030, 0.005, -s_f * 0.025, 0.025, 6, 8)
 			MB.add_mesh(
 				head_root,
 				frame_mesh,
 				blonde_mat,
-				Vector3(s_f * 0.148, 0.39, 0.14),
-				Vector3(162.0, 0.0, s_f * 16.0)
+				Vector3(s_f * 0.155, 0.375, 0.118),
+				Vector3(160.0, 0.0, s_f * 16.0)
 			)
 
 	# --- RIGHT HAND: Swirling Layered Rasengan (Core + 3 Intersecting Tilted Spiral Ribbons) ---
@@ -830,12 +830,12 @@ static func _build_naruto(
 				Vector3(float(w_idx) * 52.0, float(w_idx) * 35.0, 0.0)
 			)
 
-	# Sleek black-and-orange shinobi wrist cuffs on both hands
+	# Sleek black-and-orange shinobi wrist cuffs on actual wrists (y = -0.10)
 	for hand_node in [l_hand, r_hand]:
 		var h_n: Node3D = hand_node as Node3D
 		if h_n != null:
-			MB.add_mesh(h_n, MB.build_band_ring(0.082, 0.082, 0.10, 0.015, 14), black_cloth_mat, Vector3(0.0, 0.10, -0.02))
-			MB.add_mesh(h_n, MB.build_band_ring(0.084, 0.084, 0.024, 0.017, 14), naruto_orange_mat, Vector3(0.0, 0.06, -0.02))
+			MB.add_mesh(h_n, MB.build_band_ring(0.048, 0.048, 0.088, 0.010, 14), black_cloth_mat, Vector3(0.0, -0.095, -0.018))
+			MB.add_mesh(h_n, MB.build_band_ring(0.050, 0.050, 0.020, 0.011, 14), naruto_orange_mat, Vector3(0.0, -0.055, -0.018))
 
 	# --- BACK: Iconic Giant Mount Myoboku Sage Scroll strapped diagonally ---
 	if back_root != null:
@@ -928,26 +928,26 @@ static func _build_naruto(
 			0.011
 		)
 		var strap_base_pts := PackedVector3Array([
-			Vector3(-0.20, 0.46, -0.14),
-			Vector3(-0.22, 0.47, 0.06),
-			Vector3(-0.14, 0.36, 0.215),
-			Vector3(0.02, 0.21, 0.228),
-			Vector3(0.18, 0.07, 0.205),
-			Vector3(0.24, 0.04, 0.02),
-			Vector3(0.18, 0.07, -0.20),
-			Vector3(-0.02, 0.24, -0.25),
-			Vector3(-0.20, 0.46, -0.14),
+			Vector3(-0.175, 0.445, -0.08),
+			Vector3(-0.180, 0.455, 0.04),
+			Vector3(-0.115, 0.345, 0.145),
+			Vector3(0.010, 0.205, 0.156),
+			Vector3(0.125, 0.075, 0.138),
+			Vector3(0.165, 0.030, 0.02),
+			Vector3(0.130, 0.055, -0.14),
+			Vector3(-0.020, 0.225, -0.18),
+			Vector3(-0.175, 0.445, -0.08),
 		])
-		# Two slightly braided strands (white + gold) looping cleanly over left shoulder & right hip
+		# Two slightly braided strands (white + gold) hugging torso snugly over left shoulder & right hip
 		for strand in 2:
 			var s_pts := PackedVector3Array()
 			var s_rads := PackedFloat32Array()
 			var off_dir: float = -1.0 if strand == 0 else 1.0
 			for i in strap_base_pts.size():
 				var bp: Vector3 = strap_base_pts[i]
-				var wave: float = sin(float(i) * 1.8) * 0.012 * off_dir
-				s_pts.append(bp + Vector3(0.013 * off_dir, wave, 0.004 * off_dir))
-				s_rads.append(0.020)
+				var wave: float = sin(float(i) * 1.8) * 0.008 * off_dir
+				s_pts.append(bp + Vector3(0.009 * off_dir, wave, 0.003 * off_dir))
+				s_rads.append(0.016)
 			var s_mat: ShaderMaterial = strap_white_mat if strand == 0 else strap_gold_mat
 			MB.add_mesh(torso_root, MB.build_lofted_tube(s_pts, s_rads, 7, false, false, Vector2(1.25, 0.72)), s_mat)
 
@@ -978,13 +978,13 @@ static func _build_itachi(
 
 		for side in [-1.0, 1.0]:
 			var s_f: float = float(side)
-			var lock_mesh: ArrayMesh = MB.build_curved_horn(0.38, 0.046, 0.007, -s_f * 0.048, 0.052, 8, 9)
+			var lock_mesh: ArrayMesh = MB.build_curved_horn(0.28, 0.040, 0.006, -s_f * 0.016, -0.018, 8, 9)
 			MB.add_mesh(
 				head_root,
 				lock_mesh,
 				raven_mat,
-				Vector3(s_f * 0.195, 0.37, 0.145),
-				Vector3(170.0, 0.0, s_f * 10.0)
+				Vector3(s_f * 0.174, 0.365, 0.082),
+				Vector3(172.0, 0.0, s_f * 8.0)
 			)
 
 		# Sleek low-tied raven ponytail sweeping down behind the head with crimson hair elastic
@@ -1106,34 +1106,46 @@ static func _build_pain(
 		0.005
 	)
 
-	# --- HEAD: Rogue Ame Headband + Burnt-Orange Spikes + Rinnegan + Piercings ---
+	# --- HEAD: Rogue Ame Headband + Burnt-Orange Spiky Hair + Ear Chakra Studs ---
+	# (Rinnegan eyes & nose/lip piercings are rendered cleanly on face_pain.png)
 	if head_root != null:
 		_add_shinobi_headband(head_root, Color(0.10, 0.11, 0.15), true, "ame")
 
-		# Spiky burnt-orange Deva Path hair tufts
+		# Spiky burnt-orange Deva Path hair crown & radial spikes
 		var orange_hair_mat: ShaderMaterial = MB.make_toon_mat(
 			Color(0.90, 0.38, 0.10),
 			Color(1.0, 0.68, 0.36),
 			0.44,
 			0.016
 		)
+		MB.add_mesh(
+			head_root,
+			MB.build_band_ring(0.184, 0.168, 0.088, 0.024, 18),
+			orange_hair_mat,
+			Vector3(0.0, 0.456, -0.014),
+			Vector3(0.0, 0.0, 0.0),
+			Vector3(0.95, 1.0, 1.12)
+		)
+		MB.add_sphere(head_root, 0.156, Vector3(0.0, 0.468, -0.018), orange_hair_mat, Vector3(1.06, 0.54, 1.16))
+
 		var pain_spikes: Array = [
-			{"pos": Vector3(0.0, 0.54, 0.03), "rot": Vector3(14.0, 0.0, 0.0), "len": 0.35, "r": 0.066, "cx": 0.0, "cz": -0.07},
-			{"pos": Vector3(-0.12, 0.51, 0.05), "rot": Vector3(16.0, -14.0, 30.0), "len": 0.33, "r": 0.060, "cx": -0.07, "cz": -0.06},
-			{"pos": Vector3(0.12, 0.51, 0.05), "rot": Vector3(16.0, 14.0, -30.0), "len": 0.33, "r": 0.060, "cx": 0.07, "cz": -0.06},
-			{"pos": Vector3(-0.20, 0.46, -0.02), "rot": Vector3(-8.0, -20.0, 52.0), "len": 0.30, "r": 0.055, "cx": -0.08, "cz": -0.08},
-			{"pos": Vector3(0.20, 0.46, -0.02), "rot": Vector3(-8.0, 20.0, -52.0), "len": 0.30, "r": 0.055, "cx": 0.08, "cz": -0.08},
-			{"pos": Vector3(-0.08, 0.50, -0.14), "rot": Vector3(-42.0, -16.0, 18.0), "len": 0.31, "r": 0.058, "cx": -0.05, "cz": -0.10},
-			{"pos": Vector3(0.08, 0.50, -0.14), "rot": Vector3(-42.0, 16.0, -18.0), "len": 0.31, "r": 0.058, "cx": 0.05, "cz": -0.10},
-			{"pos": Vector3(-0.19, 0.38, 0.14), "rot": Vector3(158.0, 0.0, -16.0), "len": 0.22, "r": 0.042, "cx": 0.03, "cz": 0.04},
-			{"pos": Vector3(0.19, 0.38, 0.14), "rot": Vector3(158.0, 0.0, 16.0), "len": 0.22, "r": 0.042, "cx": -0.03, "cz": 0.04},
+			{"pos": Vector3(0.0, 0.518, 0.015), "rot": Vector3(-8.0, 0.0, 0.0), "len": 0.25, "r": 0.054, "cx": 0.0, "cz": -0.05},
+			{"pos": Vector3(-0.095, 0.492, 0.032), "rot": Vector3(10.0, -14.0, 32.0), "len": 0.24, "r": 0.050, "cx": -0.05, "cz": -0.04},
+			{"pos": Vector3(0.095, 0.492, 0.032), "rot": Vector3(10.0, 14.0, -32.0), "len": 0.24, "r": 0.050, "cx": 0.05, "cz": -0.04},
+			{"pos": Vector3(-0.165, 0.445, -0.015), "rot": Vector3(-12.0, -20.0, 56.0), "len": 0.23, "r": 0.046, "cx": -0.06, "cz": -0.06},
+			{"pos": Vector3(0.165, 0.445, -0.015), "rot": Vector3(-12.0, 20.0, -56.0), "len": 0.23, "r": 0.046, "cx": 0.06, "cz": -0.06},
+			{"pos": Vector3(-0.072, 0.475, -0.130), "rot": Vector3(-48.0, -16.0, 18.0), "len": 0.24, "r": 0.048, "cx": -0.04, "cz": -0.08},
+			{"pos": Vector3(0.072, 0.475, -0.130), "rot": Vector3(-48.0, 16.0, -18.0), "len": 0.24, "r": 0.048, "cx": 0.04, "cz": -0.08},
+			{"pos": Vector3(0.0, 0.460, -0.155), "rot": Vector3(-62.0, 0.0, 0.0), "len": 0.25, "r": 0.050, "cx": 0.0, "cz": -0.08},
+			{"pos": Vector3(-0.158, 0.370, 0.115), "rot": Vector3(154.0, 0.0, -16.0), "len": 0.18, "r": 0.034, "cx": 0.02, "cz": 0.03},
+			{"pos": Vector3(0.158, 0.370, 0.115), "rot": Vector3(154.0, 0.0, 16.0), "len": 0.18, "r": 0.034, "cx": -0.02, "cz": 0.03},
 		]
 		for p_idx in pain_spikes.size():
 			var ps: Dictionary = pain_spikes[p_idx]
 			var sp_mesh: ArrayMesh = MB.build_curved_horn(
 				float(ps["len"]),
 				float(ps["r"]),
-				0.008,
+				0.007,
 				float(ps["cx"]),
 				float(ps["cz"]),
 				7,
@@ -1141,53 +1153,13 @@ static func _build_pain(
 			)
 			MB.add_mesh(head_root, sp_mesh, orange_hair_mat, ps["pos"] as Vector3, ps["rot"] as Vector3)
 
-		# Glowing lavender Rinnegan eye rings at (±0.092, 0.302, 0.255)
-		var rinne_iris_mat: StandardMaterial3D = MB.make_glow_mat(Color(0.76, 0.64, 0.96), 1.9, 0.96)
-		var rinne_ring_mat: ShaderMaterial = MB.make_toon_mat(Color(0.14, 0.09, 0.24), Color(0.55, 0.42, 0.85), 0.25, 0.0)
-
-		for side in [-1.0, 1.0]:
-			var sx: float = float(side) * 0.092
-			var eye_root := Node3D.new()
-			eye_root.position = Vector3(sx, 0.302, 0.255)
-			head_root.add_child(eye_root)
-
-			var iris_mi: MeshInstance3D = MB.add_sphere(eye_root, 0.032, Vector3.ZERO, rinne_iris_mat, Vector3(1.0, 1.0, 0.20))
-			iris_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-			# 2 crisp concentric Rinnegan ripple rings + tiny black center pupil
-			var r1: MeshInstance3D = MB.add_torus(eye_root, 0.012, 0.016, Vector3(0.0, 0.0, 0.005), rinne_ring_mat, Vector3(90.0, 0.0, 0.0))
-			r1.scale = Vector3(1.0, 0.25, 1.0)
-			r1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-			var r2: MeshInstance3D = MB.add_torus(eye_root, 0.022, 0.027, Vector3(0.0, 0.0, 0.004), rinne_ring_mat, Vector3(90.0, 0.0, 0.0))
-			r2.scale = Vector3(1.0, 0.25, 1.0)
-			r2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-			var pupil_mi: MeshInstance3D = MB.add_sphere(eye_root, 0.006, Vector3(0.0, 0.0, 0.006), rinne_ring_mat, Vector3(1.0, 1.0, 0.35))
-			pupil_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-		# Subtle metallic nose-bridge piercings + lip/ear chakra studs
-		var bridge_mi: MeshInstance3D = MB.add_cyl(head_root, 0.0055, 0.0055, 0.068, Vector3(0.0, 0.275, 0.266), pierce_metal, Vector3(0.0, 0.0, 90.0), 8)
-		bridge_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Sleek ear chakra receiver rods on ears (no overlapping 3D front face meshes)
 		for side in [-1.0, 1.0]:
 			var s_f: float = float(side)
-			var nb_stud: MeshInstance3D = MB.add_sphere(head_root, 0.0085, Vector3(s_f * 0.036, 0.275, 0.266), pierce_metal)
-			nb_stud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var lip_stud: MeshInstance3D = MB.add_sphere(head_root, 0.0072, Vector3(s_f * 0.034, 0.195, 0.256), pierce_metal)
-			lip_stud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var ear_rod: MeshInstance3D = MB.add_cyl(head_root, 0.005, 0.005, 0.050, Vector3(s_f * 0.262, 0.295, -0.015), pierce_metal, Vector3(0.0, 0.0, s_f * 78.0), 8)
+			var ear_rod: MeshInstance3D = MB.add_cyl(head_root, 0.005, 0.005, 0.042, Vector3(s_f * 0.192, 0.245, -0.010), pierce_metal, Vector3(0.0, 0.0, s_f * 78.0), 8)
 			ear_rod.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# --- HANDS: Twin Sleek Tapered Black Chakra Receiver Rods extending along +Z ---
-	var rod_metal: StandardMaterial3D = MB.make_metal_mat(
-		Color(0.075, 0.068, 0.115),
-		0.92,
-		0.15,
-		Color(0.58, 0.32, 0.96),
-		0.48,
-		0.012
-	)
-	var violet_glow_mat: StandardMaterial3D = MB.make_glow_mat(Color(0.76, 0.54, 1.0), 2.5, 0.95)
+	# --- HANDS: Twin GLB Black Chakra Receiver Rods + Delicate Violet Chakra Filament ---
 	var violet_aura_mat: ShaderMaterial = MB.make_aura_mat(
 		Color(0.60, 0.34, 1.0),
 		Color(0.92, 0.80, 1.0),
@@ -1204,16 +1176,10 @@ static func _build_pain(
 			continue
 		var flip: float = -1.0 if h_idx == 0 else 1.0
 
-		# Elongated dark-metallic hexagonal spear extending forward along +Z
-		var front_rod: ArrayMesh = MB.build_faceted_shard(1.14, 0.027, 6, 0.15)
-		MB.add_mesh(hand_node, front_rod, rod_metal, Vector3(0.0, 0.0, -0.02), Vector3(90.0, 0.0, 0.0))
-
-		# Shorter reverse butt spike extending along -Z from palm grip
-		var back_rod: ArrayMesh = MB.build_faceted_shard(0.32, 0.025, 6, 0.24)
-		MB.add_mesh(hand_node, back_rod, rod_metal, Vector3(0.0, 0.0, 0.02), Vector3(-90.0, 0.0, 0.0))
-
-		# Sleek luminous violet chakra collar ring at grip
-		MB.add_torus(hand_node, 0.024, 0.036, Vector3(0.0, 0.0, 0.08), violet_glow_mat, Vector3(90.0, 0.0, 0.0))
+		var rod_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/rod_pain_chakra.glb", false)
+		if rod_glb != null:
+			rod_glb.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+			hand_node.add_child(rod_glb)
 
 		# Delicate violet energy filament coiling lightly along the rod shaft
 		var coil_pts := PackedVector3Array()
@@ -1221,9 +1187,9 @@ static func _build_pain(
 		for k in 13:
 			var u: float = float(k) / 12.0
 			var a: float = u * TAU * 1.6 * flip
-			var r_c: float = lerpf(0.038, 0.012, u)
-			coil_pts.append(Vector3(cos(a) * r_c, sin(a) * r_c, 0.06 + u * 0.96))
-			coil_rads.append(maxf(0.003, 0.009 * sin(u * PI)))
+			var r_c: float = lerpf(0.034, 0.012, u)
+			coil_pts.append(Vector3(cos(a) * r_c, sin(a) * r_c, 0.06 + u * 1.05))
+			coil_rads.append(maxf(0.003, 0.008 * sin(u * PI)))
 		MB.add_mesh(hand_node, MB.build_lofted_tube(coil_pts, coil_rads, 5, true, true), violet_aura_mat)
 
 	# --- BACK & TORSO: Sculpted Akatsuki Cloak + Sacred 6-Tomoe Rinnegan Violet Halo ---

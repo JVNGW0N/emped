@@ -227,59 +227,36 @@ static func _build_admiral_magma(
 	_add_marine_justice_coat(back_root, torso_root, crimson)
 
 	if head_root != null:
-		var white_mat: ShaderMaterial = MB.make_toon_mat(
-			Color(0.96, 0.97, 0.99), Color(1.0, 1.0, 1.0), 0.36, 0.016, Color(0.04, 0.05, 0.10, 1.0)
-		)
-		var red_band_mat: ShaderMaterial = MB.make_toon_mat(
-			crimson, Color(1.0, 0.48, 0.36), 0.42, 0.012
-		)
-		var visor_navy_mat: ShaderMaterial = MB.make_toon_mat(
-			Color(0.06, 0.09, 0.18), Color(0.28, 0.38, 0.62), 0.44, 0.015, Color(0.02, 0.03, 0.06, 1.0)
-		)
-		var gold_mat: StandardMaterial3D = MB.make_metal_mat(
-			Color(0.98, 0.80, 0.22), 0.90, 0.18, Color(0.95, 0.72, 0.14), 0.20, 0.010
-		)
+		var hat_root := Node3D.new()
+		hat_root.name = "AkainuMarineCap"
+		hat_root.position = Vector3(0.0, 0.388, -0.008)
+		hat_root.rotation_degrees = Vector3(1.5, 0.0, 0.0)
+		hat_root.scale = Vector3.ONE * 1.96
+		head_root.add_child(hat_root)
 
-		# Fitted white Marine Officer Cap base band + crimson stripe band
-		MB.add_mesh(
-			head_root,
-			MB.build_band_ring(0.258, 0.258, 0.082, 0.022, 24),
-			white_mat,
-			Vector3(0.0, 0.468, 0.0)
-		)
-		MB.add_mesh(
-			head_root,
-			MB.build_band_ring(0.274, 0.274, 0.030, 0.012, 24),
-			red_band_mat,
-			Vector3(0.0, 0.448, 0.0)
-		)
+		var hat_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/hat_marine_admiral.glb", false)
+		if hat_glb != null:
+			hat_root.add_child(hat_glb)
 
-		# Tapered military officer cap crown (angled rakishly forward)
-		var crown: MeshInstance3D = MB.add_cyl(
-			head_root, 0.320, 0.272, 0.155,
-			Vector3(0.0, 0.568, -0.012), white_mat,
-			Vector3(7.0, 0.0, 0.0), 20
+		# Sleek dark cropped hair trim at temples & nape underneath the Marine cap brim
+		var hair_mat: ShaderMaterial = MB.make_toon_mat(
+			Color(0.07, 0.07, 0.09), Color(0.22, 0.22, 0.28), 0.30, 0.013
 		)
-		crown.scale = Vector3(1.02, 1.0, 1.08)
-		MB.add_sphere(
-			head_root, 0.312,
-			Vector3(0.0, 0.635, -0.002), white_mat,
-			Vector3(1.02, 0.20, 1.08)
-		)
-
-		# Curved dark-navy sculpted peak visor casting a stern shadow over the brow
-		var visor_mesh: ArrayMesh = _build_cap_visor_mesh(0.262, 0.465, 0.095, 0.022, 14)
-		MB.add_mesh(head_root, visor_mesh, visor_navy_mat, Vector3(0.0, 0.440, 0.01))
-
-		# Front golden Marine gull emblem on cap crown
-		var wing_mesh: ArrayMesh = MB.build_curved_horn(0.115, 0.018, 0.006, 0.04, -0.02, 5, 6)
 		for side: float in [-1.0, 1.0]:
 			MB.add_mesh(
-				head_root, wing_mesh, gold_mat,
-				Vector3(side * 0.025, 0.525, 0.282),
-				Vector3(10.0, 0.0, -side * 72.0)
+				head_root,
+				MB.build_curved_horn(0.14, 0.032, 0.006, side * 0.02, -0.02, 6, 7),
+				hair_mat,
+				Vector3(side * 0.165, 0.345, -0.025),
+				Vector3(165.0, side * 12.0, side * 10.0)
 			)
-		MB.add_sphere(head_root, 0.026, Vector3(0.0, 0.530, 0.292), gold_mat, Vector3(1.0, 1.15, 0.65))
+		MB.add_mesh(
+			head_root,
+			MB.build_curved_horn(0.16, 0.044, 0.008, 0.0, -0.05, 6, 7),
+			hair_mat,
+			Vector3(0.0, 0.335, -0.188),
+			Vector3(-156.0, 0.0, 0.0)
+		)
 
 	# Volcanic obsidian-crusted magma gauntlets on both hands
 	if left_hand != null:
@@ -289,7 +266,7 @@ static func _build_admiral_magma(
 
 static func _add_magma_gauntlet(hand_root: Node3D, side: float) -> void:
 	var lava_aura: ShaderMaterial = MB.make_aura_mat(
-		Color(1.0, 0.26, 0.02), Color(1.0, 0.85, 0.22), 0.88, 2.2, 2.8, 4.0
+		Color(1.0, 0.26, 0.02), Color(1.0, 0.85, 0.22), 0.84, 2.2, 2.8, 4.0
 	)
 	var lava_core_mat: StandardMaterial3D = MB.make_glow_mat(
 		Color(1.0, 0.36, 0.04), 2.5, 1.0, 0.010
@@ -301,59 +278,50 @@ static func _add_magma_gauntlet(hand_root: Node3D, side: float) -> void:
 		Color(0.10, 0.08, 0.09), Color(1.0, 0.36, 0.06), 0.56, 0.016, Color(0.02, 0.02, 0.04, 1.0)
 	)
 
-	# Sculpted angular volcanic obsidian-magma fist gauntlet (NO bulky ball!)
-	var m_palm := BoxMesh.new()
-	m_palm.size = Vector3(0.125, 0.110, 0.105)
-	MB.add_mesh(hand_root, m_palm, lava_core_mat, Vector3(0.0, 0.0, 0.012))
-	var m_aura := BoxMesh.new()
-	m_aura.size = Vector3(0.155, 0.136, 0.138)
-	MB.add_mesh(hand_root, m_aura, lava_aura, Vector3(0.0, 0.004, 0.018))
-	for k: int in 4:
-		var kx: float = lerpf(-0.044, 0.044, float(k) / 3.0)
-		MB.add_capsule(hand_root, 0.017, 0.068, Vector3(kx, -0.054, 0.032), basalt_mat, Vector3(72.0, 0.0, 0.0))
+	# Sculpted sleek volcanic magma gauntlet sheathing wrist & knuckles (no BoxMesh blocks)
+	var core_pts := PackedVector3Array([
+		Vector3(0.0, 0.038, 0.026),
+		Vector3(0.0, -0.008, 0.022),
+		Vector3(0.0, -0.068, -0.012),
+		Vector3(0.0, -0.140, -0.020),
+	])
+	var core_rads := PackedFloat32Array([0.036, 0.056, 0.054, 0.040])
+	MB.add_mesh(hand_root, MB.build_lofted_tube(core_pts, core_rads, 12, true, true), lava_core_mat)
+	var aura_rads := PackedFloat32Array([0.046, 0.072, 0.068, 0.048])
+	MB.add_mesh(hand_root, MB.build_lofted_tube(core_pts, aura_rads, 12, true, true), lava_aura)
 
-	# Layered jagged obsidian basalt crust plates ringing the fist & wrist
-	var plate_mesh: ArrayMesh = MB.build_faceted_shard(0.24, 0.064, 5, 0.34)
-	for i: int in 7:
-		var ang: float = (float(i) / 7.0) * TAU + side * 0.25
-		var rx: float = cos(ang) * 0.135
-		var ry: float = sin(ang) * 0.125
+	# Sculpted knuckle lava studs along fist
+	for k: int in 4:
+		var kx: float = lerpf(-0.036, 0.036, float(k) / 3.0)
+		MB.add_capsule(hand_root, 0.013, 0.050, Vector3(kx, -0.012, 0.056), basalt_mat, Vector3(72.0, 0.0, 0.0))
+
+	# Layered jagged obsidian basalt crust plates ringing the knuckles & wrist
+	var plate_mesh: ArrayMesh = MB.build_faceted_shard(0.165, 0.042, 5, 0.34)
+	for i: int in 6:
+		var ang: float = (float(i) / 6.0) * TAU + side * 0.25
 		MB.add_mesh(
 			hand_root,
 			plate_mesh,
 			basalt_mat,
-			Vector3(rx, ry, -0.02),
-			Vector3(78.0, rad_to_deg(ang) * 0.18, rad_to_deg(ang) - 90.0),
-			Vector3(1.0, 0.92 + 0.18 * sin(float(i) * 1.9), 0.72)
+			Vector3(cos(ang) * 0.052, -0.055, -0.012 + sin(ang) * 0.052),
+			Vector3(-125.0 + sin(ang) * 18.0, rad_to_deg(ang) * 0.18, rad_to_deg(ang) - 90.0),
+			Vector3(0.95, 0.92 + 0.15 * sin(float(i) * 1.9), 0.72)
 		)
 
-	# Forearm volcanic basalt collar plates
-	var cuff_plate: ArrayMesh = MB.build_faceted_shard(0.22, 0.055, 5, 0.30)
-	for j: int in 5:
-		var ang_c: float = (float(j) / 5.0) * TAU + 0.4
-		MB.add_mesh(
-			hand_root,
-			cuff_plate,
-			basalt_mat,
-			Vector3(cos(ang_c) * 0.095, 0.07, sin(ang_c) * 0.095 - 0.02),
-			Vector3(-18.0 * sin(ang_c), 0.0, 18.0 * cos(ang_c)),
-			Vector3(0.95, 1.0, 0.78)
-		)
-
-	# Surging molten magma flame-tendrils licking forward & upward
-	var flame_horn: ArrayMesh = MB.build_curved_horn(0.30, 0.052, 0.008, side * 0.08, 0.12, 7, 8)
-	MB.add_mesh(hand_root, flame_horn, lava_aura, Vector3(side * 0.08, 0.04, 0.06), Vector3(58.0, 0.0, -side * 22.0))
-	MB.add_mesh(hand_root, flame_horn, lava_aura, Vector3(-side * 0.07, 0.08, 0.02), Vector3(32.0, 0.0, side * 26.0))
+	# Surging molten magma flame-tendrils licking along forearm & fist
+	var flame_horn: ArrayMesh = MB.build_curved_horn(0.22, 0.036, 0.006, side * 0.05, 0.08, 7, 8)
+	MB.add_mesh(hand_root, flame_horn, lava_aura, Vector3(side * 0.048, -0.03, 0.036), Vector3(-125.0, 0.0, -side * 22.0))
+	MB.add_mesh(hand_root, flame_horn, lava_aura, Vector3(-side * 0.045, -0.04, 0.015), Vector3(-135.0, 0.0, side * 24.0))
 
 	# Rising glowing volcanic ember shards around the magma fist
-	var ember_mesh: ArrayMesh = MB.build_faceted_shard(0.078, 0.022, 5, 0.44)
+	var ember_mesh: ArrayMesh = MB.build_faceted_shard(0.064, 0.018, 5, 0.44)
 	var ember_offsets: Array = [
-		Vector3(side * 0.21, 0.14, 0.14),
-		Vector3(-side * 0.18, 0.19, 0.08),
-		Vector3(side * 0.12, 0.25, -0.04),
-		Vector3(-side * 0.14, -0.10, 0.22),
-		Vector3(side * 0.22, -0.06, 0.02),
-		Vector3(0.02, 0.18, 0.26),
+		Vector3(side * 0.12, -0.02, 0.09),
+		Vector3(-side * 0.11, -0.05, 0.06),
+		Vector3(side * 0.09, -0.11, -0.03),
+		Vector3(-side * 0.10, -0.10, 0.08),
+		Vector3(side * 0.11, 0.03, 0.02),
+		Vector3(0.01, -0.02, 0.12),
 	]
 	for e_idx: int in ember_offsets.size():
 		var epos: Vector3 = ember_offsets[e_idx] as Vector3
@@ -380,7 +348,7 @@ static func _build_admiral_ice(
 	_add_marine_justice_coat(back_root, torso_root, arctic_blue)
 
 	if head_root != null:
-		# Fitted cyan-green forehead sleep mask (contoured rounded cushion, NOT a box!)
+		# Fitted cyan-green forehead sleep mask + sculpted curly black hair
 		var strap_mat: ShaderMaterial = MB.make_toon_mat(
 			Color(0.08, 0.22, 0.26), Color(0.28, 0.62, 0.68), 0.34, 0.012
 		)
@@ -390,28 +358,63 @@ static func _build_admiral_ice(
 		var pipe_mat: ShaderMaterial = MB.make_toon_mat(
 			Color(0.11, 0.48, 0.46), Color(0.45, 0.88, 0.82), 0.36, 0.010
 		)
-
-		# Elastic strap snugly encircling the forehead
-		MB.add_mesh(
-			head_root,
-			MB.build_band_ring(0.258, 0.256, 0.044, 0.015, 24),
-			strap_mat,
-			Vector3(0.0, 0.445, 0.0)
+		var curly_hair_mat: ShaderMaterial = MB.make_toon_mat(
+			Color(0.06, 0.07, 0.10), Color(0.24, 0.28, 0.36), 0.34, 0.014
 		)
 
-		# Sculpted rounded contoured binocular sleep-mask cushion
-		var cushion_mesh: ArrayMesh = _build_sleep_mask_mesh(0.235, 0.108, 0.044, 0.262, 16)
-		MB.add_mesh(head_root, cushion_mesh, mask_mat, Vector3(0.0, 0.455, 0.012))
+		# Curly black hair crown cap + tousled curls around crown, temples & nape
+		var hair_root := Node3D.new()
+		hair_root.name = "AokijiCurlyHair"
+		head_root.add_child(hair_root)
+		MB.add_mesh(
+			hair_root,
+			MB.build_band_ring(0.184, 0.172, 0.105, 0.034, 18),
+			curly_hair_mat,
+			Vector3(0.0, 0.470, -0.015),
+			Vector3(0.0, 0.0, 0.0),
+			Vector3(0.95, 1.0, 1.12)
+		)
+		MB.add_sphere(hair_root, 0.165, Vector3(0.0, 0.478, -0.018), curly_hair_mat, Vector3(1.06, 0.62, 1.16))
+		# Tousled curly locks around upper crown, temples & shoulder nape
+		var curl_defs: Array = [
+			[Vector3(0.0, 0.562, 0.015), Vector3(14.0, 0.0, 12.0), 0.13, 0.042, 0.04, -0.05],
+			[Vector3(-0.088, 0.542, 0.045), Vector3(22.0, -18.0, 32.0), 0.14, 0.040, -0.05, -0.04],
+			[Vector3(0.088, 0.542, 0.045), Vector3(22.0, 18.0, -32.0), 0.14, 0.040, 0.05, -0.04],
+			[Vector3(-0.155, 0.475, -0.010), Vector3(6.0, -22.0, 56.0), 0.16, 0.042, -0.06, -0.04],
+			[Vector3(0.155, 0.475, -0.010), Vector3(6.0, 22.0, -56.0), 0.16, 0.042, 0.06, -0.04],
+			[Vector3(-0.162, 0.360, 0.040), Vector3(148.0, -16.0, -24.0), 0.19, 0.036, -0.06, 0.04],
+			[Vector3(0.162, 0.360, 0.040), Vector3(148.0, 16.0, 24.0), 0.19, 0.036, 0.06, 0.04],
+			[Vector3(-0.105, 0.375, -0.178), Vector3(-142.0, -18.0, -18.0), 0.22, 0.044, -0.05, -0.08],
+			[Vector3(0.105, 0.375, -0.178), Vector3(-142.0, 18.0, 18.0), 0.22, 0.044, 0.05, -0.08],
+			[Vector3(0.0, 0.382, -0.195), Vector3(-148.0, 0.0, 10.0), 0.24, 0.046, 0.04, -0.09],
+		]
+		for cd: Array in curl_defs:
+			var cm: ArrayMesh = MB.build_curved_horn(float(cd[2]), float(cd[3]), 0.012, float(cd[4]), float(cd[5]), 7, 8)
+			MB.add_mesh(hair_root, cm, curly_hair_mat, cd[0] as Vector3, cd[1] as Vector3)
+
+		# Elastic strap snugly encircling the forehead & curly crown
+		MB.add_mesh(
+			head_root,
+			MB.build_band_ring(0.206, 0.204, 0.038, 0.012, 24),
+			strap_mat,
+			Vector3(0.0, 0.432, -0.008),
+			Vector3(-6.0, 0.0, 0.0),
+			Vector3(0.94, 1.0, 1.12)
+		)
+
+		# Sculpted rounded contoured binocular sleep-mask cushion on forehead
+		var cushion_mesh: ArrayMesh = _build_sleep_mask_mesh(0.188, 0.092, 0.036, 0.218, 16)
+		MB.add_mesh(head_root, cushion_mesh, mask_mat, Vector3(0.0, 0.440, 0.004))
 
 		# Contoured outer piping rim + soft stitched eye-pad ovals on the sleep mask
-		var piping_mesh: ArrayMesh = _build_sleep_mask_mesh(0.246, 0.118, 0.032, 0.256, 16)
-		MB.add_mesh(head_root, piping_mesh, pipe_mat, Vector3(0.0, 0.455, 0.008))
+		var piping_mesh: ArrayMesh = _build_sleep_mask_mesh(0.196, 0.100, 0.026, 0.212, 16)
+		MB.add_mesh(head_root, piping_mesh, pipe_mat, Vector3(0.0, 0.440, 0.000))
 		for side: float in [-1.0, 1.0]:
 			var pad: MeshInstance3D = MB.add_sphere(
-				head_root, 0.044,
-				Vector3(side * 0.086, 0.458, 0.276),
+				head_root, 0.036,
+				Vector3(side * 0.072, 0.442, 0.228),
 				mask_mat,
-				Vector3(1.25, 0.78, 0.42)
+				Vector3(1.22, 0.76, 0.40)
 			)
 			pad.rotation_degrees = Vector3(-8.0, side * 16.0, 0.0)
 
@@ -422,55 +425,55 @@ static func _build_admiral_ice(
 		Color(0.20, 0.68, 0.96), Color(0.76, 0.98, 1.0), 0.50, 0.013, Color(0.03, 0.12, 0.26, 1.0)
 	)
 	var ice_aura_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(0.32, 0.86, 1.0), Color(0.92, 1.0, 1.0), 0.74, 1.9, 1.5, 3.2
+		Color(0.32, 0.86, 1.0), Color(0.92, 1.0, 1.0), 0.70, 1.9, 1.5, 3.2
 	)
 
-	# Right Hand: Ice Saber + Crystalline Frost Gauntlet
+	# Right Hand: Sleek Crystalline Ice Saber gripped naturally in hand + Frost Wrist Armor
 	if right_hand != null:
 		_add_frost_gauntlet_cluster(right_hand, 1.0, ice_solid_mat, ice_deep_mat, ice_aura_mat)
 
-		# Sculpted Ice Saber blade extending along +Z
-		var saber_blade: ArrayMesh = MB.build_blade_mesh(1.55, 0.112, 0.036, 0.075, 10, false)
-		MB.add_mesh(right_hand, saber_blade, ice_solid_mat, Vector3(0.0, 0.0, 0.12))
+		# Sleek Ice Saber blade anchored through grip (z = -0.06..0.08 hilt -> 1.48 blade)
+		var saber_blade: ArrayMesh = MB.build_blade_mesh(1.42, 0.078, 0.022, 0.065, 10, false)
+		MB.add_mesh(right_hand, saber_blade, ice_solid_mat, Vector3(0.0, 0.0, 0.075))
 
-		# Frosted translucent cyan aura sheath enveloping the blade
-		var saber_aura: ArrayMesh = MB.build_blade_mesh(1.62, 0.146, 0.052, 0.078, 8, false)
-		MB.add_mesh(right_hand, saber_aura, ice_aura_mat, Vector3(0.0, 0.0, 0.10))
+		var saber_aura: ArrayMesh = MB.build_blade_mesh(1.48, 0.104, 0.034, 0.068, 8, false)
+		MB.add_mesh(right_hand, saber_aura, ice_aura_mat, Vector3(0.0, 0.0, 0.065))
 
 		# Multi-faceted crystalline crossguard spikes
-		var guard_shard: ArrayMesh = MB.build_faceted_shard(0.26, 0.046, 6, 0.30)
+		var guard_shard: ArrayMesh = MB.build_faceted_shard(0.19, 0.034, 6, 0.28)
 		for side: float in [-1.0, 1.0]:
 			MB.add_mesh(
 				right_hand, guard_shard, ice_deep_mat,
-				Vector3(0.0, 0.0, 0.12),
+				Vector3(0.0, 0.0, 0.075),
 				Vector3(24.0, 0.0, -side * 76.0)
 			)
 			MB.add_mesh(
 				right_hand, guard_shard, ice_solid_mat,
-				Vector3(0.0, 0.02, 0.15),
+				Vector3(0.0, 0.015, 0.095),
 				Vector3(46.0, 0.0, -side * 58.0),
 				Vector3(0.72, 0.72, 0.72)
 			)
-		# Frozen icicle pommel crystal
-		var pommel_shard: ArrayMesh = MB.build_faceted_shard(0.24, 0.044, 6, 0.28)
-		MB.add_mesh(right_hand, pommel_shard, ice_deep_mat, Vector3(0.0, 0.0, -0.06), Vector3(-90.0, 0.0, 0.0))
+		# Crisp crystalline grip & icicle pommel
+		MB.add_cyl(right_hand, 0.022, 0.024, 0.22, Vector3(0.0, 0.0, -0.04), ice_deep_mat, Vector3(90.0, 0.0, 0.0), 10)
+		var pommel_shard: ArrayMesh = MB.build_faceted_shard(0.15, 0.032, 6, 0.28)
+		MB.add_mesh(right_hand, pommel_shard, ice_deep_mat, Vector3(0.0, 0.0, -0.14), Vector3(-90.0, 0.0, 0.0))
 
-	# Left Hand: Crystalline Frost Gauntlet with aggressive overlapping ice crystal spikes
+	# Left Hand: Slim Frost Wrist Armor + sharp ice knuckle claws
 	if left_hand != null:
 		_add_frost_gauntlet_cluster(left_hand, -1.0, ice_solid_mat, ice_deep_mat, ice_aura_mat)
 
-		var claw_shard: ArrayMesh = MB.build_faceted_shard(0.42, 0.052, 6, 0.26)
+		var claw_shard: ArrayMesh = MB.build_faceted_shard(0.28, 0.030, 6, 0.26)
 		for k: int in 4:
-			var kx: float = -0.075 + float(k) * 0.050
-			var ky: float = 0.035 if (k == 1 or k == 2) else -0.015
-			var s_len: float = 1.08 if (k == 1 or k == 2) else 0.85
+			var kx: float = -0.045 + float(k) * 0.030
+			var ky: float = 0.018 if (k == 1 or k == 2) else -0.010
+			var s_len: float = 1.05 if (k == 1 or k == 2) else 0.85
 			MB.add_mesh(
 				left_hand,
 				claw_shard,
 				ice_solid_mat if (k % 2 == 0) else ice_deep_mat,
-				Vector3(kx, ky, 0.07),
-				Vector3(86.0 - ky * 120.0, kx * 80.0, 0.0),
-				Vector3(0.88, s_len, 0.88)
+				Vector3(kx, ky, 0.055),
+				Vector3(86.0 - ky * 120.0, kx * 65.0, 0.0),
+				Vector3(0.85, s_len, 0.85)
 			)
 
 static func _add_frost_gauntlet_cluster(
@@ -480,32 +483,37 @@ static func _add_frost_gauntlet_cluster(
 	ice_deep_mat: Material,
 	ice_aura_mat: Material
 ) -> void:
-	# Frosted translucent cyan aura shell around fist
-	MB.add_sphere(hand_root, 0.175, Vector3(0.0, 0.01, 0.04), ice_aura_mat, Vector3(1.16, 1.12, 1.30))
+	# Streamlined frosted cyan dorsal shell wrapping wrist & knuckles (no bulky sphere!)
+	var env_pts := PackedVector3Array([
+		Vector3(0.0, 0.034, 0.028),
+		Vector3(0.0, -0.008, 0.024),
+		Vector3(0.0, -0.068, -0.012),
+		Vector3(0.0, -0.140, -0.020),
+	])
+	var env_rads := PackedFloat32Array([0.032, 0.058, 0.054, 0.038])
+	MB.add_mesh(hand_root, MB.build_lofted_tube(env_pts, env_rads, 10, true, true), ice_aura_mat)
 
-	# Overlapping multi-faceted frost crystals encasing wrist & knuckles
-	var shard_big: ArrayMesh = MB.build_faceted_shard(0.29, 0.056, 6, 0.28)
-	var shard_mid: ArrayMesh = MB.build_faceted_shard(0.21, 0.044, 5, 0.32)
+	# Sleek backward-swept frost crystals ringing wrist & lower forearm
+	var shard_big: ArrayMesh = MB.build_faceted_shard(0.18, 0.036, 6, 0.28)
+	var shard_mid: ArrayMesh = MB.build_faceted_shard(0.13, 0.028, 5, 0.32)
 	for i: int in 6:
 		var ang: float = (float(i) / 6.0) * TAU + side * 0.3
-		var cx: float = cos(ang) * 0.115
-		var cy: float = sin(ang) * 0.105
 		MB.add_mesh(
 			hand_root,
 			shard_big if (i % 2 == 0) else shard_mid,
 			ice_solid_mat if (i % 2 == 0) else ice_deep_mat,
-			Vector3(cx, cy + 0.03, -0.02),
-			Vector3(-42.0, rad_to_deg(ang) * 0.25, rad_to_deg(ang) - 90.0)
+			Vector3(cos(ang) * 0.052, -0.065, -0.014 + sin(ang) * 0.052),
+			Vector3(-130.0, rad_to_deg(ang) * 0.25, rad_to_deg(ang) - 90.0)
 		)
 	# Floating ambient ice crystal splinters
-	var splinter: ArrayMesh = MB.build_faceted_shard(0.11, 0.024, 5, 0.38)
+	var splinter: ArrayMesh = MB.build_faceted_shard(0.075, 0.016, 5, 0.38)
 	for j: int in 3:
 		var fang: float = float(j) * 2.1 + side
 		MB.add_mesh(
 			hand_root,
 			splinter,
 			ice_aura_mat,
-			Vector3(cos(fang) * 0.21, 0.12 + float(j) * 0.05, sin(fang) * 0.16 + 0.05),
+			Vector3(cos(fang) * 0.115, -0.04 + float(j) * 0.03, sin(fang) * 0.095 + 0.02),
 			Vector3(25.0, fang * 40.0, 18.0)
 		)
 
@@ -537,113 +545,144 @@ static func _build_admiral_light(
 	)
 
 	if head_root != null:
-		# Stylish curved amber-gold tinted aviator sunglasses over eyes (±0.095, 0.305, 0.26)
-		var lens_mat: StandardMaterial3D = MB.make_metal_mat(
-			Color(0.84, 0.52, 0.06), 0.52, 0.08, Color(1.0, 0.70, 0.10), 0.46, 0.009
+		# Neat combed-back black hair + translucent amber aviator sunglasses framing eyes
+		var hair_mat: ShaderMaterial = MB.make_toon_mat(
+			Color(0.08, 0.08, 0.11), Color(0.24, 0.25, 0.30), 0.30, 0.014
 		)
+		var hair_root := Node3D.new()
+		hair_root.name = "KizaruNeatHair"
+		head_root.add_child(hair_root)
+		MB.add_sphere(hair_root, 0.184, Vector3(0.0, 0.398, -0.020), hair_mat, Vector3(0.95, 0.86, 1.12))
+		MB.add_sphere(hair_root, 0.156, Vector3(0.0, 0.464, -0.018), hair_mat, Vector3(1.04, 0.56, 1.14))
+		for side: float in [-1.0, 1.0]:
+			MB.add_mesh(
+				hair_root,
+				MB.build_curved_horn(0.14, 0.028, 0.005, side * 0.015, 0.01, 6, 7),
+				hair_mat,
+				Vector3(side * 0.164, 0.360, 0.036),
+				Vector3(162.0, side * 12.0, side * 12.0)
+			)
+		MB.add_mesh(
+			hair_root,
+			MB.build_curved_horn(0.15, 0.040, 0.007, 0.0, -0.04, 6, 7),
+			hair_mat,
+			Vector3(0.0, 0.340, -0.186),
+			Vector3(-156.0, 0.0, 0.0)
+		)
+
+		var lens_mat := StandardMaterial3D.new()
+		lens_mat.albedo_color = Color(0.95, 0.68, 0.12, 0.32)
+		lens_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		lens_mat.metallic = 0.25
+		lens_mat.roughness = 0.14
+		lens_mat.emission_enabled = true
+		lens_mat.emission = Color(1.0, 0.74, 0.16)
+		lens_mat.emission_energy_multiplier = 0.22
+		lens_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
 		var glint_mat: StandardMaterial3D = MB.make_glow_mat(
-			Color(1.0, 0.96, 0.74), 1.8, 0.85, 0.0
+			Color(1.0, 0.96, 0.74), 1.4, 0.65, 0.0
 		)
-		var lens_mesh: ArrayMesh = _build_curved_lens_mesh(0.072, 0.056, 0.016, 14)
+		var lens_mesh: ArrayMesh = _build_curved_lens_mesh(0.056, 0.044, 0.012, 14)
 
 		for side: float in [-1.0, 1.0]:
 			var lens_pivot := Node3D.new()
-			lens_pivot.position = Vector3(side * 0.095, 0.305, 0.262)
+			lens_pivot.position = Vector3(side * 0.072, 0.300, 0.236)
 			lens_pivot.rotation_degrees = Vector3(-4.0, side * 14.0, -side * 4.0)
 			head_root.add_child(lens_pivot)
 
-			# Curved tinted aviator lens
+			# Translucent curved amber aviator lens showing face_kizaru.png eyes underneath
 			MB.add_mesh(lens_pivot, lens_mesh, lens_mat)
 
 			# Slim golden aviator rim encircling the lens
 			var rim: MeshInstance3D = MB.add_torus(
-				lens_pivot, 0.056, 0.066, Vector3(0.0, 0.0, 0.002),
+				lens_pivot, 0.043, 0.051, Vector3(0.0, 0.0, 0.002),
 				gold_frame_mat, Vector3(90.0, 0.0, 0.0)
 			)
-			rim.scale = Vector3(1.16, 1.0, 0.92)
+			rim.scale = Vector3(1.15, 1.0, 0.92)
 
 			# Crisp anime specular lens glint
 			var glint: MeshInstance3D = MB.add_capsule(
-				lens_pivot, 0.007, 0.048,
-				Vector3(-0.016 * side, 0.015, 0.016),
+				lens_pivot, 0.005, 0.036,
+				Vector3(-0.012 * side, 0.012, 0.012),
 				glint_mat, Vector3(0.0, 0.0, 34.0)
 			)
 			glint.scale = Vector3(1.0, 1.0, 0.35)
 
-			# Sleek golden side temple sweeping neatly back to the ear
+			# Sleek golden side temple sweeping back snugly along skull temple to ear
 			var temple_pts: PackedVector3Array = PackedVector3Array([
-				Vector3(side * 0.165, 0.318, 0.244),
-				Vector3(side * 0.242, 0.316, 0.140),
-				Vector3(side * 0.258, 0.308, 0.010),
-				Vector3(side * 0.248, 0.268, -0.055),
+				Vector3(side * 0.125, 0.312, 0.214),
+				Vector3(side * 0.172, 0.310, 0.120),
+				Vector3(side * 0.180, 0.300, 0.010),
+				Vector3(side * 0.174, 0.264, -0.050),
 			])
-			var temple_rads: PackedFloat32Array = PackedFloat32Array([0.008, 0.007, 0.007, 0.006])
+			var temple_rads: PackedFloat32Array = PackedFloat32Array([0.006, 0.006, 0.005, 0.005])
 			MB.add_mesh(head_root, MB.build_lofted_tube(temple_pts, temple_rads, 6, true, true), gold_frame_mat)
 
 		# Twin thin golden aviator nose-bridge & brow bars
 		var brow_pts: PackedVector3Array = PackedVector3Array([
-			Vector3(-0.075, 0.340, 0.270),
-			Vector3(0.0, 0.344, 0.282),
-			Vector3(0.075, 0.340, 0.270),
+			Vector3(-0.062, 0.330, 0.242),
+			Vector3(0.0, 0.334, 0.252),
+			Vector3(0.062, 0.330, 0.242),
 		])
 		var bridge_pts: PackedVector3Array = PackedVector3Array([
-			Vector3(-0.032, 0.312, 0.274),
-			Vector3(0.0, 0.320, 0.282),
-			Vector3(0.032, 0.312, 0.274),
+			Vector3(-0.024, 0.304, 0.246),
+			Vector3(0.0, 0.310, 0.254),
+			Vector3(0.024, 0.304, 0.246),
 		])
-		var bar_rads: PackedFloat32Array = PackedFloat32Array([0.006, 0.007, 0.006])
+		var bar_rads: PackedFloat32Array = PackedFloat32Array([0.005, 0.006, 0.005])
 		MB.add_mesh(head_root, MB.build_lofted_tube(brow_pts, bar_rads, 6, true, true), gold_frame_mat)
 		MB.add_mesh(head_root, MB.build_lofted_tube(bridge_pts, bar_rads, 6, true, true), gold_frame_mat)
 
-	# Right Hand: Radiant Ama-no-Murakumo Light Sword
+	# Right Hand: Radiant Ama-no-Murakumo Golden Light Sword
 	if right_hand != null:
-		# Sculpted radiant double-edged light blade
-		var core_blade: ArrayMesh = MB.build_blade_mesh(1.75, 0.10, 0.028, 0.06, 10, true)
-		MB.add_mesh(right_hand, core_blade, light_core_mat, Vector3(0.0, 0.0, 0.12))
+		# Sculpted radiant double-edged golden light blade extending from palm guard
+		var core_blade: ArrayMesh = MB.build_blade_mesh(1.58, 0.078, 0.022, 0.055, 10, true)
+		MB.add_mesh(right_hand, core_blade, light_core_mat, Vector3(0.0, 0.0, 0.09))
 
 		# Luminous outer photon aura sheath
-		var aura_blade: ArrayMesh = MB.build_blade_mesh(1.84, 0.148, 0.054, 0.062, 10, true)
-		MB.add_mesh(right_hand, aura_blade, light_aura_mat, Vector3(0.0, 0.0, 0.10))
+		var aura_blade: ArrayMesh = MB.build_blade_mesh(1.66, 0.114, 0.040, 0.058, 10, true)
+		MB.add_mesh(right_hand, aura_blade, light_aura_mat, Vector3(0.0, 0.0, 0.075))
 
 		# Golden star-prism crossguard (faceted shard wings + diagonal photon rays)
-		var wing_prism: ArrayMesh = MB.build_faceted_shard(0.30, 0.048, 6, 0.26)
-		var ray_prism: ArrayMesh = MB.build_faceted_shard(0.20, 0.028, 4, 0.25)
+		var wing_prism: ArrayMesh = MB.build_faceted_shard(0.24, 0.036, 6, 0.26)
+		var ray_prism: ArrayMesh = MB.build_faceted_shard(0.16, 0.022, 4, 0.25)
 		for side: float in [-1.0, 1.0]:
 			MB.add_mesh(
 				right_hand, wing_prism, prism_gold_mat,
-				Vector3(0.0, 0.0, 0.12), Vector3(16.0, 0.0, -side * 90.0)
+				Vector3(0.0, 0.0, 0.09), Vector3(16.0, 0.0, -side * 90.0)
 			)
 			MB.add_mesh(
 				right_hand, ray_prism, light_aura_mat,
-				Vector3(0.0, 0.0, 0.12), Vector3(22.0, 0.0, -side * 45.0)
+				Vector3(0.0, 0.0, 0.09), Vector3(22.0, 0.0, -side * 45.0)
 			)
 			MB.add_mesh(
 				right_hand, ray_prism, light_aura_mat,
-				Vector3(0.0, 0.0, 0.12), Vector3(22.0, 0.0, -side * 135.0)
+				Vector3(0.0, 0.0, 0.09), Vector3(22.0, 0.0, -side * 135.0)
 			)
-		MB.add_sphere(right_hand, 0.065, Vector3(0.0, 0.0, 0.12), light_core_mat, Vector3(1.1, 1.1, 0.72))
+		MB.add_sphere(right_hand, 0.048, Vector3(0.0, 0.0, 0.09), light_core_mat, Vector3(1.1, 1.1, 0.72))
 
-		# Sleek luminous photon grip & crystal pommel
+		# Sleek luminous photon grip anchored through palm & crystal pommel
 		MB.add_cyl(
-			right_hand, 0.032, 0.036, 0.32,
+			right_hand, 0.024, 0.026, 0.26,
 			Vector3(0.0, 0.0, -0.05), prism_gold_mat, Vector3(90.0, 0.0, 0.0), 12
 		)
 		MB.add_mesh(
 			right_hand,
-			MB.build_faceted_shard(0.16, 0.042, 6, 0.35),
+			MB.build_faceted_shard(0.13, 0.032, 6, 0.35),
 			light_core_mat,
-			Vector3(0.0, 0.0, -0.20),
+			Vector3(0.0, 0.0, -0.17),
 			Vector3(-90.0, 0.0, 0.0)
 		)
 
-	# Left Hand: Brilliant Golden Photon Star-Spark Orb
+	# Left Hand: Crisp Golden Photon Star-Spark Orb
 	if left_hand != null:
-		var orb_pos: Vector3 = Vector3(0.0, 0.0, 0.08)
-		MB.add_sphere(left_hand, 0.105, orb_pos, light_core_mat)
-		MB.add_sphere(left_hand, 0.182, orb_pos, light_aura_mat)
+		var orb_pos: Vector3 = Vector3(0.0, 0.0, 0.068)
+		MB.add_sphere(left_hand, 0.056, orb_pos, light_core_mat)
+		MB.add_sphere(left_hand, 0.096, orb_pos, light_aura_mat)
 
-		# 6 sharp star-burst photon rays radiating from the orb
-		var star_ray: ArrayMesh = MB.build_faceted_shard(0.32, 0.030, 4, 0.22)
+		# 6 sharp star-burst photon rays radiating cleanly from the spark core
+		var star_ray: ArrayMesh = MB.build_faceted_shard(0.22, 0.018, 4, 0.22)
 		var ray_rots: Array = [
 			Vector3(0.0, 0.0, 0.0),
 			Vector3(180.0, 0.0, 0.0),
@@ -658,7 +697,7 @@ static func _build_admiral_light(
 
 		# Tilted photon energy halo ring framing the spark orb
 		MB.add_torus(
-			left_hand, 0.165, 0.192, orb_pos, light_aura_mat, Vector3(52.0, 28.0, 14.0)
+			left_hand, 0.102, 0.118, orb_pos, light_aura_mat, Vector3(52.0, 28.0, 14.0)
 		)
 
 # ==============================================================================
@@ -690,84 +729,14 @@ static func _build_gravity_hammer(
 		grav_col, Color(0.96, 0.74, 1.0), 0.84, 2.25, 2.8, 4.6
 	)
 
-	# Right Hand: Massive Octagonal-Head Emperor War Hammer
+	# Right Hand: Beveled Gravity Core War Hammer (.glb) + Spinning Orbit Ring
 	if right_hand != null:
-		# Tapered dark titanium-violet haft extending along +Z
-		var shaft_pts: PackedVector3Array = PackedVector3Array([
-			Vector3(0.0, 0.0, -0.34),
-			Vector3(0.0, 0.0, -0.14),
-			Vector3(0.0, 0.0, 0.26),
-			Vector3(0.0, 0.0, 0.82),
-			Vector3(0.0, 0.0, 1.18),
-			Vector3(0.0, 0.0, 1.44),
-		])
-		var shaft_rads: PackedFloat32Array = PackedFloat32Array([
-			0.052, 0.038, 0.040, 0.052, 0.068, 0.058,
-		])
-		MB.add_mesh(right_hand, MB.build_lofted_tube(shaft_pts, shaft_rads, 8, true, true), titanium_mat)
-
-		# Golden grip guard rings & spiked pommel crystal
-		MB.add_torus(right_hand, 0.040, 0.056, Vector3(0.0, 0.0, 0.24), gold_mat, Vector3(90.0, 0.0, 0.0))
-		MB.add_torus(right_hand, 0.038, 0.052, Vector3(0.0, 0.0, -0.22), gold_mat, Vector3(90.0, 0.0, 0.0))
-		MB.add_mesh(
-			right_hand,
-			MB.build_faceted_shard(0.18, 0.054, 6, 0.34),
-			grav_core_mat,
-			Vector3(0.0, 0.0, -0.34),
-			Vector3(-90.0, 0.0, 0.0)
-		)
+		var hammer_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/hammer_gravity_core.glb", false)
+		if hammer_glb != null:
+			hammer_glb.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+			right_hand.add_child(hammer_glb)
 
 		var head_z: float = 1.24
-		# Central octagonal anvil housing
-		MB.add_cyl(
-			right_hand, 0.225, 0.225, 0.36,
-			Vector3(0.0, 0.0, head_z), dark_plate_mat,
-			Vector3(0.0, 0.0, 90.0), 8
-		)
-
-		# Twin beveled octagonal striking heads on -X and +X
-		for side: float in [-1.0, 1.0]:
-			# Inner flared bevel collar
-			MB.add_cyl(
-				right_hand,
-				0.285 if side > 0.0 else 0.225,
-				0.225 if side > 0.0 else 0.285,
-				0.16,
-				Vector3(side * 0.24, 0.0, head_z),
-				titanium_mat,
-				Vector3(0.0, 0.0, 90.0),
-				8
-			)
-			# Heavy outer octagonal striking face (beveled edge)
-			MB.add_cyl(
-				right_hand,
-				0.245 if side > 0.0 else 0.305,
-				0.305 if side > 0.0 else 0.245,
-				0.18,
-				Vector3(side * 0.40, 0.0, head_z),
-				titanium_mat,
-				Vector3(0.0, 0.0, 90.0),
-				8
-			)
-			# Gold reinforcement trim rings around each hammer neck
-			MB.add_cyl(
-				right_hand, 0.255, 0.255, 0.045,
-				Vector3(side * 0.19, 0.0, head_z), gold_mat,
-				Vector3(0.0, 0.0, 90.0), 8
-			)
-			# Recessed glowing gravity impact seal on each striking face
-			MB.add_cyl(
-				right_hand, 0.145, 0.145, 0.028,
-				Vector3(side * 0.495, 0.0, head_z), grav_core_mat,
-				Vector3(0.0, 0.0, 90.0), 8
-			)
-
-		# Glowing purple gravity core crystal embedded in the anvil heart
-		var core_crystal: ArrayMesh = MB.build_faceted_shard(0.32, 0.095, 6, 0.46)
-		MB.add_mesh(right_hand, core_crystal, grav_core_mat, Vector3(0.0, 0.0, head_z + 0.14), Vector3(90.0, 0.0, 0.0))
-		MB.add_mesh(right_hand, core_crystal, grav_core_mat, Vector3(0.0, -0.16, head_z), Vector3(0.0, 0.0, 0.0))
-		MB.add_sphere(right_hand, 0.185, Vector3(0.0, 0.0, head_z), grav_aura_mat, Vector3(1.35, 1.08, 1.08))
-
 		# Tilted micro gravity ring + orbiting crystal debris around the hammer head
 		var grav_ring_root := Node3D.new()
 		grav_ring_root.position = Vector3(0.0, 0.0, head_z)
@@ -788,15 +757,15 @@ static func _build_gravity_hammer(
 				Vector3(0.0, -rad_to_deg(oang), 38.0)
 			)
 
-	# Left Hand: Matching dark titanium-violet gravity bracer with inlaid crystal
+	# Left Hand: Fitted dark titanium-violet gravity wrist bracer with inlaid crystal
 	if left_hand != null:
-		MB.add_cyl(left_hand, 0.095, 0.082, 0.19, Vector3(0.0, 0.08, -0.01), titanium_mat, Vector3.ZERO, 8)
-		MB.add_torus(left_hand, 0.082, 0.098, Vector3(0.0, 0.01, -0.01), gold_mat)
+		MB.add_cyl(left_hand, 0.052, 0.048, 0.13, Vector3(0.0, -0.095, -0.016), titanium_mat, Vector3.ZERO, 8)
+		MB.add_torus(left_hand, 0.047, 0.058, Vector3(0.0, -0.042, -0.016), gold_mat)
 		MB.add_mesh(
 			left_hand,
-			MB.build_faceted_shard(0.14, 0.042, 6, 0.40),
+			MB.build_faceted_shard(0.10, 0.026, 6, 0.40),
 			grav_core_mat,
-			Vector3(0.0, 0.02, 0.095),
+			Vector3(0.0, -0.090, 0.042),
 			Vector3(82.0, 0.0, 0.0)
 		)
 
@@ -809,22 +778,22 @@ static func _build_gravity_hammer(
 			Color(0.13, 0.09, 0.22), grav_col.lightened(0.28), 0.50, 0.015, Color(0.02, 0.02, 0.05, 1.0)
 		)
 		for side: float in [-1.0, 1.0]:
-			var horn_base: ArrayMesh = MB.build_curved_horn(0.28, 0.074, 0.046, side * 0.11, 0.07, 7, 10)
+			var horn_base: ArrayMesh = MB.build_curved_horn(0.24, 0.062, 0.038, side * 0.09, 0.06, 7, 10)
 			MB.add_mesh(
 				head_root, horn_base, ivory_mat,
-				Vector3(side * 0.175, 0.455, 0.065),
+				Vector3(side * 0.152, 0.440, 0.045),
 				Vector3(14.0, 0.0, -side * 42.0)
 			)
-			var horn_tip: ArrayMesh = MB.build_curved_horn(0.27, 0.047, 0.009, -side * 0.06, 0.09, 7, 10)
+			var horn_tip: ArrayMesh = MB.build_curved_horn(0.23, 0.039, 0.008, -side * 0.05, 0.08, 7, 10)
 			MB.add_mesh(
 				head_root, horn_tip, obsidian_mat,
-				Vector3(side * 0.390, 0.602, 0.168),
+				Vector3(side * 0.335, 0.562, 0.132),
 				Vector3(18.0, 0.0, -side * 12.0)
 			)
 			# Golden horn root collar band
 			MB.add_torus(
-				head_root, 0.054, 0.078,
-				Vector3(side * 0.188, 0.468, 0.072), gold_mat,
+				head_root, 0.044, 0.064,
+				Vector3(side * 0.160, 0.450, 0.050), gold_mat,
 				Vector3(14.0, 0.0, -side * 42.0)
 			)
 
@@ -850,18 +819,27 @@ static func _build_gravity_hammer(
 		)
 
 	if torso_root != null:
-		var collar_mesh: ArrayMesh = _build_open_collar_mesh(0.20, 0.245, 0.145, 0.022, 136.0, 14)
-		MB.add_mesh(torso_root, collar_mesh, dark_plate_mat, Vector3(0.0, 0.455, -0.015))
+		var collar_mesh: ArrayMesh = _build_open_collar_mesh(0.18, 0.225, 0.135, 0.022, 145.0, 14)
+		MB.add_mesh(torso_root, collar_mesh, dark_plate_mat, Vector3(0.0, 0.455, -0.018))
+		# Heavy sculpted layered dark-steel & gold armored shoulder pauldrons
+		var lower_pauldron: ArrayMesh = MB.build_curved_plate(0.118, 0.150, 132.0, 0.112, 0.022, 8, 4, 0.014)
+		var upper_pauldron: ArrayMesh = MB.build_curved_plate(0.128, 0.095, 126.0, 0.125, 0.018, 8, 3, 0.010)
+		var pauldron_gem: ArrayMesh = MB.build_faceted_shard(0.095, 0.028, 6, 0.36)
 		for side: float in [-1.0, 1.0]:
-			MB.add_sphere(
-				torso_root, 0.125,
-				Vector3(side * 0.33, 0.445, -0.01),
-				dark_plate_mat, Vector3(1.18, 0.78, 1.12)
+			var shoulder_pos := Vector3(side * 0.225, 0.435, -0.020)
+			var rot_y: float = -90.0 if side > 0.0 else 90.0
+			MB.add_mesh(
+				torso_root, lower_pauldron, dark_plate_mat,
+				shoulder_pos, Vector3(0.0, rot_y, -side * 24.0)
 			)
-			MB.add_torus(
-				torso_root, 0.095, 0.118,
-				Vector3(side * 0.33, 0.425, -0.01), gold_mat,
-				Vector3(0.0, 0.0, -side * 16.0)
+			MB.add_mesh(
+				torso_root, upper_pauldron, gold_mat,
+				shoulder_pos + Vector3(side * 0.008, 0.036, 0.0), Vector3(0.0, rot_y, -side * 18.0)
+			)
+			MB.add_mesh(
+				torso_root, pauldron_gem, grav_core_mat,
+				shoulder_pos + Vector3(side * 0.125, 0.028, 0.0),
+				Vector3(0.0, 0.0, -side * 72.0)
 			)
 
 # ==============================================================================
@@ -921,19 +899,19 @@ static func _build_kaido_base(
 				Vector3(64.0, rad_to_deg(hang), 22.0)
 			)
 
-	# Left Hand: Heavy Spiked Iron Warlord Bracer
+	# Left Hand: Heavy Spiked Iron Warlord Bracer (calibrated to -Y=wrist/forearm)
 	if left_hand != null:
-		MB.add_cyl(left_hand, 0.104, 0.094, 0.22, Vector3(0.0, 0.09, -0.015), iron_mat, Vector3.ZERO, 10)
-		MB.add_torus(left_hand, 0.088, 0.112, Vector3(0.0, 0.18, -0.015), spike_mat)
-		MB.add_torus(left_hand, 0.086, 0.108, Vector3(0.0, 0.00, -0.015), spike_mat)
+		MB.add_cyl(left_hand, 0.078, 0.084, 0.19, Vector3(0.0, -0.095, -0.016), iron_mat, Vector3.ZERO, 12)
+		MB.add_torus(left_hand, 0.072, 0.090, Vector3(0.0, -0.175, -0.016), spike_mat)
+		MB.add_torus(left_hand, 0.070, 0.088, Vector3(0.0, -0.015, -0.016), spike_mat)
 		for bi: int in 6:
 			var bang: float = (float(bi) / 6.0) * TAU
-			var bx: float = cos(bang) * 0.125
-			var bz: float = sin(bang) * 0.125 - 0.015
+			var bx: float = cos(bang) * 0.096
+			var bz: float = sin(bang) * 0.096 - 0.016
 			MB.add_cyl(
 				left_hand,
-				0.005, 0.026, 0.078,
-				Vector3(bx, 0.095, bz),
+				0.004, 0.022, 0.068,
+				Vector3(bx, -0.095, bz),
 				spike_mat,
 				Vector3(90.0, -rad_to_deg(bang) + 90.0, 0.0),
 				8
@@ -1022,34 +1000,34 @@ static func _build_kaido_base(
 			Color(0.28, 0.10, 0.36), Color(0.68, 0.30, 0.84), 0.44, 0.015, Color(0.03, 0.02, 0.05, 1.0)
 		)
 
-		# Two layered tiers of sculpted feathered shoulder mantle plumes (16 curved plumes)
-		var plume_upper: ArrayMesh = MB.build_curved_horn(0.32, 0.068, 0.010, 0.05, -0.08, 7, 8)
-		var plume_lower: ArrayMesh = MB.build_curved_horn(0.40, 0.074, 0.010, 0.07, -0.10, 7, 8)
+		# Two layered tiers of sculpted feathered shoulder mantle plumes fanning cleanly over shoulders & back (16 plumes)
+		var plume_upper: ArrayMesh = MB.build_curved_horn(0.30, 0.062, 0.010, 0.05, -0.10, 7, 8)
+		var plume_lower: ArrayMesh = MB.build_curved_horn(0.38, 0.068, 0.010, 0.07, -0.12, 7, 8)
 		for fi: int in 9:
 			var t: float = float(fi) / 8.0
-			var ang: float = lerpf(-2.35, 2.35, t)
-			var px: float = sin(ang) * 0.32
-			var pz: float = -cos(ang) * 0.21 - 0.01
+			var ang: float = lerpf(-1.68, 1.68, t)
+			var px: float = sin(ang) * 0.30
+			var pz: float = -cos(ang) * 0.19 - 0.03
 			var yaw: float = rad_to_deg(ang)
 			MB.add_mesh(
 				torso_root,
 				plume_upper,
 				feather_dark_mat if (fi % 2 == 0) else feather_plum_mat,
 				Vector3(px, 0.475, pz),
-				Vector3(-34.0, yaw, -sin(ang) * 38.0)
+				Vector3(-38.0, yaw, -sin(ang) * 38.0)
 			)
 		for fj: int in 7:
 			var t2: float = float(fj) / 6.0
-			var ang2: float = lerpf(-2.05, 2.05, t2)
-			var px2: float = sin(ang2) * 0.38
-			var pz2: float = -cos(ang2) * 0.23 - 0.03
+			var ang2: float = lerpf(-1.52, 1.52, t2)
+			var px2: float = sin(ang2) * 0.35
+			var pz2: float = -cos(ang2) * 0.21 - 0.05
 			var yaw2: float = rad_to_deg(ang2)
 			MB.add_mesh(
 				torso_root,
 				plume_lower,
 				feather_plum_mat if (fj % 2 == 0) else feather_dark_mat,
 				Vector3(px2, 0.425, pz2),
-				Vector3(-124.0, yaw2, -sin(ang2) * 30.0)
+				Vector3(-126.0, yaw2, -sin(ang2) * 32.0)
 			)
 
 		# Thick Braided White-Purple Shimenawa Rope Belt around the waist (y = 0.02)

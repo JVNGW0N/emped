@@ -984,7 +984,7 @@ func _build_primitive_fallback() -> void:
 
 	_choreographer = MOTION_CHOREOGRAPHER.new()
 
-func _sync_glb_region_uniforms(forearm_skin: float = 0.0, trim_col: Color = Color(0.14, 0.14, 0.20)) -> void:
+func _sync_glb_region_uniforms(forearm_skin: float = 0.0, trim_col: Color = Color(0.14, 0.14, 0.20), collar_skin: float = 0.0) -> void:
 	var skin_col := _skin_mat.get_shader_parameter("albedo_color") as Color
 	var pants_col := _pants_mat.get_shader_parameter("albedo_color") as Color
 	var glove_col := _glove_mat.get_shader_parameter("albedo_color") as Color
@@ -993,6 +993,7 @@ func _sync_glb_region_uniforms(forearm_skin: float = 0.0, trim_col: Color = Colo
 		if pm == null:
 			continue
 		pm.set_shader_parameter("forearm_skin_mix", forearm_skin)
+		pm.set_shader_parameter("collar_skin_mix", collar_skin)
 		pm.set_shader_parameter("region_skin_color", skin_col)
 		pm.set_shader_parameter("region_pants_color", pants_col)
 		pm.set_shader_parameter("region_glove_color", glove_col)
@@ -1153,6 +1154,7 @@ func _apply_style_uniforms_only(style_id: CharacterStyleData.StyleId, style_cfg:
 			_iris_mat.emission = Color(0.90, 0.52, 0.10)
 
 	var ov: Dictionary = _get_accessory_palette_override(_active_acc_id)
+	var collar_skin := 0.0
 	if not ov.is_empty():
 		if ov.has("skin"):
 			_skin_mat.set_shader_parameter("albedo_color", ov["skin"])
@@ -1171,9 +1173,10 @@ func _apply_style_uniforms_only(style_id: CharacterStyleData.StyleId, style_cfg:
 		if ov.has("shoe"):
 			_shoe_mat.set_shader_parameter("albedo_color", ov["shoe"])
 		forearm_skin = float(ov.get("forearm_skin", forearm_skin))
+		collar_skin = float(ov.get("collar_skin", collar_skin))
 		trim_col = ov.get("trim", trim_col) as Color
 
-	_sync_glb_region_uniforms(forearm_skin, trim_col)
+	_sync_glb_region_uniforms(forearm_skin, trim_col, collar_skin)
 
 static func _get_accessory_palette_override(acc_id: int) -> Dictionary:
 	match acc_id:
@@ -1198,9 +1201,10 @@ static func _get_accessory_palette_override(acc_id: int) -> Dictionary:
 				"secondary": Color(0.76, 0.16, 0.18),
 				"rim": Color(1.0, 0.55, 0.24),
 				"pants": Color(0.68, 0.13, 0.16),
-				"glove": Color(0.88, 0.84, 0.75),
+				"glove": Color(0.87, 0.62, 0.44),
 				"shoe": Color(0.16, 0.13, 0.14),
 				"forearm_skin": 1.0,
+				"collar_skin": 1.0,
 				"trim": Color(0.88, 0.68, 0.22),
 			}
 		CharacterStyleData.AccessoryId.RASENGAN_SCROLL:
@@ -1255,23 +1259,219 @@ static func _get_accessory_palette_override(acc_id: int) -> Dictionary:
 				"forearm_skin": 1.0,
 				"trim": Color(0.84, 0.62, 0.18),
 			}
+		CharacterStyleData.AccessoryId.FLAME_GAUNTLET:
+			return {
+				"skin": Color(0.88, 0.64, 0.46),
+				"hair": Color(0.06, 0.06, 0.08),
+				"primary": Color(0.86, 0.62, 0.44),
+				"secondary": Color(0.92, 0.42, 0.10),
+				"rim": Color(1.0, 0.48, 0.12),
+				"pants": Color(0.10, 0.10, 0.13),
+				"glove": Color(0.88, 0.64, 0.46),
+				"shoe": Color(0.14, 0.10, 0.09),
+				"forearm_skin": 1.0,
+				"collar_skin": 1.0,
+				"trim": Color(0.95, 0.46, 0.10),
+			}
+		CharacterStyleData.AccessoryId.CYBER_BLADE:
+			return {
+				"skin": Color(0.94, 0.78, 0.68),
+				"hair": Color(0.10, 0.14, 0.24),
+				"primary": Color(0.11, 0.14, 0.22),
+				"secondary": Color(0.08, 0.28, 0.38),
+				"rim": Color(0.20, 0.92, 1.0),
+				"pants": Color(0.09, 0.11, 0.18),
+				"glove": Color(0.12, 0.15, 0.24),
+				"shoe": Color(0.09, 0.11, 0.16),
+				"forearm_skin": 0.0,
+				"trim": Color(0.18, 0.90, 1.0),
+			}
+		CharacterStyleData.AccessoryId.GRAVITY_HAMMER:
+			return {
+				"skin": Color(0.88, 0.69, 0.56),
+				"hair": Color(0.16, 0.13, 0.22),
+				"primary": Color(0.18, 0.17, 0.25),
+				"secondary": Color(0.28, 0.20, 0.40),
+				"rim": Color(0.76, 0.38, 1.0),
+				"pants": Color(0.13, 0.12, 0.19),
+				"glove": Color(0.20, 0.18, 0.28),
+				"shoe": Color(0.14, 0.12, 0.18),
+				"forearm_skin": 0.0,
+				"trim": Color(0.88, 0.68, 0.24),
+			}
+		CharacterStyleData.AccessoryId.LIGHTNING_CLAW:
+			return {
+				"skin": Color(0.96, 0.81, 0.72),
+				"hair": Color(0.07, 0.09, 0.18),
+				"primary": Color(0.88, 0.91, 0.96),
+				"secondary": Color(0.14, 0.18, 0.34),
+				"rim": Color(0.35, 0.80, 1.0),
+				"pants": Color(0.13, 0.17, 0.32),
+				"glove": Color(0.13, 0.16, 0.28),
+				"shoe": Color(0.12, 0.14, 0.24),
+				"forearm_skin": 0.80,
+				"trim": Color(0.46, 0.24, 0.68),
+			}
+		CharacterStyleData.AccessoryId.ADMIRAL_MAGMA:
+			return {
+				"skin": Color(0.88, 0.67, 0.54),
+				"hair": Color(0.08, 0.08, 0.10),
+				"primary": Color(0.68, 0.11, 0.14),
+				"secondary": Color(0.92, 0.94, 0.98),
+				"rim": Color(1.0, 0.36, 0.10),
+				"pants": Color(0.24, 0.12, 0.14),
+				"glove": Color(0.11, 0.10, 0.13),
+				"shoe": Color(0.10, 0.09, 0.11),
+				"forearm_skin": 0.0,
+				"trim": Color(0.92, 0.94, 0.98),
+			}
+		CharacterStyleData.AccessoryId.ADMIRAL_ICE:
+			return {
+				"skin": Color(0.88, 0.69, 0.57),
+				"hair": Color(0.07, 0.08, 0.11),
+				"primary": Color(0.12, 0.18, 0.36),
+				"secondary": Color(0.92, 0.95, 0.99),
+				"rim": Color(0.45, 0.88, 1.0),
+				"pants": Color(0.28, 0.34, 0.44),
+				"glove": Color(0.88, 0.69, 0.57),
+				"shoe": Color(0.18, 0.16, 0.15),
+				"forearm_skin": 0.0,
+				"trim": Color(0.92, 0.95, 0.99),
+			}
+		CharacterStyleData.AccessoryId.ADMIRAL_LIGHT:
+			return {
+				"skin": Color(0.89, 0.68, 0.53),
+				"hair": Color(0.09, 0.09, 0.11),
+				"primary": Color(0.86, 0.68, 0.18),
+				"secondary": Color(0.94, 0.95, 0.98),
+				"rim": Color(1.0, 0.92, 0.36),
+				"pants": Color(0.80, 0.62, 0.16),
+				"glove": Color(0.89, 0.68, 0.53),
+				"shoe": Color(0.92, 0.92, 0.95),
+				"forearm_skin": 0.0,
+				"trim": Color(0.14, 0.28, 0.20),
+			}
+		CharacterStyleData.AccessoryId.OP_LAW:
+			return {
+				"skin": Color(0.88, 0.66, 0.50),
+				"hair": Color(0.08, 0.09, 0.13),
+				"primary": Color(0.92, 0.72, 0.14),
+				"secondary": Color(0.10, 0.10, 0.14),
+				"rim": Color(0.28, 0.85, 1.0),
+				"pants": Color(0.18, 0.28, 0.48),
+				"glove": Color(0.88, 0.66, 0.50),
+				"shoe": Color(0.12, 0.11, 0.13),
+				"forearm_skin": 0.0,
+				"trim": Color(0.10, 0.10, 0.14),
+			}
+		CharacterStyleData.AccessoryId.OP_SHANKS:
+			return {
+				"skin": Color(0.92, 0.72, 0.58),
+				"hair": Color(0.78, 0.12, 0.15),
+				"primary": Color(0.93, 0.93, 0.96),
+				"secondary": Color(0.09, 0.09, 0.12),
+				"rim": Color(0.92, 0.18, 0.22),
+				"pants": Color(0.24, 0.17, 0.14),
+				"glove": Color(0.92, 0.72, 0.58),
+				"shoe": Color(0.18, 0.13, 0.10),
+				"forearm_skin": 0.70,
+				"trim": Color(0.76, 0.14, 0.18),
+			}
+		CharacterStyleData.AccessoryId.NARUTO_PAIN:
+			return {
+				"skin": Color(0.90, 0.80, 0.76),
+				"hair": Color(0.90, 0.38, 0.10),
+				"primary": Color(0.07, 0.07, 0.10),
+				"secondary": Color(0.76, 0.10, 0.14),
+				"rim": Color(0.72, 0.48, 1.0),
+				"pants": Color(0.08, 0.08, 0.12),
+				"glove": Color(0.90, 0.80, 0.76),
+				"shoe": Color(0.10, 0.10, 0.14),
+				"forearm_skin": 0.0,
+				"trim": Color(0.80, 0.10, 0.14),
+			}
+		CharacterStyleData.AccessoryId.LOL_YASUO:
+			return {
+				"skin": Color(0.88, 0.66, 0.50),
+				"hair": Color(0.08, 0.09, 0.13),
+				"primary": Color(0.14, 0.24, 0.48),
+				"secondary": Color(0.10, 0.15, 0.28),
+				"rim": Color(0.45, 0.88, 1.0),
+				"pants": Color(0.12, 0.18, 0.34),
+				"glove": Color(0.20, 0.16, 0.14),
+				"shoe": Color(0.14, 0.12, 0.11),
+				"forearm_skin": 0.7,
+				"trim": Color(0.74, 0.16, 0.18),
+			}
+		CharacterStyleData.AccessoryId.LOL_ZED:
+			return {
+				"skin": Color(0.24, 0.25, 0.30),
+				"hair": Color(0.12, 0.13, 0.18),
+				"primary": Color(0.18, 0.19, 0.25),
+				"secondary": Color(0.58, 0.09, 0.19),
+				"rim": Color(0.92, 0.16, 0.28),
+				"pants": Color(0.12, 0.13, 0.18),
+				"glove": Color(0.16, 0.17, 0.23),
+				"shoe": Color(0.12, 0.12, 0.16),
+				"forearm_skin": 0.0,
+				"trim": Color(0.68, 0.10, 0.22),
+			}
+		CharacterStyleData.AccessoryId.LOL_LUX:
+			return {
+				"skin": Color(0.97, 0.83, 0.75),
+				"hair": Color(0.98, 0.84, 0.34),
+				"primary": Color(0.94, 0.93, 0.88),
+				"secondary": Color(0.16, 0.26, 0.56),
+				"rim": Color(1.0, 0.94, 0.55),
+				"pants": Color(0.14, 0.22, 0.48),
+				"glove": Color(0.94, 0.92, 0.86),
+				"shoe": Color(0.88, 0.76, 0.32),
+				"forearm_skin": 0.35,
+				"trim": Color(0.92, 0.74, 0.24),
+			}
 		_:
 			return {}
 
 static func _get_face_tex_path_for_accessory(acc_id: int) -> String:
 	match acc_id:
+		CharacterStyleData.AccessoryId.FLAME_GAUNTLET:
+			return "res://assets/textures/char/face_ace.png"
+		CharacterStyleData.AccessoryId.CYBER_BLADE:
+			return "res://assets/textures/char/face_cyber.png"
 		CharacterStyleData.AccessoryId.WIND_KATANA:
 			return "res://assets/textures/char/face_zoro.png"
-		CharacterStyleData.AccessoryId.LOL_LEESIN:
-			return "res://assets/textures/char/face_leesin.png"
+		CharacterStyleData.AccessoryId.GRAVITY_HAMMER:
+			return "res://assets/textures/char/face_hammer.png"
+		CharacterStyleData.AccessoryId.LIGHTNING_CLAW:
+			return "res://assets/textures/char/face_sasuke.png"
 		CharacterStyleData.AccessoryId.RASENGAN_SCROLL:
 			return "res://assets/textures/char/face_naruto.png"
 		CharacterStyleData.AccessoryId.RUBBER_FIST:
 			return "res://assets/textures/char/face_luffy.png"
-		CharacterStyleData.AccessoryId.NARUTO_ITACHI:
-			return "res://assets/textures/char/face_itachi.png"
+		CharacterStyleData.AccessoryId.ADMIRAL_MAGMA:
+			return "res://assets/textures/char/face_akainu.png"
+		CharacterStyleData.AccessoryId.ADMIRAL_ICE:
+			return "res://assets/textures/char/face_aokiji.png"
+		CharacterStyleData.AccessoryId.ADMIRAL_LIGHT:
+			return "res://assets/textures/char/face_kizaru.png"
+		CharacterStyleData.AccessoryId.OP_LAW:
+			return "res://assets/textures/char/face_law.png"
+		CharacterStyleData.AccessoryId.OP_SHANKS:
+			return "res://assets/textures/char/face_shanks.png"
 		CharacterStyleData.AccessoryId.OP_KAIDO:
 			return "res://assets/textures/char/face_kaido.png"
+		CharacterStyleData.AccessoryId.NARUTO_ITACHI:
+			return "res://assets/textures/char/face_itachi.png"
+		CharacterStyleData.AccessoryId.NARUTO_PAIN:
+			return "res://assets/textures/char/face_pain.png"
+		CharacterStyleData.AccessoryId.LOL_YASUO:
+			return "res://assets/textures/char/face_yasuo.png"
+		CharacterStyleData.AccessoryId.LOL_LEESIN:
+			return "res://assets/textures/char/face_leesin.png"
+		CharacterStyleData.AccessoryId.LOL_ZED:
+			return "res://assets/textures/char/face_zed.png"
+		CharacterStyleData.AccessoryId.LOL_LUX:
+			return "res://assets/textures/char/face_lux.png"
 		_:
 			return "res://assets/textures/char/face_default_hero.png"
 
@@ -1282,8 +1482,8 @@ func _apply_fabric_normal_to_mat(mat: ShaderMaterial) -> void:
 	if norm_tex != null:
 		mat.set_shader_parameter("detail_normal_tex", norm_tex)
 		mat.set_shader_parameter("use_detail_normal", 1.0)
-		mat.set_shader_parameter("detail_normal_scale", 0.55)
-		mat.set_shader_parameter("detail_normal_uv_scale", 8.0)
+		mat.set_shader_parameter("detail_normal_scale", 0.025)
+		mat.set_shader_parameter("detail_normal_uv_scale", 2.5)
 
 func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictionary) -> void:
 	build()
@@ -2494,7 +2694,7 @@ func _set_human_body_visible(vis: bool) -> void:
 	if head_pivot:
 		head_pivot.visible = vis
 	if style_ornament_root:
-		style_ornament_root.visible = vis
+		style_ornament_root.visible = (vis and _active_acc_id != CharacterStyleData.AccessoryId.LOL_ZED)
 	if accessory_head_attach:
 		accessory_head_attach.visible = vis
 	if accessory_back_attach:
@@ -2525,6 +2725,8 @@ func _set_human_body_visible(vis: bool) -> void:
 func apply_accessory_visuals(acc_id: int, acc_col: Color, held_item_visual: Node3D = null) -> bool:
 	build()
 	_active_acc_id = acc_id
+	if style_ornament_root != null and (_glb_root == null or _glb_root.visible):
+		style_ornament_root.visible = (_active_acc_id != CharacterStyleData.AccessoryId.LOL_ZED)
 	if _face_patch_mesh_inst != null:
 		_face_patch_mesh_inst.material_override = RIG_BUILDER.get_cached_face_mat(_get_face_tex_path_for_accessory(acc_id))
 	if _awakening_form == "" and not _saved_style_cfg.is_empty():

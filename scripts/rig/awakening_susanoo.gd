@@ -29,6 +29,7 @@ const STATE_AIMING := 15
 
 static var _spirit_mat_templates: Dictionary = {}
 static var _kabuto_dome_cache: Dictionary = {}
+static var _helical_ribbon_cache: Dictionary = {}
 
 static func _make_spirit_mat(
 	core_col: Color,
@@ -59,6 +60,10 @@ static func _make_spirit_mat(
 		tmpl.set_shader_parameter("plate_bands", plate_bands)
 		tmpl.set_shader_parameter("wave_amp", wave_amp)
 		tmpl.set_shader_parameter("scroll_speed", scroll)
+		var noise_tex: Texture2D = MB.load_cached_texture(MB.FLAME_WISPS_NOISE_PATH)
+		if noise_tex != null:
+			tmpl.set_shader_parameter("noise_tex", noise_tex)
+			tmpl.set_shader_parameter("use_noise_tex", 1.0)
 		_spirit_mat_templates[key] = tmpl
 	return tmpl.duplicate(false) as ShaderMaterial
 
@@ -95,6 +100,11 @@ static func build(
 		Vector2(0.03, -0.45)
 	)
 	skeleton_core_mat.render_priority = 0
+	var flame_noise_tex: Texture2D = MB.load_cached_texture(MB.FLAME_WISPS_NOISE_PATH)
+	if flame_noise_tex != null:
+		skeleton_core_mat.set_shader_parameter("noise_tex", flame_noise_tex)
+		skeleton_core_mat.set_shader_parameter("use_noise_tex", 1.0)
+	skeleton_core_mat.set_shader_parameter("pulse_speed", 3.5)
 
 	var heart_core_mat := StandardMaterial3D.new()
 	heart_core_mat.albedo_color = Color(1.0, 0.64, 0.18, 0.56)
@@ -453,8 +463,9 @@ static func build(
 			Vector3(side * 0.028, 0.184, 0.135),
 			Vector3(side * 0.068, 0.198, 0.129),
 			Vector3(side * 0.105, 0.214, 0.105),
+			Vector3(side * 0.142, 0.236, 0.062),
 		])
-		MB.add_mesh(head_piv, MB.build_lofted_tube(eye_pts, PackedFloat32Array([0.008, 0.015, 0.005]), 6, true, true), eye_glow)
+		MB.add_mesh(head_piv, MB.build_lofted_tube(eye_pts, PackedFloat32Array([0.008, 0.015, 0.008, 0.002]), 6, true, true), eye_glow)
 
 		var cheek_pts := PackedVector3Array([
 			Vector3(side * 0.052, 0.135, 0.130),
@@ -462,6 +473,10 @@ static func build(
 			Vector3(side * 0.126, 0.188, 0.032),
 		])
 		MB.add_mesh(head_piv, MB.build_lofted_tube(cheek_pts, PackedFloat32Array([0.016, 0.022, 0.016]), 6, true, true), armor_plate_mat)
+
+		# Swept Tengu fuki-gaeshi temple wing-fins flanking helmet visor
+		var temple_fin: ArrayMesh = MB.build_wing_feather(0.24, 0.088, 0.014, 0.05)
+		MB.add_mesh(head_piv, temple_fin, armor_plate_mat, Vector3(side * 0.142, 0.258, 0.035), Vector3(-28.0, side * 46.0, -side * 34.0))
 
 	# Snarling Mouth Cavity + Upper/Lower Tengu Fangs + Menpo Chin Guard
 	MB.add_sphere(head_piv, 0.048, Vector3(0.0, 0.104, 0.114), pilot_mat, Vector3(1.45, 0.56, 0.55))
@@ -504,8 +519,10 @@ static func build(
 			armor_plate_mat
 		)
 
-	# Glowing Forehead Diamond Crystal Sanctum + Floating Itachi Silhouette Inside!
+	# Glowing Forehead Diamond Crystal Sanctum + Center Kuwagata Spire + Floating Itachi Silhouette Inside!
 	var sanctum_pos := Vector3(0.0, 0.365, 0.168)
+	var center_spire: ArrayMesh = MB.build_curved_horn(0.22, 0.024, 0.003, 0.0, 0.04, 6, 7)
+	MB.add_mesh(head_piv, center_spire, armor_plate_mat, sanctum_pos + Vector3(0.0, 0.082, -0.008), Vector3(-12.0, 0.0, 0.0))
 	var sanctum_rim: ArrayMesh = MB.build_band_ring(0.105, 0.105, 0.022, 0.016, 4)
 	MB.add_mesh(head_piv, sanctum_rim, armor_plate_mat, sanctum_pos, Vector3(90.0, 0.0, 0.0), Vector3(0.76, 1.0, 1.22))
 	var sanctum_back: ArrayMesh = MB.build_faceted_shard(0.20, 0.082, 4, 0.50)
@@ -556,6 +573,14 @@ static func build(
 
 		var apex_claw: ArrayMesh = MB.build_curved_horn(0.20, 0.028, 0.005, side * 0.04, -0.02, 5, 7)
 		MB.add_mesh(w_piv, apex_claw, armor_plate_mat, Vector3(side * 0.60, 0.64, -0.14), Vector3(-6.0, 0.0, -side * 12.0))
+		# Secondary inner wing strut + razor spirit edge wisp trailing from pinion tip
+		var strut_pts := PackedVector3Array([Vector3(side * 0.24, 0.42, -0.10), Vector3(side * 0.68, 0.56, -0.18), Vector3(side * 1.18, 0.44, -0.14)])
+		MB.add_mesh(w_piv, MB.build_lofted_tube(strut_pts, PackedFloat32Array([0.020, 0.016, 0.007]), 7, true, true), armor_deep_mat)
+		var edge_wids := PackedFloat32Array()
+		for _ei in 9:
+			var te: float = float(_ei) / 8.0
+			edge_wids.append(lerpf(0.06, 0.18, sin(te * PI)))
+		MB.add_mesh(w_piv, MB.build_ribbon_strip(spar_pts, edge_wids, false, false), totsuka_flame_mat, Vector3(0.0, 0.04, -0.02))
 
 		# 8 Tapered Translucent Swept Chakra Plume Feathers (clean layered silhouettes framing back!)
 		var feather_ts: Array[float] = [0.94, 0.82, 0.70, 0.58, 0.46, 0.35, 0.24, 0.14]
@@ -622,6 +647,8 @@ static func build(
 			Vector3(0.015 + lf * 0.020, 0.03 - lf * 0.072, 0.0),
 			Vector3(0.0, 82.0, -(12.0 + lf * 5.0))
 		)
+	var r_sode_crest: ArrayMesh = MB.build_curved_horn(0.19, 0.024, 0.004, 0.05, 0.04, 5, 6)
+	MB.add_mesh(r_sode, r_sode_crest, armor_plate_mat, Vector3(0.06, 0.08, 0.0), Vector3(0.0, 0.0, -34.0))
 	pauldrons.append({"node": r_sode, "base": r_sode_base, "side": 1.0})
 
 	var r_elbow_piv := Node3D.new()
@@ -653,12 +680,15 @@ static func build(
 	MB.add_mesh(totsuka_root, MB.build_lofted_tube(gourd_pts, gourd_rads, 14, true, true), armor_plate_mat)
 	MB.add_torus(totsuka_root, 0.042, 0.058, Vector3(0.0, 0.0, 0.0), armor_deep_mat, Vector3(90.0, 0.0, 0.0))
 
-	# Glowing translucent blade spine + crossed wavy flame sheets so blade flickers from every angle!
+	# Glowing translucent blade spine + crossed wavy flame sheets + helical spirit ribbons!
+	MB.add_mesh(totsuka_root, MB.build_band_ring(0.058, 0.058, 0.022, 0.014, 12), skeleton_core_mat, Vector3(0.0, 0.0, 0.0), Vector3(90.0, 0.0, 0.0))
 	var totsuka_core: ArrayMesh = MB.build_blade_mesh(1.48, 0.046, 0.015, 0.18, 12, true)
 	MB.add_mesh(totsuka_root, totsuka_core, totsuka_core_mat, Vector3(0.0, 0.0, 0.22))
 	var totsuka_flame_sheet: ArrayMesh = MB.build_flame_blade_sheet(1.68, 0.42, 0.20, 16)
 	MB.add_mesh(totsuka_root, totsuka_flame_sheet, totsuka_flame_mat, Vector3(0.0, 0.0, 0.20))
 	MB.add_mesh(totsuka_root, totsuka_flame_sheet, totsuka_flame_mat, Vector3(0.0, 0.0, 0.20), Vector3(0.0, 0.0, 90.0))
+	MB.add_mesh(totsuka_root, _build_helical_ribbon(1.46, 0.135, 0.035, 2.2, 0.0), totsuka_flame_mat, Vector3(0.0, 0.0, 0.24))
+	MB.add_mesh(totsuka_root, _build_helical_ribbon(1.46, 0.115, 0.030, 2.2, PI), totsuka_flame_mat, Vector3(0.0, 0.0, 0.24))
 
 	# --- LEFT ARM (-X): Yata Mirror Smooth Curved Hemispherical Aura Dome Shield ---
 	var l_arm_piv := Node3D.new()
@@ -681,6 +711,8 @@ static func build(
 			Vector3(-(0.015 + lf * 0.020), 0.03 - lf * 0.072, 0.0),
 			Vector3(0.0, -82.0, 12.0 + lf * 5.0)
 		)
+	var l_sode_crest: ArrayMesh = MB.build_curved_horn(0.19, 0.024, 0.004, -0.05, 0.04, 5, 6)
+	MB.add_mesh(l_sode, l_sode_crest, armor_plate_mat, Vector3(-0.06, 0.08, 0.0), Vector3(0.0, 0.0, 34.0))
 	pauldrons.append({"node": l_sode, "base": l_sode_base, "side": -1.0})
 
 	var l_elbow_piv := Node3D.new()
@@ -702,6 +734,15 @@ static func build(
 
 	MB.add_mesh(yata_root, MB.build_hemisphere_dome(0.43, 0.25, 24, 10), yata_dome_mat)
 	MB.add_mesh(yata_root, MB.build_hemisphere_dome(0.35, 0.18, 20, 8), yata_inner_mat, Vector3(0.0, 0.0, -0.02))
+	# Glowing sacred 8-fold octagonal pattern set inside the smooth hemispherical shield dome
+	var yata_sigil := Node3D.new()
+	yata_sigil.name = "YataOctagonSigil"
+	yata_sigil.position = Vector3(0.0, 0.0, 0.06)
+	yata_root.add_child(yata_sigil)
+	MB.add_mesh(yata_sigil, MB.build_band_ring(0.34, 0.34, 0.014, 0.012, 8), skeleton_core_mat, Vector3.ZERO, Vector3(90.0, 0.0, 0.0))
+	MB.add_mesh(yata_sigil, MB.build_band_ring(0.24, 0.24, 0.012, 0.010, 4), skeleton_core_mat, Vector3(0.0, 0.0, 0.04), Vector3(90.0, 0.0, 0.0))
+	MB.add_mesh(yata_sigil, MB.build_band_ring(0.24, 0.24, 0.012, 0.010, 4), skeleton_core_mat, Vector3(0.0, 0.0, 0.04), Vector3(90.0, 45.0, 0.0))
+	MB.add_mesh(yata_sigil, MB.build_band_ring(0.11, 0.11, 0.010, 0.010, 8), skeleton_core_mat, Vector3(0.0, 0.0, 0.08), Vector3(90.0, 0.0, 0.0))
 
 	anim_parts["susanoo_root"] = susanoo_root
 	anim_parts["pelvis"] = pelvis_piv
@@ -728,6 +769,7 @@ static func build(
 	anim_parts["l_elbow_base"] = l_elbow_base
 	anim_parts["yata"] = yata_root
 	anim_parts["yata_base"] = yata_root.rotation
+	anim_parts["yata_sigil"] = yata_sigil
 
 	return {
 		"hide_human_body": true,
@@ -1401,6 +1443,9 @@ static func animate(
 		l_elbow.rotation = l_elbow.rotation.lerp(l_etarget, blend)
 	if is_instance_valid(yata):
 		yata.rotation = yata.rotation.lerp(yata_target, blend)
+	var yata_sigil: Node3D = anim_parts.get("yata_sigil") as Node3D
+	if is_instance_valid(yata_sigil):
+		yata_sigil.rotation.z = t * 0.48
 
 	var legs: Array = anim_parts.get("legs", [])
 	var knees: Array = anim_parts.get("knees", [])
@@ -1482,3 +1527,27 @@ static func _build_kabuto_dome(radius: float = 0.155, height: float = 0.165) -> 
 	var res := st.commit()
 	_kabuto_dome_cache[ckey] = res
 	return res
+
+
+static func _build_helical_ribbon(
+	length: float = 1.46,
+	radius: float = 0.135,
+	half_w: float = 0.035,
+	turns: float = 2.2,
+	phase_offset: float = 0.0
+) -> ArrayMesh:
+	var ckey := "hr:%.3f:%.3f:%.3f:%.2f:%.2f" % [length, radius, half_w, turns, phase_offset]
+	if _helical_ribbon_cache.has(ckey):
+		return _helical_ribbon_cache[ckey]
+	var pts := PackedVector3Array()
+	var wids := PackedFloat32Array()
+	var steps: int = 20
+	for i in steps + 1:
+		var u: float = float(i) / float(steps)
+		var ang: float = u * TAU * turns + phase_offset
+		var r: float = radius * (1.0 - 0.52 * u)
+		pts.append(Vector3(cos(ang) * r, sin(ang) * r, u * length))
+		wids.append(half_w * 2.0 * (0.45 + 0.55 * sin(u * PI)))
+	var mesh: ArrayMesh = MB.build_ribbon_strip(pts, wids, false, false)
+	_helical_ribbon_cache[ckey] = mesh
+	return mesh

@@ -119,6 +119,7 @@ func _ready() -> void:
 
 	_local_hud_fighter = player
 	hud.bind_main(self)
+	_enhance_podium_viewports()
 	progression.currencies_changed.emit(progression.get_currencies())
 	start_mode(GameMode.HQ_TRAINING)
 
@@ -1391,6 +1392,10 @@ func _start_shader_warmup_pass() -> void:
 		VfxHelper.GROUND_DECAL_SHADER,
 		VfxHelper.CEL_SMOKE_SHADER,
 		VfxHelper.STARBURST_SHADER,
+		ArenaBuilder.FLOOR_SHADER,
+		ArenaBuilder.PILLAR_SHADER,
+		ArenaBuilder.CLOUDS_SHADER,
+		ArenaBuilder.BANNER_SHADER,
 	])
 	for idx in shaders.size():
 		var sh: Shader = shaders[idx]
@@ -1410,4 +1415,315 @@ func _start_shader_warmup_pass() -> void:
 	await get_tree().process_frame
 	if is_instance_valid(warmup_root):
 		warmup_root.queue_free()
+
+# ==============================================================================
+# LOBBY / WAITING ROOM / MYROOM 3D PODIUM CINEMATIC LIGHTING & FRAMING
+# ==============================================================================
+
+var _podium_env_cache: Dictionary = {}
+var _podium_mesh_cache: Dictionary = {}
+
+func _enhance_podium_viewports() -> void:
+	if hud == null or not is_instance_valid(hud):
+		return
+	var lobby_stage: Dictionary = hud._lobby_preview
+	if not lobby_stage.is_empty():
+		_enhance_single_podium_stage(lobby_stage, false, -1)
+	var myroom_stage: Dictionary = hud._myroom_preview
+	if not myroom_stage.is_empty():
+		_enhance_single_podium_stage(myroom_stage, false, -2)
+	var room_slots: Array = hud._room_3d_stage.get("slots", [])
+	for idx in room_slots.size():
+		var sl: Variant = room_slots[idx]
+		if sl is Dictionary and not (sl as Dictionary).is_empty():
+			_enhance_single_podium_stage(sl as Dictionary, true, idx)
+
+	for ov in [hud._lobby_overlay, hud._myroom_overlay, hud._room_overlay]:
+		if ov != null and not ov.visibility_changed.is_connected(_on_podium_overlay_visibility_changed):
+			ov.visibility_changed.connect(_on_podium_overlay_visibility_changed, CONNECT_DEFERRED)
+	if is_instance_valid(player) and not player.stats_changed.is_connected(_on_podium_player_stats_changed):
+		player.stats_changed.connect(_on_podium_player_stats_changed, CONNECT_DEFERRED)
+
+	call_deferred("_apply_all_podium_hero_framing")
+
+func _on_podium_overlay_visibility_changed() -> void:
+	_apply_all_podium_hero_framing()
+
+func _on_podium_player_stats_changed() -> void:
+	if hud == null or not is_instance_valid(hud):
+		return
+	var any_podium_visible := (
+		(hud._lobby_overlay != null and hud._lobby_overlay.visible)
+		or (hud._myroom_overlay != null and hud._myroom_overlay.visible)
+		or (hud._room_overlay != null and hud._room_overlay.visible)
+	)
+	if any_podium_visible:
+		_apply_all_podium_hero_framing()
+
+func _get_podium_studio_env(env_key: String, top_col: Color, horiz_col: Color, ground_col: Color) -> Environment:
+	if _podium_env_cache.has(env_key):
+		return _podium_env_cache[env_key] as Environment
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = top_col
+	sky_mat.sky_horizon_color = horiz_col
+	sky_mat.sky_curve = 0.22
+	sky_mat.ground_bottom_color = ground_col
+	sky_mat.ground_horizon_color = horiz_col * 0.55
+	sky_mat.sun_angle_max = 12.0
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.50, 0.58, 0.84)
+	env.ambient_light_energy = 0.36
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.05
+	if not OS.has_feature("web"):
+		env.glow_enabled = true
+		env.glow_hdr_threshold = 1.15
+		env.glow_intensity = 0.28
+		env.glow_bloom = 0.05
+		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	else:
+		env.glow_enabled = false
+	_podium_env_cache[env_key] = env
+	return env
+
+func _get_podium_cached_mesh(key: String, builder: Callable) -> Mesh:
+	if _podium_mesh_cache.has(key):
+		return _podium_mesh_cache[key] as Mesh
+	var m: Mesh = builder.call()
+	_podium_mesh_cache[key] = m
+	return m
+
+func _enhance_single_podium_stage(stage: Dictionary, is_slot: bool, slot_idx: int) -> void:
+	var vp: SubViewport = stage.get("viewport", null)
+	var pivot: Node3D = stage.get("pivot", null)
+	var svc: SubViewportContainer = stage.get("container", null)
+	if vp == null or pivot == null:
+		return
+	if bool(stage.get("_cinematic_enhanced", false)):
+		return
+	stage["_cinematic_enhanced"] = true
+	stage["_slot_idx"] = slot_idx
+
+	var is_blue_slot := is_slot and slot_idx < 2
+	var team_col := Color(0.20, 0.82, 1.0) if is_blue_slot else Color(1.0, 0.26, 0.46)
+	if not is_slot:
+		team_col = Color(1.0, 0.72, 0.24)
+
+	# 1) Studio Sky Backdrop + ACES + Cool-Tinted Shadow Contrast (replaces washed-out flat ambient)
+	for ch in vp.get_children():
+		if ch is WorldEnvironment:
+			var we := ch as WorldEnvironment
+			if not is_slot:
+				we.environment = _get_podium_studio_env("studio_lobby", Color(0.032, 0.036, 0.095), Color(0.38, 0.12, 0.22), Color(0.04, 0.03, 0.08))
+			elif is_blue_slot:
+				we.environment = _get_podium_studio_env("studio_blue", Color(0.024, 0.045, 0.125), Color(0.11, 0.28, 0.54), Color(0.03, 0.04, 0.10))
+			else:
+				we.environment = _get_podium_studio_env("studio_red", Color(0.048, 0.022, 0.092), Color(0.44, 0.11, 0.22), Color(0.05, 0.025, 0.07))
+		elif ch is DirectionalLight3D:
+			var key_l := ch as DirectionalLight3D
+			key_l.name = "PodiumKeyLight"
+			key_l.shadow_enabled = false
+			key_l.rotation_degrees = Vector3(-24.0, 36.0, 0.0)
+			key_l.light_color = Color(1.0, 0.90, 0.74)
+			key_l.light_energy = 1.42
+		elif is_slot and ch is MeshInstance3D:
+			var mi := ch as MeshInstance3D
+			if mi.mesh is PlaneMesh:
+				var deck_mat := StandardMaterial3D.new()
+				deck_mat.albedo_color = Color(0.045, 0.052, 0.085)
+				deck_mat.metallic = 0.68
+				deck_mat.roughness = 0.20
+				mi.material_override = deck_mat
+			elif mi.mesh is BoxMesh:
+				var bar_mat := StandardMaterial3D.new()
+				bar_mat.albedo_color = team_col
+				bar_mat.emission_enabled = true
+				bar_mat.emission = team_col
+				bar_mat.emission_energy_multiplier = 1.45
+				mi.material_override = bar_mat
+
+	# 2) Cool Electric-Cyan Back Rim Light + Subtle Floor Bounce Fill (DirectionalLight3D, zero OmniLight3D!)
+	var rim_l := DirectionalLight3D.new()
+	rim_l.name = "PodiumRimLight"
+	rim_l.shadow_enabled = false
+	rim_l.rotation_degrees = Vector3(-16.0, -142.0, 0.0)
+	rim_l.light_color = Color(0.28, 0.84, 1.0) if (not is_slot or is_blue_slot) else Color(0.42, 0.82, 1.0)
+	rim_l.light_energy = 0.82
+	vp.add_child(rim_l)
+
+	var bounce_l := DirectionalLight3D.new()
+	bounce_l.name = "PodiumFloorBounce"
+	bounce_l.shadow_enabled = false
+	bounce_l.rotation_degrees = Vector3(38.0, -24.0, 0.0)
+	bounce_l.light_color = Color(0.46, 0.60, 0.96)
+	bounce_l.light_energy = 0.24
+	vp.add_child(bounce_l)
+
+	# 3) Studio Floor & Flanking Arena Light Pillars in Viewport
+	var collar_mat := StandardMaterial3D.new()
+	collar_mat.albedo_color = Color(0.09, 0.10, 0.16)
+	collar_mat.metallic = 0.74
+	collar_mat.roughness = 0.24
+
+	if not is_slot:
+		var studio_floor := MeshInstance3D.new()
+		studio_floor.name = "PodiumStudioFloor"
+		studio_floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		studio_floor.mesh = _get_podium_cached_mesh("studio_floor_disc", func() -> Mesh:
+			var cm := CylinderMesh.new()
+			cm.top_radius = 1.30
+			cm.bottom_radius = 1.30
+			cm.height = 0.04
+			cm.radial_segments = 28
+			return cm
+		)
+		studio_floor.position = Vector3(0.0, -0.095, 0.0)
+		var sf_mat := StandardMaterial3D.new()
+		sf_mat.albedo_color = Color(0.055, 0.055, 0.095)
+		sf_mat.metallic = 0.66
+		sf_mat.roughness = 0.20
+		studio_floor.material_override = sf_mat
+		vp.add_child(studio_floor)
+
+	var pillar_mesh := _get_podium_cached_mesh("studio_fin_bar", func() -> Mesh:
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.06, 2.1, 0.06)
+		return bm
+	)
+	var fin_mat := StandardMaterial3D.new()
+	fin_mat.albedo_color = team_col
+	fin_mat.emission_enabled = true
+	fin_mat.emission = team_col
+	fin_mat.emission_energy_multiplier = 1.28
+	var fin_x := 1.18 if is_slot else 1.44
+	var fin_z := -1.55 if is_slot else -1.42
+	for sx_v in [-fin_x, fin_x]:
+		var sx: float = float(sx_v)
+		var fin := MeshInstance3D.new()
+		fin.name = "StudioLightFin_%d" % int(sx * 10.0)
+		fin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fin.mesh = pillar_mesh
+		fin.material_override = fin_mat
+		fin.position = Vector3(sx, 0.98, fin_z)
+		vp.add_child(fin)
+
+	# 4) Stepped Circular Glowing Podium Collar, Inner Inlay Ring & Holographic Rim Aura
+	var outer_collar := MeshInstance3D.new()
+	outer_collar.name = "PodiumOuterCollar"
+	outer_collar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	outer_collar.mesh = _get_podium_cached_mesh("podium_outer_collar", func() -> Mesh:
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.84
+		cm.bottom_radius = 0.94
+		cm.height = 0.055
+		cm.radial_segments = 24
+		return cm
+	)
+	outer_collar.position = Vector3(0.0, -0.052, 0.0)
+	outer_collar.material_override = collar_mat
+	pivot.add_child(outer_collar)
+
+	var inner_ring := MeshInstance3D.new()
+	inner_ring.name = "PodiumInnerRing"
+	inner_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	inner_ring.mesh = _get_podium_cached_mesh("podium_inner_torus", func() -> Mesh:
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.44
+		tm.outer_radius = 0.48
+		tm.rings = 24
+		tm.ring_segments = 8
+		return tm
+	)
+	inner_ring.position = Vector3(0.0, 0.042, 0.0)
+	inner_ring.scale = Vector3(1.0, 0.24, 1.0)
+	var inner_mat := StandardMaterial3D.new()
+	inner_mat.albedo_color = team_col
+	inner_mat.emission_enabled = true
+	inner_mat.emission = team_col
+	inner_mat.emission_energy_multiplier = 1.25
+	inner_ring.material_override = inner_mat
+	pivot.add_child(inner_ring)
+	stage["_inner_ring_mat"] = inner_mat
+
+	var aura_rim := MeshInstance3D.new()
+	aura_rim.name = "PodiumAuraRim"
+	aura_rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	aura_rim.mesh = _get_podium_cached_mesh("podium_aura_collar", func() -> Mesh:
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.72
+		cm.bottom_radius = 0.76
+		cm.height = 0.14
+		cm.radial_segments = 20
+		cm.cap_top = false
+		cm.cap_bottom = false
+		return cm
+	)
+	aura_rim.position = Vector3(0.0, 0.08, 0.0)
+	var aura_mat := RigMeshBuilder.make_aura_mat(team_col, Color.WHITE, 0.30, 1.12, 1.8, 2.4).duplicate(false) as ShaderMaterial
+	aura_rim.material_override = aura_mat
+	pivot.add_child(aura_rim)
+	stage["_aura_rim_mat"] = aura_mat
+
+	if svc != null:
+		svc.resized.connect(func() -> void:
+			_apply_podium_hero_framing(stage)
+		, CONNECT_DEFERRED)
+
+func _apply_all_podium_hero_framing() -> void:
+	if hud == null or not is_instance_valid(hud):
+		return
+	if not hud._lobby_preview.is_empty():
+		_apply_podium_hero_framing(hud._lobby_preview)
+	if not hud._myroom_preview.is_empty():
+		_apply_podium_hero_framing(hud._myroom_preview)
+	var room_slots: Array = hud._room_3d_stage.get("slots", [])
+	for sl_v in room_slots:
+		if sl_v is Dictionary and not (sl_v as Dictionary).is_empty():
+			_apply_podium_hero_framing(sl_v as Dictionary)
+
+func _apply_podium_hero_framing(stage: Dictionary) -> void:
+	var cam: Camera3D = stage.get("camera", null)
+	if cam == null:
+		return
+	var is_slot := bool(stage.get("is_slot", false))
+	var slot_idx := int(stage.get("_slot_idx", -1))
+	var form_id := str(stage.get("form_id", ""))
+	var ring_mat: StandardMaterial3D = stage.get("ring_mat", null)
+
+	if ring_mat != null:
+		var rc := ring_mat.emission
+		var inner_mat: StandardMaterial3D = stage.get("_inner_ring_mat", null)
+		if inner_mat != null:
+			inner_mat.albedo_color = rc
+			inner_mat.emission = rc
+		var aura_mat: ShaderMaterial = stage.get("_aura_rim_mat", null)
+		if aura_mat != null:
+			aura_mat.set_shader_parameter("core_color", rc)
+
+	var cur_z := cam.position.z
+	var cur_y := cam.position.y
+	if absf(cam.position.x) < 0.001 or not stage.has("_ui_base_z"):
+		stage["_ui_base_z"] = cur_z
+		stage["_ui_base_y"] = cur_y
+	var base_z := float(stage.get("_ui_base_z", cur_z))
+	var base_y := float(stage.get("_ui_base_y", cur_y))
+	var x_off := -0.18 if not is_slot else (-0.14 if slot_idx < 2 else 0.14)
+
+	if form_id in ["susanoo", "kaido_dragon", "kurama_9tails", "kaido_hybrid"]:
+		var min_giant_z := 4.65 if form_id in ["susanoo", "kaido_dragon"] else 4.10
+		var dist := maxf(base_z, min_giant_z)
+		var target_y := 1.08 if form_id == "kaido_dragon" else 0.96
+		var cam_y := maxf(0.88, base_y * 0.94)
+		cam.look_at_from_position(Vector3(x_off, cam_y, dist), Vector3(0.0, target_y, 0.0), Vector3.UP)
+	else:
+		var dist := clampf(base_z * (0.91 if not is_slot else 0.94), 3.35, 9.0)
+		var cam_y := 0.84 if not is_slot else 0.86
+		var target_y := 0.92
+		cam.look_at_from_position(Vector3(x_off, cam_y, dist), Vector3(0.0, target_y, 0.0), Vector3.UP)
 

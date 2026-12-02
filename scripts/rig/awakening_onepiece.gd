@@ -30,9 +30,40 @@ const LAW_GYRO_SPINS: Array[Vector3] = [
 ]
 
 
+static func _with_noise(mat: ShaderMaterial) -> ShaderMaterial:
+	var tex: Texture2D = MB.load_cached_texture(MB.FLAME_WISPS_NOISE_PATH)
+	if tex != null:
+		mat.set_shader_parameter("noise_tex", tex)
+		mat.set_shader_parameter("use_noise_tex", 1.0)
+	return mat
+
+
+static func _attach_refs(rig: Node, parts: Dictionary, attach_l: Node3D, attach_r: Node3D, attach_torso: Node3D = null) -> void:
+	parts["attach_l_node"] = attach_l
+	parts["attach_r_node"] = attach_r
+	parts["attach_torso_node"] = attach_torso
+	if rig != null:
+		parts["hand_l_ref"] = rig.get("left_hand_attach") as Node3D
+		parts["hand_r_ref"] = rig.get("right_hand_attach") as Node3D
+		parts["torso_ref"] = rig.get("accessory_torso_attach") as Node3D
+
+
+static func _sync_pair(node: Node3D, ref: Node3D, root_node: Node3D) -> void:
+	if is_instance_valid(node) and is_instance_valid(ref) and is_instance_valid(root_node):
+		if root_node.is_inside_tree() and ref.is_inside_tree():
+			node.global_transform = ref.global_transform
+
+
+static func _sync_attached_parts(parts: Dictionary) -> void:
+	var r_node: Node3D = parts.get("root", null) as Node3D
+	_sync_pair(parts.get("attach_l_node") as Node3D, parts.get("hand_l_ref") as Node3D, r_node)
+	_sync_pair(parts.get("attach_r_node") as Node3D, parts.get("hand_r_ref") as Node3D, r_node)
+	_sync_pair(parts.get("attach_torso_node") as Node3D, parts.get("torso_ref") as Node3D, r_node)
+
+
 static func build(
 	root: Node3D,
-	_rig: Node,
+	rig: Node,
 	form_id: String,
 	accent_col: Color,
 	accessory_id: int
@@ -53,11 +84,11 @@ static func build(
 	elif form_id == "admiral_logia":
 		match accessory_id:
 			CSD.AccessoryId.ADMIRAL_ICE:
-				_build_admiral_ice(root, result)
+				_build_admiral_ice(root, result, rig)
 			CSD.AccessoryId.ADMIRAL_LIGHT:
-				_build_admiral_light(root, result)
+				_build_admiral_light(root, result, rig)
 			_:
-				_build_admiral_magma(root, result)
+				_build_admiral_magma(root, result, rig)
 	else:
 		match accessory_id:
 			CSD.AccessoryId.WIND_KATANA:
@@ -71,6 +102,7 @@ static func build(
 			_:
 				_build_gravity_emperor(root, result, accent_col)
 
+	(result["anim_parts"] as Dictionary)["root"] = root
 	_disable_shadows_recursive(root)
 	return result
 
@@ -122,15 +154,28 @@ static func _build_gear5_nika(root: Node3D, res: Dictionary) -> void:
 		outline_col,
 		0.22
 	)
-	var hagoromo_mat: ShaderMaterial = MB.make_cel_mat(
-		Color.html("#FAF9FF"),
-		Color.html("#C6BFE6"),
-		Color(1.0, 0.97, 0.92),
-		0.26,
-		0.013,
-		outline_col,
-		0.24
-	)
+	var hagoromo_mat: ShaderMaterial = _with_noise(MB.make_homuragumo_mat(
+		Color.html("#D2CAE8"),
+		Color.html("#F8F6FF"),
+		Color.html("#FFFFFF"),
+		1.65,
+		1.85
+	).duplicate(false) as ShaderMaterial)
+	hagoromo_mat.set_shader_parameter("swirl_scale", 1.35)
+	hagoromo_mat.set_shader_parameter("cel_rim_sharpness", 0.78)
+	hagoromo_mat.set_shader_parameter("scroll_speed", Vector2(-0.42, -0.35))
+	var nika_radiance_mat: ShaderMaterial = _with_noise(MB.make_chakra_mat(
+		Color(0.95, 0.24, 0.42, 0.24),
+		Color(1.0, 0.76, 0.88, 0.56),
+		Color(1.0, 0.98, 1.0, 0.92),
+		2.0,
+		1.95,
+		0.22,
+		0.15,
+		0.0,
+		0.0,
+		Vector2(0.18, -1.15)
+	))
 	var hair_mat: ShaderMaterial = MB.make_cel_mat(
 		Color.html("#FAF9FF"),
 		Color.html("#C6BFE6"),
@@ -469,6 +514,9 @@ static func _build_gear5_nika(root: Node3D, res: Dictionary) -> void:
 			float(hs[2]), float(hs[3]), 0.008, float(hs[4]), float(hs[5]), 7, 10
 		)
 		MB.add_mesh(hair_crown, sp_mesh, hair_mat, hs[0] as Vector3, hs[1] as Vector3)
+	for n_side in [-1.0, 1.0]:
+		var ns: float = float(n_side)
+		MB.add_mesh(hair_crown, MB.build_curved_horn(0.18, 0.028, 0.005, ns * 0.055, -0.055, 6, 7), hagoromo_mat, Vector3(ns * 0.085, 0.12, -0.02), Vector3(-12.0, 0.0, -ns * 32.0))
 
 	# -----------------------------------------------------------------
 	# 3) BUOYANT FLOATING S-LOOP HAGOROMO CLOUD ARCH (~2.0x shoulder width)
@@ -496,6 +544,13 @@ static func _build_gear5_nika(root: Node3D, res: Dictionary) -> void:
 
 	var scarf_mesh: ArrayMesh = MB.build_lofted_tube(scarf_pts, scarf_rads, 14, true, true, Vector2(1.12, 0.96))
 	MB.add_mesh(hagoromo_root, scarf_mesh, hagoromo_mat)
+	var veil_wids := PackedFloat32Array()
+	for _vi in scarf_rads.size():
+		veil_wids.append(scarf_rads[_vi] * 2.8)
+	MB.add_mesh(hagoromo_root, MB.build_ribbon_strip(scarf_pts, veil_wids, false, false), nika_radiance_mat, Vector3(0.0, 0.02, -0.02))
+	for r_side in [-1.0, 1.0]:
+		var rs: float = float(r_side)
+		MB.add_mesh(root, MB.build_wing_feather(0.68, 0.20, 0.015, 0.06), nika_radiance_mat, Vector3(rs * 0.18, 0.16, -0.22), Vector3(-16.0, rs * 36.0, -rs * 18.0))
 
 	var puffs: Array = []
 	var puff_indices: Array[int] = [2, 6, 10, 14, 18, 22, 26]
@@ -592,7 +647,7 @@ static func _build_gear5_nika(root: Node3D, res: Dictionary) -> void:
 # =============================================================================
 # 2A. ADMIRAL MAGMA (AKAINU) — VOLCANIC OBSIDIAN-MAGMA WINGS & BOULDERS
 # =============================================================================
-static func _build_admiral_magma(root: Node3D, res: Dictionary) -> void:
+static func _build_admiral_magma(root: Node3D, res: Dictionary, rig: Node) -> void:
 	res["rig_scale"] = 1.08
 	res["hover_y"] = 0.04
 	res["palette"] = {
@@ -604,21 +659,26 @@ static func _build_admiral_magma(root: Node3D, res: Dictionary) -> void:
 		"iris_emit": Color(1.0, 0.30, 0.02),
 	}
 
-	var obsidian_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.12, 0.07, 0.08),
-		Color(1.0, 0.34, 0.04),
-		0.74,
+	var obsidian_mat: ShaderMaterial = _with_noise(MB.make_obsidian_lava_mat(
+		8.5,
+		1.05,
+		2.25,
 		0.018,
 		Color(0.03, 0.01, 0.01, 1.0)
-	)
-	var lava_aura_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(1.0, 0.20, 0.02),
-		Color(1.0, 0.84, 0.16),
-		0.86,
-		2.3,
-		2.5,
-		4.6
-	)
+	))
+	obsidian_mat.set_shader_parameter("magma_flow_speed", 0.52)
+	var lava_aura_mat: ShaderMaterial = _with_noise(MB.make_chakra_mat(
+		Color(0.30, 0.03, 0.01, 0.52),
+		Color(1.0, 0.28, 0.02, 0.86),
+		Color(1.0, 0.88, 0.24, 0.98),
+		2.1,
+		2.15,
+		0.38,
+		0.42,
+		0.0,
+		0.0,
+		Vector2(0.08, -1.25)
+	))
 	var magma_core_mat: StandardMaterial3D = MB.make_glow_mat(Color(1.0, 0.38, 0.04), 2.8, 0.96, 0.0)
 
 	# 1) Towering volcanic obsidian-magma jagged wings
@@ -728,7 +788,31 @@ static func _build_admiral_magma(root: Node3D, res: Dictionary) -> void:
 		b_node.set_meta("base_y", b_node.position.y)
 		boulders.append(b_node)
 
-	res["anim_parts"] = {
+	# 4) Cracked Obsidian-Lava Volcanic Gauntlets & Collared Cuirass synced to character hands & torso
+	var gauntlet_l := Node3D.new()
+	gauntlet_l.name = "MagmaGauntletL"
+	root.add_child(gauntlet_l)
+	var gauntlet_r := Node3D.new()
+	gauntlet_r.name = "MagmaGauntletR"
+	root.add_child(gauntlet_r)
+	var magma_cuff: ArrayMesh = MB.build_curved_plate(0.155, 0.155, 230.0, 0.24, 0.024, 7, 3, 0.024, Color(1.0, 1.0, 1.0))
+	var magma_knuckle: ArrayMesh = MB.build_faceted_shard(0.14, 0.042, 5, 0.32)
+	for gi in 2:
+		var gp_node: Node3D = gauntlet_l if gi == 0 else gauntlet_r
+		var gs: float = -1.0 if gi == 0 else 1.0
+		MB.add_mesh(gp_node, magma_cuff, obsidian_mat, Vector3(0.0, -0.06, 0.0), Vector3(0.0, 180.0, 0.0))
+		MB.add_mesh(gp_node, MB.build_band_ring(0.165, 0.165, 0.022, 0.015, 10), lava_aura_mat, Vector3(0.0, -0.15, 0.0))
+		MB.add_mesh(gp_node, magma_knuckle, obsidian_mat, Vector3(gs * 0.13, 0.02, 0.06), Vector3(45.0, 0.0, -gs * 28.0))
+		MB.add_mesh(gp_node, magma_knuckle, lava_aura_mat, Vector3(0.0, 0.04, 0.14), Vector3(68.0, 0.0, 0.0))
+
+	var magma_torso_armor := Node3D.new()
+	magma_torso_armor.name = "MagmaArmorTorso"
+	root.add_child(magma_torso_armor)
+	var magma_collar: ArrayMesh = MB.build_curved_plate(0.28, 0.25, 150.0, 0.18, 0.024, 8, 3, 0.04, Color(1.0, 0.90, 0.70))
+	MB.add_mesh(magma_torso_armor, magma_collar, obsidian_mat, Vector3(0.0, 0.34, 0.02), Vector3(-12.0, 180.0, 0.0))
+	MB.add_mesh(magma_torso_armor, MB.build_faceted_shard(0.22, 0.052, 5, 0.35), lava_aura_mat, Vector3(0.0, 0.25, 0.20), Vector3(-18.0, 0.0, 0.0))
+
+	var magma_parts: Dictionary = {
 		"mode": "admiral_magma",
 		"wing_left": wing_left,
 		"wing_right": wing_right,
@@ -736,12 +820,14 @@ static func _build_admiral_magma(root: Node3D, res: Dictionary) -> void:
 		"orbit_ring": boulder_ring,
 		"boulders": boulders,
 	}
+	_attach_refs(rig, magma_parts, gauntlet_l, gauntlet_r, magma_torso_armor)
+	res["anim_parts"] = magma_parts
 
 
 # =============================================================================
 # 2B. ADMIRAL ICE (AOKIJI) — FROST-PHOENIX ICE WINGS, CROWN HALO & ICICLE LANCES
 # =============================================================================
-static func _build_admiral_ice(root: Node3D, res: Dictionary) -> void:
+static func _build_admiral_ice(root: Node3D, res: Dictionary, rig: Node) -> void:
 	res["rig_scale"] = 1.05
 	res["hover_y"] = 0.05
 	res["palette"] = {
@@ -767,14 +853,19 @@ static func _build_admiral_ice(root: Node3D, res: Dictionary) -> void:
 		0.015,
 		Color(0.04, 0.16, 0.34, 1.0)
 	)
-	var frost_aura_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(0.28, 0.86, 1.0),
-		Color(0.95, 1.0, 1.0),
-		0.68,
-		2.0,
-		1.5,
-		3.4
-	)
+	var frost_aura_mat: ShaderMaterial = _with_noise(MB.make_chakra_mat(
+		Color(0.06, 0.28, 0.54, 0.52),
+		Color(0.30, 0.88, 1.0, 0.78),
+		Color(0.92, 1.0, 1.0, 0.98),
+		2.1,
+		1.95,
+		0.34,
+		0.58,
+		0.0,
+		0.0,
+		Vector2(0.08, -0.95)
+	))
+	frost_aura_mat.set_shader_parameter("pulse_speed", 3.0)
 
 	# 1) Crystalline frost-phoenix ice wings (layered hexagonal faceted crystal blades + icy Fresnel aura)
 	var wing_left := Node3D.new()
@@ -861,7 +952,33 @@ static func _build_admiral_ice(root: Node3D, res: Dictionary) -> void:
 		lance.set_meta("base_y", lance.position.y)
 		lances.append(lance)
 
-	res["anim_parts"] = {
+	# 4) Crystalline Glacier Frost Armor & Ice Gauntlets synced to character torso & hands
+	var frost_gauntlet_l := Node3D.new()
+	frost_gauntlet_l.name = "FrostGauntletL"
+	root.add_child(frost_gauntlet_l)
+	var frost_gauntlet_r := Node3D.new()
+	frost_gauntlet_r.name = "FrostGauntletR"
+	root.add_child(frost_gauntlet_r)
+	var ice_cuff: ArrayMesh = MB.build_curved_plate(0.145, 0.145, 220.0, 0.22, 0.020, 6, 3, 0.022)
+	var ice_spur: ArrayMesh = MB.build_faceted_shard(0.24, 0.042, 6, 0.24)
+	for ii in 2:
+		var fp_node: Node3D = frost_gauntlet_l if ii == 0 else frost_gauntlet_r
+		var fs: float = -1.0 if ii == 0 else 1.0
+		MB.add_mesh(fp_node, ice_cuff, ice_toon_mat, Vector3(0.0, -0.05, 0.0), Vector3(0.0, 180.0, 0.0))
+		MB.add_mesh(fp_node, ice_cuff, frost_aura_mat, Vector3(0.0, -0.05, 0.0), Vector3(0.0, 180.0, 0.0), Vector3(1.06, 1.04, 1.06))
+		MB.add_mesh(fp_node, ice_spur, frost_aura_mat, Vector3(fs * 0.14, -0.06, 0.0), Vector3(-115.0, 0.0, -fs * 22.0))
+
+	var frost_torso_armor := Node3D.new()
+	frost_torso_armor.name = "FrostArmorTorso"
+	root.add_child(frost_torso_armor)
+	var chest_crest: ArrayMesh = MB.build_curved_plate(0.27, 0.24, 140.0, 0.18, 0.022, 7, 3, 0.036)
+	MB.add_mesh(frost_torso_armor, chest_crest, ice_deep_mat, Vector3(0.0, 0.34, 0.02), Vector3(-10.0, 180.0, 0.0))
+	MB.add_mesh(frost_torso_armor, MB.build_faceted_shard(0.24, 0.048, 6, 0.26), frost_aura_mat, Vector3(0.0, 0.26, 0.21), Vector3(-16.0, 0.0, 0.0))
+	for cs in [-1.0, 1.0]:
+		var fcs: float = float(cs)
+		MB.add_mesh(frost_torso_armor, MB.build_faceted_shard(0.26, 0.052, 6, 0.26), ice_toon_mat, Vector3(fcs * 0.29, 0.40, 0.0), Vector3(0.0, 0.0, -fcs * 48.0))
+
+	var ice_parts: Dictionary = {
 		"mode": "admiral_ice",
 		"wing_left": wing_left,
 		"wing_right": wing_right,
@@ -869,12 +986,14 @@ static func _build_admiral_ice(root: Node3D, res: Dictionary) -> void:
 		"orbit_ring": lance_ring,
 		"lances": lances,
 	}
+	_attach_refs(rig, ice_parts, frost_gauntlet_l, frost_gauntlet_r, frost_torso_armor)
+	res["anim_parts"] = ice_parts
 
 
 # =============================================================================
 # 2C. ADMIRAL LIGHT (KIZARU) — GOLDEN SERAPH WINGS, YATA-NO-KAGAMI MANDALA & PHOTONS
 # =============================================================================
-static func _build_admiral_light(root: Node3D, res: Dictionary) -> void:
+static func _build_admiral_light(root: Node3D, res: Dictionary, rig: Node) -> void:
 	res["rig_scale"] = 1.05
 	res["hover_y"] = 0.08
 	res["palette"] = {
@@ -894,14 +1013,18 @@ static func _build_admiral_light(root: Node3D, res: Dictionary) -> void:
 		1.1,
 		0.012
 	)
-	var laser_aura_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(1.0, 0.86, 0.14),
-		Color(1.0, 1.0, 0.84),
-		0.84,
-		2.4,
-		2.8,
-		5.2
-	)
+	var laser_aura_mat: ShaderMaterial = _with_noise(MB.make_chakra_mat(
+		Color(0.45, 0.28, 0.02, 0.40),
+		Color(1.0, 0.86, 0.18, 0.78),
+		Color(1.0, 1.0, 0.82, 0.98),
+		2.1,
+		2.15,
+		0.28,
+		0.35,
+		0.0,
+		0.0,
+		Vector2(0.35, -1.25)
+	))
 	var photon_core_mat: StandardMaterial3D = MB.make_glow_mat(Color(1.0, 0.98, 0.62), 3.2, 1.0, 0.0)
 
 	# 1) Radiant golden light-prism seraph wings (6 sharp geometric golden laser feathers via MB.build_wing_feather)
@@ -952,6 +1075,10 @@ static func _build_admiral_light(root: Node3D, res: Dictionary) -> void:
 	mandala_root.add_child(outer_ring)
 	MB.add_mesh(outer_ring, MB.build_band_ring(0.54, 0.54, 0.032, 0.020, 8), gold_metal_mat, Vector3.ZERO, Vector3(90.0, 0.0, 0.0))
 	MB.add_mesh(outer_ring, MB.build_band_ring(0.58, 0.58, 0.018, 0.014, 8), laser_aura_mat, Vector3.ZERO, Vector3(90.0, 0.0, 22.5))
+	MB.add_mesh(outer_ring, MB.build_band_ring(0.76, 0.76, 0.020, 0.014, 16), laser_aura_mat, Vector3.ZERO, Vector3(90.0, 0.0, 0.0))
+	for r_d in 4:
+		var ra: float = (float(r_d) * 0.5 + 0.25) * PI
+		MB.add_mesh(outer_ring, MB.build_wing_feather(0.42, 0.10, 0.014, 0.02), laser_aura_mat, Vector3(cos(ra) * 0.76, sin(ra) * 0.76, 0.0), Vector3(0.0, 0.0, rad_to_deg(ra) - 90.0))
 	for ri in 8:
 		var a: float = (float(ri) / 8.0) * TAU
 		var spoke: ArrayMesh = MB.build_faceted_shard(0.18, 0.026, 4, 0.30)
@@ -986,7 +1113,22 @@ static func _build_admiral_light(root: Node3D, res: Dictionary) -> void:
 		p_node.set_meta("base_pos", p_node.position)
 		photons.append(p_node)
 
-	res["anim_parts"] = {
+	# 4) Golden Photon Wrist Cuffs & Diamond Laser Prism Emitters synced to hands
+	var photon_cuff_l := Node3D.new()
+	photon_cuff_l.name = "PhotonGauntletL"
+	root.add_child(photon_cuff_l)
+	var photon_cuff_r := Node3D.new()
+	photon_cuff_r.name = "PhotonGauntletR"
+	root.add_child(photon_cuff_r)
+	var p_ring: ArrayMesh = MB.build_band_ring(0.135, 0.135, 0.024, 0.014, 8)
+	var p_emitter: ArrayMesh = MB.build_faceted_shard(0.18, 0.032, 4, 0.40)
+	for pi_h in 2:
+		var ph_node: Node3D = photon_cuff_l if pi_h == 0 else photon_cuff_r
+		MB.add_mesh(ph_node, p_ring, gold_metal_mat, Vector3(0.0, -0.05, 0.0))
+		MB.add_mesh(ph_node, p_ring, laser_aura_mat, Vector3(0.0, 0.02, 0.0), Vector3(0.0, 22.5, 0.0), Vector3(1.12, 1.0, 1.12))
+		MB.add_mesh(ph_node, p_emitter, laser_aura_mat, Vector3(0.0, 0.04, 0.14), Vector3(76.0, 0.0, 0.0))
+
+	var light_parts: Dictionary = {
 		"mode": "admiral_light",
 		"wing_left": wing_left,
 		"wing_right": wing_right,
@@ -996,6 +1138,8 @@ static func _build_admiral_light(root: Node3D, res: Dictionary) -> void:
 		"orbit_ring": photon_ring,
 		"photons": photons,
 	}
+	_attach_refs(rig, light_parts, photon_cuff_l, photon_cuff_r)
+	res["anim_parts"] = light_parts
 
 
 # =============================================================================
@@ -1012,22 +1156,31 @@ static func _build_zoro_ashura(root: Node3D, res: Dictionary) -> void:
 		"iris_emit": Color(1.0, 0.22, 0.28),
 	}
 
-	var demon_aura_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(0.26, 0.08, 0.48),
-		Color(0.22, 1.0, 0.60),
-		0.64,
+	var demon_aura_mat: ShaderMaterial = _with_noise(MB.make_chakra_mat(
+		Color(0.18, 0.04, 0.36, 0.44),
+		Color(0.56, 0.16, 0.92, 0.72),
+		Color(0.24, 1.0, 0.62, 0.96),
+		2.1,
 		2.05,
-		2.2,
-		4.4
-	)
-	var mist_aura_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(0.12, 0.88, 0.48),
-		Color(0.68, 0.34, 1.0),
-		0.56,
-		1.95,
-		2.8,
-		4.8
-	)
+		0.46,
+		0.28,
+		0.0,
+		0.0,
+		Vector2(0.08, -1.05)
+	))
+	demon_aura_mat.set_shader_parameter("pulse_speed", 3.6)
+	var mist_aura_mat: ShaderMaterial = _with_noise(MB.make_chakra_mat(
+		Color(0.08, 0.34, 0.22, 0.38),
+		Color(0.18, 0.92, 0.56, 0.72),
+		Color(0.76, 0.40, 1.0, 0.96),
+		2.0,
+		2.15,
+		0.40,
+		0.22,
+		0.0,
+		0.0,
+		Vector2(-0.12, -1.25)
+	))
 	var katana_steel_mat: StandardMaterial3D = MB.make_metal_mat(
 		Color(0.10, 0.16, 0.18),
 		0.90,
@@ -1036,13 +1189,18 @@ static func _build_zoro_ashura(root: Node3D, res: Dictionary) -> void:
 		0.85,
 		0.012
 	)
-	var katana_edge_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(0.18, 0.98, 0.56),
-		Color(0.76, 0.32, 1.0),
-		0.76,
+	var katana_edge_mat: ShaderMaterial = MB.make_flame_blade_mat(
+		Color(0.16, 0.98, 0.56, 0.82),
+		Color(0.84, 0.42, 1.0),
 		2.25,
-		3.0,
-		5.2
+		0.045,
+		9.0,
+		0.10,
+		Color(0.18, 0.04, 0.32),
+		0.16,
+		0.36,
+		0.78,
+		Vector2(0.08, -1.85)
 	)
 	var gold_tsuba_mat: StandardMaterial3D = MB.make_metal_mat(Color(0.95, 0.78, 0.22), 0.88, 0.22, Color(0.95, 0.75, 0.18), 0.5, 0.010)
 	var demon_eye_mat: StandardMaterial3D = MB.make_glow_mat(Color(1.0, 0.18, 0.26), 3.2, 1.0, 0.0)
@@ -1066,24 +1224,29 @@ static func _build_zoro_ashura(root: Node3D, res: Dictionary) -> void:
 	var torso_rads := PackedFloat32Array([0.14, 0.28, 0.22, 0.17])
 	MB.add_mesh(demon_root, MB.build_lofted_tube(torso_pts, torso_rads, 10, true, true, Vector2(1.25, 0.85)), demon_aura_mat)
 
-	# Twin demonic curved horns & flanking Ashura phantom faces (glowing crimson eyes!)
+	# 3-Faced Ashura Demon Head Cluster (Central Demon Head + Twin Angled Side Phantom Faces, 6 glowing crimson eyes!)
+	MB.add_sphere(demon_root, 0.16, Vector3(0.0, 0.78, 0.06), demon_aura_mat, Vector3(0.95, 1.15, 1.05))
+	MB.add_mesh(demon_root, MB.build_curved_horn(0.24, 0.036, 0.004, 0.0, -0.06, 5, 7), mist_aura_mat, Vector3(0.0, 0.92, 0.04), Vector3(-24.0, 0.0, 0.0))
 	for side_f in [-1.0, 1.0]:
 		var side: float = float(side_f)
 		var horn_m: ArrayMesh = MB.build_curved_horn(0.46, 0.062, 0.008, side * 0.16, -0.10, 7, 8)
 		MB.add_mesh(demon_root, horn_m, mist_aura_mat, Vector3(side * 0.14, 0.84, 0.0), Vector3(-16.0, 0.0, -side * 22.0))
-		# Phantom side-face glowing eyes (Ashura has 3 faces, 6 eyes!)
+		# Sculpted left/right flanking Ashura demon face skulls
+		MB.add_sphere(demon_root, 0.125, Vector3(side * 0.21, 0.72, 0.04), demon_aura_mat, Vector3(0.90, 1.10, 1.02))
+		MB.add_mesh(demon_root, MB.build_curved_horn(0.18, 0.026, 0.004, side * 0.05, -0.04, 4, 6), mist_aura_mat, Vector3(side * 0.24, 0.84, 0.04), Vector3(-18.0, side * 24.0, -side * 16.0))
+		# Phantom side-face outer & central face glowing eyes (3 faces, 6 eyes!)
 		MB.add_mesh(
 			demon_root,
-			MB.build_faceted_shard(0.09, 0.016, 4, 0.30),
+			MB.build_faceted_shard(0.095, 0.017, 4, 0.30),
 			demon_eye_mat,
-			Vector3(side * 0.22, 0.72, 0.12),
-			Vector3(0.0, side * 28.0, -side * 78.0)
+			Vector3(side * 0.23, 0.72, 0.13),
+			Vector3(0.0, side * 32.0, -side * 76.0)
 		)
 		MB.add_mesh(
 			demon_root,
-			MB.build_faceted_shard(0.08, 0.015, 4, 0.30),
+			MB.build_faceted_shard(0.085, 0.015, 4, 0.30),
 			demon_eye_mat,
-			Vector3(side * 0.08, 0.76, 0.18),
+			Vector3(side * 0.075, 0.78, 0.19),
 			Vector3(0.0, side * 8.0, -side * 82.0)
 		)
 
@@ -1133,6 +1296,7 @@ static func _build_zoro_ashura(root: Node3D, res: Dictionary) -> void:
 		MB.add_mesh(sword_node, tsuba_mesh, gold_tsuba_mat, Vector3(0.0, 0.0, 0.02), Vector3(90.0, 0.0, 0.0))
 		MB.add_mesh(sword_node, blade_mesh, katana_steel_mat, Vector3(0.0, 0.0, 0.03))
 		MB.add_mesh(sword_node, blade_aura_mesh, katana_edge_mat, Vector3(0.0, 0.0, 0.03))
+		MB.add_mesh(sword_node, MB.build_flame_blade_sheet(1.36, 0.22, 0.10, 12), katana_edge_mat, Vector3(0.0, 0.0, 0.03))
 
 		arm_pivot.set_meta("base_rot", arm_pivot.rotation)
 		arm_pivot.set_meta("side", side)
@@ -1180,22 +1344,30 @@ static func _build_ace_dai_enkai(root: Node3D, res: Dictionary) -> void:
 		"iris_emit": Color(1.0, 0.56, 0.06),
 	}
 
-	var flame_outer_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(1.0, 0.24, 0.02),
-		Color(1.0, 0.88, 0.26),
-		0.84,
-		2.35,
-		3.4,
-		5.4
-	)
-	var flame_inner_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(1.0, 0.66, 0.08),
-		Color(1.0, 0.98, 0.66),
-		0.86,
-		2.5,
-		4.0,
-		6.2
-	)
+	var flame_outer_mat: ShaderMaterial = _with_noise(MB.make_chakra_mat(
+		Color(0.42, 0.05, 0.01, 0.46),
+		Color(1.0, 0.28, 0.02, 0.84),
+		Color(1.0, 0.88, 0.26, 0.98),
+		2.2,
+		2.25,
+		0.36,
+		0.32,
+		0.0,
+		0.0,
+		Vector2(0.08, -1.45)
+	))
+	var flame_inner_mat: ShaderMaterial = _with_noise(MB.make_chakra_mat(
+		Color(0.76, 0.16, 0.02, 0.56),
+		Color(1.0, 0.68, 0.10, 0.88),
+		Color(1.0, 0.98, 0.70, 1.0),
+		2.3,
+		2.45,
+		0.24,
+		0.40,
+		0.0,
+		0.0,
+		Vector2(-0.08, -1.75)
+	))
 	var ember_toon_mat: ShaderMaterial = MB.make_toon_mat(
 		Color(1.0, 0.42, 0.06),
 		Color(1.0, 0.94, 0.42),
@@ -1307,22 +1479,25 @@ static func _build_shanks_haki(root: Node3D, res: Dictionary) -> void:
 		0.015,
 		Color(0.98, 0.06, 0.18, 1.0)
 	)
-	var crimson_haki_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(0.88, 0.03, 0.14),
-		Color(1.0, 0.30, 0.36),
-		0.80,
+	var crimson_haki_mat: ShaderMaterial = MB.make_black_lightning_mat(
+		Color(0.03, 0.01, 0.04),
+		Color(1.0, 0.14, 0.24),
+		3.8,
 		2.4,
-		3.6,
-		6.4
+		15.0
 	)
-	var cloak_aura_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(0.06, 0.01, 0.04),
-		Color(1.0, 0.08, 0.20),
-		0.76,
-		2.15,
-		2.8,
-		4.8
-	)
+	var cloak_aura_mat: ShaderMaterial = _with_noise(MB.make_chakra_mat(
+		Color(0.05, 0.01, 0.03, 0.62),
+		Color(0.68, 0.04, 0.14, 0.82),
+		Color(1.0, 0.16, 0.26, 0.98),
+		2.1,
+		2.25,
+		0.55,
+		0.26,
+		0.0,
+		0.0,
+		Vector2(0.06, -1.25)
+	))
 	var fierce_eye_mat: StandardMaterial3D = MB.make_glow_mat(Color(1.0, 0.10, 0.20), 3.4, 1.0, 0.0)
 
 	# 1) Intense jagged black-core & crimson-rim Conqueror's Haki lightning arcs
@@ -1413,14 +1588,18 @@ static func _build_law_kroom(root: Node3D, res: Dictionary) -> void:
 		"iris_emit": Color(0.20, 0.94, 1.0),
 	}
 
-	var kroom_band_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(0.08, 0.84, 1.0),
-		Color(0.82, 1.0, 1.0),
-		0.76,
-		2.3,
+	var kroom_band_mat: ShaderMaterial = _with_noise(MB.make_chakra_mat(
+		Color(0.04, 0.26, 0.44, 0.46),
+		Color(0.10, 0.86, 1.0, 0.80),
+		Color(0.86, 1.0, 1.0, 0.98),
 		2.2,
-		4.4
-	)
+		2.15,
+		0.28,
+		0.38,
+		0.0,
+		0.0,
+		Vector2(0.28, -1.05)
+	))
 	var kroom_shell_mat: ShaderMaterial = MB.make_aura_mat(
 		Color(0.06, 0.72, 1.0),
 		Color(0.68, 0.98, 1.0),
@@ -1429,14 +1608,18 @@ static func _build_law_kroom(root: Node3D, res: Dictionary) -> void:
 		1.2,
 		2.8
 	)
-	var blade_coat_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(0.12, 0.94, 1.0),
-		Color(0.92, 1.0, 1.0),
-		0.82,
-		2.5,
-		3.2,
-		5.4
-	)
+	var blade_coat_mat: ShaderMaterial = _with_noise(MB.make_chakra_mat(
+		Color(0.06, 0.36, 0.56, 0.52),
+		Color(0.16, 0.94, 1.0, 0.86),
+		Color(0.94, 1.0, 1.0, 1.0),
+		2.3,
+		2.35,
+		0.26,
+		0.45,
+		0.0,
+		0.0,
+		Vector2(0.12, -1.65)
+	))
 	var node_glow_mat: StandardMaterial3D = MB.make_glow_mat(Color(0.62, 0.98, 1.0), 3.0, 0.96, 0.0)
 
 	# 1) Translucent electric-cyan spherical geodesic energy rings (3 tilted intersecting slim aura bands)
@@ -1535,21 +1718,28 @@ static func _build_gravity_emperor(root: Node3D, res: Dictionary, accent_col: Co
 		"iris_emit": grav_col,
 	}
 
-	var meteor_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.16, 0.10, 0.24),
-		rim_col,
-		0.68,
+	var meteor_mat: ShaderMaterial = _with_noise(MB.make_obsidian_lava_mat(
+		7.8,
+		0.92,
+		2.15,
 		0.018,
 		Color(0.04, 0.02, 0.08, 1.0)
-	)
-	var grav_aura_mat: ShaderMaterial = MB.make_aura_mat(
+	))
+	meteor_mat.set_shader_parameter("deep_magma", Color(0.28, 0.06, 0.56, 1.0))
+	meteor_mat.set_shader_parameter("mid_lava", rim_col)
+	meteor_mat.set_shader_parameter("hot_core", Color(0.95, 0.82, 1.0, 1.0))
+	var grav_aura_mat: ShaderMaterial = _with_noise(MB.make_chakra_mat(
+		Color(0.14, 0.03, 0.28, 0.48),
 		grav_col,
 		rim_col,
-		0.72,
+		2.1,
 		2.15,
-		2.2,
-		4.2
-	)
+		0.38,
+		0.34,
+		0.0,
+		0.0,
+		Vector2(0.12, -0.95)
+	))
 	var void_mat: ShaderMaterial = MB.make_toon_mat(
 		Color(0.03, 0.01, 0.06),
 		rim_col,
@@ -2406,6 +2596,7 @@ static func _animate_magma(
 	parts: Dictionary
 ) -> void:
 	_animate_wings_generic(t, state, attack_phase, spd_ratio, on_floor, phase_prog, hit_t, blend, parts, 0.14, 3.6)
+	_sync_attached_parts(parts)
 
 	var is_attack: bool = (state == 4)
 	var is_active: bool = is_attack and (attack_phase == "active")
@@ -2504,6 +2695,7 @@ static func _animate_ice(
 	parts: Dictionary
 ) -> void:
 	_animate_wings_generic(t, state, attack_phase, spd_ratio, on_floor, phase_prog, hit_t, blend, parts, 0.16, 4.2)
+	_sync_attached_parts(parts)
 
 	var is_attack: bool = (state == 4)
 	var is_active: bool = is_attack and (attack_phase == "active")
@@ -2617,6 +2809,7 @@ static func _animate_light(
 	parts: Dictionary
 ) -> void:
 	_animate_wings_generic(t, state, attack_phase, spd_ratio, on_floor, phase_prog, hit_t, blend, parts, 0.12, 5.2)
+	_sync_attached_parts(parts)
 
 	var is_attack: bool = (state == 4)
 	var is_active: bool = is_attack and (attack_phase == "active")

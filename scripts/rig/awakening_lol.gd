@@ -14,16 +14,30 @@ const CSD := preload("res://scripts/character_style_data.gd")
 const _EMPTY_ARR: Array = []
 
 
-static func build(root: Node3D, _rig: Node, _form_id: String, accent_col: Color, accessory_id: int) -> Dictionary:
+static func _with_noise(mat: ShaderMaterial) -> ShaderMaterial:
+	var tex: Texture2D = MB.load_cached_texture(MB.FLAME_WISPS_NOISE_PATH)
+	if tex != null:
+		mat.set_shader_parameter("noise_tex", tex)
+		mat.set_shader_parameter("use_noise_tex", 1.0)
+	return mat
+
+
+static func _sync_pair(node: Node3D, ref: Node3D, root_node: Node3D) -> void:
+	if is_instance_valid(node) and is_instance_valid(ref) and is_instance_valid(root_node):
+		if root_node.is_inside_tree() and ref.is_inside_tree():
+			node.global_transform = ref.global_transform
+
+
+static func build(root: Node3D, rig: Node, _form_id: String, accent_col: Color, accessory_id: int) -> Dictionary:
 	match accessory_id:
 		CSD.AccessoryId.LOL_YASUO:
-			return _build_yasuo_nightbringer(root, _rig, accent_col)
+			return _build_yasuo_nightbringer(root, rig, accent_col)
 		CSD.AccessoryId.LOL_LEESIN:
-			return _build_leesin_storm_dragon(root, _rig, accent_col)
+			return _build_leesin_storm_dragon(root, rig, accent_col)
 		CSD.AccessoryId.LOL_ZED:
-			return _build_zed_galaxy_slayer(root, _rig, accent_col)
+			return _build_zed_galaxy_slayer(root, rig, accent_col)
 		CSD.AccessoryId.LOL_LUX:
-			return _build_lux_cosmic(root, accent_col)
+			return _build_lux_cosmic(root, rig, accent_col)
 		_:
 			return _build_cyber_overdrive(root, accent_col, accessory_id)
 
@@ -102,30 +116,46 @@ static func _build_leesin_storm_dragon(root: Node3D, _rig: Node, _accent_col: Co
 	var cyan_bolt_mat := MB.make_glow_mat(Color.html("#3ED8FF"), 2.7, 0.94, 0.0)
 	var white_bolt_mat := MB.make_glow_mat(Color.html("#ECFFFF"), 3.2, 0.96, 0.0)
 
-	# Translucent S-curve Storm Dragon Chakra Shader (silky glowing storm mist, zero noisy dots!)
-	var dragon_body_mat := MB.make_chakra_mat(
-		Color.html("#13325C"),
-		Color.html("#22588C"),
-		Color.html("#3ED8FF"),
+	# Translucent S-curve Storm Dragon Chakra Shader (keeled dragon scales + flowing noise plasma!)
+	var dragon_body_mat: ShaderMaterial = _with_noise(MB.make_chakra_mat(
+		Color.html("#0B1F3F"),
+		Color.html("#1D5894"),
+		Color.html("#42E2FF"),
 		1.9,
-		2.5,
+		2.35,
 		0.46,
+		0.18,
 		0.0,
-		0.0,
-		0.0,
+		8.0,
 		Vector2(0.08, -1.25)
-	)
-	var dragon_fin_mat := MB.make_chakra_mat(
-		Color.html("#3ED8FF"),
-		Color.html("#9BF2FF"),
+	))
+	dragon_body_mat.set_shader_parameter("pulse_speed", 3.8)
+	var dragon_fin_mat: ShaderMaterial = _with_noise(MB.make_chakra_mat(
+		Color.html("#2294D8"),
+		Color.html("#6EE8FF"),
 		Color.html("#ECFFFF"),
 		1.9,
-		2.8,
-		0.38,
+		2.55,
+		0.36,
 		0.0,
 		0.0,
 		0.0,
 		Vector2(0.10, -1.70)
+	))
+	var storm_cloud_mat: ShaderMaterial = _with_noise(MB.make_homuragumo_mat(
+		Color.html("#111A34"),
+		Color.html("#2B78C4"),
+		Color.html("#7CEEFF"),
+		1.9,
+		2.2
+	).duplicate(false) as ShaderMaterial)
+	storm_cloud_mat.set_shader_parameter("swirl_scale", 1.25)
+	var fist_bolt_mat: ShaderMaterial = MB.make_black_lightning_mat(
+		Color.html("#06162E"),
+		Color.html("#4AE8FF"),
+		3.6,
+		3.1,
+		16.0
 	)
 
 	var chains: Array = []
@@ -309,6 +339,11 @@ static func _build_leesin_storm_dragon(root: Node3D, _rig: Node, _accent_col: Co
 			c_pts.append(Vector3(cos(ang) * ra, lerpf(-0.02, -0.28, u), sin(ang) * ra))
 			c_wids.append(0.014 * sin(clampf(u, 0.05, 0.95) * PI))
 		MB.add_mesh(fore, MB.build_ribbon_strip(c_pts, c_wids, true), white_bolt_mat)
+		MB.add_mesh(fore, MB.build_ribbon_strip(c_pts, c_wids, true), fist_bolt_mat, Vector3.ZERO, Vector3(0.0, 90.0, 0.0), Vector3(1.18, 1.0, 1.18))
+		MB.add_mesh(fore, MB.build_band_ring(0.068, 0.068, 0.018, 0.010, 8), cyan_bolt_mat, Vector3(0.0, -0.25, 0.0))
+		for kt_i in 2:
+			var ks: float = -1.0 if kt_i == 0 else 1.0
+			MB.add_mesh(fore, MB.build_faceted_shard(0.12, 0.020, 4, 0.42), cyan_bolt_mat, Vector3(ks * 0.032, -0.29, 0.036), Vector3(-165.0, 0.0, ks * 14.0))
 
 	# Sculpted Lee Sin Head + Electric Eyes + Spiky Cyan-White Hair (NO blindfold!)
 	var head_fx := Node3D.new()
@@ -375,6 +410,11 @@ static func _build_leesin_storm_dragon(root: Node3D, _rig: Node, _accent_col: Co
 	var dragon_root := Node3D.new()
 	dragon_root.name = "StormDragonSpirit"
 	root.add_child(dragon_root)
+	# Swirling storm cloud collar & lightning vortex ring around dragon spiral
+	for sc_i in 3:
+		var sc_ang: float = (float(sc_i) - 1.0) * 0.72
+		MB.build_cloud_puff(dragon_root, storm_cloud_mat, Vector3(sin(sc_ang) * 0.44, 0.34 - absf(sc_ang) * 0.14, -0.34), 0.14, 4, float(sc_i) * 1.9)
+	MB.add_mesh(dragon_root, MB.build_band_ring(0.42, 0.42, 0.016, 0.010, 20), cyan_bolt_mat, Vector3(0.0, 0.32, -0.34), Vector3(78.0, 0.0, 12.0))
 
 	var body_pts := PackedVector3Array()
 	var body_rads := PackedFloat32Array()
@@ -1017,7 +1057,8 @@ static func _anim_leesin(t: float, dt: float, state: int, attack_phase: String, 
 # ==============================================================================
 static func _build_yasuo_nightbringer(root: Node3D, _rig: Node, _accent_col: Color) -> Dictionary:
 	# Tall 8-head Obsidian Demon Swordsman: matte obsidian plates + molten heart + flame mane + greatsword
-	var obsidian_armor := MB.make_obsidian_lava_mat(7.5, 0.88, 3.2, 0.012, Color.html("#060408"))
+	var obsidian_armor: ShaderMaterial = _with_noise(MB.make_obsidian_lava_mat(7.8, 1.05, 3.2, 0.012, Color.html("#060408")))
+	obsidian_armor.set_shader_parameter("magma_flow_speed", 0.55)
 	var magma_gold_mat := MB.make_glow_mat(Color.html("#FFE359"), 3.2, 0.96, 0.0)
 	var magma_orange_mat := MB.make_glow_mat(Color.html("#FF5A14"), 2.8, 0.94, 0.0)
 	var steel_dark_mat := MB.make_cel_mat(
@@ -1079,8 +1120,12 @@ static func _build_yasuo_nightbringer(root: Node3D, _rig: Node, _accent_col: Col
 	# Hot Molten Chest Core Breastplate (COLOR.r = 1.0 feeds obsidian_lava chest heat!)
 	var chest_core_plate := MB.build_curved_plate(0.185, 0.140, 128.0, 0.25, 0.026, 10, 4, 0.018, Color(1.0, 1.0, 1.0))
 	MB.add_mesh(body_root, chest_core_plate, obsidian_armor, Vector3(0.0, 0.32, 0.014))
-	# Glowing Molten Demon Heart Rift in center chest
+	# Glowing Molten Demon Heart Rift in center chest + Obsidian Collar Gorget + Dorsal Fissure Spines
 	MB.add_mesh(body_root, MB.build_faceted_shard(0.15, 0.036, 4, 0.45), magma_gold_mat, Vector3(0.0, 0.25, 0.148), Vector3(4.0, 0.0, 0.0))
+	MB.add_mesh(body_root, MB.build_curved_plate(0.155, 0.135, 160.0, 0.085, 0.020, 8, 2, 0.028, Color(0.95, 0.95, 0.95)), obsidian_armor, Vector3(0.0, 0.45, 0.01), Vector3(-16.0, 0.0, 0.0))
+	var dorsal_blade := MB.build_faceted_shard(0.16, 0.032, 4, 0.35)
+	for di_y in 3:
+		MB.add_mesh(body_root, dorsal_blade, obsidian_armor, Vector3(0.0, 0.42 - float(di_y) * 0.13, -0.14), Vector3(-52.0, 0.0, 0.0))
 	# Lower ribbed obsidian abdominal plates (medium heat 0.6)
 	for ai in 2:
 		var ab_plate := MB.build_curved_plate(0.145 - float(ai) * 0.008, 0.115 - float(ai) * 0.006, 118.0, 0.09, 0.022, 8, 2, 0.010, Color(0.62, 0.62, 0.62))
@@ -1225,17 +1270,28 @@ static func _build_yasuo_nightbringer(root: Node3D, _rig: Node, _accent_col: Col
 			sword_pivot.rotation = sword_base_rot
 			fore.add_child(sword_pivot)
 
-			# Hilt & Molten Demon Handguard
+			# Hilt & Molten Demon Crescent Handguard
 			MB.add_mesh(sword_pivot, MB.build_lofted_tube(
 				PackedVector3Array([Vector3(0.0, 0.0, -0.28), Vector3(0.0, 0.0, 0.04)]),
 				PackedFloat32Array([0.022, 0.024]), 8, true, true
 			), steel_dark_mat)
 			MB.add_mesh(sword_pivot, MB.build_faceted_shard(0.24, 0.036, 4, 0.35), magma_orange_mat, Vector3(-0.12, 0.0, 0.02), Vector3(0.0, 90.0, 0.0))
+			MB.add_mesh(sword_pivot, MB.build_curved_horn(0.20, 0.024, 0.004, 0.06, 0.04, 5, 6), obsidian_armor, Vector3(0.0, 0.02, 0.03), Vector3(68.0, 0.0, 0.0))
+			MB.add_mesh(sword_pivot, MB.build_curved_horn(0.20, 0.024, 0.004, -0.06, 0.04, 5, 6), obsidian_armor, Vector3(0.0, -0.02, 0.03), Vector3(112.0, 0.0, 180.0))
 			# Curved obsidian katana-greatsword blade extending along +Z (cleanly framed!)
 			MB.add_mesh(sword_pivot, MB.build_blade_mesh(1.18, 0.084, 0.022, 0.13, 12, false), steel_dark_mat, Vector3(0.0, 0.0, 0.04))
 			MB.add_mesh(sword_pivot, MB.build_blade_mesh(1.10, 0.034, 0.014, 0.12, 12, false), magma_gold_mat, Vector3(0.0, -0.018, 0.06))
-			# Heavy dark smoke + magma orange blade aura trail
+			# Heavy dark smoke + magma orange blade aura trail + helical cursed flame coil
 			MB.add_mesh(sword_pivot, MB.build_flame_blade_sheet(1.28, 0.28, 0.14, 14), smoke_flame_mat, Vector3(0.0, 0.01, 0.04))
+			var y_coil_pts := PackedVector3Array()
+			var y_coil_wids := PackedFloat32Array()
+			for yi in 15:
+				var yu: float = float(yi) / 14.0
+				var ya: float = yu * TAU * 2.1
+				var yr: float = 0.075 * (1.0 - yu * 0.45)
+				y_coil_pts.append(Vector3(cos(ya) * yr, sin(ya) * yr, lerpf(0.08, 1.22, yu)))
+				y_coil_wids.append(0.048 * sin(clampf(yu, 0.05, 0.95) * PI))
+			MB.add_mesh(sword_pivot, MB.build_ribbon_strip(y_coil_pts, y_coil_wids, false, false), flame_mane_mat)
 
 	# -----------------------------------------------------------------
 	# 3) ANGULAR ONI VISOR HELMET + MOLTEN EYES + SWEPT FLAME MANE
@@ -1791,8 +1847,31 @@ static func _build_zed_galaxy_slayer(root: Node3D, _rig: Node, _accent_col: Colo
 	var exo_toon := MB.make_toon_mat(void_indigo, nebula_magenta, 1.12, 0.018, Color(0.02, 0.01, 0.06))
 	var exo_cyan_toon := MB.make_toon_mat(obsidian_exo, starlight_cyan, 1.08, 0.016, Color(0.02, 0.01, 0.06))
 	var cosmic_blade_metal := MB.make_metal_mat(Color(0.10, 0.08, 0.22), 0.92, 0.16, starlight_cyan, 0.72, 0.014)
-	var galaxy_aura := MB.make_aura_mat(cosmic_violet, starlight_cyan, 0.82, 2.3, 3.4, 4.8)
-	var nebula_aura := MB.make_aura_mat(nebula_magenta, Color(0.65, 0.96, 1.0), 0.80, 2.2, 3.0, 5.2)
+	var galaxy_aura: ShaderMaterial = _with_noise(MB.make_chakra_mat(
+		Color(0.10, 0.03, 0.26, 0.46),
+		cosmic_violet,
+		starlight_cyan,
+		2.2,
+		2.25,
+		0.40,
+		0.28,
+		0.0,
+		0.0,
+		Vector2(0.12, -1.25)
+	))
+	galaxy_aura.set_shader_parameter("pulse_speed", 3.6)
+	var nebula_aura: ShaderMaterial = _with_noise(MB.make_chakra_mat(
+		void_indigo,
+		nebula_magenta,
+		Color(0.65, 0.96, 1.0, 0.96),
+		2.1,
+		2.25,
+		0.36,
+		0.32,
+		0.0,
+		0.0,
+		Vector2(-0.14, -1.45)
+	))
 	var star_edge_glow := MB.make_glow_mat(starlight_cyan, 3.2, 0.94)
 	var magenta_glow := MB.make_glow_mat(nebula_magenta, 3.4, 0.96)
 	var event_horizon_mat := MB.make_toon_mat(Color(0.01, 0.01, 0.03), starlight_cyan, 1.45, 0.018, Color(0.0, 0.0, 0.02))
@@ -1915,6 +1994,7 @@ static func _build_zed_galaxy_slayer(root: Node3D, _rig: Node, _accent_col: Colo
 	var accretion_outer := Node3D.new()
 	singularity_root.add_child(accretion_outer)
 	MB.add_mesh(accretion_outer, MB.build_band_ring(0.26, 0.26, 0.022, 0.028, 28), galaxy_aura, Vector3.ZERO, Vector3(90.0, 0.0, 0.0))
+	MB.add_mesh(accretion_outer, MB.build_band_ring(0.42, 0.42, 0.014, 0.012, 28), galaxy_aura, Vector3.ZERO, Vector3(90.0, 0.0, 0.0))
 	MB.add_torus(accretion_outer, 0.17, 0.21, Vector3.ZERO, nebula_aura, Vector3(90.0, 0.0, 0.0))
 
 	var accretion_tilt := Node3D.new()
@@ -1957,11 +2037,41 @@ static func _build_zed_galaxy_slayer(root: Node3D, _rig: Node, _accent_col: Colo
 		MB.add_mesh(tpiv, trail_mesh, magenta_glow)
 		eye_trails.append(tpiv)
 
+	# 6) Dark-Star Ground Singularity Halo + Cosmic Shadow Wrist-Blades synced to hands!
+	var dark_ground := Node3D.new()
+	dark_ground.name = "GalaxyGroundSingularity"
+	dark_ground.position = Vector3(0.0, -0.86, 0.0)
+	root.add_child(dark_ground)
+	MB.add_mesh(dark_ground, MB.build_band_ring(0.64, 0.64, 0.018, 0.014, 24), galaxy_aura)
+	MB.add_mesh(dark_ground, MB.build_band_ring(0.42, 0.42, 0.014, 0.012, 12), nebula_aura, Vector3(0.0, 0.01, 0.0))
+
+	var hand_l_ref: Node3D = _rig.get("left_hand_attach") as Node3D if _rig != null else null
+	var hand_r_ref: Node3D = _rig.get("right_hand_attach") as Node3D if _rig != null else null
+	var claw_l := Node3D.new()
+	claw_l.name = "ZedShadowClawL"
+	root.add_child(claw_l)
+	var claw_r := Node3D.new()
+	claw_r.name = "ZedShadowClawR"
+	root.add_child(claw_r)
+	var wrist_blade_m := MB.build_blade_mesh(0.56, 0.044, 0.014, 0.05, 8, false)
+	var wrist_aura_m := MB.build_blade_mesh(0.60, 0.062, 0.018, 0.055, 8, false)
+	for wi in 2:
+		var c_node: Node3D = claw_l if wi == 0 else claw_r
+		var ws: float = -1.0 if wi == 0 else 1.0
+		MB.add_mesh(c_node, MB.build_band_ring(0.11, 0.11, 0.022, 0.012, 10), exo_cyan_toon, Vector3(0.0, -0.05, 0.0))
+		MB.add_mesh(c_node, wrist_blade_m, cosmic_blade_metal, Vector3(ws * 0.09, -0.04, 0.06), Vector3(12.0, ws * 6.0, 0.0))
+		MB.add_mesh(c_node, wrist_aura_m, nebula_aura, Vector3(ws * 0.09, -0.04, 0.06), Vector3(12.0, ws * 6.0, 0.0))
+
 	var anim_parts: Dictionary = {
 		"variant": "zed",
 		"root": root,
 		"head_ref": head_ref,
 		"eyes_pivot": eyes_pivot,
+		"hand_l_ref": hand_l_ref,
+		"hand_r_ref": hand_r_ref,
+		"claw_l": claw_l,
+		"claw_r": claw_r,
+		"dark_ground": dark_ground,
 		"eye_trails": eye_trails,
 		"pauldrons": pauldrons,
 		"blade_wings": blade_wings,
@@ -2015,9 +2125,12 @@ static func _anim_zed(t: float, dt: float, state: int, attack_phase: String, _at
 	var root_node: Node3D = anim_parts.get("root") as Node3D
 	var head_ref: Node3D = anim_parts.get("head_ref") as Node3D
 	var eyes_piv: Node3D = anim_parts.get("eyes_pivot") as Node3D
-	if is_instance_valid(eyes_piv) and is_instance_valid(head_ref) and is_instance_valid(root_node):
-		if root_node.is_inside_tree() and head_ref.is_inside_tree():
-			eyes_piv.global_transform = head_ref.global_transform
+	_sync_pair(eyes_piv, head_ref, root_node)
+	_sync_pair(anim_parts.get("claw_l") as Node3D, anim_parts.get("hand_l_ref") as Node3D, root_node)
+	_sync_pair(anim_parts.get("claw_r") as Node3D, anim_parts.get("hand_r_ref") as Node3D, root_node)
+	var dark_ground: Node3D = anim_parts.get("dark_ground") as Node3D
+	if is_instance_valid(dark_ground):
+		dark_ground.rotation.y += dt * (2.6 if is_active else 0.85)
 
 	var has_hit: bool = (hit_t > 0.0)
 	var h_amp: float = clampf(hit_t * 3.0, 0.0, 1.0) if has_hit else 0.0
@@ -2185,16 +2298,16 @@ static func _anim_zed(t: float, dt: float, state: int, attack_phase: String, _at
 # ==============================================================================
 # 4. LOL_LUX — Cosmic / Elementalist Lux (우주 · 원소술사 럭스)
 # ==============================================================================
-static func _build_lux_cosmic(root: Node3D, _accent_col: Color) -> Dictionary:
+static func _build_lux_cosmic(root: Node3D, rig: Node, _accent_col: Color) -> Dictionary:
 	var pearl_white := Color(0.95, 0.97, 1.0)
 	var cosmic_royal := Color(0.12, 0.24, 0.68)
 	var stardust_gold := Color(1.0, 0.88, 0.38)
 	var starry_cyan := Color(0.28, 0.90, 1.0)
 	var nebula_rose := Color(1.0, 0.42, 0.84)
 
-	var cyan_nebula_mat := MB.make_aura_mat(starry_cyan, pearl_white, 0.82, 2.3, 2.6, 4.4)
-	var gold_stardust_mat := MB.make_aura_mat(stardust_gold, pearl_white, 0.84, 2.3, 2.2, 4.0)
-	var rose_nebula_mat := MB.make_aura_mat(nebula_rose, Color(1.0, 0.94, 1.0), 0.80, 2.2, 3.0, 4.8)
+	var cyan_nebula_mat: ShaderMaterial = _with_noise(MB.make_chakra_mat(Color(0.08, 0.24, 0.56, 0.44), starry_cyan, pearl_white, 2.2, 2.1, 0.32, 0.30, 0.0, 0.0, Vector2(0.10, -1.25)))
+	var gold_stardust_mat: ShaderMaterial = _with_noise(MB.make_chakra_mat(Color(0.38, 0.24, 0.04, 0.46), stardust_gold, pearl_white, 2.2, 2.15, 0.28, 0.36, 0.0, 0.0, Vector2(-0.10, -1.10)))
+	var rose_nebula_mat: ShaderMaterial = _with_noise(MB.make_chakra_mat(Color(0.32, 0.06, 0.28, 0.42), nebula_rose, Color(1.0, 0.94, 1.0, 0.98), 2.1, 2.05, 0.34, 0.30, 0.0, 0.0, Vector2(0.14, -1.40)))
 	var gold_metal := MB.make_metal_mat(Color(1.0, 0.84, 0.32), 0.92, 0.15, stardust_gold, 0.90, 0.012)
 	var royal_toon := MB.make_toon_mat(cosmic_royal, stardust_gold, 0.82, 0.015)
 	var star_glow := MB.make_glow_mat(Color(1.0, 0.96, 0.72), 3.2, 0.96)
@@ -2265,6 +2378,13 @@ static func _build_lux_cosmic(root: Node3D, _accent_col: Color) -> Dictionary:
 	MB.add_sphere(astrolabe_gimbal, 0.040, Vector3(0.33, 0.0, 0.0), star_glow)
 	MB.add_sphere(astrolabe_gimbal, 0.032, Vector3(-0.33, 0.0, 0.0), cyan_nebula_mat)
 
+	# Outer 12-star Zodiac Constellation Ring framing Astrolabe Halo
+	MB.add_mesh(halo_pivot, MB.build_band_ring(0.50, 0.50, 0.014, 0.010, 12), gold_metal, Vector3.ZERO, Vector3(90.0, 0.0, 0.0))
+	var z_star := MB.build_faceted_shard(0.08, 0.022, 4, 0.50)
+	for zi in 6:
+		var za: float = float(zi) * (TAU / 6.0)
+		MB.add_mesh(halo_pivot, z_star, star_glow if zi % 2 == 0 else rose_nebula_mat, Vector3(cos(za) * 0.50, sin(za) * 0.50, 0.0), Vector3(0.0, 0.0, rad_to_deg(za) - 90.0))
+
 	# 8-Point Celestial Star-Crown Rays
 	var long_ray := MB.build_faceted_shard(0.28, 0.038, 4, 0.25)
 	var short_ray := MB.build_faceted_shard(0.17, 0.028, 4, 0.30)
@@ -2308,8 +2428,42 @@ static func _build_lux_cosmic(root: Node3D, _accent_col: Color) -> Dictionary:
 		MB.add_mesh(spiv, shard_ring, gold_metal, Vector3.ZERO, Vector3(34.0, 0.0, 22.0))
 		prism_shards.append({"node": spiv, "angle": ang, "radius": rad, "index": pi})
 
+	# 4) Ground Astral Constellation Magic Circle + Cosmic Staff Constellation Aura
+	var ground_sigil := Node3D.new()
+	ground_sigil.name = "CosmicConstellationSigil"
+	ground_sigil.position = Vector3(0.0, -0.84, 0.0)
+	root.add_child(ground_sigil)
+	MB.add_mesh(ground_sigil, MB.build_band_ring(0.72, 0.72, 0.018, 0.012, 12), cyan_nebula_mat)
+	MB.add_mesh(ground_sigil, MB.build_band_ring(0.48, 0.48, 0.014, 0.010, 4), gold_stardust_mat, Vector3(0.0, 0.01, 0.0))
+	MB.add_mesh(ground_sigil, MB.build_band_ring(0.48, 0.48, 0.014, 0.010, 4), gold_stardust_mat, Vector3(0.0, 0.01, 0.0), Vector3(0.0, 45.0, 0.0))
+
+	var staff_aura_root := Node3D.new()
+	staff_aura_root.name = "CosmicConstellationStaff"
+	root.add_child(staff_aura_root)
+	var hand_r_ref: Node3D = rig.get("right_hand_attach") as Node3D if rig != null else null
+	for si_l in 2:
+		var st_pts := PackedVector3Array()
+		var st_wids := PackedFloat32Array()
+		var sp_off: float = float(si_l) * PI
+		for k_s in 13:
+			var ku: float = float(k_s) / 12.0
+			var ka: float = ku * TAU * 2.0 + sp_off
+			st_pts.append(Vector3(cos(ka) * 0.075, sin(ka) * 0.075, lerpf(0.24, 1.44, ku)))
+			st_wids.append(0.036 * sin(clampf(ku, 0.06, 0.94) * PI))
+		MB.add_mesh(staff_aura_root, MB.build_ribbon_strip(st_pts, st_wids, false, false), cyan_nebula_mat if si_l == 0 else rose_nebula_mat)
+	var staff_tip_ring := Node3D.new()
+	staff_tip_ring.position = Vector3(0.0, 0.0, 1.72)
+	staff_aura_root.add_child(staff_tip_ring)
+	MB.add_mesh(staff_tip_ring, MB.build_band_ring(0.24, 0.24, 0.014, 0.010, 12), gold_stardust_mat, Vector3.ZERO, Vector3(90.0, 0.0, 0.0))
+	MB.add_mesh(staff_tip_ring, MB.build_band_ring(0.18, 0.18, 0.012, 0.008, 6), cyan_nebula_mat, Vector3.ZERO, Vector3(68.0, 24.0, 0.0))
+
 	var anim_parts: Dictionary = {
 		"variant": "lux",
+		"root": root,
+		"hand_r_ref": hand_r_ref,
+		"staff_aura_root": staff_aura_root,
+		"staff_tip_ring": staff_tip_ring,
+		"ground_sigil": ground_sigil,
 		"wings": seraph_wings,
 		"halo_pivot": halo_pivot,
 		"astrolabe_gimbal": astrolabe_gimbal,
@@ -2438,6 +2592,15 @@ static func _anim_lux(t: float, dt: float, state: int, attack_phase: String, att
 		if sm != null:
 			sm.set_shader_parameter("emission_boost", boost_val)
 
+	var root_node: Node3D = anim_parts.get("root") as Node3D
+	_sync_pair(anim_parts.get("staff_aura_root") as Node3D, anim_parts.get("hand_r_ref") as Node3D, root_node)
+	var staff_tip: Node3D = anim_parts.get("staff_tip_ring") as Node3D
+	if is_instance_valid(staff_tip):
+		staff_tip.rotation.z += dt * (4.4 if is_active else 1.8)
+	var ground_sigil: Node3D = anim_parts.get("ground_sigil") as Node3D
+	if is_instance_valid(ground_sigil):
+		ground_sigil.rotation.y += dt * (1.8 if is_active else 0.65)
+
 	var halo: Node3D = anim_parts.get("halo_pivot") as Node3D
 	var gimbal: Node3D = anim_parts.get("astrolabe_gimbal") as Node3D
 	var halo_bp: Vector3 = anim_parts.get("halo_base_pos", Vector3(0.0, 0.68, -0.28))
@@ -2527,8 +2690,8 @@ static func _build_cyber_overdrive(root: Node3D, accent_col: Color, accessory_id
 
 	var titanium_metal := MB.make_metal_mat(titanium_col, 0.90, 0.20, neon_col, 0.42, 0.014)
 	var armor_toon := MB.make_toon_mat(gunmetal_col, neon_col, 0.68, 0.016)
-	var holo_wing_mat := MB.make_aura_mat(neon_col, neon_bright, 0.82, 2.3, 3.8, 5.2)
-	var holo_shield_mat := MB.make_aura_mat(neon_col, Color(0.90, 1.0, 1.0), 0.72, 2.0, 2.6, 4.4)
+	var holo_wing_mat: ShaderMaterial = _with_noise(MB.make_chakra_mat(Color(0.02, 0.16, 0.28, 0.42), neon_col, neon_bright, 2.2, 2.35, 0.28, 0.30, 0.0, 0.0, Vector2(0.18, -1.65)))
+	var holo_shield_mat: ShaderMaterial = _with_noise(MB.make_chakra_mat(Color(0.04, 0.22, 0.34, 0.46), neon_col, Color(0.90, 1.0, 1.0, 0.98), 2.0, 2.0, 0.32, 0.36, 0.0, 0.0, Vector2(-0.12, -1.25)))
 	var core_glow := MB.make_glow_mat(neon_bright, 3.0, 0.95)
 
 	var chains: Array = []

@@ -22,6 +22,7 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 	var col_indigo_rim := Color.html("#3A4E8C")
 	var col_whisker := Color.html("#A8FFF0")
 
+	var flame_noise_tex: Texture2D = MB.load_cached_texture(MB.FLAME_WISPS_NOISE_PATH)
 	var scale_mat: ShaderMaterial = MB.make_scale_mat(
 		col_azure,
 		col_cobalt,
@@ -30,6 +31,10 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 		0.018,
 		Color(0.03, 0.07, 0.16, 1.0)
 	)
+	if flame_noise_tex != null:
+		scale_mat.set_shader_parameter("noise_tex", flame_noise_tex)
+		scale_mat.set_shader_parameter("use_noise_tex", 1.0)
+	scale_mat.set_shader_parameter("jade_sheen", 0.70)
 	var belly_mat: ShaderMaterial = MB.make_cel_mat(
 		col_ivory,
 		col_ivory_sh,
@@ -90,14 +95,19 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 		1.0,
 		0.0
 	)
-	# Homuragumo dark soot interior + fiery orange-gold rim!
+	# Homuragumo dark soot interior + fiery orange-gold rim! (duplicate immutable cache for safe uniforms & per-fighter hit-flash)
 	var cloud_mat: ShaderMaterial = MB.make_homuragumo_mat(
 		Color.html("#241716"),
 		Color.html("#FF6A1A"),
 		Color.html("#FFD059"),
 		2.0,
 		2.8
-	)
+	).duplicate(false) as ShaderMaterial
+	if flame_noise_tex != null:
+		cloud_mat.set_shader_parameter("noise_tex", flame_noise_tex)
+		cloud_mat.set_shader_parameter("use_noise_tex", 1.0)
+	cloud_mat.set_shader_parameter("swirl_scale", 1.25)
+	cloud_mat.set_shader_parameter("cel_rim_sharpness", 0.76)
 	var breath_mat: ShaderMaterial = MB.make_aura_mat(
 		Color(1.0, 0.55, 0.08),
 		Color(1.0, 0.95, 0.65),
@@ -283,6 +293,8 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 			Vector3(0.22, 1.22, 0.30)
 		)
 		pupil_mi.rotation_degrees = Vector3(6.0, side * 24.0, -side * 10.0)
+		var eye_flare: ArrayMesh = MB.build_curved_horn(0.18, 0.015, 0.002, side * 0.03, 0.03, 5, 6)
+		MB.add_mesh(head_pivot, eye_flare, eye_mat, Vector3(side * 0.175, 0.104, 0.205), Vector3(-78.0, side * 24.0, -side * 18.0))
 
 		# Curved ivory upper saber fangs + sharp mid-jaw fang
 		var main_fang: ArrayMesh = MB.build_curved_horn(0.155, 0.026, 0.004, side * 0.012, -0.025, 6, 8)
@@ -318,33 +330,47 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 		head_pivot.add_child(whisker_pivot)
 		var w_pts := PackedVector3Array()
 		var w_rads := PackedFloat32Array()
+		var w_sheath := PackedFloat32Array()
 		for wi in 16:
 			var wu: float = float(wi) / 15.0
 			var wx: float = side * sin(wu * PI * 0.72) * 0.92 + side * wu * 0.12
 			var wy: float = -sin(wu * PI * 1.15) * 0.16 + pow(wu, 1.8) * 0.42
 			var wz: float = sin(wu * PI * 0.45) * 0.14 - pow(wu, 1.3) * 0.96
 			w_pts.append(Vector3(wx, wy, wz))
-			w_rads.append(maxf(0.003, 0.020 * (1.0 - pow(wu, 0.85) * 0.85)))
+			var wr: float = maxf(0.003, 0.020 * (1.0 - pow(wu, 0.85) * 0.85))
+			w_rads.append(wr)
+			w_sheath.append(wr * 3.4 * sin(clampf(wu, 0.06, 0.96) * PI))
 		var w_mesh: ArrayMesh = MB.build_lofted_tube(w_pts, w_rads, 8, true, true)
 		MB.add_mesh(whisker_pivot, w_mesh, whisker_mat)
+		MB.add_mesh(whisker_pivot, MB.build_ribbon_strip(w_pts, w_sheath, true, false), breath_mat)
+		var barbel_pts := PackedVector3Array([
+			Vector3(0.0, -0.04, -0.02),
+			Vector3(side * 0.18, -0.10, -0.14),
+			Vector3(side * 0.34, -0.04, -0.32),
+		])
+		MB.add_mesh(whisker_pivot, MB.build_lofted_tube(barbel_pts, PackedFloat32Array([0.011, 0.008, 0.002]), 6, true, true), whisker_mat)
 		whisker_pivot.set_meta("side", side)
 		whiskers.append(whisker_pivot)
 
 	anim_parts["whiskers"] = whiskers
 
-	# Fiery Mane Collar Ruff framing back & sides of skull
+	# Fiery Mane Collar Ruff + Central Dorsal Crown Crest framing back & sides of skull
 	for mi in 9:
 		var ang: float = lerpf(-1.95, 1.95, float(mi) / 8.0)
 		var mx: float = sin(ang) * 0.21
 		var my: float = cos(ang) * 0.19 + 0.05
 		var mz: float = -0.06 - absf(sin(ang)) * 0.04
-		var m_len: float = 0.42 - absf(sin(ang)) * 0.09
-		var mane_lock: ArrayMesh = MB.build_curved_horn(m_len, 0.062, 0.010, sin(ang) * 0.10, -0.18, 7, 8)
+		var m_len: float = 0.44 - absf(sin(ang)) * 0.09
+		var mane_lock: ArrayMesh = MB.build_curved_horn(m_len, 0.064, 0.010, sin(ang) * 0.10, -0.18, 7, 8)
 		MB.add_mesh(
 			head_pivot, mane_lock, mane_mat,
 			Vector3(mx, my, mz),
 			Vector3(-56.0, 0.0, -rad_to_deg(ang) * 0.48)
 		)
+	for ci_m in 3:
+		var c_off: float = float(ci_m - 1) * 0.055
+		var crown_mane: ArrayMesh = MB.build_curved_horn(0.46 - absf(c_off) * 1.1, 0.048, 0.008, c_off * 0.4, -0.14, 7, 7)
+		MB.add_mesh(head_pivot, crown_mane, mane_mat, Vector3(c_off, 0.23, -0.05), Vector3(-68.0, 0.0, -c_off * 90.0))
 
 	# --- Articulated Lower Jaw + Lower Fangs + Chin Goatee ---
 	var jaw_pivot := Node3D.new()
@@ -612,9 +638,16 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 			[Vector3(side * 0.38, 0.08, -0.72), 0.140],
 			[Vector3(side * 0.28, -0.02, -1.14), 0.115],
 		]
+		var cloud_pts := PackedVector3Array()
+		var cloud_wids := PackedFloat32Array()
 		for ci in cloud_anchors.size():
 			var ca: Array = cloud_anchors[ci] as Array
-			MB.build_cloud_puff(ribbon, cloud_mat, ca[0] as Vector3, float(ca[1]), 5, float(ci) * 1.7 + side * 0.9)
+			var c_pos := ca[0] as Vector3
+			var c_rad := float(ca[1])
+			MB.build_cloud_puff(ribbon, cloud_mat, c_pos, c_rad, 5, float(ci) * 1.7 + side * 0.9)
+			cloud_pts.append(c_pos + Vector3(side * 0.04, 0.03, 0.0))
+			cloud_wids.append(c_rad * 1.45)
+		MB.add_mesh(ribbon, MB.build_ribbon_strip(cloud_pts, cloud_wids, true, true), cloud_mat)
 
 		anim_parts["cloud_ribbon_" + tag] = ribbon
 

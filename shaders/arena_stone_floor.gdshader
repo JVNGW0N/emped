@@ -19,12 +19,13 @@ uniform vec4 gold_inlay : source_color = vec4(0.84, 0.64, 0.22, 1.0);
 uniform vec4 bronze_inlay : source_color = vec4(0.55, 0.39, 0.19, 1.0);
 uniform vec4 danger_crimson : source_color = vec4(0.66, 0.16, 0.13, 1.0);
 
-// Rooftop Ring palette (wet dark slate + cyan-magenta neon trim)
-uniform vec4 roof_slate_a : source_color = vec4(0.13, 0.14, 0.21, 1.0);
-uniform vec4 roof_slate_b : source_color = vec4(0.085, 0.095, 0.155, 1.0);
+// Rooftop Ring palette (wet dark slate + cyan-magenta neon trim + yellow hazard safety stripes)
+uniform vec4 roof_slate_a : source_color = vec4(0.14, 0.155, 0.23, 1.0);
+uniform vec4 roof_slate_b : source_color = vec4(0.09, 0.10, 0.165, 1.0);
 uniform vec4 roof_mortar : source_color = vec4(0.04, 0.045, 0.08, 1.0);
-uniform vec4 neon_cyan : source_color = vec4(0.18, 0.86, 1.0, 1.0);
+uniform vec4 neon_cyan : source_color = vec4(0.18, 0.88, 1.0, 1.0);
 uniform vec4 neon_magenta : source_color = vec4(0.98, 0.24, 0.62, 1.0);
+uniform vec4 hazard_yellow : source_color = vec4(0.98, 0.76, 0.14, 1.0);
 
 // Optional texture hooks (bound automatically when assets/textures/arena/*.png exist)
 uniform sampler2D stone_albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
@@ -33,7 +34,10 @@ uniform sampler2D stone_normal_tex : hint_normal, filter_linear_mipmap, repeat_e
 uniform float use_stone_normal_tex : hint_range(0.0, 1.0) = 0.0;
 uniform sampler2D roof_albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform float use_roof_albedo_tex : hint_range(0.0, 1.0) = 0.0;
+uniform sampler2D roof_normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform float use_roof_normal_tex : hint_range(0.0, 1.0) = 0.0;
 uniform float tex_uv_scale : hint_range(0.05, 1.0) = 0.22;
+uniform float roof_tex_uv_scale : hint_range(0.05, 1.0) = 0.25;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
@@ -244,9 +248,12 @@ void fragment() {
 			final_emit = gold_inlay.rgb * gold_lip * 0.05;
 		}
 	} else {
-		// === ROOFTOP RING: Dark Wet-Slate Cyberpunk Tiles + Glowing Cyan-Magenta Trim ===
+		// === ROOFTOP RING: Wet Dark-Slate Concrete, Yellow Hazard Perimeter & Cyan-Magenta Neon ===
 		if (is_top > 0.5) {
 			vec2 xz = wp.xz;
+			float r = length(xz);
+			float ang_norm = (atan(xz.y, xz.x) + 3.14159265) / 6.2831853;
+
 			vec2 guv = xz * 0.52;
 			float row_id = floor(guv.y);
 			guv.x += mod(row_id, 2.0) * 0.5;
@@ -255,47 +262,122 @@ void fragment() {
 			float seam = 1.0 - smoothstep(0.02, 0.055, min(min(cf.x, 1.0 - cf.x), min(cf.y, 1.0 - cf.y)));
 			float rnd = hash21(cid + vec2(3.7, 9.1));
 
-			float wet_n = vnoise(xz * 0.28 + vec2(2.1, -3.4));
-			float puddle = smoothstep(0.44, 0.66, wet_n);
-			vec3 tile_col = mix(roof_slate_b.rgb, roof_slate_a.rgb, rnd * 0.75 + 0.25);
-			if (use_roof_albedo_tex > 0.5) {
-				vec3 rtex = texture(roof_albedo_tex, xz * tex_uv_scale).rgb;
-				tile_col = mix(tile_col, clamp(rtex * 0.75, vec3(0.015), vec3(0.14)), 0.58);
-			}
-			tile_col = mix(tile_col, tile_col * 0.70 + vec3(0.03, 0.06, 0.13), puddle * 0.65);
-			tile_col = mix(tile_col, roof_mortar.rgb, seam * 0.88);
+			float wet_n = fbm2(xz * 0.25 + vec2(2.1, -3.4));
+			float puddle = smoothstep(0.45, 0.66, wet_n);
+			float damp = smoothstep(0.32, 0.56, wet_n);
+			float grit = vnoise(xz * 4.2);
 
-			float tech_line = (1.0 - smoothstep(0.02, 0.05, abs(fract(xz.x * 0.25) - 0.5)))
-				+ (1.0 - smoothstep(0.02, 0.05, abs(fract(xz.y * 0.25) - 0.5)));
+			vec3 tile_col = mix(roof_slate_b.rgb, roof_slate_a.rgb, rnd * 0.72 + 0.28);
+			if (use_roof_albedo_tex > 0.5) {
+				vec3 rtex = texture(roof_albedo_tex, xz * roof_tex_uv_scale).rgb;
+				tile_col = mix(tile_col, clamp(rtex * 1.15, vec3(0.03), vec3(0.28)) * mix(0.88, 1.12, rnd), 0.74);
+			}
+			tile_col *= mix(0.94, 1.05, grit);
+			// Darken wet asphalt/concrete pools and impart subtle dusk-blue puddle depth
+			tile_col = mix(tile_col, tile_col * 0.78 + vec3(0.015, 0.03, 0.07), damp * 0.45);
+			tile_col = mix(tile_col, tile_col * 0.62 + vec3(0.03, 0.07, 0.15), puddle * 0.72);
+			tile_col = mix(tile_col, roof_mortar.rgb, seam * 0.85);
+
+			// Subtle architectural conduit lines
+			float tech_line = (1.0 - smoothstep(0.018, 0.045, abs(fract(xz.x * 0.25) - 0.5)))
+				+ (1.0 - smoothstep(0.018, 0.045, abs(fract(xz.y * 0.25) - 0.5)));
 			tech_line = clamp(tech_line, 0.0, 1.0) * 0.14;
 
-			float ex = half_x - abs(wp.x);
-			float ez = half_z - abs(wp.z);
-			float ed = min(ex, ez);
-			float edge_zone = 1.0 - smoothstep(1.25, 1.50, ed);
-			float outer_strip = 1.0 - smoothstep(0.05, 0.13, abs(ed - 0.22));
-			float inner_strip = 1.0 - smoothstep(0.04, 0.11, abs(ed - 1.28));
-			float dash = step(0.38, fract((wp.x + wp.z) * 0.45));
-			float pulse = 0.86 + 0.14 * sin(TIME * 2.6 + (wp.x - wp.z) * 0.35);
+			float neon_mask = 0.0;
+			vec3 neon_col_emit = vec3(0.0);
+			float painted_mask = 0.0;
 
-			vec3 neon_edge = mix(neon_cyan.rgb, neon_magenta.rgb, dash);
-			float neon_mask = clamp(max(outer_strip, inner_strip * 0.85), 0.0, 1.0);
-			tile_col = mix(tile_col, vec3(0.07, 0.06, 0.12), edge_zone * 0.45);
-			tile_col = mix(tile_col, neon_edge, neon_mask * 0.9);
+			if (medallion_tier > 0.5) {
+				// HelipadDisc surface: concrete pad + yellow-amber dashed circle + cyan outer ring + cardinal ticks
+				float inner_pad = 1.0 - smoothstep(4.95, 5.15, r);
+				tile_col = mix(tile_col, tile_col * 0.82, inner_pad * 0.55);
+
+				float yellow_ring = 1.0 - smoothstep(0.05, 0.13, abs(r - 5.34));
+				float yellow_dash = step(0.30, fract(ang_norm * 24.0));
+				float cross_ticks = (1.0 - smoothstep(0.04, 0.10, min(abs(xz.x), abs(xz.y))))
+					* smoothstep(3.85, 4.05, r) * (1.0 - smoothstep(4.95, 5.10, r));
+				float yellow_paint = clamp(max(yellow_ring * yellow_dash, cross_ticks), 0.0, 1.0);
+				float paint_wear = mix(0.84, 1.0, grit);
+
+				float cyan_ring = 1.0 - smoothstep(0.04, 0.11, abs(r - 5.88));
+				float minor_ticks = (1.0 - smoothstep(0.025, 0.06, abs(fract(ang_norm * 32.0) - 0.5) * r * 0.18))
+					* smoothstep(4.55, 4.70, r) * (1.0 - smoothstep(4.95, 5.08, r));
+
+				tile_col = mix(tile_col, hazard_yellow.rgb * paint_wear, yellow_paint * 0.90);
+				tile_col = mix(tile_col, neon_cyan.rgb, clamp(max(cyan_ring, minor_ticks * 0.65), 0.0, 1.0) * 0.90);
+				painted_mask = clamp(max(yellow_paint, cyan_ring), 0.0, 1.0);
+				neon_col_emit = hazard_yellow.rgb * yellow_paint * 0.42 + neon_cyan.rgb * cyan_ring * 0.92;
+			} else {
+				// MainFloor: outer helipad approach markers + yellow/black Ring-Out chevrons + cyan/magenta rim bars
+				float ex = half_x - abs(wp.x);
+				float ez = half_z - abs(wp.z);
+				float ed = min(ex, ez);
+				float corner_zone = smoothstep(3.4, 1.4, max(ex, ez));
+
+				// Outer helipad approach brackets (r = 6.45 .. 7.45 along cardinal axes)
+				float app_axis = 1.0 - smoothstep(0.08, 0.18, min(abs(xz.x), abs(xz.y)));
+				float app_band = smoothstep(6.35, 6.50, r) * (1.0 - smoothstep(7.35, 7.50, r));
+				float app_ring = (1.0 - smoothstep(0.035, 0.09, abs(r - 6.95))) * step(0.45, fract(ang_norm * 16.0));
+				float approach_yellow = clamp(max(app_axis * app_band, app_ring * 0.65), 0.0, 1.0);
+				tile_col = mix(tile_col, hazard_yellow.rgb * 0.86, approach_yellow * 0.78);
+
+				// Ring-Out Caution Safety Chevron Band (ed = 0.28 .. 0.84)
+				float safety_band = smoothstep(0.24, 0.30, ed) * (1.0 - smoothstep(0.80, 0.86, ed));
+				float chev = step(0.46, fract((abs(wp.x) + abs(wp.z)) * 0.72));
+				vec3 hazard_paint = mix(vec3(0.045, 0.05, 0.08), hazard_yellow.rgb * mix(0.84, 1.0, grit), chev);
+				tile_col = mix(tile_col, hazard_paint, safety_band * 0.92);
+
+				// Crisp outer Neon Rim Bar (ed ~ 0.14) + inner tactical boundary line (ed ~ 1.16)
+				float outer_strip = 1.0 - smoothstep(0.04, 0.12, abs(ed - 0.14));
+				float inner_strip = (1.0 - smoothstep(0.035, 0.095, abs(ed - 1.16))) * step(0.32, fract((wp.x + wp.z) * 0.55));
+				float pulse = 0.88 + 0.12 * sin(TIME * 2.4 + (wp.x - wp.z) * 0.30);
+
+				vec3 outer_neon_col = mix(neon_cyan.rgb, neon_magenta.rgb, corner_zone);
+				vec3 inner_neon_col = mix(neon_magenta.rgb, neon_cyan.rgb, step(0.5, fract((abs(wp.x) + abs(wp.z)) * 0.25)));
+				neon_mask = clamp(max(outer_strip, inner_strip * 0.85), 0.0, 1.0);
+				tile_col = mix(tile_col, outer_neon_col, outer_strip * 0.92);
+				tile_col = mix(tile_col, inner_neon_col, inner_strip * 0.82);
+
+				// Subtle anisotropic neon puddle reflection near perimeter & center
+				float edge_glow_falloff = 1.0 - smoothstep(0.2, 4.4, ed);
+				float puddle_shimmer = puddle * (0.35 + 0.65 * edge_glow_falloff) * (0.65 + 0.35 * sin(xz.x * 1.5 - xz.y * 0.9 + TIME * 0.8));
+				vec3 refl_tint = mix(neon_cyan.rgb, neon_magenta.rgb, 0.40 + 0.40 * sin(xz.x * 0.35 + xz.y * 0.25));
+
+				painted_mask = clamp(max(safety_band, approach_yellow), 0.0, 1.0);
+				neon_col_emit = outer_neon_col * outer_strip * 1.02 * pulse
+					+ inner_neon_col * inner_strip * 0.72 * pulse
+					+ neon_cyan.rgb * tech_line * 0.20
+					+ hazard_yellow.rgb * safety_band * chev * 0.08
+					+ refl_tint * puddle_shimmer * 0.22;
+			}
 
 			final_albedo = tile_col;
-			final_rough = mix(0.60, 0.14, puddle);
-			final_metal = mix(0.18, 0.50, puddle);
-			final_emit = neon_edge * neon_mask * 0.96 * pulse + neon_cyan.rgb * tech_line * 0.22;
+			final_rough = mix(mix(0.62, 0.34, painted_mask), 0.09, puddle * (1.0 - neon_mask));
+			final_metal = mix(0.20, 0.52, puddle);
+			final_emit = neon_col_emit;
+
+			if (use_roof_normal_tex > 0.5) {
+				final_nrm = texture(roof_normal_tex, xz * roof_tex_uv_scale).rgb;
+				final_nrm_depth = mix(0.84, 0.14, puddle);
+			}
 		} else {
-			float rib = step(0.5, fract((wp.x + wp.z) * 0.8));
-			float strip = 1.0 - smoothstep(0.04, 0.10, abs(wp.y + 0.22));
-			vec3 side_col = mix(roof_slate_b.rgb * 0.8, roof_slate_a.rgb * 1.1, rib * 0.5);
-			side_col = mix(side_col, neon_cyan.rgb, strip * 0.85);
+			// Rooftop Slab Vertical Retaining Edge: Concrete Panels + Yellow Caution Lip + Dual Cyan/Magenta Neon Bars
+			float rib = step(0.5, fract((wp.x + wp.z) * 0.65));
+			float panel_seam = 1.0 - smoothstep(0.02, 0.06, abs(fract((wp.x + wp.z) * 0.35) - 0.5));
+			float top_caution = (1.0 - smoothstep(0.02, 0.07, abs(wp.y + 0.07))) * step(0.45, fract((wp.x + wp.z) * 0.85));
+			float strip_cyan = 1.0 - smoothstep(0.035, 0.09, abs(wp.y + 0.23));
+			float strip_mag = 1.0 - smoothstep(0.03, 0.08, abs(wp.y + 0.64));
+
+			vec3 side_col = mix(roof_slate_b.rgb * 0.78, roof_slate_a.rgb * 1.06, rib * 0.45);
+			side_col = mix(side_col, roof_mortar.rgb, panel_seam * 0.75);
+			side_col = mix(side_col, hazard_yellow.rgb * 0.85, top_caution * 0.85);
+			side_col = mix(side_col, neon_cyan.rgb, strip_cyan * 0.90);
+			side_col = mix(side_col, neon_magenta.rgb, strip_mag * 0.85);
+
 			final_albedo = side_col;
-			final_rough = 0.48;
-			final_metal = 0.42;
-			final_emit = neon_cyan.rgb * strip * 0.85;
+			final_rough = 0.42;
+			final_metal = 0.46;
+			final_emit = neon_cyan.rgb * strip_cyan * 0.95 + neon_magenta.rgb * strip_mag * 0.75 + hazard_yellow.rgb * top_caution * 0.12;
 		}
 	}
 
@@ -318,15 +400,16 @@ void light() {
 	cel = mix(cel, 0.92, band_key);
 
 	// Cool azure-indigo sky shadows vs warm golden sunlight key
-	vec3 shadow_tint = (stage_mode < 0.5) ? vec3(0.56, 0.64, 0.92) : vec3(0.50, 0.46, 0.86);
-	vec3 lit_tint = mix(shadow_tint, vec3(0.99, 0.96, 0.90), band_lit);
+	vec3 shadow_tint = (stage_mode < 0.5) ? vec3(0.56, 0.64, 0.92) : vec3(0.45, 0.41, 0.82);
+	vec3 key_col = (stage_mode < 0.5) ? vec3(0.99, 0.96, 0.90) : vec3(1.00, 0.89, 0.78);
+	vec3 lit_tint = mix(shadow_tint, key_col, band_lit);
 	DIFFUSE_LIGHT += (LIGHT_COLOR / PI) * cel * lit_tint;
 
 	// Subtle crisp specular highlight on inlaid bronze/gold and wet rooftop rain puddles
 	vec3 half_vec = normalize(LIGHT + VIEW);
 	float ndh = max(dot(NORMAL, half_vec), 0.0);
-	float wet_or_metal = smoothstep(0.48, 0.16, ROUGHNESS);
-	float spec_band = smoothstep(0.84, 0.92, ndh) * band_lit * shadow_cut * wet_or_metal;
-	vec3 spec_tint = (stage_mode < 0.5) ? gold_inlay.rgb : vec3(0.75, 0.88, 1.0);
-	SPECULAR_LIGHT += spec_tint * (LIGHT_COLOR / PI) * spec_band * 0.34;
+	float wet_or_metal = smoothstep(0.48, 0.14, ROUGHNESS);
+	float spec_band = smoothstep(0.82, 0.91, ndh) * band_lit * shadow_cut * wet_or_metal;
+	vec3 spec_tint = (stage_mode < 0.5) ? gold_inlay.rgb : vec3(0.52, 0.88, 1.0);
+	SPECULAR_LIGHT += spec_tint * (LIGHT_COLOR / PI) * spec_band * ((stage_mode < 0.5) ? 0.34 : 0.44);
 }

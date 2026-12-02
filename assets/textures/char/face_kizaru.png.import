@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://diw8xk7jnsu4h"
-path="res://.godot/imported/waiting_room_1v1.png-77a54aa0a40149c2b853d8e8a010b212.ctex"
+uid="uid://ciakheawpiag1"
+path="res://.godot/imported/face_kizaru.png-cd17b93b7c9ba08bbe7aee21272ec9ef.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/images/waiting_room_1v1.png"
-dest_files=["res://.godot/imported/waiting_room_1v1.png-77a54aa0a40149c2b853d8e8a010b212.ctex"]
+source_file="res://assets/textures/char/face_kizaru.png"
+dest_files=["res://.godot/imported/face_kizaru.png-cd17b93b7c9ba08bbe7aee21272ec9ef.ctex"]
 
 [params]
 

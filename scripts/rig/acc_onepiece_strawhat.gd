@@ -42,77 +42,49 @@ static func build(acc_id: int, color: Color, sockets: Dictionary) -> bool:
 # =============================================================================
 static func _build_ace(color: Color, left_hand: Node3D, right_hand: Node3D, head: Node3D, torso: Node3D) -> void:
 	var flame_core_col: Color = color.lerp(Color(1.0, 0.44, 0.08), 0.55)
-	var hat_orange_mat: ShaderMaterial = MB.make_toon_mat(Color(0.95, 0.46, 0.10), Color(1.0, 0.78, 0.44), 0.38, 0.016)
 	var hat_dark_mat: ShaderMaterial = MB.make_toon_mat(Color(0.72, 0.28, 0.06), Color(0.98, 0.58, 0.28), 0.30, 0.013)
-	var bead_red_mat: ShaderMaterial = MB.make_toon_mat(Color(0.92, 0.16, 0.14), Color(1.0, 0.56, 0.46), 0.46, 0.013)
+	var black_hair_mat: ShaderMaterial = MB.make_toon_mat(Color(0.06, 0.06, 0.09), Color(0.24, 0.26, 0.34), 0.34, 0.014)
 	var leather_mat: ShaderMaterial = MB.make_toon_mat(Color(0.24, 0.14, 0.10), Color(0.55, 0.36, 0.24), 0.30, 0.014)
 	var brass_mat: StandardMaterial3D = MB.make_metal_mat(Color(0.84, 0.64, 0.24), 0.85, 0.24, Color(-1.0, 0.0, 0.0), 0.0, 0.012)
 	var ink_mat: ShaderMaterial = MB.make_toon_mat(Color(0.06, 0.06, 0.09), Color(0.20, 0.22, 0.30), 0.15, 0.008)
-	var pin_blue_mat: ShaderMaterial = MB.make_toon_mat(Color(0.68, 0.84, 0.98), Color(0.92, 0.98, 1.0), 0.36, 0.011)
-	var pin_cream_mat: ShaderMaterial = MB.make_toon_mat(Color(0.98, 0.90, 0.72), Color(1.0, 0.98, 0.90), 0.36, 0.011)
 
-	# --- HEAD: Sculpted orange cowboy hat + red beaded hatband + smile & frown pins ---
+	# --- HEAD: Sculpted GLB Ace Cowboy Hat + Wavy Black Back/Temple Hair ---
 	if head != null:
 		var hat_root := Node3D.new()
 		hat_root.name = "AceCowboyHat"
-		hat_root.position = Vector3(0.0, 0.53, -0.02)
-		hat_root.rotation_degrees = Vector3(-5.0, 0.0, 0.0)
+		hat_root.position = Vector3(0.0, 0.405, -0.020)
+		hat_root.rotation_degrees = Vector3(-6.0, 0.0, 0.0)
+		hat_root.scale = Vector3.ONE * 1.92
 		head.add_child(hat_root)
 
-		var brim_mesh: ArrayMesh = _build_sculpted_brim_mesh(0.275, 0.59, 0.030, 0.105, -0.026, 28)
-		MB.add_mesh(hat_root, brim_mesh, hat_orange_mat)
-
-		var crown_mesh: ArrayMesh = _build_cowboy_crown_mesh(0.325, 0.250, 0.255, 0.044, 24, 8)
-		MB.add_mesh(hat_root, crown_mesh, hat_orange_mat, Vector3(0.0, 0.005, 0.0))
-
-		# Fitted crimson cloth base band + 16 glossy red beads encircling the crown
-		var band_mesh: ArrayMesh = MB.build_band_ring(0.304, 0.312, 0.052, 0.018, 24)
-		MB.add_mesh(hat_root, band_mesh, hat_dark_mat, Vector3(0.0, 0.048, 0.0))
-		var bead_count: int = 16
-		for i in bead_count:
-			var ang: float = (float(i) / float(bead_count)) * TAU
-			var bx: float = cos(ang) * 0.332
-			var bz: float = sin(ang) * 0.340
-			MB.add_sphere(hat_root, 0.036, Vector3(bx, 0.052, bz), bead_red_mat, Vector3(1.0, 0.92, 1.0))
-
-		# Two iconic cute round frown (left) and smile (right) pins on the front of the crown
-		for side_idx in 2:
-			var is_smile: bool = (side_idx == 1)
-			var sx: float = 0.095 if is_smile else -0.095
-			var pin_root := Node3D.new()
-			pin_root.position = Vector3(sx, 0.095, 0.336)
-			pin_root.rotation_degrees = Vector3(6.0, 15.0 if is_smile else -15.0, 0.0)
-			hat_root.add_child(pin_root)
-
-			var disc_mat: ShaderMaterial = pin_cream_mat if is_smile else pin_blue_mat
-			MB.add_cyl(pin_root, 0.068, 0.068, 0.022, Vector3.ZERO, disc_mat, Vector3(90.0, 0.0, 0.0), 18)
-			# Cute dot eyes
-			for ex in [-0.022, 0.022]:
-				MB.add_sphere(pin_root, 0.0095, Vector3(ex, 0.016, 0.012), ink_mat)
-			# Curved smile or frown mouth via lofted tube
-			var mouth_pts := PackedVector3Array()
-			var mouth_rads := PackedFloat32Array()
-			for m in 7:
-				var mt: float = float(m) / 6.0
-				var mx: float = lerpf(-0.028, 0.028, mt)
-				var arch: float = sin(mt * PI) * 0.018
-				var my: float = (-0.008 - arch) if is_smile else (-0.024 + arch)
-				mouth_pts.append(Vector3(mx, my, 0.013))
-				mouth_rads.append(0.0065)
-			MB.add_mesh(pin_root, MB.build_lofted_tube(mouth_pts, mouth_rads, 6, true, true), ink_mat)
-
-		# Small hat cord knot + twin tassels at back rim
-		MB.add_sphere(hat_root, 0.032, Vector3(0.0, 0.03, -0.35), hat_dark_mat)
+		var hat_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/hat_ace_cowboy.glb", false)
+		if hat_glb != null:
+			hat_root.add_child(hat_glb)
+		# Slim hat cord knot + twin tassels at back crown
+		MB.add_sphere(hat_root, 0.018, Vector3(0.0, 0.020, -0.178), hat_dark_mat)
 		for side in [-1.0, 1.0]:
-			var cord_pts := PackedVector3Array([
-				Vector3(side * 0.02, 0.02, -0.35),
-				Vector3(side * 0.055, -0.05, -0.40),
-				Vector3(side * 0.085, -0.14, -0.42),
+			var hat_cord_pts := PackedVector3Array([
+				Vector3(side * 0.010, 0.016, -0.178),
+				Vector3(side * 0.028, -0.026, -0.205),
+				Vector3(side * 0.044, -0.072, -0.215),
 			])
-			var cord_rads := PackedFloat32Array([0.014, 0.011, 0.008])
-			MB.add_mesh(hat_root, MB.build_lofted_tube(cord_pts, cord_rads, 6, true, true), hat_dark_mat)
+			var hat_cord_rads := PackedFloat32Array([0.007, 0.006, 0.004])
+			MB.add_mesh(hat_root, MB.build_lofted_tube(hat_cord_pts, hat_cord_rads, 6, true, true), hat_dark_mat)
 
-	# --- TORSO: Red-orange coral bead necklace resting naturally around neck (y = 0.46) ---
+		# Wavy black back & temple hair flowing cleanly beneath cowboy hat brim
+		var hair_root := Node3D.new()
+		hair_root.name = "AceWavyHair"
+		head.add_child(hair_root)
+		for side in [-1.0, 1.0]:
+			var temple_lock: ArrayMesh = MB.build_curved_horn(0.20, 0.038, 0.007, side * 0.05, 0.04, 7, 8)
+			MB.add_mesh(hair_root, temple_lock, black_hair_mat, Vector3(side * 0.162, 0.365, 0.055), Vector3(150.0, side * 14.0, side * 20.0))
+			var ear_curl: ArrayMesh = MB.build_curved_horn(0.23, 0.042, 0.007, side * 0.06, -0.04, 7, 8)
+			MB.add_mesh(hair_root, ear_curl, black_hair_mat, Vector3(side * 0.165, 0.345, -0.055), Vector3(162.0, side * 18.0, side * 14.0))
+			var back_wave: ArrayMesh = MB.build_curved_horn(0.26, 0.046, 0.008, side * 0.05, -0.09, 7, 8)
+			MB.add_mesh(hair_root, back_wave, black_hair_mat, Vector3(side * 0.095, 0.340, -0.172), Vector3(-148.0, side * 10.0, side * 8.0))
+		MB.add_mesh(hair_root, MB.build_curved_horn(0.27, 0.050, 0.008, -0.02, -0.10, 7, 8), black_hair_mat, Vector3(0.0, 0.345, -0.188), Vector3(-152.0, 0.0, 0.0))
+
+	# --- TORSO: Red-orange coral bead necklace fitted snugly around neck & collarbones ---
 	if torso != null:
 		var neck_root := Node3D.new()
 		neck_root.name = "AceBeadNecklace"
@@ -125,21 +97,21 @@ static func _build_ace(color: Color, left_hand: Node3D, right_hand: Node3D, head
 		for i in neck_beads:
 			var ang: float = (float(i) / float(neck_beads)) * TAU
 			var front_factor: float = maxf(0.0, sin(ang))
-			var rx: float = 0.215
-			var rz: float = 0.218 if sin(ang) >= 0.0 else 0.195
-			var ny: float = 0.478 - front_factor * 0.056
-			var pos := Vector3(cos(ang) * rx, ny, sin(ang) * rz)
+			var rx: float = 0.136
+			var rz: float = 0.145 if sin(ang) >= 0.0 else 0.112
+			var ny: float = 0.486 - front_factor * 0.108
+			var pos := Vector3(cos(ang) * rx, ny, sin(ang) * rz - 0.015)
 			cord_pts.append(pos)
-			cord_rads.append(0.010)
-			var bead_r: float = 0.030 + front_factor * 0.012
+			cord_rads.append(0.006)
+			var bead_r: float = 0.019 + front_factor * 0.008
 			MB.add_sphere(neck_root, bead_r, pos, coral_mat)
 		cord_pts.append(cord_pts[0])
-		cord_rads.append(0.010)
+		cord_rads.append(0.006)
 		MB.add_mesh(neck_root, MB.build_lofted_tube(cord_pts, cord_rads, 6, false, false), ink_mat)
 
-	# --- HANDS: Armored leather forearm cuffs + sculpted curling flame-tongue gauntlets ---
-	var flame_aura_mat: ShaderMaterial = MB.make_aura_mat(flame_core_col, Color(1.0, 0.94, 0.46), 0.76, 1.85, 2.5, 4.4)
-	var flame_inner_mat: StandardMaterial3D = MB.make_glow_mat(Color(1.0, 0.86, 0.28), 2.35, 0.88)
+	# --- HANDS: Slim wrist bracers + Log Pose + sleek dorsal Mera-Mera flame gauntlets ---
+	var flame_aura_mat: ShaderMaterial = MB.make_aura_mat(flame_core_col, Color(1.0, 0.94, 0.46), 0.72, 1.85, 2.5, 4.4)
+	var flame_inner_mat: StandardMaterial3D = MB.make_glow_mat(Color(1.0, 0.86, 0.28), 2.25, 0.86)
 	var log_glass_mat: StandardMaterial3D = MB.make_glow_mat(Color(0.52, 0.92, 1.0), 1.4, 0.82)
 
 	var hands: Array[Node3D] = [left_hand, right_hand]
@@ -150,40 +122,39 @@ static func _build_ace(color: Color, left_hand: Node3D, right_hand: Node3D, head
 		var is_left: bool = (idx == 0)
 		var side_sign: float = -1.0 if is_left else 1.0
 
-		# Armored leather forearm bracer along +Y wrist/forearm
-		MB.add_cyl(hand, 0.106, 0.094, 0.155, Vector3(0.0, 0.125, -0.032), leather_mat, Vector3.ZERO, 16)
-		MB.add_mesh(hand, MB.build_band_ring(0.095, 0.095, 0.026, 0.014, 18), brass_mat, Vector3(0.0, 0.062, -0.032))
-		MB.add_mesh(hand, MB.build_band_ring(0.104, 0.104, 0.026, 0.014, 18), brass_mat, Vector3(0.0, 0.188, -0.032))
-		# Sculpted brass knuckle ridge strap over the hand
-		MB.add_capsule(hand, 0.028, 0.145, Vector3(0.0, 0.01, 0.098), brass_mat, Vector3(0.0, 0.0, 90.0))
+		# Slim leather wrist bracer & brass rim rings fitted on actual wrist (y = -0.15..-0.05)
+		MB.add_cyl(hand, 0.049, 0.045, 0.105, Vector3(0.0, -0.102, -0.018), leather_mat, Vector3.ZERO, 14)
+		MB.add_mesh(hand, MB.build_band_ring(0.049, 0.049, 0.016, 0.007, 14), brass_mat, Vector3(0.0, -0.056, -0.018))
+		MB.add_mesh(hand, MB.build_band_ring(0.046, 0.046, 0.016, 0.007, 14), brass_mat, Vector3(0.0, -0.146, -0.018))
+		# Sleek brass knuckle ridge across back of fist
+		MB.add_capsule(hand, 0.016, 0.078, Vector3(0.0, -0.008, 0.056), brass_mat, Vector3(0.0, 0.0, 90.0))
 
 		# Authentic Ace Log Pose on left wrist
 		if is_left:
-			MB.add_cyl(hand, 0.038, 0.044, 0.024, Vector3(-0.104, 0.115, -0.015), brass_mat, Vector3(0.0, 0.0, 90.0), 14)
-			MB.add_sphere(hand, 0.030, Vector3(-0.122, 0.115, -0.015), log_glass_mat)
+			MB.add_cyl(hand, 0.022, 0.025, 0.016, Vector3(-0.054, -0.100, -0.018), brass_mat, Vector3(0.0, 0.0, 90.0), 12)
+			MB.add_sphere(hand, 0.018, Vector3(-0.064, -0.100, -0.018), log_glass_mat)
 
-		# Sculpted tapered fiery aura shell wrapping fist & lower forearm (NOT a plain sphere!)
+		# Sleek dorsal flame cowl wrapping knuckles smoothly (no bulky mitt silhouette)
 		var env_pts := PackedVector3Array([
-			Vector3(0.0, -0.07, 0.09),
-			Vector3(0.0, -0.02, 0.03),
-			Vector3(0.0, 0.05, -0.01),
-			Vector3(0.0, 0.14, -0.04),
-			Vector3(0.0, 0.24, -0.07),
+			Vector3(0.0, 0.042, 0.032),
+			Vector3(0.0, -0.005, 0.056),
+			Vector3(0.0, -0.065, 0.026),
+			Vector3(0.0, -0.135, -0.014),
 		])
-		var env_rads := PackedFloat32Array([0.075, 0.145, 0.142, 0.118, 0.042])
-		MB.add_mesh(hand, MB.build_lofted_tube(env_pts, env_rads, 14, true, true), flame_aura_mat)
+		var env_rads := PackedFloat32Array([0.024, 0.056, 0.052, 0.028])
+		MB.add_mesh(hand, MB.build_lofted_tube(env_pts, env_rads, 12, true, true), flame_aura_mat)
 
-		# 6 sculpted curling flame tongues (outer crimson-orange + inner bright gold licks)
-		for f_idx in 6:
-			var ang: float = (float(f_idx) / 6.0) * TAU + (0.25 if is_left else -0.25)
+		# 4 crisp swept-back flame tongues licking along back of hand & forearm
+		for f_idx in 4:
+			var ang: float = (float(f_idx) / 4.0) * TAU + (0.35 if is_left else -0.35)
 			var is_inner: bool = (f_idx % 2 == 1)
-			var len_f: float = 0.26 if is_inner else 0.36
-			var base_r: float = 0.042 if is_inner else 0.056
-			var curl_x: float = cos(ang) * 0.11 + side_sign * 0.04
-			var curl_z: float = -0.08 + sin(ang) * 0.06
-			var tongue: ArrayMesh = MB.build_curved_horn(len_f, base_r, 0.006, curl_x, curl_z, 8, 9)
-			var base_pos := Vector3(cos(ang) * 0.095, -0.01 + (0.02 if is_inner else -0.01), 0.01 + sin(ang) * 0.085)
-			var rot := Vector3(-16.0 + sin(ang) * 18.0, rad_to_deg(ang) * 0.25, -cos(ang) * 22.0)
+			var len_f: float = 0.165 if is_inner else 0.215
+			var base_r: float = 0.022 if is_inner else 0.028
+			var curl_x: float = cos(ang) * 0.055 + side_sign * 0.025
+			var curl_z: float = -0.05 + sin(ang) * 0.03
+			var tongue: ArrayMesh = MB.build_curved_horn(len_f, base_r, 0.004, curl_x, curl_z, 7, 8)
+			var base_pos := Vector3(cos(ang) * 0.042, -0.015, 0.032 + sin(ang) * 0.026)
+			var rot := Vector3(-135.0 + sin(ang) * 14.0, rad_to_deg(ang) * 0.2, -cos(ang) * 20.0)
 			MB.add_mesh(hand, tongue, flame_inner_mat if is_inner else flame_aura_mat, base_pos, rot)
 
 
@@ -249,31 +220,31 @@ static func _build_luffy(color: Color, left_hand: Node3D, right_hand: Node3D, he
 			continue
 		var side_sign: float = -1.0 if idx == 0 else 1.0
 
-		# Sculpted angular Busoshoku Haki obsidian-crimson fist gauntlet (NO bulky ball!)
+		# Sculpted angular Busoshoku Haki obsidian-crimson fist gauntlet (calibrated to +Y=knuckles, -Y=forearm)
 		var h_palm := BoxMesh.new()
-		h_palm.size = Vector3(0.118, 0.104, 0.088)
-		MB.add_mesh(hand, h_palm, haki_obsidian_mat, Vector3(0.0, 0.0, 0.006))
+		h_palm.size = Vector3(0.104, 0.092, 0.080)
+		MB.add_mesh(hand, h_palm, haki_obsidian_mat, Vector3(0.0, 0.004, 0.008))
 		for k in 4:
-			var kx: float = lerpf(-0.042, 0.042, float(k) / 3.0)
-			MB.add_capsule(hand, 0.016, 0.064, Vector3(kx, -0.052, 0.022), haki_obsidian_mat, Vector3(72.0, 0.0, 0.0))
-			MB.add_sphere(hand, 0.019, Vector3(kx, -0.028, 0.048), haki_obsidian_mat)
-		MB.add_capsule(hand, 0.019, 0.068, Vector3(-side_sign * 0.052, -0.036, 0.044), haki_obsidian_mat, Vector3(16.0, 0.0, -side_sign * 72.0))
+			var kx: float = lerpf(-0.036, 0.036, float(k) / 3.0)
+			MB.add_capsule(hand, 0.015, 0.058, Vector3(kx, 0.044, 0.020), haki_obsidian_mat, Vector3(72.0, 0.0, 0.0))
+			MB.add_sphere(hand, 0.017, Vector3(kx, 0.022, 0.042), haki_obsidian_mat)
+		MB.add_capsule(hand, 0.017, 0.060, Vector3(-side_sign * 0.046, 0.028, 0.038), haki_obsidian_mat, Vector3(16.0, 0.0, -side_sign * 72.0))
 
-		# Glossy obsidian forearm armor + flared crimson wrist cuff + gold accent band
-		MB.add_cyl(hand, 0.102, 0.114, 0.145, Vector3(0.0, 0.115, -0.030), haki_obsidian_mat, Vector3.ZERO, 16)
-		MB.add_cyl(hand, 0.134, 0.108, 0.072, Vector3(0.0, 0.175, -0.030), red_cloth_mat, Vector3.ZERO, 18)
-		MB.add_mesh(hand, MB.build_band_ring(0.112, 0.112, 0.024, 0.015, 18), gold_mat, Vector3(0.0, 0.142, -0.030))
+		# Glossy obsidian forearm armor + flared crimson wrist cuff + gold accent band on wrist (-Y)
+		MB.add_cyl(hand, 0.066, 0.072, 0.115, Vector3(0.0, -0.088, -0.018), haki_obsidian_mat, Vector3.ZERO, 16)
+		MB.add_cyl(hand, 0.074, 0.094, 0.056, Vector3(0.0, -0.145, -0.018), red_cloth_mat, Vector3.ZERO, 18)
+		MB.add_mesh(hand, MB.build_band_ring(0.074, 0.074, 0.020, 0.012, 18), gold_mat, Vector3(0.0, -0.116, -0.018))
 
-		# 4 swept crimson Haki flame wisps curling along the fist/forearm
+		# 4 swept crimson Haki flame wisps curling back along the fist/forearm
 		for w_idx in 4:
 			var ang: float = (float(w_idx) / 4.0) * TAU + 0.45
-			var wisp: ArrayMesh = MB.build_curved_horn(0.24, 0.036, 0.005, cos(ang) * 0.09, -0.07, 7, 8)
+			var wisp: ArrayMesh = MB.build_curved_horn(0.20, 0.028, 0.004, cos(ang) * 0.07, -0.06, 7, 8)
 			MB.add_mesh(
 				hand,
 				wisp,
 				haki_rim_aura,
-				Vector3(cos(ang) * 0.115, 0.015, sin(ang) * 0.095),
-				Vector3(-12.0, rad_to_deg(ang) * 0.2, -cos(ang) * 18.0)
+				Vector3(cos(ang) * 0.072, -0.020, -0.012 + sin(ang) * 0.062),
+				Vector3(-135.0, rad_to_deg(ang) * 0.2, -cos(ang) * 18.0)
 			)
 
 	# --- BACK: Sculpted billowing red Pirate Captain coat draped off shoulders ---
@@ -352,8 +323,8 @@ static func _build_zoro(color: Color, left_hand: Node3D, right_hand: Node3D, hea
 			enma_glb.rotation_degrees = Vector3(90.0, -8.0, 0.0)
 			enma.add_child(enma_glb)
 		else:
-			MB.add_mesh(enma, MB.build_blade_mesh(1.62, 0.085, 0.024, 0.09, 12, false), enma_blade_mat, Vector3(0.0, 0.0, 0.065))
-		MB.add_mesh(enma, MB.build_blade_mesh(1.06, 0.048, 0.008, 0.05, 8, false), enma_aura_mat, Vector3(0.0, 0.0, 0.145))
+			MB.add_mesh(enma, MB.build_blade_mesh(1.62, 0.085, 0.024, 0.09, 12, false), enma_blade_mat, Vector3(0.0, 0.0, 0.065), Vector3(0.0, -8.0, 0.0))
+		MB.add_mesh(enma, MB.build_blade_mesh(1.02, 0.044, 0.008, 0.04, 8, false), enma_aura_mat, Vector3(0.0, 0.0, 0.145), Vector3(0.0, -8.0, 0.0))
 
 	# --- LEFT HAND: Sculpted GLB Sandai Kitetsu (katana_hamon_albedo on Surface 0) ---
 	if left_hand != null:
@@ -377,25 +348,26 @@ static func _build_zoro(color: Color, left_hand: Node3D, right_hand: Node3D, hea
 		var zoro_hair_mat: ShaderMaterial = MB.make_toon_mat(
 			Color(0.14, 0.56, 0.24), Color(0.40, 0.92, 0.50), 0.44, 0.015
 		)
-		# Multi-layered radial emerald spiky hair tufts hugging skull cleanly above bandana
+		# Sleek emerald crown cap + tighter skull-hugging anime spikes above bandana
+		MB.add_mesh(hair_root, _build_hat_dome_mesh(0.180, 0.212, 0.145, 18, 7, 0.02), zoro_hair_mat, Vector3(0.0, 0.402, -0.016))
 		var zoro_spikes: Array = [
-			{"pos": Vector3(0.0, 0.520, 0.010), "rot": Vector3(8.0, 0.0, 0.0), "len": 0.28, "r": 0.068, "cx": 0.0, "cz": -0.05},
-			{"pos": Vector3(-0.085, 0.505, 0.050), "rot": Vector3(20.0, -14.0, 24.0), "len": 0.26, "r": 0.060, "cx": -0.04, "cz": -0.03},
-			{"pos": Vector3(0.085, 0.505, 0.050), "rot": Vector3(20.0, 14.0, -24.0), "len": 0.26, "r": 0.060, "cx": 0.04, "cz": -0.03},
-			{"pos": Vector3(-0.142, 0.468, 0.005), "rot": Vector3(6.0, -26.0, 44.0), "len": 0.25, "r": 0.054, "cx": -0.05, "cz": -0.03},
-			{"pos": Vector3(0.142, 0.468, 0.005), "rot": Vector3(6.0, 26.0, -44.0), "len": 0.25, "r": 0.054, "cx": 0.05, "cz": -0.03},
-			{"pos": Vector3(-0.075, 0.468, 0.148), "rot": Vector3(92.0, -12.0, 12.0), "len": 0.15, "r": 0.040, "cx": -0.02, "cz": 0.02},
-			{"pos": Vector3(0.005, 0.476, 0.158), "rot": Vector3(95.0, 2.0, -3.0), "len": 0.16, "r": 0.042, "cx": 0.01, "cz": 0.02},
-			{"pos": Vector3(0.080, 0.468, 0.146), "rot": Vector3(92.0, 14.0, -14.0), "len": 0.15, "r": 0.040, "cx": 0.02, "cz": 0.02},
-			{"pos": Vector3(0.0, 0.490, -0.125), "rot": Vector3(-40.0, 0.0, 0.0), "len": 0.28, "r": 0.062, "cx": 0.0, "cz": -0.08},
-			{"pos": Vector3(-0.105, 0.455, -0.135), "rot": Vector3(-46.0, -22.0, 28.0), "len": 0.25, "r": 0.054, "cx": -0.04, "cz": -0.07},
-			{"pos": Vector3(0.105, 0.455, -0.135), "rot": Vector3(-46.0, 22.0, -28.0), "len": 0.25, "r": 0.054, "cx": 0.04, "cz": -0.07},
-			{"pos": Vector3(-0.065, 0.340, -0.200), "rot": Vector3(-94.0, -16.0, 14.0), "len": 0.21, "r": 0.044, "cx": -0.02, "cz": -0.04},
-			{"pos": Vector3(0.065, 0.340, -0.200), "rot": Vector3(-94.0, 16.0, -14.0), "len": 0.21, "r": 0.044, "cx": 0.02, "cz": -0.04},
-			{"pos": Vector3(0.0, 0.320, -0.215), "rot": Vector3(-104.0, 0.0, 0.0), "len": 0.23, "r": 0.048, "cx": 0.0, "cz": -0.05},
+			{"pos": Vector3(0.0, 0.495, -0.015), "rot": Vector3(-18.0, 0.0, 0.0), "len": 0.125, "r": 0.044, "cx": 0.0, "cz": -0.04},
+			{"pos": Vector3(-0.076, 0.482, 0.020), "rot": Vector3(8.0, -14.0, 34.0), "len": 0.120, "r": 0.042, "cx": -0.03, "cz": -0.03},
+			{"pos": Vector3(0.076, 0.482, 0.020), "rot": Vector3(8.0, 14.0, -34.0), "len": 0.120, "r": 0.042, "cx": 0.03, "cz": -0.03},
+			{"pos": Vector3(-0.132, 0.448, -0.010), "rot": Vector3(4.0, -24.0, 56.0), "len": 0.125, "r": 0.038, "cx": -0.04, "cz": -0.03},
+			{"pos": Vector3(0.132, 0.448, -0.010), "rot": Vector3(4.0, 24.0, -56.0), "len": 0.125, "r": 0.038, "cx": 0.04, "cz": -0.03},
+			{"pos": Vector3(-0.068, 0.452, 0.132), "rot": Vector3(84.0, -10.0, 12.0), "len": 0.11, "r": 0.030, "cx": -0.015, "cz": 0.015},
+			{"pos": Vector3(0.005, 0.458, 0.140), "rot": Vector3(86.0, 2.0, -3.0), "len": 0.115, "r": 0.032, "cx": 0.01, "cz": 0.015},
+			{"pos": Vector3(0.072, 0.452, 0.130), "rot": Vector3(84.0, 12.0, -14.0), "len": 0.11, "r": 0.030, "cx": 0.015, "cz": 0.015},
+			{"pos": Vector3(0.0, 0.478, -0.118), "rot": Vector3(-44.0, 0.0, 0.0), "len": 0.19, "r": 0.046, "cx": 0.0, "cz": -0.06},
+			{"pos": Vector3(-0.095, 0.445, -0.125), "rot": Vector3(-50.0, -20.0, 28.0), "len": 0.175, "r": 0.040, "cx": -0.03, "cz": -0.05},
+			{"pos": Vector3(0.095, 0.445, -0.125), "rot": Vector3(-50.0, 20.0, -28.0), "len": 0.175, "r": 0.040, "cx": 0.03, "cz": -0.05},
+			{"pos": Vector3(-0.058, 0.340, -0.188), "rot": Vector3(-98.0, -14.0, 12.0), "len": 0.15, "r": 0.034, "cx": -0.015, "cz": -0.03},
+			{"pos": Vector3(0.058, 0.340, -0.188), "rot": Vector3(-98.0, 14.0, -12.0), "len": 0.15, "r": 0.034, "cx": 0.015, "cz": -0.03},
+			{"pos": Vector3(0.0, 0.320, -0.200), "rot": Vector3(-106.0, 0.0, 0.0), "len": 0.165, "r": 0.036, "cx": 0.0, "cz": -0.04},
 		]
 		for zsp: Dictionary in zoro_spikes:
-			var zm: ArrayMesh = MB.build_curved_horn(float(zsp["len"]), float(zsp["r"]), 0.007, float(zsp["cx"]), float(zsp["cz"]), 7, 9)
+			var zm: ArrayMesh = MB.build_curved_horn(float(zsp["len"]), float(zsp["r"]), 0.006, float(zsp["cx"]), float(zsp["cz"]), 7, 8)
 			MB.add_mesh(hair_root, zm, zoro_hair_mat, zsp["pos"] as Vector3, zsp["rot"] as Vector3)
 
 		# Sleek dark-green rolled bandana hugging forehead snugly (elliptical match to skull rx=0.188, rz=0.228!)
@@ -422,12 +394,12 @@ static func _build_zoro(color: Color, left_hand: Node3D, right_hand: Node3D, hea
 				bandana_mat
 			)
 
-		# 3rd Katana: Sculpted GLB Wado Ichimonji gripped cleanly horizontally across mouth
+		# 3rd Katana: Sculpted GLB Wado Ichimonji gripped cleanly at lip height below nose
 		var wado := Node3D.new()
 		wado.name = "ZoroWadoIchimonji"
-		wado.position = Vector3(0.0, 0.195, 0.260)
-		wado.rotation_degrees = Vector3(0.0, 0.0, -90.0)
-		wado.scale = Vector3.ONE * 1.923
+		wado.position = Vector3(-0.012, 0.168, 0.228)
+		wado.rotation_degrees = Vector3(0.0, 6.0, -90.0)
+		wado.scale = Vector3.ONE * 1.18
 		head.add_child(wado)
 
 		var wado_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/katana_wado.glb", true, Color(1.0, 1.0, 1.0))
@@ -475,26 +447,23 @@ static func _build_zoro(color: Color, left_hand: Node3D, right_hand: Node3D, hea
 static func _build_shanks(color: Color, right_hand: Node3D, head: Node3D, back: Node3D) -> void:
 	var haki_crimson: Color = color.lerp(Color(0.88, 0.08, 0.16), 0.65)
 	var gold_mat: StandardMaterial3D = MB.make_metal_mat(Color(0.96, 0.78, 0.24), 0.90, 0.18, Color(-1.0, 0.0, 0.0), 0.0, 0.012)
-	var emerald_mat: ShaderMaterial = MB.make_toon_mat(Color(0.10, 0.52, 0.30), Color(0.36, 0.86, 0.58), 0.36, 0.013)
 	var hair_red_mat: ShaderMaterial = MB.make_toon_mat(Color(0.78, 0.11, 0.14), Color(1.0, 0.46, 0.40), 0.38, 0.015)
 	var cloak_black_mat: ShaderMaterial = MB.make_toon_mat(Color(0.09, 0.09, 0.12), Color(0.36, 0.32, 0.44), 0.32, 0.017)
 	var lining_red_mat: ShaderMaterial = MB.make_toon_mat(Color(0.72, 0.09, 0.14), Color(0.98, 0.38, 0.36), 0.34, 0.012)
 
-	# --- RIGHT HAND: Sculpted curved pirate sabre Gryphon ---
+	# --- RIGHT HAND: Sculpted GLB pirate sabre Gryphon + subtle Conqueror's Haki coil ---
 	if right_hand != null:
 		var gryphon := Node3D.new()
 		gryphon.name = "ShanksGryphon"
 		right_hand.add_child(gryphon)
 
-		var sabre_blade_mat: StandardMaterial3D = MB.make_metal_mat(
-			Color(0.90, 0.93, 0.97), 0.94, 0.13, haki_crimson, 0.32, 0.012
-		)
 		var haki_edge_mat: ShaderMaterial = MB.make_aura_mat(
-			haki_crimson, Color(1.0, 0.46, 0.40), 0.36, 1.60, 2.2, 4.0
+			haki_crimson, Color(1.0, 0.46, 0.40), 0.34, 1.60, 2.2, 4.0
 		)
-
-		MB.add_mesh(gryphon, MB.build_blade_mesh(1.74, 0.095, 0.026, 0.11, 12, false), sabre_blade_mat, Vector3(0.0, 0.0, 0.07))
-		MB.add_mesh(gryphon, MB.build_blade_mesh(1.68, 0.108, 0.014, 0.11, 10, false), haki_edge_mat, Vector3(0.0, 0.0, 0.08))
+		var gryphon_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/sword_gryphon_saber.glb", true, Color(1.0, 0.96, 0.96))
+		if gryphon_glb != null:
+			gryphon_glb.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+			gryphon.add_child(gryphon_glb)
 
 		# Subtle crimson Conqueror's Haki tendril coiling near the blade root
 		var coil_pts := PackedVector3Array()
@@ -502,71 +471,41 @@ static func _build_shanks(color: Color, right_hand: Node3D, head: Node3D, back: 
 		for k in 11:
 			var t: float = float(k) / 10.0
 			var ang: float = t * TAU * 1.4
-			var rad: float = lerpf(0.075, 0.032, t)
-			coil_pts.append(Vector3(cos(ang) * rad, sin(ang) * rad + 0.04 * t * t, 0.16 + t * 0.95))
-			coil_rads.append(lerpf(0.015, 0.004, t))
+			var rad: float = lerpf(0.056, 0.022, t)
+			coil_pts.append(Vector3(cos(ang) * rad, sin(ang) * rad + 0.03 * t * t, 0.16 + t * 0.86))
+			coil_rads.append(lerpf(0.011, 0.003, t))
 		MB.add_mesh(gryphon, MB.build_lofted_tube(coil_pts, coil_rads, 6, true, true), haki_edge_mat)
 
-		# Golden sabre cup plate + sweeping curved golden knuckle-bow basket guard
-		MB.add_cyl(gryphon, 0.068, 0.082, 0.030, Vector3(0.0, 0.0, 0.068), gold_mat, Vector3(90.0, 0.0, 0.0), 16)
-		var bow_pts := PackedVector3Array([
-			Vector3(0.0, 0.068, 0.068),
-			Vector3(0.0, -0.078, 0.068),
-			Vector3(0.0, -0.132, 0.015),
-			Vector3(0.0, -0.138, -0.095),
-			Vector3(0.0, -0.098, -0.195),
-			Vector3(0.0, -0.026, -0.228),
-		])
-		var bow_rads := PackedFloat32Array([0.016, 0.018, 0.018, 0.016, 0.015, 0.016])
-		MB.add_mesh(gryphon, MB.build_lofted_tube(bow_pts, bow_rads, 8, true, true), gold_mat)
-		# Twin flanking side basket bars
-		for side in [-1.0, 1.0]:
-			var bar_pts := PackedVector3Array([
-				Vector3(side * 0.056, -0.028, 0.065),
-				Vector3(side * 0.076, -0.088, -0.02),
-				Vector3(side * 0.052, -0.105, -0.13),
-				Vector3(side * 0.018, -0.042, -0.215),
-			])
-			var bar_rads := PackedFloat32Array([0.012, 0.012, 0.011, 0.011])
-			MB.add_mesh(gryphon, MB.build_lofted_tube(bar_pts, bar_rads, 7, true, true), gold_mat)
-
-		# Emerald-green wrapped hilt + gold wire wrap + ornate spherical pommel
-		MB.add_cyl(gryphon, 0.032, 0.029, 0.27, Vector3(0.0, 0.0, -0.080), emerald_mat, Vector3(90.0, 0.0, 0.0), 14)
-		for w in 4:
-			var wz: float = lerpf(-0.18, 0.01, float(w) / 3.0)
-			MB.add_mesh(gryphon, MB.build_band_ring(0.031, 0.031, 0.014, 0.007, 12), gold_mat, Vector3(0.0, 0.0, wz), Vector3(90.0, 0.0, 0.0))
-		MB.add_sphere(gryphon, 0.044, Vector3(0.0, 0.0, -0.232), gold_mat)
-
-	# --- HEAD: Swept crimson-red spiky hair locks framing the head naturally ---
+	# --- HEAD: Skull-hugging windswept crimson Emperor hair framing face without blocking scar ---
 	if head != null:
 		var hair_root := Node3D.new()
 		hair_root.name = "ShanksCrimsonHair"
 		head.add_child(hair_root)
 
-		# Smooth crimson hair cap covering base hair cleanly
-		MB.add_mesh(hair_root, _build_hat_dome_mesh(0.312, 0.326, 0.245, 22, 9, 0.04), hair_red_mat, Vector3(0.0, 0.375, -0.042))
+		# Fitted crimson hair cap hugging skull cleanly
+		MB.add_mesh(hair_root, _build_hat_dome_mesh(0.186, 0.214, 0.165, 20, 8, 0.02), hair_red_mat, Vector3(0.0, 0.390, -0.018))
 
-		# Center-parted signature swept front bangs framing forehead & cheekbones
+		# Center-parted windswept side bangs framing temples clear of eyes & scar
 		for side in [-1.0, 1.0]:
-			var inner_bang: ArrayMesh = MB.build_curved_horn(0.24, 0.062, 0.008, side * 0.11, 0.06, 8, 9)
-			MB.add_mesh(hair_root, inner_bang, hair_red_mat, Vector3(side * 0.045, 0.515, 0.215), Vector3(136.0, side * 14.0, side * 18.0))
+			var inner_bang: ArrayMesh = MB.build_curved_horn(0.15, 0.036, 0.006, side * 0.08, 0.03, 7, 8)
+			MB.add_mesh(hair_root, inner_bang, hair_red_mat, Vector3(side * 0.042, 0.475, 0.155), Vector3(132.0, side * 16.0, side * 22.0))
 
-			var outer_bang: ArrayMesh = MB.build_curved_horn(0.29, 0.068, 0.009, side * 0.13, 0.04, 8, 9)
-			MB.add_mesh(hair_root, outer_bang, hair_red_mat, Vector3(side * 0.155, 0.495, 0.175), Vector3(142.0, side * 26.0, side * 28.0))
+			var outer_bang: ArrayMesh = MB.build_curved_horn(0.20, 0.042, 0.007, side * 0.08, 0.02, 7, 8)
+			MB.add_mesh(hair_root, outer_bang, hair_red_mat, Vector3(side * 0.125, 0.455, 0.125), Vector3(140.0, side * 24.0, side * 26.0))
 
-			var cheek_lock: ArrayMesh = MB.build_curved_horn(0.31, 0.064, 0.009, side * 0.09, -0.05, 8, 9)
-			MB.add_mesh(hair_root, cheek_lock, hair_red_mat, Vector3(side * 0.255, 0.445, 0.045), Vector3(156.0, side * 18.0, side * 22.0))
+			var cheek_lock: ArrayMesh = MB.build_curved_horn(0.22, 0.040, 0.007, side * 0.05, -0.04, 7, 8)
+			MB.add_mesh(hair_root, cheek_lock, hair_red_mat, Vector3(side * 0.172, 0.405, 0.035), Vector3(154.0, side * 16.0, side * 18.0))
 
-			# Upper crown windswept spikes
-			var crown_tuft: ArrayMesh = MB.build_curved_horn(0.26, 0.068, 0.009, side * 0.12, -0.14, 8, 9)
-			MB.add_mesh(hair_root, crown_tuft, hair_red_mat, Vector3(side * 0.16, 0.535, -0.04), Vector3(-28.0, side * 16.0, -side * 34.0))
+			# Upper crown & nape windswept spikes streaming back
+			var crown_tuft: ArrayMesh = MB.build_curved_horn(0.19, 0.042, 0.007, side * 0.08, -0.11, 7, 8)
+			MB.add_mesh(hair_root, crown_tuft, hair_red_mat, Vector3(side * 0.105, 0.495, -0.035), Vector3(-34.0, side * 16.0, -side * 34.0))
 
-			var back_lock: ArrayMesh = MB.build_curved_horn(0.34, 0.074, 0.010, side * 0.08, -0.13, 8, 9)
-			MB.add_mesh(hair_root, back_lock, hair_red_mat, Vector3(side * 0.14, 0.43, -0.255), Vector3(-134.0, side * 14.0, side * 12.0))
+			var back_lock: ArrayMesh = MB.build_curved_horn(0.25, 0.048, 0.008, side * 0.05, -0.10, 7, 8)
+			MB.add_mesh(hair_root, back_lock, hair_red_mat, Vector3(side * 0.095, 0.400, -0.185), Vector3(-136.0, side * 14.0, side * 12.0))
 
-		# Center top & nape windswept spikes
-		MB.add_mesh(hair_root, MB.build_curved_horn(0.27, 0.072, 0.010, 0.04, -0.16, 8, 9), hair_red_mat, Vector3(0.0, 0.565, -0.02), Vector3(-34.0, 0.0, -8.0))
-		MB.add_mesh(hair_root, MB.build_curved_horn(0.36, 0.082, 0.010, -0.03, -0.14, 8, 9), hair_red_mat, Vector3(0.0, 0.445, -0.285), Vector3(-136.0, 0.0, 0.0))
+		# Center top & nape windswept locks
+		MB.add_mesh(hair_root, MB.build_curved_horn(0.20, 0.046, 0.007, 0.03, -0.12, 7, 8), hair_red_mat, Vector3(0.0, 0.515, -0.025), Vector3(-38.0, 0.0, -6.0))
+		MB.add_mesh(hair_root, MB.build_curved_horn(0.26, 0.052, 0.008, -0.02, -0.11, 7, 8), hair_red_mat, Vector3(0.0, 0.410, -0.205), Vector3(-140.0, 0.0, 0.0))
 
 	# --- BACK: Billowing black Pirate Emperor cloak + high standing collar + crimson inner lining trim ---
 	if back != null:
@@ -599,70 +538,37 @@ static func _build_law(color: Color, left_hand: Node3D, right_hand: Node3D, head
 	var room_cyan: Color = color.lerp(Color(0.16, 0.84, 1.0), 0.65)
 	var fur_white_mat: ShaderMaterial = MB.make_toon_mat(Color(0.96, 0.97, 0.99), Color(0.86, 0.94, 1.0), 0.30, 0.015)
 	var spot_ink_mat: ShaderMaterial = MB.make_toon_mat(Color(0.09, 0.10, 0.14), Color(0.24, 0.26, 0.34), 0.18, 0.008)
-	var purple_wrap_mat: ShaderMaterial = MB.make_toon_mat(Color(0.46, 0.20, 0.68), Color(0.76, 0.56, 0.96), 0.36, 0.012)
-	var hilt_black_mat: ShaderMaterial = MB.make_toon_mat(Color(0.11, 0.10, 0.15), Color(0.32, 0.30, 0.42), 0.28, 0.012)
+	var black_hair_mat: ShaderMaterial = MB.make_toon_mat(Color(0.07, 0.08, 0.12), Color(0.24, 0.28, 0.38), 0.34, 0.014)
 	var tassel_red_mat: ShaderMaterial = MB.make_toon_mat(Color(0.86, 0.12, 0.18), Color(1.0, 0.48, 0.48), 0.36, 0.011)
-	var navy_coat_mat: ShaderMaterial = MB.make_toon_mat(Color(0.08, 0.11, 0.20), Color(0.32, 0.45, 0.72), 0.34, 0.016)
-	var gold_heart_mat: ShaderMaterial = MB.make_toon_mat(Color(0.96, 0.78, 0.18), Color(1.0, 0.94, 0.58), 0.42, 0.013)
-	var gold_metal_mat: StandardMaterial3D = MB.make_metal_mat(Color(0.94, 0.76, 0.24), 0.88, 0.22, Color(-1.0, 0.0, 0.0), 0.0, 0.011)
+	var black_coat_mat: ShaderMaterial = MB.make_toon_mat(Color(0.08, 0.09, 0.12), Color(0.26, 0.28, 0.34), 0.32, 0.016)
+	var gold_heart_mat: ShaderMaterial = MB.make_toon_mat(Color(0.94, 0.74, 0.14), Color(1.0, 0.92, 0.50), 0.42, 0.013)
 
-	# --- RIGHT HAND: Extra-long curved nodachi Kikoku ---
+	# --- RIGHT HAND: Extra-long 1.68m curved nodachi Kikoku (.glb) + fluttering crimson tassels ---
 	if right_hand != null:
 		var kikoku := Node3D.new()
 		kikoku.name = "LawKikoku"
 		right_hand.add_child(kikoku)
 
-		var nodachi_blade_mat: StandardMaterial3D = MB.make_metal_mat(
-			Color(0.90, 0.94, 0.98), 0.94, 0.12, room_cyan, 0.22, 0.011
-		)
-		MB.add_mesh(kikoku, MB.build_blade_mesh(2.05, 0.090, 0.026, 0.12, 14, false), nodachi_blade_mat, Vector3(0.0, 0.0, 0.085))
-		MB.add_cyl(kikoku, 0.032, 0.036, 0.048, Vector3(0.0, 0.0, 0.105), gold_metal_mat, Vector3(90.0, 0.0, 0.0), 10)
+		var kikoku_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/sword_kikoku_nodachi.glb", true, Color(1.0, 1.0, 1.0))
+		if kikoku_glb != null:
+			kikoku_glb.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+			kikoku.add_child(kikoku_glb)
 
-		# Iconic fluffy white fur tsuba (ring of compact cloud puffs around guard core)
-		MB.add_cyl(kikoku, 0.068, 0.068, 0.034, Vector3(0.0, 0.0, 0.072), fur_white_mat, Vector3(90.0, 0.0, 0.0), 16)
-		for f_idx in 6:
-			var ang: float = (float(f_idx) / 6.0) * TAU
-			var puff_pos := Vector3(cos(ang) * 0.066, sin(ang) * 0.066, 0.072)
-			var puff: Node3D = MB.build_cloud_puff(kikoku, fur_white_mat, puff_pos, 0.034, 4, float(f_idx) * 0.9)
-			puff.scale = Vector3(1.0, 1.0, 0.72)
-
-		# Purple-black cross-wrapped long nodachi hilt (z = -0.38..+0.06)
-		MB.add_cyl(kikoku, 0.031, 0.028, 0.44, Vector3(0.0, 0.0, -0.16), hilt_black_mat, Vector3(90.0, 0.0, 0.0), 14)
-		for w in 7:
-			var wz: float = lerpf(-0.34, 0.02, float(w) / 6.0)
-			var tilt: float = 16.0 if (w % 2 == 0) else -16.0
-			MB.add_mesh(
-				kikoku,
-				MB.build_band_ring(0.030, 0.030, 0.022, 0.008, 12),
-				purple_wrap_mat,
-				Vector3(0.0, 0.0, wz),
-				Vector3(90.0 + tilt, 0.0, 0.0)
-			)
-		MB.add_cyl(kikoku, 0.033, 0.030, 0.038, Vector3(0.0, 0.0, -0.392), gold_metal_mat, Vector3(90.0, 0.0, 0.0), 12)
-
-		# Flowing crimson tassels hanging from pommel & below fur guard
+		# Flowing crimson tassels hanging cleanly from long pommel end (z = -0.49)
 		for side in [-1.0, 1.0]:
 			var pom_tassel := PackedVector3Array([
-				Vector3(0.0, -0.015, -0.395),
-				Vector3(side * 0.032, -0.085, -0.435),
-				Vector3(side * 0.052, -0.175, -0.455),
+				Vector3(0.0, -0.010, -0.495),
+				Vector3(side * 0.028, -0.075, -0.535),
+				Vector3(side * 0.044, -0.155, -0.555),
 			])
-			var pom_rads := PackedFloat32Array([0.012, 0.016, 0.022])
+			var pom_rads := PackedFloat32Array([0.010, 0.013, 0.018])
 			MB.add_mesh(kikoku, MB.build_lofted_tube(pom_tassel, pom_rads, 7, true, true), tassel_red_mat)
-
-			var guard_tassel := PackedVector3Array([
-				Vector3(side * 0.035, -0.055, 0.045),
-				Vector3(side * 0.055, -0.125, 0.015),
-				Vector3(side * 0.068, -0.205, -0.015),
-			])
-			var guard_rads := PackedFloat32Array([0.010, 0.014, 0.019])
-			MB.add_mesh(kikoku, MB.build_lofted_tube(guard_tassel, guard_rads, 7, true, true), tassel_red_mat)
 
 	# --- LEFT HAND: Crisp swirling translucent cyan ROOM miniature surgical sphere ---
 	if left_hand != null:
 		var room_root := Node3D.new()
 		room_root.name = "LawMiniRoom"
-		room_root.position = Vector3(0.0, 0.02, 0.125)
+		room_root.position = Vector3(0.0, 0.0, 0.105)
 		left_hand.add_child(room_root)
 
 		var room_aura_mat: ShaderMaterial = MB.make_aura_mat(
@@ -671,42 +577,42 @@ static func _build_law(color: Color, left_hand: Node3D, right_hand: Node3D, head
 		var room_core_mat: StandardMaterial3D = MB.make_glow_mat(Color(0.72, 0.98, 1.0), 2.4, 0.72)
 		var room_ring_mat: StandardMaterial3D = MB.make_glow_mat(Color(0.38, 0.94, 1.0), 2.6, 0.85)
 
-		MB.add_sphere(room_root, 0.178, Vector3.ZERO, room_aura_mat)
-		MB.add_sphere(room_root, 0.058, Vector3.ZERO, room_core_mat)
-		MB.add_torus(room_root, 0.194, 0.206, Vector3.ZERO, room_ring_mat, Vector3(62.0, 24.0, 14.0))
-		MB.add_torus(room_root, 0.184, 0.193, Vector3.ZERO, room_ring_mat, Vector3(-48.0, -32.0, 26.0))
+		MB.add_sphere(room_root, 0.095, Vector3.ZERO, room_aura_mat)
+		MB.add_sphere(room_root, 0.034, Vector3.ZERO, room_core_mat)
+		MB.add_torus(room_root, 0.106, 0.114, Vector3.ZERO, room_ring_mat, Vector3(62.0, 24.0, 14.0))
+		MB.add_torus(room_root, 0.100, 0.106, Vector3.ZERO, room_ring_mat, Vector3(-48.0, -32.0, 26.0))
 
-	# --- HEAD: Iconic white spotted fuzzy northern hat (puffy dome + brim roll + fitted dark-ink spots) ---
+	# --- HEAD: Proportioned white spotted fuzzy northern hat + dark temple/nape hair ---
 	if head != null:
 		var hat_root := Node3D.new()
 		hat_root.name = "LawNorthernHat"
-		hat_root.position = Vector3(0.0, 0.455, -0.020)
+		hat_root.position = Vector3(0.0, 0.398, -0.012)
 		hat_root.rotation_degrees = Vector3(-4.0, 0.0, 0.0)
 		head.add_child(hat_root)
 
-		var dome_rx: float = 0.340
-		var dome_rz: float = 0.352
-		var dome_h: float = 0.315
-		var dome_bulge: float = 0.12
+		var dome_rx: float = 0.228
+		var dome_rz: float = 0.244
+		var dome_h: float = 0.215
+		var dome_bulge: float = 0.10
 		MB.add_mesh(hat_root, _build_hat_dome_mesh(dome_rx, dome_rz, dome_h, 24, 10, dome_bulge), fur_white_mat)
 
-		# Plump fuzzy brim roll around the lower edge
-		var brim_roll: MeshInstance3D = MB.add_torus(hat_root, 0.265, 0.422, Vector3(0.0, 0.032, 0.0), fur_white_mat)
-		brim_roll.scale = Vector3(1.0, 1.24, 1.04)
+		# Smooth curved fuzzy brim roll hugging the lower hat crown
+		var brim_roll: MeshInstance3D = MB.add_torus(hat_root, 0.175, 0.268, Vector3(0.0, 0.022, 0.0), fur_white_mat)
+		brim_roll.scale = Vector3(1.0, 1.18, 1.06)
 
-		# Fitted dark-ink curved spots hugging the puffy dome & brim roll flush
+		# Fitted dark-ink curved spots hugging the dome & brim roll flush
 		var dome_spots: Array = [
-			[0.35, 0.34, 0.058, 0.044],
-			[1.10, 0.42, 0.064, 0.048],
-			[1.82, 0.30, 0.056, 0.046],
-			[2.52, 0.46, 0.062, 0.050],
-			[3.35, 0.36, 0.060, 0.045],
-			[4.20, 0.48, 0.058, 0.048],
-			[5.05, 0.34, 0.064, 0.046],
-			[5.75, 0.56, 0.054, 0.044],
-			[0.65, 0.72, 0.056, 0.050],
-			[2.85, 0.74, 0.058, 0.048],
-			[4.65, 0.70, 0.052, 0.046],
+			[0.35, 0.34, 0.040, 0.031],
+			[1.10, 0.42, 0.044, 0.034],
+			[1.82, 0.30, 0.038, 0.032],
+			[2.52, 0.46, 0.042, 0.034],
+			[3.35, 0.36, 0.040, 0.032],
+			[4.20, 0.48, 0.040, 0.034],
+			[5.05, 0.34, 0.044, 0.032],
+			[5.75, 0.56, 0.038, 0.030],
+			[0.65, 0.72, 0.038, 0.034],
+			[2.85, 0.74, 0.040, 0.034],
+			[4.65, 0.70, 0.036, 0.032],
 		]
 		for sp_def in dome_spots:
 			var ang: float = float(sp_def[0])
@@ -725,18 +631,18 @@ static func _build_law(color: Color, left_hand: Node3D, right_hand: Node3D, head
 			sm.rings = 7
 			spot.mesh = sm
 			spot.material_override = spot_ink_mat
-			spot.position = pos + nrm * 0.005
+			spot.position = pos + nrm * 0.004
 			var up_ref: Vector3 = Vector3.UP if absf(nrm.dot(Vector3.UP)) < 0.92 else Vector3.RIGHT
 			var basis_z: Vector3 = nrm
 			var basis_x: Vector3 = up_ref.cross(basis_z).normalized()
 			var basis_y: Vector3 = basis_z.cross(basis_x).normalized()
-			spot.basis = Basis(basis_x * sx, basis_y * sy, basis_z * 0.016)
+			spot.basis = Basis(basis_x * sx, basis_y * sy, basis_z * 0.012)
 			hat_root.add_child(spot)
 
 		# 6 dark-ink spots along the outer face of the fuzzy brim roll
 		for b_idx in 6:
 			var ang: float = (float(b_idx) / 6.0) * TAU + 0.42
-			var bpos := Vector3(cos(ang) * 0.415, 0.034, sin(ang) * 0.430)
+			var bpos := Vector3(cos(ang) * 0.264, 0.022, sin(ang) * 0.278)
 			var bnrm := Vector3(cos(ang), 0.10, sin(ang)).normalized()
 			var bspot := MeshInstance3D.new()
 			var bsm := SphereMesh.new()
@@ -749,25 +655,32 @@ static func _build_law(color: Color, left_hand: Node3D, right_hand: Node3D, head
 			bspot.position = bpos + bnrm * 0.004
 			var bx: Vector3 = Vector3.UP.cross(bnrm).normalized()
 			var by: Vector3 = bnrm.cross(bx).normalized()
-			bspot.basis = Basis(bx * 0.052, by * 0.040, bnrm * 0.016)
+			bspot.basis = Basis(bx * 0.036, by * 0.028, bnrm * 0.012)
 			hat_root.add_child(bspot)
 
-	# --- BACK: Sleek dark-navy & gold Heart Pirates coat tail + Jolly Roger back emblem ---
+		# Dark blue-black sideburns & nape hair peeking cleanly beneath the brim
+		for side in [-1.0, 1.0]:
+			var side_hair: ArrayMesh = MB.build_curved_horn(0.16, 0.030, 0.005, side * 0.03, 0.02, 6, 7)
+			MB.add_mesh(head, side_hair, black_hair_mat, Vector3(side * 0.165, 0.355, 0.048), Vector3(154.0, side * 12.0, side * 14.0))
+			var back_hair: ArrayMesh = MB.build_curved_horn(0.18, 0.034, 0.006, side * 0.03, -0.05, 6, 7)
+			MB.add_mesh(head, back_hair, black_hair_mat, Vector3(side * 0.085, 0.335, -0.185), Vector3(-148.0, side * 8.0, 0.0))
+
+	# --- BACK: Sleek black & golden-yellow Heart Pirates long coat + Jolly Roger back emblem ---
 	if back != null:
 		var coat_root := Node3D.new()
 		coat_root.name = "LawHeartCoat"
 		back.add_child(coat_root)
 
 		var coat_mesh: ArrayMesh = MB.build_curved_cape(0.58, 0.94, 1.12, 0.19, -0.27, 10, 8, 0.028)
-		MB.add_mesh(coat_root, coat_mesh, navy_coat_mat, Vector3(0.0, -0.13, -0.012))
+		MB.add_mesh(coat_root, coat_mesh, black_coat_mat, Vector3(0.0, -0.13, -0.012))
 
-		# Gold hem trim strip hugging the coat's flared lower edge
+		# Golden-yellow hem trim strip hugging the coat's flared lower edge
 		var hem_mesh: ArrayMesh = MB.build_curved_cape(0.87, 0.96, 0.13, 0.13, -0.04, 10, 3, 0.036)
 		MB.add_mesh(coat_root, hem_mesh, gold_heart_mat, Vector3(0.0, -1.12, -0.258))
 
-		# Sleek dark-navy high collar + contoured gold upper edge trim
+		# Sleek black high collar + contoured golden-yellow upper edge trim
 		var collar_mesh: ArrayMesh = _build_open_collar_mesh(0.195, 0.248, 0.155, 0.024, 225.0, 16)
-		MB.add_mesh(coat_root, collar_mesh, navy_coat_mat, Vector3(0.0, 0.145, 0.155), Vector3(-8.0, 0.0, 0.0))
+		MB.add_mesh(coat_root, collar_mesh, black_coat_mat, Vector3(0.0, 0.145, 0.155), Vector3(-8.0, 0.0, 0.0))
 		var collar_gold: ArrayMesh = _build_open_collar_mesh(0.199, 0.252, 0.168, 0.016, 225.0, 16)
 		MB.add_mesh(coat_root, collar_gold, gold_heart_mat, Vector3(0.0, 0.145, 0.155), Vector3(-8.0, 0.0, 0.0))
 

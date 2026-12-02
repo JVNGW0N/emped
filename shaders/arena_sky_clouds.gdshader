@@ -16,6 +16,8 @@ uniform float coverage : hint_range(0.1, 0.95) = 0.56;
 uniform float opacity : hint_range(0.05, 1.0) = 0.86;
 uniform float fade_radius : hint_range(30.0, 260.0) = 135.0;
 uniform vec2 drift_dir = vec2(1.0, 0.35);
+uniform float neon_underlight : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 underlight_color : source_color = vec4(0.22, 0.72, 0.98, 1.0);
 
 varying vec3 v_world_pos;
 
@@ -72,6 +74,10 @@ void fragment() {
 
 	vec3 col = mix(cloud_shadow.rgb, cloud_mid.rgb, mid_band);
 	col = mix(col, cloud_sun_top.rgb, clamp(top_band + crest_rim * 0.45, 0.0, 1.0));
+	if (neon_underlight > 0.01) {
+		float belly = (1.0 - mid_band) * smoothstep(0.10, 0.55, shape);
+		col = mix(col, underlight_color.rgb, belly * neon_underlight * 0.48);
+	}
 
 	// Atmospheric aerial perspective toward horizon
 	float dist = length(v_world_pos.xz);

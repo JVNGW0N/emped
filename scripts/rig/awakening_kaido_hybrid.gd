@@ -36,7 +36,24 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 	var col_kanabo := Color.html("#242830")
 	var col_spike := Color.html("#6A7486")
 
+	var flame_noise_tex: Texture2D = MB.load_cached_texture(MB.FLAME_WISPS_NOISE_PATH)
 	var scale_mat: ShaderMaterial = MB.make_scale_mat(col_scale_mid, col_scale_dark, col_scale_rim, 14.0, 0.015, Color(0.03, 0.08, 0.10, 1.0))
+	if flame_noise_tex != null:
+		scale_mat.set_shader_parameter("noise_tex", flame_noise_tex)
+		scale_mat.set_shader_parameter("use_noise_tex", 1.0)
+	scale_mat.set_shader_parameter("jade_sheen", 0.72)
+	var cloud_mat: ShaderMaterial = MB.make_homuragumo_mat(
+		Color.html("#241716"),
+		Color.html("#FF6A1A"),
+		Color.html("#FFD059"),
+		2.0,
+		2.65
+	).duplicate(false) as ShaderMaterial
+	if flame_noise_tex != null:
+		cloud_mat.set_shader_parameter("noise_tex", flame_noise_tex)
+		cloud_mat.set_shader_parameter("use_noise_tex", 1.0)
+	cloud_mat.set_shader_parameter("swirl_scale", 1.2)
+	cloud_mat.set_shader_parameter("cel_rim_sharpness", 0.76)
 	var skin_mat: ShaderMaterial = MB.make_cel_mat(col_skin, col_skin_sh, Color(1.0, 0.85, 0.72), 0.16, 0.014, Color(0.10, 0.05, 0.04, 1.0), 0.03)
 	var scar_mat: ShaderMaterial = MB.make_cel_mat(col_scar, Color(0.32, 0.10, 0.10), Color(0.85, 0.35, 0.32), 0.15, 0.004, Color.BLACK, 0.04)
 	var horn_mat: ShaderMaterial = MB.make_cel_mat(col_horn, col_horn_sh, Color(1.0, 0.98, 0.92), 0.25, 0.016, Color(0.12, 0.10, 0.08, 1.0), 0.10)
@@ -103,6 +120,22 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 		for side_val in [-1.0, 1.0]:
 			var side: float = float(side_val)
 			MB.add_sphere(upper, 0.048, Vector3(side * 0.052, ay, 0.168 - float(ai) * 0.008), skin_mat, Vector3(1.05, 0.72, 0.55))
+
+	# Dorsal Dragon Scale Crest Spines down upper spine + sweeping Homuragumo shoulder cloud wisps
+	var dorsal_fin: ArrayMesh = MB.build_curved_horn(0.165, 0.032, 0.005, 0.0, -0.05, 5, 6)
+	for di in 5:
+		var df: float = float(di) / 4.0
+		MB.add_mesh(upper, dorsal_fin, scale_mat, Vector3(0.0, lerpf(0.46, 0.14, df), -lerpf(0.18, 0.21, sin(df * PI))), Vector3(-52.0, 0.0, 0.0))
+	for side_val in [-1.0, 1.0]:
+		var side: float = float(side_val)
+		var hg_pts := PackedVector3Array([
+			Vector3(side * 0.24, 0.50, 0.06),
+			Vector3(side * 0.44, 0.56, -0.06),
+			Vector3(side * 0.52, 0.42, -0.22),
+			Vector3(side * 0.40, 0.22, -0.34),
+			Vector3(side * 0.20, 0.06, -0.36),
+		])
+		MB.add_mesh(upper, MB.build_ribbon_strip(hg_pts, PackedFloat32Array([0.06, 0.14, 0.16, 0.12, 0.05]), true, false), cloud_mat)
 
 	# Iconic X-shaped Oden battle scar across right lower pec/ribs!
 	var scar_a := PackedVector3Array([Vector3(0.055, 0.30, 0.215), Vector3(0.115, 0.245, 0.225), Vector3(0.175, 0.190, 0.200)])
@@ -254,6 +287,9 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 	var forearm_pts := PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(0.0, -0.02, 0.16), Vector3(0.0, 0.0, 0.34)])
 	var forearm_mesh: ArrayMesh = MB.build_lofted_tube(forearm_pts, PackedFloat32Array([0.092, 0.112, 0.082]), 10, true, true)
 
+	var shoulder_scale_plate: ArrayMesh = MB.build_curved_plate(0.168, 0.168, 120.0, 0.13, 0.022, 6, 3, 0.036)
+	var forearm_fin: ArrayMesh = MB.build_curved_horn(0.18, 0.028, 0.004, 0.0, -0.04, 5, 6)
+
 	# --- RIGHT ARM (+X): Holds 8-sided Spiked Kanabo cleanly behind/beside shoulder! ---
 	var r_arm := Node3D.new()
 	r_arm.name = "HybridRightArm"
@@ -262,6 +298,7 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 	r_arm.rotation = r_arm_base
 	upper.add_child(r_arm)
 	MB.add_sphere(r_arm, 0.145, Vector3(0.0, 0.0, 0.0), scale_mat, Vector3(1.12, 1.05, 1.08))
+	MB.add_mesh(r_arm, shoulder_scale_plate, scale_mat, Vector3(0.02, 0.06, 0.0), Vector3(0.0, 86.0, -18.0))
 	MB.add_mesh(r_arm, upper_arm_mesh, skin_mat)
 
 	var r_elbow := Node3D.new()
@@ -271,6 +308,7 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 	r_elbow.rotation = r_elbow_base
 	r_arm.add_child(r_elbow)
 	MB.add_mesh(r_elbow, forearm_mesh, scale_mat)
+	MB.add_mesh(r_elbow, forearm_fin, scale_mat, Vector3(0.06, 0.04, 0.14), Vector3(-56.0, 0.0, -24.0))
 	MB.add_cyl(r_elbow, 0.092, 0.086, 0.12, Vector3(0.0, 0.0, 0.25), bracer_mat, Vector3(90.0, 0.0, 0.0), 10)
 	# Sculpted clenched dragon-clawed fist gripping Kanabo!
 	MB.add_mesh(r_elbow, MB.build_lofted_tube(PackedVector3Array([Vector3(0.0, -0.02, 0.32), Vector3(0.0, 0.01, 0.42)]), PackedFloat32Array([0.072, 0.082]), 10, true, true, Vector2(1.15, 0.92)), skin_mat)
@@ -278,13 +316,25 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 		var fx: float = (float(fi) - 1.5) * 0.032
 		MB.add_mesh(r_elbow, MB.build_curved_horn(0.065, 0.016, 0.004, 0.0, -0.02, 4, 6), mane_mat, Vector3(fx, 0.055, 0.39), Vector3(-115.0, 0.0, 0.0))
 
-	# Authentic 8-sided Hassaikai Kanabo angled boldly forward-outward (+X,+Y,+Z) inside frame!
+	# Authentic 8-sided Hassaikai Kanabo wrapped in Conqueror's Haki lightning ribbons!
 	var kanabo_root := Node3D.new()
 	kanabo_root.name = "HassaikaiKanabo"
 	kanabo_root.position = Vector3(0.04, 0.04, 0.37)
 	kanabo_root.rotation_degrees = Vector3(36.0, -24.0, -58.0)
 	r_elbow.add_child(kanabo_root)
 	MB.build_kanabo_club(1.55, 0.112, kanabo_mat, spike_mat, kanabo_root)
+	for kh_i in 2:
+		var k_pts := PackedVector3Array()
+		var k_wids := PackedFloat32Array()
+		var k_phase: float = float(kh_i) * PI
+		for ks in 15:
+			var ku: float = float(ks) / 14.0
+			var ka: float = ku * TAU * 2.4 + k_phase
+			var kr: float = lerpf(0.085, 0.165, sin(ku * PI * 0.85))
+			k_pts.append(Vector3(cos(ka) * kr, lerpf(0.30, 1.52, ku), sin(ka) * kr))
+			k_wids.append(lerpf(0.03, 0.085, sin(ku * PI)))
+		var kh_mat: ShaderMaterial = MB.make_black_lightning_mat(Color.html("#080407"), Color.html("#F01E38"), 3.9, 5.2 + float(kh_i) * 4.1, 15.0)
+		MB.add_mesh(kanabo_root, MB.build_ribbon_strip(k_pts, k_wids, true, false), kh_mat)
 
 	# --- LEFT ARM (-X): Clenched Muscular Dragon-Claw Fist ---
 	var l_arm := Node3D.new()
@@ -294,6 +344,7 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 	l_arm.rotation = l_arm_base
 	upper.add_child(l_arm)
 	MB.add_sphere(l_arm, 0.145, Vector3(0.0, 0.0, 0.0), scale_mat, Vector3(1.12, 1.05, 1.08))
+	MB.add_mesh(l_arm, shoulder_scale_plate, scale_mat, Vector3(-0.02, 0.06, 0.0), Vector3(0.0, -86.0, 18.0))
 	MB.add_mesh(l_arm, upper_arm_mesh, skin_mat)
 
 	var l_elbow := Node3D.new()
@@ -303,6 +354,7 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 	l_elbow.rotation = l_elbow_base
 	l_arm.add_child(l_elbow)
 	MB.add_mesh(l_elbow, forearm_mesh, scale_mat)
+	MB.add_mesh(l_elbow, forearm_fin, scale_mat, Vector3(-0.06, 0.04, 0.14), Vector3(-56.0, 0.0, 24.0))
 	MB.add_cyl(l_elbow, 0.092, 0.086, 0.12, Vector3(0.0, 0.0, 0.25), bracer_mat, Vector3(90.0, 0.0, 0.0), 10)
 	MB.add_mesh(l_elbow, MB.build_lofted_tube(PackedVector3Array([Vector3(0.0, -0.02, 0.32), Vector3(0.0, 0.01, 0.42)]), PackedFloat32Array([0.072, 0.082]), 10, true, true, Vector2(1.15, 0.92)), skin_mat)
 	for fi in 4:
