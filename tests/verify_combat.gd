@@ -2235,6 +2235,72 @@ func _run_all() -> void:
 		]
 	)
 
+	# 62E) Wave 23: Strict Per-Jump Air-Attack Cap (ZERO infinite V+C hovering!) + Faithful LS/GA Reference Models
+	var air_cap_all_ok := true
+	var air_cap_dbg := ""
+	for bm_id in BODY_MORPH.BODY_ORDER:
+		player.equip_body_morph(bm_id, true)
+		player.equip_body_weapon(BODY_MORPH.WEAPON_BARE, true)
+		player.reset_for_match(Vector3(-3.0, 0.05, 0.0), Vector3.RIGHT)
+		enemy.reset_for_match(Vector3(3.0, 0.05, 0.0), Vector3.LEFT)
+		await _step(4)
+		var seq0 := player._attack_cast_seq
+		player.try_jump()
+		await _step(5)
+		# Mash C 6 times while airborne -> MUST cast strictly ONCE and fall cleanly to floor (NO infinite hovering!)
+		for _ac in 6:
+			if not player.is_on_floor():
+				player.try_weak_attack()
+			await _step(4)
+		var casts_c := player._attack_cast_seq - seq0
+		var landed_clean := false
+		for _lf2 in 65:
+			await _step(1)
+			if player.is_on_floor():
+				landed_clean = true
+				break
+		# Next jump: V+C -> V+X -> mash C/X: Agile allows max 2 (V+C -> V+X), Balanced/Heavy allow strictly 1!
+		await _step(4)
+		var seq1 := player._attack_cast_seq
+		player.try_jump()
+		await _step(4)
+		player.try_weak_attack()
+		await _step(12)
+		if not player.is_on_floor():
+			player.try_strong_attack()
+		await _step(6)
+		if not player.is_on_floor():
+			player.try_weak_attack()
+			player.try_strong_attack()
+		await _step(4)
+		var casts_cx := player._attack_cast_seq - seq1
+		var expected_cx := 2 if bm_id == BODY_MORPH.BODY_AGILE else 1
+		if casts_c != 1 or not landed_clean or casts_cx != expected_cx:
+			air_cap_all_ok = false
+			air_cap_dbg += "%s(c=%d,land=%s,cx=%d/%d) " % [bm_id, casts_c, str(landed_clean), casts_cx, expected_cx]
+
+	# Heavy Mighty Paladin / Savage Berserker: C1 -> C2 (kneel!) -> C3 (savage slam!)
+	player.equip_body_morph(BODY_MORPH.BODY_HEAVY, true)
+	player.equip_body_weapon(BODY_MORPH.WEAPON_BARE, true)
+	player.reset_for_match(Vector3(-0.85, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.85, 0.05, 0.0), Vector3.LEFT)
+	enemy.hp = 200.0
+	await _step(4)
+	player.try_weak_attack() # C1
+	await _step(15)
+	player.try_weak_attack() # C2 Paladin Kneel!
+	var paladin_c2_kneel := false
+	for _pk in 24:
+		await _step(1)
+		if enemy.hit_reaction_kind == "kneel":
+			paladin_c2_kneel = true
+			break
+	_assert(
+		air_cap_all_ok and paladin_c2_kneel,
+		"wave23_strict_per_jump_air_cap_zero_infinite_air_c_and_paladin_kneel",
+		"air=%s(%s) paladin_c2_kneel=%s" % [str(air_cap_all_ok), air_cap_dbg, str(paladin_c2_kneel)]
+	)
+
 	# 63) Wave 15A: Kneel Stagger (x1, charge_break, Shanks Z+X) + Crisp 3-Beat Phase Telemetry
 	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
 	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)

@@ -194,6 +194,9 @@ var _dash_release_grace: float = 0.0
 var _dash_turn_timer: float = 0.0
 var _guard_counter_timer: float = 0.0
 var _air_dash_momentum: float = 1.0
+var _air_weak_used: bool = false
+var _air_strong_used: bool = false
+var _air_special_used: bool = false
 
 var _charge_elapsed: float = 0.0
 var _charge_ready_pinged: bool = false
@@ -2151,6 +2154,9 @@ func _clear_combat_timers() -> void:
 	_just_frame_armed = false
 	_just_frame_hit_bonus_consumed = false
 	_just_frame_cancel_grace = 0.0
+	_air_weak_used = false
+	_air_strong_used = false
+	_air_special_used = false
 	combo_dash_cancels_used = 0
 	combo_total_damage = 0.0
 	combo_just_count = 0
@@ -2764,6 +2770,10 @@ func _physics_process(delta: float) -> void:
 		if velocity.y < 0.0:
 			velocity.y = 0.0
 		_air_dash_momentum = 1.0
+		if state != State.ATTACK:
+			_air_weak_used = false
+			_air_strong_used = false
+			_air_special_used = false
 	_was_on_floor_prev = is_on_floor()
 
 	# State-machine Watchdog (runs BEFORE _process_state so stuck states recover immediately):
@@ -4246,7 +4256,11 @@ func try_jump() -> void:
 
 	if state in [State.IDLE, State.MOVE, State.AIMING, State.DASH, State.BRAKE, State.GUARD] and is_on_floor():
 		set_aim_visual(false)
-		var air_foe := _find_nearby_airborne_stunned_enemy(6.6) if body_morph_id != "" else null
+		_air_weak_used = false
+		_air_strong_used = false
+		_air_special_used = false
+		# Authentic GetAmped Aqua Gear [V] Air-Chase belongs exclusively to Agile (Balanced=Ground Bound, Heavy=Ground Slam!)
+		var air_foe := _find_nearby_airborne_stunned_enemy(6.6) if body_morph_id == BODY_MORPH.BODY_AGILE else null
 		_air_dash_momentum = 1.32 if state == State.DASH else 1.0
 		state = State.MOVE
 		var jv := BASE_JUMP * get_jump_mult()
@@ -4419,11 +4433,24 @@ func release_charge_strong() -> void:
 	SfxHelper.play(vfx_parent, "special", -6.0, 1.15)
 	_begin_attack_state()
 
+func _can_do_air_weak() -> bool:
+	return not _air_weak_used and not _air_strong_used and not _air_special_used
+
+func _can_do_air_strong() -> bool:
+	if _air_strong_used or _air_special_used:
+		return false
+	# Authentic Aqua Gear / Taekwondo: Agile can chain max 1x V+C -> 1x V+X per jump; Balanced/Heavy/Legacy get strictly 1 air action per jump!
+	if body_morph_id == BODY_MORPH.BODY_AGILE:
+		return true
+	return not _air_weak_used
+
 func try_weak_attack() -> void:
 	if is_dead_or_respawning:
 		return
 	if state == State.STUNNED and freeze_timer > 0.0:
 		_accelerate_freeze_thaw(FREEZE_MASH_REDUCTION)
+		return
+	if not is_on_floor() and not _can_do_air_weak():
 		return
 	if state == State.WAKEUP_ROLL and _wakeup_roll_timer <= 0.12:
 		_wakeup_roll_timer = 0.0
@@ -4493,9 +4520,12 @@ func try_weak_attack() -> void:
 		_start_move(_get_accessory_basic_move(style_cfg["d_c"], "d_c", 0), "dash_c")
 		return
 
-	# 6) Normal Air or Ground C combo (zero _soft_lock_on auto-aim — strikes purely in player's facing_dir!)
+	# 6) Normal Air or Ground C combo (strictly max 1 V+C per jump — NEVER infinite air C!)
 	if not is_on_floor():
+		if not _can_do_air_weak():
+			return
 		if style_cfg.has("air_c"):
+			_air_weak_used = true
 			_start_move(_get_accessory_basic_move(style_cfg["air_c"], "air_c", 0), "air_c")
 		return
 
@@ -4516,6 +4546,8 @@ func try_strong_attack() -> void:
 		return
 	if state == State.STUNNED and freeze_timer > 0.0:
 		_accelerate_freeze_thaw(FREEZE_MASH_REDUCTION)
+		return
+	if not is_on_floor() and not _can_do_air_strong():
 		return
 	if state == State.WAKEUP_ROLL and _wakeup_roll_timer <= 0.12:
 		_wakeup_roll_timer = 0.0
@@ -4578,7 +4610,11 @@ func try_strong_attack() -> void:
 			return
 
 	if not is_on_floor():
+		if not _can_do_air_strong():
+			return
 		if style_cfg.has("air_x"):
+			_air_strong_used = true
+			_air_weak_used = true
 			_start_move(_get_accessory_basic_move(style_cfg["air_x"], "air_x", 0), "air_x")
 		return
 
@@ -5442,6 +5478,8 @@ func try_special_skill() -> void:
 		return
 	var aiming_now := (state == State.AIMING) or _is_aiming()
 	var is_air := not is_on_floor()
+	if is_air and _air_special_used:
+		return
 	var cancel_dash_atk := (state == State.ATTACK and _special_mode == "dash_attack" and not aiming_now and not is_air)
 	var pre_was_dashing := (state in [State.DASH, State.BRAKE] or cancel_dash_atk) and not is_air and not aiming_now
 	var cost := _get_special_cost(pre_was_dashing, is_air)
@@ -5484,6 +5522,10 @@ func try_special_skill() -> void:
 	if not _consume_mp(cost):
 		_trigger_mp_misfire(cost)
 		return
+	if is_air:
+		_air_special_used = true
+		_air_weak_used = true
+		_air_strong_used = true
 	if was_aiming:
 		var ap := get_aim_point(5.5)
 		var to_ap := ap - global_position
@@ -5573,7 +5615,7 @@ func _start_move(move: Dictionary, kind_tag: String) -> void:
 		_special_mode = "air_dive"
 	elif kind_tag == "air_c" and style_id == CharacterStyleData.StyleId.ESPER:
 		_special_mode = "esper_air_c"
-	elif kind_tag == "air_c" and (style_id == CharacterStyleData.StyleId.BRAWLER or body_morph_id == BODY_MORPH.BODY_AGILE) and not bool(_active_move.get("spawns_projectile", false)):
+	elif kind_tag == "air_c" and ((body_morph_id == "" and style_id == CharacterStyleData.StyleId.BRAWLER) or body_morph_id == BODY_MORPH.BODY_AGILE) and not bool(_active_move.get("spawns_projectile", false)):
 		_special_mode = "brawler_air_c"
 	_begin_attack_state()
 
@@ -5990,7 +6032,7 @@ func _process_attack(delta: float) -> void:
 			velocity.z = move_toward(velocity.z, knockback_vel.z, GROUND_STOP_DECEL * delta)
 	elif _special_mode == "air_dive":
 		if _attack_elapsed >= windup:
-			var horiz_dive := 9.8 if style_id == CharacterStyleData.StyleId.SPY else 3.0
+			var horiz_dive := 3.2 if body_morph_id != "" else (9.8 if style_id == CharacterStyleData.StyleId.SPY else 3.0)
 			velocity.x = facing_dir.x * horiz_dive
 			velocity.z = facing_dir.z * horiz_dive
 			velocity.y = -17.5
@@ -6365,9 +6407,9 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		while _multi_hit_stage < ac_hits and active_progress >= float(_multi_hit_stage) / float(ac_hits):
 			var is_fin_ac := (_multi_hit_stage == ac_hits - 1)
 			_multi_hit_stage += 1
-			if body_morph_id == BODY_MORPH.BODY_AGILE and not is_on_floor():
-				# Buoy agile fighter cleanly alongside juggled opponent during mid-air 3-hit Sanji kick flurry!
-				velocity.y = maxf(velocity.y, 3.8 if not is_fin_ac else 2.2)
+			if body_morph_id == BODY_MORPH.BODY_AGILE and not is_on_floor() and _attack_landed_this_move:
+				# Subtle anti-gravity cushion ONLY on actual hit (ZERO free upward hover on whiff!)
+				velocity.y = maxf(velocity.y, 1.3 if not is_fin_ac else 0.0)
 			_spawn_attack_vfx()
 			var sub_d := float(_active_move.get("damage", 3.2)) / float(ac_hits) if body_morph_id != "" else (1.7 if is_fin_ac else 1.5)
 			var sub_kbv := (float(_active_move.get("kb_vert", 4.8)) if is_fin_ac else 3.4) if body_morph_id != "" else (2.2 if is_fin_ac else 1.8)

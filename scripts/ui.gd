@@ -1495,29 +1495,29 @@ func _refresh_command_sheet() -> void:
 			_cmd_sheet_title_lbl.text = "[%s × %s]" % [str(bmeta.get("name", "날렵이")), w_short]
 		if _player.body_morph_id == BODY_MORPH.BODY_AGILE:
 			rows = [
-				{"key": "C → C → C → C", "move": "고속 지상 연타 (띄우기·다운 X)", "col": COL_TEXT},
-				{"key": "D+X / C→X / X2", "move": "상디식 수직 올려차기! (띄우기)", "col": COL_ORANGE},
+				{"key": "C → C → C → C", "move": "고속 지상 4연타 (띄우기·다운 X)", "col": COL_TEXT},
+				{"key": "D+X / C→X / X2", "move": "수직 올려차기! (적 수직 띄우기)", "col": COL_ORANGE},
 				{"key": "띄운 뒤 [V]", "move": "아쿠아 [V] 공중 추격! (파바방!)", "col": COL_CYAN},
 				{"key": "X (꾹 · D꾹)", "move": ch_lbl, "col": COL_GOLD},
-				{"key": "공중 V+C/V+X", "move": "공중 3연타 킥 → 뒤꿈치 바운딩!", "col": bcol},
+				{"key": "공중 V+C→V+X", "move": "점프당 1회 (3연타→바운딩 착지)", "col": bcol},
 				{"key": "Z+C/X/XC", "move": "선택형 공중 발차기 스킬 (MP)", "col": Color(0.76, 0.88, 1.0)},
 			]
 		elif _player.body_morph_id == BODY_MORPH.BODY_HEAVY:
 			rows = [
 				{"key": "X (꾹 · D꾹)", "move": "%s (가브+땅긁!)" % ch_lbl, "col": COL_GOLD},
-				{"key": "C → C → C", "move": "헤비 3연 → 슈퍼아머 대지 땅찍!", "col": COL_TEXT},
-				{"key": "X → X", "move": "슈아 땅찍 슬램 → 홈런 넉백!", "col": COL_ORANGE},
-				{"key": "점프 V+X", "move": "공중 수직 강하 땅찍! (크레이터)", "col": bcol},
+				{"key": "C → C → C", "move": "래리어트 → 무꿇! → 대지 땅찍!", "col": COL_TEXT},
+				{"key": "X → X", "move": "슈아 땅찍(땅긁) → 홈런 넉백!", "col": COL_ORANGE},
+				{"key": "점프 V+X", "move": "점프당 1회 바닥찍기 (땅긁!)", "col": bcol},
 				{"key": "대시 C / X", "move": "슈아 박치기 / 버서커 불도저!", "col": COL_CRIMSON},
 				{"key": "Z+C/X/XC", "move": "선택형 대지 분쇄 스킬 (MP)", "col": Color(0.76, 0.88, 1.0)},
 			]
 		else:
 			rows = [
-				{"key": "C4 / C→X / X2", "move": "수직 내려찍기 철권 바운딩(BOUNCE!)", "col": COL_TEXT},
+				{"key": "C4 / C→X / X2", "move": "수직 내려찍기 바닥 바운딩!", "col": COL_TEXT},
 				{"key": "X (꾹 · D꾹)", "move": "%s (가브+바운딩)" % ch_lbl, "col": COL_GOLD},
-				{"key": "X → X → X", "move": "그로기 → 바운딩 → 피니시 강타!", "col": COL_ORANGE},
-				{"key": "점프 V+C/V+X", "move": "공중 타격 → 공중 수직 바운딩!", "col": bcol},
-				{"key": "대시 C / X", "move": "그로기 돌파 / 대시 바운딩!", "col": COL_CYAN},
+				{"key": "X → X → X", "move": "무꿇 → 바운딩 → 화염 피니시!", "col": COL_ORANGE},
+				{"key": "점프 V+C/V+X", "move": "점프당 1회 (단타 OR 바운딩!)", "col": bcol},
+				{"key": "대시 C / X", "move": "대시 무꿇 / 대시 바운딩!", "col": COL_CYAN},
 				{"key": "Z+C/X/XC", "move": "선택형 바운딩 연계 스킬 (MP)", "col": Color(0.76, 0.88, 1.0)},
 			]
 	else:

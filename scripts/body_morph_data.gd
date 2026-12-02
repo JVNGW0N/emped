@@ -533,15 +533,15 @@ static func _build_agile() -> Dictionary:
 		"capsule_height": 1.72,
 		"rig_scale": Vector3(0.66, 1.05, 0.66),
 		"stats": {"str": 5, "tec": 9, "spd": 10, "jmp": 10, "def": 4},
-		"gimmick": "홀쭉 상디 발차기 · C=지상 연타 · 뛰어다니며 D+X/C→X 발차기 띄우기 → 수동 [V] 공중 추격!",
-		"desc": "초슬림 발차기 기동 파이터. C는 깔끔한 고속 연타, 뛰어다니며 쓰는 D+X·C→X·X2 수직 올려차기로 적을 띄운 뒤 직접 [V] 공중 3연타 킥!",
+		"gimmick": "[아쿠아기어·태권도] C=지상 4연타 · D+X/X꾹 올려차기 → [V] 공중 추격 → V+C→V+X (점프당 1회)!",
+		"desc": "아쿠아 기어·태권무도가 기반 초슬림 기동 파이터. C는 깔끔한 고속 연타, D+X·C→X·X꾹 수직 올려차기 후 [V] 공중 추격 → V+C(1회)→V+X(1회) 착지!",
 		"awk_title": "질풍 공중 각성!!",
 		"awk_color": col_c,
 		"morph_summary": [
-			"C연타(C1~C4) → 띄우기 없는 고속 발차기 연타! (중간 X 파생으로 띄우기!)",
-			"뛰어다니며 D+X / C→X / X2 / X꾹 → 상디식 수직 올려차기!! (→수동 [V] 추격!)",
-			"공중 V+C → 공중 3연타 발차기 · V+X → 공중 뒤꿈치 추가 바운딩!",
-			"스킬(Z+C/D+XC/Z+X/Z+XC) → 전원 발차기 공중 시동·바운딩 변형!",
+			"모델: 겟앰 [아쿠아 기어] + 로사 [태권무도가] (고속 기동 · 유한 공중 콤보!)",
+			"C1~C4 → 고속 지상 발차기 연타 (띄우기·다운 X) / D+C → 대시 슬라이딩 무꿇!",
+			"D+X / C→X / X2 / X꾹 → 수직 올려차기!! → [V] 아쿠아 물줄기 공중 추격!",
+			"공중(점프당 1회 제한) → V+C(3연타) → V+X(뒤꿈치 바운딩) 후 착지!",
 		],
 		"c_combo": [
 			_make_move("c1", "고속 로우 킥", 1.5, 0.058, 0.11, 0.17, 0.22, 0.0, 0.44, 1.94, col_c, {
@@ -661,15 +661,15 @@ static func _build_balanced() -> Dictionary:
 		"capsule_height": 1.75,
 		"rig_scale": Vector3(1.02, 1.00, 1.00),
 		"stats": {"str": 7, "tec": 7, "spd": 7, "jmp": 6, "def": 6},
-		"gimmick": "UFC 파이터 · 평타 C4/C→X/X꾹으로 바닥에 튕겨 패는 지상 바운딩 콤보!",
-		"desc": "맨몸 UFC 파이터 체형. 원투 타격 → 도끼 내려찍기 바운딩(BOUNCE!)으로 바닥에 튕긴 적을 지상에서 계속 추격!",
+		"gimmick": "[솔 배드가이·태권도 1진화] C4/C→X/X꾹 바닥 바운딩(BOUNCE!) → 지상 추격 정통 콤보!",
+		"desc": "솔 배드가이·태권무도가 1진화 기반 정통 UFC 밸런스 파이터. 4타 도끼 찍기 바운딩 후 지상에서 깔끔하게 이어 패는 정통 콤보!",
 		"awk_title": "UFC 화염 바운딩 각성!!",
 		"awk_color": col_r,
 		"morph_summary": [
-			"기본 평타(C4/C→X/X2) → UFC 도끼 내려찍기 (바닥 바운딩!!)",
-			"D꾹(X 꾹) → 가드파괴 바운딩 도끼 찍기! (바닥 튕김 후 추격!)",
-			"대시 X / 공중 X → 바운딩 강타 & 스카이 바운딩 찍기!",
-			"스킬(Z+C/D+XC/Z+X/Z+XC) → 전원 지상 바운딩 연계 변형!",
+			"모델: 로사 [솔 배드가이 · 태권도 1진화] (정통 4타 → 확정 바닥 바운딩!)",
+			"C1~C4 / C→X / X2 → 수직 도끼 내려찍기 바닥 바운딩(BOUNCE!!) 후 추격!",
+			"X꾹(D꾹) → 가드파괴 바닥 바운딩! / D+C → 대시 무꿇 / D+X → 대시 바운딩!",
+			"점프(1회 제한) → V+C 단타 견제 OR V+X 수직 바운딩 찍기!",
 		],
 		"c_combo": [
 			_make_move("c1", "UFC 원 잽", 1.9, 0.068, 0.11, 0.18, 0.24, 0.0, 0.46, 1.94, col_g, {
@@ -795,23 +795,24 @@ static func _build_heavy() -> Dictionary:
 		"capsule_height": 1.88,
 		"rig_scale": Vector3(1.44, 1.06, 1.44),
 		"stats": {"str": 10, "tec": 4, "spd": 3, "jmp": 4, "def": 10},
-		"gimmick": "초거구 헤비 · X꾹(세비지 D꾹)·X·C3로 땅바닥 파쇄 + 가브 + 땅긁 + 대형 넉백!",
-		"desc": "거대한 뱃살·떡대의 초중량 거구! 양팔을 머리 위로 치켜들었다가 땅바닥을 정통으로 찍어 가드 파괴·땅긁·압도적 한방 딜 보장!",
+		"gimmick": "[마이티 팔라딘·세비지 버서커] C2 무꿇→C3 땅찍 · X꾹 차징 가브+땅긁+초대형 넉백!",
+		"desc": "마이티 팔라딘·세비지 버서커 기반 초중량 거구! C2 무릎꿇리기→C3 슈아 대지 땅찍, X꾹 차징으로 가드파괴·다운 적 땅긁·압도적 한방 넉백!",
 		"awk_title": "버서커 타이탄 각성!!",
 		"awk_color": col_a,
 		"morph_summary": [
-			"D꾹(X 꾹) → 세비지 대지 찍기!! (머리 위 번쩍 → 땅파쇄 + 가브 + 땅긁!)",
-			"평타 C3 / X → 슈퍼아머 땅찍 슬램! (확정 고데미지 + 넉백!)",
-			"공중 V+X → 바디프레스 땅찍! (수직 강하 바닥 크레이터!)",
-			"스킬(Z+C/D+XC/Z+X/Z+XC) → 전원 땅찍·초대형 넉백 변형!",
+			"모델: 로사 [마이티 팔라딘 + 세비지 버서커] (무꿇 · 차징 땅찍 · 땅긁 · 대형 넉백!)",
+			"X꾹(D꾹) → 세비지 대지 파쇄!! (슈아 + 가드파괴 + 다운 적 땅긁 + 대형 넉백!)",
+			"C1→C2(무릎꿇리기!)→C3(슈아 대지 땅찍!) / X1→X2(홈런 넉백!)",
+			"점프(1회 제한) → V+X 점공 바디프레스 바닥찍기 (가브 + 다운 적 땅긁!)",
 		],
-		# Short, devastating 3-hit heavy chain (low combo dependence, huge single-hit return!)
+		# Faithful Mighty Paladin / Savage Berserker 3-hit chain: C1 swing -> C2 kneel stagger -> C3 hyper-armor ground slam!
 		"c_combo": [
 			_make_move("c1", "헤비 래리어트", 3.8, 0.118, 0.15, 0.27, 1.4, 0.0, 0.70, 2.30, col_a, {
 				"motion_style": "cross_right", "emit_socket": "right_hand", "step_in_impulse": 4.4, "melee_reach": 2.30, "hitstop_bonus": 0.018,
 			}),
-			_make_move("c2", "양손 해머 강타", 4.8, 0.128, 0.16, 0.28, 2.6, 0.0, 0.78, 2.38, col_f, {
-				"motion_style": "cross_right", "emit_socket": "left_hand", "step_in_impulse": 5.0, "melee_reach": 2.38, "hitstop_bonus": 0.022,
+			_make_move("c2", "팔라딘 무꿇 해머!", 4.8, 0.124, 0.16, 0.26, 0.55, 0.0, 0.88, 2.40, col_f, {
+				"kneel_stagger": true, "fighter_hit_reaction": "kneel",
+				"motion_style": "cross_right", "emit_socket": "left_hand", "step_in_impulse": 5.0, "melee_reach": 2.40, "hitstop_bonus": 0.022,
 			}),
 			_make_move("c3", "세비지 대지 땅찍!!", 7.8, 0.155, 0.22, 0.36, 12.6, 5.4, 1.00, 2.95, col_f, {
 				"breaks_guard": true, "causes_knockdown": true, "causes_bounce": true, "bounce_vy": 7.4,
@@ -984,8 +985,9 @@ static func _apply_weapon_morph(cfg: Dictionary, body_id: String, weapon_id: Str
 					_make_move("c1", "헤비급 크로스 훅", 4.2, 0.114, 0.15, 0.26, 1.6, 0.0, 0.72, 2.36, col_p, {
 						"motion_style": "cross_right", "emit_socket": "right_hand", "step_in_impulse": 4.6, "melee_reach": 2.36, "hitstop_bonus": 0.020,
 					}),
-					_make_move("c2", "더블 보디 해머", 5.2, 0.124, 0.16, 0.28, 2.8, 0.0, 0.80, 2.42, col_a, {
-						"motion_style": "cross_right", "emit_socket": "left_hand", "step_in_impulse": 5.2, "melee_reach": 2.42, "hitstop_bonus": 0.024,
+					_make_move("c2", "팔라딘 무꿇 보디!", 5.2, 0.122, 0.16, 0.26, 0.55, 0.0, 0.88, 2.44, col_a, {
+						"kneel_stagger": true, "fighter_hit_reaction": "kneel",
+						"motion_style": "cross_right", "emit_socket": "left_hand", "step_in_impulse": 5.2, "melee_reach": 2.44, "hitstop_bonus": 0.024,
 					}),
 					_make_move("c3", "양손 글러브 대지 땅찍!!", 8.4, 0.152, 0.22, 0.36, 13.4, 5.6, 1.02, 3.05, col_a, {
 						"breaks_guard": true, "causes_knockdown": true, "causes_bounce": true, "bounce_vy": 7.6,
@@ -1141,8 +1143,9 @@ static func _apply_weapon_morph(cfg: Dictionary, body_id: String, weapon_id: Str
 					_make_move("c1", "거구 대검 횡베기", 4.5, 0.118, 0.16, 0.27, 1.8, 0.0, 0.74, 2.75, col_p, {
 						"motion_style": "sword_slash_right", "emit_socket": "weapon_tip", "step_in_impulse": 4.8, "melee_reach": 2.75, "hitstop_bonus": 0.022,
 					}),
-					_make_move("c2", "거구 대검 역강타", 5.5, 0.128, 0.16, 0.29, 3.0, 0.0, 0.82, 2.82, col_a, {
-						"motion_style": "sword_slash_left", "emit_socket": "weapon_tip", "step_in_impulse": 5.4, "melee_reach": 2.82, "hitstop_bonus": 0.026,
+					_make_move("c2", "세비지 무꿇 역강타!", 5.5, 0.124, 0.16, 0.27, 0.60, 0.0, 0.90, 2.84, col_a, {
+						"kneel_stagger": true, "fighter_hit_reaction": "kneel",
+						"motion_style": "sword_slash_left", "emit_socket": "weapon_tip", "step_in_impulse": 5.4, "melee_reach": 2.84, "hitstop_bonus": 0.026,
 					}),
 					_make_move("c3", "양손 대검 대지 찍기!!", 8.8, 0.156, 0.23, 0.37, 14.0, 5.8, 1.04, 3.35, col_a, {
 						"breaks_guard": true, "causes_knockdown": true, "causes_bounce": true, "bounce_vy": 7.6,
