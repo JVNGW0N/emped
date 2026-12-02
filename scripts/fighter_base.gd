@@ -4671,7 +4671,7 @@ func try_aim_strong() -> void:
 		_active_move = {"id": "a_b_chidori", "label": "치도리 · 뇌절 관통!", "damage": 6.0, "windup": 0.10, "active": 0.22, "recovery": 0.28, "kb_horiz": 16.5, "kb_vert": 5.0, "hitstun": 0.88, "radius": 2.8, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.28, 0.82, 1.0)}
 	elif accessory_id == CharacterStyleData.AccessoryId.WIND_KATANA:
 		_special_mode = "aim_zoro_tatsumaki"
-		_active_move = {"id": "a_b_tatsumaki", "label": "삼도류 · 용권(龍卷)!", "damage": 5.6, "windup": 0.12, "active": 0.20, "recovery": 0.28, "kb_horiz": 7.0, "kb_vert": 12.2, "hitstun": 0.92, "radius": 3.6, "is_strong_mp": false, "opens_chase": true, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.22, 0.94, 0.62)}
+		_active_move = {"id": "a_b_tatsumaki", "label": "삼도류 · 용권(龍卷)!", "damage": 5.6, "windup": 0.12, "active": 0.20, "recovery": 0.28, "kb_horiz": 7.0, "kb_vert": 12.2, "hitstun": 0.92, "radius": 3.4, "is_strong_mp": false, "opens_chase": true, "spawns_projectile": false, "causes_knockdown": true, "fx_color": Color(0.22, 0.94, 0.62)}
 	elif accessory_id == CharacterStyleData.AccessoryId.RUBBER_FIST:
 		_special_mode = "aim_rubber_bazooka"
 		_active_move = {"id": "a_b_bazooka", "label": "고무고무 바주카!", "damage": 6.2, "windup": 0.15, "active": 0.20, "recovery": 0.30, "kb_horiz": 23.0, "kb_vert": 6.5, "hitstun": 0.92, "radius": 3.4, "is_strong_mp": false, "opens_chase": false, "spawns_projectile": false, "breaks_guard": true, "causes_knockdown": true, "fx_color": Color(0.96, 0.18, 0.24)}
@@ -5215,17 +5215,13 @@ func _begin_attack_state() -> void:
 
 	var aim_def := 5.5
 	match _special_mode:
-		"aim_flame_storm", "aim_zoro_tatsumaki", "aim_gravity_smash":
-			aim_def = 4.2
 		"aim_law_shambles", "law_gamma_knife":
 			aim_def = 4.8
 		"aim_shadow_clone":
 			aim_def = 5.0
-		"kaido_demolition_gust":
-			aim_def = 5.2
 		"pain_chibaku":
 			aim_def = 5.8
-		"rasenshuriken", "aim_lux_e", "aim_zed_q":
+		"rasenshuriken", "aim_zed_q":
 			aim_def = 6.0
 		"aim_leesin_q2":
 			aim_def = 6.5
@@ -5233,7 +5229,21 @@ func _begin_attack_state() -> void:
 		_locked_aim_point = get_aim_point(3.6) if _aim_was_active else global_position
 	else:
 		_locked_aim_point = get_aim_point(aim_def)
+	if absf(_locked_aim_point.y - global_position.y) <= 1.2:
+		_locked_aim_point.y = global_position.y
 	_has_locked_aim_point = true
+
+	var tm_chk := _get_move_hitbox_metrics(_active_move, _special_mode)
+	var is_remote_aim_aoe := (
+		str(tm_chk.get("shape", "")) == "aoe"
+		and str(tm_chk.get("center_mode", "")) == "aim"
+		and mv_id.begins_with("a_b_")
+	)
+	if is_remote_aim_aoe:
+		# Principle B safety guard: any remaining aim-targeted ground AoE must telegraph >= 0.44s!
+		var spd_chk := maxf(float(style_cfg.get("atk_speed_mult", 1.0)) * (1.0 + pve_cdr * 0.45), 0.25)
+		var min_raw_w := (0.45 * spd_chk) / ATTACK_TEMPO_SCALE
+		_active_move["windup"] = maxf(float(_active_move.get("windup", 0.45)), min_raw_w)
 
 	# LoL Polar-UV Ground Telegraph during windup calibrated 1:1 with _get_move_hitbox_metrics!
 	if (
@@ -5241,16 +5251,16 @@ func _begin_attack_state() -> void:
 			"flame_emperor", "rasenshuriken", "naruto_bijuu_beam", "lightning_kirin",
 			"magma_meteor_rain", "ice_age", "light_yasakani", "aim_flame_storm",
 			"aim_zoro_tatsumaki", "aim_gravity_smash", "law_gamma_knife",
-			"aim_itachi_amaterasu", "pain_chibaku", "aim_lux_e",
-			"kaido_flaming_dragon", "kaido_ragnaraku", "kaido_demolition_gust",
+			"pain_chibaku", "kaido_flaming_dragon", "kaido_ragnaraku",
 			"custom_zx_flame_pillar", "custom_zxc_aura_burst", "custom_zxc_energy_orb",
 			"custom_zxc_meteor_slam", "custom_zxc_zero_shockwave",
 			"awk_gravity_blackhole", "awk_gravity_earthshatter", "awk_gravity_meteor_impact",
-			"awk_leesin_thunder_resonate", "awk_zed_galaxy_mark", "awk_lux_singularity"
+			"awk_leesin_thunder_resonate", "awk_zed_galaxy_mark"
 		]
-		or (is_awk_skill and str(_active_move.get("shape", "")) == "aoe")
+		or is_remote_aim_aoe
+		or (is_awk_skill and str(_active_move.get("shape", "")) == "aoe" and _special_mode != "awk_lux_singularity")
 	):
-		var tm := _get_move_hitbox_metrics(_active_move, _special_mode)
+		var tm := tm_chk
 		var tele_pos := _locked_aim_point
 		if _special_mode == "naruto_bijuu_beam":
 			tele_pos = global_position + facing_dir * (float(tm["length"]) * 0.5)
@@ -5260,7 +5270,7 @@ func _begin_attack_state() -> void:
 			tele_pos = global_position
 		var tele_rad := float(tm["eff_radius"])
 		var spd_m: float = maxf(float(style_cfg.get("atk_speed_mult", 1.0)), 0.1)
-		var tele_dur: float = maxf(0.16, float(_active_move.get("windup", 0.16)) / spd_m + 0.08)
+		var tele_dur: float = maxf(0.16, (float(_active_move.get("windup", 0.16)) * ATTACK_TEMPO_SCALE) / spd_m + 0.08)
 		var tele_col: Color = _active_move.get("fx_color", Color(1.0, 0.35, 0.15))
 		VfxHelper.spawn_ground_telegraph(vfx_parent, tele_pos, tele_rad, tele_col, tele_dur)
 
@@ -5421,10 +5431,12 @@ func _process_attack(delta: float) -> void:
 				rush_v = 19.0
 				if _special_mode in ["shanks_kamusari", "light_kick_beam", "sasuke_lightning_dash", "awk_cyber_dimension", "awk_cyber_overdrive_dash"]:
 					rush_v = 24.0
-				elif _special_mode in ["aim_chidori", "zoro_sanzen_sekai", "aim_light_sword", "aim_yasuo_e", "zoro_asura_dash", "zed_shadow_dash", "shanks_charge", "luffy_jet_rifle", "awk_yasuo_gale_twin", "awk_yasuo_hellfire_dash", "awk_leesin_dragon_rush", "awk_zed_nebula_dash", "awk_lux_prism_rush"]:
+				elif _special_mode in ["zoro_sanzen_sekai", "zoro_asura_dash", "zed_shadow_dash", "shanks_charge", "luffy_jet_rifle", "awk_yasuo_gale_twin", "awk_yasuo_hellfire_dash", "awk_leesin_dragon_rush", "awk_zed_nebula_dash", "awk_lux_prism_rush"]:
 					rush_v = 22.0
-				elif _special_mode in ["aim_law_radio", "law_takt_surge", "kaido_ragnaraku"]:
+				elif _special_mode in ["law_takt_surge", "kaido_ragnaraku"]:
 					rush_v = 20.0
+				elif _special_mode in ["aim_chidori", "aim_light_sword", "aim_yasuo_e", "aim_law_radio", "aim_rasengan", "aim_ice_time"]:
+					rush_v = 18.0
 				elif _special_mode == "kaido_flaming_dragon":
 					rush_v = 14.5
 				elif bool(_active_move.get("awakened_skill", false)):
@@ -5889,7 +5901,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 
 	if _special_mode == "aim_chidori":
 		# Sasuke/Kakashi Chidori: zigzag 3D lightning bolts + high-speed guard-breaking pierce!
-		var ch_raw := 2.8
+		var ch_raw := 2.5
 		var ch_off := ch_raw * 0.55
 		var ch_eff := ch_raw * 0.72 + 0.5
 		if _multi_hit_stage < 4 and active_progress >= float(_multi_hit_stage) / 4.0:
@@ -5934,7 +5946,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 
 	if _special_mode == "aim_rasengan":
 		# Naruto Rasengan rush + swirling spiral chakra dome detonation 1:1 at hit center!
-		var r_raw := 2.8
+		var r_raw := 2.5
 		var r_off := r_raw * 0.55
 		var r_eff := r_raw * 0.72 + 0.5
 		if _multi_hit_stage < 3 and active_progress >= float(_multi_hit_stage) / 3.0:
@@ -5980,7 +5992,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 			_multi_hit_stage += 1
 			VfxHelper.spawn_foot_dust(vfx_parent, global_position + Vector3(0.0, 0.16, 0.0), Color(0.55, 0.96, 1.0))
 		if not _attack_hit_done:
-			var it_raw := float(_active_move.get("radius", 2.9))
+			var it_raw := 2.5
 			var it_off := it_raw * 0.55
 			var it_eff := it_raw * 0.72 + 0.5
 			var landed := _perform_melee_check(it_raw, float(_active_move.get("damage", 4.5)), _active_move["kb_horiz"], _active_move["kb_vert"], minf(float(_active_move["hitstun"]), 1.15), false, false, _active_move["fx_color"], true, false, FREEZE_MAX_DURATION)
@@ -5995,7 +6007,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 	if _special_mode == "aim_light_sword":
 		# Kizaru Ama-no-Murakumo: 3-hit light-speed golden prism slashes calibrated 1:1!
 		var ls_sc := _get_awakened_dmg_scale(5.8)
-		var ls_raw := 3.3
+		var ls_raw := 2.5
 		var ls_off := ls_raw * 0.55
 		var ls_eff := ls_raw * 0.72 + 0.5
 		while _multi_hit_stage < 3 and active_progress >= float(_multi_hit_stage) / 3.0:
@@ -6036,7 +6048,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 
 	if _special_mode == "aim_law_radio":
 		# Law Radio Knife: high-speed dash + electric green-cyan guard-break slash 1:1 synced!
-		var lr_raw := 3.0
+		var lr_raw := 2.5
 		var lr_off := lr_raw * 0.55
 		var lr_eff := lr_raw * 0.72 + 0.5
 		if _multi_hit_stage < 3 and active_progress >= float(_multi_hit_stage) / 3.0:
@@ -6082,7 +6094,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 
 	if _special_mode == "aim_yasuo_e":
 		# LoL Yasuo Sweeping Blade (E): rapid cyan dash-through slash calibrated 1:1!
-		var ye_raw := 3.0
+		var ye_raw := 2.5
 		var ye_off := ye_raw * 0.55
 		var ye_eff := ye_raw * 0.72 + 0.5
 		if _multi_hit_stage < 3 and active_progress >= float(_multi_hit_stage) / 3.0:
@@ -6261,21 +6273,16 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		return
 
 	if _special_mode == "kaido_demolition_gust":
-		var gm := _get_move_hitbox_metrics(_active_move, "kaido_demolition_gust")
-		var gp := _get_locked_aim_point(float(gm["aim_default"]))
-		var g_rad := float(gm["eff_radius"])
-		VfxHelper.spawn_dragon_twister(vfx_parent, gp, g_rad * 0.62, 5.6, Color(0.52, 0.30, 1.0), 0.65)
-		for deg in [-24.0, -12.0, 0.0, 12.0, 24.0]:
-			var b_dir := facing_dir.rotated(Vector3.UP, deg_to_rad(deg))
-			var col_b := Color(0.35, 0.92, 0.98) if int(absf(deg)) == 12 else Color(0.72, 0.28, 1.0)
-			VfxHelper.spawn_slash_arc_exact(vfx_parent, gp + Vector3(0.0, 1.15, 0.0), b_dir, col_b, g_rad, 0.28, deg, "wind_blade")
-		VfxHelper.spawn_haki_lightning(vfx_parent, gp + Vector3(0.0, 1.0, 0.0), g_rad, 10, 0.44)
-		VfxHelper.spawn_shockwave_ring_exact(vfx_parent, gp + Vector3(0.0, 0.16, 0.0), Color(0.68, 0.24, 1.0), g_rad, 0.34)
+		# Kaido Demolition Gust: launches a visible flying dragon-gust tornado projectile along facing_dir!
+		var gust_rad := 3.4
+		var muzzle_p := global_position + Vector3(0.0, 1.05, 0.0) + facing_dir * 1.4
+		VfxHelper.spawn_slash_arc_exact(vfx_parent, muzzle_p, facing_dir, Color(0.28, 0.94, 0.98), 2.4, 0.24, 18.0, "wind_blade")
+		VfxHelper.spawn_shockwave_ring_exact(vfx_parent, global_position + Vector3(0.0, 0.16, 0.0) + facing_dir * 1.2, Color(0.68, 0.24, 1.0), 2.2, 0.26)
 		SfxHelper.play(vfx_parent, "guard_break", -3.0, 0.78)
 		if camera_rig:
-			camera_rig.add_shake(0.72)
-			camera_rig.add_fov_punch(5.2)
-		_perform_aoe_at(gp, g_rad, float(_active_move.get("damage", 6.2)), 19.0, 7.6, 0.96, false, Color(0.68, 0.24, 1.0), true, true)
+			camera_rig.add_shake(0.55)
+			camera_rig.add_fov_punch(4.2)
+		_spawn_custom_projectile(CombatProjectile.ProjKind.TORNADO_MINI, facing_dir, 21.5, 1.15, float(_active_move.get("damage", 6.2)), 19.0, 7.6, 0.96, true, 0.0, true, 0.0, gust_rad, "kaido_gust", 0.52, false)
 		return
 
 	if _special_mode == "naruto_bijuu_beam":
@@ -6386,18 +6393,16 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		return
 
 	if _special_mode == "aim_itachi_amaterasu":
-		# Itachi Amaterasu: 1:1 3.5m black flames + ring + AoE!
-		var am := _get_move_hitbox_metrics(_active_move, "aim_itachi_amaterasu")
-		var target_p := _get_locked_aim_point(float(am["aim_default"]))
-		var a_rad := float(am["eff_radius"])
-		VfxHelper.spawn_black_flames(vfx_parent, target_p, a_rad, 1.10)
-		VfxHelper.spawn_amaterasu_flames(vfx_parent, target_p, a_rad * 0.94, 1.05)
-		VfxHelper.spawn_shockwave_ring_exact(vfx_parent, target_p + Vector3(0.0, 0.16, 0.0), Color(0.95, 0.12, 0.16), a_rad, 0.28)
+		# Itachi Amaterasu: forward surging black-flame projectile (NO instant underfoot teleport!)
+		var a_rad := 3.2
+		var muzzle_p := global_position + Vector3(0.0, 0.95, 0.0) + facing_dir * 1.1
+		VfxHelper.spawn_burst(vfx_parent, muzzle_p, Color(0.95, 0.12, 0.16), 0.36, 2.0, 0.24)
+		VfxHelper.spawn_shockwave_ring_exact(vfx_parent, global_position + Vector3(0.0, 0.16, 0.0) + facing_dir * 1.1, Color(0.95, 0.12, 0.16), 2.0, 0.24)
 		SfxHelper.play(vfx_parent, "guard_break", -4.0, 0.90)
 		if camera_rig:
-			camera_rig.add_shake(0.65)
-			camera_rig.add_fov_punch(4.5)
-		_perform_aoe_at(target_p, a_rad, float(_active_move.get("damage", 6.0)), 12.0, 6.2, 0.94, false, Color(0.95, 0.12, 0.16), true, true)
+			camera_rig.add_shake(0.52)
+			camera_rig.add_fov_punch(4.0)
+		_spawn_custom_projectile(CombatProjectile.ProjKind.FIRE_BALL, facing_dir, 20.5, 1.10, float(_active_move.get("damage", 6.0)), 12.0, 6.2, 0.94, true, 0.0, true, 0.0, a_rad, "amaterasu", 0.52, false)
 		return
 
 	if _special_mode == "itachi_susanoo":
@@ -6618,18 +6623,16 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		return
 
 	if _special_mode == "aim_lux_e":
-		# LoL Lux Lucent Singularity (E): 1:1 4.0m prismatic AoE detonation!
-		var em := _get_move_hitbox_metrics(_active_move, "aim_lux_e")
-		var e_rad := float(em["eff_radius"])
-		var target_p := _get_locked_aim_point(float(em["aim_default"]))
-		VfxHelper.spawn_double_shell_orb(vfx_parent, target_p + Vector3(0.0, 0.9, 0.0), e_rad, Color(1.0, 1.0, 0.92), Color(1.0, 0.88, 0.30), 0.48)
-		VfxHelper.spawn_floor_decal(vfx_parent, target_p, e_rad, "light", 2.4)
-		VfxHelper.spawn_shockwave_ring_exact(vfx_parent, target_p + Vector3(0.0, 0.16, 0.0), Color(1.0, 0.95, 0.45), e_rad, 0.32)
+		# LoL Lux Lucent Singularity (E): throws visible golden light orb projectile -> 3.6m prismatic AoE!
+		var e_rad := 3.6
+		var muzzle_p := global_position + Vector3(0.0, 0.95, 0.0) + facing_dir * 1.1
+		VfxHelper.spawn_burst(vfx_parent, muzzle_p, Color(1.0, 0.94, 0.42), 0.38, 2.2, 0.24)
+		VfxHelper.spawn_shockwave_ring_exact(vfx_parent, global_position + Vector3(0.0, 0.16, 0.0) + facing_dir * 1.1, Color(1.0, 0.95, 0.45), 2.1, 0.24)
 		SfxHelper.play(vfx_parent, "guard_break", -4.0, 1.35)
 		if camera_rig:
-			camera_rig.add_shake(0.62)
-			camera_rig.add_fov_punch(4.8)
-		_perform_aoe_at(target_p, e_rad, float(_active_move.get("damage", 5.8)), 16.0, 6.4, 0.88, false, Color(1.0, 0.94, 0.42), true, true)
+			camera_rig.add_shake(0.50)
+			camera_rig.add_fov_punch(4.0)
+		_spawn_custom_projectile(CombatProjectile.ProjKind.ESPER_WAVE, facing_dir, 19.5, 1.10, float(_active_move.get("damage", 5.8)), 16.0, 6.4, 0.88, true, 0.0, true, 0.0, e_rad, "lux_singularity", 0.54, false)
 		return
 
 	if _special_mode == "lux_final_spark":
@@ -6666,21 +6669,15 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		return
 
 	if _special_mode == "aim_magma_eruption":
-		# Akainu Dai Funka: 1:1 9.2m x 1.85m guard-breaking colossal magma fist!
-		var em := _get_move_hitbox_metrics(_active_move, "aim_magma_eruption")
-		var e_len := float(em["length"])
-		var e_wid := float(em["half_width"])
+		# Akainu Dai Funka: launches a giant flying molten magma fist projectile (NO instant 9.2m hitscan!)
 		var p_origin := _get_attack_emit_transform().origin
-		var e_fwd := clampf((p_origin - global_position).dot(facing_dir), 0.0, e_len * 0.4)
-		var f_rad := clampf(e_wid * 0.58, 0.78, 1.12)
-		VfxHelper.spawn_magma_fist(vfx_parent, p_origin, facing_dir, maxf(1.5, e_len - e_fwd - f_rad), f_rad, 0.52)
-		VfxHelper.spawn_shockwave_ring_exact(vfx_parent, p_origin + facing_dir * 2.4, Color(1.0, 0.22, 0.03), e_wid, 0.32)
+		VfxHelper.spawn_magma_fist(vfx_parent, p_origin, facing_dir, 2.2, 0.78, 0.34)
+		VfxHelper.spawn_shockwave_ring_exact(vfx_parent, global_position + Vector3(0.0, 0.16, 0.0) + facing_dir * 1.4, Color(1.0, 0.22, 0.03), 2.2, 0.28)
 		SfxHelper.play(vfx_parent, "guard_break", -3.0, 0.72)
 		if camera_rig:
-			camera_rig.add_shake(0.75)
-			camera_rig.add_fov_punch(5.5)
-			camera_rig.trigger_impact_frame(2, Color(1.0, 0.22, 0.03), 0.22)
-		_perform_line_pierce(e_len, e_wid, float(_active_move.get("damage", 6.4)), 21.5, 6.8, 0.94, Color(1.0, 0.22, 0.03), true, true)
+			camera_rig.add_shake(0.58)
+			camera_rig.add_fov_punch(4.5)
+		_spawn_custom_projectile(CombatProjectile.ProjKind.FIRE_BALL, facing_dir, 21.0, 1.15, float(_active_move.get("damage", 6.4)), 21.5, 6.8, 0.94, true, 0.0, true, 0.0, 2.6, "magma_eruption", 0.50, false)
 		return
 
 	if _special_mode == "aim_ice_partisan":
@@ -6830,11 +6827,12 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		return
 
 	if _special_mode == "aim_zoro_tatsumaki":
-		# Zoro Tatsumaki: 1:1 3.6m vortex pillar & ring!
+		# Zoro Tatsumaki: 1:1 3.4m front vortex pillar (1.4m forward along facing_dir, NO enemy-feet teleport!)
 		var tm := _get_move_hitbox_metrics(_active_move, "aim_zoro_tatsumaki")
 		var t_rad := float(tm["eff_radius"])
-		var pos := _get_locked_aim_point(float(tm["aim_default"]))
-		VfxHelper.spawn_flame_pillar(vfx_parent, pos, 6.2, t_rad, Color(0.22, 0.96, 0.62), 0.52)
+		var pos := global_position + facing_dir * float(tm["center_offset"])
+		VfxHelper.spawn_dragon_twister(vfx_parent, pos, t_rad * 0.62, 5.2, Color(0.22, 0.96, 0.62), 0.54)
+		VfxHelper.spawn_slash_arc_exact(vfx_parent, pos + Vector3(0.0, 1.0, 0.0), facing_dir, Color(0.22, 0.96, 0.62), t_rad, 0.26, 26.0, "wind_blade")
 		VfxHelper.spawn_shockwave_ring_exact(vfx_parent, pos + Vector3(0.0, 0.18, 0.0), Color(0.22, 0.96, 0.62), t_rad, 0.30)
 		SfxHelper.play(vfx_parent, "dash", -5.0, 0.78)
 		_perform_aoe_at(pos, t_rad, float(_active_move.get("damage", 5.6)), 7.0, 12.2, 0.92, false, Color(0.22, 0.94, 0.62), false, true, 0.0, false, 8.0, true)
@@ -6889,17 +6887,17 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		return
 
 	if _special_mode == "aim_flame_storm":
-		# Ace Fire Pillar: 1:1 3.2m pillar & ring!
+		# Ace Fire Pillar: 1:1 2.9m front pillar (2.5m forward along facing_dir, NO enemy-feet teleport!)
 		var fsm := _get_move_hitbox_metrics(_active_move, "aim_flame_storm")
 		var fs_rad := float(fsm["eff_radius"])
-		var p_pos := _get_locked_aim_point(float(fsm["aim_default"]))
+		var p_pos := global_position + facing_dir * float(fsm["center_offset"])
 		VfxHelper.spawn_flame_pillar(vfx_parent, p_pos, 6.0, fs_rad, Color(1.0, 0.34, 0.06), 0.52)
 		VfxHelper.spawn_shockwave_ring_exact(vfx_parent, p_pos + Vector3(0.0, 0.15, 0.0), Color(1.0, 0.55, 0.12), fs_rad, 0.28)
 		_perform_aoe_at(p_pos, fs_rad, float(_active_move.get("damage", 5.6)), 8.0, 11.5, 0.88, false, Color(1.0, 0.35, 0.08), false, true, 0.0, false, 8.0, true)
 		return
 
 	if _special_mode == "aim_cyber_laser":
-		_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, facing_dir, 34.0, 1.55, float(_active_move.get("damage", 5.8)), 15.5, 3.6, 0.72, true, 0.0)
+		_spawn_custom_projectile(CombatProjectile.ProjKind.CYBER_WAVE, facing_dir, 22.0, 1.45, float(_active_move.get("damage", 5.8)), 15.5, 3.6, 0.72, true, 0.0, false, 0.0, 0.0, "", 0.68, false)
 		VfxHelper.spawn_slash_arc_exact(vfx_parent, global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 1.4, facing_dir, Color(0.15, 0.98, 1.0), 2.4, 0.24, 10.0, "shadow_cyber")
 		return
 
@@ -7016,23 +7014,23 @@ const SPECIAL_HITBOX_SPECS := {
 	"rasenshuriken": {"shape": "aoe", "radius": 4.6, "center_mode": "aim", "aim_default": 6.0},
 	"lightning_kirin": {"shape": "aoe", "radius": 3.8, "center_mode": "aim", "aim_default": 5.5},
 	"magma_meteor_rain": {"shape": "aoe", "radius": 4.5, "center_mode": "aim", "aim_default": 4.8},
-	"kaido_demolition_gust": {"shape": "aoe", "radius": 4.5, "center_mode": "aim", "aim_default": 5.2},
+	"kaido_demolition_gust": {"shape": "melee", "radius": 3.4},
 	"ice_age": {"shape": "aoe", "radius": 4.0, "center_mode": "aim", "aim_default": 3.6},
 	"light_yasakani": {"shape": "aoe", "radius": 4.2, "center_mode": "aim", "aim_default": 5.5},
-	"aim_flame_storm": {"shape": "aoe", "radius": 2.9, "center_mode": "aim", "aim_default": 4.2},
-	"aim_zoro_tatsumaki": {"shape": "aoe", "radius": 3.6, "center_mode": "aim", "aim_default": 4.2},
+	"aim_flame_storm": {"shape": "aoe", "radius": 2.9, "center_mode": "front", "front_offset": 2.5},
+	"aim_zoro_tatsumaki": {"shape": "aoe", "radius": 3.4, "center_mode": "front", "front_offset": 1.4},
 	"aim_shadow_clone": {"shape": "aoe", "radius": 3.0, "center_mode": "aim", "aim_default": 5.0},
 	"aim_gravity_smash": {"shape": "aoe", "radius": 4.2, "center_mode": "front", "front_offset": 1.8},
 	"aim_gravity_pull": {"shape": "aoe", "radius": 4.6, "center_mode": "aim", "aim_default": 4.2},
 	"law_gamma_knife": {"shape": "aoe", "radius": 5.2, "center_mode": "aim", "aim_default": 4.8},
-	"aim_itachi_amaterasu": {"shape": "aoe", "radius": 3.5, "center_mode": "aim", "aim_default": 5.5},
+	"aim_itachi_amaterasu": {"shape": "melee", "radius": 3.2},
 	"pain_chibaku": {"shape": "aoe", "radius": 4.8, "center_mode": "aim", "aim_default": 5.8},
 	"aim_pain_bansho": {"shape": "aoe", "radius": 5.2, "center_mode": "aim", "aim_default": 5.5},
 	"aim_pain_shinra": {"shape": "aoe", "radius": 4.8, "center_mode": "self"},
 	"aim_shanks_haki": {"shape": "aoe", "radius": 4.6, "center_mode": "self"},
 	"aim_leesin_e": {"shape": "aoe", "radius": 3.8, "center_mode": "self"},
 	"aim_zed_e": {"shape": "aoe", "radius": 3.5, "center_mode": "self"},
-	"aim_lux_e": {"shape": "aoe", "radius": 4.0, "center_mode": "aim", "aim_default": 6.0},
+	"aim_lux_e": {"shape": "melee", "radius": 3.6},
 	"zed_death_mark": {"shape": "aoe", "radius": 4.2, "center_mode": "aim", "aim_default": 5.5},
 	"kaido_thunder_bagua": {"shape": "aoe", "radius": 4.5, "center_mode": "self"},
 	"kaido_flaming_dragon": {"shape": "aoe", "radius": 4.6, "center_mode": "front", "front_offset": 1.1},
@@ -7049,22 +7047,22 @@ const SPECIAL_HITBOX_SPECS := {
 	"aim_lux_q": {"shape": "line", "length": 9.0, "width": 1.15},
 	"lux_final_spark": {"shape": "line", "length": 14.0, "width": 2.05},
 	"aim_magma_meigo": {"shape": "line", "length": 8.0, "width": 1.40},
-	"aim_magma_eruption": {"shape": "line", "length": 9.2, "width": 1.85},
+	"aim_magma_eruption": {"shape": "melee", "radius": 2.6},
 	"aim_light_yata": {"shape": "line", "length": 7.6, "width": 1.15},
 	"aim_fireball": {"shape": "line", "length": 7.2, "width": 1.15},
 	"aim_rubber_pistol": {"shape": "line", "length": 8.2, "width": 1.10},
-	"aim_rubber_bazooka": {"shape": "line", "length": 6.6, "width": 1.45},
+	"aim_rubber_bazooka": {"shape": "line", "length": 5.2, "width": 1.45},
 	"leesin_dragon_kick": {"shape": "melee", "radius": 3.6},
 	"rubber_gatling": {"shape": "melee", "radius": 4.4},
-	"aim_chidori": {"shape": "melee", "radius": 2.8},
+	"aim_chidori": {"shape": "melee", "radius": 2.5},
 	"zoro_sanzen_sekai": {"shape": "melee", "radius": 3.4},
-	"aim_rasengan": {"shape": "melee", "radius": 2.8},
-	"aim_ice_time": {"shape": "melee", "radius": 2.9},
-	"aim_light_sword": {"shape": "melee", "radius": 3.3},
-	"aim_law_radio": {"shape": "melee", "radius": 3.0},
+	"aim_rasengan": {"shape": "melee", "radius": 2.5},
+	"aim_ice_time": {"shape": "melee", "radius": 2.5},
+	"aim_light_sword": {"shape": "melee", "radius": 2.5},
+	"aim_law_radio": {"shape": "melee", "radius": 2.5},
 	"aim_law_shambles": {"shape": "melee", "radius": 2.9},
 	"shanks_kamusari": {"shape": "melee", "radius": 3.8},
-	"aim_yasuo_e": {"shape": "melee", "radius": 3.0},
+	"aim_yasuo_e": {"shape": "melee", "radius": 2.5},
 	"yasuo_last_breath": {"shape": "melee", "radius": 3.6},
 	"aim_hiraishin": {"shape": "melee", "radius": 2.6},
 	"flame_rush": {"shape": "melee", "radius": 2.45},
@@ -7073,7 +7071,7 @@ const SPECIAL_HITBOX_SPECS := {
 	"kaido_ragnaraku": {"shape": "melee", "radius": 3.4},
 	"custom_zc_elastic_punch": {"shape": "line", "length": 7.6, "width": 1.10},
 	"custom_zx_ice_wave": {"shape": "line", "length": 7.8, "width": 1.45},
-	"custom_zx_flame_pillar": {"shape": "aoe", "radius": 3.1, "center_mode": "aim", "aim_default": 4.6},
+	"custom_zx_flame_pillar": {"shape": "aoe", "radius": 3.1, "center_mode": "front", "front_offset": 2.4},
 	"custom_zxc_aura_burst": {"shape": "aoe", "radius": 4.0, "center_mode": "self"},
 	"custom_zxc_energy_orb": {"shape": "aoe", "radius": 4.4, "center_mode": "aim", "aim_default": 5.5},
 	"custom_zxc_meteor_slam": {"shape": "aoe", "radius": 4.3, "center_mode": "aim", "aim_default": 5.2},
@@ -7106,7 +7104,7 @@ const SPECIAL_HITBOX_SPECS := {
 	"awk_zed_nebula_dash": {"shape": "melee", "radius": 3.6},
 	"awk_zed_cosmic_drop": {"shape": "aoe", "radius": 4.5, "center_mode": "self"},
 	"awk_lux_cosmic_bind": {"shape": "line", "length": 11.0, "width": 1.45},
-	"awk_lux_singularity": {"shape": "aoe", "radius": 4.8, "center_mode": "aim", "aim_default": 6.0},
+	"awk_lux_singularity": {"shape": "melee", "radius": 4.6},
 	"awk_lux_super_spark": {"shape": "line", "length": 16.5, "width": 2.55},
 	"awk_lux_prism_rush": {"shape": "melee", "radius": 3.7},
 	"awk_lux_starlight_drop": {"shape": "aoe", "radius": 4.8, "center_mode": "self"},
@@ -7157,13 +7155,15 @@ func _get_move_hitbox_metrics(move: Dictionary, mode_override: String = "") -> D
 				if aa_rad <= 0.1:
 					aa_rad = float(move.get("radius", 4.0))
 				var aa_aim := float(move.get("aim_default", 5.0))
-				var aa_cm := str(move.get("center_mode", "self" if (awk_slot == "j_x" or aa_aim <= 0.5) else "aim"))
+				var default_cm := "self" if (awk_slot == "j_x" or aa_aim <= 0.5) else ("front" if awk_slot == "a_b" else "aim")
+				var aa_cm := str(move.get("center_mode", default_cm))
+				var aa_off := float(move.get("front_offset", clampf(aa_aim * 0.45, 1.8, 2.4) if aa_cm == "front" else 0.0))
 				return {
 					"shape": "aoe",
 					"raw_radius": aa_rad,
-					"center_offset": 0.0,
+					"center_offset": aa_off,
 					"eff_radius": aa_rad,
-					"reach_len": aa_rad,
+					"reach_len": aa_off + aa_rad,
 					"half_width": aa_rad,
 					"length": aa_rad * 2.0,
 					"aim_default": aa_aim,
@@ -7409,18 +7409,23 @@ func _perform_aoe_at(
 					target.apply_freeze(minf(inflict_freeze, FREEZE_MAX_DURATION))
 				on_attack_landed(is_strong_mp, target, opens_chase, true, false, was_blocked)
 
-func _spawn_custom_projectile(kind: CombatProjectile.ProjKind, dir: Vector3, speed: float, hit_rad: float, dmg: float, kbh: float, kbv: float, stun: float, breaks_g: bool = false, homing: float = 0.0, causes_kd: bool = false, sonic_mark_dur: float = 0.0, explode_rad: float = 0.0) -> void:
+func _spawn_custom_projectile(kind: CombatProjectile.ProjKind, dir: Vector3, speed: float, hit_rad: float, dmg: float, kbh: float, kbv: float, stun: float, breaks_g: bool = false, homing: float = 0.0, causes_kd: bool = false, sonic_mark_dur: float = 0.0, explode_rad: float = 0.0, vfx_style: String = "", proj_lifetime: float = 1.4, opens_ch: bool = false) -> void:
 	if projectiles_parent == null:
 		return
 	var proj := CombatProjectile.new()
 	var spawn_pos := _get_attack_emit_transform().origin + facing_dir * 0.16
 	var fire_dir := dir
-	if bool(_active_move.get("awakened_skill", false)):
-		var base_orig := global_position + Vector3(0.0, 1.0, 0.0) + facing_dir * 0.40
-		if (spawn_pos - global_position).dot(facing_dir) > 1.15:
+	if vfx_style != "" or _special_mode == "aim_cyber_laser":
+		var flat_fd := Vector3(dir.x, 0.0, dir.z)
+		flat_fd = flat_fd.normalized() if flat_fd.length_squared() > 0.001 else facing_dir
+		spawn_pos = global_position + Vector3(0.0, 0.92, 0.0) + flat_fd * 0.68
+		fire_dir = flat_fd
+	elif bool(_active_move.get("awakened_skill", false)):
+		var base_orig := global_position + Vector3(0.0, 0.95, 0.0) + facing_dir * 0.45
+		if (spawn_pos - global_position).dot(facing_dir) > 1.05:
 			spawn_pos = base_orig.lerp(spawn_pos, 0.30)
-		if spawn_pos.y > global_position.y + 1.45:
-			spawn_pos.y = global_position.y + 1.28
+		if spawn_pos.y > global_position.y + 1.25 or spawn_pos.y < global_position.y + 0.55:
+			spawn_pos.y = global_position.y + 0.95
 		if str(_active_move.get("awakened_slot", "")) != "j_x" and fire_dir.y > -0.10:
 			var flat_d := Vector3(fire_dir.x, 0.0, fire_dir.z)
 			if flat_d.length_squared() > 0.001:
@@ -7428,7 +7433,7 @@ func _spawn_custom_projectile(kind: CombatProjectile.ProjKind, dir: Vector3, spe
 				fire_dir = (aim_p - spawn_pos).normalized()
 	projectiles_parent.add_child(proj)
 	proj.global_position = spawn_pos
-	var z_lock := _aim_locked_target if ((_is_aiming() or _aim_was_active) and is_instance_valid(_aim_locked_target) and not _aim_locked_target.is_dead_or_respawning) else null
+	var z_lock := _aim_locked_target if (homing > 0.0 and (_is_aiming() or _aim_was_active) and is_instance_valid(_aim_locked_target) and not _aim_locked_target.is_dead_or_respawning) else null
 	proj.setup({
 		"kind": kind,
 		"owner": self,
@@ -7445,11 +7450,13 @@ func _spawn_custom_projectile(kind: CombatProjectile.ProjKind, dir: Vector3, spe
 		"gains_mp": false,
 		"breaks_guard": breaks_g,
 		"causes_knockdown": causes_kd,
+		"opens_chase": opens_ch,
 		"sonic_mark_duration": sonic_mark_dur,
 		"homing": homing if z_lock != null else 0.0,
 		"hit_reaction_kind": str(_active_move.get("hit_reaction_kind", "")),
+		"vfx_style": vfx_style,
 		"color": _active_move.get("fx_color", Color.WHITE),
-		"lifetime": 1.4,
+		"lifetime": proj_lifetime,
 	})
 
 func _spawn_move_projectile() -> void:
@@ -8342,7 +8349,7 @@ func _handle_custom_lab_active_frames(_windup: float, _active: float, active_pro
 		"custom_zx_flame_pillar":
 			var pm := _get_move_hitbox_metrics(_active_move, "custom_zx_flame_pillar")
 			var p_rad := float(pm["eff_radius"])
-			var p_pos := _get_locked_aim_point(float(pm["aim_default"]))
+			var p_pos := global_position + facing_dir * float(pm["center_offset"])
 			VfxHelper.spawn_flame_pillar(vfx_parent, p_pos, 6.2, p_rad, col, 0.52)
 			VfxHelper.spawn_shockwave_ring_exact(vfx_parent, p_pos + Vector3(0.0, 0.16, 0.0), col, p_rad, 0.28)
 			SfxHelper.play(vfx_parent, "guard_break", -5.0, 0.96)
@@ -8842,16 +8849,13 @@ func _execute_awakened_active_frames(windup: float, active: float, active_progre
 			return true
 
 		"awk_lux_singularity":
-			var em := _get_move_hitbox_metrics(_active_move, "awk_lux_singularity")
-			var e_rad := float(em["eff_radius"])
-			var target_p := _get_locked_aim_point(float(em["aim_default"]))
-			VfxHelper.spawn_double_shell_orb(vfx_parent, target_p + Vector3(0.0, 1.0, 0.0), e_rad, Color.WHITE, col, 0.56)
-			VfxHelper.spawn_energy_dome(vfx_parent, target_p, e_rad, Color(0.92, 0.72, 1.0), 0.50)
-			VfxHelper.spawn_floor_decal(vfx_parent, target_p, e_rad, "light", 2.8)
-			VfxHelper.spawn_shockwave_ring_exact(vfx_parent, target_p + Vector3(0.0, 0.16, 0.0), col, e_rad, 0.34)
-			_trigger_awakened_cam_impact(col, false, 0.72, 5.2)
+			var e_rad := 4.6
+			var muzzle_p := global_position + Vector3(0.0, 0.95, 0.0) + facing_dir * 1.15
+			VfxHelper.spawn_burst(vfx_parent, muzzle_p, col, 0.44, 2.5, 0.26)
+			VfxHelper.spawn_shockwave_ring_exact(vfx_parent, global_position + Vector3(0.0, 0.16, 0.0) + facing_dir * 1.15, col, 2.3, 0.26)
+			_trigger_awakened_cam_impact(col, false, 0.56, 4.4)
 			SfxHelper.play(vfx_parent, "guard_break", -3.5, 1.32)
-			_perform_aoe_at(target_p, e_rad, dmg, kbh, kbv, stun, false, col, breaks_g, causes_kd)
+			_spawn_custom_projectile(CombatProjectile.ProjKind.ESPER_WAVE, facing_dir, 21.0, 1.25, dmg, kbh, kbv, stun, breaks_g, 0.0, causes_kd, 0.0, e_rad, "lux_singularity", 0.54, false)
 			return true
 
 		"awk_lux_super_spark":
@@ -8986,7 +8990,7 @@ func _execute_generic_awakened_active_frames(
 				var a_rad := float(gm["eff_radius"])
 				var aim_d := float(gm["aim_default"])
 				var c_mode := str(gm.get("center_mode", "self"))
-				var center := global_position if (c_mode == "self" or slot == "j_x" or aim_d <= 0.5) else _get_locked_aim_point(aim_d)
+				var center := global_position if (c_mode == "self" or slot == "j_x" or aim_d <= 0.5) else (global_position + facing_dir * float(gm.get("center_offset", 2.2)) if c_mode == "front" else _get_locked_aim_point(aim_d))
 				if idx == 0 or is_fin:
 					_spawn_awakened_aoe_vfx(center, a_rad, elem_id, col, is_ult and is_fin, st_freeze)
 				else:
@@ -9058,7 +9062,7 @@ func _execute_generic_awakened_active_frames(
 		var a_rad := float(gm["eff_radius"])
 		var aim_d := float(gm["aim_default"])
 		var c_mode := str(gm.get("center_mode", "self"))
-		var center := global_position if (c_mode == "self" or slot == "j_x" or aim_d <= 0.5) else _get_locked_aim_point(aim_d)
+		var center := global_position if (c_mode == "self" or slot == "j_x" or aim_d <= 0.5) else (global_position + facing_dir * float(gm.get("center_offset", 2.2)) if c_mode == "front" else _get_locked_aim_point(aim_d))
 		_spawn_awakened_aoe_vfx(center, a_rad, elem_id, col, is_ult, freeze_t)
 		_trigger_awakened_cam_impact(col, is_ult, 0.84 if is_ult else 0.66, 6.0 if is_ult else 4.9)
 		SfxHelper.play(vfx_parent, "ko" if is_ult else "hit_heavy", -4.0, 1.04)

@@ -1,0 +1,23 @@
+EMPED VFX Texture Pack & External CC0 Assets License
+======================================================
+
+1. External CC0 Pack: assets/textures/vfx/cc0/
+   Source: Kenney Particle Pack v1.1 (https://kenney.nl/assets/particle-pack)
+   Godot Mirror: https://github.com/Calinou/kenney-particle-pack (AssetLib #783)
+   Author: Kenney Vleugels (Kenney.nl)
+   License: Creative Commons Zero (CC0 1.0 Universal - Public Domain)
+   URL: https://creativecommons.org/publicdomain/zero/1.0/
+   Included 24 curated 512x512 sprites:
+     circle_03.png, dirt_02.png, fire_01.png, flame_03.png, flame_05.png,
+     flare_01.png, magic_02.png, magic_03.png, muzzle_01.png, muzzle_04.png,
+     scorch_02.png, scratch_01.png, slash_01.png, smoke_04.png, smoke_09.png,
+     spark_01.png, spark_02.png, spark_05.png, spark_07.png, star_08.png,
+     star_09.png, trace_06.png, twirl_02.png, twirl_03.png
+
+2. EMPED Bespoke 512x512 Skill Sprites: assets/textures/vfx/
+   Files:
+     ice_crystal_facets.png, ice_crystal_cluster_card.png,
+     rasengan_spiral_vortex.png, black_flame_amaterasu.png,
+     gravity_singularity_ring.png, wind_cyclone_blades.png,
+     beam_plasma_stream.png, shockwave_star_ring.png
+   License: Creative Commons Zero (CC0 1.0 Universal - Public Domain)

@@ -48,7 +48,8 @@ void fragment() {
 	float n = n1 * 0.62 + n2 * 0.38;
 
 	if (use_vfx_tex > 0.5) {
-		float tex_n = texture(vfx_tex, UV * 1.5 + vec2(seed * 0.13, -TIME * 0.25)).r;
+		vec4 ts = texture(vfx_tex, UV * 1.35 + vec2(seed * 0.13, -TIME * 0.25));
+		float tex_n = max(ts.r, ts.a);
 		n = mix(n, tex_n, 0.58);
 	}
 

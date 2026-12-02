@@ -128,7 +128,7 @@ func begin_trail(
 	_mat.set_shader_parameter("ink_color", edge_color)
 	_mat.set_shader_parameter("trail_mode", 1.0)
 	_mat.set_shader_parameter("progress", 0.0)
-	_mat.set_shader_parameter("intensity", float(style.get("intensity", 1.56)) * 0.92)
+	_mat.set_shader_parameter("intensity", minf(float(style.get("intensity", 1.56)) * 0.80, 1.28))
 
 	_imm.clear_surfaces()
 	visible = false

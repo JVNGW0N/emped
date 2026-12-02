@@ -110,10 +110,12 @@ void fragment() {
 			float cracks = radial_shatter_cracks(p, r, ang, 11.0);
 			float tex_soot = 0.0;
 			if (use_vfx_tex > 0.5) {
+				float ca1 = texture(vfx_tex, vec2(0.01, 0.01)).a;
 				vec4 tex_d = texture(vfx_tex, UV);
-				float tex_c = tex_d.a * (1.0 - smoothstep(0.06, 0.32, tex_d.r));
+				float tex_m = (ca1 < 0.15) ? tex_d.a : tex_d.r;
+				float tex_c = tex_m * (1.0 - smoothstep(0.06, 0.32, tex_d.r) * 0.35);
 				cracks = clamp(max(cracks * 0.75, tex_c), 0.0, 1.0);
-				tex_soot = tex_d.a;
+				tex_soot = tex_m;
 			}
 
 			// Dark shattered rock core + soft feathered soot boundary (zero hard disc edge!)
@@ -141,47 +143,58 @@ void fragment() {
 		} else if (decal_mode == 2) {
 			// === MODE 2: Frost Crystal Lattice & Radial Ice Shatter ===
 			float n_frost = vnoise(p * 5.2 + vec2(4.2, 1.1));
-			float r_ice = r + (n_frost - 0.5) * 0.20;
-			float ice_mask = 1.0 - smoothstep(0.68, 0.96, r_ice);
+			float r_ice = r + (n_frost - 0.5) * 0.24;
+			float ice_mask = (1.0 - smoothstep(0.46, 0.92, r_ice)) * (1.0 - smoothstep(0.76, 0.98, r));
 			float ice_cracks = radial_shatter_cracks(p, r, ang, 8.0);
 
 			float hx = hex_border(p * 4.4);
 			float hex_lines = smoothstep(0.41, 0.485, hx);
 			float sc = cos(ang * 3.0);
 			float sc2 = sc * sc;
-			float star6 = (sc2 * sc2 * sc2) * (1.0 - smoothstep(0.10, 0.90, r));
+			float star6 = (sc2 * sc2 * sc2) * (1.0 - smoothstep(0.10, 0.88, r));
 			float frost_rim = smoothstep(0.55, 0.84, r_ice) * ice_mask;
 			float shimmer = smoothstep(0.76, 0.94, vnoise(p * 11.0 + vec2(TIME * 0.35, -TIME * 0.25)));
 
 			vec3 deep_ice = secondary_color.rgb;
-			vec3 cyan_ice = primary_color.rgb * (safe_i * 0.85);
-			vec3 crystal_white = vec3(0.86, 0.96, 1.0) * (safe_i * 0.96);
+			vec3 cyan_ice = primary_color.rgb * (safe_i * 0.80);
+			vec3 crystal_white = vec3(0.84, 0.95, 1.0) * (safe_i * 0.90);
 
-			float facets = clamp(hex_lines * 0.78 + star6 * 0.68 + ice_cracks * 0.82 + frost_rim * 0.55, 0.0, 1.0);
-			out_col = mix(deep_ice, cyan_ice, clamp(0.38 + facets * 0.62, 0.0, 1.0));
-			out_col = mix(out_col, crystal_white, clamp(ice_cracks * 0.55 + hex_lines * 0.45 + shimmer * 0.50, 0.0, 1.0));
+			float facets = clamp(hex_lines * 0.78 + star6 * 0.68 + ice_cracks * 0.82 + frost_rim * 0.45, 0.0, 1.0);
+			if (use_vfx_tex > 0.5) {
+				float ca_i = texture(vfx_tex, vec2(0.01, 0.01)).a;
+				vec4 tex_i = texture(vfx_tex, UV * 1.4);
+				float tx_i = (ca_i < 0.15) ? tex_i.a : tex_i.r;
+				facets = clamp(max(facets * 0.78, tx_i * 0.86), 0.0, 1.0);
+			}
+			out_col = mix(deep_ice, cyan_ice, clamp(0.28 + facets * 0.62, 0.0, 1.0));
+			out_col = mix(out_col, crystal_white, clamp(ice_cracks * 0.50 + hex_lines * 0.42 + shimmer * 0.45, 0.0, 1.0));
 
 			float melt = smoothstep(progress * 1.15 - 0.15, progress * 1.15 + 0.10, n_frost * 0.55 + (1.0 - r) * 0.65);
-			out_alpha = clamp(ice_mask * melt * (0.42 + facets * 0.48), 0.0, 1.0);
+			out_alpha = clamp(ice_mask * melt * (0.28 + facets * 0.52), 0.0, 0.84);
 		} else if (decal_mode == 3) {
-			// === MODE 3: Amaterasu Black Flames ===
+			// === MODE 3: Amaterasu Black Flames (feathered obsidian flames & crimson rim) ===
 			float t_step = floor(TIME * 18.0) * 0.35;
 			float polar_n1 = vnoise(vec2(ang * 4.5, r * 5.0 - TIME * 3.8));
 			float polar_n2 = vnoise(vec2(ang * 9.0 + 3.2, r * 8.5 - TIME * 6.2 + t_step));
 			float flames = polar_n1 * 0.6 + polar_n2 * 0.4;
+			if (use_vfx_tex > 0.5) {
+				float ca_a = texture(vfx_tex, vec2(0.01, 0.01)).a;
+				vec4 tex_a = texture(vfx_tex, UV);
+				float tx_a = (ca_a < 0.15) ? tex_a.a : tex_a.r;
+				flames = mix(flames, tx_a, 0.48);
+			}
 
-			float jagged_r = r + (flames - 0.5) * 0.34;
-			float outer_flame = 1.0 - smoothstep(0.84, 0.94, jagged_r);
-			float core_black = 1.0 - smoothstep(0.72, 0.82, jagged_r);
-			float inner_ring = smoothstep(0.32, 0.40, jagged_r) * (1.0 - smoothstep(0.46, 0.54, jagged_r));
-			float rim_band = clamp((outer_flame - core_black) + inner_ring * 0.75, 0.0, 1.0);
+			float jagged_r = r + (flames - 0.5) * 0.36;
+			float outer_flame = (1.0 - smoothstep(0.56, 0.90, jagged_r)) * (1.0 - smoothstep(0.74, 0.96, r));
+			float core_black = 1.0 - smoothstep(0.46, 0.72, jagged_r);
+			float rim_band = clamp(outer_flame - core_black * 0.85, 0.0, 1.0);
 
-			vec3 pitch_black = vec3(0.015, 0.005, 0.025);
-			vec3 violet_crimson = mix(vec3(0.68, 0.05, 0.92), primary_color.rgb, polar_n2) * safe_i;
-			out_col = mix(pitch_black, violet_crimson, smoothstep(0.18, 0.55, rim_band));
+			vec3 pitch_black = vec3(0.018, 0.008, 0.028);
+			vec3 violet_crimson = mix(vec3(0.54, 0.06, 0.34), primary_color.rgb * 0.76, polar_n2) * safe_i;
+			out_col = mix(pitch_black, violet_crimson, smoothstep(0.18, 0.62, rim_band));
 
 			float burn_out = smoothstep(progress * 1.15 - 0.15, progress * 1.15 + 0.08, flames * 0.65 + (1.0 - r) * 0.55);
-			out_alpha = clamp(outer_flame * burn_out * 0.95, 0.0, 1.0);
+			out_alpha = clamp(outer_flame * burn_out * 0.82, 0.0, 0.86);
 		} else if (decal_mode == 4) {
 			// === MODE 4: Trafalgar Law ROOM Grid ===
 			float outer_bound = 1.0 - smoothstep(0.975, 1.0, r);
@@ -200,6 +213,10 @@ void fragment() {
 			float scan_wave = (1.0 - smoothstep(0.0, 0.06, abs(r - scan_r))) * 0.55;
 
 			float lines = clamp(ring_out + ring_in + ring_mid + grid_line * 0.38 + deg_ticks * 0.80 + cross_axis + scan_wave, 0.0, 1.0);
+			if (use_vfx_tex > 0.5) {
+				vec4 tex_r = texture(vfx_tex, UV);
+				lines = clamp(max(lines, max(tex_r.r, tex_r.a) * 0.88), 0.0, 1.0);
+			}
 			float base_tint = (1.0 - smoothstep(0.92, 0.97, r)) * 0.14;
 
 			vec3 cyan_glow = mix(primary_color.rgb * (safe_i * 0.85), vec3(0.84, 0.96, 1.0) * safe_i, clamp(ring_out + scan_wave, 0.0, 1.0));
@@ -212,10 +229,12 @@ void fragment() {
 			float shatter = radial_shatter_cracks(p, r, ang, 10.0);
 			float tex_soot = 0.0;
 			if (use_vfx_tex > 0.5) {
+				float ca5 = texture(vfx_tex, vec2(0.01, 0.01)).a;
 				vec4 tex_d = texture(vfx_tex, UV);
-				float tex_c = tex_d.a * (1.0 - smoothstep(0.06, 0.32, tex_d.r));
-				shatter = clamp(max(shatter * 0.75, tex_c), 0.0, 1.0);
-				tex_soot = tex_d.a;
+				float tex_m = (ca5 < 0.15) ? tex_d.a : tex_d.r;
+				float tex_c = tex_m * (1.0 - smoothstep(0.06, 0.32, tex_d.r) * 0.35);
+				shatter = clamp(max(shatter * 0.72, tex_c), 0.0, 1.0);
+				tex_soot = tex_m;
 			}
 
 			float r_warped = r + (n_scorch - 0.5) * 0.24 - abs(sin(ang * 4.0 + n_scorch)) * 0.12;

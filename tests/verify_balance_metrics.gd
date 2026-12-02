@@ -550,6 +550,59 @@ func _run_all() -> void:
 		"zx=%s ult=%s ha=%s det=%s" % [str(zx_windup_ok), str(ult_contract_ok), str(live_ha_ok), ", ".join(bad_details)]
 	)
 
+	# ------------------------------------------------------------------
+	# 9) Zero Instant Underfoot Z+X Lock-On Teleports at 6.5m Across All 19 Mercenaries
+	# ------------------------------------------------------------------
+	var p9_violations: Array[String] = []
+	var p9_aim_teleports := 0
+	for acc_id in CharacterStyleData.get_all_accessory_ids():
+		for pr in main.projectiles_node.get_children():
+			pr.queue_free()
+		player.reset_for_match(Vector3(-3.25, 0.05, 0.0), Vector3.RIGHT)
+		enemy.reset_for_match(Vector3(3.25, 0.05, 0.0), Vector3.LEFT)
+		if enemy is EnemyAIFighter:
+			(enemy as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
+			(enemy as EnemyAIFighter)._ai_attack_cooldown = 999.0
+		player.equip_accessory(acc_id)
+		enemy.max_hp = 300.0
+		enemy.hp = 300.0
+		await _step(2)
+
+		player._aim_locked_target = enemy
+		player._aim_was_active = true
+		player.aim_cursor_pos = enemy.global_position
+		player.mp = 100.0
+		player.try_aim_strong()
+
+		var timings := player._get_attack_timings()
+		var actual_w := timings.x
+		var tm := player._get_move_hitbox_metrics(player._active_move, player._special_mode)
+		var c_mode := str(tm.get("center_mode", ""))
+		var sh_kind := str(tm.get("shape", ""))
+		if c_mode == "aim" and sh_kind == "aoe":
+			p9_aim_teleports += 1
+			var lock_p := player._get_locked_aim_point(float(tm.get("aim_default", 5.5)))
+			if lock_p.distance_to(enemy.global_position) <= 1.5 and lock_p.distance_to(player.global_position) > 4.0 and actual_w < 0.40:
+				p9_violations.append("acc=%d(%s):aim_teleport(w=%.3f)" % [int(acc_id), player._special_mode, actual_w])
+
+		# Step 10 physics frames (~0.167s) to verify no instant remote hit while caster remains > 4.0m away!
+		for _f in 10:
+			await _step(1)
+			if enemy.hp < 299.9 and actual_w < 0.40 and player.global_position.distance_to(enemy.global_position) > 4.0:
+				p9_violations.append("acc=%d(%s):instant_hit_6.5m(f=%d,w=%.3f,d=%.2f)" % [
+					int(acc_id), player._special_mode, _f, actual_w, player.global_position.distance_to(enemy.global_position)
+				])
+				break
+
+	for pr in main.projectiles_node.get_children():
+		pr.queue_free()
+	print("[INFO] Pillar9: 19/19 Z+X @6.5m instant_underfoot=%d/19 aim_teleports=%d/19" % [p9_violations.size(), p9_aim_teleports])
+	_assert(
+		p9_violations.is_empty(),
+		"pillar9_zero_instant_underfoot_zx_lockon",
+		"violations=%d/19 [%s]" % [p9_violations.size(), ", ".join(p9_violations)]
+	)
+
 	main.queue_free()
 	await _step(2)
 	print("=== BALANCE METRICS VERIFY: %d passed, %d failed ===" % [_passed, _failures.size()])

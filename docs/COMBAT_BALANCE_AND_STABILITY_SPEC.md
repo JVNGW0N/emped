@@ -131,4 +131,44 @@
   - **원피스 `26.2`** · **나루토 `25.8`** · **롤(LoL) `26.5`** → **전체 평균 대비 최대 편차 `1.3%` (`±12%` 기준 충족)**.
 
 ### 7-4. 자동 검증 스위트 연계
-- 신규 10번째 스위트 `tests/verify_balance_metrics.gd` (`--rendering-method gl_compatibility`)로 8대 개혁(무관성 · 3~4타 콤보+IPS · 미세 락온+통과 보정 · 낙법 무적/구르기/MP · 공격자 MP/가드 삭감/AI 교착 타파 · 빙결 1.15s/파쇄/4s 면역 · 19종 원중근/MP 가중/3대 IP ±12% 수렴 · Z+X/Z+XC+하이퍼아머)을 매 빌드 자동 검증합니다.
+- 10번째 스위트 `tests/verify_balance_metrics.gd` (`--rendering-method gl_compatibility`)로 9대 개혁(무관성 · 3~4타 콤보+IPS · 미세 락온+통과 보정 · 낙법 무적/구르기/MP · 공격자 MP/가드 삭감/AI 교착 타파 · 빙결 1.15s/파쇄/4s 면역 · 19종 원중근/MP 가중/3대 IP ±12% 수렴 · Z+X/Z+XC+하이퍼아머 · **Pillar 9: Z+X 발밑 즉발 락온 0건**)을 매 빌드 자동 검증합니다.
+
+---
+
+## 8. [Wave 8A · Pillar 9] `Z+X` 발밑 즉발 락온 전면 폐지 & 공정 회피 판정 개편
+
+적용 범위: `scripts/fighter_base.gd`, `scripts/projectile.gd`, `tests/verify_balance_metrics.gd`, `tests/verify_combat.gd`
+
+### 8-1. 근본 원칙 (원거리 발밑 즉발 텔레포트 `0/19`)
+1. **원칙 A (전방 오프셋 `≤ 3.8m` · 돌진 관통 · 비유도 투사체 전환)**:
+   - 모든 근·중·원거리 `Z+X` (`try_aim_strong`) 기술은 `_get_locked_aim_point()`를 통해 상대 발밑 좌표에 즉발 폭발을 소환하는 방식을 전면 폐지하고, 시전자 정면(`facing_dir`) 기준 고정 오프셋(`≤ 3.8m`) 전방 공격, 시전자 돌진 관통, 또는 직선 비행 투사체(`homing = 0.0`)로만 발동해 상대가 점프·대시·횡이동·가드로 능동 대응할 수 있도록 개편했습니다.
+2. **원칙 B (지면 원형 AoE 안전 가드)**:
+   - 커스텀 연구실(`custom_zx_flame_pillar`) 및 각성 `a_b` 광역기(`_get_move_hitbox_metrics` `awk_slot == "a_b"` + `awk_lux_singularity`) 또한 `center_mode = "front"`(`≤ 2.4m`) 또는 비유도 투사체로 일원화했으며, 향후 어떤 `a_b_*` 기술이든 `center_mode == "aim"` 지면 AoE로 남을 경우 `_begin_attack_state()`에서 시전 순간 바닥 좌표 고정 + `windup ≥ 0.45s` + Polar-UV 바닥 예고 장판을 자동 강제합니다.
+3. **히트박스 ↔ VFX 1:1 정합**:
+   - `aim_flame_storm`(에이스)·`aim_zoro_tatsumaki`(조로)·`aim_gravity_smash`(사황 해머)·`custom_zx_flame_pillar`의 텔레그래프·VFX·`_perform_aoe_at` 중심점을 모두 `global_position + facing_dir * center_offset`으로 1:1 일치시켰으며, `CombatProjectile`에 `vfx_style`(`amaterasu`, `lux_singularity`, `kaido_gust`, `magma_eruption`)별 탄두 비주얼과 착탄 시 `explode_radius` 1:1 동기화 폭발 VFX를 추가했습니다.
+
+### 8-2. 19종 용병 `Z+X` (`try_aim_strong`) 공정 판정 분류표
+| # | 용병 | 기술명 (`_special_mode`) | 기존 방식 | Wave 8A 개편 방식 | 대응 수단 |
+| :-: | :--- | :--- | :--- | :--- | :--- |
+| 0 | **에이스** (`FLAME_GAUNTLET`) | 염계·화염 기둥 (`aim_flame_storm`) | 발밑 락온 즉발 (`aim_def=4.2`, `0.10s`) | **전방 고정 `2.5m` 오프셋 화염 기둥 (`front_offset=2.5`, `r=2.9`) + 1:1 예고** | 거리 조절 · 대시 · 점프 |
+| 1 | **사이버 블레이드** (`CYBER_BLADE`) | 크로스 레이저 (`aim_cyber_laser`) | 고속 검기 투사체 (`speed=34`) | **직선 비행 검기 투사체 (`speed=22.0` → 실측 `17.6 m/s`, `homing=0.0`)** | 횡이동 · 점프 · 가드 |
+| 2 | **사황 해머** (`GRAVITY_HAMMER`) | 그라비티 스매시 (`aim_gravity_smash`) | 전방 고정 `1.8m` (`r=3.8`) | **전방 고정 `1.8m` 오프셋 충격파 유지 + 1:1 예고** | 거리 조절 · 대시 · 점프 |
+| 3 | **사스케** (`LIGHTNING_CLAW`) | 치도리·뇌절 관통 (`aim_chidori`) | 정면 돌진 관통 (`rush_v=22.0`) | **시전자 정면 돌진 관통 유지 (`facing_dir` 직진)** | 횡이동 · 점프 · 선타 저지 |
+| 4 | **조로** (`WIND_KATANA`) | 삼도류·용권 (`aim_zoro_tatsumaki`) | 발밑 락온 즉발 (`aim_def=4.2`, `0.085s`) | **전방 고정 `1.4m` 오프셋 용권 토네이도 (`front_offset=1.4`, `r=3.4`) + 1:1 예고** | 거리 조절 · 대시 · 점프 |
+| 5 | **루피** (`RUBBER_FIST`) | 고무고무 바주카 (`aim_rubber_bazooka`) | 전방 직선 `6.6m` 즉발 히트스캔 | **근·중거리 전방 직선 `5.2m × 1.45m` 압축 (`center_offset=2.6m ≤ 3.8m`)** | 거리 조절 · 횡이동 · 점프 |
+| 6 | **나루토** (`RASENGAN_SCROLL`) | 나선환 (`aim_rasengan`) | 정면 돌진 관통 (`rush_v=19.0`) | **시전자 정면 돌진 관통 유지 (`facing_dir` 직진)** | 횡이동 · 점프 · 선타 저지 |
+| 7 | **아카이누** (`ADMIRAL_MAGMA`) | 대분화 (`aim_magma_eruption`) | 전방 `9.2m` 초장거리 즉발 히트스캔 | **직선 비행 용암 주먹 투사체 (`speed=21.0` → 실측 `16.8 m/s`, `explode_r=2.6`)** | 횡이동 · 점프 · 대시 |
+| 8 | **아오키지** (`ADMIRAL_ICE`) | 아이스 타임 (`aim_ice_time`) | 정면 돌진 관통 (`rush_v=19.0`) | **시전자 정면 빙결 스케이트 돌진 유지 (`facing_dir` 직진)** | 횡이동 · 점프 · 선타 저지 |
+| 9 | **키자루** (`ADMIRAL_LIGHT`) | 천총운검 (`aim_light_sword`) | 정면 돌진 3연참 (`rush_v=22.0`) | **시전자 정면 돌진 3연참 유지 (`facing_dir` 직진)** | 횡이동 · 점프 · 가드(초타) |
+| 10 | **로우** (`OP_LAW`) | 라디오 나이프 (`aim_law_radio`) | 정면 돌진 관통 (`rush_v=20.0`) | **시전자 정면 돌진 관통 유지 (`facing_dir` 직진)** | 횡이동 · 점프 · 선타 저지 |
+| 11 | **샹크스** (`OP_SHANKS`) | 패왕색 위압 (`aim_shanks_haki`) | 시전자 중심 자폭 (`self`, `r=4.6`) | **시전자 중심 `0.0m` 자폭 유지 (`r=4.6`)** | 거리 조절 · 대시 이탈 |
+| 12 | **이타치** (`NARUTO_ITACHI`) | 아마테라스 (`aim_itachi_amaterasu`) | 발밑 락온 즉발 (`aim_def=5.5`, `0.088s`) | **직선 비행 흑염 파동 투사체 (`speed=20.5` → 실측 `16.4 m/s`, `explode_r=3.2`)** | 횡이동 · 점프 · 대시 |
+| 13 | **페인** (`NARUTO_PAIN`) | 신라천정 (`aim_pain_shinra`) | 시전자 중심 자폭 (`self`, `r=4.8`) | **시전자 중심 `0.0m` 전방위 충격파 유지 (`r=4.8`)** | 거리 조절 · 대시 이탈 |
+| 14 | **야스오** (`LOL_YASUO`) | 질풍검 관통 (`aim_yasuo_e`) | 정면 돌진 관통 (`rush_v=22.0`) | **시전자 정면 돌진 관통 유지 (`facing_dir` 직진)** | 횡이동 · 점프 · 가드 |
+| 15 | **리 신** (`LOL_LEESIN`) | 폭풍·무력화 (`aim_leesin_e`) | 시전자 중심 자폭 (`self`, `r=3.8`) | **시전자 중심 `0.0m` 충격파 유지 (`r=3.8`, 3초 40% 슬로우)** | 거리 조절 · 대시 이탈 |
+| 16 | **제드** (`LOL_ZED`) | 그림자 베기 (`aim_zed_e`) | 시전자 중심 자폭 (`self`, `r=3.5`) | **시전자 중심 `0.0m` 360° 그림자 베기 유지 (`r=3.5`)** | 거리 조절 · 대시 이탈 |
+| 17 | **럭스** (`LOL_LUX`) | 광휘의 특이점 (`aim_lux_e`) | 발밑 락온 즉발 (`aim_def=6.0`, `0.088s`) | **직선 비행 광휘 구체 투사체 (`speed=19.5` → 실측 `15.6 m/s`, `explode_r=3.6`)** | 횡이동 · 점프 · 대시 |
+| 18 | **카이도우** (`OP_KAIDO`) | 괴풍 (`kaido_demolition_gust`) | 발밑 락온 즉발 (`aim_def=5.2`, `0.085s`) | **직선 비행 괴풍 회오리 투사체 (`speed=21.5` → 실측 `17.2 m/s`, `explode_r=3.4`)** | 횡이동 · 점프 · 대시 |
+
+### 8-3. Pillar 9 자동 검증 연계
+- `tests/verify_balance_metrics.gd`의 `pillar9_zero_instant_underfoot_zx_lockon`이 19종 용병 전원을 `6.5m` 거리 Z 락온 상태로 테스트해 `windup < 0.40s` 즉발 발밑 폭발 `0/19`건을 상시 보증하며, `tests/verify_combat.gd` Test 61에서 전방 비텔레포트 · 투사체 횡이동 회피 · 근중거리 명중 신뢰성을 교차 검증합니다.

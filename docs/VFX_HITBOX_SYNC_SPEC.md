@@ -71,3 +71,39 @@ All elemental attacks share two pooled, zero-shadow (`SHADOW_CASTING_SETTING_OFF
 | `ice_prism` | `ADMIRAL_ICE`, `ADMIRAL_LIGHT`, `LOL_LUX`, `GRAVITY_HAMMER` (base) | Faceted crystal dual arcs (`#3DD6FF`+`#7A57F5` frost or Lux/Kizaru gold+violet prism), refraction cone, tumbling 6-sided hex crystals (`_get_unit_hex_prism`) | 6-point hexagonal crystal starburst + dual spin prism + hex shards + frost mist | `pattern_mode = 4.0`, `style_mode = 4.0` |
 | `shadow_cyber` | `LOL_ZED`, `CYBER_BLADE`, `NARUTO_ITACHI` | Twin X-crossed (`+28° / -28°`) stepped digital/shadow arcs (`#24E0FF`+`#E02494` or `#F22970`+abyss), circuit scan cone, flat cyber knives, dark shadow puffs | X-diagonal tactical cyber flare + diamond pulse ring + shadow shards + ink smoke | `pattern_mode = 5.0`, `style_mode = 5.0` |
 | `martial_impact` | `LOL_LEESIN` (base), `RUBBER_FIST` (base), `NARUTO_PAIN` (base), `RASENGAN_SCROLL` (base) | Sumi-e dry-brush dual arcs (`#FFAD33` / `#C24714`), hollow sonic blast cone, kinetic shock streaks, fluffy anime dust clouds | Classic cross-needle starburst + crisp shock ring + kinetic needles + cel cloud puff | `pattern_mode = 0.0`, `style_mode = 0.0` |
+
+---
+
+## 4. External CC0 VFX Sprite Pack & Bespoke 512×512 Skill Texture Library
+
+All textures under `assets/textures/vfx/` are 100% commercially safe (CC0 1.0 Public Domain) with zero `OmniLight3D` usage and WebGL2 (`gl_compatibility`) shader compatibility:
+
+### A. Curated External CC0 Assets (`assets/textures/vfx/cc0/` — Kenney Particle Pack v1.1)
+- **License**: `assets/textures/vfx/cc0/LICENSE_CC0.txt` (CC0 1.0 Universal, Kenney Vleugels / official Godot AssetLib #783 archive) & `assets/textures/vfx/LICENSE_VFX_CC0.txt`.
+- **Fire / Muzzle / Scorch**: `fire_01.png`, `flame_03.png`, `flame_05.png`, `muzzle_01.png`, `muzzle_04.png`, `scorch_02.png`
+- **Electric / Haki / Spark**: `spark_01.png`, `spark_02.png`, `spark_05.png`, `spark_07.png`, `trace_06.png`
+- **Wind / Slash / Claw**: `twirl_02.png`, `twirl_03.png`, `slash_01.png`, `scratch_01.png`
+- **Starburst / Magic Seal / Shock**: `star_08.png`, `star_09.png`, `flare_01.png`, `magic_02.png`, `magic_03.png`, `circle_03.png`
+- **Dust / Shatter / Smoke**: `smoke_04.png`, `smoke_09.png`, `dirt_02.png`
+
+### B. Bespoke 512×512 Anime Skill Sprites & Surface Maps (`assets/textures/vfx/`)
+- **Surface Maps (used on 3D curved meshes/funnels via `vfx_element.gdshader`)**: `ice_crystal_facets.png`, `wind_cyclone_blades.png`, `beam_plasma_stream.png` (+ existing `flame_wisps_noise.png`)
+- **Isolated Alpha Cutout Skill Cards (used on 3D crossed/billboard cards via `vfx_starburst.gdshader` / `vfx_ground_decal.gdshader`)**: `ice_crystal_cluster_card.png`, `rasengan_spiral_vortex.png`, `black_flame_amaterasu.png`, `gravity_singularity_ring.png`, `shockwave_star_ring.png` (+ existing `slash_ribbon_trail.png`, `ground_crack_decal.png`, `lightning_ink_bolt.png`, `hit_spark_flare.png`)
+
+---
+
+## 5. Signature Skill Archetype 1:1 Visual Mapping (`scripts/vfx_helper.gd`)
+
+Every signature skill spawns distinct pooled 3D mesh silhouettes + dedicated CC0/bespoke sprite layers bounded to Wave 5A cinematic intensities (`<= 1.28`) and WebGL2 dual-renderer safety (`gl_compatibility` corner-alpha detection):
+
+| Skill Archetype | Primary `VfxHelper` API | 3D Silhouette & Pooled Geometry | Sprite / Shader Stack | Pool Key & Cache Guard |
+|---|---|---|---|---|
+| **화염 기둥 / 염계 / 마그마** | `spawn_flame_pillar`, `spawn_magma_fist`, `spawn_magma_meteor` | Tapered fluted roaring fire cone (`_get_flame_plume_mesh`), inner helix ribbons, crossed tri-card spires (`_get_tri_card_mesh`), floor burn decal | `TEX_FIRE_BURST`, `TEX_FLAME_TONGUE`, `TEX_FLAME_RIBBON`, `TEX_SCORCH_RING`, `TEX_FLAME_WISPS` | `_pool_flame_pillar`, `_flame_plume_cache`, `_tri_card_cache` |
+| **빙결 가시 / 아이스 타임** | `spawn_ice_spikes`, `spawn_ice_prison`, `spawn_glacier_spikes` | 14 asymmetric 5-sided faceted crystal prisms (`_get_ice_crystal_shard_mesh` variants 0..2), center glacier burst, frost mist | `TEX_ICE_CLUSTER`, `TEX_ICE_FACETS`, `TEX_STAR_FLARE`, `TEX_SHOCK_STAR`, `decal_mode = 2` | `_pool_ice_spikes`, `_ice_crystal_caches[3]` |
+| **뇌전 / 치도리 / 패왕색** | `spawn_haki_lightning`, `spawn_lightning_bolt` | Multi-fork crossed 3D jagged bolts (`_get_haki_bolt_mesh`), mid-bolt fork branches, razor shock ripple | `TEX_SPARK_FORK`, `TEX_SPARK_RADIAL`, `TEX_LIGHTNING_HORIZ`, `TEX_SHOCK_STAR` (`HAKI_SHADER`) | `_pool_haki`, `_pool_ring`, `_haki_bolt_caches[6]` |
+| **질풍 / 용권 / 삼도류** | `spawn_tornado_vortex`, `spawn_dragon_twister` | Tapered swirling tornado funnel (`_get_tornado_funnel_mesh`), 4 ascending slash blades, 3 stacked swirl planes, low dust swirl | `TEX_WIND_BLADES` (`ELEMENT_SHADER`), `TEX_TWIRL_GALE`, `TEX_SLASH_RIBBON` | `_pool_tornado`, `_tornado_funnel_cache` |
+| **나선환 / 에너지구 / 중력 블랙홀** | `spawn_rasengan_vortex`, `spawn_double_shell_orb` | 3 modes: (1) Rasengan orbiting chakra rings + vortex cards, (2) Void black-hole pitch core + tilted dual accretion disks, (3) Celestial prism + arcane seal | `TEX_RASENGAN_VORTEX`, `TEX_GRAVITY_SINGULARITY`, `TEX_MAGIC_CROSS`, `TEX_MAGIC_CIRCLE`, `TEX_STAR_FLARE` | `_pool_rasengan`, `_pool_double_orb`, `_crossed_card_cache` |
+| **흑염 / 아마테라스 / 그림자** | `spawn_black_flames`, `spawn_amaterasu_flames` | 6 crossed obsidian flame cards (`dark_core = 1.0`), 4 swayed dark ribbon spires (`_get_amaterasu_ribbon_mesh`), feather soot clouds | `TEX_AMATERASU_FLAME`, `decal_mode = 3` (`HAKI_SHADER` + `STARBURST_SHADER`) | `_pool_black_flames`, `_amaterasu_ribbon_caches[4]` |
+| **파이널 스파크 / 에너지 빔 / 룸** | `spawn_final_spark_beam`, `spawn_energy_beam`, `spawn_light_beam`, `spawn_room_dome` | Calibrated core + textured plasma sheath, crossed muzzle lance plumes (`_get_crossed_card_mesh`), 3 radial `TEX_MAGIC_CIRCLE` / `TEX_SHOCK_STAR` waves, surgical `ROOM` sphere seal | `TEX_BEAM_PLASMA`, `TEX_MUZZLE_LANCE`, `TEX_MUZZLE_PLUME`, `TEX_MAGIC_CIRCLE`, `TEX_MAGIC_CROSS`, `TEX_BEAM_TRACE` | `_pool_beam`, `_crossed_card_cache` |
+| **6속성 콤보 & 히트 이펙트** | `spawn_elemental_attack_vfx`, `spawn_elemental_hit_burst`, `BladeTrail3D` | Dual slash ribbons + directional shock cone + crossed element card (`elem_card`) + ground aura seal (`circle_plane`) + 3D debris/crystal shards | Per-element CC0/bespoke mapping (`fire_01`, `ice_crystal_cluster_card`, `spark_02`, `twirl_02`/`slash_01`, `scratch_01`, `muzzle_04`) | `_pool_elem_atk`, `_pool_elem_hit` |
+

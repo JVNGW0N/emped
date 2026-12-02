@@ -33,6 +33,7 @@ var causes_knockdown: bool = false
 var opens_chase: bool = false
 var sonic_mark_duration: float = 0.0
 var hit_reaction_kind: String = ""
+var vfx_style: String = ""
 var homing_strength: float = 0.0
 var fx_color: Color = Color.WHITE
 var lifetime: float = 2.5
@@ -65,6 +66,7 @@ func setup(params: Dictionary) -> void:
 	opens_chase = bool(params.get("opens_chase", false))
 	sonic_mark_duration = maxf(0.0, float(params.get("sonic_mark_duration", 0.0)))
 	hit_reaction_kind = str(params.get("hit_reaction_kind", ""))
+	vfx_style = str(params.get("vfx_style", ""))
 	homing_strength = maxf(0.0, float(params.get("homing", 0.0)))
 	fx_color = params.get("color", Color(0.85, 0.35, 1.0))
 	lifetime = clampf(float(params.get("lifetime", 2.5)), 0.05, 10.0)
@@ -235,6 +237,41 @@ func _build_visual() -> void:
 			spin_speed = 20.0
 			_spin_axis = "y"
 
+	if vfx_style == "amaterasu":
+		mat.albedo_color = Color(0.06, 0.01, 0.03)
+		mat.emission_enabled = true
+		mat.emission = Color(0.95, 0.14, 0.24)
+		mat.emission_energy_multiplier = 2.8
+		_mesh_inst.scale = Vector3(1.35, 1.35, 1.35)
+	elif vfx_style == "lux_singularity":
+		mat.albedo_color = Color(1.0, 0.98, 0.88)
+		mat.emission_enabled = true
+		mat.emission = Color(1.0, 0.90, 0.36)
+		mat.emission_energy_multiplier = 3.0
+		_mesh_inst.scale = Vector3(1.35, 1.35, 1.35)
+		var halo_l := MeshInstance3D.new()
+		halo_l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var tm_l := TorusMesh.new()
+		tm_l.inner_radius = 0.46
+		tm_l.outer_radius = 0.62
+		halo_l.mesh = tm_l
+		halo_l.rotation_degrees.x = 75.0
+		var hmat_l := StandardMaterial3D.new()
+		hmat_l.albedo_color = Color(1.0, 0.95, 0.55, 0.88)
+		hmat_l.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		hmat_l.emission_enabled = true
+		hmat_l.emission = fx_color
+		hmat_l.emission_energy_multiplier = 2.6
+		halo_l.material_override = hmat_l
+		_mesh_inst.add_child(halo_l)
+		spin_speed = 12.0
+		_spin_axis = "y"
+	elif vfx_style == "kaido_gust":
+		_mesh_inst.scale = Vector3(1.55, 1.35, 1.55)
+	elif vfx_style == "magma_eruption":
+		_mesh_inst.scale = Vector3(1.48, 1.48, 1.48)
+		mat.emission_energy_multiplier = 3.2
+
 	_mesh_inst.material_override = mat
 	add_child(_mesh_inst)
 
@@ -360,13 +397,36 @@ func _trigger_explosion(center: Vector3) -> void:
 		return
 	_done = true
 	var fx_parent := get_parent()
-	VfxHelper.spawn_burst(fx_parent, center, Color(1.0, 0.45, 0.1), 0.55, explode_radius * 1.9, 0.32)
-	VfxHelper.spawn_burst(fx_parent, center, Color(1.0, 0.85, 0.25), 0.35, explode_radius * 1.3, 0.22)
+	var ground_p := Vector3(center.x, maxf(0.0, center.y - 0.90), center.z)
+	if is_instance_valid(owner_fighter) and absf(center.y - owner_fighter.global_position.y) <= 1.8:
+		ground_p.y = owner_fighter.global_position.y
+	match vfx_style:
+		"amaterasu":
+			VfxHelper.spawn_black_flames(fx_parent, ground_p, explode_radius, 1.05)
+			VfxHelper.spawn_amaterasu_flames(fx_parent, ground_p, explode_radius * 0.92, 1.0)
+			VfxHelper.spawn_shockwave_ring_exact(fx_parent, ground_p + Vector3(0.0, 0.16, 0.0), fx_color, explode_radius, 0.28)
+		"lux_singularity":
+			VfxHelper.spawn_double_shell_orb(fx_parent, center, explode_radius, Color(1.0, 1.0, 0.92), fx_color, 0.48)
+			VfxHelper.spawn_floor_decal(fx_parent, ground_p, explode_radius, "light", 2.4)
+			VfxHelper.spawn_shockwave_ring_exact(fx_parent, ground_p + Vector3(0.0, 0.16, 0.0), fx_color, explode_radius, 0.32)
+		"kaido_gust":
+			VfxHelper.spawn_dragon_twister(fx_parent, ground_p, explode_radius * 0.62, 5.2, Color(0.52, 0.30, 1.0), 0.56)
+			VfxHelper.spawn_haki_lightning(fx_parent, ground_p + Vector3(0.0, 1.0, 0.0), explode_radius, 8, 0.38)
+			VfxHelper.spawn_shockwave_ring_exact(fx_parent, ground_p + Vector3(0.0, 0.16, 0.0), Color(0.68, 0.24, 1.0), explode_radius, 0.32)
+		"magma_eruption":
+			VfxHelper.spawn_flame_pillar(fx_parent, ground_p, 5.4, explode_radius, fx_color, 0.46)
+			VfxHelper.spawn_floor_decal(fx_parent, ground_p, explode_radius, "magma", 2.4)
+			VfxHelper.spawn_shockwave_ring_exact(fx_parent, ground_p + Vector3(0.0, 0.16, 0.0), fx_color, explode_radius, 0.30)
+		_:
+			VfxHelper.spawn_burst(fx_parent, center, Color(1.0, 0.45, 0.1), 0.55, explode_radius * 1.9, 0.32)
+			VfxHelper.spawn_burst(fx_parent, center, Color(1.0, 0.85, 0.25), 0.35, explode_radius * 1.3, 0.22)
 	var granted_mp := false
 	var tree := get_tree()
 	if tree == null:
 		queue_free()
 		return
+	var hit_col := fx_color if vfx_style != "" else Color(1.0, 0.45, 0.1)
+	var kd_flag := causes_knockdown if vfx_style != "" else true
 	var fighter_nodes := tree.get_nodes_in_group("fighters").duplicate()
 	for node in fighter_nodes:
 		if not is_instance_valid(node) or not node.has_method("receive_hit"):
@@ -385,11 +445,11 @@ func _trigger_explosion(center: Vector3) -> void:
 			if dir.length_squared() < 0.01:
 				dir = Vector3.FORWARD
 			dir = dir.normalized()
-			var landed: bool = target.receive_hit(owner_fighter, damage, dir, kb_horiz, kb_vert, hitstun, Color(1.0, 0.45, 0.1), breaks_guard, true, false, false, 8.0, true, hit_reaction_kind)
+			var landed: bool = target.receive_hit(owner_fighter, damage, dir, kb_horiz, kb_vert, hitstun, hit_col, breaks_guard, kd_flag, opens_chase, false, 8.0, true, hit_reaction_kind)
 			if landed and is_instance_valid(owner_fighter) and owner_fighter.has_method("on_attack_landed"):
 				var was_blocked := (target is FighterBase and (target as FighterBase).state == FighterBase.State.GUARD)
 				var allow_mp := gains_mp and not granted_mp
-				owner_fighter.on_attack_landed(is_strong_mp, node, false, allow_mp, true, was_blocked)
+				owner_fighter.on_attack_landed(is_strong_mp, node, opens_chase, allow_mp, true, was_blocked)
 				if allow_mp:
 					granted_mp = true
 

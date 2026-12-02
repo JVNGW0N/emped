@@ -47,32 +47,34 @@ void fragment() {
 
 	if (pattern_mode > 0.5 && pattern_mode < 1.5) {
 		// 1: FLAME tongues licking outward + swirling ember flecks
-		float tongue = sin(uv.x * 26.0 - TIME * 12.0 + b1 * 5.0) * 0.075 * (1.0 - uv.y * 0.4);
+		float tongue = sin(uv.x * 26.0 - TIME * 12.0 + b1 * 5.0) * 0.085 * (1.0 - uv.y * 0.35);
 		u_y = clamp(uv.y + tongue, 0.0, 1.0);
-		float ember = smoothstep(0.74, 0.90, vnoise(vec2(uv.x * 20.0 - TIME * 7.0, uv.y * 14.0)));
-		pat_accent = clamp((1.0 - smoothstep(0.32, 0.85, uv.y)) * 0.65 + ember * 0.7, 0.0, 1.0);
+		float ember = smoothstep(0.70, 0.88, vnoise(vec2(uv.x * 22.0 - TIME * 8.0, uv.y * 14.0)));
+		pat_accent = clamp((1.0 - smoothstep(0.28, 0.84, uv.y)) * 0.72 + ember * 0.75, 0.0, 1.0);
 	} else if (pattern_mode >= 1.5 && pattern_mode < 2.5) {
-		// 2: LIGHTNING / HAKI crackle zigzags + black haki veins
-		float zig = abs(fract(uv.x * 9.0 + b2 * 0.65) - 0.5) * 2.0;
-		float crack = 1.0 - smoothstep(0.06, 0.22, abs(uv.y - (0.35 + zig * 0.48)));
-		pat_accent = crack;
-		dark_vein = smoothstep(0.62, 0.82, vnoise(vec2(uv.x * 16.0 - TIME * 9.0, uv.y * 10.0))) * 0.72;
+		// 2: LIGHTNING / HAKI razor crackle zigzags + dark ink veins
+		float zig = abs(fract(uv.x * 10.0 + b2 * 0.72) - 0.5) * 2.0;
+		float crack = 1.0 - smoothstep(0.04, 0.18, abs(uv.y - (0.36 + zig * 0.48)));
+		pat_accent = crack * 1.1;
+		dark_vein = smoothstep(0.58, 0.80, vnoise(vec2(uv.x * 16.0 - TIME * 10.0, uv.y * 10.0))) * 0.78;
 	} else if (pattern_mode >= 2.5 && pattern_mode < 3.5) {
-		// 3: WIND BLADE aerodynamic supersonic striations
-		float s_rib = sin(uv.y * 36.0 + uv.x * 8.0 - TIME * 14.0) * 0.5 + 0.5;
-		brush = mix(brush, s_rib, 0.52);
-		pat_accent = smoothstep(0.62, 0.88, s_rib) * (1.0 - uv.y * 0.3);
+		// 3: WIND BLADE razor supersonic air-shear ribbons
+		float s_rib = sin(uv.y * 40.0 + uv.x * 9.0 - TIME * 15.0) * 0.5 + 0.5;
+		brush = mix(brush, smoothstep(0.25, 0.85, s_rib), 0.58);
+		pat_accent = smoothstep(0.60, 0.88, s_rib) * (1.0 - uv.y * 0.25);
 	} else if (pattern_mode >= 3.5 && pattern_mode < 4.5) {
-		// 4: ICE PRISM angular crystal facets
-		float fac = abs(fract(uv.x * 11.0 - uv.y * 2.5) - 0.5) * 2.0;
-		pat_accent = smoothstep(0.54, 0.86, fac);
-		brush = mix(brush, fac, 0.45);
+		// 4: ICE PRISM jagged crystalline fracture facets
+		float fac = abs(fract(uv.x * 12.0 - uv.y * 3.0) - 0.5) * 2.0;
+		float fac_b = abs(fract(uv.x * 7.0 + uv.y * 4.0) - 0.5) * 2.0;
+		float cryst = smoothstep(0.58, 0.90, max(fac, fac_b));
+		pat_accent = cryst;
+		brush = mix(brush, cryst, 0.52);
 	} else if (pattern_mode >= 4.5) {
-		// 5: SHADOW CYBER stepped digital chevron + dark ink shadow core
+		// 5: SHADOW CYBER stepped digital chevron + obsidian shadow core
 		float step_x = floor(uv.x * 18.0) / 18.0;
-		float chevr = abs(fract(step_x * 6.0 + uv.y * 2.2) - 0.5) * 2.0;
-		pat_accent = smoothstep(0.68, 0.90, chevr);
-		dark_vein = smoothstep(0.18, 0.56, 1.0 - uv.y) * 0.78;
+		float chevr = abs(fract(step_x * 6.0 + uv.y * 2.4) - 0.5) * 2.0;
+		pat_accent = smoothstep(0.64, 0.88, chevr);
+		dark_vein = smoothstep(0.16, 0.56, 1.0 - uv.y) * 0.82;
 	}
 
 	if (use_vfx_tex > 0.5) {

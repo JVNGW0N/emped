@@ -12,6 +12,47 @@ const IMPACT_FRAME_SHADER := preload("res://shaders/vfx_impact_frame.gdshader")
 
 const MAX_ACTIVE_VFX := 65
 
+# Curated External CC0 (Kenney Particle Pack v1.1) & Bespoke 512x512 Skill Textures
+const TEX_FIRE_BURST := "res://assets/textures/vfx/cc0/fire_01.png"
+const TEX_FLAME_RIBBON := "res://assets/textures/vfx/cc0/flame_03.png"
+const TEX_FLAME_TONGUE := "res://assets/textures/vfx/cc0/flame_05.png"
+const TEX_MUZZLE_PLUME := "res://assets/textures/vfx/cc0/muzzle_01.png"
+const TEX_MUZZLE_LANCE := "res://assets/textures/vfx/cc0/muzzle_04.png"
+const TEX_SMOKE_PUFF := "res://assets/textures/vfx/cc0/smoke_04.png"
+const TEX_SMOKE_RING := "res://assets/textures/vfx/cc0/smoke_09.png"
+const TEX_DIRT_SHARDS := "res://assets/textures/vfx/cc0/dirt_02.png"
+const TEX_SCORCH_RING := "res://assets/textures/vfx/cc0/scorch_02.png"
+const TEX_SPARK_RADIAL := "res://assets/textures/vfx/cc0/spark_01.png"
+const TEX_SPARK_FORK := "res://assets/textures/vfx/cc0/spark_02.png"
+const TEX_LIGHTNING_VERT := "res://assets/textures/vfx/cc0/spark_05.png"
+const TEX_LIGHTNING_HORIZ := "res://assets/textures/vfx/cc0/spark_07.png"
+const TEX_STAR_FLARE := "res://assets/textures/vfx/cc0/star_08.png"
+const TEX_STAR_BURST := "res://assets/textures/vfx/cc0/star_09.png"
+const TEX_GLINT_BAR := "res://assets/textures/vfx/cc0/flare_01.png"
+const TEX_TWIRL_GALE := "res://assets/textures/vfx/cc0/twirl_02.png"
+const TEX_TWIRL_VORTEX := "res://assets/textures/vfx/cc0/twirl_03.png"
+const TEX_MAGIC_CIRCLE := "res://assets/textures/vfx/cc0/magic_02.png"
+const TEX_MAGIC_CROSS := "res://assets/textures/vfx/cc0/magic_03.png"
+const TEX_SHOCK_RING := "res://assets/textures/vfx/cc0/circle_03.png"
+const TEX_SLASH_ARC := "res://assets/textures/vfx/cc0/slash_01.png"
+const TEX_CLAW_SCRATCH := "res://assets/textures/vfx/cc0/scratch_01.png"
+const TEX_BEAM_TRACE := "res://assets/textures/vfx/cc0/trace_06.png"
+
+const TEX_ICE_FACETS := "res://assets/textures/vfx/ice_crystal_facets.png"
+const TEX_ICE_CLUSTER := "res://assets/textures/vfx/ice_crystal_cluster_card.png"
+const TEX_RASENGAN_VORTEX := "res://assets/textures/vfx/rasengan_spiral_vortex.png"
+const TEX_AMATERASU_FLAME := "res://assets/textures/vfx/black_flame_amaterasu.png"
+const TEX_GRAVITY_SINGULARITY := "res://assets/textures/vfx/gravity_singularity_ring.png"
+const TEX_WIND_BLADES := "res://assets/textures/vfx/wind_cyclone_blades.png"
+const TEX_BEAM_PLASMA := "res://assets/textures/vfx/beam_plasma_stream.png"
+const TEX_SHOCK_STAR := "res://assets/textures/vfx/shockwave_star_ring.png"
+
+const TEX_FLAME_WISPS := "res://assets/textures/vfx/flame_wisps_noise.png"
+const TEX_GROUND_CRACK := "res://assets/textures/vfx/ground_crack_decal.png"
+const TEX_LIGHTNING_INK := "res://assets/textures/vfx/lightning_ink_bolt.png"
+const TEX_HIT_FLARE_BASE := "res://assets/textures/vfx/hit_spark_flare.png"
+const TEX_SLASH_RIBBON := "res://assets/textures/vfx/slash_ribbon_trail.png"
+
 class _VfxPoolJanitor extends Node:
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_EXIT_TREE:
@@ -21,6 +62,11 @@ class _VfxPoolJanitor extends Node:
 
 static var _slash_ribbon_cache: ArrayMesh = null
 static var _helix_ribbon_cache: ArrayMesh = null
+static var _flame_plume_cache: ArrayMesh = null
+static var _tornado_funnel_cache: ArrayMesh = null
+static var _crossed_card_cache: ArrayMesh = null
+static var _tri_card_cache: ArrayMesh = null
+static var _ice_crystal_caches: Array[ArrayMesh] = []
 static var _spark_streak_cache: CylinderMesh = null
 static var _headless_cached: int = -1
 static var _unit_sphere_cache: SphereMesh = null
@@ -36,6 +82,7 @@ static var _unit_box_cache: BoxMesh = null
 static var _unit_quad_cache: QuadMesh = null
 static var _unit_plane_cache: PlaneMesh = null
 static var _haki_bolt_caches: Array[ArrayMesh] = []
+static var _amaterasu_ribbon_caches: Array[ArrayMesh] = []
 static var _prim_mesh_cache: Dictionary = {}
 static var _static_mat_cache: Dictionary = {}
 static var _template_shader_cache: Dictionary = {}
@@ -59,6 +106,12 @@ static var _pool_punch_thrust: Array[Dictionary] = []
 static var _pool_elem_atk: Array[Dictionary] = []
 static var _pool_elem_hit: Array[Dictionary] = []
 static var _pool_gpu: Array[Dictionary] = []
+static var _pool_ice_spikes: Array[Dictionary] = []
+static var _pool_rasengan: Array[Dictionary] = []
+static var _pool_double_orb: Array[Dictionary] = []
+static var _pool_tornado: Array[Dictionary] = []
+static var _pool_black_flames: Array[Dictionary] = []
+static var _pool_beam: Array[Dictionary] = []
 
 static var _impact_overlay_layer: CanvasLayer = null
 static var _impact_overlay_rect: ColorRect = null
@@ -102,6 +155,12 @@ static func cleanup_pools(from_tree_exit: bool = false) -> void:
 	_free_pool_list(_pool_elem_atk, "root")
 	_free_pool_list(_pool_elem_hit, "root")
 	_free_pool_list(_pool_gpu, "p")
+	_free_pool_list(_pool_ice_spikes, "root")
+	_free_pool_list(_pool_rasengan, "root")
+	_free_pool_list(_pool_double_orb, "root")
+	_free_pool_list(_pool_tornado, "root")
+	_free_pool_list(_pool_black_flames, "root")
+	_free_pool_list(_pool_beam, "root")
 	if _impact_overlay_tween != null and _impact_overlay_tween.is_valid():
 		_impact_overlay_tween.kill()
 	_impact_overlay_tween = null
@@ -152,6 +211,16 @@ static func _try_get_vfx_tex(path: String) -> Texture2D:
 	_vfx_tex_cache[path] = tex
 	return tex
 
+static func _bind_tex_path(mat: ShaderMaterial, path: String) -> void:
+	if mat == null:
+		return
+	var tex := _try_get_vfx_tex(path)
+	if tex != null:
+		mat.set_shader_parameter("vfx_tex", tex)
+		mat.set_shader_parameter("use_vfx_tex", 1.0)
+	else:
+		mat.set_shader_parameter("use_vfx_tex", 0.0)
+
 static func _bind_optional_vfx_tex(mat: ShaderMaterial, candidates: PackedStringArray) -> void:
 	if mat == null:
 		return
@@ -167,6 +236,16 @@ static func prewarm(parent: Node) -> void:
 	if parent == null or not is_instance_valid(parent):
 		return
 	_ensure_pool_janitor(parent)
+	for tp in [
+		TEX_FIRE_BURST, TEX_FLAME_RIBBON, TEX_FLAME_TONGUE, TEX_MUZZLE_PLUME, TEX_MUZZLE_LANCE,
+		TEX_SMOKE_PUFF, TEX_SMOKE_RING, TEX_DIRT_SHARDS, TEX_SCORCH_RING,
+		TEX_SPARK_RADIAL, TEX_SPARK_FORK, TEX_LIGHTNING_VERT, TEX_LIGHTNING_HORIZ,
+		TEX_STAR_FLARE, TEX_STAR_BURST, TEX_GLINT_BAR, TEX_TWIRL_GALE, TEX_TWIRL_VORTEX,
+		TEX_MAGIC_CIRCLE, TEX_MAGIC_CROSS, TEX_SHOCK_RING, TEX_SLASH_ARC, TEX_CLAW_SCRATCH,
+		TEX_BEAM_TRACE, TEX_ICE_FACETS, TEX_ICE_CLUSTER, TEX_RASENGAN_VORTEX,
+		TEX_AMATERASU_FLAME, TEX_GRAVITY_SINGULARITY, TEX_WIND_BLADES, TEX_BEAM_PLASMA, TEX_SHOCK_STAR
+	]:
+		var _tx := _try_get_vfx_tex(tp)
 	var _s := _get_unit_sphere()
 	var _c := _get_unit_cyl()
 	var _co := _get_unit_cyl_open()
@@ -182,6 +261,14 @@ static func prewarm(parent: Node) -> void:
 	var _pl := _get_unit_plane()
 	var _sr := _get_slash_ribbon_mesh()
 	var _hr := _get_helix_ribbon_mesh()
+	var _fp := _get_flame_plume_mesh()
+	var _tf := _get_tornado_funnel_mesh()
+	var _cc := _get_crossed_card_mesh()
+	var _tc := _get_tri_card_mesh()
+	for ci in 3:
+		var _ic := _get_ice_crystal_shard_mesh(ci)
+	for ai in 4:
+		var _ar := _get_amaterasu_ribbon_mesh(ai)
 	for bi in 6:
 		var _hb := _get_haki_bolt_mesh(bi)
 	for _k in 12:
@@ -211,6 +298,18 @@ static func prewarm(parent: Node) -> void:
 			_pool_haki.append(_create_haki_entry())
 		if _pool_punch_thrust.size() < 4:
 			_pool_punch_thrust.append(_create_punch_thrust_entry())
+		if _pool_ice_spikes.size() < 4:
+			_pool_ice_spikes.append(_create_ice_spikes_entry())
+		if _pool_rasengan.size() < 4:
+			_pool_rasengan.append(_create_rasengan_entry())
+		if _pool_double_orb.size() < 4:
+			_pool_double_orb.append(_create_double_orb_entry())
+		if _pool_tornado.size() < 4:
+			_pool_tornado.append(_create_tornado_entry())
+		if _pool_black_flames.size() < 4:
+			_pool_black_flames.append(_create_black_flames_entry())
+		if _pool_beam.size() < 4:
+			_pool_beam.append(_create_beam_entry())
 	for _k in 8:
 		if _pool_elem_atk.size() < 8:
 			_pool_elem_atk.append(_create_elem_atk_entry())
@@ -519,7 +618,210 @@ static func _get_helix_ribbon_mesh() -> ArrayMesh:
 	_helix_ribbon_cache = st.commit()
 	return _helix_ribbon_cache
 
-static func _make_element_mat(primary: Color, secondary: Color, intensity: float = 1.22, wobble: float = 0.07, speed: float = 3.5, base_alpha: float = 0.86) -> ShaderMaterial:
+static func _add_faceted_crystal_prism(st: SurfaceTool, offset: Vector3, tilt_deg: Vector3, base_r: float, shoulder_h: float, tip_h: float, sides: int = 5, asym: float = 0.22) -> void:
+	var xf := Transform3D(Basis.from_euler(Vector3(deg_to_rad(tilt_deg.x), deg_to_rad(tilt_deg.y), deg_to_rad(tilt_deg.z))), offset)
+	var base_ring: Array[Vector3] = []
+	var mid_ring: Array[Vector3] = []
+	for s in sides:
+		var a := TAU * float(s) / float(sides)
+		var r_var := base_r * (1.0 + asym * sin(float(s) * 2.3))
+		var r_mid := r_var * (0.76 + 0.14 * cos(float(s) * 1.7))
+		base_ring.append(xf * Vector3(cos(a) * r_var, 0.0, sin(a) * r_var))
+		mid_ring.append(xf * Vector3(cos(a + 0.08) * r_mid, shoulder_h + asym * 0.08 * cos(float(s) * 2.1), sin(a + 0.08) * r_mid))
+	var tip := xf * Vector3(asym * base_r * 0.35, tip_h, -asym * base_r * 0.22)
+	var bot := xf * Vector3.ZERO
+	for s in sides:
+		var sn := (s + 1) % sides
+		var b0 := base_ring[s]
+		var b1 := base_ring[sn]
+		var m0 := mid_ring[s]
+		var m1 := mid_ring[sn]
+		# Lower facet quad
+		var n_lo := (b1 - b0).cross(m0 - b0).normalized()
+		st.set_normal(n_lo); st.set_uv(Vector2(0.0, 1.0)); st.add_vertex(b0)
+		st.set_normal(n_lo); st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(b1)
+		st.set_normal(n_lo); st.set_uv(Vector2(1.0, 0.45)); st.add_vertex(m1)
+		st.set_normal(n_lo); st.set_uv(Vector2(0.0, 1.0)); st.add_vertex(b0)
+		st.set_normal(n_lo); st.set_uv(Vector2(1.0, 0.45)); st.add_vertex(m1)
+		st.set_normal(n_lo); st.set_uv(Vector2(0.0, 0.45)); st.add_vertex(m0)
+		# Sharp beveled upper crystal spire facet
+		var n_hi := (m1 - m0).cross(tip - m0).normalized()
+		st.set_normal(n_hi); st.set_uv(Vector2(0.0, 0.45)); st.add_vertex(m0)
+		st.set_normal(n_hi); st.set_uv(Vector2(1.0, 0.45)); st.add_vertex(m1)
+		st.set_normal(n_hi); st.set_uv(Vector2(0.5, 0.0)); st.add_vertex(tip)
+		# Bottom cap
+		st.set_normal(Vector3.DOWN); st.set_uv(Vector2(0.5, 1.0)); st.add_vertex(bot)
+		st.set_normal(Vector3.DOWN); st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(b1)
+		st.set_normal(Vector3.DOWN); st.set_uv(Vector2(0.0, 1.0)); st.add_vertex(b0)
+
+static func _get_ice_crystal_shard_mesh(variant: int = 0) -> ArrayMesh:
+	if _ice_crystal_caches.is_empty():
+		var configs := [
+			[Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.0, 0.0), 0.34, 0.68, 1.0, 5, Vector3(0.14, 0.05, 0.08), Vector3(24.0, 35.0, -18.0), 0.22, 0.38, 0.62, 4],
+			[Vector3(0.0, 0.0, 0.0), Vector3(6.0, 18.0, -4.0), 0.30, 0.60, 1.0, 6, Vector3(-0.14, 0.08, 0.12), Vector3(-28.0, -40.0, 22.0), 0.20, 0.35, 0.58, 5],
+			[Vector3(0.0, 0.0, 0.0), Vector3(-5.0, -25.0, 7.0), 0.36, 0.72, 1.0, 4, Vector3(0.10, 0.12, -0.14), Vector3(22.0, 120.0, 28.0), 0.24, 0.42, 0.66, 5],
+		]
+		for cfg in configs:
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			_add_faceted_crystal_prism(st, cfg[0], cfg[1], float(cfg[2]), float(cfg[3]), float(cfg[4]), int(cfg[5]), 0.26)
+			_add_faceted_crystal_prism(st, cfg[6], cfg[7], float(cfg[8]), float(cfg[9]), float(cfg[10]), int(cfg[11]), 0.22)
+			_ice_crystal_caches.append(st.commit())
+	return _ice_crystal_caches[posmod(variant, _ice_crystal_caches.size())]
+
+static func _get_flame_plume_mesh() -> ArrayMesh:
+	if _flame_plume_cache != null:
+		return _flame_plume_cache
+	# Tapered fluted roaring fire cone (wide roaring base tapering to leaping flame tips)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings := 10
+	var segs := 18
+	for r in rings:
+		var t0 := float(r) / float(rings)
+		var t1 := float(r + 1) / float(rings)
+		var rad0 := lerpf(1.12, 0.24, pow(t0, 0.85))
+		var rad1 := lerpf(1.12, 0.24, pow(t1, 0.85))
+		var tw0 := -t0 * 1.15
+		var tw1 := -t1 * 1.15
+		for s in segs:
+			var u0 := float(s) / float(segs)
+			var u1 := float(s + 1) / float(segs)
+			var flute0 := 1.0 + 0.16 * sin(u0 * TAU * 5.0)
+			var flute1 := 1.0 + 0.16 * sin(u1 * TAU * 5.0)
+			var a0 := u0 * TAU + tw0
+			var a1 := u1 * TAU + tw0
+			var b0 := u0 * TAU + tw1
+			var b1 := u1 * TAU + tw1
+			var p00 := Vector3(cos(a0) * rad0 * flute0, t0, sin(a0) * rad0 * flute0)
+			var p10 := Vector3(cos(a1) * rad0 * flute1, t0, sin(a1) * rad0 * flute1)
+			var p01 := Vector3(cos(b0) * rad1 * flute0, t1, sin(b0) * rad1 * flute0)
+			var p11 := Vector3(cos(b1) * rad1 * flute1, t1, sin(b1) * rad1 * flute1)
+			st.set_uv(Vector2(u0, 1.0 - t0)); st.add_vertex(p00)
+			st.set_uv(Vector2(u1, 1.0 - t0)); st.add_vertex(p10)
+			st.set_uv(Vector2(u1, 1.0 - t1)); st.add_vertex(p11)
+			st.set_uv(Vector2(u0, 1.0 - t0)); st.add_vertex(p00)
+			st.set_uv(Vector2(u1, 1.0 - t1)); st.add_vertex(p11)
+			st.set_uv(Vector2(u0, 1.0 - t1)); st.add_vertex(p01)
+	st.generate_normals()
+	_flame_plume_cache = st.commit()
+	return _flame_plume_cache
+
+static func _get_tornado_funnel_mesh() -> ArrayMesh:
+	if _tornado_funnel_cache != null:
+		return _tornado_funnel_cache
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings := 10
+	var segs := 18
+	for r in rings:
+		var t0 := float(r) / float(rings)
+		var t1 := float(r + 1) / float(rings)
+		var rad0 := lerpf(0.28, 1.48, pow(t0, 1.35))
+		var rad1 := lerpf(0.28, 1.48, pow(t1, 1.35))
+		var tw0 := t0 * 1.4
+		var tw1 := t1 * 1.4
+		for s in segs:
+			var u0 := float(s) / float(segs)
+			var u1 := float(s + 1) / float(segs)
+			var a0 := u0 * TAU + tw0
+			var a1 := u1 * TAU + tw0
+			var b0 := u0 * TAU + tw1
+			var b1 := u1 * TAU + tw1
+			var p00 := Vector3(cos(a0) * rad0, t0, sin(a0) * rad0)
+			var p10 := Vector3(cos(a1) * rad0, t0, sin(a1) * rad0)
+			var p01 := Vector3(cos(b0) * rad1, t1, sin(b0) * rad1)
+			var p11 := Vector3(cos(b1) * rad1, t1, sin(b1) * rad1)
+			st.set_uv(Vector2(u0, 1.0 - t0)); st.add_vertex(p00)
+			st.set_uv(Vector2(u1, 1.0 - t0)); st.add_vertex(p10)
+			st.set_uv(Vector2(u1, 1.0 - t1)); st.add_vertex(p11)
+			st.set_uv(Vector2(u0, 1.0 - t0)); st.add_vertex(p00)
+			st.set_uv(Vector2(u1, 1.0 - t1)); st.add_vertex(p11)
+			st.set_uv(Vector2(u0, 1.0 - t1)); st.add_vertex(p01)
+	st.generate_normals()
+	_tornado_funnel_cache = st.commit()
+	return _tornado_funnel_cache
+
+static func _add_card_plane(st: SurfaceTool, yaw_rad: float) -> void:
+	var c := cos(yaw_rad) * 0.5
+	var s := sin(yaw_rad) * 0.5
+	var bl := Vector3(-c, -0.5, -s)
+	var br := Vector3(c, -0.5, s)
+	var tr := Vector3(c, 0.5, s)
+	var tl := Vector3(-c, 0.5, -s)
+	st.set_uv(Vector2(0.0, 1.0)); st.add_vertex(bl)
+	st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(br)
+	st.set_uv(Vector2(1.0, 0.0)); st.add_vertex(tr)
+	st.set_uv(Vector2(0.0, 1.0)); st.add_vertex(bl)
+	st.set_uv(Vector2(1.0, 0.0)); st.add_vertex(tr)
+	st.set_uv(Vector2(0.0, 0.0)); st.add_vertex(tl)
+
+static func _get_crossed_card_mesh() -> ArrayMesh:
+	if _crossed_card_cache != null:
+		return _crossed_card_cache
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_card_plane(st, 0.0)
+	_add_card_plane(st, PI * 0.5)
+	st.generate_normals()
+	_crossed_card_cache = st.commit()
+	return _crossed_card_cache
+
+static func _get_tri_card_mesh() -> ArrayMesh:
+	if _tri_card_cache != null:
+		return _tri_card_cache
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_card_plane(st, 0.0)
+	_add_card_plane(st, PI / 3.0)
+	_add_card_plane(st, (2.0 * PI) / 3.0)
+	st.generate_normals()
+	_tri_card_cache = st.commit()
+	return _tri_card_cache
+
+static func _get_amaterasu_ribbon_mesh(variant: int = 0) -> ArrayMesh:
+	if _amaterasu_ribbon_caches.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 777123
+		for v in 4:
+			var pts: Array[Vector3] = []
+			var segs := 6
+			var h := rng.randf_range(0.85, 1.15)
+			for s in segs + 1:
+				var t := float(s) / float(segs)
+				var sway := Vector3(sin(t * PI * 2.0 + float(v) * 1.4) * 0.22, h * t, cos(t * PI * 1.6 + float(v) * 1.1) * 0.22)
+				pts.append(sway)
+			_amaterasu_ribbon_caches.append(_build_crossed_ribbon_mesh(pts, rng.randf_range(0.18, 0.28)))
+	return _amaterasu_ribbon_caches[posmod(variant, _amaterasu_ribbon_caches.size())]
+
+static func _make_tex_card_mat(
+	tex_path: String,
+	primary: Color,
+	secondary: Color,
+	billboard: bool = true,
+	spin_speed: float = 0.0,
+	alpha_boost: float = 1.18,
+	dark_core: bool = false,
+	intensity: float = 1.22
+) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = STARBURST_SHADER
+	m.set_shader_parameter("primary_color", primary)
+	m.set_shader_parameter("secondary_color", secondary)
+	m.set_shader_parameter("ink_color", Color(0.02, 0.01, 0.03, 1.0))
+	m.set_shader_parameter("intensity", minf(intensity, 1.28))
+	m.set_shader_parameter("progress", 0.0)
+	m.set_shader_parameter("spin_angle", 0.0)
+	m.set_shader_parameter("use_secondary", 1.0)
+	m.set_shader_parameter("billboard_mode", 1.0 if billboard else 0.0)
+	m.set_shader_parameter("tex_only", 1.0)
+	m.set_shader_parameter("spin_speed", spin_speed)
+	m.set_shader_parameter("alpha_boost", alpha_boost)
+	m.set_shader_parameter("dark_core", 1.0 if dark_core else 0.0)
+	_bind_tex_path(m, tex_path)
+	return m
+
+static func _make_element_mat(primary: Color, secondary: Color, intensity: float = 1.22, wobble: float = 0.07, speed: float = 3.5, base_alpha: float = 0.86, tex_path: String = "") -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = ELEMENT_SHADER
 	m.set_shader_parameter("primary_color", primary)
@@ -530,10 +832,16 @@ static func _make_element_mat(primary: Color, secondary: Color, intensity: float
 	m.set_shader_parameter("dissolve", 0.0)
 	m.set_shader_parameter("base_alpha", base_alpha)
 	m.set_shader_parameter("ribbon_fade", 0.0)
-	_bind_optional_vfx_tex(m, PackedStringArray([
-		"res://assets/textures/vfx/flame_wisps_noise.png",
-		"res://assets/textures/vfx/element_noise.png",
-	]))
+	if tex_path != "":
+		_bind_tex_path(m, tex_path)
+	elif primary.b > primary.r + 0.25 and primary.g > 0.72:
+		m.set_shader_parameter("pattern_mode", 4.0)
+		_bind_tex_path(m, TEX_ICE_FACETS)
+	else:
+		_bind_optional_vfx_tex(m, PackedStringArray([
+			TEX_FLAME_WISPS,
+			"res://assets/textures/vfx/element_noise.png",
+		]))
 	return m
 
 static func _make_cel_smoke_mat(
@@ -550,7 +858,10 @@ static func _make_cel_smoke_mat(
 	m.set_shader_parameter("dissolve", 0.0)
 	m.set_shader_parameter("wobble", wobble)
 	m.set_shader_parameter("seed", randf_range(0.0, 99.0))
-	m.set_shader_parameter("use_vfx_tex", 0.0)
+	_bind_optional_vfx_tex(m, PackedStringArray([
+		TEX_SMOKE_PUFF,
+		"res://assets/textures/vfx/cel_smoke_puff.png",
+	]))
 	return m
 
 static func _make_starburst_mat(primary: Color, intensity: float = 1.22, spin_angle: float = 0.0) -> ShaderMaterial:
@@ -561,8 +872,8 @@ static func _make_starburst_mat(primary: Color, intensity: float = 1.22, spin_an
 	m.set_shader_parameter("progress", 0.0)
 	m.set_shader_parameter("spin_angle", spin_angle)
 	_bind_optional_vfx_tex(m, PackedStringArray([
-		"res://assets/textures/vfx/hit_spark_flare.png",
-		"res://assets/textures/vfx/starburst.png",
+		TEX_STAR_FLARE,
+		TEX_HIT_FLARE_BASE,
 	]))
 	return m
 
@@ -581,8 +892,8 @@ static func _make_haki_mat(
 	m.set_shader_parameter("seed", randf_range(0.0, 99.0))
 	m.set_shader_parameter("crackle_fps", crackle_fps)
 	_bind_optional_vfx_tex(m, PackedStringArray([
-		"res://assets/textures/vfx/lightning_ink_bolt.png",
-		"res://assets/textures/vfx/haki_lightning.png",
+		TEX_LIGHTNING_HORIZ,
+		TEX_LIGHTNING_INK,
 	]))
 	return m
 
@@ -595,11 +906,23 @@ static func _make_ground_decal_mat(mode: int, primary: Color, secondary: Color, 
 	m.set_shader_parameter("progress", 0.0)
 	m.set_shader_parameter("fade", 1.0)
 	m.set_shader_parameter("intensity", minf(intensity, 1.32))
-	_bind_optional_vfx_tex(m, PackedStringArray([
-		"res://assets/textures/vfx/ground_crack_decal.png",
-		"res://assets/textures/vfx/ground_crack.png",
-	]))
+	_bind_decal_tex_for_mode(m, mode)
 	return m
+
+static func _bind_decal_tex_for_mode(mat: ShaderMaterial, mode: int) -> void:
+	match mode:
+		0:
+			mat.set_shader_parameter("use_vfx_tex", 0.0)
+		1:
+			_bind_tex_path(mat, TEX_GROUND_CRACK)
+		2:
+			_bind_tex_path(mat, TEX_ICE_FACETS)
+		3:
+			_bind_tex_path(mat, TEX_AMATERASU_FLAME)
+		4:
+			_bind_tex_path(mat, TEX_MAGIC_CIRCLE)
+		_:
+			_bind_tex_path(mat, TEX_SCORCH_RING)
 
 static func _build_crossed_ribbon_mesh(points: Array[Vector3], half_width: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -680,13 +1003,23 @@ static func _make_mix_glow_mat(color: Color, alpha: float = 0.80, energy: float 
 	return mat
 
 static func _create_burst_entry() -> Dictionary:
-	var mat := _make_mix_glow_mat(Color.WHITE, 0.50, 1.45)
-	var outer := _make_vfx_mesh(_get_unit_sphere(), mat)
-	var cmat := _make_add_mat(Color.WHITE, 0.76, 1.75)
+	var outer := Node3D.new()
+	var cmat := _make_mix_glow_mat(Color.WHITE, 0.78, 1.24)
 	var core := _make_vfx_mesh(_get_unit_sphere(), cmat)
-	core.scale = Vector3.ONE * 0.36
+	core.scale = Vector3.ONE * 0.24
 	outer.add_child(core)
-	return { "outer": outer, "core": core, "mat": mat, "cmat": cmat }
+
+	var fmat := _make_tex_card_mat(TEX_STAR_BURST, Color.WHITE, Color.ORANGE, true, 1.8, 1.22, false, 1.24)
+	var flare := _make_vfx_mesh(_get_unit_quad(), fmat)
+	flare.scale = Vector3.ONE * 1.95
+	outer.add_child(flare)
+
+	var wmat := _make_tex_card_mat(TEX_SHOCK_RING, Color.WHITE, Color.ORANGE, false, 0.0, 1.28, false, 1.22)
+	var wave := _make_vfx_mesh(_get_unit_plane(), wmat)
+	wave.scale = Vector3.ONE * 2.10
+	outer.add_child(wave)
+
+	return { "outer": outer, "core": core, "cmat": cmat, "flare": flare, "fmat": fmat, "wave": wave, "wmat": wmat }
 
 static func spawn_burst(
 	parent: Node,
@@ -700,25 +1033,45 @@ static func spawn_burst(
 		return
 	_ensure_pool_janitor(parent)
 	var entry: Dictionary = _pool_burst.pop_back() if not _pool_burst.is_empty() else _create_burst_entry()
-	var outer: MeshInstance3D = entry["outer"]
-	var mat: StandardMaterial3D = entry["mat"]
+	var outer: Node3D = entry["outer"]
 	var cmat: StandardMaterial3D = entry["cmat"]
+	var fmat: ShaderMaterial = entry["fmat"]
+	var wmat: ShaderMaterial = entry["wmat"]
+	var wave: MeshInstance3D = entry["wave"]
 
-	mat.albedo_color = Color(color.r, color.g, color.b, 0.48)
-	mat.emission = color
-	var cc := color.lightened(0.42)
-	cmat.albedo_color = Color(cc.r, cc.g, cc.b, 0.74)
+	var cc := color.lightened(0.45)
+	cmat.albedo_color = Color(cc.r, cc.g, cc.b, 0.78)
 	cmat.emission = cc
+
+	var tex_path := TEX_STAR_BURST
+	if color.r > color.b + 0.30 and color.g < 0.72:
+		tex_path = TEX_FIRE_BURST
+	elif color.b > color.r + 0.18:
+		tex_path = TEX_SPARK_FORK
+	_bind_tex_path(fmat, tex_path)
+	fmat.set_shader_parameter("primary_color", color.lightened(0.22))
+	fmat.set_shader_parameter("secondary_color", color.darkened(0.32))
+	fmat.set_shader_parameter("progress", 0.0)
+	fmat.set_shader_parameter("spin_angle", randf_range(-PI, PI))
+
+	wmat.set_shader_parameter("primary_color", color.lightened(0.18))
+	wmat.set_shader_parameter("secondary_color", color.darkened(0.42))
+	wmat.set_shader_parameter("progress", 0.0)
+	wave.rotation = Vector3(randf_range(-0.22, 0.22), randf_range(-PI, PI), randf_range(-0.22, 0.22))
 
 	parent.add_child(outer)
 	outer.global_position = world_pos
 	outer.scale = Vector3.ONE * start_radius
 
+	var dur := maxf(0.10, duration)
 	var tw := outer.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(outer, "scale", Vector3.ONE * (start_radius * end_scale * 0.84), duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	tw.tween_property(mat, "albedo_color:a", 0.0, duration)
-	tw.tween_property(cmat, "albedo_color:a", 0.0, duration * 0.45)
+	tw.tween_property(outer, "scale", Vector3.ONE * (start_radius * end_scale * 0.84), dur).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(cmat, "albedo_color:a", 0.0, dur * 0.45)
+	tw.tween_method(func(v: float) -> void:
+		fmat.set_shader_parameter("progress", v)
+		wmat.set_shader_parameter("progress", clampf(v * 1.12, 0.0, 1.0))
+	, 0.0, 1.0, dur)
 	tw.chain().tween_callback(Callable(VfxHelper, "_recycle_entry").bind(outer, _pool_burst, entry, 28))
 
 	if not _is_headless():
@@ -781,9 +1134,13 @@ static func spawn_gpu_particles(
 static func _create_hit_sparks_entry() -> Dictionary:
 	var root := Node3D.new()
 	var smat := _make_starburst_mat(Color.WHITE, 1.24, 0.0)
+	smat.set_shader_parameter("alpha_boost", 1.28)
+	_bind_tex_path(smat, TEX_STAR_FLARE)
 	var star := _make_vfx_mesh(_get_unit_quad(), smat)
 	root.add_child(star)
-	var smat2 := _make_starburst_mat(Color.WHITE, 1.16, 0.0)
+	var smat2 := _make_starburst_mat(Color.WHITE, 1.18, 0.0)
+	smat2.set_shader_parameter("alpha_boost", 1.26)
+	_bind_tex_path(smat2, TEX_SPARK_FORK)
 	var star2 := _make_vfx_mesh(_get_unit_quad(), smat2)
 	root.add_child(star2)
 	var mat_even := _make_mix_glow_mat(Color.WHITE, 0.88, 1.26)
@@ -951,9 +1308,18 @@ static func spawn_hit_sparks(
 	tw.tween_callback(Callable(VfxHelper, "_recycle_entry").bind(root, _pool_hit_sparks, entry, 28))
 
 static func _create_ring_entry() -> Dictionary:
-	var mat := _make_mix_glow_mat(Color.WHITE, 0.64, 1.55)
-	var mi := _make_vfx_mesh(_get_cached_torus(0.88, 1.0, 20, 6), mat)
-	return { "mi": mi, "mat": mat }
+	var root := Node3D.new()
+	var mat := _make_mix_glow_mat(Color.WHITE, 0.34, 1.16)
+	var torus := _make_vfx_mesh(_get_unit_torus_thin(), mat)
+	torus.scale = Vector3(1.0, 0.24, 1.0)
+	root.add_child(torus)
+
+	var wmat := _make_tex_card_mat(TEX_SHOCK_STAR, Color.WHITE, Color.BLACK, false, 0.0, 0.92, false, 1.18)
+	var wave := _make_vfx_mesh(_get_unit_plane(), wmat)
+	wave.scale = Vector3(2.02, 1.0, 2.02)
+	root.add_child(wave)
+
+	return { "mi": root, "torus": torus, "mat": mat, "wave": wave, "wmat": wmat }
 
 static func spawn_shockwave_ring(
 	parent: Node,
@@ -968,11 +1334,16 @@ static func spawn_shockwave_ring(
 		return
 	_ensure_pool_janitor(parent)
 	var entry: Dictionary = _pool_ring.pop_back() if not _pool_ring.is_empty() else _create_ring_entry()
-	var mi: MeshInstance3D = entry["mi"]
+	var mi: Node3D = entry["mi"]
 	var mat: StandardMaterial3D = entry["mat"]
+	var wmat: ShaderMaterial = entry["wmat"]
 
-	mat.albedo_color = Color(color.r, color.g, color.b, 0.64)
+	mat.albedo_color = Color(color.r, color.g, color.b, 0.62)
 	mat.emission = color
+	wmat.set_shader_parameter("primary_color", color.lightened(0.24))
+	wmat.set_shader_parameter("secondary_color", color.darkened(0.35))
+	wmat.set_shader_parameter("progress", 0.0)
+	wmat.set_shader_parameter("spin_angle", randf_range(-PI, PI))
 
 	parent.add_child(mi)
 	mi.global_position = world_pos
@@ -985,10 +1356,12 @@ static func spawn_shockwave_ring(
 		mi.basis = Basis(Quaternion(Vector3.UP, n))
 	mi.scale = Vector3(start_radius, start_radius * 0.28, start_radius)
 
+	var dur := maxf(0.10, duration)
 	var tw := mi.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(mi, "scale", Vector3(start_radius * end_scale, start_radius * 0.09, start_radius * end_scale), duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	tw.tween_property(mat, "albedo_color:a", 0.0, duration)
+	tw.tween_property(mi, "scale", Vector3(start_radius * end_scale, start_radius * 0.09, start_radius * end_scale), dur).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mat, "albedo_color:a", 0.0, dur)
+	tw.tween_method(func(v: float) -> void: wmat.set_shader_parameter("progress", v), 0.0, 1.0, dur)
 	tw.chain().tween_callback(Callable(VfxHelper, "_recycle_entry").bind(mi, _pool_ring, entry, 24))
 
 static func spawn_shockwave_ring_exact(
@@ -1024,6 +1397,9 @@ static func spawn_slash_arc_exact(
 	var smat: ShaderMaterial = entry["smat"]
 	var arc2: MeshInstance3D = entry["arc2"]
 	var smat2: ShaderMaterial = entry["smat2"]
+	var glint_piv: Node3D = entry["glint_piv"]
+	var glint: MeshInstance3D = entry["glint"]
+	var gmat: ShaderMaterial = entry["gmat"]
 
 	var pal := get_element_palette(element_id, color)
 	var pri: Color = pal["primary"]
@@ -1065,6 +1441,13 @@ static func spawn_slash_arc_exact(
 	arc2.scale = Vector3(end_s * 0.42, 1.0, end_s * 0.42)
 	arc2.rotation_degrees = Vector3(0.0, -70.0, 5.0)
 
+	gmat.set_shader_parameter("primary_color", core)
+	gmat.set_shader_parameter("secondary_color", pri)
+	gmat.set_shader_parameter("progress", 0.0)
+	glint_piv.rotation_degrees = Vector3(0.0, -52.0, 0.0)
+	glint.position = Vector3(0.0, 0.0, -end_s * 0.68)
+	glint.scale = Vector3.ONE * clampf(target_radius * 0.36, 0.42, 1.15)
+
 	var dur := maxf(0.10, duration)
 	var tw := root.create_tween()
 	tw.set_parallel(true)
@@ -1072,9 +1455,12 @@ static func spawn_slash_arc_exact(
 	tw.tween_property(arc, "rotation_degrees:y", 64.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(arc2, "scale", Vector3(end_s * 0.90, 1.0, end_s * 0.90), dur).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.tween_property(arc2, "rotation_degrees:y", 48.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(glint_piv, "rotation_degrees:y", 68.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(glint, "position:z", -end_s * 1.24, dur).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.tween_method(func(v: float) -> void:
 		smat.set_shader_parameter("progress", v)
 		smat2.set_shader_parameter("progress", clampf(v * 1.15, 0.0, 1.0))
+		gmat.set_shader_parameter("progress", clampf(v * 1.25, 0.0, 1.0))
 	, 0.0, 1.0, dur)
 	tw.chain().tween_callback(Callable(VfxHelper, "_recycle_entry").bind(root, _pool_slash, entry, 28))
 
@@ -1160,7 +1546,7 @@ static func _create_slash_entry() -> Dictionary:
 	smat.set_shader_parameter("scroll_speed", 7.2)
 	smat.set_shader_parameter("trail_mode", 0.0)
 	smat.set_shader_parameter("ink_color", Color(0.06, 0.04, 0.08, 1.0))
-	_bind_optional_vfx_tex(smat, PackedStringArray(["res://assets/textures/vfx/slash_ribbon_trail.png"]))
+	_bind_optional_vfx_tex(smat, PackedStringArray([TEX_SLASH_RIBBON]))
 	var arc := _make_vfx_mesh(_get_slash_ribbon_mesh(), smat)
 	root.add_child(arc)
 
@@ -1171,12 +1557,18 @@ static func _create_slash_entry() -> Dictionary:
 	smat2.set_shader_parameter("scroll_speed", 8.8)
 	smat2.set_shader_parameter("trail_mode", 0.0)
 	smat2.set_shader_parameter("ink_color", Color(0.05, 0.03, 0.07, 1.0))
-	_bind_optional_vfx_tex(smat2, PackedStringArray(["res://assets/textures/vfx/slash_ribbon_trail.png"]))
+	_bind_optional_vfx_tex(smat2, PackedStringArray([TEX_SLASH_RIBBON]))
 	var arc2 := _make_vfx_mesh(_get_slash_ribbon_mesh(), smat2)
 	arc2.position = Vector3(0.0, 0.04, 0.0)
 	root.add_child(arc2)
 
-	return { "root": root, "arc": arc, "smat": smat, "arc2": arc2, "smat2": smat2 }
+	var glint_piv := Node3D.new()
+	root.add_child(glint_piv)
+	var gmat := _make_tex_card_mat(TEX_STAR_FLARE, Color.WHITE, Color.CYAN, true, 2.0, 1.25, false, 1.24)
+	var glint := _make_vfx_mesh(_get_unit_quad(), gmat)
+	glint_piv.add_child(glint)
+
+	return { "root": root, "arc": arc, "smat": smat, "arc2": arc2, "smat2": smat2, "glint_piv": glint_piv, "glint": glint, "gmat": gmat }
 
 static func spawn_slash_arc(
 	parent: Node,
@@ -1196,6 +1588,9 @@ static func spawn_slash_arc(
 	var smat: ShaderMaterial = entry["smat"]
 	var arc2: MeshInstance3D = entry["arc2"]
 	var smat2: ShaderMaterial = entry["smat2"]
+	var glint_piv: Node3D = entry["glint_piv"]
+	var glint: MeshInstance3D = entry["glint"]
+	var gmat: ShaderMaterial = entry["gmat"]
 
 	parent.add_child(root)
 	root.global_position = world_pos
@@ -1210,11 +1605,15 @@ static func spawn_slash_arc(
 	smat.set_shader_parameter("core_color", hot_core)
 	smat.set_shader_parameter("edge_color", Color(color.r, color.g, color.b, 1.0))
 	smat.set_shader_parameter("ink_color", Color(0.06, 0.04, 0.08, 1.0))
+	smat.set_shader_parameter("pattern_mode", 0.0)
+	smat.set_shader_parameter("use_secondary", 0.0)
 	smat.set_shader_parameter("progress", 0.0)
 
 	smat2.set_shader_parameter("core_color", color.lightened(0.32))
 	smat2.set_shader_parameter("edge_color", color.darkened(0.22))
 	smat2.set_shader_parameter("ink_color", Color(0.05, 0.03, 0.07, 1.0))
+	smat2.set_shader_parameter("pattern_mode", 0.0)
+	smat2.set_shader_parameter("use_secondary", 0.0)
 	smat2.set_shader_parameter("progress", 0.0)
 
 	var base_rad := maxf(1.05, size.x * 0.76)
@@ -1223,16 +1622,27 @@ static func spawn_slash_arc(
 	arc2.scale = Vector3(base_rad * 0.48, 1.0, base_rad * 0.48)
 	arc2.rotation_degrees = Vector3(0.0, -68.0, 4.0)
 
+	gmat.set_shader_parameter("primary_color", hot_core)
+	gmat.set_shader_parameter("secondary_color", color)
+	gmat.set_shader_parameter("progress", 0.0)
+	glint_piv.rotation_degrees = Vector3(0.0, -50.0, 0.0)
+	glint.position = Vector3(0.0, 0.0, -base_rad * 0.78)
+	glint.scale = Vector3.ONE * clampf(base_rad * 0.46, 0.44, 1.15)
+
+	var dur := maxf(0.10, duration)
 	var tw := root.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(arc, "scale", Vector3(base_rad * 1.28, 1.0, base_rad * 1.28), duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	tw.tween_property(arc, "rotation_degrees:y", 64.0, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(arc2, "scale", Vector3(base_rad * 1.14, 1.0, base_rad * 1.14), duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	tw.tween_property(arc2, "rotation_degrees:y", 48.0, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(arc, "scale", Vector3(base_rad * 1.28, 1.0, base_rad * 1.28), dur).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(arc, "rotation_degrees:y", 64.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(arc2, "scale", Vector3(base_rad * 1.14, 1.0, base_rad * 1.14), dur).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(arc2, "rotation_degrees:y", 48.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(glint_piv, "rotation_degrees:y", 68.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(glint, "position:z", -base_rad * 1.62, dur).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.tween_method(func(v: float) -> void:
 		smat.set_shader_parameter("progress", v)
 		smat2.set_shader_parameter("progress", clampf(v * 1.15, 0.0, 1.0))
-	, 0.0, 1.0, duration)
+		gmat.set_shader_parameter("progress", clampf(v * 1.25, 0.0, 1.0))
+	, 0.0, 1.0, dur)
 	tw.chain().tween_callback(Callable(VfxHelper, "_recycle_entry").bind(root, _pool_slash, entry, 28))
 
 static func _create_afterimage_entry() -> Dictionary:
@@ -1533,36 +1943,58 @@ static func spawn_lightning_bolt(parent: Node, start_pos: Vector3, end_pos: Vect
 		return
 	var root := Node3D.new()
 	parent.add_child(root)
-	var pts: Array[Vector3] = [start_pos]
+
 	var span := end_pos - start_pos
-	for i in range(1, segments):
-		var t := float(i) / float(segments)
-		var jitter := Vector3(randf_range(-0.48, 0.48), randf_range(-0.30, 0.30), randf_range(-0.48, 0.48))
+	var span_len := maxf(0.25, span.length())
+	var seg_cnt := clampi(segments, 4, 12)
+	var amp := clampf(span_len * 0.085, 0.22, 0.58)
+	var pts: Array[Vector3] = [start_pos]
+	for i in range(1, seg_cnt):
+		var t := float(i) / float(seg_cnt)
+		var env := sin(t * PI)
+		var jitter := Vector3(randf_range(-amp, amp), randf_range(-amp * 0.6, amp * 0.6), randf_range(-amp, amp)) * env
 		pts.append(start_pos + span * t + jitter)
 	pts.append(end_pos)
 
-	var mat := _make_mix_glow_mat(color, 0.84, 1.24)
-	var core_mat := _make_add_mat(color.lightened(0.38), 0.60, 1.25)
-	for i in pts.size() - 1:
-		var a := pts[i]
-		var b := pts[i + 1]
-		var d := a.distance_to(b)
-		if d < 0.02:
-			continue
-		var seg := _make_vfx_mesh(_get_unit_box(), mat)
-		seg.scale = Vector3(0.085, 0.085, d + 0.06)
-		root.add_child(seg)
-		seg.global_position = (a + b) * 0.5
-		seg.look_at(b, Vector3.UP if absf((b - a).normalized().y) < 0.95 else Vector3.RIGHT)
+	# Razor crossed lightning ribbon mesh (replaces boxy segments!)
+	var core_c := Color(0.02, 0.01, 0.04) if color.get_luminance() < 0.14 else color.lightened(0.68)
+	var hmat := _make_haki_mat(core_c, color, 1.24, 28.0)
+	_bind_tex_path(hmat, TEX_LIGHTNING_HORIZ)
+	var bolt_w := clampf(span_len * 0.032, 0.11, 0.22)
+	var bolt_mi := _make_vfx_mesh(_build_crossed_ribbon_mesh(pts, bolt_w), hmat)
+	root.add_child(bolt_mi)
 
-		var core := _make_vfx_mesh(_get_unit_box(), core_mat)
-		core.scale = Vector3(0.42, 0.42, (d + 0.04) / (d + 0.06))
-		seg.add_child(core)
+	# Jagged side-fork branch splitting off mid-bolt
+	var mid_i := maxi(1, pts.size() / 2)
+	var fork_pts: Array[Vector3] = [
+		pts[mid_i],
+		pts[mid_i].lerp(end_pos, 0.35) + Vector3(randf_range(-0.65, 0.65), randf_range(-0.35, 0.55), randf_range(-0.65, 0.65)),
+		pts[mid_i].lerp(end_pos, 0.72) + Vector3(randf_range(-0.95, 0.95), randf_range(-0.45, 0.65), randf_range(-0.95, 0.95)),
+	]
+	var fork_mi := _make_vfx_mesh(_build_crossed_ribbon_mesh(fork_pts, bolt_w * 0.62), hmat)
+	root.add_child(fork_mi)
 
+	# CC0 branched impact & muzzle electric spark cards
+	var end_smat := _make_tex_card_mat(TEX_SPARK_FORK, color.lightened(0.28), color.darkened(0.35), true, 4.5, 1.26, false, 1.24)
+	var end_spark := _make_vfx_mesh(_get_unit_quad(), end_smat)
+	end_spark.position = end_pos
+	end_spark.scale = Vector3.ONE * clampf(span_len * 0.22, 0.85, 1.85)
+	root.add_child(end_spark)
+
+	var start_smat := _make_tex_card_mat(TEX_SPARK_RADIAL, color.lightened(0.32), color.darkened(0.30), true, -5.0, 1.24, false, 1.22)
+	var start_spark := _make_vfx_mesh(_get_unit_quad(), start_smat)
+	start_spark.position = start_pos
+	start_spark.scale = Vector3.ONE * clampf(span_len * 0.16, 0.60, 1.25)
+	root.add_child(start_spark)
+
+	var dur := maxf(0.12, duration)
 	var tw := root.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(mat, "albedo_color:a", 0.0, duration)
-	tw.tween_property(core_mat, "albedo_color:a", 0.0, duration * 0.75)
+	tw.tween_method(func(v: float) -> void:
+		hmat.set_shader_parameter("progress", v)
+		end_smat.set_shader_parameter("progress", v)
+		start_smat.set_shader_parameter("progress", clampf(v * 1.25, 0.0, 1.0))
+	, 0.0, 1.0, dur)
 	tw.chain().tween_callback(root.queue_free)
 
 static func spawn_shadow_clone_rush(parent: Node, start_pos: Vector3, target_pos: Vector3, body_color: Color = Color(0.28, 0.80, 1.0)) -> void:
@@ -1603,39 +2035,69 @@ static func spawn_shadow_clone_rush(parent: Node, start_pos: Vector3, target_pos
 static func _create_flame_pillar_entry() -> Dictionary:
 	var root := Node3D.new()
 	var helix_mesh := _get_helix_ribbon_mesh()
-	var rmat_a := _make_element_mat(Color(0.92, 0.38, 0.14), Color(0.18, 0.05, 0.03), 1.22, 0.035, 6.2, 0.72)
+	var rmat_a := _make_element_mat(Color(0.92, 0.38, 0.14), Color(0.18, 0.05, 0.03), 1.22, 0.035, 6.2, 0.56, TEX_FLAME_WISPS)
 	rmat_a.set_shader_parameter("ribbon_fade", 1.0)
-	rmat_a.set_shader_parameter("fresnel_power", 1.8)
-	var rmat_b := _make_element_mat(Color(0.94, 0.72, 0.30), Color(0.24, 0.07, 0.03), 1.24, 0.025, 7.6, 0.64)
+	rmat_a.set_shader_parameter("fresnel_power", 2.0)
+	var rmat_b := _make_element_mat(Color(0.94, 0.72, 0.30), Color(0.24, 0.07, 0.03), 1.24, 0.025, 7.6, 0.66, TEX_FLAME_RIBBON)
 	rmat_b.set_shader_parameter("ribbon_fade", 1.0)
-	rmat_b.set_shader_parameter("fresnel_power", 1.6)
+	rmat_b.set_shader_parameter("fresnel_power", 1.65)
 
-	# 4 outer swirling ribbons wrapping around the character without blocking the center!
+	var cone := _make_vfx_mesh(_get_flame_plume_mesh(), rmat_a)
+	cone.scale = Vector3(1.02, 0.96, 1.02)
+	root.add_child(cone)
+
 	var ribbons: Array[MeshInstance3D] = []
-	for i in 4:
-		var rm := _make_vfx_mesh(helix_mesh, rmat_a if (i % 2 == 0) else rmat_b)
-		rm.rotation_degrees = Vector3(0.0, float(i) * 90.0, 0.0)
+	for i in 2:
+		var rm := _make_vfx_mesh(helix_mesh, rmat_b)
+		rm.rotation_degrees = Vector3(0.0, float(i) * 180.0, 0.0)
+		rm.scale = Vector3(0.78, 1.0, 0.78)
 		root.add_child(rm)
 		ribbons.append(rm)
 
-	# 3 slender ascending airflow rings
-	var ring_mat := _make_mix_glow_mat(Color(1.0, 0.45, 0.12), 0.72, 1.75)
-	var thin_ring := _get_unit_torus_thin()
-	var rings: Array[MeshInstance3D] = []
-	for j in 3:
-		var ring := _make_vfx_mesh(thin_ring, ring_mat)
-		ring.position = Vector3(0.0, 0.12 + float(j) * 0.24, 0.0)
-		ring.scale = Vector3(0.95 + float(j) * 0.14, 0.55, 0.95 + float(j) * 0.14)
-		root.add_child(ring)
-		rings.append(ring)
+	# 2 volumetric 3D tri-card roaring fire tongue / wind blade towers (zero boxy glass cylinder!)
+	var tri_mesh := _get_tri_card_mesh()
+	var fmat_a := _make_tex_card_mat(TEX_FIRE_BURST, Color(1.0, 0.42, 0.10), Color(0.55, 0.10, 0.04), false, 0.0, 1.24, false, 1.22)
+	var fcard_a := _make_vfx_mesh(tri_mesh, fmat_a)
+	fcard_a.position = Vector3(0.0, 0.42, 0.0)
+	fcard_a.scale = Vector3(1.85, 0.88, 1.85)
+	root.add_child(fcard_a)
+
+	var fmat_b := _make_tex_card_mat(TEX_FLAME_TONGUE, Color(1.0, 0.78, 0.24), Color(0.86, 0.22, 0.06), false, 0.0, 1.22, false, 1.22)
+	var fcard_b := _make_vfx_mesh(tri_mesh, fmat_b)
+	fcard_b.position = Vector3(0.0, 0.48, 0.0)
+	fcard_b.rotation_degrees = Vector3(0.0, 30.0, 0.0)
+	fcard_b.scale = Vector3(1.45, 0.98, 1.45)
+	root.add_child(fcard_b)
+
+	# Base scorch / vortex ring card + 2 ascending vortex swirl planes (replaces thick donuts!)
+	var bmat := _make_tex_card_mat(TEX_SCORCH_RING, Color(1.0, 0.42, 0.10), Color(0.18, 0.04, 0.02), false, 2.2, 1.25, false, 1.22)
+	var bcard := _make_vfx_mesh(_get_unit_plane(), bmat)
+	bcard.position = Vector3(0.0, 0.04, 0.0)
+	bcard.scale = Vector3(2.35, 1.0, 2.35)
+	root.add_child(bcard)
+
+	var smat := _make_tex_card_mat(TEX_TWIRL_GALE, Color(1.0, 0.56, 0.16), Color(0.45, 0.12, 0.04), false, 6.5, 1.25, false, 1.20)
+	var swirls: Array[MeshInstance3D] = []
+	for j in 2:
+		var sw := _make_vfx_mesh(_get_unit_plane(), smat)
+		sw.position = Vector3(0.0, 0.16 + float(j) * 0.34, 0.0)
+		sw.scale = Vector3(1.85 + float(j) * 0.35, 1.0, 1.85 + float(j) * 0.35)
+		root.add_child(sw)
+		swirls.append(sw)
 
 	return {
 		"root": root,
 		"rmat_a": rmat_a,
 		"rmat_b": rmat_b,
-		"ring_mat": ring_mat,
+		"fmat_a": fmat_a,
+		"fmat_b": fmat_b,
+		"fcard_a": fcard_a,
+		"fcard_b": fcard_b,
+		"bmat": bmat,
+		"bcard": bcard,
+		"smat": smat,
+		"swirls": swirls,
 		"ribbons": ribbons,
-		"rings": rings,
 	}
 
 static func spawn_flame_pillar(parent: Node, base_pos: Vector3, height: float = 5.5, radius: float = 1.6, color: Color = Color(1.0, 0.36, 0.08), duration: float = 0.45) -> void:
@@ -1646,34 +2108,66 @@ static func spawn_flame_pillar(parent: Node, base_pos: Vector3, height: float = 
 	var root: Node3D = entry["root"]
 	var rmat_a: ShaderMaterial = entry["rmat_a"]
 	var rmat_b: ShaderMaterial = entry["rmat_b"]
-	var ring_std: StandardMaterial3D = entry["ring_mat"]
-	var rings: Array = entry["rings"]
+	var fmat_a: ShaderMaterial = entry["fmat_a"]
+	var fmat_b: ShaderMaterial = entry["fmat_b"]
+	var fcard_a: MeshInstance3D = entry["fcard_a"]
+	var fcard_b: MeshInstance3D = entry["fcard_b"]
+	var bmat: ShaderMaterial = entry["bmat"]
+	var smat: ShaderMaterial = entry["smat"]
+	var swirls: Array = entry["swirls"]
 
-	var dark_core := color.darkened(0.72)
+	var is_wind := (color.g > color.r + 0.14 and color.g > 0.50)
+	var dark_core := color.darkened(0.68)
 	var hot_hi := color.lightened(0.38)
+	var pat_mode := 3.0 if is_wind else 1.0
+
 	rmat_a.set_shader_parameter("primary_color", color)
 	rmat_a.set_shader_parameter("secondary_color", dark_core)
+	rmat_a.set_shader_parameter("pattern_mode", pat_mode)
 	rmat_a.set_shader_parameter("dissolve", 0.0)
-	rmat_b.set_shader_parameter("primary_color", hot_hi)
-	rmat_b.set_shader_parameter("secondary_color", color.darkened(0.55))
-	rmat_b.set_shader_parameter("dissolve", 0.0)
+	_bind_tex_path(rmat_a, TEX_WIND_BLADES if is_wind else TEX_FLAME_WISPS)
 
-	ring_std.albedo_color = Color(hot_hi.r, hot_hi.g, hot_hi.b, 0.72)
-	ring_std.emission = color
+	rmat_b.set_shader_parameter("primary_color", hot_hi)
+	rmat_b.set_shader_parameter("secondary_color", color.darkened(0.52))
+	rmat_b.set_shader_parameter("pattern_mode", pat_mode)
+	rmat_b.set_shader_parameter("dissolve", 0.0)
+	_bind_tex_path(rmat_b, TEX_WIND_BLADES if is_wind else TEX_FLAME_RIBBON)
+
+	_bind_tex_path(fmat_a, TEX_TWIRL_GALE if is_wind else TEX_FIRE_BURST)
+	fmat_a.set_shader_parameter("primary_color", color)
+	fmat_a.set_shader_parameter("secondary_color", dark_core)
+	fmat_a.set_shader_parameter("progress", 0.0)
+	fmat_a.set_shader_parameter("spin_speed", 7.5 if is_wind else 0.0)
+
+	_bind_tex_path(fmat_b, TEX_SLASH_ARC if is_wind else TEX_FLAME_TONGUE)
+	fmat_b.set_shader_parameter("primary_color", hot_hi)
+	fmat_b.set_shader_parameter("secondary_color", color.darkened(0.32))
+	fmat_b.set_shader_parameter("progress", 0.0)
+	fmat_b.set_shader_parameter("spin_speed", -9.0 if is_wind else 0.0)
+
+	_bind_tex_path(bmat, TEX_TWIRL_VORTEX if is_wind else TEX_SCORCH_RING)
+	bmat.set_shader_parameter("primary_color", color)
+	bmat.set_shader_parameter("secondary_color", dark_core)
+	bmat.set_shader_parameter("progress", 0.0)
+
+	_bind_tex_path(smat, TEX_TWIRL_VORTEX if is_wind else TEX_TWIRL_GALE)
+	smat.set_shader_parameter("primary_color", hot_hi)
+	smat.set_shader_parameter("secondary_color", color.darkened(0.38))
+	smat.set_shader_parameter("progress", 0.0)
 
 	parent.add_child(root)
 	root.global_position = base_pos
 	root.rotation = Vector3.ZERO
 
-	# _get_helix_ribbon_mesh outer_r == 1.24 -> exact scale = radius / 1.24 so outer helix aligns 1:1 with AoE radius
 	var outer_r := maxf(0.55, radius / 1.24)
 	var pillar_h := maxf(2.2, height)
-	for j in rings.size():
-		var rn: MeshInstance3D = rings[j]
-		rn.position = Vector3(0.0, 0.08 + float(j) * 0.22, 0.0)
-		rn.scale = Vector3(0.68 + float(j) * 0.08, 0.45, 0.68 + float(j) * 0.08)
+	fcard_a.scale = Vector3(1.85, 0.88, 1.85)
+	fcard_b.scale = Vector3(1.45, 0.98, 1.45)
+	for j in swirls.size():
+		var sw: MeshInstance3D = swirls[j]
+		sw.position = Vector3(0.0, 0.14 + float(j) * 0.30, 0.0)
+		sw.scale = Vector3(1.65 + float(j) * 0.25, 1.0, 1.65 + float(j) * 0.25)
 
-	# Ground shockwave ring calibrated 1:1 to exact AoE radius
 	spawn_shockwave_ring_exact(parent, base_pos + Vector3(0.0, 0.14, 0.0), color, radius, duration * 0.85)
 
 	root.scale = Vector3(outer_r * 0.42, pillar_h * 0.15, outer_r * 0.42)
@@ -1681,16 +2175,19 @@ static func spawn_flame_pillar(parent: Node, base_pos: Vector3, height: float = 
 	var tw := root.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(root, "scale", Vector3(outer_r, pillar_h, outer_r), dur * 0.32).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	tw.tween_property(root, "rotation_degrees:y", 420.0, dur)
-	for j in rings.size():
-		var rn: MeshInstance3D = rings[j]
-		tw.tween_property(rn, "position:y", 0.28 + float(j) * 0.30, dur)
-		tw.tween_property(rn, "scale", Vector3(0.95 + float(j) * 0.10, 0.35, 0.95 + float(j) * 0.10), dur)
+	tw.tween_property(root, "rotation_degrees:y", 520.0 if is_wind else 360.0, dur)
+	for j in swirls.size():
+		var sw: MeshInstance3D = swirls[j]
+		tw.tween_property(sw, "position:y", 0.38 + float(j) * 0.38, dur)
+		tw.tween_property(sw, "scale", Vector3(2.25 + float(j) * 0.40, 1.0, 2.25 + float(j) * 0.40), dur)
 	tw.tween_method(func(v: float) -> void:
-		rmat_a.set_shader_parameter("dissolve", v)
-		rmat_b.set_shader_parameter("dissolve", v)
-	, 0.0, 1.0, dur * 0.60).set_delay(dur * 0.40)
-	tw.tween_property(ring_std, "albedo_color:a", 0.0, dur * 0.55).set_delay(dur * 0.40)
+		rmat_a.set_shader_parameter("dissolve", clampf((v - 0.30) / 0.70, 0.0, 1.0))
+		rmat_b.set_shader_parameter("dissolve", clampf((v - 0.30) / 0.70, 0.0, 1.0))
+		fmat_a.set_shader_parameter("progress", v)
+		fmat_b.set_shader_parameter("progress", clampf(v * 1.12, 0.0, 1.0))
+		bmat.set_shader_parameter("progress", v)
+		smat.set_shader_parameter("progress", v)
+	, 0.0, 1.0, dur)
 	tw.chain().tween_callback(Callable(VfxHelper, "_recycle_entry").bind(root, _pool_flame_pillar, entry, 10))
 
 static func spawn_energy_dome(parent: Node, center_pos: Vector3, max_radius: float = 3.8, color: Color = Color(0.40, 0.90, 1.0), duration: float = 0.55) -> void:
@@ -1700,26 +2197,37 @@ static func spawn_energy_dome(parent: Node, center_pos: Vector3, max_radius: flo
 	parent.add_child(root)
 	root.global_position = center_pos
 
-	var mat := _make_mix_glow_mat(color, 0.42, 1.55)
-	var outer := _make_vfx_mesh(_get_unit_sphere(), mat)
+	var is_ice := (color.b > color.r + 0.15 and color.g > 0.65)
+	var dome_tex := TEX_ICE_FACETS if is_ice else TEX_GRAVITY_SINGULARITY
+	var dmat := _make_element_mat(color, color.darkened(0.62), 1.20, 0.015, 2.8, 0.44, dome_tex)
+	dmat.set_shader_parameter("pattern_mode", 4.0 if is_ice else 2.0)
+	dmat.set_shader_parameter("fresnel_power", 2.4)
+	var outer := _make_vfx_mesh(_get_unit_sphere(), dmat)
 	root.add_child(outer)
 
-	var rmat := _make_mix_glow_mat(color.lightened(0.32), 0.78, 1.75)
-	var t_mesh := _get_cached_torus(1.05, 1.24, 20, 8)
-	var ring1 := _make_vfx_mesh(t_mesh, rmat)
+	var ring_tex := TEX_MAGIC_CROSS if not is_ice else TEX_SHOCK_STAR
+	var rmat1 := _make_tex_card_mat(ring_tex, color.lightened(0.32), color.darkened(0.35), false, 4.5, 1.26, false, 1.24)
+	var ring1 := _make_vfx_mesh(_get_unit_plane(), rmat1)
+	ring1.scale = Vector3(2.25, 1.0, 2.25)
 	root.add_child(ring1)
 
-	var ring2 := _make_vfx_mesh(t_mesh, rmat)
-	ring2.rotation_degrees = Vector3(65.0, 0.0, 45.0)
+	var rmat2 := _make_tex_card_mat(TEX_MAGIC_CIRCLE, color.lightened(0.18), color.darkened(0.45), false, -3.5, 1.28, false, 1.22)
+	var ring2 := _make_vfx_mesh(_get_unit_plane(), rmat2)
+	ring2.rotation_degrees = Vector3(68.0, 0.0, 38.0)
+	ring2.scale = Vector3(2.15, 1.0, 2.15)
 	root.add_child(ring2)
 
 	root.scale = Vector3.ONE * 0.25
+	var dur := maxf(0.18, duration)
 	var tw := root.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(root, "scale", Vector3.ONE * max_radius, duration * 0.45).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	tw.tween_property(root, "rotation_degrees:y", 540.0, duration)
-	tw.tween_property(mat, "albedo_color:a", 0.0, duration * 0.55).set_delay(duration * 0.45)
-	tw.tween_property(rmat, "albedo_color:a", 0.0, duration * 0.50).set_delay(duration * 0.40)
+	tw.tween_property(root, "scale", Vector3.ONE * max_radius, dur * 0.42).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(root, "rotation_degrees:y", 420.0, dur)
+	tw.tween_method(func(v: float) -> void:
+		dmat.set_shader_parameter("dissolve", clampf((v - 0.40) / 0.60, 0.0, 1.0))
+		rmat1.set_shader_parameter("progress", v)
+		rmat2.set_shader_parameter("progress", v)
+	, 0.0, 1.0, dur)
 	tw.chain().tween_callback(root.queue_free)
 
 # --- One Piece 3 Admirals (Akainu Magma / Aokiji Ice / Kizaru Light) Custom Shader VFX! ---
@@ -1735,43 +2243,85 @@ static func spawn_magma_fist(parent: Node, origin: Vector3, dir: Vector3, length
 	root.global_position = origin
 	root.look_at(origin + flat_d, Vector3.UP)
 
-	var mat := _make_element_mat(Color(0.88, 0.28, 0.08), Color(0.08, 0.02, 0.02), 1.24, 0.10, 4.5, 0.84)
-	var fist := _make_vfx_mesh(_get_cached_sphere(radius, radius * 2.1, 14, 8), mat)
-	fist.position = Vector3(0.0, 0.0, -0.8)
-	root.add_child(fist)
+	var mat := _make_element_mat(Color(0.92, 0.30, 0.06), Color(0.08, 0.02, 0.02), 1.24, 0.09, 4.8, 0.88, TEX_FLAME_WISPS)
+	mat.set_shader_parameter("pattern_mode", 1.0)
 
-	var trail := _make_vfx_mesh(_get_cached_cyl(radius * 0.55, radius * 0.35, 1.0, 12), mat)
+	# Sculpted 5-knuckle magma fist cluster + wrist cuff (no plain round ball!)
+	var fist_piv := Node3D.new()
+	fist_piv.position = Vector3(0.0, 0.0, -0.8)
+	root.add_child(fist_piv)
+
+	var palm := _make_vfx_mesh(_get_cached_box(Vector3(radius * 1.45, radius * 1.32, radius * 1.40)), mat)
+	fist_piv.add_child(palm)
+	for k in 4:
+		var kx := lerpf(-radius * 0.52, radius * 0.52, float(k) / 3.0)
+		var kn := _make_vfx_mesh(_get_cached_sphere(radius * 0.30, radius * 0.68, 10, 6), mat)
+		kn.position = Vector3(kx, radius * 0.16, -radius * 0.68)
+		fist_piv.add_child(kn)
+	var thumb := _make_vfx_mesh(_get_cached_sphere(radius * 0.28, radius * 0.62, 10, 6), mat)
+	thumb.position = Vector3(-radius * 0.72, -radius * 0.12, -radius * 0.26)
+	fist_piv.add_child(thumb)
+
+	# Roaring flame propulsion jet card & shock cone behind fist
+	var jet_mat := _make_tex_card_mat(TEX_MUZZLE_LANCE, Color(1.0, 0.44, 0.08), Color(0.24, 0.04, 0.02), false, 0.0, 1.28, false, 1.24)
+	var jet_card := _make_vfx_mesh(_get_crossed_card_mesh(), jet_mat)
+	jet_card.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	jet_card.position = Vector3(0.0, 0.0, 0.55 * radius)
+	jet_card.scale = Vector3(radius * 2.2, radius * 2.8, radius * 2.2)
+	fist_piv.add_child(jet_card)
+
+	var trail := _make_vfx_mesh(_get_unit_shock_cone(), mat)
 	trail.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	trail.position = Vector3(0.0, 0.0, -0.5)
+	trail.scale = Vector3(radius * 0.78, 1.0, radius * 0.78)
 	var trail_piv := Node3D.new()
 	trail_piv.add_child(trail)
 	root.add_child(trail_piv)
 
 	spawn_gpu_particles(parent, origin + flat_d * 2.0, Color(0.96, 0.30, 0.04), 8, 8.0, 0.38, 0.09)
+	var dur := maxf(0.18, duration)
 	var tw := root.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(fist, "position:z", -length, duration * 0.55).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	tw.tween_property(trail_piv, "scale:z", length, duration * 0.55).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("dissolve", v), 0.0, 1.0, duration * 0.45).set_delay(duration * 0.55)
+	tw.tween_property(fist_piv, "position:z", -length, dur * 0.55).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(trail_piv, "scale:z", length, dur * 0.55).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(v: float) -> void:
+		mat.set_shader_parameter("dissolve", clampf((v - 0.50) / 0.50, 0.0, 1.0))
+		jet_mat.set_shader_parameter("progress", v)
+	, 0.0, 1.0, dur)
 	tw.chain().tween_callback(root.queue_free)
 
 static func spawn_magma_meteor(parent: Node, target_pos: Vector3) -> void:
 	if parent == null:
 		return
-	var mat := _make_element_mat(Color(0.88, 0.26, 0.06), Color(0.08, 0.02, 0.02), 1.24, 0.12, 5.5, 0.86)
-	var orb := _make_vfx_mesh(_get_cached_sphere(0.85, 1.7, 14, 8), mat)
-	parent.add_child(orb)
-	orb.global_position = target_pos + Vector3(randf_range(-1.8, 1.8), 11.5, randf_range(-1.8, 1.8))
+	var root := Node3D.new()
+	parent.add_child(root)
+	var start_p := target_pos + Vector3(randf_range(-1.8, 1.8), 11.5, randf_range(-1.8, 1.8))
+	root.global_position = start_p
 
-	var tw := orb.create_tween()
-	tw.tween_property(orb, "global_position", target_pos + Vector3(0.0, 0.4, 0.0), 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	var mat := _make_element_mat(Color(0.92, 0.28, 0.06), Color(0.08, 0.02, 0.02), 1.24, 0.12, 5.5, 0.90, TEX_FLAME_WISPS)
+	mat.set_shader_parameter("pattern_mode", 1.0)
+	var core := _make_vfx_mesh(_get_ice_crystal_shard_mesh(1), mat)
+	core.scale = Vector3(1.6, -1.8, 1.6)
+	root.add_child(core)
+
+	var sheath_mat := _make_tex_card_mat(TEX_MUZZLE_PLUME, Color(1.0, 0.45, 0.08), Color(0.32, 0.05, 0.02), false, 0.0, 1.26, false, 1.24)
+	var sheath := _make_vfx_mesh(_get_crossed_card_mesh(), sheath_mat)
+	sheath.position = Vector3(0.0, 1.15, 0.0)
+	sheath.scale = Vector3(2.4, 3.2, 2.4)
+	root.add_child(sheath)
+
+	var tw := root.create_tween()
+	tw.tween_property(root, "global_position", target_pos + Vector3(0.0, 0.4, 0.0), 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func() -> void:
 		spawn_burst(parent, target_pos + Vector3(0.0, 0.5, 0.0), Color(1.0, 0.25, 0.04), 0.7, 4.2, 0.34)
 		spawn_shockwave_ring(parent, target_pos + Vector3(0.0, 0.14, 0.0), Color(1.0, 0.35, 0.06), 0.4, 4.4, 0.28)
 		spawn_floor_decal(parent, target_pos, 3.0, "magma", 2.4)
 	)
-	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("dissolve", v), 0.0, 1.0, 0.26)
-	tw.tween_callback(orb.queue_free)
+	tw.tween_method(func(v: float) -> void:
+		mat.set_shader_parameter("dissolve", v)
+		sheath_mat.set_shader_parameter("progress", v)
+	, 0.0, 1.0, 0.26)
+	tw.tween_callback(root.queue_free)
 
 static func spawn_ice_prison(parent: Node, target_pos: Vector3, duration: float = 1.8) -> void:
 	if parent == null:
@@ -1780,57 +2330,161 @@ static func spawn_ice_prison(parent: Node, target_pos: Vector3, duration: float 
 	parent.add_child(root)
 	root.global_position = target_pos
 
-	var mat := _make_element_mat(Color(0.38, 0.76, 0.90), Color(0.10, 0.30, 0.54), 1.18, 0.02, 1.2, 0.64)
-	var main_c := _make_vfx_mesh(_get_cached_cyl(0.45, 0.85, 2.35, 6), mat)
-	main_c.position = Vector3(0.0, 1.1, 0.0)
+	var mat := _make_element_mat(Color(0.40, 0.80, 0.94), Color(0.10, 0.32, 0.56), 1.20, 0.015, 1.2, 0.72, TEX_ICE_FACETS)
+	mat.set_shader_parameter("pattern_mode", 4.0)
+	var main_c := _make_vfx_mesh(_get_ice_crystal_shard_mesh(0), mat)
+	main_c.scale = Vector3(1.55, 2.35, 1.55)
 	root.add_child(main_c)
 
-	var shard_mesh := _get_cached_cyl(0.02, 0.34, 1.55, 5)
-	for i in 4:
-		var ang := float(i) * PI * 0.5 + 0.4
-		var shard := _make_vfx_mesh(shard_mesh, mat)
-		shard.position = Vector3(cos(ang) * 0.52, 0.65, sin(ang) * 0.52)
-		shard.rotation_degrees = Vector3(sin(ang) * 26.0, 0.0, -cos(ang) * 26.0)
+	for i in 5:
+		var ang := float(i) * (TAU / 5.0) + 0.3
+		var shard := _make_vfx_mesh(_get_ice_crystal_shard_mesh(i % 3), mat)
+		shard.position = Vector3(cos(ang) * 0.56, 0.0, sin(ang) * 0.56)
+		shard.rotation_degrees = Vector3(sin(ang) * 28.0, rad_to_deg(ang), -cos(ang) * 28.0)
+		shard.scale = Vector3(0.95, randf_range(1.25, 1.75), 0.95)
 		root.add_child(shard)
 
-	spawn_gpu_particles(parent, target_pos + Vector3(0.0, 1.0, 0.0), Color(0.65, 0.96, 1.0), 22, 6.5, 0.5, 0.11)
+	var glint_mat := _make_tex_card_mat(TEX_STAR_FLARE, Color(0.86, 0.97, 1.0), Color(0.32, 0.78, 0.96), true, 1.6, 1.25, false, 1.24)
+	var glint := _make_vfx_mesh(_get_unit_quad(), glint_mat)
+	glint.position = Vector3(0.0, 1.85, 0.0)
+	glint.scale = Vector3.ONE * 1.15
+	root.add_child(glint)
+
+	spawn_gpu_particles(parent, target_pos + Vector3(0.0, 1.0, 0.0), Color(0.65, 0.96, 1.0), 16, 6.5, 0.5, 0.11)
 	root.scale = Vector3(0.2, 0.1, 0.2)
 	var tw := root.create_tween()
 	tw.tween_property(root, "scale", Vector3.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(maxf(0.2, duration - 0.36))
-	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("dissolve", v), 0.0, 1.0, 0.22)
+	tw.tween_method(func(v: float) -> void:
+		mat.set_shader_parameter("dissolve", v)
+		glint_mat.set_shader_parameter("progress", v)
+	, 0.0, 1.0, 0.22)
 	tw.tween_callback(func() -> void:
-		spawn_gpu_particles(parent, target_pos + Vector3(0.0, 1.0, 0.0), Color(0.75, 0.98, 1.0), 18, 8.0, 0.35, 0.10)
+		spawn_gpu_particles(parent, target_pos + Vector3(0.0, 1.0, 0.0), Color(0.75, 0.98, 1.0), 14, 8.0, 0.35, 0.10)
 		root.queue_free()
 	)
 
-static func spawn_ice_spikes(parent: Node, center: Vector3, count: int = 12, radius: float = 4.2, duration: float = 0.65) -> void:
-	if parent == null:
-		return
+static func _create_ice_spikes_entry() -> Dictionary:
 	var root := Node3D.new()
+	var mat := _make_element_mat(Color(0.38, 0.78, 0.94), Color(0.10, 0.28, 0.54), 1.22, 0.012, 1.6, 0.80, TEX_ICE_FACETS)
+	mat.set_shader_parameter("pattern_mode", 4.0)
+	mat.set_shader_parameter("fresnel_power", 1.8)
+
+	var spikes: Array[MeshInstance3D] = []
+	for i in 14:
+		var sp := _make_vfx_mesh(_get_ice_crystal_shard_mesh(i % 3), mat)
+		root.add_child(sp)
+		spikes.append(sp)
+
+	var card_mat := _make_tex_card_mat(TEX_ICE_CLUSTER, Color(0.28, 0.72, 0.96), Color(0.08, 0.30, 0.70), false, 0.0, 1.12, false, 1.20)
+	var card := _make_vfx_mesh(_get_crossed_card_mesh(), card_mat)
+	root.add_child(card)
+
+	var glint_mat := _make_tex_card_mat(TEX_STAR_FLARE, Color(0.90, 0.98, 1.0), Color(0.36, 0.80, 0.98), true, 1.8, 1.28, false, 1.24)
+	var glints: Array[MeshInstance3D] = []
+	for j in 3:
+		var gl := _make_vfx_mesh(_get_unit_quad(), glint_mat)
+		root.add_child(gl)
+		glints.append(gl)
+
+	var mist_mat := _make_cel_smoke_mat(Color(0.78, 0.92, 0.98), Color(0.32, 0.52, 0.74), Color(0.92, 0.98, 1.0), 0.04)
+	var mists: Array[MeshInstance3D] = []
+	for m in 2:
+		var pm := _make_vfx_mesh(_get_unit_sphere(), mist_mat)
+		root.add_child(pm)
+		mists.append(pm)
+
+	return {
+		"root": root,
+		"mat": mat,
+		"spikes": spikes,
+		"card": card,
+		"card_mat": card_mat,
+		"glints": glints,
+		"glint_mat": glint_mat,
+		"mists": mists,
+		"mist_mat": mist_mat,
+	}
+
+static func spawn_ice_spikes(parent: Node, center: Vector3, count: int = 12, radius: float = 4.2, duration: float = 0.65) -> void:
+	if not _can_spawn_vfx(parent):
+		return
+	_ensure_pool_janitor(parent)
+	var entry: Dictionary = _pool_ice_spikes.pop_back() if not _pool_ice_spikes.is_empty() else _create_ice_spikes_entry()
+	var root: Node3D = entry["root"]
+	var mat: ShaderMaterial = entry["mat"]
+	var spikes: Array = entry["spikes"]
+	var card: MeshInstance3D = entry["card"]
+	var card_mat: ShaderMaterial = entry["card_mat"]
+	var glints: Array = entry["glints"]
+	var glint_mat: ShaderMaterial = entry["glint_mat"]
+	var mists: Array = entry["mists"]
+	var mist_mat: ShaderMaterial = entry["mist_mat"]
+
+	mat.set_shader_parameter("dissolve", 0.0)
+	card_mat.set_shader_parameter("progress", 0.0)
+	glint_mat.set_shader_parameter("progress", 0.0)
+	mist_mat.set_shader_parameter("dissolve", 0.15)
+
 	parent.add_child(root)
 	root.global_position = center
-	var mat := _make_element_mat(Color(0.34, 0.72, 0.88), Color(0.08, 0.24, 0.46), 1.18, 0.015, 1.4, 0.74)
-	var spike_mesh := _get_unit_spike()
-	for i in count:
-		var ang := (TAU / float(count)) * float(i) + randf_range(-0.12, 0.12)
-		var r := randf_range(0.65, maxf(0.85, radius - 0.32))
-		var br := randf_range(0.28, 0.42)
-		var h := randf_range(2.0, 3.3)
-		var spike := _make_vfx_mesh(spike_mesh, mat)
-		spike.scale = Vector3(br * 2.0, h, br * 2.0)
-		spike.position = Vector3(cos(ang) * r, h * 0.42, sin(ang) * r)
-		spike.rotation_degrees = Vector3(sin(ang) * 22.0, rad_to_deg(ang), -cos(ang) * 22.0)
-		root.add_child(spike)
-	spawn_shockwave_ring_exact(parent, center + Vector3(0.0, 0.14, 0.0), Color(0.28, 0.82, 1.0), radius, 0.32)
+	root.rotation = Vector3.ZERO
+
+	var sp_cnt := clampi(count, 1, 14)
+	for i in 14:
+		var sp: MeshInstance3D = spikes[i]
+		if i >= sp_cnt:
+			sp.visible = false
+			continue
+		sp.visible = true
+		if i < 2:
+			# Tall jagged centerpiece crystal spires
+			var h_c := randf_range(2.6, 3.6)
+			var w_c := randf_range(0.95, 1.30)
+			sp.position = Vector3(randf_range(-0.35, 0.35), 0.0, randf_range(-0.35, 0.35))
+			sp.rotation_degrees = Vector3(randf_range(-14.0, 14.0), float(i) * 65.0, randf_range(-14.0, 14.0))
+			sp.scale = Vector3(w_c, h_c, w_c)
+		else:
+			var ang := (TAU / float(maxi(1, sp_cnt - 2))) * float(i - 2) + randf_range(-0.18, 0.18)
+			var r := randf_range(radius * 0.28, maxf(0.85, radius - 0.36))
+			var w := randf_range(0.75, 1.18)
+			var h := randf_range(1.75, 3.20)
+			var tilt := randf_range(16.0, 42.0)
+			sp.position = Vector3(cos(ang) * r, -0.06, sin(ang) * r)
+			sp.rotation_degrees = Vector3(sin(ang) * tilt, rad_to_deg(ang) + randf_range(-20, 20), -cos(ang) * tilt)
+			sp.scale = Vector3(w, h, w)
+
+	card.position = Vector3(0.0, 0.95, 0.0)
+	card.scale = Vector3(radius * 0.84, 1.78, radius * 0.84)
+
+	for j in glints.size():
+		var gl: MeshInstance3D = glints[j]
+		var ga := float(j) * (TAU / 3.0) + randf_range(-0.3, 0.3)
+		gl.position = Vector3(cos(ga) * radius * 0.48, randf_range(1.4, 2.8), sin(ga) * radius * 0.48)
+		gl.scale = Vector3.ONE * randf_range(0.85, 1.35)
+
+	for m in mists.size():
+		var pm: MeshInstance3D = mists[m]
+		var side := -1.0 if m == 0 else 1.0
+		pm.position = Vector3(side * radius * 0.42, 0.25, randf_range(-0.4, 0.4))
+		pm.scale = Vector3(radius * 0.42, 0.32, radius * 0.42)
+
+	spawn_shockwave_ring_exact(parent, center + Vector3(0.0, 0.14, 0.0), Color(0.32, 0.84, 1.0), radius, 0.32)
 	spawn_floor_decal(parent, center, radius, "ice", 2.4)
-	spawn_gpu_particles(parent, center + Vector3(0.0, 0.6, 0.0), Color(0.36, 0.88, 1.0), 8, 7.5, 0.40, 0.08)
-	root.scale = Vector3(0.3, 0.05, 0.3)
+	spawn_gpu_particles(parent, center + Vector3(0.0, 0.6, 0.0), Color(0.42, 0.90, 1.0), 8, 7.5, 0.40, 0.08)
+
+	var dur := maxf(0.24, duration)
+	root.scale = Vector3(0.35, 0.05, 0.35)
 	var tw := root.create_tween()
-	tw.tween_property(root, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(duration * 0.45)
-	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("dissolve", v), 0.0, 1.0, duration * 0.38)
-	tw.tween_callback(root.queue_free)
+	tw.set_parallel(true)
+	tw.tween_property(root, "scale", Vector3.ONE, minf(0.15, dur * 0.26)).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(v: float) -> void:
+		card_mat.set_shader_parameter("progress", v)
+		glint_mat.set_shader_parameter("progress", v)
+		mist_mat.set_shader_parameter("dissolve", lerpf(0.15, 1.0, v))
+		mat.set_shader_parameter("dissolve", clampf((v - 0.56) / 0.44, 0.0, 1.0))
+	, 0.0, 1.0, dur)
+	tw.chain().tween_callback(Callable(VfxHelper, "_recycle_entry").bind(root, _pool_ice_spikes, entry, 10))
 
 static func spawn_light_beam(parent: Node, start_pos: Vector3, end_pos: Vector3, radius: float = 0.24, duration: float = 0.28) -> void:
 	if parent == null:
@@ -1844,24 +2498,35 @@ static func spawn_light_beam(parent: Node, start_pos: Vector3, end_pos: Vector3,
 	var up := Vector3.UP if absf((end_pos - start_pos).normalized().y) < 0.95 else Vector3.RIGHT
 	root.look_at(end_pos, up)
 
-	var mat := _make_mix_glow_mat(Color(0.92, 0.80, 0.30), 0.80, 1.24)
-	var core_mat := _make_add_mat(Color(0.96, 0.90, 0.68), 0.60, 1.24)
+	var mat := _make_element_mat(Color(0.95, 0.84, 0.30), Color(0.48, 0.24, 0.72), 1.24, 0.015, 8.5, 0.80, TEX_BEAM_PLASMA)
+	mat.set_shader_parameter("pattern_mode", 4.0)
+	var core_mat := _make_mix_glow_mat(Color(0.98, 0.96, 0.82), 0.90, 1.26)
 
-	var outer := _make_vfx_mesh(_get_cached_cyl(radius, radius, d, 12), mat)
+	var outer := _make_vfx_mesh(_get_cached_cyl(radius * 1.05, radius * 1.05, d, 12, false, false), mat)
 	outer.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	root.add_child(outer)
 
-	var core := _make_vfx_mesh(_get_cached_cyl(radius * 0.42, radius * 0.42, d, 10), core_mat)
+	var core := _make_vfx_mesh(_get_cached_cyl(radius * 0.38, radius * 0.38, d, 10), core_mat)
 	core.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	root.add_child(core)
 
-	spawn_burst(parent, end_pos, Color(1.0, 0.90, 0.22), 0.45, 3.0, 0.24)
+	var star_mat := _make_tex_card_mat(TEX_STAR_FLARE, Color(1.0, 0.94, 0.48), Color(0.82, 0.46, 0.94), true, 4.0, 1.28, false, 1.24)
+	var muz_glint := _make_vfx_mesh(_get_unit_quad(), star_mat)
+	muz_glint.position = Vector3(0.0, 0.0, d * 0.5)
+	muz_glint.scale = Vector3.ONE * clampf(radius * 4.5, 0.65, 1.65)
+	root.add_child(muz_glint)
+
+	spawn_burst(parent, end_pos, Color(1.0, 0.90, 0.28), maxf(0.38, radius * 1.4), 2.8, duration * 0.85)
+	var dur := maxf(0.12, duration)
 	var tw := root.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(root, "scale:x", 0.05, duration)
-	tw.tween_property(root, "scale:y", 0.05, duration)
-	tw.tween_property(mat, "albedo_color:a", 0.0, duration)
-	tw.tween_property(core_mat, "albedo_color:a", 0.0, duration * 0.8)
+	tw.tween_property(root, "scale:x", 0.05, dur)
+	tw.tween_property(root, "scale:y", 0.05, dur)
+	tw.tween_property(core_mat, "albedo_color:a", 0.0, dur * 0.85)
+	tw.tween_method(func(v: float) -> void:
+		mat.set_shader_parameter("dissolve", v)
+		star_mat.set_shader_parameter("progress", v)
+	, 0.0, 1.0, dur)
 	tw.chain().tween_callback(root.queue_free)
 
 # --- Track B Signature Anime & MOBA Shader VFX (100% WebGL2 gl_compatibility safe) ---
@@ -1876,7 +2541,16 @@ static func _create_haki_entry() -> Dictionary:
 		root.add_child(bolt)
 		bolt_nodes.append(bolt)
 
+	# 3 radial crossed CC0 spark discharge cards for sharp electric crackle volume!
+	var spark_card_mat := _make_haki_mat(Color(0.02, 0.0, 0.03), Color(0.88, 0.20, 0.36), 1.32, 24.0)
+	spark_card_mat.set_shader_parameter("tex_only", 1.0)
+	_bind_tex_path(spark_card_mat, TEX_SPARK_RADIAL)
+	var spark_card := _make_vfx_mesh(_get_crossed_card_mesh(), spark_card_mat)
+	root.add_child(spark_card)
+
 	var smat := _make_starburst_mat(Color(0.88, 0.20, 0.36), 1.24, 0.0)
+	smat.set_shader_parameter("alpha_boost", 1.28)
+	_bind_tex_path(smat, TEX_SPARK_FORK)
 	var core_star := _make_vfx_mesh(_get_unit_quad(), smat)
 	root.add_child(core_star)
 
@@ -1885,11 +2559,13 @@ static func _create_haki_entry() -> Dictionary:
 		"haki_a": haki_a,
 		"haki_b": haki_b,
 		"bolts": bolt_nodes,
+		"spark_card": spark_card,
+		"spark_card_mat": spark_card_mat,
 		"smat": smat,
 		"core_star": core_star,
 	}
 
-static func spawn_haki_lightning(parent: Node, origin: Vector3, radius: float = 3.2, bolts: int = 6, duration: float = 0.34) -> void:
+static func spawn_haki_lightning(parent: Node, origin: Vector3, radius: float = 3.2, bolts: int = 6, duration: float = 0.34, tint_color: Color = Color(-1.0, 0.0, 0.0)) -> void:
 	if not _can_spawn_vfx(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -1897,15 +2573,32 @@ static func spawn_haki_lightning(parent: Node, origin: Vector3, radius: float = 
 	var root: Node3D = entry["root"]
 	var haki_a: ShaderMaterial = entry["haki_a"]
 	var haki_b: ShaderMaterial = entry["haki_b"]
+	var spark_card: MeshInstance3D = entry["spark_card"]
+	var spark_card_mat: ShaderMaterial = entry["spark_card_mat"]
 	var smat: ShaderMaterial = entry["smat"]
 	var core_star: MeshInstance3D = entry["core_star"]
 	var bolt_nodes: Array = entry["bolts"]
 
+	var has_tint := tint_color.r >= 0.0
+	var core_c := Color(0.02, 0.0, 0.03) if not has_tint else tint_color.lightened(0.65)
+	var rim_a := Color(0.86, 0.22, 0.34) if not has_tint else tint_color
+	var rim_b := Color(0.72, 0.20, 0.78) if not has_tint else tint_color.lightened(0.22)
+	var ring_col := Color(1.0, 0.14, 0.34) if not has_tint else tint_color
+
 	var bolt_count := clampi(bolts, 1, 8)
+	haki_a.set_shader_parameter("core_color", core_c)
+	haki_a.set_shader_parameter("rim_color", rim_a)
 	haki_a.set_shader_parameter("progress", 0.0)
 	haki_a.set_shader_parameter("seed", randf_range(0.0, 99.0))
+	haki_b.set_shader_parameter("core_color", core_c)
+	haki_b.set_shader_parameter("rim_color", rim_b)
 	haki_b.set_shader_parameter("progress", 0.0)
 	haki_b.set_shader_parameter("seed", randf_range(0.0, 99.0))
+	spark_card_mat.set_shader_parameter("core_color", core_c)
+	spark_card_mat.set_shader_parameter("rim_color", rim_a)
+	spark_card_mat.set_shader_parameter("progress", 0.0)
+	spark_card_mat.set_shader_parameter("seed", randf_range(0.0, 99.0))
+	smat.set_shader_parameter("primary_color", rim_a)
 	smat.set_shader_parameter("progress", 0.0)
 	smat.set_shader_parameter("spin_angle", randf_range(-PI, PI))
 
@@ -1925,12 +2618,13 @@ static func spawn_haki_lightning(parent: Node, origin: Vector3, radius: float = 
 		bolt.rotation = Vector3(randf_range(-0.28, 0.28), -ang, randf_range(-0.22, 0.22))
 		bolt.scale = Vector3(reach, peak_y, reach)
 
-	# Compact anisotropic core glint instead of oversized starburst
-	var star_sz := clampf(radius * 0.26, 0.55, 1.08)
+	spark_card.scale = Vector3(radius * 1.45, maxf(1.2, radius * 0.92), radius * 1.45)
+	spark_card.rotation_degrees = Vector3(0.0, randf_range(-35.0, 35.0), 0.0)
+
+	var star_sz := clampf(radius * 0.36, 0.65, 1.35)
 	core_star.scale = Vector3.ONE * star_sz
 
-	# Crisp expanding crimson-violet shockwave ring matching exact AoE radius 1:1
-	spawn_shockwave_ring_exact(parent, origin + Vector3(0.0, 0.15, 0.0), Color(1.0, 0.14, 0.34), radius, duration * 0.85)
+	spawn_shockwave_ring_exact(parent, origin + Vector3(0.0, 0.15, 0.0), ring_col, radius, duration * 0.85)
 
 	root.scale = Vector3.ONE * 0.42
 	var dur := maxf(0.14, duration)
@@ -1940,6 +2634,7 @@ static func spawn_haki_lightning(parent: Node, origin: Vector3, radius: float = 
 	tw.tween_method(func(v: float) -> void:
 		haki_a.set_shader_parameter("progress", v)
 		haki_b.set_shader_parameter("progress", v)
+		spark_card_mat.set_shader_parameter("progress", clampf(v * 1.15, 0.0, 1.0))
 		smat.set_shader_parameter("progress", clampf(v * 1.45, 0.0, 1.0))
 	, 0.0, 1.0, dur)
 	tw.chain().tween_callback(Callable(VfxHelper, "_recycle_entry").bind(root, _pool_haki, entry, 14))
@@ -2296,6 +2991,7 @@ static func spawn_floor_decal(parent: Node, world_pos: Vector3, radius: float = 
 	mat.set_shader_parameter("intensity", intensity)
 	mat.set_shader_parameter("progress", 0.0)
 	mat.set_shader_parameter("fade", 1.0)
+	_bind_decal_tex_for_mode(mat, mode)
 	mesh_inst.name = "FloorDecal"
 	var diam := maxf(0.5, radius * 2.0)
 
@@ -2317,6 +3013,75 @@ static func spawn_floor_decal(parent: Node, world_pos: Vector3, radius: float = 
 	, 0.0, 1.0, erode_dur)
 	tw.tween_callback(Callable(VfxHelper, "_recycle_entry").bind(mesh_inst, _pool_decal, entry, 14))
 
+static func _create_double_orb_entry() -> Dictionary:
+	var root := Node3D.new()
+	var cmat := _make_mix_glow_mat(Color.WHITE, 0.86, 1.22)
+	var core := _make_vfx_mesh(_get_unit_sphere(), cmat)
+	core.scale = Vector3.ONE * 0.44
+	root.add_child(core)
+
+	var smat := _make_element_mat(Color.WHITE, Color.BLACK, 1.22, 0.04, 5.5, 0.56, TEX_RASENGAN_VORTEX)
+	smat.set_shader_parameter("fresnel_power", 2.2)
+	var shell := _make_vfx_mesh(_get_unit_sphere(), smat)
+	shell.scale = Vector3.ONE * 0.88
+	root.add_child(shell)
+
+	var disk_mat := _make_tex_card_mat(TEX_GRAVITY_SINGULARITY, Color.WHITE, Color.BLACK, false, 7.5, 1.22, false, 1.22)
+	var disk := _make_vfx_mesh(_get_unit_plane(), disk_mat)
+	disk.scale = Vector3.ONE * 2.15
+	root.add_child(disk)
+
+	var card_mat := _make_tex_card_mat(TEX_RASENGAN_VORTEX, Color.WHITE, Color.BLACK, true, 9.5, 1.24, false, 1.24)
+	var bill := _make_vfx_mesh(_get_unit_quad(), card_mat)
+	bill.scale = Vector3.ONE * 1.95
+	root.add_child(bill)
+
+	var rmat := _make_mix_glow_mat(Color.WHITE, 0.78, 1.20)
+	var ring1 := _make_vfx_mesh(_get_unit_torus_thin(), rmat)
+	ring1.scale = Vector3(1.06, 0.65, 1.06)
+	root.add_child(ring1)
+
+	var ring2 := _make_vfx_mesh(_get_unit_torus_thin(), rmat)
+	ring2.rotation_degrees = Vector3(68.0, 0.0, 42.0)
+	ring2.scale = Vector3(1.02, 0.65, 1.02)
+	root.add_child(ring2)
+
+	var blade_piv := Node3D.new()
+	root.add_child(blade_piv)
+	var bl_mat := ShaderMaterial.new()
+	bl_mat.shader = SLASH_SHADER
+	bl_mat.set_shader_parameter("trail_mode", 0.0)
+	bl_mat.set_shader_parameter("pattern_mode", 3.0)
+	bl_mat.set_shader_parameter("use_secondary", 1.0)
+	bl_mat.set_shader_parameter("intensity", 1.20)
+	bl_mat.set_shader_parameter("scroll_speed", 10.0)
+	_bind_optional_vfx_tex(bl_mat, PackedStringArray([TEX_SLASH_RIBBON]))
+	var blades: Array[MeshInstance3D] = []
+	for i in 4:
+		var b := _make_vfx_mesh(_get_slash_ribbon_mesh(), bl_mat)
+		b.rotation_degrees = Vector3(0.0, float(i) * 90.0, 8.0)
+		b.scale = Vector3(0.86, 1.0, 0.86)
+		blade_piv.add_child(b)
+		blades.append(b)
+
+	return {
+		"root": root,
+		"core": core,
+		"cmat": cmat,
+		"shell": shell,
+		"smat": smat,
+		"disk": disk,
+		"disk_mat": disk_mat,
+		"bill": bill,
+		"card_mat": card_mat,
+		"ring1": ring1,
+		"ring2": ring2,
+		"rmat": rmat,
+		"blade_piv": blade_piv,
+		"bl_mat": bl_mat,
+		"blades": blades,
+	}
+
 static func spawn_double_shell_orb(
 	parent: Node,
 	center_pos: Vector3,
@@ -2325,32 +3090,89 @@ static func spawn_double_shell_orb(
 	shell_col: Color = Color(0.28, 0.86, 1.0),
 	duration: float = 0.55
 ) -> void:
-	if parent == null:
+	if not _can_spawn_vfx(parent):
 		return
-	var root := Node3D.new()
+	_ensure_pool_janitor(parent)
+
+	var entry: Dictionary = _pool_double_orb.pop_back() if not _pool_double_orb.is_empty() else _create_double_orb_entry()
+	var root: Node3D = entry["root"]
+	var core: MeshInstance3D = entry["core"]
+	var cmat: StandardMaterial3D = entry["cmat"]
+	var shell: MeshInstance3D = entry["shell"]
+	var smat: ShaderMaterial = entry["smat"]
+	var disk: MeshInstance3D = entry["disk"]
+	var disk_mat: ShaderMaterial = entry["disk_mat"]
+	var bill: MeshInstance3D = entry["bill"]
+	var card_mat: ShaderMaterial = entry["card_mat"]
+	var ring1: MeshInstance3D = entry["ring1"]
+	var ring2: MeshInstance3D = entry["ring2"]
+	var rmat: StandardMaterial3D = entry["rmat"]
+	var blade_piv: Node3D = entry["blade_piv"]
+	var bl_mat: ShaderMaterial = entry["bl_mat"]
+
+	var is_void := (core_col.r + core_col.g + core_col.b) < 0.72 or (shell_col.b > shell_col.g + 0.12 and shell_col.r > 0.28)
+	var is_solar := (not is_void) and (shell_col.r > 0.75 and shell_col.g > 0.55)
+
 	parent.add_child(root)
 	root.global_position = center_pos
+	root.rotation = Vector3.ZERO
+	root.scale = Vector3.ONE * 0.22
 
-	var core_mat := _make_add_mat(core_col.lerp(shell_col, 0.35), 0.78, 1.75)
-	var core := _make_vfx_mesh(_get_cached_sphere(0.40, 0.80, 16, 10), core_mat)
-	root.add_child(core)
+	core.scale = Vector3.ONE * (0.44 if is_void else 0.40)
+	if is_void:
+		cmat.albedo_color = Color(0.012, 0.005, 0.024, 0.99)
+		cmat.emission_enabled = false
+	else:
+		var c_tint := core_col.lerp(shell_col, 0.38)
+		cmat.albedo_color = Color(c_tint.r, c_tint.g, c_tint.b, 0.82)
+		cmat.emission_enabled = true
+		cmat.emission = c_tint
+		cmat.emission_energy_multiplier = 1.24
 
-	var shell_mat := _make_element_mat(shell_col, shell_col.darkened(0.45), 1.65, 0.065, 5.8, 0.66)
-	var shell := _make_vfx_mesh(_get_cached_sphere(1.0, 2.0, 20, 12), shell_mat)
-	root.add_child(shell)
+	smat.set_shader_parameter("primary_color", shell_col)
+	smat.set_shader_parameter("secondary_color", Color(0.04, 0.01, 0.08) if is_void else shell_col.darkened(0.45))
+	smat.set_shader_parameter("pattern_mode", 5.0 if is_void else (4.0 if is_solar else 3.0))
+	smat.set_shader_parameter("base_alpha", 0.22 if is_void else 0.48)
+	smat.set_shader_parameter("fresnel_power", 3.2 if is_void else 2.2)
+	smat.set_shader_parameter("dark_core", 1.0 if is_void else 0.0)
+	smat.set_shader_parameter("dissolve", 0.0)
+	_bind_tex_path(smat, TEX_GRAVITY_SINGULARITY if is_void else (TEX_ICE_FACETS if is_solar else TEX_RASENGAN_VORTEX))
+	shell.rotation = Vector3.ZERO
 
-	var t1 := _get_cached_torus(1.06, 1.20, 20, 8)
-	var rmat := _make_mix_glow_mat(core_col.lerp(shell_col, 0.55), 0.84, 1.75)
-	var ring1 := _make_vfx_mesh(t1, rmat)
-	root.add_child(ring1)
+	disk.visible = true
+	disk.rotation_degrees = Vector3(68.0, 0.0, 18.0) if is_void else Vector3.ZERO
+	disk.scale = Vector3.ONE * (2.35 if is_void else 2.0)
+	_bind_tex_path(disk_mat, TEX_GRAVITY_SINGULARITY if is_void else (TEX_MAGIC_CIRCLE if is_solar else TEX_TWIRL_VORTEX))
+	disk_mat.set_shader_parameter("primary_color", shell_col if is_void else core_col)
+	disk_mat.set_shader_parameter("secondary_color", Color(0.88, 0.18, 0.56) if is_void else shell_col)
+	disk_mat.set_shader_parameter("dark_core", 0.0)
+	disk_mat.set_shader_parameter("spin_speed", -9.0 if is_void else 7.5)
+	disk_mat.set_shader_parameter("progress", 0.0)
 
-	var ring2 := _make_vfx_mesh(t1, rmat)
+	bill.visible = true
+	bill.scale = Vector3.ONE * (2.25 if is_void else 1.95)
+	_bind_tex_path(card_mat, TEX_GRAVITY_SINGULARITY if is_void else (TEX_MAGIC_CROSS if is_solar else TEX_RASENGAN_VORTEX))
+	card_mat.set_shader_parameter("primary_color", Color(0.76, 0.34, 1.0) if is_void else core_col)
+	card_mat.set_shader_parameter("secondary_color", Color(0.28, 0.05, 0.45) if is_void else shell_col)
+	card_mat.set_shader_parameter("dark_core", 0.0)
+	card_mat.set_shader_parameter("spin_speed", 7.5 if is_void else 11.5)
+	card_mat.set_shader_parameter("progress", 0.0)
+
+	var r_tint := core_col.lerp(shell_col, 0.65)
+	rmat.albedo_color = Color(r_tint.r, r_tint.g, r_tint.b, 0.78)
+	rmat.emission = r_tint
+	ring1.rotation = Vector3.ZERO
 	ring2.rotation_degrees = Vector3(68.0, 0.0, 42.0)
-	root.add_child(ring2)
+
+	blade_piv.visible = not is_void
+	blade_piv.rotation = Vector3.ZERO
+	bl_mat.set_shader_parameter("core_color", core_col.lerp(shell_col, 0.45))
+	bl_mat.set_shader_parameter("edge_color", shell_col)
+	bl_mat.set_shader_parameter("secondary_color", shell_col.darkened(0.35))
+	bl_mat.set_shader_parameter("progress", 0.0)
 
 	spawn_gpu_particles(parent, center_pos, shell_col, 8, 7.5, duration * 0.85, 0.08)
 
-	root.scale = Vector3.ONE * 0.22
 	var dur := maxf(0.15, duration)
 	var tw := root.create_tween()
 	tw.set_parallel(true)
@@ -2358,10 +3180,16 @@ static func spawn_double_shell_orb(
 	tw.tween_property(shell, "rotation_degrees:y", 620.0, dur)
 	tw.tween_property(ring1, "rotation_degrees:y", -720.0, dur)
 	tw.tween_property(ring2, "rotation_degrees:x", 600.0, dur)
-	tw.tween_method(func(v: float) -> void: shell_mat.set_shader_parameter("dissolve", v), 0.0, 1.0, dur * 0.52).set_delay(dur * 0.48)
-	tw.tween_property(core_mat, "albedo_color:a", 0.0, dur * 0.48).set_delay(dur * 0.45)
+	tw.tween_property(blade_piv, "rotation_degrees:y", -900.0, dur)
+	tw.tween_method(func(v: float) -> void:
+		smat.set_shader_parameter("dissolve", clampf((v - 0.45) / 0.55, 0.0, 1.0))
+		disk_mat.set_shader_parameter("progress", v)
+		card_mat.set_shader_parameter("progress", v)
+		bl_mat.set_shader_parameter("progress", clampf((v - 0.35) / 0.65, 0.0, 1.0))
+	, 0.0, 1.0, dur)
+	tw.tween_property(cmat, "albedo_color:a", 0.0, dur * 0.48).set_delay(dur * 0.45)
 	tw.tween_property(rmat, "albedo_color:a", 0.0, dur * 0.45).set_delay(dur * 0.42)
-	tw.chain().tween_callback(root.queue_free)
+	tw.chain().tween_callback(Callable(VfxHelper, "_recycle_entry").bind(root, _pool_double_orb, entry, 8))
 
 static func spawn_final_spark_beam(
 	parent: Node,
@@ -2372,7 +3200,7 @@ static func spawn_final_spark_beam(
 	color: Color = Color(1.0, 0.92, 0.35),
 	duration: float = 0.42
 ) -> void:
-	if parent == null:
+	if not _can_spawn_vfx(parent):
 		return
 	var beam_dir := dir.normalized() if dir.length_squared() > 0.0001 else Vector3.FORWARD
 	var beam_len := maxf(1.0, length)
@@ -2384,58 +3212,73 @@ static func spawn_final_spark_beam(
 	var up := Vector3.UP if absf(beam_dir.y) < 0.92 else Vector3.RIGHT
 	root.look_at(origin + beam_dir, up)
 
-	var core_mat := _make_mix_glow_mat(color.lightened(0.55), 0.90, 1.95)
-	var core := _make_vfx_mesh(_get_cached_cyl(beam_rad * 0.28, beam_rad * 0.28, beam_len, 12), core_mat)
+	var core_tint := color.lerp(Color.WHITE, 0.32)
+	var core_mat := _make_mix_glow_mat(core_tint, 0.88, 1.26)
+	var core := _make_vfx_mesh(_get_cached_cyl(0.28, 0.28, 1.0, 12), core_mat)
 	core.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	core.position = Vector3(0.0, 0.0, -beam_len * 0.5)
+	core.scale = Vector3(beam_rad, beam_len, beam_rad)
 	root.add_child(core)
 
-	var outer_mat := _make_element_mat(color, color.darkened(0.42), 1.65, 0.03, 7.5, 0.68)
-	var outer := _make_vfx_mesh(_get_cached_cyl(beam_rad * 0.86, beam_rad * 0.86, beam_len, 16), outer_mat)
+	var outer_mat := _make_element_mat(color, color.darkened(0.42), 1.24, 0.03, 8.5, 0.68, TEX_BEAM_PLASMA)
+	outer_mat.set_shader_parameter("pattern_mode", 3.0)
+	var outer := _make_vfx_mesh(_get_cached_cyl(0.86, 0.86, 1.0, 16, false, false), outer_mat)
 	outer.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	outer.position = Vector3(0.0, 0.0, -beam_len * 0.5)
+	outer.scale = Vector3(beam_rad, beam_len, beam_rad)
 	root.add_child(outer)
 
-	var ring_mat := _make_mix_glow_mat(color.lightened(0.18), 0.72, 1.65)
-	var ring_mesh := _get_cached_torus(beam_rad * 0.88, beam_rad * 0.98, 18, 6)
+	# Arcane laser magic circle & lance plume instead of plain donuts
+	var ring_mat := _make_tex_card_mat(TEX_MAGIC_CIRCLE, color.lightened(0.24), color.darkened(0.32), false, 8.5, 1.24, false, 1.24)
 	var ring_nodes: Array[MeshInstance3D] = []
-	for i in 4:
-		var t_pos := lerpf(0.08, 0.90, float(i) / 3.0)
-		var ring := _make_vfx_mesh(ring_mesh, ring_mat)
-		ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	for i in 3:
+		var t_pos := lerpf(0.04, 0.72, float(i) / 2.0)
+		var ring := _make_vfx_mesh(_get_unit_plane(), ring_mat)
+		ring.rotation_degrees = Vector3(90.0, 0.0, float(i) * 35.0)
 		ring.position = Vector3(0.0, 0.0, -beam_len * t_pos)
+		ring.scale = Vector3(beam_rad * (3.2 - float(i) * 0.45), 1.0, beam_rad * (3.2 - float(i) * 0.45))
 		root.add_child(ring)
 		ring_nodes.append(ring)
 
-	var mmat := _make_starburst_mat(color, 1.78, randf_range(-PI, PI))
+	var muz_mat := _make_tex_card_mat(TEX_MUZZLE_LANCE, core_tint, color, false, 0.0, 1.24, false, 1.24)
+	var muz_lance := _make_vfx_mesh(_get_crossed_card_mesh(), muz_mat)
+	muz_lance.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	muz_lance.position = Vector3(0.0, 0.0, -beam_rad * 1.65)
+	muz_lance.scale = Vector3(beam_rad * 2.6, beam_rad * 3.4, beam_rad * 2.6)
+	root.add_child(muz_lance)
+
+	var mmat := _make_tex_card_mat(TEX_MAGIC_CROSS, core_tint, color, true, 6.0, 1.24, false, 1.24)
 	var muzzle := _make_vfx_mesh(_get_unit_quad(), mmat)
-	muzzle.scale = Vector3.ONE * (beam_rad * 2.1)
+	muzzle.scale = Vector3.ONE * (beam_rad * 3.2)
 	root.add_child(muzzle)
 
 	spawn_burst(parent, origin + beam_dir * beam_len, color, beam_rad * 0.60, 2.0, duration * 0.72)
 	spawn_gpu_particles(parent, origin + beam_dir * (beam_len * 0.5), color, 8, 7.5, duration, 0.075)
 
-	root.scale = Vector3(0.18, 0.18, 1.0)
+	root.scale = Vector3(0.20, 0.20, 1.0)
 	var dur := maxf(0.16, duration)
 	var pop_t := minf(0.07, dur * 0.22)
 	var fade_t := maxf(0.08, dur - pop_t)
 
 	var tw := root.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(root, "scale", Vector3(1.24, 1.24, 1.0), pop_t).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(root, "scale", Vector3(1.22, 1.22, 1.0), pop_t).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	for rn in ring_nodes:
-		tw.tween_property(rn, "scale", Vector3(1.12, 1.0, 1.12), dur * 0.85).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	tw.tween_method(func(v: float) -> void: mmat.set_shader_parameter("progress", v), 0.0, 1.0, dur * 0.65)
+		tw.tween_property(rn, "scale", rn.scale * Vector3(1.38, 1.0, 1.38), dur * 0.85).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(v: float) -> void:
+		mmat.set_shader_parameter("progress", v)
+		muz_mat.set_shader_parameter("progress", v)
+		ring_mat.set_shader_parameter("progress", v)
+	, 0.0, 1.0, dur * 0.78)
 	tw.chain().set_parallel(true)
 	tw.tween_property(root, "scale:x", 0.04, fade_t).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_property(root, "scale:y", 0.04, fade_t).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_method(func(v: float) -> void: outer_mat.set_shader_parameter("dissolve", v), 0.0, 1.0, fade_t)
 	tw.tween_property(core_mat, "albedo_color:a", 0.0, fade_t * 0.9)
-	tw.tween_property(ring_mat, "albedo_color:a", 0.0, fade_t * 0.85)
 	tw.chain().tween_callback(root.queue_free)
 
 static func spawn_room_dome(parent: Node, center_pos: Vector3, max_radius: float = 5.4, duration: float = 0.72) -> void:
-	if parent == null:
+	if not _can_spawn_vfx(parent):
 		return
 	var dur := maxf(0.24, duration)
 	spawn_floor_decal(parent, center_pos, max_radius, "room", dur + 0.30)
@@ -2444,17 +3287,22 @@ static func spawn_room_dome(parent: Node, center_pos: Vector3, max_radius: float
 	parent.add_child(root)
 	root.global_position = center_pos
 
-	var dmat := _make_element_mat(Color(0.28, 0.72, 0.86), Color(0.05, 0.14, 0.24), 1.18, 0.012, 1.8, 0.30)
-	dmat.set_shader_parameter("fresnel_power", 2.8)
+	var dmat := _make_element_mat(Color(0.28, 0.72, 0.86), Color(0.05, 0.14, 0.24), 1.18, 0.012, 1.8, 0.28, TEX_BEAM_PLASMA)
+	dmat.set_shader_parameter("pattern_mode", 4.0)
+	dmat.set_shader_parameter("fresnel_power", 3.0)
 	var dome := _make_vfx_mesh(_get_cached_sphere(1.0, 2.0, 22, 12), dmat)
 	root.add_child(dome)
 
-	var ring_mat := _make_mix_glow_mat(Color(0.36, 0.78, 0.90), 0.76, 1.24)
-	var tm := _get_cached_torus(0.97, 1.02, 24, 8)
-	var eq_ring := _make_vfx_mesh(tm, ring_mat)
+	var seal_mat := _make_tex_card_mat(TEX_MAGIC_CIRCLE, Color(0.42, 0.86, 0.96), Color(0.10, 0.35, 0.55), false, 3.5, 1.05, false, 1.18)
+	var eq_seal := _make_vfx_mesh(_get_unit_plane(), seal_mat)
+	eq_seal.scale = Vector3.ONE * 1.98
+	root.add_child(eq_seal)
+
+	var ring_mat := _make_mix_glow_mat(Color(0.36, 0.78, 0.90), 0.76, 1.20)
+	var eq_ring := _make_vfx_mesh(_get_unit_torus_thin(), ring_mat)
 	root.add_child(eq_ring)
 
-	var mer_ring := _make_vfx_mesh(tm, ring_mat)
+	var mer_ring := _make_vfx_mesh(_get_unit_torus_thin(), ring_mat)
 	mer_ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	root.add_child(mer_ring)
 
@@ -2463,108 +3311,148 @@ static func spawn_room_dome(parent: Node, center_pos: Vector3, max_radius: float
 	tw.set_parallel(true)
 	tw.tween_property(root, "scale", Vector3.ONE * max_radius, dur * 0.42).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.tween_property(mer_ring, "rotation_degrees:y", 180.0, dur)
-	tw.tween_method(func(v: float) -> void: dmat.set_shader_parameter("dissolve", v), 0.0, 1.0, dur * 0.46).set_delay(dur * 0.54)
+	tw.tween_method(func(v: float) -> void:
+		dmat.set_shader_parameter("dissolve", clampf((v - 0.54) / 0.46, 0.0, 1.0))
+		seal_mat.set_shader_parameter("progress", clampf((v - 0.48) / 0.52, 0.0, 1.0))
+	, 0.0, 1.0, dur)
 	tw.tween_property(ring_mat, "albedo_color:a", 0.0, dur * 0.44).set_delay(dur * 0.52)
 	tw.chain().tween_callback(root.queue_free)
 
+static func _create_black_flames_entry() -> Dictionary:
+	var root := Node3D.new()
+	var card_mat := _make_tex_card_mat(TEX_AMATERASU_FLAME, Color(0.015, 0.005, 0.025), Color(0.84, 0.16, 0.46), false, 0.0, 1.28, true, 1.22)
+	var cards: Array[MeshInstance3D] = []
+	for _i in 6:
+		var c := _make_vfx_mesh(_get_crossed_card_mesh(), card_mat)
+		root.add_child(c)
+		cards.append(c)
+
+	var rib_mat := _make_haki_mat(Color(0.015, 0.005, 0.025), Color(0.84, 0.18, 0.50), 1.24, 15.0)
+	var spires: Array[MeshInstance3D] = []
+	for i in 4:
+		var sp := _make_vfx_mesh(_get_amaterasu_ribbon_mesh(i), rib_mat)
+		root.add_child(sp)
+		spires.append(sp)
+
+	var smat := _make_cel_smoke_mat(Color(0.08, 0.03, 0.12), Color(0.015, 0.006, 0.025), Color(0.84, 0.18, 0.44), 0.09)
+	var puffs: Array[MeshInstance3D] = []
+	for _j in 2:
+		var pf := _make_vfx_mesh(_get_unit_sphere(), smat)
+		root.add_child(pf)
+		puffs.append(pf)
+
+	return {
+		"root": root,
+		"cards": cards,
+		"card_mat": card_mat,
+		"spires": spires,
+		"rib_mat": rib_mat,
+		"puffs": puffs,
+		"smat": smat,
+	}
+
 static func spawn_black_flames(parent: Node, center_pos: Vector3, radius: float = 3.0, duration: float = 1.6) -> void:
-	if parent == null:
+	if not _can_spawn_vfx(parent):
 		return
+	_ensure_pool_janitor(parent)
 	var dur := maxf(0.35, duration)
 	spawn_floor_decal(parent, center_pos, radius, "amaterasu", dur)
 
-	var root := Node3D.new()
+	var entry: Dictionary = _pool_black_flames.pop_back() if not _pool_black_flames.is_empty() else _create_black_flames_entry()
+	var root: Node3D = entry["root"]
+	var cards: Array = entry["cards"]
+	var card_mat: ShaderMaterial = entry["card_mat"]
+	var spires: Array = entry["spires"]
+	var rib_mat: ShaderMaterial = entry["rib_mat"]
+	var puffs: Array = entry["puffs"]
+	var smat: ShaderMaterial = entry["smat"]
+
 	parent.add_child(root)
 	root.global_position = center_pos
+	root.rotation = Vector3.ZERO
+	root.scale = Vector3(0.45, 0.14, 0.45)
 
-	var mats: Array[ShaderMaterial] = []
-	var flame_count := 8
-	for i in flame_count:
-		var ang := (TAU * float(i) / float(flame_count)) + randf_range(-0.25, 0.25)
-		var dist := randf_range(radius * 0.18, radius * 0.78)
-		var base_p := Vector3(cos(ang) * dist, 0.02, sin(ang) * dist)
-		var flame_h := randf_range(1.6, 3.1)
+	card_mat.set_shader_parameter("progress", 0.0)
+	rib_mat.set_shader_parameter("progress", 0.0)
+	smat.set_shader_parameter("dissolve", 0.12)
 
-		var pts: Array[Vector3] = []
-		var segs := 6
-		for s in segs + 1:
-			var t := float(s) / float(segs)
-			var sway := Vector3(sin(t * PI * 2.0 + float(i)) * 0.24, flame_h * t, cos(t * PI * 1.5 + float(i)) * 0.24)
-			pts.append(base_p + sway)
+	for i in cards.size():
+		var c: MeshInstance3D = cards[i]
+		var ang := (TAU * float(i) / float(cards.size())) + randf_range(-0.22, 0.22)
+		var dist := randf_range(radius * 0.14, radius * 0.68)
+		var h := randf_range(1.65, 2.75)
+		c.position = Vector3(cos(ang) * dist, h * 0.44, sin(ang) * dist)
+		c.rotation_degrees = Vector3(randf_range(-6.0, 6.0), rad_to_deg(ang), randf_range(-6.0, 6.0))
+		c.scale = Vector3(h * 0.68, h, h * 0.68)
 
-		var spire := _make_vfx_mesh()
-		spire.mesh = _build_crossed_ribbon_mesh(pts, randf_range(0.22, 0.36))
-		var fmat := _make_haki_mat(Color(0.015, 0.005, 0.025), Color(0.80, 0.18, 0.52), 1.32, 15.0)
-		spire.material_override = fmat
-		root.add_child(spire)
-		mats.append(fmat)
+	for i in spires.size():
+		var sp: MeshInstance3D = spires[i]
+		var ang := (TAU * float(i) / float(spires.size())) + 0.38
+		var dist := randf_range(radius * 0.26, radius * 0.78)
+		sp.position = Vector3(cos(ang) * dist, 0.02, sin(ang) * dist)
+		sp.rotation_degrees = Vector3(0.0, rad_to_deg(ang), 0.0)
+		sp.scale = Vector3(1.1, randf_range(0.85, 1.32), 1.1)
 
-	var smoke_mats: Array[ShaderMaterial] = []
-	var smat_shared := _make_cel_smoke_mat(Color(0.10, 0.04, 0.14), Color(0.02, 0.01, 0.03), Color(0.82, 0.18, 0.42), 0.09)
-	smoke_mats.append(smat_shared)
-	for j in 3:
-		var r_p := randf_range(0.42, 0.62)
-		var puff := _make_vfx_mesh(_get_unit_sphere(), smat_shared)
-		var off := Vector3(randf_range(-radius * 0.35, radius * 0.35), 0.35 + float(j) * 0.35, randf_range(-radius * 0.35, radius * 0.35))
-		puff.position = off
-		puff.scale = Vector3.ONE * r_p
-		root.add_child(puff)
-		var ptw := puff.create_tween()
-		ptw.set_parallel(true)
-		ptw.tween_property(puff, "position:y", off.y + randf_range(1.4, 2.3), dur)
-		ptw.tween_property(puff, "scale", Vector3.ONE * (1.7 * r_p), dur)
+	var puff_starts: Array[Vector3] = []
+	var puff_scales: Array[float] = []
+	for j in puffs.size():
+		var pf: MeshInstance3D = puffs[j]
+		var r_p := randf_range(0.36, 0.54)
+		var off := Vector3(randf_range(-radius * 0.35, radius * 0.35), 0.38 + float(j) * 0.36, randf_range(-radius * 0.35, radius * 0.35))
+		pf.position = off
+		pf.scale = Vector3.ONE * r_p
+		puff_starts.append(off)
+		puff_scales.append(r_p)
 
-	root.scale = Vector3(0.45, 0.12, 0.45)
 	var tw := root.create_tween()
+	tw.set_parallel(true)
 	tw.tween_property(root, "scale", Vector3.ONE, minf(0.16, dur * 0.20)).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(dur * 0.36)
+	for j in puffs.size():
+		var pf: MeshInstance3D = puffs[j]
+		tw.tween_property(pf, "position:y", puff_starts[j].y + randf_range(1.3, 2.0), dur)
+		tw.tween_property(pf, "scale", Vector3.ONE * (puff_scales[j] * 1.65), dur)
 	tw.tween_method(func(v: float) -> void:
-		for m in mats:
-			m.set_shader_parameter("progress", v)
-		for sm in smoke_mats:
-			sm.set_shader_parameter("dissolve", v)
-	, 0.0, 1.0, dur * 0.44)
-	tw.tween_callback(root.queue_free)
+		card_mat.set_shader_parameter("progress", v)
+		rib_mat.set_shader_parameter("progress", v)
+		smat.set_shader_parameter("dissolve", lerpf(0.12, 1.0, v))
+	, 0.0, 1.0, dur * 0.48).set_delay(dur * 0.52)
+	tw.chain().tween_callback(Callable(VfxHelper, "_recycle_entry").bind(root, _pool_black_flames, entry, 8))
 
-static func spawn_tornado_vortex(
-	parent: Node,
-	origin: Vector3,
-	dir: Vector3,
-	distance: float = 9.0,
-	color: Color = Color(0.35, 0.94, 1.0),
-	duration: float = 0.55
-) -> void:
-	if parent == null:
-		return
-	var flat_d := Vector3(dir.x, 0.0, dir.z)
-	if flat_d.length_squared() < 0.0001:
-		flat_d = Vector3.FORWARD
-	else:
-		flat_d = flat_d.normalized()
-
-	var dur := maxf(0.20, duration)
+static func _create_tornado_entry() -> Dictionary:
 	var root := Node3D.new()
-	parent.add_child(root)
-	root.global_position = origin
-
 	var spin_pivot := Node3D.new()
 	root.add_child(spin_pivot)
 
-	var fmat := _make_element_mat(color, color.darkened(0.46), 1.55, 0.08, 7.0, 0.54)
+	var fmat := _make_element_mat(Color(0.35, 0.94, 1.0), Color(0.10, 0.38, 0.48), 1.24, 0.075, 7.5, 0.54, TEX_WIND_BLADES)
+	fmat.set_shader_parameter("pattern_mode", 3.0)
 	fmat.set_shader_parameter("ribbon_fade", 0.85)
-	var funnel := _make_vfx_mesh(_get_cached_cyl(1.65, 0.42, 3.8, 16, false, false), fmat)
-	funnel.position = Vector3(0.0, 1.9, 0.0)
+	var funnel := _make_vfx_mesh(_get_tornado_funnel_mesh(), fmat)
 	spin_pivot.add_child(funnel)
+
+	var swirl_mat := _make_tex_card_mat(TEX_TWIRL_GALE, Color(0.84, 1.0, 0.96), Color(0.16, 0.56, 0.44), false, 11.0, 1.22, false, 1.22)
+	var swirls: Array[MeshInstance3D] = []
+	for i in 3:
+		var t := float(i) / 2.0
+		var sw := _make_vfx_mesh(_get_unit_plane(), swirl_mat)
+		sw.position = Vector3(0.0, 0.55 + t * 2.55, 0.0)
+		sw.rotation_degrees = Vector3(6.0 if i == 1 else -5.0, float(i) * 120.0, 0.0)
+		var r_s := lerpf(1.35, 3.35, t)
+		sw.scale = Vector3(r_s, 1.0, r_s)
+		spin_pivot.add_child(sw)
+		swirls.append(sw)
 
 	var smat := ShaderMaterial.new()
 	smat.shader = SLASH_SHADER
-	smat.set_shader_parameter("core_color", color.lightened(0.44))
-	smat.set_shader_parameter("edge_color", Color(color.r, color.g, color.b, 1.0))
+	smat.set_shader_parameter("core_color", Color(0.86, 1.0, 0.96))
+	smat.set_shader_parameter("edge_color", Color(0.35, 0.94, 1.0, 1.0))
+	smat.set_shader_parameter("secondary_color", Color(0.12, 0.52, 0.42, 1.0))
+	smat.set_shader_parameter("use_secondary", 1.0)
+	smat.set_shader_parameter("pattern_mode", 3.0)
 	smat.set_shader_parameter("progress", 0.0)
-	smat.set_shader_parameter("intensity", 1.58)
-	smat.set_shader_parameter("scroll_speed", 8.5)
+	smat.set_shader_parameter("intensity", 1.22)
+	smat.set_shader_parameter("scroll_speed", 9.0)
 	smat.set_shader_parameter("trail_mode", 0.0)
-	var slash_mats: Array[ShaderMaterial] = [smat]
+	_bind_optional_vfx_tex(smat, PackedStringArray([TEX_SLASH_RIBBON]))
 	var slash_mesh := _get_slash_ribbon_mesh()
 	for i in 4:
 		var t := float(i) / 3.0
@@ -2575,18 +3463,82 @@ static func spawn_tornado_vortex(
 		ribbon.scale = Vector3(rad, 1.0, rad)
 		spin_pivot.add_child(ribbon)
 
-	var cmat := _make_cel_smoke_mat(color.lerp(Color(0.86, 0.84, 0.78), 0.35), color.darkened(0.32), Color(0.92, 0.90, 0.86), 0.06)
-	var smoke_mats: Array[ShaderMaterial] = [cmat]
-	var puff_mesh := _get_cached_sphere(0.38, 0.58, 12, 6)
+	var cmat := _make_cel_smoke_mat(Color(0.80, 0.84, 0.80), Color(0.46, 0.50, 0.52), Color(0.92, 0.92, 0.88), 0.06)
+	var puff_mesh := _get_unit_sphere()
 	for j in 3:
 		var ang := (TAU / 3.0) * float(j)
 		var puff := _make_vfx_mesh(puff_mesh, cmat)
-		puff.position = Vector3(cos(ang) * 0.85, 0.30, sin(ang) * 0.85)
+		puff.position = Vector3(cos(ang) * 0.88, 0.12, sin(ang) * 0.88)
+		puff.scale = Vector3(0.72, 0.24, 0.72)
 		spin_pivot.add_child(puff)
+
+	return {
+		"root": root,
+		"spin_pivot": spin_pivot,
+		"fmat": fmat,
+		"swirl_mat": swirl_mat,
+		"swirls": swirls,
+		"smat": smat,
+		"cmat": cmat,
+	}
+
+static func spawn_tornado_vortex(
+	parent: Node,
+	origin: Vector3,
+	dir: Vector3,
+	distance: float = 9.0,
+	color: Color = Color(0.35, 0.94, 1.0),
+	duration: float = 0.55
+) -> void:
+	if not _can_spawn_vfx(parent):
+		return
+	_ensure_pool_janitor(parent)
+	var flat_d := Vector3(dir.x, 0.0, dir.z)
+	if flat_d.length_squared() < 0.0001:
+		flat_d = Vector3.FORWARD
+	else:
+		flat_d = flat_d.normalized()
+
+	var entry: Dictionary = _pool_tornado.pop_back() if not _pool_tornado.is_empty() else _create_tornado_entry()
+	var root: Node3D = entry["root"]
+	var spin_pivot: Node3D = entry["spin_pivot"]
+	var fmat: ShaderMaterial = entry["fmat"]
+	var swirl_mat: ShaderMaterial = entry["swirl_mat"]
+	var smat: ShaderMaterial = entry["smat"]
+	var cmat: ShaderMaterial = entry["cmat"]
+
+	var is_fire := color.r > color.b + 0.25
+	var dur := maxf(0.20, duration)
+	parent.add_child(root)
+	root.global_position = origin
+	root.rotation = Vector3.ZERO
+	root.scale = Vector3(0.35, 0.18, 0.35)
+	spin_pivot.rotation = Vector3.ZERO
+
+	fmat.set_shader_parameter("primary_color", color)
+	fmat.set_shader_parameter("secondary_color", color.darkened(0.46))
+	fmat.set_shader_parameter("pattern_mode", 1.0 if is_fire else 3.0)
+	fmat.set_shader_parameter("base_alpha", 0.68)
+	fmat.set_shader_parameter("dissolve", 0.0)
+	_bind_tex_path(fmat, TEX_FIRE_BURST if is_fire else TEX_WIND_BLADES)
+
+	swirl_mat.set_shader_parameter("primary_color", color.lightened(0.32))
+	swirl_mat.set_shader_parameter("secondary_color", color.darkened(0.38))
+	swirl_mat.set_shader_parameter("progress", 0.0)
+	_bind_tex_path(swirl_mat, TEX_FLAME_RIBBON if is_fire else TEX_TWIRL_GALE)
+
+	smat.set_shader_parameter("core_color", color.lightened(0.38))
+	smat.set_shader_parameter("edge_color", Color(color.r, color.g, color.b, 1.0))
+	smat.set_shader_parameter("secondary_color", color.darkened(0.35))
+	smat.set_shader_parameter("pattern_mode", 1.0 if is_fire else 3.0)
+	smat.set_shader_parameter("progress", 0.0)
+
+	cmat.set_shader_parameter("lit_color", color.lerp(Color(0.86, 0.84, 0.78), 0.35))
+	cmat.set_shader_parameter("shadow_color", color.darkened(0.32))
+	cmat.set_shader_parameter("dissolve", 0.0)
 
 	spawn_gpu_particles(parent, origin + Vector3(0.0, 1.1, 0.0), color, 8, 7.5, dur * 0.9, 0.07)
 
-	root.scale = Vector3(0.35, 0.18, 0.35)
 	var tw := root.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(root, "scale", Vector3.ONE, minf(0.14, dur * 0.28)).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
@@ -2594,12 +3546,11 @@ static func spawn_tornado_vortex(
 	tw.tween_property(spin_pivot, "rotation_degrees:y", 1080.0, dur)
 	tw.tween_method(func(v: float) -> void:
 		fmat.set_shader_parameter("dissolve", v)
-		for sm in slash_mats:
-			sm.set_shader_parameter("progress", v)
-		for cm2 in smoke_mats:
-			cm2.set_shader_parameter("dissolve", v)
+		swirl_mat.set_shader_parameter("progress", v)
+		smat.set_shader_parameter("progress", v)
+		cmat.set_shader_parameter("dissolve", v)
 	, 0.0, 1.0, dur * 0.45).set_delay(dur * 0.55)
-	tw.chain().tween_callback(root.queue_free)
+	tw.chain().tween_callback(Callable(VfxHelper, "_recycle_entry").bind(root, _pool_tornado, entry, 8))
 
 static func _create_punch_thrust_entry() -> Dictionary:
 	var root := Node3D.new()
@@ -2710,6 +3661,43 @@ static func spawn_punch_thrust(
 # BESPOKE CROSSOVER SIGNATURE 3D VFX LIBRARY (8 UNIQUE EFFECT SYSTEMS)
 # ==============================================================================
 
+static func _create_beam_entry() -> Dictionary:
+	var root := Node3D.new()
+	var omat := _make_element_mat(Color.WHITE, Color.BLACK, 1.24, 0.03, 9.5, 0.76, TEX_BEAM_PLASMA)
+	var outer_beam := _make_vfx_mesh(_get_cached_cyl(1.05, 0.82, 1.0, 16, false, false), omat)
+	outer_beam.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	root.add_child(outer_beam)
+
+	var cmat := _make_mix_glow_mat(Color.WHITE, 0.88, 1.24)
+	var core_beam := _make_vfx_mesh(_get_cached_cyl(0.36, 0.32, 1.0, 12), cmat)
+	core_beam.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	root.add_child(core_beam)
+
+	var muz_mat := _make_tex_card_mat(TEX_MUZZLE_PLUME, Color.WHITE, Color.BLACK, false, 0.0, 1.26, false, 1.24)
+	var muz_plume := _make_vfx_mesh(_get_crossed_card_mesh(), muz_mat)
+	muz_plume.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	root.add_child(muz_plume)
+
+	var rmat := _make_tex_card_mat(TEX_SHOCK_RING, Color.WHITE, Color.BLACK, false, 8.0, 1.26, false, 1.22)
+	var rings: Array[MeshInstance3D] = []
+	for _i in 3:
+		var rm := _make_vfx_mesh(_get_unit_plane(), rmat)
+		rm.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		root.add_child(rm)
+		rings.append(rm)
+
+	return {
+		"root": root,
+		"outer_beam": outer_beam,
+		"omat": omat,
+		"core_beam": core_beam,
+		"cmat": cmat,
+		"muz_plume": muz_plume,
+		"muz_mat": muz_mat,
+		"rings": rings,
+		"rmat": rmat,
+	}
+
 static func spawn_energy_beam(
 	parent: Node,
 	origin: Vector3,
@@ -2720,71 +3708,136 @@ static func spawn_energy_beam(
 	outer_col: Color = Color(1.0, 0.32, 0.06),
 	duration: float = 0.42
 ) -> void:
-	if parent == null:
+	if not _can_spawn_vfx(parent):
 		return
+	_ensure_pool_janitor(parent)
 	var d_n := dir.normalized() if dir.length_squared() > 0.001 else Vector3.RIGHT
-	var root := Node3D.new()
+	var beam_len := maxf(1.0, length)
+	var beam_rad := maxf(0.14, radius)
+
+	var entry: Dictionary = _pool_beam.pop_back() if not _pool_beam.is_empty() else _create_beam_entry()
+	var root: Node3D = entry["root"]
+	var outer_beam: MeshInstance3D = entry["outer_beam"]
+	var omat: ShaderMaterial = entry["omat"]
+	var core_beam: MeshInstance3D = entry["core_beam"]
+	var cmat: StandardMaterial3D = entry["cmat"]
+	var muz_plume: MeshInstance3D = entry["muz_plume"]
+	var muz_mat: ShaderMaterial = entry["muz_mat"]
+	var rings: Array = entry["rings"]
+	var rmat: ShaderMaterial = entry["rmat"]
+
 	parent.add_child(root)
 	root.global_position = origin
 	root.look_at(origin + d_n, Vector3.UP)
+	root.scale = Vector3(0.45, 0.45, 0.15)
 
-	var omat := StandardMaterial3D.new()
-	omat.albedo_color = Color(outer_col.r, outer_col.g, outer_col.b, 0.70)
-	omat.emission_enabled = true
-	omat.emission = outer_col
-	omat.emission_energy_multiplier = 1.18
-	omat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	omat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	omat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var is_fire := (outer_col.r > outer_col.b + 0.25)
+	var pat := 1.0 if is_fire else (2.0 if outer_col.b > outer_col.g else 3.0)
+	omat.set_shader_parameter("primary_color", outer_col)
+	omat.set_shader_parameter("secondary_color", outer_col.darkened(0.55))
+	omat.set_shader_parameter("pattern_mode", pat)
+	omat.set_shader_parameter("dissolve", 0.0)
+	_bind_tex_path(omat, TEX_FLAME_RIBBON if is_fire else (TEX_SPARK_FORK if outer_col.b > outer_col.g else TEX_BEAM_PLASMA))
 
-	var outer_beam := _make_vfx_mesh(_get_cached_cyl(radius * 1.05, radius * 0.82, length, 16), omat)
-	outer_beam.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	outer_beam.position = Vector3(0.0, 0.0, -length * 0.5)
-	root.add_child(outer_beam)
+	outer_beam.position = Vector3(0.0, 0.0, -beam_len * 0.5)
+	outer_beam.scale = Vector3(beam_rad, beam_len, beam_rad)
 
-	var cmat := StandardMaterial3D.new()
-	var tinted_core := core_col.lerp(outer_col, 0.35)
-	cmat.albedo_color = Color(tinted_core.r, tinted_core.g, tinted_core.b, 0.84)
-	cmat.emission_enabled = true
+	var tinted_core := core_col.lerp(outer_col, 0.28)
+	cmat.albedo_color = Color(tinted_core.r, tinted_core.g, tinted_core.b, 0.88)
 	cmat.emission = tinted_core
-	cmat.emission_energy_multiplier = 1.26
-	cmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	cmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var core_beam := _make_vfx_mesh(_get_cached_cyl(radius * 0.38, radius * 0.34, length, 12), cmat)
-	core_beam.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	core_beam.position = Vector3(0.0, 0.0, -length * 0.5)
-	root.add_child(core_beam)
+	core_beam.position = Vector3(0.0, 0.0, -beam_len * 0.5)
+	core_beam.scale = Vector3(beam_rad, beam_len, beam_rad)
 
-	var r_mats: Array[StandardMaterial3D] = []
-	var rings: Array[MeshInstance3D] = []
-	var ring_mesh := _get_cached_torus(radius * 0.90, radius * 1.02, 16, 6)
-	var rmat := _make_mix_glow_mat(outer_col, 0.72, 1.58)
-	r_mats.append(rmat)
-	for i in 4:
-		var rm := _make_vfx_mesh(ring_mesh, rmat)
-		rm.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-		rm.position = Vector3(0.0, 0.0, -(minf(length * 0.14, 0.8) + float(i) * (length * 0.24)))
-		root.add_child(rm)
-		rings.append(rm)
+	_bind_tex_path(muz_mat, TEX_MUZZLE_PLUME if is_fire else TEX_MUZZLE_LANCE)
+	muz_mat.set_shader_parameter("primary_color", core_col)
+	muz_mat.set_shader_parameter("secondary_color", outer_col)
+	muz_mat.set_shader_parameter("progress", 0.0)
+	muz_plume.position = Vector3(0.0, 0.0, -beam_rad * 1.35)
+	muz_plume.scale = Vector3(beam_rad * 2.4, beam_rad * 3.0, beam_rad * 2.4)
+
+	_bind_tex_path(rmat, TEX_SHOCK_STAR if is_fire else TEX_SHOCK_RING)
+	rmat.set_shader_parameter("primary_color", outer_col.lightened(0.28))
+	rmat.set_shader_parameter("secondary_color", outer_col.darkened(0.40))
+	rmat.set_shader_parameter("progress", 0.0)
+	for i in rings.size():
+		var rm: MeshInstance3D = rings[i]
+		rm.position = Vector3(0.0, 0.0, -(minf(beam_len * 0.14, 0.8) + float(i) * (beam_len * 0.32)))
+		rm.scale = Vector3(beam_rad * 2.15, 1.0, beam_rad * 2.15)
 
 	for s_step in 3:
-		var gp := origin + d_n * (minf(length * 0.22, 1.8) + float(s_step) * (length * 0.28))
-		spawn_floor_decal(parent, Vector3(gp.x, 0.05, gp.z), radius * 1.05, "burn", 1.2, outer_col)
+		var gp := origin + d_n * (minf(beam_len * 0.22, 1.8) + float(s_step) * (beam_len * 0.28))
+		spawn_floor_decal(parent, Vector3(gp.x, 0.05, gp.z), beam_rad * 1.05, "burn", 1.2, outer_col)
 
 	if DisplayServer.get_name() != "headless":
 		spawn_gpu_particles(parent, origin + d_n * 1.8, outer_col, 8, 7.5, duration, 0.075)
 
-	root.scale = Vector3(0.45, 0.45, 0.15)
+	var dur := maxf(0.14, duration)
 	var tw := root.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(root, "scale", Vector3(1.15, 1.15, 1.0), duration * 0.28).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	tw.tween_property(omat, "albedo_color:a", 0.0, duration * 0.45).set_delay(duration * 0.55)
-	tw.tween_property(cmat, "albedo_color:a", 0.0, duration * 0.4).set_delay(duration * 0.55)
+	tw.tween_property(root, "scale", Vector3(1.15, 1.15, 1.0), dur * 0.28).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(cmat, "albedo_color:a", 0.0, dur * 0.4).set_delay(dur * 0.55)
 	for j in rings.size():
-		tw.tween_property(rings[j], "scale", Vector3(1.12, 1.0, 1.12), duration * 0.8)
-	for rm_alpha in r_mats:
-		tw.tween_property(rm_alpha, "albedo_color:a", 0.0, duration * 0.6).set_delay(duration * 0.35)
-	tw.chain().tween_callback(root.queue_free)
+		var rm: MeshInstance3D = rings[j]
+		tw.tween_property(rm, "scale", Vector3(beam_rad * 3.1, 1.0, beam_rad * 3.1), dur * 0.8)
+	tw.tween_method(func(v: float) -> void:
+		omat.set_shader_parameter("dissolve", clampf((v - 0.50) / 0.50, 0.0, 1.0))
+		muz_mat.set_shader_parameter("progress", v)
+		rmat.set_shader_parameter("progress", v)
+	, 0.0, 1.0, dur)
+	tw.chain().tween_callback(Callable(VfxHelper, "_recycle_entry").bind(root, _pool_beam, entry, 8))
+
+static func _create_rasengan_entry() -> Dictionary:
+	var root := Node3D.new()
+	var c_mat := _make_mix_glow_mat(Color.WHITE, 0.90, 1.24)
+	var core := _make_vfx_mesh(_get_cached_sphere(0.24, 0.48, 12, 6), c_mat)
+	root.add_child(core)
+
+	# Counter-rotating Rasengan spiral chakra vortex cards + sharp star glint!
+	var vmat_a := _make_tex_card_mat(TEX_RASENGAN_VORTEX, Color(0.82, 0.96, 1.0), Color(0.18, 0.68, 0.96), true, 12.0, 1.26, false, 1.24)
+	var vortex_a := _make_vfx_mesh(_get_unit_quad(), vmat_a)
+	vortex_a.scale = Vector3.ONE * 2.05
+	root.add_child(vortex_a)
+
+	var vmat_b := _make_tex_card_mat(TEX_TWIRL_VORTEX, Color(0.32, 0.84, 1.0), Color(0.10, 0.42, 0.78), true, -16.0, 1.28, false, 1.22)
+	var vortex_b := _make_vfx_mesh(_get_unit_quad(), vmat_b)
+	vortex_b.scale = Vector3.ONE * 1.92
+	root.add_child(vortex_b)
+
+	var glint_mat := _make_tex_card_mat(TEX_STAR_FLARE, Color(0.95, 0.99, 1.0), Color(0.32, 0.86, 1.0), true, 5.0, 1.28, false, 1.24)
+	var glint := _make_vfx_mesh(_get_unit_quad(), glint_mat)
+	glint.scale = Vector3.ONE * 1.65
+	root.add_child(glint)
+
+	# 3 crossed 3D helical chakra wind blades wrapping around sphere
+	var rib_piv := Node3D.new()
+	root.add_child(rib_piv)
+	var rmat := _make_element_mat(Color(0.36, 0.88, 1.0), Color(0.08, 0.36, 0.74), 1.22, 0.02, 8.5, 0.72, TEX_WIND_BLADES)
+	rmat.set_shader_parameter("ribbon_fade", 1.0)
+	rmat.set_shader_parameter("pattern_mode", 3.0)
+	var helix := _get_helix_ribbon_mesh()
+	for i in 3:
+		var rm := _make_vfx_mesh(helix, rmat)
+		rm.position = Vector3(0.0, -0.5, 0.0)
+		rm.rotation_degrees = Vector3(24.0 if i % 2 == 0 else -24.0, float(i) * 120.0, 16.0)
+		rm.scale = Vector3(0.76, 1.0, 0.76)
+		rib_piv.add_child(rm)
+
+	var eq_mat := _make_tex_card_mat(TEX_TWIRL_GALE, Color(0.45, 0.92, 1.0), Color(0.12, 0.52, 0.86), false, 10.0, 1.26, false, 1.22)
+	var eq_ring := _make_vfx_mesh(_get_unit_plane(), eq_mat)
+	eq_ring.scale = Vector3(2.30, 1.0, 2.30)
+	root.add_child(eq_ring)
+
+	return {
+		"root": root,
+		"c_mat": c_mat,
+		"vmat_a": vmat_a,
+		"vmat_b": vmat_b,
+		"glint_mat": glint_mat,
+		"rib_piv": rib_piv,
+		"rmat": rmat,
+		"eq_mat": eq_mat,
+		"eq_ring": eq_ring,
+	}
 
 static func spawn_rasengan_vortex(
 	parent: Node,
@@ -2794,45 +3847,65 @@ static func spawn_rasengan_vortex(
 	outer_col: Color = Color(0.24, 0.80, 1.0),
 	duration: float = 0.46
 ) -> void:
-	if parent == null:
+	if not _can_spawn_vfx(parent):
 		return
-	var root := Node3D.new()
+	_ensure_pool_janitor(parent)
+	var entry: Dictionary = _pool_rasengan.pop_back() if not _pool_rasengan.is_empty() else _create_rasengan_entry()
+	var root: Node3D = entry["root"]
+	var c_mat: StandardMaterial3D = entry["c_mat"]
+	var vmat_a: ShaderMaterial = entry["vmat_a"]
+	var vmat_b: ShaderMaterial = entry["vmat_b"]
+	var glint_mat: ShaderMaterial = entry["glint_mat"]
+	var rib_piv: Node3D = entry["rib_piv"]
+	var rmat: ShaderMaterial = entry["rmat"]
+	var eq_mat: ShaderMaterial = entry["eq_mat"]
+	var eq_ring: MeshInstance3D = entry["eq_ring"]
+
+	var c_tint := core_col.lerp(outer_col, 0.28)
+	c_mat.albedo_color = Color(c_tint.r, c_tint.g, c_tint.b, 0.88)
+	c_mat.emission = c_tint
+
+	vmat_a.set_shader_parameter("primary_color", core_col)
+	vmat_a.set_shader_parameter("secondary_color", outer_col)
+	vmat_a.set_shader_parameter("progress", 0.0)
+	vmat_b.set_shader_parameter("primary_color", outer_col.lightened(0.22))
+	vmat_b.set_shader_parameter("secondary_color", outer_col.darkened(0.42))
+	vmat_b.set_shader_parameter("progress", 0.0)
+	glint_mat.set_shader_parameter("primary_color", core_col)
+	glint_mat.set_shader_parameter("secondary_color", outer_col)
+	glint_mat.set_shader_parameter("progress", 0.0)
+
+	rmat.set_shader_parameter("primary_color", outer_col)
+	rmat.set_shader_parameter("secondary_color", outer_col.darkened(0.48))
+	rmat.set_shader_parameter("dissolve", 0.0)
+	eq_mat.set_shader_parameter("primary_color", outer_col.lightened(0.25))
+	eq_mat.set_shader_parameter("secondary_color", outer_col.darkened(0.45))
+	eq_mat.set_shader_parameter("progress", 0.0)
+	eq_ring.rotation_degrees = Vector3(randf_range(-16, 16), 0.0, randf_range(-16, 16))
+
 	parent.add_child(root)
 	root.global_position = world_pos
-
-	var c_mat := _make_mix_glow_mat(core_col.lerp(outer_col, 0.35), 0.86, 1.80)
-	var core := _make_vfx_mesh(_get_cached_sphere(radius * 0.38, radius * 0.76, 12, 6), c_mat)
-	root.add_child(core)
-
-	var o_mat := _make_mix_glow_mat(outer_col, 0.58, 1.50)
-	var shell := _make_vfx_mesh(_get_cached_sphere(radius * 0.70, radius * 1.40, 12, 6), o_mat)
-	root.add_child(shell)
-
-	var t_mats: Array[StandardMaterial3D] = []
-	var rings: Array[MeshInstance3D] = []
-	var tilts := [Vector3(24.0, 0.0, 32.0), Vector3(-52.0, 18.0, -28.0), Vector3(76.0, -20.0, 14.0)]
-	for i in 3:
-		var rm := _make_vfx_mesh(_get_cached_torus(radius * (0.68 + float(i) * 0.14), radius * (0.80 + float(i) * 0.15), 16, 8))
-		rm.rotation_degrees = tilts[i]
-		var rmat := _make_mix_glow_mat(core_col if i == 0 else outer_col, 0.82, 1.65)
-		rm.material_override = rmat
-		root.add_child(rm)
-		rings.append(rm)
-		t_mats.append(rmat)
+	root.rotation = Vector3.ZERO
+	rib_piv.rotation = Vector3.ZERO
 
 	if DisplayServer.get_name() != "headless":
 		spawn_gpu_particles(parent, world_pos, outer_col, 8, 7.5, duration * 0.85, 0.075)
 
-	root.scale = Vector3.ONE * 0.35
+	root.scale = Vector3.ONE * (0.30 * radius)
+	var dur := maxf(0.15, duration)
 	var tw := root.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(root, "scale", Vector3.ONE * 1.45, duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	for j in rings.size():
-		tw.tween_property(rings[j], "rotation_degrees:y", rings[j].rotation_degrees.y + (420.0 if j % 2 == 0 else -420.0), duration)
-		tw.tween_property(t_mats[j], "albedo_color:a", 0.0, duration * 0.5).set_delay(duration * 0.48)
-	tw.tween_property(c_mat, "albedo_color:a", 0.0, duration * 0.45).set_delay(duration * 0.52)
-	tw.tween_property(o_mat, "albedo_color:a", 0.0, duration * 0.5).set_delay(duration * 0.45)
-	tw.chain().tween_callback(root.queue_free)
+	tw.tween_property(root, "scale", Vector3.ONE * (radius * 1.18), dur).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(rib_piv, "rotation_degrees:y", 960.0, dur)
+	tw.tween_property(c_mat, "albedo_color:a", 0.0, dur * 0.45).set_delay(dur * 0.50)
+	tw.tween_method(func(v: float) -> void:
+		vmat_a.set_shader_parameter("progress", v)
+		vmat_b.set_shader_parameter("progress", v)
+		glint_mat.set_shader_parameter("progress", clampf(v * 1.15, 0.0, 1.0))
+		eq_mat.set_shader_parameter("progress", v)
+		rmat.set_shader_parameter("dissolve", clampf((v - 0.45) / 0.55, 0.0, 1.0))
+	, 0.0, 1.0, dur)
+	tw.chain().tween_callback(Callable(VfxHelper, "_recycle_entry").bind(root, _pool_rasengan, entry, 10))
 
 static func spawn_crow_swarm(
 	parent: Node,
@@ -2881,38 +3954,9 @@ static func spawn_amaterasu_flames(
 ) -> void:
 	if parent == null:
 		return
-	var root := Node3D.new()
-	parent.add_child(root)
-	root.global_position = Vector3(center.x, 0.05, center.z)
-	spawn_floor_decal(parent, root.global_position, radius * 1.9, "shadow", duration)
-
-	var fmat := StandardMaterial3D.new()
-	fmat.albedo_color = Color(0.03, 0.02, 0.05, 0.92)
-	fmat.emission_enabled = true
-	fmat.emission = Color(0.60, 0.14, 0.74)
-	fmat.emission_energy_multiplier = 1.20
-	fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-
-	var flame_mesh := _get_unit_spike()
-	for i in 10:
-		var ang := float(i) * TAU / 10.0 + randf_range(-0.2, 0.2)
-		var dist := radius * (0.2 if i < 2 else randf_range(0.35, 0.85))
-		var h := randf_range(0.9, 1.85)
-		var br := randf_range(0.24, 0.38)
-		var sp := _make_vfx_mesh(flame_mesh, fmat)
-		sp.scale = Vector3(br * 2.0, h, br * 2.0)
-		sp.position = Vector3(cos(ang) * dist, h * 0.45, sin(ang) * dist)
-		sp.rotation_degrees = Vector3(randf_range(-10.0, 10.0), 0.0, randf_range(-10.0, 10.0))
-		root.add_child(sp)
-
+	spawn_black_flames(parent, Vector3(center.x, 0.05, center.z), radius, duration)
 	if DisplayServer.get_name() != "headless":
-		spawn_gpu_particles(parent, center + Vector3(0.0, 0.7, 0.0), Color(0.55, 0.12, 0.92), 16, 4.5, duration)
-
-	root.scale = Vector3(1.0, 0.15, 1.0)
-	var tw := root.create_tween()
-	tw.tween_property(root, "scale", Vector3.ONE, duration * 0.18).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	tw.tween_property(fmat, "albedo_color:a", 0.0, duration * 0.35).set_delay(duration * 0.45)
-	tw.tween_callback(root.queue_free)
+		spawn_gpu_particles(parent, center + Vector3(0.0, 0.7, 0.0), Color(0.55, 0.12, 0.92), 10, 4.5, duration)
 
 static func spawn_dragon_twister(
 	parent: Node,
@@ -2929,26 +3973,50 @@ static func spawn_dragon_twister(
 	root.global_position = Vector3(center.x, 0.1, center.z)
 	spawn_tornado_vortex(parent, root.global_position, Vector3.RIGHT, radius, color, duration)
 
-	var rmat := _make_mix_glow_mat(color, 0.80, 1.65)
-	var b_mats: Array[StandardMaterial3D] = [rmat]
+	var is_fire := (color.r > color.g + 0.28)
+	var pat := 1.0 if is_fire else 3.0
+	var smat := ShaderMaterial.new()
+	smat.shader = SLASH_SHADER
+	smat.set_shader_parameter("core_color", color.lightened(0.42))
+	smat.set_shader_parameter("edge_color", color)
+	smat.set_shader_parameter("secondary_color", color.darkened(0.45))
+	smat.set_shader_parameter("pattern_mode", pat)
+	smat.set_shader_parameter("use_secondary", 1.0)
+	smat.set_shader_parameter("intensity", 1.22)
+	smat.set_shader_parameter("scroll_speed", 9.2)
+	smat.set_shader_parameter("trail_mode", 0.0)
+	smat.set_shader_parameter("progress", 0.0)
+	_bind_tex_path(smat, TEX_SLASH_RIBBON)
+
+	var slash_mesh := _get_slash_ribbon_mesh()
 	var tiers: Array[MeshInstance3D] = []
-	for ti in 5:
-		var frac := float(ti) / 4.0
-		var r_here := radius * (0.45 + frac * 0.75)
-		var rm := _make_vfx_mesh(_get_unit_torus(), rmat)
-		rm.scale = Vector3(r_here, r_here, r_here)
-		rm.position = Vector3(0.0, 0.35 + frac * height, 0.0)
-		rm.rotation_degrees = Vector3(randf_range(-14.0, 14.0), float(ti) * 45.0, randf_range(-14.0, 14.0))
+	for ti in 4:
+		var frac := float(ti) / 3.0
+		var r_here := radius * (0.48 + frac * 0.76)
+		var rm := _make_vfx_mesh(slash_mesh, smat)
+		rm.scale = Vector3(r_here, 1.0, r_here)
+		rm.position = Vector3(0.0, 0.40 + frac * height * 0.88, 0.0)
+		rm.rotation_degrees = Vector3(randf_range(-16.0, 16.0), float(ti) * 90.0, randf_range(-16.0, 16.0))
 		root.add_child(rm)
 		tiers.append(rm)
 
+	var sw_mat := _make_tex_card_mat(TEX_TWIRL_GALE, color.lightened(0.24), color.darkened(0.42), false, 9.5, 1.26, false, 1.22)
+	var sw_base := _make_vfx_mesh(_get_unit_plane(), sw_mat)
+	sw_base.position = Vector3(0.0, 0.14, 0.0)
+	sw_base.scale = Vector3(radius * 2.2, 1.0, radius * 2.2)
+	root.add_child(sw_base)
+
+	var dur := maxf(0.24, duration)
 	var tw := root.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(root, "rotation_degrees:y", 720.0, duration)
+	tw.tween_property(root, "rotation_degrees:y", 820.0, dur)
 	for j in tiers.size():
-		tw.tween_property(tiers[j], "scale", tiers[j].scale * Vector3(1.35, 1.0, 1.35), duration)
-	for b_m in b_mats:
-		tw.tween_property(b_m, "albedo_color:a", 0.0, duration * 0.45).set_delay(duration * 0.5)
+		tw.tween_property(tiers[j], "scale", tiers[j].scale * Vector3(1.32, 1.0, 1.32), dur)
+	tw.tween_property(sw_base, "scale", Vector3(radius * 2.8, 1.0, radius * 2.8), dur)
+	tw.tween_method(func(v: float) -> void:
+		smat.set_shader_parameter("progress", v)
+		sw_mat.set_shader_parameter("progress", v)
+	, 0.0, 1.0, dur)
 	tw.chain().tween_callback(root.queue_free)
 
 static func spawn_shadow_clone_strike(
@@ -2978,33 +4046,24 @@ static func spawn_glacier_spikes(
 	if parent == null:
 		return
 	var d_n := dir.normalized() if dir.length_squared() > 0.001 else Vector3.RIGHT
-	var icemat: StandardMaterial3D = _static_mat_cache.get("glacier_ice", null)
-	if icemat == null:
-		icemat = StandardMaterial3D.new()
-		icemat.albedo_color = Color(0.56, 0.84, 0.94, 0.84)
-		icemat.emission_enabled = true
-		icemat.emission = Color(0.32, 0.72, 0.88)
-		icemat.emission_energy_multiplier = 1.22
-		icemat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		icemat.roughness = 0.20
-		_static_mat_cache["glacier_ice"] = icemat
+	var icemat := _make_element_mat(Color(0.42, 0.84, 0.96), Color(0.10, 0.32, 0.56), 1.22, 0.012, 1.4, 0.82, TEX_ICE_FACETS)
+	icemat.set_shader_parameter("pattern_mode", 4.0)
 
-	var spike_mesh := _get_unit_spike()
+	var perp := d_n.cross(Vector3.UP).normalized()
 	for i in count:
-		var dist := 1.1 + float(i) * 1.05
-		var lat := (float(i % 2) * 2.0 - 1.0) * 0.35
-		var perp := d_n.cross(Vector3.UP).normalized()
+		var dist := 1.0 + float(i) * 1.05
+		var lat := (float(i % 2) * 2.0 - 1.0) * 0.38
 		var pos := Vector3(origin.x, 0.0, origin.z) + d_n * dist + perp * lat
-		var h := 1.45 + float(i) * 0.25
-		var br := 0.32 + float(i) * 0.03
-		var sp := _make_vfx_mesh(spike_mesh, icemat)
+		var h := 1.55 + float(i) * 0.28
+		var br := 0.78 + float(i) * 0.08
+		var sp := _make_vfx_mesh(_get_ice_crystal_shard_mesh(i % 3), icemat)
 		parent.add_child(sp)
-		sp.global_position = pos + Vector3(0.0, h * 0.42, 0.0)
-		sp.look_at(sp.global_position + d_n + Vector3(0.0, 0.6, 0.0), Vector3.UP)
-		sp.rotate_object_local(Vector3.RIGHT, deg_to_rad(52.0))
+		sp.global_position = pos
+		sp.look_at(pos + d_n, Vector3.UP)
+		sp.rotate_object_local(Vector3.RIGHT, deg_to_rad(-28.0))
 
-		var tgt_scl := Vector3(br * 2.0, h, br * 2.0)
-		sp.scale = Vector3(br * 2.0, 0.08 * h, br * 2.0)
+		var tgt_scl := Vector3(br, h, br)
+		sp.scale = Vector3(br, 0.08 * h, br)
 		var delay := float(i) * 0.035
 		var tw := sp.create_tween()
 		tw.tween_property(sp, "scale", tgt_scl, 0.14).set_delay(delay).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
@@ -3218,7 +4277,7 @@ static func _create_elem_atk_entry() -> Dictionary:
 	smat_a.set_shader_parameter("trail_mode", 0.0)
 	smat_a.set_shader_parameter("intensity", 1.18)
 	smat_a.set_shader_parameter("scroll_speed", 8.2)
-	_bind_optional_vfx_tex(smat_a, PackedStringArray(["res://assets/textures/vfx/slash_ribbon_trail.png"]))
+	_bind_optional_vfx_tex(smat_a, PackedStringArray([TEX_SLASH_RIBBON]))
 	var arc_a := _make_vfx_mesh(_get_slash_ribbon_mesh(), smat_a)
 	arc_piv.add_child(arc_a)
 
@@ -3227,7 +4286,7 @@ static func _create_elem_atk_entry() -> Dictionary:
 	smat_b.set_shader_parameter("trail_mode", 0.0)
 	smat_b.set_shader_parameter("intensity", 1.08)
 	smat_b.set_shader_parameter("scroll_speed", 9.4)
-	_bind_optional_vfx_tex(smat_b, PackedStringArray(["res://assets/textures/vfx/slash_ribbon_trail.png"]))
+	_bind_optional_vfx_tex(smat_b, PackedStringArray([TEX_SLASH_RIBBON]))
 	var arc_b := _make_vfx_mesh(_get_slash_ribbon_mesh(), smat_b)
 	arc_piv.add_child(arc_b)
 
@@ -3237,6 +4296,14 @@ static func _create_elem_atk_entry() -> Dictionary:
 	var core_cone := _make_vfx_mesh(_get_unit_shock_cone(), emat_core)
 	core_cone.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	root.add_child(core_cone)
+
+	var cmat := _make_tex_card_mat(TEX_FIRE_BURST, Color.WHITE, Color.BLACK, false, 0.0, 1.22, false, 1.22)
+	var elem_card := _make_vfx_mesh(_get_crossed_card_mesh(), cmat)
+	root.add_child(elem_card)
+
+	var p_cmat := _make_tex_card_mat(TEX_TWIRL_GALE, Color.WHITE, Color.BLACK, false, 5.0, 1.12, false, 1.18)
+	var circle_plane := _make_vfx_mesh(_get_unit_plane(), p_cmat)
+	root.add_child(circle_plane)
 
 	var rmat := _make_mix_glow_mat(Color.WHITE, 0.52, 1.16)
 	var ring := _make_vfx_mesh(_get_unit_torus_thin(), rmat)
@@ -3265,6 +4332,10 @@ static func _create_elem_atk_entry() -> Dictionary:
 		"smat_b": smat_b,
 		"core_cone": core_cone,
 		"emat_core": emat_core,
+		"elem_card": elem_card,
+		"cmat": cmat,
+		"circle_plane": circle_plane,
+		"p_cmat": p_cmat,
 		"ring": ring,
 		"rmat": rmat,
 		"debris": debris,
@@ -3349,6 +4420,10 @@ static func spawn_elemental_attack_vfx(
 	var smat_b: ShaderMaterial = entry["smat_b"]
 	var core_cone: MeshInstance3D = entry["core_cone"]
 	var emat_core: ShaderMaterial = entry["emat_core"]
+	var elem_card: MeshInstance3D = entry["elem_card"]
+	var cmat: ShaderMaterial = entry["cmat"]
+	var circle_plane: MeshInstance3D = entry["circle_plane"]
+	var p_cmat: ShaderMaterial = entry["p_cmat"]
 	var ring: MeshInstance3D = entry["ring"]
 	var rmat: StandardMaterial3D = entry["rmat"]
 	var debris: Array = entry["debris"]
@@ -3398,11 +4473,9 @@ static func spawn_elemental_attack_vfx(
 	arc_a.scale = Vector3(arc_end_s * 0.44, 1.0, arc_end_s * 0.44)
 	arc_b.scale = Vector3(arc_b_end_s * 0.40, 1.0, arc_b_end_s * 0.40)
 	if element_id == "shadow_cyber":
-		# Signature X-cross double blade slice!
 		arc_a.rotation_degrees = Vector3(0.0, -56.0, 28.0)
 		arc_b.rotation_degrees = Vector3(0.0, 56.0, -28.0)
 	elif element_id == "wind_blade":
-		# Twin crescent cyclone blades opposing each other
 		arc_a.rotation_degrees = Vector3(0.0, -64.0, 8.0)
 		arc_b.rotation_degrees = Vector3(0.0, 118.0, -14.0)
 	else:
@@ -3412,14 +4485,74 @@ static func spawn_elemental_attack_vfx(
 	# Directional shock cone bounded strictly between attacker waist (+c_off) and front hit rim (-eff_radius)
 	var cone_span := clampf(c_off + eff_radius, 0.95, reach)
 	var cone_w := clampf(eff_radius * (0.54 if element_id == "martial_impact" else 0.44), 0.35, eff_radius * 0.80)
+	var cone_tex := TEX_BEAM_PLASMA
+	var card_tex := TEX_MUZZLE_LANCE
+	var plane_tex := TEX_SHOCK_RING
+	var card_spin := 0.0
+	var plane_spin := 3.5
+	var card_dark := 0.0
+	match element_id:
+		"flame":
+			cone_tex = TEX_FLAME_RIBBON
+			card_tex = TEX_FIRE_BURST
+			plane_tex = TEX_SCORCH_RING
+		"ice_prism":
+			cone_tex = TEX_ICE_FACETS
+			card_tex = TEX_ICE_CLUSTER
+			plane_tex = TEX_SHOCK_STAR
+		"lightning_haki":
+			cone_tex = TEX_LIGHTNING_HORIZ
+			card_tex = TEX_SPARK_FORK
+			plane_tex = TEX_LIGHTNING_HORIZ
+		"wind_blade":
+			cone_tex = TEX_WIND_BLADES
+			card_tex = TEX_TWIRL_GALE
+			plane_tex = TEX_TWIRL_VORTEX
+			card_spin = 10.5
+			plane_spin = 9.0
+		"shadow_cyber":
+			cone_tex = TEX_AMATERASU_FLAME
+			card_tex = TEX_CLAW_SCRATCH
+			plane_tex = TEX_MAGIC_CROSS
+			card_dark = 1.0
+		_:
+			cone_tex = TEX_BEAM_PLASMA
+			card_tex = TEX_MUZZLE_LANCE
+			plane_tex = TEX_SHOCK_RING
+
 	emat_core.set_shader_parameter("primary_color", pri)
 	emat_core.set_shader_parameter("secondary_color", sec)
 	emat_core.set_shader_parameter("pattern_mode", pat)
 	emat_core.set_shader_parameter("dissolve", 0.0)
 	emat_core.set_shader_parameter("base_alpha", 0.36 if is_heavy else 0.28)
+	_bind_tex_path(emat_core, cone_tex)
 	core_cone.visible = true
 	core_cone.position = Vector3(0.0, 0.0, c_off - cone_span * 0.35)
 	core_cone.scale = Vector3(cone_w * 0.65, cone_span * 0.35, cone_w * 0.65)
+
+	# 3D bespoke silhouette sprite card inside hit volume (flames / ice spikes / forked bolts / gale / claw)
+	elem_card.visible = true
+	elem_card.position = Vector3(0.0, 0.14 if element_id == "ice_prism" else 0.05, -eff_radius * 0.12)
+	elem_card.rotation_degrees = Vector3(0.0, 0.0, tilt_deg * 0.5)
+	var card_s := eff_radius * (1.58 if is_heavy else 1.28)
+	elem_card.scale = Vector3(card_s, card_s, card_s)
+	_bind_tex_path(cmat, card_tex)
+	cmat.set_shader_parameter("primary_color", Color(0.28, 0.72, 0.96) if element_id == "ice_prism" else (core_c.lerp(pri, 0.52) if card_dark < 0.5 else Color(0.02, 0.01, 0.03)))
+	cmat.set_shader_parameter("secondary_color", Color(0.10, 0.30, 0.72) if element_id == "ice_prism" else sec)
+	cmat.set_shader_parameter("dark_core", card_dark)
+	cmat.set_shader_parameter("spin_speed", card_spin)
+	cmat.set_shader_parameter("progress", 0.0)
+
+	# Ground attribute aura sprite card locked to exact hitbox width
+	circle_plane.visible = true
+	circle_plane.position = Vector3(0.0, floor_y - hit_center.y + 0.02, 0.0)
+	circle_plane.rotation = Vector3.ZERO
+	circle_plane.scale = Vector3(eff_radius * 1.15, 1.0, eff_radius * 1.15)
+	_bind_tex_path(p_cmat, plane_tex)
+	p_cmat.set_shader_parameter("primary_color", pri)
+	p_cmat.set_shader_parameter("secondary_color", sec)
+	p_cmat.set_shader_parameter("spin_speed", plane_spin)
+	p_cmat.set_shader_parameter("progress", 0.0)
 
 	# Horizontal razor perimeter ring showing exact melee AoE hitbox radius!
 	ring.visible = true
@@ -3432,7 +4565,7 @@ static func spawn_elemental_attack_vfx(
 	# 4 attribute debris pieces kept strictly inside eff_radius * 0.90
 	dmat.albedo_color = Color(core_c.r, core_c.g, core_c.b, 0.90)
 	dmat.emission = pri
-	var shard_mesh: Mesh = _get_unit_hex_prism() if element_id == "ice_prism" else (_get_spark_streak_mesh() if element_id != "flame" else _get_unit_box())
+	var shard_mesh: Mesh = _get_ice_crystal_shard_mesh(0) if element_id == "ice_prism" else (_get_cached_cyl(0.01, 0.25, 1.0, 6) if element_id == "flame" else _get_spark_streak_mesh())
 	var deb_start_pos: Array[Vector3] = []
 	var deb_end_pos: Array[Vector3] = []
 	var deb_cnt := 4 if is_heavy else 3
@@ -3454,10 +4587,10 @@ static func spawn_elemental_attack_vfx(
 		deb_start_pos.append(p_s)
 		deb_end_pos.append(p_e)
 		if element_id == "ice_prism":
-			dm.scale = Vector3(0.30, 0.56, 0.30)
-			dm.rotation_degrees = Vector3(randf_range(-35, 35), rad_to_deg(ang), randf_range(-35, 35))
+			dm.scale = Vector3(0.44, 0.58, 0.44)
+			dm.rotation_degrees = Vector3(randf_range(-32, 32), rad_to_deg(ang), randf_range(-32, 32))
 		elif element_id == "flame":
-			dm.scale = Vector3(0.11, 0.28, 0.11)
+			dm.scale = Vector3(0.24, 0.44, 0.24)
 			dm.rotation_degrees = Vector3(25.0, rad_to_deg(ang), 18.0)
 		elif element_id == "wind_blade" or element_id == "shadow_cyber":
 			dm.scale = Vector3(1.15, eff_radius * 0.36, 0.35)
@@ -3502,6 +4635,8 @@ static func spawn_elemental_attack_vfx(
 		tw.tween_property(arc_b, "rotation_degrees:y", 48.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(core_cone, "scale", Vector3(cone_w, cone_span, cone_w), dur * 0.80).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.tween_property(core_cone, "position:z", c_off - cone_span * 0.5, dur * 0.80).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(elem_card, "scale", Vector3(card_s * 1.24, card_s * 1.24, card_s * 1.24), dur * 0.85).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(circle_plane, "scale", Vector3(eff_radius * 2.0, 1.0, eff_radius * 2.0), dur).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.tween_property(ring, "scale", Vector3(eff_radius, eff_radius * 0.08, eff_radius), dur).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.tween_property(rmat, "albedo_color:a", 0.0, dur)
 	tw.tween_property(dmat, "albedo_color:a", 0.0, dur * 0.65).set_delay(dur * 0.35)
@@ -3518,6 +4653,8 @@ static func spawn_elemental_attack_vfx(
 		smat_a.set_shader_parameter("progress", v)
 		smat_b.set_shader_parameter("progress", clampf(v * 1.15, 0.0, 1.0))
 		emat_core.set_shader_parameter("dissolve", clampf((v - 0.25) / 0.75, 0.0, 1.0))
+		cmat.set_shader_parameter("progress", v)
+		p_cmat.set_shader_parameter("progress", v)
 		pmat.set_shader_parameter("dissolve", lerpf(0.28, 1.0, v))
 	, 0.0, 1.0, dur)
 	tw.chain().tween_callback(Callable(VfxHelper, "_recycle_entry").bind(root, _pool_elem_atk, entry, 24))
@@ -3561,24 +4698,64 @@ static func spawn_elemental_hit_burst(
 	root.rotation = Vector3.ZERO
 	root.scale = Vector3.ONE
 
-	var star_s := 1.42 if is_guard_broken else (1.12 if is_heavy else 0.78)
+	var hit_tex_a := TEX_SHOCK_STAR
+	var hit_tex_b := TEX_GLINT_BAR
+	var use_tex_only := 0.0
+	var b_dark := 0.0
+	if is_guard_broken:
+		hit_tex_a = TEX_MAGIC_CROSS
+		hit_tex_b = TEX_SHOCK_STAR
+		use_tex_only = 1.0
+	elif element_id == "flame":
+		hit_tex_a = TEX_FIRE_BURST
+		hit_tex_b = TEX_FLAME_TONGUE
+		use_tex_only = 1.0
+	elif element_id == "ice_prism":
+		hit_tex_a = TEX_ICE_CLUSTER
+		hit_tex_b = TEX_STAR_FLARE
+		use_tex_only = 1.0
+	elif element_id == "lightning_haki":
+		hit_tex_a = TEX_SPARK_FORK
+		hit_tex_b = TEX_SPARK_RADIAL
+		use_tex_only = 1.0
+	elif element_id == "wind_blade":
+		hit_tex_a = TEX_TWIRL_GALE
+		hit_tex_b = TEX_SLASH_ARC
+		use_tex_only = 1.0
+	elif element_id == "shadow_cyber":
+		hit_tex_a = TEX_CLAW_SCRATCH
+		hit_tex_b = TEX_AMATERASU_FLAME
+		use_tex_only = 1.0
+		b_dark = 1.0
+
+	var star_s := 1.48 if is_guard_broken else (1.18 if is_heavy else 0.84)
 	var spin0 := atan2(hd.y, hd.x)
-	smat_a.set_shader_parameter("primary_color", pri)
+	_bind_tex_path(smat_a, hit_tex_a)
+	smat_a.set_shader_parameter("primary_color", Color(0.28, 0.74, 0.98) if element_id == "ice_prism" else pri)
 	smat_a.set_shader_parameter("secondary_color", sec)
 	smat_a.set_shader_parameter("use_secondary", 1.0)
 	smat_a.set_shader_parameter("style_mode", pat)
 	smat_a.set_shader_parameter("ink_color", ink_c)
 	smat_a.set_shader_parameter("intensity", 1.24 if (is_heavy or is_guard_broken) else 1.16)
+	smat_a.set_shader_parameter("billboard_mode", 1.0)
+	smat_a.set_shader_parameter("tex_only", use_tex_only)
+	smat_a.set_shader_parameter("alpha_boost", 1.24)
+	smat_a.set_shader_parameter("dark_core", 0.0)
 	smat_a.set_shader_parameter("progress", 0.0)
 	smat_a.set_shader_parameter("spin_angle", spin0)
 	star_a.scale = Vector3.ONE * (star_s * 0.34)
 
-	star_b.visible = (is_heavy or is_guard_broken or element_id == "ice_prism" or element_id == "wind_blade")
-	smat_b.set_shader_parameter("primary_color", sec)
-	smat_b.set_shader_parameter("secondary_color", core_c)
+	star_b.visible = (is_heavy or is_guard_broken or use_tex_only > 0.5)
+	_bind_tex_path(smat_b, hit_tex_b)
+	smat_b.set_shader_parameter("primary_color", Color(0.02, 0.01, 0.03) if b_dark > 0.5 else sec)
+	smat_b.set_shader_parameter("secondary_color", sec if b_dark > 0.5 else core_c)
 	smat_b.set_shader_parameter("use_secondary", 1.0)
 	smat_b.set_shader_parameter("style_mode", pat)
 	smat_b.set_shader_parameter("ink_color", ink_c)
+	smat_b.set_shader_parameter("billboard_mode", 1.0)
+	smat_b.set_shader_parameter("tex_only", 1.0 if use_tex_only > 0.5 or is_heavy else 0.0)
+	smat_b.set_shader_parameter("alpha_boost", 1.22)
+	smat_b.set_shader_parameter("dark_core", b_dark)
 	smat_b.set_shader_parameter("progress", 0.0)
 	smat_b.set_shader_parameter("spin_angle", spin0 + 0.78)
 	star_b.scale = Vector3.ONE * (star_s * 0.26)
@@ -3594,7 +4771,7 @@ static func spawn_elemental_hit_burst(
 
 	shmat.albedo_color = Color(core_c.r, core_c.g, core_c.b, 0.90)
 	shmat.emission = pri
-	var shard_mesh: Mesh = _get_unit_hex_prism() if element_id == "ice_prism" else (_get_unit_box() if element_id == "flame" else _get_spark_streak_mesh())
+	var shard_mesh: Mesh = _get_ice_crystal_shard_mesh(2) if element_id == "ice_prism" else (_get_cached_cyl(0.01, 0.25, 1.0, 6) if element_id == "flame" else _get_spark_streak_mesh())
 	var basis_up := Vector3.UP if absf(hd.y) < 0.92 else Vector3.RIGHT
 	var tangent := hd.cross(basis_up).normalized()
 	var bitangent := hd.cross(tangent).normalized()
@@ -3617,9 +4794,9 @@ static func spawn_elemental_hit_burst(
 		sh.look_at(hit_pos + sdir, basis_up)
 		sh.rotate_object_local(Vector3.RIGHT, PI * 0.5)
 		if element_id == "ice_prism":
-			sh.scale = Vector3(0.32, 0.34, 0.32)
+			sh.scale = Vector3(0.46, 0.44, 0.46)
 		elif element_id == "flame":
-			sh.scale = Vector3(0.09, 0.16, 0.09)
+			sh.scale = Vector3(0.22, 0.34, 0.22)
 		else:
 			sh.scale = Vector3(0.85, randf_range(0.28, 0.56), 0.85)
 
@@ -3636,7 +4813,7 @@ static func spawn_elemental_hit_burst(
 	tw.set_parallel(true)
 	tw.tween_property(star_a, "scale", Vector3.ONE * star_s, dur * 0.45).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	if star_b.visible:
-		tw.tween_property(star_b, "scale", Vector3.ONE * (star_s * 0.82), dur * 0.55).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		tw.tween_property(star_b, "scale", Vector3.ONE * (star_s * 0.84), dur * 0.55).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.tween_property(ring, "scale", Vector3(ring_end, ring_end * 0.10, ring_end), dur).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.tween_property(rmat, "albedo_color:a", 0.0, dur)
 	tw.tween_property(shmat, "albedo_color:a", 0.0, dur * 0.60).set_delay(dur * 0.40)

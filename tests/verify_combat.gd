@@ -299,6 +299,8 @@ func _run_all() -> void:
 		player.try_aim_strong()
 		var got_x: String = str(player._active_move.get("id", ""))
 		await _step(16)
+		if acc_id == CharacterStyleData.AccessoryId.LOL_LUX:
+			crossover_detail += "[afterX pst=%d pmv=%s pael=%.3f phs=%.3f est=%d ehp=%.1f pcnt=%d] " % [int(player.state), player._special_mode, player._attack_elapsed, player._hitstop_timer, int(enemy.state), enemy.hp, (player.projectiles_parent.get_child_count() if is_instance_valid(player.projectiles_parent) else -1)]
 
 		player.reset_for_match(Vector3(-1.5, 0.05, 0.0), Vector3.RIGHT)
 		enemy.reset_for_match(Vector3(1.5, 0.05, 0.0), Vector3.LEFT)
@@ -308,13 +310,20 @@ func _run_all() -> void:
 		var got_xc: String = str(player._active_move.get("id", ""))
 		if acc_id == CharacterStyleData.AccessoryId.LOL_LEESIN:
 			leesin_kb_ok = float(player._active_move.get("kb_horiz", 0.0)) >= 27.0
-		await _step(20)
+		for f_i in range(20):
+			await _step(1)
+			if acc_id == CharacterStyleData.AccessoryId.LOL_LUX and (f_i == 0 or f_i == 5 or f_i == 10 or f_i == 15 or f_i == 19 or enemy.state == FighterBase.State.STUNNED):
+				if f_i in [0, 5, 10, 15, 19]:
+					crossover_detail += "[f%d pael=%.3f phs=%.3f est=%d ehs=%.3f] " % [f_i, player._attack_elapsed, player._hitstop_timer, int(enemy.state), enemy._hitstop_timer]
 
 		if not (has_costume and got_c == exp_c and got_x == exp_x and got_xc == exp_xc):
 			crossover_all_ok = false
 			crossover_detail += "[acc=%d costume=%s c=%s/%s x=%s/%s xc=%s/%s] " % [int(acc_id), str(has_costume), got_c, exp_c, got_x, exp_x, got_xc, exp_xc]
 
 	# Verify RemotePlayerFighter acc_10..acc_17 netcode loadout equip
+	player.reset_for_match(Vector3(-4.0, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(4.0, 0.05, 0.0), Vector3.LEFT)
+	enemy._ai_attack_cooldown = 99.0
 	var rem_acc := RemotePlayerFighter.new()
 	main.add_child(rem_acc)
 	rem_acc.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
@@ -324,6 +333,7 @@ func _run_all() -> void:
 		rem_acc.apply_remote_input({"mx": 0.0, "mz": 0.0, "aim": false, "dash": false, "guard": false, "acts": ["acc_%d" % idx]})
 		if int(rem_acc.accessory_id) != idx:
 			remote_acc_ok = false
+			crossover_detail += "[rem idx=%d st=%d hp=%.1f/%.1f] " % [idx, int(rem_acc.state), rem_acc.hp, rem_acc.max_hp]
 	rem_acc.queue_free()
 
 	_assert(
@@ -1774,6 +1784,117 @@ func _run_all() -> void:
 		"sq=%s native=%s f2=%s st=%s f3_hc=%s (slot=%d ips=%d/%d)" % [
 			str(sq_size_ok), str(katana_native_ok), str(f2_swap_ok), str(f2_state_ok),
 			str(f3_hit_tag_ok), player.squad_slot_idx, enemy._victim_combo_hits, pre_ips
+		]
+	)
+
+	# 61) Wave 8A: Fair Z+X counterplay (zero underfoot teleport, dodgeable projectiles, reliable close-mid hits)
+	var front_zx_accs: Array[CharacterStyleData.AccessoryId] = [
+		CharacterStyleData.AccessoryId.FLAME_GAUNTLET,
+		CharacterStyleData.AccessoryId.WIND_KATANA,
+		CharacterStyleData.AccessoryId.GRAVITY_HAMMER,
+		CharacterStyleData.AccessoryId.RUBBER_FIST,
+		CharacterStyleData.AccessoryId.OP_SHANKS,
+		CharacterStyleData.AccessoryId.NARUTO_PAIN,
+		CharacterStyleData.AccessoryId.LOL_LEESIN,
+		CharacterStyleData.AccessoryId.LOL_ZED,
+	]
+	var front_no_tele_ok := true
+	var front_err := ""
+	for facc in front_zx_accs:
+		player.reset_for_match(Vector3(-3.25, 0.05, 0.0), Vector3.RIGHT)
+		enemy.reset_for_match(Vector3(3.25, 0.05, 0.0), Vector3.LEFT)
+		enemy._ai_attack_cooldown = 999.0
+		player.equip_accessory(facc)
+		enemy.max_hp = 300.0
+		enemy.hp = 300.0
+		await _step(2)
+		player._aim_locked_target = enemy
+		player._aim_was_active = true
+		player.aim_cursor_pos = enemy.global_position
+		player.mp = 100.0
+		player.try_aim_strong()
+		await _step(24)
+		if enemy.hp < 299.9:
+			front_no_tele_ok = false
+			front_err += "[front_hit_at_6.5m acc=%d hp=%.1f] " % [int(facc), enemy.hp]
+
+	var proj_zx_accs: Array[CharacterStyleData.AccessoryId] = [
+		CharacterStyleData.AccessoryId.NARUTO_ITACHI,
+		CharacterStyleData.AccessoryId.LOL_LUX,
+		CharacterStyleData.AccessoryId.OP_KAIDO,
+		CharacterStyleData.AccessoryId.ADMIRAL_MAGMA,
+		CharacterStyleData.AccessoryId.CYBER_BLADE,
+	]
+	var proj_dodge_ok := true
+	var proj_err := ""
+	for pacc in proj_zx_accs:
+		for pr in main.projectiles_node.get_children():
+			pr.queue_free()
+		player.reset_for_match(Vector3(-3.25, 0.05, 0.0), Vector3.RIGHT)
+		enemy.reset_for_match(Vector3(3.25, 0.05, 0.0), Vector3.LEFT)
+		enemy._ai_attack_cooldown = 999.0
+		player.equip_accessory(pacc)
+		enemy.max_hp = 300.0
+		enemy.hp = 300.0
+		await _step(2)
+		player._aim_locked_target = enemy
+		player._aim_was_active = true
+		player.aim_cursor_pos = enemy.global_position
+		player.mp = 100.0
+		player.try_aim_strong()
+		# At 8 frames (~0.13s), projectile must NOT have instantaneously hit 6.5m enemy; then sidestep 2.8m laterally!
+		await _step(8)
+		if enemy.hp < 299.9:
+			proj_dodge_ok = false
+			proj_err += "[instant_proj acc=%d] " % int(pacc)
+		var spawned_cnt: int = main.projectiles_node.get_child_count()
+		if spawned_cnt < 1:
+			proj_dodge_ok = false
+			proj_err += "[no_proj acc=%d] " % int(pacc)
+		# Simulate sidestepping straight projectile cleanly out of its path
+		enemy.global_position = Vector3(3.25, 0.05, 3.8)
+		await _step(28)
+		if enemy.hp < 299.9:
+			proj_dodge_ok = false
+			proj_err += "[failed_sidestep_dodge acc=%d hp=%.1f] " % [int(pacc), enemy.hp]
+
+	# Close-mid reliability check (2.4m range)
+	var close_hit_accs: Array[CharacterStyleData.AccessoryId] = [
+		CharacterStyleData.AccessoryId.FLAME_GAUNTLET,
+		CharacterStyleData.AccessoryId.WIND_KATANA,
+		CharacterStyleData.AccessoryId.RUBBER_FIST,
+		CharacterStyleData.AccessoryId.ADMIRAL_MAGMA,
+		CharacterStyleData.AccessoryId.NARUTO_ITACHI,
+		CharacterStyleData.AccessoryId.LOL_LUX,
+		CharacterStyleData.AccessoryId.OP_KAIDO,
+		CharacterStyleData.AccessoryId.CYBER_BLADE,
+	]
+	var close_zx_ok := true
+	var close_err := ""
+	for cacc in close_hit_accs:
+		for pr in main.projectiles_node.get_children():
+			pr.queue_free()
+		player.reset_for_match(Vector3(-1.2, 0.05, 0.0), Vector3.RIGHT)
+		enemy.reset_for_match(Vector3(1.2, 0.05, 0.0), Vector3.LEFT)
+		enemy._ai_attack_cooldown = 999.0
+		player.equip_accessory(cacc)
+		enemy.max_hp = 300.0
+		enemy.hp = 300.0
+		await _step(2)
+		player.mp = 100.0
+		player.try_aim_strong()
+		await _step(28)
+		if enemy.hp >= 299.9:
+			close_zx_ok = false
+			close_err += "[miss_2.4m acc=%d] " % int(cacc)
+
+	for pr in main.projectiles_node.get_children():
+		pr.queue_free()
+	_assert(
+		front_no_tele_ok and proj_dodge_ok and close_zx_ok,
+		"zx_fair_counterplay_no_underfoot_teleport_and_dodgeable_projectiles",
+		"front=%s(%s) proj=%s(%s) close=%s(%s)" % [
+			str(front_no_tele_ok), front_err, str(proj_dodge_ok), proj_err, str(close_zx_ok), close_err
 		]
 	)
 
