@@ -23,9 +23,21 @@ var _net_queued_acts: Array[String] = []
 var _net_send_accum: float = 0.0
 
 func _ready() -> void:
-	style_id = CharacterStyleData.StyleId.BRAWLER
+	mercenary_squad = CharacterStyleData.get_default_mercenary_squad()
 	accessory_id = CharacterStyleData.AccessoryId.FLAME_GAUNTLET
+	style_id = CharacterStyleData.get_mercenary_native_style(int(accessory_id)) as CharacterStyleData.StyleId
 	super._ready()
+
+func request_remote_tag_switch(slot_idx: int) -> void:
+	if is_dead_or_respawning or slot_idx < 0 or slot_idx >= 4:
+		return
+	if mercenary_squad.size() != 4:
+		mercenary_squad = CharacterStyleData.get_default_mercenary_squad()
+	var acc_val := int(mercenary_squad[slot_idx])
+	if net_client_puppet:
+		net_input_packet.emit({"k": "tag_merc", "slot": slot_idx, "acc": acc_val})
+	else:
+		try_tag_switch_mercenary(slot_idx)
 
 func _clear_combat_timers() -> void:
 	super._clear_combat_timers()
@@ -219,20 +231,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if net_client_puppet:
-		if event.is_action_pressed("style_brawler"): _queue_net_act("tag_0")
-		elif event.is_action_pressed("style_spy"): _queue_net_act("tag_1")
-		elif event.is_action_pressed("style_esper"): _queue_net_act("tag_2")
-		elif event.is_action_pressed("style_wind"): _queue_net_act("tag_4")
-		elif event.is_action_pressed("equip_gauntlet"): _queue_net_act("acc_0")
-		elif event.is_action_pressed("equip_blade"): _queue_net_act("acc_1")
-		elif event.is_action_pressed("equip_hammer"): _queue_net_act("acc_2")
-		elif event.is_action_pressed("equip_lightning"): _queue_net_act("acc_3")
-		elif event.is_action_pressed("equip_katana"): _queue_net_act("acc_4")
-		elif event.is_action_pressed("equip_rubber"): _queue_net_act("acc_5")
-		elif event.is_action_pressed("equip_rasengan"): _queue_net_act("acc_6")
-		elif event.is_action_pressed("equip_magma"): _queue_net_act("acc_7")
-		elif event.is_action_pressed("equip_ice"): _queue_net_act("acc_8")
-		elif event.is_action_pressed("equip_light"): _queue_net_act("acc_9")
+		if event.is_action_pressed("style_brawler"): request_remote_tag_switch(0)
+		elif event.is_action_pressed("style_spy"): request_remote_tag_switch(1)
+		elif event.is_action_pressed("style_esper"): request_remote_tag_switch(2)
+		elif event.is_action_pressed("style_wind"): request_remote_tag_switch(3)
+		elif training_infinite_mp and event.is_action_pressed("equip_gauntlet"): _queue_net_act("acc_0")
+		elif training_infinite_mp and event.is_action_pressed("equip_blade"): _queue_net_act("acc_1")
+		elif training_infinite_mp and event.is_action_pressed("equip_hammer"): _queue_net_act("acc_2")
+		elif training_infinite_mp and event.is_action_pressed("equip_lightning"): _queue_net_act("acc_3")
+		elif training_infinite_mp and event.is_action_pressed("equip_katana"): _queue_net_act("acc_4")
+		elif training_infinite_mp and event.is_action_pressed("equip_rubber"): _queue_net_act("acc_5")
+		elif training_infinite_mp and event.is_action_pressed("equip_rasengan"): _queue_net_act("acc_6")
+		elif training_infinite_mp and event.is_action_pressed("equip_magma"): _queue_net_act("acc_7")
+		elif training_infinite_mp and event.is_action_pressed("equip_ice"): _queue_net_act("acc_8")
+		elif training_infinite_mp and event.is_action_pressed("equip_light"): _queue_net_act("acc_9")
 		elif event.is_action_pressed("jump"): _queue_net_act("jump")
 		elif event.is_action_pressed("grab"): _queue_net_act("grab")
 		elif event.is_action_pressed("attack_weak"):
@@ -272,42 +284,42 @@ func _unhandled_input(event: InputEvent) -> void:
 		try_activate_awakening()
 		return
 	if event.is_action_pressed("style_brawler"):
-		try_tag_style(CharacterStyleData.StyleId.BRAWLER)
+		try_tag_switch_mercenary(0)
 	elif event.is_action_pressed("style_spy"):
-		try_tag_style(CharacterStyleData.StyleId.SPY)
+		try_tag_switch_mercenary(1)
 	elif event.is_action_pressed("style_esper"):
-		try_tag_style(CharacterStyleData.StyleId.ESPER)
+		try_tag_switch_mercenary(2)
 	elif event.is_action_pressed("style_wind"):
-		try_tag_style(CharacterStyleData.StyleId.WIND_SAMURAI)
+		try_tag_switch_mercenary(3)
 	elif event.is_action_pressed("equip_gauntlet"):
-		if can_swap_loadout():
+		if training_infinite_mp and can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
 	elif event.is_action_pressed("equip_blade"):
-		if can_swap_loadout():
+		if training_infinite_mp and can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.CYBER_BLADE)
 	elif event.is_action_pressed("equip_hammer"):
-		if can_swap_loadout():
+		if training_infinite_mp and can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.GRAVITY_HAMMER)
 	elif event.is_action_pressed("equip_lightning"):
-		if can_swap_loadout():
+		if training_infinite_mp and can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.LIGHTNING_CLAW)
 	elif event.is_action_pressed("equip_katana"):
-		if can_swap_loadout():
+		if training_infinite_mp and can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.WIND_KATANA)
 	elif event.is_action_pressed("equip_rubber"):
-		if can_swap_loadout():
+		if training_infinite_mp and can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.RUBBER_FIST)
 	elif event.is_action_pressed("equip_rasengan"):
-		if can_swap_loadout():
+		if training_infinite_mp and can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.RASENGAN_SCROLL)
 	elif event.is_action_pressed("equip_magma"):
-		if can_swap_loadout():
+		if training_infinite_mp and can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.ADMIRAL_MAGMA)
 	elif event.is_action_pressed("equip_ice"):
-		if can_swap_loadout():
+		if training_infinite_mp and can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.ADMIRAL_ICE)
 	elif event.is_action_pressed("equip_light"):
-		if can_swap_loadout():
+		if training_infinite_mp and can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.ADMIRAL_LIGHT)
 	elif event.is_action_pressed("jump"):
 		try_jump()

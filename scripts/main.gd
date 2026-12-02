@@ -393,34 +393,34 @@ func start_mode(mode: GameMode) -> void:
 		enemy_ai.team_id = -1
 		enemy_ai.apply_style(CharacterStyleData.StyleId.AI_ENEMY, true)
 		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
-		enemy_ai.fighter_name = "AI 파이터"
+		enemy_ai.fighter_name = "AI 에이스"
 		enemy_ai.set_difficulty(EnemyAIFighter.Difficulty.NORMAL)
 		enemy_ai.set_boss_wave(0)
 		enemy_ai.set_brain_mode(EnemyAIFighter.BrainMode.FIGHT)
 	elif mode == GameMode.FFA_4P:
 		enemy_ai.team_id = -1
-		enemy_ai.apply_style(CharacterStyleData.StyleId.WIND_SAMURAI, true)
+		enemy_ai.apply_style(CharacterStyleData.get_mercenary_native_style(int(CharacterStyleData.AccessoryId.LOL_YASUO)) as CharacterStyleData.StyleId, true)
 		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.LOL_YASUO)
 		enemy_ai.fighter_name = "AI 야스오"
 		enemy_ai.set_difficulty(EnemyAIFighter.Difficulty.NORMAL)
 		enemy_ai.set_boss_wave(0)
 		enemy_ai.set_brain_mode(EnemyAIFighter.BrainMode.FIGHT)
 
-		var bot2 := _spawn_bot("AI 제드", CharacterStyleData.StyleId.SPY, CharacterStyleData.AccessoryId.LOL_ZED, -1)
-		var bot3 := _spawn_bot("AI 이타치", CharacterStyleData.StyleId.ESPER, CharacterStyleData.AccessoryId.NARUTO_ITACHI, -1)
+		var bot2 := _spawn_bot("AI 제드", CharacterStyleData.get_mercenary_native_style(int(CharacterStyleData.AccessoryId.LOL_ZED)) as CharacterStyleData.StyleId, CharacterStyleData.AccessoryId.LOL_ZED, -1)
+		var bot3 := _spawn_bot("AI 이타치", CharacterStyleData.get_mercenary_native_style(int(CharacterStyleData.AccessoryId.NARUTO_ITACHI)) as CharacterStyleData.StyleId, CharacterStyleData.AccessoryId.NARUTO_ITACHI, -1)
 		_all_fighters.append(bot2)
 		_all_fighters.append(bot3)
 	elif mode == GameMode.TEAM_2V2:
 		enemy_ai.team_id = 1
-		enemy_ai.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+		enemy_ai.apply_style(CharacterStyleData.get_mercenary_native_style(int(CharacterStyleData.AccessoryId.OP_SHANKS)) as CharacterStyleData.StyleId, true)
 		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.OP_SHANKS)
 		enemy_ai.fighter_name = "[RED] 샹크스"
 		enemy_ai.set_difficulty(EnemyAIFighter.Difficulty.NORMAL)
 		enemy_ai.set_boss_wave(0)
 		enemy_ai.set_brain_mode(EnemyAIFighter.BrainMode.FIGHT)
 
-		var ally := _spawn_bot("[BLUE] 로우", CharacterStyleData.StyleId.WIND_SAMURAI, CharacterStyleData.AccessoryId.OP_LAW, 0)
-		var red2 := _spawn_bot("[RED] 럭스", CharacterStyleData.StyleId.ESPER, CharacterStyleData.AccessoryId.LOL_LUX, 1)
+		var ally := _spawn_bot("[BLUE] 로우", CharacterStyleData.get_mercenary_native_style(int(CharacterStyleData.AccessoryId.OP_LAW)) as CharacterStyleData.StyleId, CharacterStyleData.AccessoryId.OP_LAW, 0)
+		var red2 := _spawn_bot("[RED] 럭스", CharacterStyleData.get_mercenary_native_style(int(CharacterStyleData.AccessoryId.LOL_LUX)) as CharacterStyleData.StyleId, CharacterStyleData.AccessoryId.LOL_LUX, 1)
 		_all_fighters.append(ally)
 		_all_fighters.append(red2)
 
@@ -447,8 +447,8 @@ func start_online_match(mode: GameMode) -> void:
 			else:
 				t_id = 0 if i < 2 else 1
 		var is_local_host := (pid == net.my_peer_id)
-		var st_idx := int(player.style_id) if is_local_host else int(p.get("style", i % 4))
 		var ac_idx := int(player.accessory_id) if is_local_host else int(p.get("acc", i % 19))
+		var st_idx := CharacterStyleData.get_mercenary_native_style(ac_idx)
 		roster.append({
 			"peer_id": pid,
 			"name": pname,
@@ -630,6 +630,17 @@ func _on_net_game_packet(from_peer: int, data: Dictionary) -> void:
 		var f = _peer_to_fighter.get(from_peer, null)
 		if is_instance_valid(f) and f is RemotePlayerFighter:
 			(f as RemotePlayerFighter).apply_remote_input(data)
+	elif k == "tag_merc" and net.is_host() and is_online_match:
+		var f = _peer_to_fighter.get(from_peer, null)
+		if is_instance_valid(f) and f is FighterBase:
+			var fb := f as FighterBase
+			var s_idx := clampi(int(data.get("slot", 0)), 0, 3)
+			var a_val := int(data.get("acc", -1))
+			if a_val in CharacterStyleData.AccessoryId.values():
+				if fb.mercenary_squad.size() != 4:
+					fb.mercenary_squad = CharacterStyleData.get_default_mercenary_squad()
+				fb.mercenary_squad[s_idx] = a_val
+			fb.try_tag_switch_mercenary(s_idx)
 	elif k == "snap" and not net.is_host() and is_online_match:
 		var arr: Array = data.get("f", [])
 		for i in mini(arr.size(), _all_fighters.size()):

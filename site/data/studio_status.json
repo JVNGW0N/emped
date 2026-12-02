@@ -24,7 +24,7 @@
       "note": "Co-Founder Mirror"
     }
   ],
-  "updated_at": "2026-12-02 11:20 KST",
+  "updated_at": "2026-12-02 11:35 KST",
   "zones": [
     {
       "id": "command_bridge",
@@ -87,11 +87,11 @@
       "zone_id": "command_bridge",
       "role_tag": "WAVE RELAY & MERGE",
       "status": "working",
-      "current_task": "Sprint 40 Wave 2 병렬 워커 산출물 통합 검수 및 9/9 헤드리스 QA·WebGL2 3타겟 배포 총괄",
+      "current_task": "Sprint 40 Wave 3 단일 용병 체제(4인 용병 덱 F1~F4 태그) 통합 및 9/9 헤드리스 QA·WebGL2 3타겟 배포 총괄",
       "recent_deliverables": [
-        "14개 전문 부서 파일 소유권 분리 및 Wave 1·2 릴레이 오케스트레이션",
-        "단일 용병 체제 + 피통 100 장기전 + 2.5× 거대 보스 로드맵 확정",
-        "Forward+ & WebGL2 듀얼 GPU 실사 눈 검수 게이트 운영"
+        "14개 전문 부서 오피스 체제 · Wave 1~3 병렬 워커 파일 소유권 분리 및 릴레이 통합",
+        "단일 용병 체제(F1~F4 태그) + 피통 100 장기전 + 2.5× 거대 보스 로드맵 확정",
+        "Forward+ & WebGL2 25종 셰이더 듀얼 GPU 실사 눈 검수 게이트 운영"
       ],
       "owned_files": [
         ".agents/rules/emped_studio_director.md",
@@ -116,11 +116,11 @@
       "zone_id": "combat_lab",
       "role_tag": "COMBAT FSM & LOCKON",
       "status": "shipped",
-      "current_task": "오토에임 전면 제거 + Z 수동 3D 락온 레티클 + IPS 무한콤보 방지 FSM 납품 완료",
+      "current_task": "단일 용병 체제(F1~F4 4인 용병 덱 태그) + 오토에임 제거 & Z 수동 3D 락온 + IPS 무콤 차단 납품 완료",
       "recent_deliverables": [
-        "Z 홀드 전용 발밑 링·상단 마커·레이저 3D 락온 레티클 구현",
-        "연속 5타 / 누적 경직 2.1s 강제 다운 & 기상 무적 0.75s 보장",
-        "피격·가드 중심 각성 충전 및 라운드당 1회 사용 제한 적용"
+        "4인 용병 덱 F1~F4 실시간 히트-캔슬 태그 교체 및 IPS 카운터 유지 구현",
+        "Z 홀드 전용 발밑 링·상단 마커·레이저 3D 락온 레티클 구현 (오토에임 전면 제거)",
+        "연속 5타 / 2.1s 강제 다운 & 기상 무적 0.75s + 피격·가드 중심 라운드 1회 각성 적용"
       ],
       "owned_files": [
         "scripts/fighter_base.gd",
@@ -147,9 +147,9 @@
       "zone_id": "combat_lab",
       "role_tag": "DAMAGE & TEMPO",
       "status": "shipped",
-      "current_task": "HP 100 장기전 호흡 정립 (평타 1.5~3 / 강타 4~6.5 / 필살 12, BASE_SPEED 5.5) 완료",
+      "current_task": "HP 100 장기전 호흡 정립 (평타 1.5~3 / 기술 4~6.5 / 필살 12, 속도 -24% BASE_SPEED 5.5) 완료",
       "recent_deliverables": [
-        "3초 컷 난전 해소를 위해 이동속도 -23.6%, 선후딜 +14% 여유 부여",
+        "3초 컷 난전 해소를 위해 이동속도 -24%(BASE_SPEED 5.5), 선후딜 +14% 여유 부여",
         "투사체 속도 0.80× 하향으로 보고 가드·반격 가능한 심리전 확보",
         "42ms Chord 디바운스 & 기술 위계별 MP 경제 밸런싱"
       ],
@@ -176,18 +176,19 @@
       "zone_id": "combat_lab",
       "role_tag": "P0 WATCHDOG & FIX",
       "status": "shipped",
-      "current_task": "키난타(고속 연타) 시 멈춤 P0 버그 근절 및 7종 상태머신 워치독 가동 완료",
+      "current_task": "키난타 프리즈 P0 버그 근절 (19종 1,425프레임 퍼즈 0에러) 및 7종 상태머신 워치독 가동 완료",
       "recent_deliverables": [
-        "빈 _active_move 상태의 ATTACK 루프 프리즈 및 IPS 조기 기상 버그 수정",
-        "히트스톱 최대 0.24s 상한 + NaN/Inf 벡터 매 프레임 정규화",
+        "19종 용병 1,425프레임 키난타 퍼즈 테스트(verify_key_mash_stability) 0에러 통과",
+        "빈 _active_move ATTACK 루프 프리즈 수정, 히트스톱 0.24s 상한 & NaN 정규화",
         "BladeTrail3D 링버퍼 인덱스 클램프 및 투사체 이중히트 차단"
       ],
       "owned_files": [
         "scripts/fighter_base.gd",
         "scripts/vfx_blade_trail.gd",
-        "tests/verify_combat.gd"
+        "tests/verify_combat.gd",
+        "tests/verify_key_mash_stability.gd"
       ],
-      "speech_bubble": "C/X 키보드 부서지게 연타해도 이제 절대 안 멈춥니다. 테스트 끝!",
+      "speech_bubble": "1,425프레임 키난타 퍼즈 0에러! 이제 키보드 부서지게 연타해도 절대 안 멈춥니다.",
       "desk_coord": {
         "x": 46,
         "y": 524,
@@ -206,18 +207,19 @@
       "zone_id": "art_atelier",
       "role_tag": "7.4K TRIS & 18 WEAPONS",
       "status": "shipped",
-      "current_task": "7,480 tris 유기체 base_fighter.glb, 19종 전용 얼굴, 18종 3D 무기 .glb 납품 완료",
+      "current_task": "7,480 tris base_fighter, #03 성좌 중력 해머 vs #19 카이도우 완전 분리, VRoid 외부 3D 파일럿 설계 완료",
       "recent_deliverables": [
-        "로봇 마네킹 파기 → 연속 매니폴드 53본 소년만화 바디 리스컬핑",
-        "전 19종 512×512 맞춤 얼굴 텍스처 & 18종 베벨 조각 무기 .glb 제작",
-        "CC0 Quaternius UAL2 43클립 모션 팩 통합 (총 89모션)"
+        "#03 성좌 중력 해머(코발트·골드) vs #19 카이도우(보라·금쇄봉) 3D 모델·얼굴 완전 분리",
+        "VRoid .vrm/.glb 외부 3D 파일럿 도입 설계서 및 10~14k tris·4슬롯 예산 수립",
+        "53본 7,480 tris 유기체 바디 + 19종 얼굴 텍스처 + 18종 3D 무기 + UAL2 89모션 통합"
       ],
       "owned_files": [
         "assets/models/base_fighter.glb",
         "assets/models/weapons/",
-        "assets/textures/char/"
+        "assets/textures/char/",
+        "docs/VROID_EXTERNAL_3D_PILOT_DESIGN.md"
       ],
-      "speech_bubble": "53본에 89클립 딱 맞췄습니다. 다음엔 VRoid 외부 메쉬도 붙이죠!",
+      "speech_bubble": "#03 성좌 중력 해머랑 #19 카이도우 분리 끝! 이제 VRoid 외부 3D 파일럿 갑니다.",
       "desk_coord": {
         "x": 398,
         "y": 76,
@@ -236,10 +238,10 @@
       "zone_id": "art_atelier",
       "role_tag": "SHADERS & +40% MAP",
       "status": "shipped",
-      "current_task": "천공 콜로세움 · 네온 타워 옥상 전장 면적 +40% 확장 및 24종 셰이더 검수 완료",
+      "current_task": "천공 콜로세움 · 네온 타워 옥상 +40% 광활 아레나 확장 및 25종 셰이더 검수 완료",
       "recent_deliverables": [
-        "장기전·거대 보스전을 위한 아레나 반경 확장 및 발판 레이아웃 재설계",
-        "Forward+ 4× MSAA & WebGL2 gl_compatibility 24종 셰이더 동시 정합",
+        "+40% 광활 아레나(천공 콜로세움·네온 옥상) 확장 및 2.5× 거대 보스전 레이아웃 재설계",
+        "vfx_pve_telegraph 포함 Forward+ 4× MSAA & WebGL2 gl_compatibility 25종 셰이더 정합",
         "바람 깃발(arena_banner_wind) · 습윤 반사 헬리패드 구현"
       ],
       "owned_files": [
@@ -296,11 +298,11 @@
       "zone_id": "art_atelier",
       "role_tag": "19 ROSTER & 20 AWK",
       "status": "shipped",
-      "current_task": "19종 용병 다관절 리깅 및 카이도우 1·2단 · 구미 9꼬리 · 스사노오 각성 완료",
+      "current_task": "단일 용병 체제 19종 다관절 리깅 · #03/#19 완전 분리 · VRoid 호환 훅 & 20종 각성 완료",
       "recent_deliverables": [
-        "89클립 + 14종 무술 절차 오버레이 + 6방향 피격 리액션 결합",
-        "카이도우 완전 청룡→인수형 2단계 변신 및 스사노오 반투명 영체 셰이더",
-        "단일 용병 체제 전환 대비 19종 고유 실루엣·장신구 분리 준비"
+        "단일 용병 체제 19종 고유 실루엣 분리 & SDCharacterRig VRoid/J_Bip 호환 훅 탑재",
+        "#03 성좌 중력 기사 헤일로·망토 리디자인 및 카이도우 1·2단·스사노오·구미 각성 완료",
+        "89클립 + 14종 무술 절차 오버레이 + 6방향 피격 리액션 결합"
       ],
       "owned_files": [
         "scripts/sd_character_rig.gd",
@@ -414,11 +416,11 @@
       "zone_id": "publishing_lounge",
       "role_tag": "HUD · 9 QA · WEBGL2",
       "status": "working",
-      "current_task": "Wave 2 변경분 포함 9종 헤드리스 QA 최종 점검 및 GitHub Pages 3타겟 웹 배포 준비",
+      "current_task": "단일 용병 체제 4인 용병 덱(F1~F4) HUD/로비 전환 · 9/9 헤드리스 QA PASS & 3타겟 웹 배포",
       "recent_deliverables": [
-        "60화면 UI 레이아웃 무충돌 검증 & 3D 포디움 로비/대기방/마이룸",
-        "무VPN 4자리 방코드 WebSocket 릴레이(wss://emped-relay.onrender.com)",
-        "Godot WebGL2 Export 및 GitHub Pages 3사이트 동시 배포 파이프라인"
+        "레거시 기본 스타일 UI 제거 → 4인 용병 덱(F1~F4 태그) 로비·대기방·인게임 HUD 전환",
+        "9/9 헤드리스 QA(키난타 1,425프레임·60화면 UI·멀티·PVE·성능) 전수 통과",
+        "무VPN 4자리 방코드 WebSocket 릴레이 & GitHub Pages 3타겟(/studio/ 포함) 동시 배포"
       ],
       "owned_files": [
         "scripts/ui.gd",
@@ -445,11 +447,11 @@
       "zone_id": "publishing_lounge",
       "role_tag": "DEVLOG & 2P REELS",
       "status": "working",
-      "current_task": "겟콤카·로사 타임게이트 개발일지 1~3화 검수 및 공동창업자 2인 얼굴공개 릴스 콘티 제작",
+      "current_task": "단일 용병 체제(4인 용병 덱 F1~F4 태그) 기준 겟콤카·로사 개발일지 & 2인 릴스 5편 동기화 완료",
       "recent_deliverables": [
-        "겟콤카·로사카페 약관 준수 무링크 진정성 개발일지 1~3화 초안",
-        "상단 2인 실사 티키타카 + 하단 60fps 플레이 분할 릴스 포맷 설계",
-        "오리지널 IP 안전 선별 가이드 및 초기 테스터 피드백 루프 구축"
+        "레거시 격투가·스파이 제거 → 4인 용병 덱(F1~F4) + Z·X·C·V + 2.5× 보스 기준 개편",
+        "IP 안전 Green Zone을 EMPED 오리지널 용병(사이버 블레이드·#03 성좌 중력 기사)으로 갱신",
+        "겟콤카·로사카페 무링크 개발일지 1~3화 & 2인 얼굴공개 릴스 5편 대본 완성"
       ],
       "owned_files": [
         "docs/marketing/COMMUNITY_PR_PLAYBOOK.md",
@@ -476,7 +478,7 @@
       "status": "working",
       "current_task": "단일 용병 체제 오리지널 IP 신캐(사채업자·데드라인 메이지 등) 10종 기믹 인큐베이팅",
       "recent_deliverables": [
-        "Sprint 40 카톡 브레인스토밍 5대 코어 결정 PRM-S40 승격 아카이브",
+        "Sprint 40 카톡 브레인스토밍 6대 코어 결정(단일 용병 Wave 3 승격·14부서 신설) 아카이브",
         "FUN·VIRAL·COST·IP 4축 평가 게이트 및 오리지널 시드 10종 설계",
         "유저 댓글 참여형 48시간 병맛 용병 제작 이벤트 포맷 기획"
       ],
@@ -503,11 +505,11 @@
       "zone_id": "publishing_lounge",
       "role_tag": "EDITORIAL WEB & FLOORPLAN",
       "status": "working",
-      "current_task": "AI 티 0% 에디토리얼 공식 홈페이지 & 실시간 15석 스튜디오 오피스 배치도 구축",
+      "current_task": "14개 부서 실시간 15석 오피스 배치도 · 단일 용병 체제 & Sprint 40 공식 홈페이지 동기화 완료",
       "recent_deliverables": [
-        "studio_status.json 기반 5구역·15석 인터랙티브 SVG 평면도 설계",
+        "studio_status.json 기반 5구역·15석(14개 부서) 인터랙티브 SVG 평면도 & F1~F4 조작법 갱신",
         "Forward+ & WebGL2 GPU 실사 5종 1280px 경량 콘택트 시트 구축",
-        "Godot .gdignore 격리 및 GitHub Pages 루트 즉시 플레이 CTA 연동"
+        "Godot .gdignore 격리 및 GitHub Pages 3타겟(/studio/) 즉시 플레이 CTA 연동"
       ],
       "owned_files": [
         "site/index.html",

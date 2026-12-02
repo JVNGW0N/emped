@@ -1726,5 +1726,50 @@ func _run_all() -> void:
 		]
 	)
 
+	# 60) Pure Mercenary System: 1:1 native archetype auto-map + 4-slot Mercenary Squad tag + IPS preservation
+	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
+	enemy._ai_attack_cooldown = 999.0
+	player.training_infinite_mp = false
+	player.equip_accessory(CharacterStyleData.AccessoryId.WIND_KATANA)
+	var katana_native_ok: bool = (player.style_id == CharacterStyleData.StyleId.WIND_SAMURAI)
+	var def_sq := CharacterStyleData.get_default_mercenary_squad()
+	var sq_size_ok: bool = (def_sq.size() == 4)
+	player.squad_slot_idx = 0
+	player.set_mercenary_squad(def_sq)
+	player._tag_cooldown = 0.0
+	var f2_swap_ok: bool = player.try_tag_switch_mercenary(1)
+	var f2_state_ok: bool = (
+		player.squad_slot_idx == 1
+		and player.accessory_id == CharacterStyleData.AccessoryId.CYBER_BLADE
+		and player.style_id == CharacterStyleData.StyleId.SPY
+	)
+	# Hit-cancel mercenary tag via F3 input action ("style_esper") preserves victim IPS counter
+	player.input_blocked = false
+	player.mp = 100.0
+	player._tag_cooldown = 0.0
+	enemy.receive_hit(player, 4.0, Vector3.RIGHT, 0.4, 0.0, 0.35, Color.WHITE)
+	player.state = FighterBase.State.ATTACK
+	player._state_timer = 0.25
+	player._tag_cancel_timer = 0.4
+	var pre_ips: int = enemy._victim_combo_hits
+	_sim_action(player, "style_esper", true)
+	await _step(2)
+	_sim_action(player, "style_esper", false)
+	var f3_hit_tag_ok: bool = (
+		pre_ips >= 1
+		and player.squad_slot_idx == 2
+		and player.accessory_id == CharacterStyleData.AccessoryId.GRAVITY_HAMMER
+		and enemy._victim_combo_hits == pre_ips
+	)
+	_assert(
+		sq_size_ok and katana_native_ok and f2_swap_ok and f2_state_ok and f3_hit_tag_ok,
+		"pure_mercenary_squad_tag_and_hit_cancel",
+		"sq=%s native=%s f2=%s st=%s f3_hc=%s (slot=%d ips=%d/%d)" % [
+			str(sq_size_ok), str(katana_native_ok), str(f2_swap_ok), str(f2_state_ok),
+			str(f3_hit_tag_ok), player.squad_slot_idx, enemy._victim_combo_hits, pre_ips
+		]
+	)
+
 	print("=== VERIFY SUMMARY: %d passed, %d failed ===" % [_passed, _failures.size()])
 	quit(0 if _failures.is_empty() else 1)

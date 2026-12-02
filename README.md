@@ -2,19 +2,29 @@
 
 # EMPED — All-Star 3D Action Arena
 
-**PVE 스토리 챌린지 · 무한의 탑 로그라이트 · 정통 겟앰프드 3D 난투 액션 크로스오버**  
-*(원피스 · 나루토 · 리그 오브 레전드 · 오리지널 올스타 아레나)*
+**PVE 2.5× 거대 보스 레이드 · 무한의 탑 로그라이트 · 겟앰프드 × 로스트사가 단일 용병 덱 3D 난투 액션**  
+*(4인 용병 덱 `F1~F4` 실시간 태그 · 마우스 0% `Z·X·C·V` 손맛 · 14개 부서 스튜디오 파이프라인)*
 
 [![GitHub Repo](https://img.shields.io/badge/GitHub-emped--team%2Femped-181717?logo=github)](https://github.com/emped-team/emped)
 ![Godot 4.7.2](https://img.shields.io/badge/Godot-4.7.2-478CBF?logo=godotengine&logoColor=white)
-![Forward+ & WebGL2](https://img.shields.io/badge/Forward%2B%20%26%20WebGL2-24%20Custom%20Shaders-00ADD8)
+![Forward+ & WebGL2](https://img.shields.io/badge/Forward%2B%20%26%20WebGL2-25%20Custom%20Shaders-00ADD8)
 ![Multiplayer](https://img.shields.io/badge/Multiplayer-4P%20WebSocket%20Relay-F97316)
 ![Fair Play](https://img.shields.io/badge/PVP-1.0x%20Fair%20Play-22C55E)
-![QA Suites](https://img.shields.io/badge/Headless%20QA-8%20Suites-A855F7)
+![QA Suites](https://img.shields.io/badge/Headless%20QA-9%20Suites%20PASS-A855F7)
 
-🌐 **[공식 웹 즉시 플레이 (GitHub Pages)](https://emped-team.github.io/emped/)** &nbsp;|&nbsp; 🎮 **[미러 웹 플레이](https://ljh-9809.github.io/emped-play/)** &nbsp;|&nbsp; 💻 **[Windows x64 최신 빌드](https://github.com/emped-team/emped/releases/latest)** &nbsp;|&nbsp; 📚 **[공식 위키 · 기획 허브](./docs/wiki/INDEX.md)**
+🌐 **[공식 웹 즉시 플레이 (GitHub Pages)](https://emped-team.github.io/emped/)** &nbsp;|&nbsp; 🏢 **[공식 스튜디오 홈페이지 &amp; 14개 부서 오피스 대시보드](https://emped-team.github.io/emped/studio/)** &nbsp;|&nbsp; 🎮 **[미러 웹 플레이](https://ljh-9809.github.io/emped-play/)** &nbsp;|&nbsp; 💻 **[Windows x64 최신 빌드](https://github.com/emped-team/emped/releases/latest)** &nbsp;|&nbsp; 📚 **[공식 위키 · 기획 허브](./docs/wiki/INDEX.md)**
 
 </div>
+
+---
+
+## 🚀 Sprint 40 핵심 업그레이드 (Pure Mercenary & Combat Overhaul)
+
+- **단일 용병 체제 (Pure Mercenary System):** 레거시 4대 기본 스타일(`격투가·스파이·에스퍼·검사`)을 전면 폐지하고 로스트사가식 **19종 독립 용병 + 4인 용병 덱(`F1~F4` / `1~4`) 실시간 히트-캔슬 태그 교체**로 통합했습니다. `#03 성좌 중력 해머`와 `#19 카이도우` 모델·실루엣을 완전 분리했고, [`VRoid 외부 3D 파일럿 설계서`](./docs/VROID_EXTERNAL_3D_PILOT_DESIGN.md)를 확정했습니다.
+- **키난타 프리즈 P0 버그 근절 (`1,425프레임` 퍼즈 `0에러`):** `42ms` Chord 디바운스(`XC_CHORD_DEBOUNCE`), 빈 `_active_move` 진입 가드, 7종 상태머신 워치독, 히트스톱 `0.24s` 상한, `BladeTrail3D` 링버퍼 클램프로 키 연타 멈춤을 완전히 제거했습니다 ([`verify_key_mash_stability.gd`](./tests/verify_key_mash_stability.gd)).
+- **공방 호흡 · `Z` 수동 락온 · 피격 1회 각성:** `HP 100` 기준 평타 `1.5~3` · 기술 `4~6.5` · 필살 `12`(`10.5~14`) 압축, 이동속도 `-24%`(`BASE_SPEED 5.5`), 5타/`2.1s` IPS 강제 다운(무콤 차단), 오토에임 제거 & `Z` 수동 3D 락온 레티클, 피격·가드 중심 라운드당 1회 각성 제한을 적용했습니다 ([`COMBAT_BALANCE_AND_STABILITY_SPEC.md`](./docs/COMBAT_BALANCE_AND_STABILITY_SPEC.md)).
+- **`+40%` 광활 아레나 & `2.5×` 거대 보스 레이드 (`25 shaders`):** 천공 콜로세움·네온 타워 옥상 면적을 `+40%` 확장하고, 4대 PVE 보스 `2.5×` 거대화 및 장판 텔레그래프(`vfx_pve_telegraph.gdshader` 포함 **25종** 커스텀 셰이더) 카운터 브레이크를 도입했습니다.
+- **9종 헤드리스 QA PASS & 14개 부서 체제:** 9종 자동화 QA(`compile_shaders` ~ `verify_key_mash_stability`) 전수 통과 및 총괄+14개 전문 부서 실시간 오피스 대시보드([`/studio/`](https://emped-team.github.io/emped/studio/))를 가동합니다.
 
 ---
 
@@ -122,15 +132,15 @@
   - 매일 자동 초기화되는 **일일 미션 4종**(`PVE 전장 돌파`, `공정한 아레나 승부`, `강적 토벌 & 등반`, `장비 단련의 시간`)과 **6대 영구 업적** 제공.
   - **`user://emped_profile.json`** 세이브 포맷으로 **WebGL2 브라우저(`IndexedDB`/IDBFS)**와 **Windows Desktop(`%APPDATA%/Godot/app_userdata/EMPED/`)** 모두에서 진행 데이터를 영구 보존합니다.
 
-### 3. ⚔️ 정통 겟앰프드(GetAmped) 전투 시스템
-- **14슬롯 기술 체계 & 5대 스탯 실전 반영**: `STR · TEC · SPD · JMP · DEF` 5대 스탯이 데미지·조준·이동속도·점프력·피해감소에 직접 반영됩니다.
-- **약공격 `C` vs 강공격 `X` & 파생기**: 다단 연타 밀착 콤보 `C` · 깊은 경직과 띄우기 `X` · `X` 홀드 **차지 가드 브레이크(디꾹)** · `C→X` 시그니처 런처.
-- **`Z` 정지 정밀 조준 & 계층형 MP 설계**:
-  - `Z` 록온 조준 상태에서 `Z+C` / `Z+X` / `Z+XC` 및 `D+XC`(대시 필살) · `V+XC`(공중 필살) 발동.
-  - `X+C`/`Z+XC` **42ms Chord 디바운스**로 MP 이중 차감·콤보 오염 방지, 기술 위계별 MP 코스트 차등(`Z+C` ~12 / `Z+X` ~20 / `Z+XC` 28~34 / 가드 반격 12) 및 필살기 MP 흑자 방지.
-  - 텔레포트 조준기 절벽 안전 클램프, 투사체·장판 타격 역방향 가드 판정, 허공 낙법 차단 및 다운 1타 OTG 무한 루프 방지 등 **전투 검수(Audit) 핵심 P0/P1 수정 반영**.
-- **공방 & 기동**: `X+C` 전방 180° 가드 및 피격 직후 `C`/`X` **무적 가드 반격**, `F` 가드 무시 근접 잡기, `V`/`Space` 점프 & 기상·바운드 **낙법(Ukemi)**, 번지 링아웃(벽 바운스) & 필드 아이템(파워 배트·폭탄).
-- **`[Q]` 1·2단계 각성 변신**: 각성 게이지 100% 달성 시 원작 전용 다관절 릭 변신(카이도우 `[Q]` 재입력 시 **1단 완전 청룡 → 2단 청룡 인수형** 2단계 진화 지원).
+### 3. ⚔️ 정통 겟앰프드 × 로스트사가 단일 용병 전투 시스템
+- **단일 용병 체제 & 5대 스탯 실전 반영:** 레거시 기본 스타일을 폐지하고 19종 독립 용병이 각자의 `STR · TEC · SPD · JMP · DEF` 스탯·평타·무기·각성을 완결 보유하며, **`4인 용병 덱 (F1~F4 / 1~4)`**으로 실시간 히트-캔슬 태그 교체가 가능합니다 *(IPS 콤보 카운터는 태그 후에도 유지)*.
+- **HP 100 공방 호흡 & 약/강 공격:** `HP 100` 기준 평타 `1.5~3` · 강타/기술 `4~6.5` · 필살기 `10.5~14`(중심 `12`), `BASE_SPEED 5.5`(-24% 템포 여유). `C` 다단 연타 · `X` 띄우기 · `X` 홀드 **차지 가드 브레이크(디꾹)** · `C→X` 시그니처 런처.
+- **오토에임 제거 & `Z` 수동 3D 락온 레티클:**
+  - 일반·대시·공중기의 패시브 오토에임을 전면 제거하고, `Z` 홀드 시에만 3D 시안-골드 락온 레티클이 켜져 `Z+C` / `Z+X` / `Z+XC` 수동 예측샷을 구사합니다 *(대시 `D+XC` · 공중 `V+XC` 지원)*.
+  - `X+C`/`Z+XC` **`42ms` Chord 디바운스** + 7종 상태머신 워치독으로 키난타 프리즈 및 MP 이중 차감을 근절했습니다.
+  - 텔레포트 조준기 절벽 안전 클램프, 투사체·장판 역방향 가드, 허공 낙법 차단, **5타/`2.1s` IPS 강제 다운 + 다운 1타(OTG) 제한**을 적용했습니다.
+- **공방 & 기동:** `X+C` 전방 180° 가드 및 피격 직후 `C`/`X` **무적 가드 반격**, `F` 가드 무시 근접 잡기, `V`/`Space` 점프 & 기상 **낙법(Ukemi)**, 번지 링아웃 & 필드 아이템(파워 배트·폭탄).
+- **`[Q]` 피격·가드 충전 각성 (라운드당 1회):** 비가드 피격·가드 방어로 게이지를 충전해 라운드당 1회 각성 변신(카이도우는 `[Q]` 재입력 시 1단 청룡 → 2단 인수형 연쇄 변신 지원, 본부 연습모드는 무제한).
 
 ### 4. 🌐 온라인 4P 멀티플레이 (`WebSocket Relay`)
 - **무VPN 4자리 방코드 & 초대 링크**: Node.js 18+ 제로 디펜던시 릴레이(`wss://emped-relay.onrender.com` / 로컬 `relay_server/server.mjs`)를 통해 브라우저·Windows PC 간 크로스 접속과 `?room=ABCD` 초대 링크를 지원합니다.
@@ -144,53 +154,58 @@
 - **전 19종 1:1 전용 얼굴(`20`장) · 18종 베벨 조각 3D 무기 `.glb` · `BladeTrail3D`**:
   - [`assets/textures/char/face_*.png`](./assets/textures/char/) (`512×512` RGBA, 전 19종 캐릭터 1:1 맞춤 안면·흉터·동술 + 공용 폴백 1장 = **20장**) 및 [`assets/models/weapons/*.glb`](./assets/models/weapons/) (**18종** 베벨·조각 3D 무기/모자/가면 `.glb`, [`FULL_19_ROSTER_ASSET_SPEC.md`](./docs/FULL_19_ROSTER_ASSET_SPEC.md) 참조).
   - **`BladeTrail3D`** ([`scripts/vfx_blade_trail.gd`](./scripts/vfx_blade_trail.gd)): 양손·무기 끝단 궤적을 실시간 리본 메쉬로 그리는 3D 검기 스미어 시스템 적용.
-  - **2대 아레나 & 로비 3D 포디움 시네마틱**: **천공 콜로세움**(`SKY_ARENA`) 절차적 바람 깃발 셰이더(`arena_banner_wind.gdshader`), **네온 타워 옥상**(`ROOFTOP_RING`) 사이버펑크 고층 빌딩 스카이라인·습윤 반사 헬리패드·네온 링, 로비 3D 포디움 스튜디오 3점 라이팅.
-- **PC `Forward+` / WebGL2 (`gl_compatibility`) 듀얼 파이프라인 · 24종 커스텀 셰이더**:
+  - **2대 광활 아레나(`+40%` 확장) & 로비 3D 포디움 시네마틱**: **천공 콜로세움**(`SKY_ARENA`) 절차적 바람 깃발 셰이더(`arena_banner_wind.gdshader`), **네온 타워 옥상**(`ROOFTOP_RING`) 사이버펑크 고층 빌딩 스카이라인·습윤 반사 헬리패드·네온 링, 로비 3D 포디움 스튜디오 3점 라이팅.
+- **PC `Forward+` / WebGL2 (`gl_compatibility`) 듀얼 파이프라인 · 25종 커스텀 셰이더**:
   - **데스크톱 (`Forward+` / Windows D3D12)**: 4x MSAA(`msaa_3d=2`), 4096px 고해상도 소프트 섀도우(`soft_shadow_filter_quality=3`) 지원.
   - **웹 (`gl_compatibility` / WebGL2)**: 1024px 경량 섀도우(`soft_shadow_filter_quality.web=0`) · 셰이더/라이트 최적화로 브라우저 60fps 대응.
-  - `shaders/*.gdshader` **24종**: 셀 툰/아웃라인(`toon_character`, `toon_outline`, `emped_toon_cel`), 각성/원소 전용(`rig_toon_scales`, `rig_toon_aura`, `emped_susanoo_spirit`, `emped_homuragumo`, `emped_kurama_chakra`, `emped_chakra_core`, `emped_flame_blade`, `emped_dome_shield`, `emped_black_lightning`, `emped_obsidian_lava`), 전투 VFX(`vfx_slash`, `vfx_element`, `vfx_ground_decal`, `vfx_haki_lightning`, `vfx_impact_frame`, `vfx_cel_smoke`, `vfx_starburst`), 아레나(`arena_stone_floor`, `arena_sky_clouds`, `arena_pillar_stone`, `arena_banner_wind`).
+  - `shaders/*.gdshader` **25종**: 셀 툰/아웃라인(`toon_character`, `toon_outline`, `emped_toon_cel`), 각성/원소 전용(`rig_toon_scales`, `rig_toon_aura`, `emped_susanoo_spirit`, `emped_homuragumo`, `emped_kurama_chakra`, `emped_chakra_core`, `emped_flame_blade`, `emped_dome_shield`, `emped_black_lightning`, `emped_obsidian_lava`), 전투 VFX(`vfx_slash`, `vfx_element`, `vfx_ground_decal`, `vfx_haki_lightning`, `vfx_impact_frame`, `vfx_cel_smoke`, `vfx_starburst`, `vfx_pve_telegraph`), 아레나(`arena_stone_floor`, `arena_sky_clouds`, `arena_pillar_stone`, `arena_banner_wind`).
 - **CC0 1.0 오디오 에셋 13종 (`assets/audio/`)**:
   - **BGM 4트랙** (`lobby.ogg`, `battle.ogg`, `awakening.ogg`, `victory.ogg`): `BgmManager` 듀얼 플레이어 크로스페이드 & WebGL2 첫 사용자 입력 자동 오디오 언락.
   - **전투 SFX 9종** (`hit_light`, `hit_light_alt`, `hit_heavy`, `guard`, `guard_break`, `slash`, `awakening`, `ko`, `ko_gong`): `SfxHelper` 12채널 풀링 + 보조 사운드 절차적 신스 폴백.
 
 ---
 
-## 🥋 기본 스타일 (4종)
+## ⚔️ 단일 용병 체제 & 4인 용병 덱 (Pure Mercenary System)
 
-| 단축키 | 스타일 | 컨셉 |
+EMPED는 레거시 4대 기본 스타일(`격투가·스파이·에스퍼·검사`) 이중 구조를 폐지하고 **단일 용병 체제**로 전환했습니다.
+
+| 4인 용병 덱 슬롯 | 조작 및 작동 방식 | 전투 특징 |
 | :---: | :--- | :--- |
-| `F1` | **격투가** (`BRAWLER`) | 정통 근접 연타와 어퍼컷 공중 추격이 탄탄한 밸런스 파이터 |
-| `F2` | **스파이** (`SPY`) | 초고속 4연타, 암기 투척, 공중 난무로 상대를 몰아붙이는 스피드형 |
-| `F3` | **에스퍼** (`ESPER`) | 긴 리치와 강력한 염동 충격파·고점프로 링아웃시키는 초능력자 |
-| `F4` | **검사** (`WIND_SAMURAI`) | 넓은 검 리치와 올려베기 → 공중 일섬 추격에 특화된 근접 검사 |
+| **`F1` ~ `F4` (또는 `1` ~ `4`)** | 로비·대기방·인게임에서 **4명의 독립 용병**을 덱으로 편성하고 전투 중 실시간 태그 교체 | 각 용병의 고유 스탯·평타·3D 무기·특수기·각성을 통째로 전환하며 **히트-캔슬 태그 콤보** 연결 *(IPS 무콤 카운터 유지)* |
 
 ---
 
-## 🎭 크로스오버 액세서리 전체 로스터 (19종)
+## 🎭 단일 용병 전체 로스터 (19종)
 
-> **무과금 100% 해금**: 스타터 **4종**(`에이스`, `사이버 블레이드`, `사황 중력 해머`, `조로`)은 기본 무료 지급되며, 나머지 15종도 플레이로 모은 **골드(GM)**로 전부 해금할 수 있습니다. 로비 **내 정보**, **마이룸(+0→+10 강화)**, 인게임 **하단 퀵독**, 대기방 **`내 장비 ◀ ▶`**에서 자유롭게 교체합니다. *(★ = Flagship 심화 콤보 튜닝)*
+> **무과금 100% 해금**: 스타터 **4종**(`에이스`, `사이버 블레이드`, `#03 성좌 중력 해머`, `조로`)은 기본 무료 지급되며, 나머지 15종도 플레이로 모은 **골드(GM)**로 전부 해금할 수 있습니다. 로비 **내 정보 / 용병 덱**, **마이룸(+0→+10 강화)**, 대기방 **4-Slot 용병 덱**에서 자유롭게 편성·교체합니다. *(★ = Flagship 심화 콤보 튜닝)*
 
-### 🏴‍☠️ 원피스 (One Piece) — 10종
+### ⚡ 오리지널 (Original) — 2종 *(외부 공개 Green Zone 우선 라인업)*
 
-| 단축키/태그 | 이름 (캐릭터) | 주요 기술 (`Z+C` / `Z+X` / `Z+XC` · `D/V+XC`) | `[Q]` 각성 변신 |
+| 슬롯/코드 | 이름 (리디자인) | 주요 기술 (`Z+C` / `Z+X` / `Z+XC` · `D/V+XC`) | `[Q]` 각성 변신 |
 | :---: | :--- | :--- | :--- |
-| `1` | **이글 화염 주먹** (에이스) ★스타터 | 화권 / 조준 염계 화주 / 대염계·염제 / 이럽션 브레이크 | 대염제 각성 |
-| `3` | **사황 중력 해머** (사황) ★스타터 | 조준 중력장 인력 / 그라비티 스매시(가브) / 중력 메테오 | 패왕 중력 각성 |
-| `5` | **삼도류 귀기검** (조로) ★스타터 | 108번뇌봉 / 조준 용권 회오리 / 오의·삼천세계 / 아수라 일무은 | 아수라 삼도류 각성 |
-| `6` | **고무 해적 주먹** (루피) ★Flagship | 8m 피스톨 / 쌍팔 바주카 / 제트 개틀링 / 기어2 제트 라이플 | **기어 5 · 태양신 니카** |
-| `8` | **마그마그** (아카이누) | 명구 / 대분화(가드브레이크) / 유성화산 / 견교홍련 돌진 | 마그마 대분화 각성 |
-| `9` | **얼음얼음** (아오키지) | 파르티잔 5연창 / 아이스 타임(빙결) / 아이스 에이지 | 절대영도 빙하 각성 |
-| `0` | **번쩍번쩍** (키자루) | 야타의 거울(배후 워프) / 천총운검 / 야사카니의 곡옥 | 팔척경 광속 각성 |
+| `#02` | **사이버 블레이드** ★스타터 | 사이버 대거 2연사 / 크로스 레이저 / 사이버 검기 참격 / 팬텀 일섬 | 오버드라이브 각성 |
+| `#03` | **성좌 중력 해머** (`#19 카이도우` 완전 분리) ★스타터 | 조준 중력장 인력 / 그라비티 스매시(가브) / 중력 메테오 | 성좌 중력 각성 |
+
+### 🏴‍☠️ 원피스 (One Piece) — 9종
+
+| 태그 | 이름 (캐릭터) | 주요 기술 (`Z+C` / `Z+X` / `Z+XC` · `D/V+XC`) | `[Q]` 각성 변신 |
+| :---: | :--- | :--- | :--- |
+| `OP` | **이글 화염 주먹** (에이스) ★스타터 | 화권 / 조준 염계 화주 / 대염계·염제 / 이럽션 브레이크 | 대염제 각성 |
+| `OP` | **삼도류 귀기검** (조로) ★스타터 | 108번뇌봉 / 조준 용권 회오리 / 오의·삼천세계 / 아수라 일무은 | 아수라 삼도류 각성 |
+| `OP` | **고무 해적 주먹** (루피) ★Flagship | 8m 피스톨 / 쌍팔 바주카 / 제트 개틀링 / 기어2 제트 라이플 | **기어 5 · 태양신 니카** |
+| `OP` | **마그마그** (아카이누) | 명구 / 대분화(가드브레이크) / 유성화산 / 견교홍련 돌진 | 마그마 대분화 각성 |
+| `OP` | **얼음얼음** (아오키지) | 파르티잔 5연창 / 아이스 타임(빙결) / 아이스 에이지 | 절대영도 빙하 각성 |
+| `OP` | **번쩍번쩍** (키자루) | 야타의 거울(배후 워프) / 천총운검 / 야사카니의 곡옥 | 팔척경 광속 각성 |
 | `OP` | **수술수술** (트라팔가 로우) | ROOM 샴블즈(배후 워프) / 라디오 나이프 / ROOM·감마 나이프 | K-ROOM 각성 |
 | `OP` | **패왕색** (샹크스) | 패기 섬광참 / 패왕색 위압(흑적 번개) / 신피(카무사리) | 패왕색 극의 각성 |
 | `OP` | **백수 카이도우 (팔재계)** ★Flagship | 보로브레스 / 괴풍 / 강삼제·라그나로크 / 용권괴풍 / 화룡대거 | **1단 완전 청룡 → 2단 청룡 인수형** |
 
 ### 🍥 나루토 (Naruto) — 4종
 
-| 단축키/태그 | 이름 (캐릭터) | 주요 기술 (`Z+C` / `Z+X` / `Z+XC` · `D/V+XC`) | `[Q]` 각성 변신 |
+| 태그 | 이름 (캐릭터) | 주요 기술 (`Z+C` / `Z+X` / `Z+XC` · `D/V+XC`) | `[Q]` 각성 변신 |
 | :---: | :--- | :--- | :--- |
-| `4` | **치도리 뇌전 수갑** (사스케) | 비뢰신 배후 이동 / 치도리·뇌절 관통 / 기린 낙뢰 | **주인 2단계 · 흑치도리** |
-| `7` | **나선환 두루마리** (나루토) ★Flagship | 그림자 분신 2체 협공 / 나선환 돌진 / 풍둔 나선수리검 | **구미 차크라 모드 (9꼬리 · 미수옥)** |
+| `NR` | **치도리 뇌전 수갑** (사스케) | 비뢰신 배후 이동 / 치도리·뇌절 관통 / 기린 낙뢰 | **주인 2단계 · 흑치도리** |
+| `NR` | **나선환 두루마리** (나루토) ★Flagship | 그림자 분신 2체 협공 / 나선환 돌진 / 풍둔 나선수리검 | **구미 차크라 모드 (9꼬리 · 미수옥)** |
 | `NR` | **만화경** (우치하 이타치) ★Flagship | 호화구 / 아마테라스(흑염) / 스사노오·토츠카의 검 | **만화경 · 완전체 스사노오** |
 | `NR` | **윤회안** (페인 천도) | 만상천인(인력) / 신라천정(전방위 폭풍) / 지폭천성 | **윤회안 육도 각성** |
 
@@ -203,12 +218,6 @@
 | `LoL` | **그림자** (제드) | 예리한 표창 3연발 / 그림자 베기 / 죽음의 표식(배후 워프) | **은하계 학살자 제드** |
 | `LoL` | **최후의 섬광** (럭스) | 빛의 속박(고정) / 광휘의 특이점 / 최후의 섬광(14m 레이저) | **우주 · 원소술사 럭스** |
 
-### ⚡ 오리지널 (Classic) — 1종
-
-| 단축키 | 이름 | 주요 기술 (`Z+C` / `Z+X` / `Z+XC` · `D/V+XC`) | `[Q]` 각성 변신 |
-| :---: | :--- | :--- | :--- |
-| `2` | **사이버 블레이드** ★스타터 | 사이버 대거 2연사 / 크로스 레이저 / 사이버 검기 참격 / 팬텀 일섬 | 오버드라이브 각성 |
-
 ---
 
 ## 🎮 조작법 요약
@@ -218,20 +227,19 @@
 | `WASD` / `방향키` | 8방향 이동 (같은 방향 2연타 또는 `Shift` 유지 시 대시) |
 | `C` | 약공격 다단 콤보 · 추격(`Chase`) · 대시(`D+C`) · 공중(`V+C`) · 아이템 줍기 |
 | `X` | 강공격 · 경직 + 띄우기 · `C→X` 파생 런처 (`X` 홀드 시 **차지 가드 브레이크**) |
-| `Z` (유지) | 정지 정밀 록온 조준 · `Z+C` / `Z+X` / `Z+XC` 액세서리 필살기 |
+| `Z` (유지) | 수동 3D 락온 레티클 활성화 · `Z+C` / `Z+X` / `Z+XC` 용병 필살기 |
 | `D+XC` / `V+XC` | 대시 필살기 / 공중 급강하 필살기 |
 | `X+C` (동시) | 전방 180° 가드 (피격 직전 방어 성공 시 `C`/`X`로 **무적 가드 반격**) |
-| `V` / `Space` | 점프 · 공중 낙법 / 피격 기상 **우케미(Ukemi)** |
+| `V` / `Space` | 점프 · 기상 **우케미(Ukemi) 낙법** (지상 착지 검증 적용) |
 | `F` | 가드 무시 근접 잡기 & 던지기 |
-| `Q` | 게이지 100% 달성 시 **각성 변신** (카이도우는 `[Q]` 재입력 시 2단계 인수형) |
-| `F1` ~ `F4` | 스타일 실시간 교체 (격투가 / 스파이 / 에스퍼 / 검사) |
-| `1` ~ `0` | 액세서리 빠른 장착 *(PVE 3택1 버프 선택 모달에서는 `1`/`2`/`3`으로 카드 선택)* |
+| `Q` | 피격·가드 게이지 100% 달성 시 **각성 변신** (라운드당 1회 · 카이도우 2단계 진화) |
+| `F1` ~ `F4` / `1` ~ `4` | **4인 용병 덱 실시간 태그 교체** *(PVE 3택1 버프 선택 모달에서는 `1`/`2`/`3`으로 카드 선택)* |
 | `Tab` / `H` | 인게임 기술표 미니 시트 접기·펼치기 |
 | `Esc` / `R` | 로비·대기방 메뉴 열기·닫기(`Esc`) / 즉시 재경기(`R`) |
 
 ---
 
-## 🛠 로컬 실행 · QA 테스트 (8종) · 빌드 가이드
+## 🛠 로컬 실행 · QA 테스트 (9종) · 빌드 가이드
 
 ### 1. Windows 로컬 실행
 > PC 데스크톱은 기본 `Forward+`(D3D12 · MSAA 4x · 4096px 섀도우)로 동작하며, 저사양/웹 호환 검증 시 `--rendering-method gl_compatibility` 옵션을 사용할 수 있습니다.
@@ -242,34 +250,36 @@ Godot_v4.7.2-stable_win64.exe --path .
 Godot_v4.7.2-stable_win64.exe --rendering-method gl_compatibility --path .
 ```
 
-### 2. 헤드리스 자동화 QA 스위트 (총 8종)
+### 2. 헤드리스 자동화 QA 스위트 (총 9종 · `9/9 PASS`)
 
 ```powershell
 $GODOT = "Godot_v4.7.2-stable_win64_console.exe"
 
-& $GODOT --headless --rendering-method gl_compatibility --path . -s tests/compile_shaders.gd      # 1. WebGL2 커스텀 셰이더 24종 컴파일·유니폼 검증
-& $GODOT --headless --rendering-method gl_compatibility --path . -s tests/verify_rig_and_basics.gd # 2. 53본·89클립·18무기·19얼굴·각성폼·기본기 검증
-& $GODOT --headless --rendering-method gl_compatibility --path . -s tests/verify_combat.gd         # 3. 전투 FSM · MP/가드/낙법/텔레포트/번지 · PVE/Fair Play 검증
-& $GODOT --headless --rendering-method gl_compatibility --path . -s tests/test_ui_layout.gd        # 4. 6해상도(1280x720~1920x1080·1600x720·1152x864) x 10화면 UI 검증
-& $GODOT --headless --rendering-method gl_compatibility --path . -s tests/verify_pve.gd            # 5. 스토리 4챕터 · 보스 그로기/페이즈2 · 무한의 탑 · 18버프 · 랭크 검증
-& $GODOT --headless --rendering-method gl_compatibility --path . -s tests/verify_progression.gd    # 6. 4대 재화 · +0->+10 천장 강화 · Fair Play · 미션4/업적 · 저장 검증
-& $GODOT --headless --rendering-method gl_compatibility --path . -s tests/verify_performance.gd    # 7. 4P FFA·각성 스파이크·프레임 ms·SubViewport/라이트 성능 회귀 가드
+& $GODOT --headless --rendering-method gl_compatibility --path . -s tests/compile_shaders.gd           # 1. WebGL2 커스텀 셰이더 25종 컴파일·유니폼 검증
+& $GODOT --headless --rendering-method gl_compatibility --path . -s tests/verify_rig_and_basics.gd      # 2. 53본·89클립·18무기·19얼굴·각성폼·기본기 검증
+& $GODOT --headless --rendering-method gl_compatibility --path . -s tests/verify_combat.gd              # 3. 전투 FSM · IPS/Z락온/가드/낙법/번지 · Fair Play 검증
+& $GODOT --headless --rendering-method gl_compatibility --path . -s tests/verify_key_mash_stability.gd  # 4. 19종 용병 1,425프레임 키난타 퍼즈 · 워치독 복구 검증
+& $GODOT --headless --rendering-method gl_compatibility --path . -s tests/test_ui_layout.gd             # 5. 6해상도 x 10화면(60화면) UI 레이아웃 검증
+& $GODOT --headless --rendering-method gl_compatibility --path . -s tests/verify_pve.gd                 # 6. 2.5x 거대 보스 · 장판/그로기/페이즈2 · 무한의 탑 검증
+& $GODOT --headless --rendering-method gl_compatibility --path . -s tests/verify_progression.gd         # 7. 4대 재화 · +0->+10 천장 강화 · Fair Play · 저장 검증
+& $GODOT --headless --rendering-method gl_compatibility --path . -s tests/verify_performance.gd         # 8. 4P FFA·각성 스파이크·6.8ms/60fps 성능 회귀 가드
 
-# 8. 멀티플레이 릴레이 E2E (로컬 Node 릴레이 서버 구동 후 실행)
+# 9. 멀티플레이 릴레이 E2E (로컬 Node 릴레이 서버 구동 후 실행)
 node relay_server/server.mjs
-& $GODOT --headless --rendering-method gl_compatibility --path . -s tests/verify_multiplayer.gd    # 공개 방 목록 · 채팅/READY/팀 · 방장 위임 · Ping RTT · 원격 동기화
+& $GODOT --headless --rendering-method gl_compatibility --path . -s tests/verify_multiplayer.gd         # 공개 방 목록 · 채팅/READY/팀 · 방장 위임 · Ping RTT
 ```
 
 | # | 테스트 파일 | 검증 대상 |
 | :-: | :--- | :--- |
-| 1 | [`tests/compile_shaders.gd`](./tests/compile_shaders.gd) | `shaders/*.gdshader` 24종 WebGL2 컴파일 및 유니폼 바인딩 |
-| 2 | [`tests/verify_rig_and_basics.gd`](./tests/verify_rig_and_basics.gd) | 리스컬핑 53본 릭 · 89클립 · 19얼굴 · 18무기 · 각성 폼 · 6슬롯 기본기/VFX |
-| 3 | [`tests/verify_combat.gd`](./tests/verify_combat.gd) | 14슬롯 전투, MP/가드/낙법/텔레포트/번지 P0 수정, PVE/Fair Play 계약, 무한의 탑 버프 흐름 |
-| 4 | [`tests/test_ui_layout.gd`](./tests/test_ui_layout.gd) | 16:9 · 울트라와이드 · 4:3 해상도별 HUD/로비/챌린지/대기방/마이룸/PVE 모달 배치 |
-| 5 | [`tests/verify_multiplayer.gd`](./tests/verify_multiplayer.gd) | 4자리 방코드, `GET /rooms` 공개 목록, 채팅/READY/팀/로드아웃, 방장 위임, Ping RTT, 원격 보간 |
-| 6 | [`tests/verify_pve.gd`](./tests/verify_pve.gd) | 4대 스토리 챕터, 보스 그로기/페이즈2/텔레그래프, 무한의 탑 스케일링, 18종 버프, S/A/B/C 랭크 |
-| 7 | [`tests/verify_progression.gd`](./tests/verify_progression.gd) | 4대 재화, +0→+10 무파괴 천장 강화, PVP 1.0x Fair Play 분리, 일일 미션 4종·업적, JSON 세이브/복구 |
+| 1 | [`tests/compile_shaders.gd`](./tests/compile_shaders.gd) | `shaders/*.gdshader` **25종** WebGL2 컴파일 및 유니폼 바인딩 |
+| 2 | [`tests/verify_rig_and_basics.gd`](./tests/verify_rig_and_basics.gd) | 리스컬핑 53본 릭 · 89클립 · 19얼굴 · 18무기 · 각성 폼 · 기본기/VFX |
+| 3 | [`tests/verify_combat.gd`](./tests/verify_combat.gd) | 14슬롯 전투, IPS/Z락온/피격각성/가드/낙법/텔레포트/번지, Fair Play 계약 |
+| 4 | [`tests/verify_key_mash_stability.gd`](./tests/verify_key_mash_stability.gd) | **19종 용병 1,425프레임 키난타 퍼즈 스트레스** · NaN/히트스톱 차단 · 워치독 복구 |
+| 5 | [`tests/test_ui_layout.gd`](./tests/test_ui_layout.gd) | 16:9 · 울트라와이드 · 4:3 해상도별 HUD/로비/챌린지/대기방/마이룸/PVE 모달 배치 |
+| 6 | [`tests/verify_pve.gd`](./tests/verify_pve.gd) | 4대 스토리 챕터, 2.5× 보스 그로기/페이즈2/텔레그래프, 무한의 탑, 18종 버프, 랭크 |
+| 7 | [`tests/verify_progression.gd`](./tests/verify_progression.gd) | 4대 재화, +0→+10 무파괴 천장 강화, PVP 1.0x Fair Play 분리, 일일 미션 4종·업적, 저장 |
 | 8 | [`tests/verify_performance.gd`](./tests/verify_performance.gd) | 4P FFA·스사노오/카이도우 각성 빌드 스파이크, 60프레임 avg/p95/max(ms), SubViewport·라이트 회귀 가드 |
+| 9 | [`tests/verify_multiplayer.gd`](./tests/verify_multiplayer.gd) | 4자리 방코드, `GET /rooms` 공개 목록, 채팅/READY/팀/로드아웃, 방장 위임, Ping RTT |
 
 ### 3. Web & Windows Desktop 릴리즈 익스포트
 
@@ -284,9 +294,12 @@ Godot_v4.7.2-stable_win64_console.exe --headless --path . --export-release "Wind
 
 | 분류 | 폴더 / 대표 문서 | 주요 내용 |
 | :--- | :--- | :--- |
-| **PVE 마스터 기획** | [`docs/pve/`](./docs/pve/) · [`PVE_MASTER_DESIGN.md`](./docs/pve/PVE_MASTER_DESIGN.md) | 4대 스토리 챕터, 보스 레이드(그로기/장판/페이즈2), 무한의 탑, 18종 버프, S/A/B/C 랭크 |
+| **스튜디오 오피스 · 브랜드** | [`site/index.html`](./site/index.html) · [라이브 오피스 대시보드](https://emped-team.github.io/emped/studio/) | 14개 AI 전문 부서 실시간 15석 오피스 배치도 · Forward+/WebGL2 실사 콘택트 시트 · 조작법 |
+| **전투 밸런스 · 안정성** | [`docs/COMBAT_BALANCE_AND_STABILITY_SPEC.md`](./docs/COMBAT_BALANCE_AND_STABILITY_SPEC.md) · [`docs/GETAMPED_COMBAT_AUDIT.md`](./docs/GETAMPED_COMBAT_AUDIT.md) | 키난타 P0 근절·워치독, HP 100 호흡·템포, IPS 무콤 차단, Z 수동 락온, 피격 1회 각성 |
+| **외부 3D · VRoid 파일럿** | [`docs/VROID_EXTERNAL_3D_PILOT_DESIGN.md`](./docs/VROID_EXTERNAL_3D_PILOT_DESIGN.md) | VRoid `.vrm`/`.glb` + 89클립 리타게팅 · WebGL2 예산 · 오리지널 IP 파일럿 파이프라인 |
+| **홍보 · 브레인스토밍** | [`docs/marketing/COMMUNITY_PR_PLAYBOOK.md`](./docs/marketing/COMMUNITY_PR_PLAYBOOK.md) · [`docs/IDEA_INBOX_AND_BRAINSTORM.md`](./docs/IDEA_INBOX_AND_BRAINSTORM.md) | 겟콤카/로사카페 개발일지·릴스 5편·IP 안전 Green Zone · 오리지널 신캐 10종 인큐베이터 |
+| **PVE 마스터 기획** | [`docs/pve/`](./docs/pve/) · [`PVE_MASTER_DESIGN.md`](./docs/pve/PVE_MASTER_DESIGN.md) | 4대 스토리 챕터, 2.5× 거대 보스 레이드(그로기/장판/페이즈2), 무한의 탑, 18종 버프, 랭크 |
 | **경제 · 강화 · BM** | [`docs/economy/`](./docs/economy/) · [`REWARD_UPGRADE_BM_DESIGN.md`](./docs/economy/REWARD_UPGRADE_BM_DESIGN.md) | 4대 재화, +0→+10 무파괴 천장 강화, PVP Fair Play, 일일 미션 4종, 무과금 19종 해금 |
 | **캐릭터 무브셋 바이블** | [`docs/character_bible/`](./docs/character_bible/) · [`00_MASTER_MOVESET_MATRIX.md`](./docs/character_bible/00_MASTER_MOVESET_MATRIX.md) | 19종 통합 매트릭스 + [원피스](./docs/character_bible/01_onepiece_bible.md) · [나루토](./docs/character_bible/02_naruto_bible.md) · [LoL·클래식](./docs/character_bible/03_lol_classic_bible.md) · [재미 아이디어 Top 10](./docs/character_bible/04_FUN_IDEAS_BACKLOG.md) |
-| **정통 전투 검수 리포트** | [`docs/GETAMPED_COMBAT_AUDIT.md`](./docs/GETAMPED_COMBAT_AUDIT.md) | MP · Z조준 · 가드/반격/잡기 · 낙법/OTG · 번지/아이템 · 스탯 전수 검수 및 처방 |
 | **개발 · 기획 위키** | [`docs/wiki/`](./docs/wiki/) · [`INDEX.md`](./docs/wiki/INDEX.md) | 겟앰프드·로스트사가·원피스·나루토·LoL 전투 메커니즘 & 에픽 기술표 위키 01~07 |
 | **코어 스펙 & 에셋** | [`GAME.md`](./GAME.md) · [`docs/FULL_19_ROSTER_ASSET_SPEC.md`](./docs/FULL_19_ROSTER_ASSET_SPEC.md) · [`docs/CROSSOVER_ROSTER_BIBLE.md`](./docs/CROSSOVER_ROSTER_BIBLE.md) | 결정론적 전투 규격, [리스컬핑 53본/89클립·18무기·19얼굴](./docs/FULL_19_ROSTER_ASSET_SPEC.md), [CC0 오디오 13종](./docs/AUDIO_ASSET_SPEC.md), [각성 비주얼 셰이더](./docs/refs/VISUAL_SPEC.md), [릴레이 서버](./relay_server/README.md) |

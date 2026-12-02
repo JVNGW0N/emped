@@ -36,20 +36,24 @@ func _run() -> void:
 
 		var screen := Rect2(Vector2(-1, -1), Vector2(sz) + Vector2(2, 2))
 
-		# Verify no duplicate fighter name on HUD badge (e.g. never "스파이 · 스파이")
-		main.player.apply_style(CharacterStyleData.StyleId.SPY, false)
+		# Verify Pure Mercenary HUD (4-slot squad, zero legacy class wording, zero duplicate name)
+		main.player.try_tag_switch_mercenary(1)
 		await process_frame
 
-		# 1) Check In-Match HUD with 10-accessory One Piece dock + HUD left/center non-overlap
+		# 1) Check In-Match HUD with Mercenary Squad F1~F4 + HUD left/center non-overlap
 		main.hud.close_all_modals()
 		main.hud._dock_universe = "원피스"
 		main.hud._rebuild_dock_accessories()
 		await process_frame
 		await process_frame
 		var p_name_txt: String = main.hud._p_name_lbl.text
-		if p_name_txt == "스파이 · 스파이" or p_name_txt.contains("스파이 · 스파이"):
+		if p_name_txt.contains("스파이") or not p_name_txt.contains("사이버 블레이드"):
 			failed += 1
-			printerr("[HUD DUP NAME] %s -> %s" % [str(sz), p_name_txt])
+			printerr("[HUD PURE MERC NAME] %s -> %s" % [str(sz), p_name_txt])
+		if main.hud._quick_squad_btns.size() != 4 or not main.hud._quick_squad_btns[1].text.contains("사이버"):
+			failed += 1
+			printerr("[HUD SQUAD DOCK] Expected 4 squad btns with F2 Cyber at %s" % str(sz))
+		failed += _check_no_legacy_class_text(main.hud, "HUD@%s" % str(sz))
 		var pill_txt: String = main.hud._mode_pill_lbl.text
 		if pill_txt.contains("3D 연습장") or pill_txt.contains("3D 본부"):
 			failed += 1
@@ -114,6 +118,10 @@ func _run() -> void:
 		if main.hud._lobby_acc_btns.size() != 19:
 			failed += 1
 			printerr("[LOBBY INLINE ACC COUNT] Expected 19 accessories in My Info, got %d" % main.hud._lobby_acc_btns.size())
+		if main.hud._lobby_squad_btns.size() != 4:
+			failed += 1
+			printerr("[LOBBY SQUAD COUNT] Expected 4 squad slot btns, got %d" % main.hud._lobby_squad_btns.size())
+		failed += _check_no_legacy_class_text(main.hud._lobby_overlay, "Lobby@%s" % str(sz))
 		if main.hud._lobby_currency_lbl == null or not main.hud._lobby_currency_lbl.text.contains("GM"):
 			failed += 1
 			printerr("[LOBBY CURRENCY BAR] Missing currency text at %s" % str(sz))
@@ -202,6 +210,10 @@ func _run() -> void:
 		if myroom_txt.contains("10000%"):
 			failed += 1
 			printerr("[MYROOM 10000% BUG] Found '10000%' in MyRoom text at %s" % str(sz))
+		if main.hud._myroom_squad_btns.size() != 4:
+			failed += 1
+			printerr("[MYROOM SQUAD COUNT] Expected 4 squad btns, got %d" % main.hud._myroom_squad_btns.size())
+		failed += _check_no_legacy_class_text(main.hud._myroom_overlay, "MyRoom@%s" % str(sz))
 		if sz == SIZES[0]:
 			var test_acc := int(main.player.accessory_id)
 			main.progression.accessories[str(test_acc)] = {"unlocked": true, "level": 0, "pity": 0.0}
@@ -264,8 +276,23 @@ func _run() -> void:
 	print("=== UI LAYOUT VERIFY: %d screens checked, %d violations ===" % [checked, failed])
 	quit(0 if failed == 0 else 1)
 
+func _check_no_legacy_class_text(root_node: Node, tag: String) -> int:
+	if root_node == null:
+		return 0
+	var vis_txt := _collect_visible_text(root_node)
+	var errs := 0
+	for legacy_word in ["격투가", "스파이", "에스퍼", "검사", "기본 클래스", "기본 스타일"]:
+		if vis_txt.contains(legacy_word):
+			printerr("[PURE MERC LEGACY TEXT] %s contains '%s'" % [tag, legacy_word])
+			errs += 1
+	return errs
+
 func _check_waiting_room_invariants(hud: GameHUD, sz: Vector2i, screen: Rect2, tag: String, expect_susanoo_zoom: bool) -> int:
 	var errs := 0
+	if hud._room_squad_btns.size() != 4:
+		printerr("[ROOM SQUAD COUNT] %s squad_btns=%d" % [tag, hud._room_squad_btns.size()])
+		errs += 1
+	errs += _check_no_legacy_class_text(hud._room_overlay, tag)
 	# Top subtitle must fit cleanly with left margin >= 8 and no string overflow
 	if hud._room_summary_lbl == null or not hud._room_summary_lbl.is_visible_in_tree():
 		printerr("[ROOM SUMMARY MISSING] %s" % tag)

@@ -86,6 +86,10 @@ var style_id: CharacterStyleData.StyleId = CharacterStyleData.StyleId.BRAWLER
 var style_cfg: Dictionary = {}
 var accessory_id: CharacterStyleData.AccessoryId = CharacterStyleData.AccessoryId.FLAME_GAUNTLET
 var accessory_cfg: Dictionary = {}
+var mercenary_squad: Array[int] = []
+var squad_slot_idx: int = 0
+var squad_version: int = 0
+static var _auto_name_set: Dictionary = {}
 
 var max_hp: float = 100.0
 const AWAKENING_DURATION := 14.0
@@ -455,6 +459,10 @@ func _ready() -> void:
 	add_to_group("fighters")
 	collision_layer = 2
 	collision_mask = 1
+	if mercenary_squad.size() != 4:
+		mercenary_squad = CharacterStyleData.get_default_mercenary_squad()
+	if style_id != CharacterStyleData.StyleId.AI_ENEMY:
+		style_id = CharacterStyleData.get_mercenary_native_style(int(accessory_id)) as CharacterStyleData.StyleId
 	_ensure_hierarchy()
 	apply_style(style_id, true)
 	equip_accessory(accessory_id)
@@ -667,6 +675,88 @@ func _ensure_hierarchy() -> void:
 func can_swap_loadout() -> bool:
 	return not is_dead_or_respawning and (state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE])
 
+static func _is_auto_fighter_name(nm: String) -> bool:
+	if _auto_name_set.is_empty():
+		for base_n in ["", "Fighter", "격투가", "스파이", "에스퍼", "검사", "근접", "기동", "마도", "검객", "용병", "AI 파이터"]:
+			_auto_name_set[base_n] = true
+		for a_id in CharacterStyleData.get_all_accessory_ids():
+			var ac := CharacterStyleData.get_accessory_config(a_id)
+			var an := str(ac.get("name", ""))
+			if an != "":
+				_auto_name_set[an] = true
+	return _auto_name_set.has(nm)
+
+func set_mercenary_squad(squad: Array[int]) -> void:
+	var valid_accs: Array = CharacterStyleData.AccessoryId.values()
+	var defaults: Array[int] = CharacterStyleData.get_default_mercenary_squad()
+	var next_sq: Array[int] = []
+	for i in 4:
+		var raw: int = int(squad[i]) if i < squad.size() else int(defaults[i])
+		if not (raw in valid_accs):
+			raw = int(defaults[i])
+		next_sq.append(raw)
+	mercenary_squad = next_sq
+	squad_slot_idx = clampi(squad_slot_idx, 0, 3)
+	squad_version += 1
+	var target_acc := int(mercenary_squad[squad_slot_idx])
+	if int(accessory_id) != target_acc:
+		equip_accessory(target_acc as CharacterStyleData.AccessoryId)
+	else:
+		stats_changed.emit()
+
+func set_squad_slot_mercenary(slot_idx: int, acc_id: CharacterStyleData.AccessoryId, equip_now: bool = false) -> void:
+	if mercenary_squad.size() != 4:
+		mercenary_squad = CharacterStyleData.get_default_mercenary_squad()
+	var idx := clampi(slot_idx, 0, 3)
+	mercenary_squad[idx] = int(acc_id)
+	squad_version += 1
+	if equip_now:
+		squad_slot_idx = idx
+		if accessory_id != acc_id:
+			equip_accessory(acc_id)
+			return
+	stats_changed.emit()
+
+func try_tag_switch_mercenary(slot_idx: int) -> bool:
+	if mercenary_squad.size() != 4:
+		mercenary_squad = CharacterStyleData.get_default_mercenary_squad()
+	if is_dead_or_respawning or slot_idx < 0 or slot_idx >= 4:
+		return false
+	var target_int := int(mercenary_squad[slot_idx])
+	if not (target_int in CharacterStyleData.AccessoryId.values()):
+		return false
+	var target_acc := target_int as CharacterStyleData.AccessoryId
+	if slot_idx == squad_slot_idx and target_acc == accessory_id:
+		return false
+	if can_swap_loadout():
+		squad_slot_idx = slot_idx
+		squad_version += 1
+		if target_acc != accessory_id:
+			equip_accessory(target_acc)
+		else:
+			stats_changed.emit()
+		return true
+	if state == State.ATTACK and _tag_cancel_timer > 0.0 and _tag_cooldown <= 0.0:
+		_tag_cancel_timer = 0.0
+		_tag_cooldown = TAG_COOLDOWN
+		_active_move = {}
+		_special_mode = ""
+		_buffered_input = ""
+		_combo_step = 0
+		_combo_kind = ""
+		state = State.IDLE
+		squad_slot_idx = slot_idx
+		squad_version += 1
+		equip_accessory(target_acc)
+		var fx_col: Color = accessory_cfg.get("color", style_cfg.get("color", Color.CYAN))
+		VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.9, 0.0), fx_col, 0.35, 3.8, 0.24)
+		VfxHelper.spawn_damage_popup(vfx_parent, global_position, "TAG!", fx_col.lightened(0.3))
+		SfxHelper.play(vfx_parent, "tag", -6.0)
+		if camera_rig:
+			camera_rig.add_fov_punch(2.5)
+		return true
+	return false
+
 func try_tag_style(new_style: CharacterStyleData.StyleId) -> bool:
 	if is_dead_or_respawning or new_style == style_id:
 		return false
@@ -693,7 +783,11 @@ func try_tag_style(new_style: CharacterStyleData.StyleId) -> bool:
 func apply_style(new_style: CharacterStyleData.StyleId, reset_resources: bool = false) -> void:
 	style_id = new_style
 	style_cfg = CharacterStyleData.get_style_config(style_id)
-	fighter_name = style_cfg["name"]
+	if net_peer_id == 0 and _is_auto_fighter_name(fighter_name):
+		if style_id == CharacterStyleData.StyleId.AI_ENEMY:
+			fighter_name = "AI 파이터"
+		elif not accessory_cfg.is_empty():
+			fighter_name = str(accessory_cfg.get("name", "용병"))
 	recompute_resource_caps(reset_resources, not reset_resources)
 
 	var radius: float = style_cfg["capsule_radius"]
@@ -715,6 +809,19 @@ func equip_accessory(new_acc: CharacterStyleData.AccessoryId) -> void:
 	_clear_blade_trails()
 	accessory_id = new_acc
 	accessory_cfg = CharacterStyleData.get_accessory_config(accessory_id)
+	if mercenary_squad.size() == 4 and squad_slot_idx >= 0 and squad_slot_idx < 4:
+		if int(mercenary_squad[squad_slot_idx]) != int(new_acc):
+			var found_slot := mercenary_squad.find(int(new_acc))
+			if found_slot >= 0:
+				squad_slot_idx = found_slot
+			else:
+				mercenary_squad[squad_slot_idx] = int(new_acc)
+			squad_version += 1
+	var native_style := CharacterStyleData.get_mercenary_native_style(int(new_acc)) as CharacterStyleData.StyleId
+	if style_id != CharacterStyleData.StyleId.AI_ENEMY and style_id != native_style:
+		apply_style(native_style, false)
+	if net_peer_id == 0 and _is_auto_fighter_name(fighter_name):
+		fighter_name = str(accessory_cfg.get("name", "용병"))
 	_rebuild_accessory_visuals()
 	stats_changed.emit()
 
@@ -1774,6 +1881,7 @@ func to_net_snapshot() -> Dictionary:
 		"sk": stocks,
 		"sy": int(style_id),
 		"ac": int(accessory_id),
+		"sq": squad_slot_idx,
 		"it": held_item_type,
 		"id": held_item_durability,
 		"ap": _attack_phase,
@@ -1799,6 +1907,10 @@ func apply_net_snapshot(d: Dictionary) -> void:
 		if fv.length_squared() > 0.001:
 			_net_target_facing = fv.normalized()
 
+	var new_sq := int(d.get("sq", squad_slot_idx))
+	if new_sq != squad_slot_idx and new_sq >= 0 and new_sq < 4:
+		squad_slot_idx = new_sq
+		squad_version += 1
 	var new_sy := int(d.get("sy", int(style_id)))
 	if new_sy != int(style_id):
 		apply_style(new_sy as CharacterStyleData.StyleId, false)

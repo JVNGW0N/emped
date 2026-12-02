@@ -1185,24 +1185,7 @@ func _build_glb_anime_face_and_hair(style_id: CharacterStyleData.StyleId) -> voi
 	for si: float in [-1.0, 0.0, 1.0]:
 		var n_lock := _add_taper_cyl(style_ornament_root, 0.004, 0.038, 0.130, Vector3(si * 0.095, 0.275, -0.210), _hair_mat)
 		n_lock.rotation_degrees = Vector3(-60.0, si * 18.0, -si * 16.0)
-
-	# Subtle style signature head accents that layer cleanly with accessories
-	if style_id == CharacterStyleData.StyleId.BRAWLER:
-		for si: float in [-1.0, 1.0]:
-			var sp := _add_taper_cyl(style_ornament_root, 0.005, 0.044, 0.125, Vector3(si * 0.11, 0.42, -0.14), _hair_mat)
-			sp.rotation_degrees = Vector3(-42.0, si * 18.0, -si * 22.0)
-	elif style_id == CharacterStyleData.StyleId.SPY:
-		var fringe := _add_taper_cyl(style_ornament_root, 0.005, 0.042, 0.088, Vector3(-0.115, 0.375, 0.165), _hair_mat)
-		fringe.rotation_degrees = Vector3(114.0, -18.0, -24.0)
-	elif style_id == CharacterStyleData.StyleId.ESPER:
-		var halo := MeshInstance3D.new()
-		halo.mesh = _get_cached_torus(0.19, 0.23)
-		halo.position = Vector3(0.0, 0.66, -0.02)
-		halo.material_override = _get_cached_unshaded_mat("glb_esper_halo", Color(0.84, 0.56, 1.0), Color(0.68, 0.30, 0.96), 1.55)
-		style_ornament_root.add_child(halo)
-	elif style_id == CharacterStyleData.StyleId.WIND_SAMURAI:
-		var tuft := _add_taper_cyl(style_ornament_root, 0.005, 0.042, 0.145, Vector3(0.0, 0.405, -0.22), _hair_mat)
-		tuft.rotation_degrees = Vector3(-56.0, 0.0, 0.0)
+	# Pure mercenary system: legacy Brawler/Spy/Esper/Samurai style ornaments removed so no halo/goggle/tuft clashes with mercenaries.
 
 
 func _apply_style_uniforms_only(style_id: CharacterStyleData.StyleId, style_cfg: Dictionary) -> void:
@@ -1627,23 +1610,6 @@ func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictio
 	if _use_glb_model:
 		if not _is_vroid_or_external_mesh:
 			_build_glb_anime_face_and_hair(style_id)
-	else:
-		match style_id:
-			CharacterStyleData.StyleId.SPY:
-				var scarf_mat := _make_ephemeral_toon(Color(0.92, 0.16, 0.30))
-				_add_taper_cyl(style_ornament_root, 0.22, 0.25, 0.10, Vector3(0.0, 0.03, 0.0), scarf_mat)
-				var s_tail := _add_taper_cyl(style_ornament_root, 0.07, 0.025, 0.44, Vector3(0.06, -0.06, -0.28), scarf_mat)
-				s_tail.rotation_degrees = Vector3(-58.0, 0.0, -12.0)
-			CharacterStyleData.StyleId.ESPER:
-				var halo := MeshInstance3D.new()
-				halo.mesh = _get_cached_torus(0.22, 0.27)
-				halo.position = Vector3(0.0, 0.72, 0.0)
-				halo.material_override = _get_cached_unshaded_mat("prim_esper_halo", Color(0.88, 0.55, 1.0), Color(0.75, 0.32, 1.0), 1.65)
-				style_ornament_root.add_child(halo)
-			CharacterStyleData.StyleId.WIND_SAMURAI:
-				var pony_mat := _make_ephemeral_toon(Color(0.12, 0.16, 0.24))
-				var pony := _add_taper_cyl(style_ornament_root, 0.015, 0.072, 0.34, Vector3(0.0, 0.30, -0.34), pony_mat)
-				pony.rotation_degrees = Vector3(-118.0, 0.0, 0.0)
 	_disable_shadows_recursive(style_ornament_root)
 
 func trigger_hit_flash(duration: float = 0.09) -> void:
@@ -2811,6 +2777,21 @@ func _make_emissive_awakening_mat(col: Color, alpha: float = 0.88, energy: float
 func get_awakening_rig_scale() -> float:
 	return _awakening_rig_scale
 
+static func _acc_provides_own_full_hair(acc_id: int) -> bool:
+	return acc_id in [
+		CharacterStyleData.AccessoryId.CYBER_BLADE,
+		CharacterStyleData.AccessoryId.LIGHTNING_CLAW,
+		CharacterStyleData.AccessoryId.WIND_KATANA,
+		CharacterStyleData.AccessoryId.RASENGAN_SCROLL,
+		CharacterStyleData.AccessoryId.ADMIRAL_ICE,
+		CharacterStyleData.AccessoryId.ADMIRAL_LIGHT,
+		CharacterStyleData.AccessoryId.OP_SHANKS,
+		CharacterStyleData.AccessoryId.NARUTO_PAIN,
+		CharacterStyleData.AccessoryId.LOL_YASUO,
+		CharacterStyleData.AccessoryId.LOL_ZED,
+		CharacterStyleData.AccessoryId.LOL_LUX,
+	]
+
 func _set_human_body_visible(vis: bool) -> void:
 	if _glb_root:
 		_glb_root.visible = vis
@@ -2819,7 +2800,7 @@ func _set_human_body_visible(vis: bool) -> void:
 	if head_pivot:
 		head_pivot.visible = vis
 	if style_ornament_root:
-		style_ornament_root.visible = (vis and not _is_vroid_or_external_mesh and _active_acc_id != CharacterStyleData.AccessoryId.LOL_ZED)
+		style_ornament_root.visible = (vis and not _is_vroid_or_external_mesh and not _acc_provides_own_full_hair(_active_acc_id))
 	if accessory_head_attach:
 		accessory_head_attach.visible = vis
 	if accessory_back_attach:
@@ -2851,7 +2832,7 @@ func apply_accessory_visuals(acc_id: int, acc_col: Color, held_item_visual: Node
 	build()
 	_active_acc_id = acc_id
 	if style_ornament_root != null and (_glb_root == null or _glb_root.visible):
-		style_ornament_root.visible = (not _is_vroid_or_external_mesh and _active_acc_id != CharacterStyleData.AccessoryId.LOL_ZED)
+		style_ornament_root.visible = (not _is_vroid_or_external_mesh and not _acc_provides_own_full_hair(_active_acc_id))
 	if _face_patch_mesh_inst != null:
 		_face_patch_mesh_inst.material_override = RIG_BUILDER.get_cached_face_mat(_get_face_tex_path_for_accessory(acc_id))
 	if _awakening_form == "" and not _saved_style_cfg.is_empty():
