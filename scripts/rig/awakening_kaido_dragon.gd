@@ -785,8 +785,8 @@ static func animate(
 	var aid: String = attack_id.to_lower()
 
 	# --- Target transforms (default: IDLE 0 - living, breathing, S-coiling Eastern dragon) ---
-	var root_pos := Vector3(fig_wave * 0.24, 0.14 + hover_wave * 0.18, fig_cos * 0.10)
-	var root_rot := Vector3(0.06 + hover_wave * 0.10, fig_wave * 0.28, fig_cos * 0.18)
+	var root_pos := Vector3(fig_wave * 0.20, 0.08 + hover_wave * 0.14, fig_cos * 0.08)
+	var root_rot := Vector3(0.06 + hover_wave * 0.09, fig_wave * 0.26, fig_cos * 0.16)
 
 	var n0_rot := Vector3(0.10 + hover_wave * 0.16, sin(t * 2.1 - 0.5) * 0.24, fig_wave * 0.08)
 	var n1_rot := Vector3(-0.08 + sin(t * 2.4 - 0.9) * 0.18, sin(t * 2.1 - 1.2) * 0.28, fig_cos * 0.10)
@@ -1380,9 +1380,10 @@ static func animate(
 		cloud_speed = 5.4 * spd_c
 		cloud_spread = 1.22
 
-	# --- Apply Smooth Interpolations ---
+	# --- Apply Smooth Interpolations (global -0.30Y / -0.34Z anchors dragon chest squarely onto real hurtbox!) ---
 	if is_instance_valid(dragon_root):
-		dragon_root.position = dragon_root.position.lerp(root_pos, blend)
+		var grounded_offset := Vector3(0.0, 0.0, -0.22) if state == 10 else Vector3(0.0, -0.30, -0.34)
+		dragon_root.position = dragon_root.position.lerp(root_pos + grounded_offset, blend)
 		if keep_spin_angle:
 			dragon_root.rotation = dragon_root.rotation.lerp(root_rot, blend)
 		else:

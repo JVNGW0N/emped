@@ -822,11 +822,11 @@ func _run_all() -> void:
 	player.try_special_skill() # Low MP must NOT cancel active C1!
 	var stayed_c1 := str(player._active_move.get("id", "")) == "c1"
 	var got_feedback := player._no_mp_feedback_cd > 0.0
-	await _step(36)
+	await _step(54)
 	player.mp = 5.0
 	player.try_special_skill() # From neutral with low MP -> explicit misfire (not silent idle, not real ult)
 	var misfire_ok := str(player._active_move.get("id", "")) == "mp_misfire"
-	await _step(25)
+	await _step(38)
 	player._combo_step = 0
 	player._combo_kind = ""
 	player._combo_reset_timer = 0.0
@@ -1020,7 +1020,7 @@ func _run_all() -> void:
 	player.equip_accessory(CharacterStyleData.AccessoryId.WIND_KATANA)
 	var wind_c4 := player._get_accessory_basic_move(player.style_cfg["c_combo"][3], "c", 3)
 	var zoro_x_chain := player._get_x_combo_chain()
-	var zoro_ok := bool(wind_c4.get("opens_chase", false)) and bool(zoro_x_chain[2].get("causes_bounce", false)) and float(zoro_x_chain[2].get("kb_horiz", 0.0)) >= 14.0
+	var zoro_ok := bool(wind_c4.get("opens_chase", false)) and bool(zoro_x_chain[2].get("causes_bounce", false)) and float(zoro_x_chain[2].get("kb_horiz", 0.0)) >= 5.5
 
 	player.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
 	player.equip_accessory(CharacterStyleData.AccessoryId.OP_KAIDO)
@@ -1036,7 +1036,7 @@ func _run_all() -> void:
 	player.equip_accessory(CharacterStyleData.AccessoryId.LOL_LEESIN)
 	var ls_c5 := player._get_accessory_basic_move(player.style_cfg["c_combo"][4], "c", 4)
 	var ls_dx := player._get_accessory_basic_move(player.style_cfg["d_x"], "d_x", 0)
-	var leesin_ok := bool(ls_c5.get("opens_chase", false)) and float(ls_c5.get("kb_horiz", 0.0)) >= 12.0 and bool(ls_dx.get("opens_chase", false)) and float(ls_dx.get("kb_vert", 0.0)) >= 9.0 and float(ls_dx.get("kb_horiz", 0.0)) <= 1.5
+	var leesin_ok := bool(ls_c5.get("opens_chase", false)) and float(ls_c5.get("kb_horiz", 0.0)) >= 5.0 and bool(ls_dx.get("opens_chase", false)) and float(ls_dx.get("kb_vert", 0.0)) >= 8.4 and float(ls_dx.get("kb_horiz", 0.0)) <= 1.0
 
 	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
 	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
@@ -1550,8 +1550,8 @@ func _run_all() -> void:
 	player.training_infinite_mp = false
 	enemy.training_infinite_mp = false
 	var tempo_ok: bool = (
-		is_equal_approx(FighterBase.BASE_SPEED, 5.5)
-		and is_equal_approx(FighterBase.DASH_SPEED_MULT, 1.46)
+		is_equal_approx(FighterBase.BASE_SPEED, 4.65)
+		and is_equal_approx(FighterBase.DASH_SPEED_MULT, 1.38)
 		and is_equal_approx(player.max_hp, CharacterStyleData.get_mercenary_archetype_hp(int(player.accessory_id)))
 	)
 	var band_failures := []
@@ -1836,7 +1836,8 @@ func _run_all() -> void:
 	var proj_dodge_ok := true
 	var proj_err := ""
 	for pacc in proj_zx_accs:
-		for pr in main.projectiles_node.get_children():
+		for pr in main.projectiles_node.get_children().duplicate():
+			main.projectiles_node.remove_child(pr)
 			pr.queue_free()
 		player.reset_for_match(Vector3(-3.25, 0.05, 0.0), Vector3.RIGHT)
 		enemy.reset_for_match(Vector3(3.25, 0.05, 0.0), Vector3.LEFT)
@@ -1850,8 +1851,11 @@ func _run_all() -> void:
 		player.aim_cursor_pos = enemy.global_position
 		player.mp = 100.0
 		player.try_aim_strong()
-		# At 8 frames (~0.13s), projectile must NOT have instantaneously hit 6.5m enemy; then sidestep 2.8m laterally!
-		await _step(8)
+		# Wait until projectile spawns (with deliberate Wave 16 windup tempo), ensuring it did NOT hit instantaneously; then sidestep!
+		for _ps in 22:
+			await _step(1)
+			if main.projectiles_node.get_child_count() >= 1:
+				break
 		if enemy.hp < 299.9:
 			proj_dodge_ok = false
 			proj_err += "[instant_proj acc=%d] " % int(pacc)
@@ -1953,7 +1957,7 @@ func _run_all() -> void:
 		and enemy._hitstun_timer <= 0.90
 		and enemy.knockback_vel.length() <= 0.65
 	)
-	for _f in 35:
+	for _f in 60:
 		await _step(1)
 		if player.attack_phase_name == "recovery":
 			saw_recovery = true
@@ -1966,7 +1970,7 @@ func _run_all() -> void:
 	await _step(3)
 	player.mp = 100.0
 	player.try_aim_strong()
-	await _step(14)
+	await _step(20)
 	var shanks_haki_kneel := (enemy.hit_reaction_kind == "kneel" and not enemy._pending_knockdown and enemy.knockback_vel.length() <= 0.65)
 	_assert(
 		x1_kneel_ok and saw_windup and saw_active and saw_recovery and phase_idle_clear and shanks_haki_kneel,
@@ -1986,7 +1990,7 @@ func _run_all() -> void:
 	await _step(3)
 	player.try_weak_attack()
 	var saw_luffy_stretch := false
-	for _f in 22:
+	for _f in 36:
 		await _step(1)
 		if player.active_rubber_stretch_len > 1.2:
 			saw_luffy_stretch = true

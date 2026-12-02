@@ -2089,8 +2089,8 @@ func _update_glb_pose(
 					clip_name = _pick_anim(ANIM_ATK_SWORD, "atk_sword")
 				else:
 					clip_name = _pick_anim(ANIM_ATK_CROSS, "atk_cross")
-				blend = 0.05
-				speed = 2.30 if (resolved_style == "jab_left" or resolved_style == "cross_right") else 1.40
+				blend = 0.07
+				speed = 1.24 if (resolved_style == "jab_left" or resolved_style == "cross_right") else 1.04
 				restart = (_prev_state != 4 or _prev_attack_id != attack_id)
 			_:
 				clip_name = _pick_anim(ANIM_IDLE_DEFAULT, "idle")
@@ -2100,9 +2100,9 @@ func _update_glb_pose(
 	if clip_name.begins_with("ual2/"):
 		match clip_name:
 			"ual2/Sword_Heavy_Combo":
-				speed = 3.15
+				speed = 1.65
 			"ual2/Sword_Regular_C":
-				speed = 2.45
+				speed = 1.45
 			"ual2/Sword_Dash":
 				speed = 2.35
 			"ual2/OverhandThrow":

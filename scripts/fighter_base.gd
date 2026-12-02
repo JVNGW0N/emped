@@ -26,9 +26,9 @@ enum State {
 	AIMING,
 }
 
-const BASE_SPEED := 5.5
-const DASH_SPEED_MULT := 1.46
-const ATTACK_TEMPO_SCALE := 1.14
+const BASE_SPEED := 4.65
+const DASH_SPEED_MULT := 1.38
+const ATTACK_TEMPO_SCALE := 1.48
 const PROJ_SPEED_SCALE := 0.80
 const HITSTOP_MAX_CAP := 0.24
 const IPS_MAX_HITS := 5
@@ -4288,12 +4288,16 @@ func _get_x_combo_chain() -> Array:
 	if custom_lab_active:
 		return base_x_list.duplicate(true)
 	var acc_col: Color = accessory_cfg.get("color", Color.WHITE)
+	var out: Array = []
 	if _has_acc_move_method("get_x_combo_chain"):
 		var scr: Script = ACC_BASIC_MOVES
-		return scr.call("get_x_combo_chain", base_x_list, int(accessory_id), is_awakened, awakening_stage, acc_col)
-	var out: Array = []
-	for i in base_x_list.size():
-		out.append(ACC_BASIC_MOVES.customize_move(base_x_list[i], int(accessory_id), "x", i, is_awakened, awakening_stage, acc_col))
+		out = scr.call("get_x_combo_chain", base_x_list, int(accessory_id), is_awakened, awakening_stage, acc_col)
+	else:
+		for i in base_x_list.size():
+			out.append(ACC_BASIC_MOVES.customize_move(base_x_list[i], int(accessory_id), "x", i, is_awakened, awakening_stage, acc_col))
+	var cnt := out.size()
+	for i in cnt:
+		out[i] = _apply_flagship_move_tuning(out[i], "x", i, cnt)
 	return out
 
 func _apply_flagship_move_tuning(raw_mv: Dictionary, kind: String, step: int, c_chain_size: int = -1) -> Dictionary:
@@ -4308,41 +4312,41 @@ func _apply_flagship_move_tuning(raw_mv: Dictionary, kind: String, step: int, c_
 		"c":
 			if step <= 2:
 				if bool(mv.get("kneel_stagger", false)):
-					mv["kb_horiz"] = minf(float(mv.get("kb_horiz", 0.50)), 0.55)
-					mv["hitstun"] = clampf(float(mv.get("hitstun", 0.78)), 0.72, 0.88)
+					mv["kb_horiz"] = minf(float(mv.get("kb_horiz", 0.30)), 0.35)
+					mv["hitstun"] = clampf(float(mv.get("hitstun", 0.80)), 0.74, 0.90)
 				else:
-					mv["kb_horiz"] = clampf(minf(float(mv.get("kb_horiz", 0.75)), float(prof.get("c_sticky_kbh", 0.75))), 0.50, 1.40)
-					mv["hitstun"] = maxf(float(mv.get("hitstun", 0.48)), float(prof.get("c_hitstun_min", 0.52)) + float(step) * 0.03)
+					mv["kb_horiz"] = clampf(minf(float(mv.get("kb_horiz", 0.45)), float(prof.get("c_sticky_kbh", 0.45))), 0.22, 0.55)
+					mv["hitstun"] = maxf(float(mv.get("hitstun", 0.54)), float(prof.get("c_hitstun_min", 0.56)) + float(step) * 0.03)
 				mv["kb_vert"] = 0.0
 				mv["causes_knockdown"] = false
-				var sp_m := float(prof.get("c_speed_mult", 0.92))
+				var sp_m := clampf(float(prof.get("c_speed_mult", 1.0)), 0.95, 1.15)
 				if accessory_id != CharacterStyleData.AccessoryId.OP_KAIDO:
-					mv["windup"] = clampf(float(mv.get("windup", 0.08)) * sp_m, 0.048, 0.16)
-				mv["recovery"] = clampf(float(mv.get("recovery", 0.22)) * lerpf(sp_m, 1.0, 0.45), 0.19, 0.28)
+					mv["windup"] = clampf(float(mv.get("windup", 0.09)) * sp_m, 0.080, 0.16)
+				mv["recovery"] = clampf(float(mv.get("recovery", 0.24)) * lerpf(sp_m, 1.0, 0.45), 0.22, 0.32)
 			elif step == 3 and total_c >= 5:
 				if not bool(mv.get("opens_chase", false)) or accessory_id != CharacterStyleData.AccessoryId.LOL_YASUO:
-					mv["kb_horiz"] = clampf(float(mv.get("kb_horiz", 1.2)), 0.50, 1.55)
+					mv["kb_horiz"] = clampf(float(mv.get("kb_horiz", 0.50)), 0.28, 0.60)
 					mv["kb_vert"] = 0.0
 				mv["causes_knockdown"] = false
-				mv["hitstun"] = maxf(float(mv.get("hitstun", 0.52)), 0.58)
-				mv["recovery"] = clampf(float(mv.get("recovery", 0.24)), 0.20, 0.30)
+				mv["hitstun"] = maxf(float(mv.get("hitstun", 0.56)), 0.62)
+				mv["recovery"] = clampf(float(mv.get("recovery", 0.26)), 0.22, 0.32)
 			else:
-				mv["kb_horiz"] = clampf(float(prof.get("c_finisher_kbh", 13.0)), 10.5, 14.5)
-				mv["kb_vert"] = maxf(float(mv.get("kb_vert", 2.0)), float(prof.get("c_finisher_kbv", 4.8)))
+				mv["kb_horiz"] = clampf(float(prof.get("c_finisher_kbh", 6.0)), 5.2, 6.6)
+				mv["kb_vert"] = clampf(float(prof.get("c_finisher_kbv", 3.6)), 3.2, 4.0)
 				mv["causes_knockdown"] = true
 				mv["causes_bounce"] = bool(prof.get("c_finisher_bounce", true))
-				mv["bounce_vy"] = float(prof.get("bounce_vy", 8.0))
+				mv["bounce_vy"] = float(prof.get("bounce_vy", 7.8))
 				mv["hitstop_bonus"] = float(prof.get("finisher_hitstop_bonus", 0.018))
 		"cx_branch":
-			mv["windup"] = float(prof.get("cx_windup", 0.085))
+			mv["windup"] = maxf(float(prof.get("cx_windup", 0.095)), 0.090)
 			mv["active"] = 0.18
-			mv["recovery"] = float(prof.get("cx_recovery", 0.24))
-			mv["kb_horiz"] = clampf(float(prof.get("cx_kbh", 1.0)), 0.70, 1.40)
-			mv["kb_vert"] = clampf(float(prof.get("cx_kbv", 9.8)), 9.2, 10.4)
-			mv["hitstun"] = float(prof.get("cx_hitstun", 0.98))
+			mv["recovery"] = maxf(float(prof.get("cx_recovery", 0.26)), 0.24)
+			mv["kb_horiz"] = clampf(float(prof.get("cx_kbh", 0.42)), 0.28, 0.55)
+			mv["kb_vert"] = clampf(float(prof.get("cx_kbv", 8.8)), 8.4, 9.2)
+			mv["hitstun"] = float(prof.get("cx_hitstun", 1.02))
 			mv["opens_chase"] = true
 			mv["causes_bounce"] = bool(prof.get("cx_bounce", false))
-			mv["bounce_vy"] = float(prof.get("bounce_vy", 8.2))
+			mv["bounce_vy"] = float(prof.get("bounce_vy", 8.0))
 			mv["hitstop_bonus"] = float(prof.get("heavy_hitstop_bonus", 0.014))
 			if bool(prof.get("cx_breaks_guard_awk", false)) and is_awakened:
 				mv["breaks_guard"] = true
@@ -4350,51 +4354,57 @@ func _apply_flagship_move_tuning(raw_mv: Dictionary, kind: String, step: int, c_
 			if not bool(prof.get("tune_x_chain", true)):
 				return mv
 			if step == 0:
-				mv["kb_horiz"] = 0.50
+				mv["kb_horiz"] = 0.28
 				mv["kb_vert"] = 0.0
-				mv["hitstun"] = clampf(float(mv.get("hitstun", 0.80)), 0.72, 0.88)
+				mv["hitstun"] = clampf(float(mv.get("hitstun", 0.82)), 0.74, 0.90)
 				mv["fighter_hit_reaction"] = "kneel"
 				mv["kneel_stagger"] = true
 				mv["causes_knockdown"] = false
-				mv["hitstop_bonus"] = float(prof.get("heavy_hitstop_bonus", 0.012))
+				mv["hitstop_bonus"] = float(prof.get("heavy_hitstop_bonus", 0.014))
 			elif step == 1:
-				mv["kb_horiz"] = clampf(float(mv.get("kb_horiz", 1.0)), 0.70, 1.40)
-				mv["kb_vert"] = clampf(float(prof.get("cx_kbv", 9.8)), 9.2, 10.4)
-				mv["hitstun"] = maxf(float(mv.get("hitstun", 0.98)), 1.00)
+				mv["kb_horiz"] = clampf(float(mv.get("kb_horiz", 0.42)), 0.28, 0.55)
+				mv["kb_vert"] = clampf(float(prof.get("cx_kbv", 8.8)), 8.4, 9.2)
+				mv["hitstun"] = maxf(float(mv.get("hitstun", 1.02)), 1.02)
 				mv["opens_chase"] = true
+				mv["causes_knockdown"] = false
 				mv["hitstop_bonus"] = float(prof.get("heavy_hitstop_bonus", 0.014))
 			else:
-				mv["kb_horiz"] = clampf(float(prof.get("x3_kbh", 13.8)), 10.5, 14.5)
-				mv["kb_vert"] = maxf(float(mv.get("kb_vert", 4.4)), float(prof.get("x3_kbv", 5.2)))
+				mv["kb_horiz"] = clampf(float(prof.get("x3_kbh", 6.6)), 5.8, 7.2)
+				mv["kb_vert"] = clampf(float(prof.get("x3_kbv", 3.8)), 3.4, 4.4)
 				mv["causes_knockdown"] = true
 				mv["causes_bounce"] = true
-				mv["bounce_vy"] = float(prof.get("bounce_vy", 8.0))
+				mv["bounce_vy"] = float(prof.get("bounce_vy", 7.8))
 				mv["hitstop_bonus"] = float(prof.get("finisher_hitstop_bonus", 0.020))
 		"d_c":
 			mv["causes_knockdown"] = false
-			mv["kb_horiz"] = clampf(float(prof.get("dc_kbh", 0.54)), 0.45, 0.60)
+			mv["kb_horiz"] = clampf(float(prof.get("dc_kbh", 0.36)), 0.26, 0.45)
 			mv["kb_vert"] = 0.0
-			mv["hitstun"] = clampf(float(prof.get("dc_hitstun", 0.78)), 0.72, 0.88)
+			mv["hitstun"] = clampf(float(prof.get("dc_hitstun", 0.80)), 0.74, 0.90)
 			mv["fighter_hit_reaction"] = "kneel"
 			mv["kneel_stagger"] = true
-			mv["windup"] = minf(float(mv.get("windup", 0.08)), float(prof.get("dc_windup", 0.066)))
-			mv["recovery"] = clampf(float(mv.get("recovery", 0.24)), 0.21, 0.28)
+			mv["windup"] = clampf(float(mv.get("windup", 0.095)), 0.085, 0.14)
+			mv["recovery"] = clampf(float(mv.get("recovery", 0.26)), 0.23, 0.30)
 		"d_x":
-			mv["kb_horiz"] = clampf(float(prof.get("dx_kbh", 1.1)), 0.70, 1.40)
-			mv["kb_vert"] = clampf(float(prof.get("dx_kbv", 9.8)), 9.2, 10.4)
+			mv["kb_horiz"] = clampf(float(prof.get("dx_kbh", 0.45)), 0.30, 0.60)
+			mv["kb_vert"] = clampf(float(prof.get("dx_kbv", 9.0)), 8.6, 9.4)
 			mv["opens_chase"] = true
 			mv["causes_knockdown"] = false
 			mv["causes_bounce"] = false
-			mv["hitstun"] = maxf(float(mv.get("hitstun", 0.96)), 0.94)
+			mv["hitstun"] = maxf(float(mv.get("hitstun", 0.98)), 0.98)
 			mv["hitstop_bonus"] = float(prof.get("heavy_hitstop_bonus", 0.015))
+		"air_c":
+			mv["causes_knockdown"] = false
+			mv["kb_horiz"] = 0.55
+			mv["kb_vert"] = 2.6
+			mv["hitstun"] = maxf(float(mv.get("hitstun", 0.56)), 0.56)
 		"air_x":
 			mv["causes_knockdown"] = true
 			mv["causes_bounce"] = true
-			mv["bounce_vy"] = float(prof.get("air_x_bounce_vy", 8.3))
-			mv["kb_horiz"] = clampf(float(prof.get("air_x_kbh", 1.5)), 0.50, 1.80)
+			mv["bounce_vy"] = float(prof.get("air_x_bounce_vy", 8.0))
+			mv["kb_horiz"] = clampf(float(prof.get("air_x_kbh", 0.65)), 0.35, 0.85)
 			mv["kb_vert"] = -5.5
-			mv["hitstun"] = float(prof.get("air_x_hitstun", 0.84))
-			mv["recovery"] = clampf(float(mv.get("recovery", 0.28)), 0.23, 0.32)
+			mv["hitstun"] = float(prof.get("air_x_hitstun", 0.86))
+			mv["recovery"] = clampf(float(mv.get("recovery", 0.28)), 0.24, 0.34)
 			mv["hitstop_bonus"] = float(prof.get("heavy_hitstop_bonus", 0.016))
 	return mv
 
@@ -4418,12 +4428,12 @@ func _is_cancelable_for_special(is_ultimate_special: bool) -> bool:
 
 func _get_attack_timings() -> Vector3:
 	if _active_move.is_empty():
-		return Vector3(0.11, 0.15, 0.23)
-	var spd_mult: float = maxf(float(style_cfg.get("atk_speed_mult", 1.0)) * (1.0 + pve_cdr * 0.45), 0.25)
+		return Vector3(0.14, 0.18, 0.28)
+	var spd_mult: float = clampf(float(style_cfg.get("atk_speed_mult", 1.0)) * (1.0 + pve_cdr * 0.35), 0.35, 1.05)
 	return Vector3(
-		(float(_active_move.get("windup", 0.1)) * ATTACK_TEMPO_SCALE) / spd_mult,
-		float(_active_move.get("active", 0.15)) / spd_mult,
-		(float(_active_move.get("recovery", 0.2)) * ATTACK_TEMPO_SCALE) / spd_mult
+		maxf((float(_active_move.get("windup", 0.10)) * ATTACK_TEMPO_SCALE) / spd_mult, 0.105),
+		(float(_active_move.get("active", 0.15)) * 1.20) / spd_mult,
+		maxf((float(_active_move.get("recovery", 0.22)) * ATTACK_TEMPO_SCALE) / spd_mult, 0.24)
 	)
 
 func _is_just_frame_window_open() -> bool:
@@ -6943,7 +6953,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		VfxHelper.spawn_rubber_arm(vfx_parent, p_origin, facing_dir, maxf(1.5, r_len - r_fwd), 0.44, 0.28)
 		VfxHelper.spawn_shockwave_ring_exact(vfx_parent, p_origin + facing_dir * 1.1, Color(1.0, 0.26, 0.28), r_wid, 0.20)
 		SfxHelper.play(vfx_parent, "dash", -5.0, 1.35)
-		_perform_line_pierce(r_len, r_wid, float(_active_move.get("damage", 5.2)), 16.0, 3.8, 0.68, Color(0.96, 0.18, 0.24), false, true)
+		_perform_line_pierce(r_len, r_wid, float(_active_move.get("damage", 5.2)), float(_active_move.get("kb_horiz", 3.8)), float(_active_move.get("kb_vert", 1.4)), float(_active_move.get("hitstun", 0.72)), Color(0.96, 0.18, 0.24), false, false)
 		return
 
 	if _special_mode == "aim_rubber_bazooka":
@@ -6963,7 +6973,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 		if camera_rig:
 			camera_rig.add_shake(0.65)
 			camera_rig.add_fov_punch(5.0)
-		_perform_line_pierce(rb_len, rb_wid, float(_active_move.get("damage", 6.2)), 23.0, 6.5, 0.92, Color(0.96, 0.18, 0.24), true, true)
+		_perform_line_pierce(rb_len, rb_wid, float(_active_move.get("damage", 6.2)), float(_active_move.get("kb_horiz", 8.2)), float(_active_move.get("kb_vert", 4.2)), float(_active_move.get("hitstun", 0.90)), Color(0.96, 0.18, 0.24), true, true)
 		return
 
 	if _special_mode == "aim_hiraishin":
@@ -7145,7 +7155,7 @@ func _handle_active_frames(windup: float, active: float) -> void:
 				_spawn_move_projectile()
 		elif is_awakened and accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO:
 			_spawn_move_projectile()
-			_perform_move_basic_hit(true, float(_active_move.get("damage", 4.5)), float(_active_move.get("kb_horiz", 12.0)), float(_active_move.get("kb_vert", 4.0)), float(_active_move.get("hitstun", 0.65)), false, _active_move.get("fx_color", Color.PURPLE), false, false, c_bounce, b_vy)
+			_perform_move_basic_hit(true, float(_active_move.get("damage", 4.0)), float(_active_move.get("kb_horiz", 0.55)), float(_active_move.get("kb_vert", 0.0)), float(_active_move.get("hitstun", 0.65)), false, _active_move.get("fx_color", Color.PURPLE), false, false, c_bounce, b_vy)
 		elif _special_mode == "":
 			var melee_hit := _perform_move_basic_hit(true, _active_move["damage"], _active_move["kb_horiz"], _active_move["kb_vert"], _active_move["hitstun"], _active_move["opens_chase"], _active_move["fx_color"], breaks_g, kd, c_bounce, b_vy)
 			if not melee_hit:
@@ -7237,7 +7247,7 @@ func _perform_move_basic_hit(
 			facing_dir,
 			float(gm["center_offset"]),
 			float(gm["eff_radius"]),
-			float(gm.get("arc_dot", 0.15)),
+			float(gm.get("arc_dot", 0.22)),
 			dmg,
 			kbh,
 			kbv,
@@ -7250,7 +7260,9 @@ func _perform_move_basic_hit(
 			0.0,
 			c_bounce,
 			b_vy,
-			false
+			false,
+			float(gm.get("half_width", 0.62)),
+			float(gm.get("reach_len", 1.95))
 		)
 	else:
 		var reach_mult: float = 1.0 if _special_mode == "bat_swing" else float(style_cfg.get("reach_mult", 1.0))
@@ -7481,19 +7493,19 @@ func _get_move_hitbox_metrics(move: Dictionary, mode_override: String = "") -> D
 				"arc_dot": 0.35,
 			}
 		if move.has("melee_reach"):
-			var mr := float(move.get("melee_reach", 2.0))
-			var mw := float(move.get("melee_width", clampf(mr * 0.36, 0.58, 0.85)))
-			var ma := float(move.get("melee_arc_dot", 0.15))
-			var eff_r := maxf(mw, mr * 0.52)
-			var c_off := maxf(0.25, mr - eff_r)
+			var mr := float(move.get("melee_reach", 1.90))
+			var mw := float(move.get("melee_width", clampf(mr * 0.30, 0.52, 0.68)))
+			var ma := float(move.get("melee_arc_dot", 0.22))
+			var eff_r := maxf(mw, mr * 0.38)
+			var c_off := maxf(0.28, mr - eff_r)
 			return {
 				"shape": "melee",
 				"raw_radius": mr,
 				"center_offset": c_off,
 				"eff_radius": eff_r,
-				"reach_len": c_off + eff_r,
-				"half_width": eff_r,
-				"length": c_off + eff_r,
+				"reach_len": mr,
+				"half_width": mw,
+				"length": mr,
 				"aim_default": 0.0,
 				"center_mode": "front",
 				"arc_dot": ma,
@@ -7679,12 +7691,15 @@ func _perform_melee_check_origin(
 	inflict_freeze: float = 0.0,
 	causes_bounce: bool = false,
 	bounce_vy: float = 8.0,
-	allow_360: bool = false
+	allow_360: bool = false,
+	capsule_half_width: float = -1.0,
+	capsule_reach_len: float = -1.0
 ) -> bool:
 	var dir_use := Vector3(fwd_dir.x, 0.0, fwd_dir.z)
 	dir_use = dir_use.normalized() if dir_use.length_squared() > 0.0001 else facing_dir
 	var hit_origin := origin_pos + Vector3(0.0, 0.9, 0.0) + dir_use * center_off
 	var hit_any := false
+	var use_swept_capsule := (capsule_reach_len > 0.0 and capsule_half_width > 0.0 and not allow_360)
 
 	for node in get_tree().get_nodes_in_group("fighters").duplicate():
 		if node == self or not is_instance_valid(node) or is_allied_with(node):
@@ -7692,12 +7707,27 @@ func _perform_melee_check_origin(
 		var target := node as FighterBase
 		if target == null or target.is_dead_or_respawning:
 			continue
+		var target_dragon_bonus := 0.65 if (target.is_awakened and target.awakening_stage == 1 and target.accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO) else 0.0
 		var flat_to_t := Vector3(target.global_position.x - origin_pos.x, 0.0, target.global_position.z - origin_pos.z)
 		var flat_d := flat_to_t.length()
-		if not allow_360 and flat_d > 0.60 and dir_use.dot(flat_to_t / flat_d) < arc_dot:
-			continue
-		var target_center := target.global_position + Vector3(0.0, 0.9, 0.0)
-		if hit_origin.distance_to(target_center) <= eff_radius:
+		var hit_ok := false
+		if use_swept_capsule:
+			var dy := absf(target.global_position.y - origin_pos.y)
+			if dy <= 1.48 + target_dragon_bonus * 0.5:
+				var fwd_proj := flat_to_t.dot(dir_use)
+				if fwd_proj >= -0.10 - target_dragon_bonus * 0.35 and fwd_proj <= capsule_reach_len + 0.14 + target_dragon_bonus:
+					var clamped_t := clampf(fwd_proj, 0.12, maxf(0.35, capsule_reach_len - 0.10))
+					var closest_pt := dir_use * clamped_t
+					var lat_d := (flat_to_t - closest_pt).length()
+					if lat_d <= capsule_half_width + 0.18 + target_dragon_bonus:
+						hit_ok = true
+		else:
+			if not allow_360 and flat_d > 0.55 and dir_use.dot(flat_to_t / flat_d) < arc_dot:
+				continue
+			var target_center := target.global_position + Vector3(0.0, 0.9, 0.0)
+			if hit_origin.distance_to(target_center) <= eff_radius + target_dragon_bonus:
+				hit_ok = true
+		if hit_ok:
 			var kb_dir := (target.global_position - origin_pos)
 			kb_dir.y = 0.0
 			if kb_dir.length_squared() < 0.001:
@@ -8165,12 +8195,12 @@ func receive_hit(
 		final_dmg = final_dmg * float(IPS_DAMAGE_PRORATION[ips_idx]) + jf_bonus_dmg
 		ips_stun_scale = clampf(1.0 - float(eff_combo_idx) * 0.12, 0.45, 1.0)
 		ips_forced_kd = (_victim_combo_hits >= IPS_MAX_HITS) or (_victim_stun_accum > IPS_MAX_STUN_ACCUM)
-		if ips_forced_kd:
+		if ips_forced_kd and not was_frozen:
 			causes_knockdown = true
 			causes_bounce = false
 			opens_chase = false
-			final_kbh = maxf(final_kbh, 14.0)
-			final_kbv = maxf(final_kbv, 5.2)
+			final_kbh = clampf(maxf(final_kbh, 5.8), 5.8, 7.2)
+			final_kbv = maxf(final_kbv, 3.8)
 			_victim_ips_kd_forced = true
 	elif not is_guarding and jf_bonus_dmg > 0.0:
 		final_dmg += jf_bonus_dmg

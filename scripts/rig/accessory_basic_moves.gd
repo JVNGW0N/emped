@@ -618,16 +618,16 @@ static func customize_move(
 					"공중 철봉 내려치기",
 					"뇌명 철봉 낙하!"
 				)
-				_add_stats(mv, 1.5, 0.0, 1.18, 0.0, 0.06)
-				mv["hitstop_bonus"] = 0.022
-				mv["melee_reach"] = 2.35 if (step >= 4 or is_x or is_dx) else (2.25 if step >= 2 else 2.15)
-				mv["melee_width"] = 0.82
-				mv["melee_arc_dot"] = 0.12
+				_add_stats(mv, 1.5, 0.0, 1.24, 0.0, 0.06)
+				mv["hitstop_bonus"] = 0.024
+				mv["melee_reach"] = 2.06 if (step >= 4 or is_x or is_dx) else (1.98 if step >= 2 else 1.88)
+				mv["melee_width"] = 0.66
+				mv["melee_arc_dot"] = 0.25
 				if is_c and step == 1:
 					mv["hits"] = 1
 					mv["fighter_hit_reaction"] = "kneel"
 					mv["kneel_stagger"] = true
-					mv["kb_horiz"] = 0.52
+					mv["kb_horiz"] = 0.35
 					mv["hitstun"] = 0.78
 				elif is_c and step == 2:
 					_apply_multi_hit(mv, 2, 0.0)
@@ -638,13 +638,18 @@ static func customize_move(
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 8.2
 				elif is_x and step >= 1:
-					_tune_launcher(mv, 9.4, 0.86)
+					_tune_launcher(mv, 8.8, 0.88)
 				elif is_dx:
-					_tune_launcher(mv, 9.6, 0.92)
+					_tune_launcher(mv, 8.8, 0.92)
 			mv["hitstop_bonus"] = 0.022 if (not is_c or step >= 1) else 0.014
-			mv["melee_reach"] = float(mv.get("melee_reach", 2.25))
-			mv["melee_width"] = float(mv.get("melee_width", 0.82))
-			mv["melee_arc_dot"] = float(mv.get("melee_arc_dot", 0.12))
+			if is_awakened and awakening_stage == 1:
+				mv["melee_reach"] = 2.48
+				mv["melee_width"] = 0.82
+				mv["melee_arc_dot"] = 0.20
+			else:
+				mv["melee_reach"] = float(mv.get("melee_reach", 1.98))
+				mv["melee_width"] = float(mv.get("melee_width", 0.66))
+				mv["melee_arc_dot"] = float(mv.get("melee_arc_dot", 0.25))
 
 		CSD.AccessoryId.LOL_LEESIN:
 			if is_awakened:
@@ -697,28 +702,28 @@ static func customize_move(
 					"공중 공명 발차기",
 					"폭풍 강하 급습각!"
 				)
-				_add_stats(mv, 2.25, 0.0, 0.76)
+				_add_stats(mv, 2.25, 0.0, 0.94)
 				if is_c and (step == 1 or step == 3):
 					_apply_multi_hit(mv, 2, 0.0)
 				elif is_c and step == 2:
 					mv["hits"] = 1
 					mv["fighter_hit_reaction"] = "kneel"
 					mv["kneel_stagger"] = true
-					mv["kb_horiz"] = 0.50
+					mv["kb_horiz"] = 0.35
 					mv["hitstun"] = 0.76
 				elif is_c and step == 4:
 					mv["opens_chase"] = true
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 7.9
-					mv["kb_horiz"] = 12.8
+					mv["kb_horiz"] = 6.2
 				elif is_x and step == 0:
-					_tune_launcher(mv, 9.2, 0.78)
+					_tune_launcher(mv, 8.8, 0.82)
 				elif is_dx:
-					_tune_launcher(mv, 9.6, 0.92)
+					_tune_launcher(mv, 8.8, 0.92)
 					mv["opens_chase"] = true
-			mv["melee_reach"] = 1.88 if (step >= 4 or is_x or is_dx) else (1.78 if step >= 2 else 1.66)
-			mv["melee_width"] = 0.72
-			mv["melee_arc_dot"] = 0.22
+			mv["melee_reach"] = 1.82 if (step >= 4 or is_x or is_dx) else (1.72 if step >= 2 else 1.62)
+			mv["melee_width"] = 0.56
+			mv["melee_arc_dot"] = 0.28
 			mv["radius"] = minf(float(mv.get("radius", 1.85)), 1.85)
 			if is_c and step <= 1:
 				mv["step_in_impulse"] = maxf(float(mv.get("step_in_impulse", 7.0)), 10.5)
@@ -834,7 +839,7 @@ static func customize_move(
 					"공중 쌍검 참격!",
 					"그림자 급습 낙하!"
 				)
-				_add_stats(mv, 2.15, 0.0, 0.77)
+				_add_stats(mv, 2.15, 0.0, 0.95)
 				if is_c and step == 1:
 					_apply_multi_hit(mv, 2, 0.0)
 				elif is_c and step == 2:
@@ -844,15 +849,15 @@ static func customize_move(
 					mv["causes_bounce"] = true
 					mv["bounce_vy"] = 7.9
 				elif is_x and step == 0:
-					_tune_launcher(mv, 9.0, 0.76)
+					_tune_launcher(mv, 8.6, 0.80)
 				elif is_dc:
 					_apply_multi_hit(mv, 2, 0.0)
 				elif is_dx:
-					_tune_launcher(mv, 9.4, 0.92)
+					_tune_launcher(mv, 8.8, 0.92)
 			mv["spawns_projectile"] = false
-			mv["melee_reach"] = 1.92 if (step >= 3 or is_x or is_dx) else (1.82 if step >= 1 else 1.72)
-			mv["melee_width"] = 0.72
-			mv["melee_arc_dot"] = 0.20
+			mv["melee_reach"] = 1.88 if (step >= 3 or is_x or is_dx) else (1.78 if step >= 1 else 1.68)
+			mv["melee_width"] = 0.58
+			mv["melee_arc_dot"] = 0.25
 			mv["radius"] = minf(float(mv.get("radius", 1.9)), 1.90)
 			if is_c and step <= 1:
 				mv["step_in_impulse"] = maxf(float(mv.get("step_in_impulse", 7.0)), 10.5)
@@ -977,7 +982,7 @@ static func customize_move(
 					_tune_launcher(mv, 9.6, 0.92)
 			mv["hitbox_shape"] = "line_stretch"
 			if is_c:
-				var stretch_table := [2.65, 2.95, 3.25, 3.15, 3.50]
+				var stretch_table := [2.80, 3.05, 3.30, 3.20, 3.55]
 				var limb_table := ["right_arm", "left_arm", "right_leg", "both_arms", "both_arms"]
 				var wid_table := [0.54, 0.58, 0.62, 0.66, 0.70]
 				var ci := clampi(step, 0, 4)

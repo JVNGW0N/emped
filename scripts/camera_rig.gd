@@ -3,10 +3,10 @@ extends Node3D
 
 const IMPACT_SHADER := preload("res://shaders/vfx_impact_frame.gdshader")
 
-@export var follow_speed: float = 11.5
-@export var base_offset: Vector3 = Vector3(0.0, 6.8, 9.6)
-@export var pitch_degrees: float = -31.5
-@export var base_fov: float = 44.0
+@export var follow_speed: float = 10.5
+@export var base_offset: Vector3 = Vector3(0.0, 9.6, 13.0)
+@export var pitch_degrees: float = -35.5
+@export var base_fov: float = 52.0
 
 var targets: Array[Node3D] = []
 var target_a: Node3D
@@ -285,7 +285,7 @@ func _process(delta: float) -> void:
 	var boss_fov_bonus := clampf((_boss_hint_smooth - 1.0) * 2.1, 0.0, 3.8)
 	focus.y += boss_y_lift
 
-	var zoom_extra := clampf((duel_dist - 5.2) * 0.22, 0.0, 3.4) * engage_alpha
+	var zoom_extra := clampf((duel_dist - 5.5) * 0.24, 0.0, 4.2) * engage_alpha
 	var desired_pos := focus + base_offset + Vector3(
 		0.0,
 		zoom_extra * 0.78 + boss_zoom_extra * 0.72 - dramatic_pull * 1.35,

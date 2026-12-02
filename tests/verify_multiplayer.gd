@@ -319,7 +319,7 @@ func _verify_remote_player_fighter() -> void:
 	rf.awakening_gauge = 100.0
 	rf.apply_remote_input({"seq": 4, "mx": 0.0, "mz": 0.0, "dash": false, "guard": false, "aim": false, "acts": ["awaken"]})
 	# Wait for attack recovery so buffered Stage 1 triggers automatically
-	for _i in 35:
+	for _i in 65:
 		await physics_frame
 		if rf.is_awakened and rf.awakening_stage == 1:
 			break
