@@ -2,10 +2,10 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 
 // 3-Tier Cel-Shaded Billowing Smoke Puff with Smooth Alpha Erosion Dissolve
-uniform vec4 lit_color : source_color = vec4(0.96, 0.97, 1.0, 1.0);
-uniform vec4 shadow_color : source_color = vec4(0.56, 0.62, 0.75, 1.0);
-uniform vec4 rim_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
-uniform vec4 ink_color : source_color = vec4(0.16, 0.20, 0.28, 1.0);
+uniform vec4 lit_color : source_color = vec4(0.78, 0.74, 0.68, 1.0);
+uniform vec4 shadow_color : source_color = vec4(0.44, 0.43, 0.48, 1.0);
+uniform vec4 rim_color : source_color = vec4(0.84, 0.81, 0.76, 1.0);
+uniform vec4 ink_color : source_color = vec4(0.18, 0.18, 0.23, 1.0);
 uniform float dissolve : hint_range(0.0, 1.0) = 0.0;
 uniform float wobble : hint_range(0.0, 0.25) = 0.065;
 uniform float seed : hint_range(0.0, 100.0) = 0.0;
@@ -57,25 +57,25 @@ void fragment() {
 	float ndl = dot(normalize(v_world_normal), sun_dir);
 	float light_v = ndl + (n - 0.5) * 0.28;
 
-	vec3 mid_tone = mix(shadow_color.rgb, lit_color.rgb, 0.52);
-	float band1 = smoothstep(-0.26, -0.14, light_v);
-	float band2 = smoothstep(0.14, 0.26, light_v);
+	vec3 mid_tone = mix(shadow_color.rgb, lit_color.rgb, 0.46);
+	float band1 = smoothstep(-0.22, -0.10, light_v);
+	float band2 = smoothstep(0.16, 0.28, light_v);
 	vec3 col = mix(shadow_color.rgb, mid_tone, band1);
 	col = mix(col, lit_color.rgb, band2);
 
-	// Sunlit rim highlight + subtle graphic contour at grazing edge
+	// Sunlit rim highlight + crisp cel contour at grazing edge
 	float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-	float fres = pow(1.0 - ndotv, 2.2);
-	float rim_lit = smoothstep(0.36, 0.54, fres) * smoothstep(-0.10, 0.18, ndl);
-	col = mix(col, rim_color.rgb * 1.10, rim_lit * 0.68);
-	float ink_edge = smoothstep(0.76, 0.90, fres);
-	col = mix(col, ink_color.rgb, ink_edge * 0.30);
+	float fres = pow(1.0 - ndotv, 2.4);
+	float rim_lit = smoothstep(0.42, 0.60, fres) * smoothstep(-0.10, 0.20, ndl);
+	col = mix(col, rim_color.rgb * 0.96, rim_lit * 0.36);
+	float ink_edge = smoothstep(0.72, 0.88, fres);
+	col = mix(col, ink_color.rgb, ink_edge * 0.40);
 
 	// Smooth billowing alpha dissolve (erodes soft cloud pockets without harsh pop)
 	float cut = dissolve * 1.15;
 	float mask = smoothstep(cut - 0.14, cut + 0.12, n + 0.12);
-	float end_fade = 1.0 - smoothstep(0.68, 1.0, dissolve);
+	float end_fade = 1.0 - smoothstep(0.64, 1.0, dissolve);
 
 	ALBEDO = col;
-	ALPHA = clamp(mask * end_fade * 0.90, 0.0, 1.0);
+	ALPHA = clamp(mask * end_fade * 0.68, 0.0, 1.0);
 }

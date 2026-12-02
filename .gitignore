@@ -2,3 +2,7 @@
 .godot/
 /android/
 /build/
+
+# Local Telegram & secret env files
+.env.telegram
+*.telegram.env

@@ -3844,10 +3844,12 @@ func _rebuild_lobby_accessory_grid() -> void:
 	var ids := CharacterStyleData.get_accessories_by_universe(_lobby_active_univ)
 	for a_id in ids:
 		var acfg := CharacterStyleData.get_accessory_config(a_id)
-		var btn := _make_card_btn(str(acfg.get("name", "")), true)
+		var role_txt := CharacterStyleData.get_mercenary_role_badge(int(a_id))
+		var btn := _make_card_btn("[%s] %s" % [role_txt, str(acfg.get("name", ""))], true)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size = Vector2(0, 30)
 		btn.clip_text = true
+		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.add_theme_font_size_override("font_size", 11)
 		btn.pressed.connect(func() -> void:
@@ -4102,7 +4104,7 @@ func _refresh_lobby_loadout_display() -> void:
 	var awk_title := str(awk_info.get("title", "각성"))
 	_lobby_selected_squad_slot = clampi(_player.squad_slot_idx, 0, 3)
 	_lobby_loadout_lbl.text = a_name
-	_lobby_univ_lbl.text = "[%s 용병] Q각성 // %s" % [a_univ, awk_title]
+	_lobby_univ_lbl.text = "[%s · %s] Q각성 // %s" % [a_univ, role_tag, awk_title]
 	_lobby_univ_lbl.add_theme_color_override("font_color", COL_GOLD)
 	if _lobby_player_tag_lbl:
 		_lobby_player_tag_lbl.text = "1P · %s [%s·F%d]" % [_get_player_nickname(), role_tag, _lobby_selected_squad_slot + 1]
@@ -5519,12 +5521,12 @@ func _rebuild_myroom_accessory_grid() -> void:
 	for a_id in ids:
 		var acfg := CharacterStyleData.get_accessory_config(a_id)
 		var univ := _universe_display_short(str(acfg.get("universe", "")))
-		var hk := str(acfg.get("hotkey", ""))
-		var tag := "%s·%s" % [univ, hk] if hk.length() == 1 else univ
-		var btn := _make_card_btn("[%s]  %s" % [tag, str(acfg.get("name", ""))], true)
+		var role_txt := CharacterStyleData.get_mercenary_role_badge(int(a_id))
+		var btn := _make_card_btn("[%s·%s]  %s" % [univ, role_txt, str(acfg.get("name", ""))], true)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size = Vector2(0, 42)
 		btn.clip_text = true
+		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.pressed.connect(func() -> void:
 			if is_instance_valid(_player):

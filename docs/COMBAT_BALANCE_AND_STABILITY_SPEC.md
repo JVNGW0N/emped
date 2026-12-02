@@ -94,3 +94,41 @@
 - **라운드당 1회 제한 (`awakening_used_this_round`)**:
   - 1회 발동 시 `awakening_used_this_round = true`로 잠금(카이도우 1차 → 2차 각성 연쇄 변신은 동일 1회 발동 내 허용).
   - `reset_for_match()` / `respawn_at_center()`(새 라운드/스톡 리스폰) 시에만 `false`로 초기화 (`training_infinite_mp` 본부 연습모드만 무제한 예외).
+
+---
+
+## 7. [Wave 5B · V2 실전 밸런스 대개혁] 8대 개혁 수치표 (`1.전투프레임 + 10.전투밸런스`)
+
+적용 범위: `scripts/fighter_base.gd`, `scripts/character_style_data.gd`, `scripts/rig/accessory_basic_moves.gd`, `scripts/projectile.gd`, `scripts/enemy_ai.gd`, `scripts/ui.gd`, `tests/verify_combat.gd`, `tests/verify_balance_metrics.gd`
+
+### 7-1. 미끄덩 관성 제거 · 3~4타 콤보 복원 · 초근접 미세 락온 보정
+| 항목 | 기존 | V2 개혁 적용 | 기대 효과 / 검증 |
+| :--- | :---: | :---: | :--- |
+| **지상 정지/전환 (`GROUND_STOP_DECEL` / `GROUND_TURN_ACCEL`)** | `24~64` | **`180.0` / `540.0`** | 키 릴리즈 시 ≤3프레임 정지, 방향 전환 즉각 반응 (넉백/슬라이드는 기존 유지) |
+| **대시 릴리즈/브레이크 (`DASH_RELEASE_GRACE` / `BRAKE_DURATION`)** | `0.11s` / `0.14s` | **`0.055s` / `0.055s`** | 얼음판 미끄러짐 제거 + 브레이크 중 역방향 입력 즉시 탈출 |
+| **정석 3~4타 콤보 + IPS 시퀀스 분리** | 다단히트가 5타 IPS 조기 유발 | **스윙 1시퀀스(`_attack_cast_seq`)당 IPS 1카운트** | `C→C→C→X`, `D+C→C→X`, `F1→F2` 태그 연계 안정 연결; 6타 이상 IPS 강제 다운/무적 유지 |
+| **초근접 미세 락온 보정 (`Micro Soft Lock-On`)** | 근거리/통과 후 헛질 빈발 | **`≤ 2.2m` & 전방 `±65°`** 자동 각도 보정 / 통과기 직후 **`0.45s` · `≤ 2.8m`** 보정 | 중·원거리 수동 조작 & `Z` 홀드 락온 원칙 사수 + 초근접/통과 후 허공 헛질 원천 차단 |
+
+### 7-2. 낙법(Ukemi) · 공방 리워드(니가와 타파) · 빙결 CC 상한 & 면역
+| 시스템 | V2 수치 규격 | 비고 |
+| :--- | :--- | :--- |
+| **낙법 (`try_jump` on `DOWNED`)** | **완전 무적 `0.65s` (`≥ 0.60s`)** · **`WAKEUP_ROLL` `~3.2m` 고속 구르기 (`11.5 × 0.28s`)** · **성공 보너스 `+5 MP`** | 입력 방향(중립 시 적 반대 + 낭떠러지 회피 클램프), 구르기 말미/종료 즉시 가드·반격 가능 |
+| **공격자 MP·가드 압박 우대** | 적중 **`+3.5 MP`** / **가드 압박 `+2.2 MP`** (방어자 `+0.5 MP`) · **가드 게이지 삭감 `1.45×`** · **`GRAB_RADIUS` `2.15m`** | 니가와 가드 굳히기 대비 공격자 **4.4×** MP 이득 + 잡기 신뢰성 대폭 상향 |
+| **능동형 듀얼 AI (`enemy_ai.gd`)** | 중립 교착 **`> 1.2s`**(`_ai_neutral_stall_timer`) 시 즉시 대시 기습 / 차지 가드브레이크 / 잡기 / 중거리 견제 개시 | `FIGHT` 모드에서 소극적 눈치싸움·공전 제거 |
+| **빙결(아오키지) CC 상한 & 파쇄** | 최대 지속 **`1.15s`** · **강공격/스킬 또는 3타 피격 시 즉시 `ICE SHATTER` 강제 다운** · 해동 후 **`4.0s` 빙결 면역** · 연타 시 **`-0.16s`/회 해동 가속** | 1회 빙결 후 무한 연속 빙결 및 일방적 구타 구조 차단 |
+
+### 7-3. `Z+X` 선딜 개선 & `Z+XC` 지상 궁극기 리턴 · 19종 원/중/근 역할군 분류표
+- **`Z+X` (`try_aim_strong`)**: 전 19종 선딜 약 `-28%` 단축(`0.055 ~ 0.115s`), 나루토/롤 용병 판정·후속 연계 상향, 에이스(`aim_flame_storm`)·아오키지(`aim_ice_time`) 과도한 판정/화력 억제(`반경 2.9m`, `4.5~5.1 dmg`).
+- **`Z+XC` 지상 궁극기 (`z_*`)**: 전 19종 **`16.0 ~ 19.6` 데미지 (`16~20` 대역)** + **`hyper_armor: true`(발동 중 약공격 경직/넉백 무시, `0.7×` 칩 데미지)** + **`breaks_guard: true`** + **`kb_horiz >= 18.0`** (리 신 `27.0` 링아웃 보존).
+- **19종 용병 원/중/근 역할군 (`Close` 7 · `Mid` 7 · `Ranged` 5)**:
+  - **근거리 (`close`, `근거리`, `HP 108`)**: 빠른 근접 선딜(`×0.88`), 강한 근접 타격(`closeDPS = 13.7`), 원거리 견제 약함
+    → `루피(RUBBER_FIST)`, `사황 해머(GRAVITY_HAMMER)`, `카이도우(OP_KAIDO)`, `아카이누(ADMIRAL_MAGMA)`, `조로(WIND_KATANA)`, `리 신(LOL_LEESIN)`, `야스오(LOL_YASUO)`
+  - **중거리 (`mid`, `중거리`, `HP 100`)**: 돌진·연계·견제 균형형
+    → `사이버 블레이드(CYBER_BLADE)`, `사스케(LIGHTNING_CLAW)`, `나루토(RASENGAN_SCROLL)`, `샹크스(OP_SHANKS)`, `로우(OP_LAW)`, `키자루(ADMIRAL_LIGHT)`, `제드(LOL_ZED)`
+  - **원거리 (`ranged`, `원거리`, `HP 90~94`)**: 장거리·광역 제압형, 근접 평타 느리고 약함(`rangedDPS = 8.2`), 광역·원거리 특수기 **MP 소모 `+35%` (`평균 67.6 vs 비원거리 50.1`)**
+    → `에이스(FLAME_GAUNTLET, 94 HP)`, `아오키지(ADMIRAL_ICE, 92 HP)`, `이타치(NARUTO_ITACHI, 92 HP)`, `페인(NARUTO_PAIN, 94 HP)`, `럭스(LOL_LUX, 90 HP)`
+- **3대 IP 밸런스 자동 수렴 (`tests/verify_balance_metrics.gd` 실측)**:
+  - **원피스 `26.2`** · **나루토 `25.8`** · **롤(LoL) `26.5`** → **전체 평균 대비 최대 편차 `1.3%` (`±12%` 기준 충족)**.
+
+### 7-4. 자동 검증 스위트 연계
+- 신규 10번째 스위트 `tests/verify_balance_metrics.gd` (`--rendering-method gl_compatibility`)로 8대 개혁(무관성 · 3~4타 콤보+IPS · 미세 락온+통과 보정 · 낙법 무적/구르기/MP · 공격자 MP/가드 삭감/AI 교착 타파 · 빙결 1.15s/파쇄/4s 면역 · 19종 원중근/MP 가중/3대 IP ±12% 수렴 · Z+X/Z+XC+하이퍼아머)을 매 빌드 자동 검증합니다.

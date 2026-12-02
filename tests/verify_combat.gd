@@ -126,14 +126,16 @@ func _run_all() -> void:
 	await _step(16)
 	_assert(enemy.state == FighterBase.State.STUNNED, "charge_break_shatters_guard", "enemy_state=%d" % enemy.state)
 
-	# 7) Downed + Ukemi tech-roll + OTG Down Hit
+	# 7) Downed + Ukemi tech-roll (>=0.60s invuln, WAKEUP_ROLL escape, +5 MP bonus) + OTG Down Hit
 	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
 	await _step(12)
+	player.mp = 40.0
+	var pre_ukemi_mp := player.mp
 	player.state = FighterBase.State.DOWNED
 	player._hitstun_timer = 1.0
 	player._ukemi_timer = 0.25
 	player.try_jump()
-	_assert(player.state == FighterBase.State.MOVE and player.invincible_timer > 0.2, "ukemi_springs_out_of_downed")
+	_assert(player.state == FighterBase.State.WAKEUP_ROLL and player.invincible_timer >= 0.60 and player.mp >= pre_ukemi_mp + 4.9, "ukemi_springs_out_of_downed", "st=%d inv=%.2f mp=%.1f->%.1f" % [int(player.state), player.invincible_timer, pre_ukemi_mp, player.mp])
 
 	# 8) Hit-Cancel Tag Combo (Lost Saga hybrid)
 	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
@@ -1529,7 +1531,11 @@ func _run_all() -> void:
 		(enemy as EnemyAIFighter)._ai_attack_cooldown = 999.0
 	player.training_infinite_mp = false
 	enemy.training_infinite_mp = false
-	var tempo_ok: bool = is_equal_approx(FighterBase.BASE_SPEED, 5.5) and is_equal_approx(FighterBase.DASH_SPEED_MULT, 1.46) and is_equal_approx(player.max_hp, 100.0)
+	var tempo_ok: bool = (
+		is_equal_approx(FighterBase.BASE_SPEED, 5.5)
+		and is_equal_approx(FighterBase.DASH_SPEED_MULT, 1.46)
+		and is_equal_approx(player.max_hp, CharacterStyleData.get_mercenary_archetype_hp(int(player.accessory_id)))
+	)
 	var band_failures := []
 	player.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
 	for band_acc in CharacterStyleData.AccessoryId.values():
@@ -1557,7 +1563,7 @@ func _run_all() -> void:
 			band_failures.append("acc%d:dx=%.2f" % [int(band_acc), float(dx_mv.get("damage", 0.0))])
 		if float(ax_mv.get("damage", 0.0)) < 4.0 or float(ax_mv.get("damage", 0.0)) > 6.5:
 			band_failures.append("acc%d:ax=%.2f" % [int(band_acc), float(ax_mv.get("damage", 0.0))])
-	# Verify live Flame Gauntlet Z+XC single-hit equivalent stays inside 10.5~14.0 range
+	# Verify live Z+XC ground ultimate sits cleanly inside V2 16.0~20.0 return range!
 	player.reset_for_match(Vector3(-1.0, 0.05, 0.0), Vector3.RIGHT)
 	enemy.reset_for_match(Vector3(0.5, 0.05, 0.0), Vector3.LEFT)
 	enemy._ai_attack_cooldown = 999.0
@@ -1566,7 +1572,7 @@ func _run_all() -> void:
 	await _step(4)
 	player.try_special_skill()
 	var ult_move_dmg: float = float(player._active_move.get("damage", 0.0))
-	var ult_band_ok: bool = ult_move_dmg >= 10.5 and ult_move_dmg <= 14.0
+	var ult_band_ok: bool = ult_move_dmg >= 16.0 and ult_move_dmg <= 20.0
 	await _step(25)
 	_assert(
 		tempo_ok and band_failures.is_empty() and ult_band_ok,

@@ -2,9 +2,9 @@ shader_type spatial;
 render_mode cull_disabled, unshaded, depth_draw_never, blend_mix;
 
 // Stylized Anime Swirling Elemental Energy, Chakra Aura Ribbon, Magma & Ice Shader
-uniform vec4 primary_color : source_color = vec4(1.0, 0.26, 0.04, 1.0);
-uniform vec4 secondary_color : source_color = vec4(0.10, 0.04, 0.03, 1.0);
-uniform float intensity : hint_range(0.5, 8.0) = 1.65;
+uniform vec4 primary_color : source_color = vec4(0.92, 0.38, 0.14, 1.0);
+uniform vec4 secondary_color : source_color = vec4(0.14, 0.06, 0.05, 1.0);
+uniform float intensity : hint_range(0.5, 8.0) = 1.18;
 uniform float wobble : hint_range(0.0, 0.35) = 0.08;
 uniform float speed : hint_range(0.0, 10.0) = 3.2;
 uniform float dissolve : hint_range(0.0, 1.0) = 0.0;
@@ -77,13 +77,13 @@ void fragment() {
 	float ndotv = clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
 	float fres = pow(1.0 - ndotv, fresnel_power);
 
-	// 3-tier painterly elemental contrast (deep smoky core -> vivid primary -> crisp Fresnel rim)
-	float safe_i = clamp(intensity, 0.5, 1.85);
+	// 3-tier painterly elemental contrast (deep smoky core -> crisp primary -> restrained Fresnel rim)
+	float safe_i = clamp(intensity, 0.5, 1.26);
 	float vein = smoothstep(0.28, 0.72, n + fres * 0.42);
 	float cel_step = mix(vein, smoothstep(0.38, 0.52, n + fres * 0.35), 0.45);
 	vec3 col = mix(secondary_color.rgb, primary_color.rgb * safe_i, cel_step);
-	vec3 rim_hi = mix(primary_color.rgb, vec3(1.0, 0.98, 0.92), 0.24) * (safe_i * 1.06);
-	col = mix(col, rim_hi, clamp(fres * 0.64, 0.0, 0.70));
+	vec3 rim_hi = mix(primary_color.rgb, vec3(0.96, 0.94, 0.88), 0.20) * (safe_i * 1.02);
+	col = mix(col, rim_hi, clamp(fres * 0.56, 0.0, 0.62));
 
 	// Ribbon mode softly feathers top/bottom UV edges & keeps inner faces semi-clear so fighters remain visible!
 	float v_ribbon = 1.0;
@@ -96,5 +96,5 @@ void fragment() {
 
 	float mask = smoothstep(dissolve * 1.12 - 0.10, dissolve * 1.12 + 0.22, n + 0.36);
 	ALBEDO = col;
-	ALPHA = clamp(mask * v_ribbon * base_alpha * (1.0 - dissolve * 0.72), 0.0, 0.92);
+	ALPHA = clamp(mask * v_ribbon * base_alpha * (1.0 - dissolve * 0.72), 0.0, 0.84);
 }

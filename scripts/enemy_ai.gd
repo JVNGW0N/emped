@@ -74,6 +74,7 @@ var _ai_strafe_flip_timer: float = 0.0
 var _ai_ambush_timer: float = 0.0
 var _ai_ambush_cd: float = 0.0
 var _ai_ambush_flank_angle: float = 0.0
+var _ai_neutral_stall_timer: float = 0.0
 var _ai_charge_release_target: float = 0.36
 var _ai_air_special_pending: bool = false
 var _ai_air_special_timer: float = 0.0
@@ -153,6 +154,7 @@ func _reset_ai_runtime_state(reset_awakening_flags: bool) -> void:
 	_ai_spacing_cd = 0.0
 	_ai_ambush_timer = 0.0
 	_ai_ambush_cd = 0.0
+	_ai_neutral_stall_timer = 0.0
 	_ai_air_special_pending = false
 	_ai_air_special_timer = 0.0
 	_ai_air_special_was_airborne = false
@@ -193,6 +195,7 @@ func set_brain_mode(mode: BrainMode) -> void:
 	_ai_pending_counter_timer = 0.0
 	_ai_air_special_pending = false
 	_ai_ambush_timer = 0.0
+	_ai_neutral_stall_timer = 0.0
 	_ai_spacing_timer = 0.0
 	if mode == BrainMode.DUMMY_GUARD:
 		ai_state = AIState.GUARD
@@ -392,16 +395,9 @@ func get_difficulty_profile() -> Dictionary:
 
 
 func _is_zoner_archetype() -> bool:
-	if style_id == CharacterStyleData.StyleId.ESPER:
-		return true
-	if accessory_id in [
-		CharacterStyleData.AccessoryId.NARUTO_ITACHI,
-		CharacterStyleData.AccessoryId.LOL_LUX,
-		CharacterStyleData.AccessoryId.ADMIRAL_ICE,
-		CharacterStyleData.AccessoryId.ADMIRAL_LIGHT,
-	]:
-		return true
-	return false
+	if int(accessory_id) >= 0:
+		return CharacterStyleData.get_mercenary_archetype(int(accessory_id)) == "ranged"
+	return style_id == CharacterStyleData.StyleId.ESPER
 
 
 func _physics_process(delta: float) -> void:
@@ -610,6 +606,14 @@ func _update_ai_brain(delta: float) -> void:
 	var flat_to_target := Vector3(to_target.x, 0.0, to_target.z)
 	var flat_dist := flat_to_target.length()
 	var dir_to_target := flat_to_target / flat_dist if flat_dist > 0.001 else facing_dir
+
+	# Deadlock breaker: track neutral stalemate (>1.2s with neither side committing) so matches stay aggressive
+	var self_neutral := state in [State.IDLE, State.MOVE, State.BRAKE, State.DASH, State.GUARD]
+	var tgt_neutral := active_target.state in [State.IDLE, State.MOVE, State.BRAKE, State.DASH, State.GUARD, State.AIMING]
+	if not is_test_pacified and self_neutral and tgt_neutral and not active_target.is_invincible():
+		_ai_neutral_stall_timer += delta
+	else:
+		_ai_neutral_stall_timer = 0.0
 
 	# While holding a grabbed opponent, aim throw toward the nearest open cliff!
 	if state == State.GRAB_HOLD:
@@ -890,8 +894,42 @@ func _update_ai_brain(delta: float) -> void:
 		if _try_boss_wave3_pattern(active_target, to_target, dir_to_target, flat_dist, prof, cd_mult):
 			return
 
-	# 19) Mid-Range Aimed Skills & Ranged Pressure (4.2m - aim_range)
+	# 19) Mid-Range Aimed Skills & Ranged Pressure (3.2m - aim_range)
 	var max_aim_r := minf(get_aim_range(), 11.5)
+	if not is_test_pacified and _ai_neutral_stall_timer >= 1.2 and is_on_floor() and state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE, State.GUARD]:
+		_ai_spacing_timer = 0.0
+		try_guard(false)
+		_ai_attack_cooldown = minf(_ai_attack_cooldown, 0.05)
+		if flat_dist <= 2.6:
+			if active_target.state == State.GUARD and can_start_charge_strong() and randf() < 0.60:
+				_ai_neutral_stall_timer = 0.40
+				_begin_charge_break(dir_to_target)
+				return
+			elif active_target.state == State.GUARD and try_grab():
+				_ai_neutral_stall_timer = 0.0
+				return
+			else:
+				facing_dir = dir_to_target
+				_update_visual_facing()
+				_ai_neutral_stall_timer = 0.0
+				if _execute_close_range_offense(active_target, dir_to_target, flat_dist, prof, eff_wave, cd_mult):
+					return
+		elif _is_zoner_archetype() and flat_dist <= max_aim_r and mp >= 18.0:
+			_ai_neutral_stall_timer = 0.0
+			if _execute_midrange_skill(active_target, dir_to_target, flat_dist, prof, cd_mult):
+				return
+		else:
+			ai_state = AIState.AMBUSH
+			_ai_ambush_timer = 0.95
+			_ai_ambush_cd = 1.1 * cd_mult
+			_ai_ambush_flank_angle = 0.0
+			_ai_move_dir = _make_cliff_safe_dir(dir_to_target, 1.8, 1.5)
+			_ai_dash_want = true
+			_ai_neutral_stall_timer = 0.45
+			facing_dir = _ai_move_dir
+			start_dash()
+			return
+
 	if flat_dist >= 3.2 and flat_dist <= max_aim_r and absf(to_target.y) <= 2.6 and _ai_attack_cooldown <= 0.0 and state in [State.IDLE, State.MOVE, State.DASH]:
 		var zoner_bonus := 0.25 if _is_zoner_archetype() else 0.0
 		var enraged_bonus := 0.16 if (is_awakened or hp <= max_hp * 0.50) else 0.0
@@ -905,8 +943,8 @@ func _update_ai_brain(delta: float) -> void:
 		if _execute_close_range_offense(active_target, dir_to_target, flat_dist, prof, eff_wave, cd_mult):
 			return
 
-	# 21) Trigger Spacing / Zoner Kiting when appropriate
-	if _ai_spacing_cd <= 0.0 and is_on_floor() and state in [State.IDLE, State.MOVE]:
+	# 21) Trigger Spacing / Zoner Kiting when appropriate (suppressed when neutral has stalled)
+	if _ai_spacing_cd <= 0.0 and _ai_neutral_stall_timer < 0.75 and is_on_floor() and state in [State.IDLE, State.MOVE]:
 		var low_guard := guard_hp <= LOW_GUARD_THRESHOLD + 12.0
 		var zoner_too_close := _is_zoner_archetype() and flat_dist < ZONER_PREF_MIN
 		var low_mp_kite := mp < 20.0 and flat_dist < 4.2 and (_is_zoner_archetype() or eff_wave == 2)
@@ -951,8 +989,8 @@ func _update_ai_brain(delta: float) -> void:
 		if to_target.y > 1.2 and flat_dist < 5.5 and is_on_floor():
 			try_jump()
 	else:
-		if not is_test_pacified and _ai_attack_cooldown > 0.25 and _ai_spacing_cd <= 0.0 and randf() < float(prof["spacing_prob"]) * 0.25:
-			_enter_spacing(randf_range(0.32, 0.55))
+		if not is_test_pacified and _ai_neutral_stall_timer < 0.75 and _ai_attack_cooldown > 0.25 and _ai_spacing_cd <= 0.0 and randf() < float(prof["spacing_prob"]) * 0.20:
+			_enter_spacing(randf_range(0.32, 0.52))
 		else:
 			ai_state = AIState.IDLE
 			_ai_move_dir = Vector3.ZERO
@@ -1770,6 +1808,7 @@ func receive_hit(
 	is_ranged_or_aoe: bool = false,
 	override_hit_react: String = ""
 ) -> bool:
+	_ai_neutral_stall_timer = 0.0
 	if not pve_managed_boss or pve_boss_is_staggered:
 		return super.receive_hit(attacker, damage, kb_dir, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, causes_knockdown, opens_chase, causes_bounce, bounce_vy, is_ranged_or_aoe, override_hit_react)
 

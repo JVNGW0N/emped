@@ -24,9 +24,9 @@ uniform vec4 region_boot_color : source_color = vec4(0.14, 0.13, 0.18, 1.0);
 uniform vec4 region_trim_color : source_color = vec4(0.16, 0.16, 0.22, 1.0);
 
 // Cel Shading v2 uniforms (WebGL2 safe defaults)
-uniform vec4 shadow_tint : source_color = vec4(0.54, 0.50, 0.82, 1.0);
-uniform vec4 key_warm_tint : source_color = vec4(0.95, 0.91, 0.85, 1.0);
-uniform float specular_strength : hint_range(0.0, 2.0) = 0.16;
+uniform vec4 shadow_tint : source_color = vec4(0.56, 0.54, 0.78, 1.0);
+uniform vec4 key_warm_tint : source_color = vec4(0.94, 0.91, 0.86, 1.0);
+uniform float specular_strength : hint_range(0.0, 2.0) = 0.12;
 uniform float specular_size : hint_range(0.5, 0.99) = 0.94;
 uniform float gradient_strength : hint_range(0.0, 0.5) = 0.14;
 
@@ -103,16 +103,16 @@ void fragment() {
 	float grad_mod = mix(1.0 - gradient_strength * 0.55, 1.0 + gradient_strength * 0.38, body_grad);
 	raw_col *= mix(grad_mod, 1.0, skin_mask * 0.55);
 
-	vec3 base = mix(raw_col, vec3(0.45, 0.90, 1.0), freeze_amount * 0.72);
+	vec3 base = mix(raw_col, vec3(0.48, 0.82, 0.94), freeze_amount * 0.68);
 	ALBEDO = mix(base, vec3(1.0, 0.98, 0.92), flash_amount);
 	// Encode skin_mask smoothly in ROUGHNESS so light() suppresses skin specular & shifts shadow warmth
-	ROUGHNESS = mix(0.56, 0.82, skin_mask);
-	METALLIC = mix(0.08, 0.0, skin_mask);
+	ROUGHNESS = mix(0.58, 0.82, skin_mask);
+	METALLIC = mix(0.06, 0.0, skin_mask);
 
 	float fres = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), rim_power);
-	vec3 freeze_glow = vec3(0.35, 0.85, 0.98) * (fres * 1.45 + 0.22) * freeze_amount;
+	vec3 freeze_glow = vec3(0.32, 0.72, 0.88) * (fres * 0.85 + 0.14) * freeze_amount;
 	// Rim light is computed directionally in light() so shadow/front zones never look plastic!
-	EMISSION = vec3(1.35, 1.30, 1.15) * flash_amount + freeze_glow;
+	EMISSION = vec3(1.15, 1.10, 0.98) * flash_amount + freeze_glow;
 	// Invincibility blink handled via visual_root.visible toggle to keep Early-Z intact (alpha_val uniform retained)
 	EMISSION += vec3(0.0) * alpha_val;
 }
@@ -126,17 +126,17 @@ void light() {
 
 	// 3-tier Guilty Gear / Granblue hue-shifted cel lighting:
 	// Cool saturated indigo-plum shadows on clothing/armor; warm coral-rose shadows on skin
-	vec3 skin_shadow = vec3(0.42, 0.22, 0.26);
+	vec3 skin_shadow = vec3(0.46, 0.27, 0.30);
 	vec3 effective_shadow = mix(shadow_tint.rgb, skin_shadow, is_skin);
-	vec3 mid_tint = mix(vec3(0.82, 0.81, 0.85), vec3(0.75, 0.71, 0.69), is_skin);
-	vec3 key_tint = mix(key_warm_tint.rgb, vec3(0.82, 0.77, 0.72), is_skin);
+	vec3 mid_tint = mix(vec3(0.86, 0.85, 0.89), vec3(0.80, 0.76, 0.73), is_skin);
+	vec3 key_tint = mix(key_warm_tint.rgb, vec3(0.87, 0.82, 0.77), is_skin);
 
 	vec3 cel_col = mix(effective_shadow, mid_tint, band_lit);
 	cel_col = mix(cel_col, key_tint, band_key);
 	DIFFUSE_LIGHT += (LIGHT_COLOR / PI) * cel_col;
 
 	// Subtle chromatic shadow bounce so deep reds/darks still pick up rich indigo/plum depth in shadow
-	vec3 bounce_tint = mix(vec3(0.020, 0.014, 0.052), vec3(0.022, 0.008, 0.012), is_skin);
+	vec3 bounce_tint = mix(vec3(0.022, 0.018, 0.048), vec3(0.024, 0.010, 0.014), is_skin);
 	SPECULAR_LIGHT += (LIGHT_COLOR / PI) * (1.0 - band_lit) * bounce_tint;
 
 	// Crisp anime specular band on hair, armor, and cloth folds (softly suppressed on skin)
@@ -144,15 +144,15 @@ void light() {
 	float ndh = max(dot(NORMAL, half_vec), 0.0);
 	float spec_band = smoothstep(specular_size - 0.03, specular_size + 0.012, ndh);
 	float spec_core = smoothstep(specular_size + 0.045, specular_size + 0.072, ndh);
-	float spec_mask = (spec_band * 0.62 + spec_core * 0.46) * band_lit * shadow_cut;
+	float spec_mask = (spec_band * 0.56 + spec_core * 0.40) * band_lit * shadow_cut;
 	float skin_spec_gate = mix(1.0, 0.04, is_skin);
-	vec3 spec_col = mix(vec3(0.96, 0.98, 1.05), ALBEDO * 0.45 + vec3(0.60), 0.32);
+	vec3 spec_col = mix(vec3(0.92, 0.94, 0.98), ALBEDO * 0.42 + vec3(0.56), 0.34);
 	SPECULAR_LIGHT += spec_col * (LIGHT_COLOR / PI) * spec_mask * specular_strength * skin_spec_gate;
 
 	// Directional light-aligned back-rim kick (elevates silhouette cleanly without plastic glow)
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), rim_power);
-	float rim_step = smoothstep(0.38, 0.58, fres);
-	float dir_gate = smoothstep(-0.20, 0.30, ndl) * shadow_cut;
-	float rim_skin_gate = mix(0.65, 0.12, is_skin);
+	float rim_step = smoothstep(0.40, 0.60, fres);
+	float dir_gate = smoothstep(-0.22, 0.28, ndl) * shadow_cut;
+	float rim_skin_gate = mix(0.60, 0.10, is_skin);
 	SPECULAR_LIGHT += rim_color.rgb * (LIGHT_COLOR / PI) * rim_step * dir_gate * rim_strength * rim_skin_gate;
 }

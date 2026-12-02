@@ -3,12 +3,12 @@ render_mode blend_mix, cull_disabled, unshaded, depth_draw_never;
 
 // Sumi-e Painterly Brush Slash & Live 3D Blade Ribbon Shader
 // Features: ink brush erosion, crisp non-blinding hot core, attribute midtone, razor ink edge, and dry-brush split tail.
-uniform vec4 core_color : source_color = vec4(1.0, 0.98, 0.92, 1.0);
-uniform vec4 edge_color : source_color = vec4(0.25, 0.85, 1.0, 1.0);
-uniform vec4 secondary_color : source_color = vec4(1.0, 0.52, 0.12, 1.0);
+uniform vec4 core_color : source_color = vec4(0.96, 0.94, 0.88, 1.0);
+uniform vec4 edge_color : source_color = vec4(0.32, 0.72, 0.88, 1.0);
+uniform vec4 secondary_color : source_color = vec4(0.88, 0.48, 0.20, 1.0);
 uniform vec4 ink_color : source_color = vec4(0.06, 0.04, 0.08, 1.0);
 uniform float progress : hint_range(0.0, 1.0) = 0.0;
-uniform float intensity : hint_range(0.5, 4.0) = 1.62;
+uniform float intensity : hint_range(0.5, 4.0) = 1.18;
 uniform float scroll_speed : hint_range(0.0, 16.0) = 6.5;
 uniform float trail_mode : hint_range(0.0, 1.0) = 0.0;
 uniform float use_secondary : hint_range(0.0, 1.0) = 0.0;
@@ -102,15 +102,15 @@ void fragment() {
 	float inner_ink = smoothstep(0.06, 0.14, u_y) * (1.0 - smoothstep(0.16, 0.26, u_y)) * 0.22 * u_mask;
 	float ink_mask = clamp(max(outer_ink, max(inner_ink, dark_vein * 0.68)), 0.0, 1.0);
 
-	float safe_i = clamp(intensity, 0.5, 1.68);
+	float safe_i = clamp(intensity, 0.5, 1.24);
 	vec3 sec_rgb = mix(edge_color.rgb, secondary_color.rgb, use_secondary);
 	vec3 grad_edge = mix(sec_rgb, edge_color.rgb, smoothstep(0.20, 0.72, u_y + pat_accent * 0.28));
-	vec3 mid_col = mix(grad_edge * 0.86, grad_edge * safe_i, smoothstep(0.22, 0.78, u_y + brush * 0.22));
-	vec3 hot_core = mix(edge_color.rgb, core_color.rgb, mix(0.72, 0.52, use_secondary)) * (safe_i * 1.06);
+	vec3 mid_col = mix(grad_edge * 0.84, grad_edge * safe_i, smoothstep(0.22, 0.78, u_y + brush * 0.22));
+	vec3 hot_core = mix(edge_color.rgb, core_color.rgb, mix(0.64, 0.46, use_secondary)) * (safe_i * 1.02);
 	vec3 col = mix(mid_col, hot_core, clamp(max(core_band, pat_accent * 0.45) * (1.0 - tail_frac * 0.35), 0.0, 1.0));
 	col = mix(col, ink_color.rgb, ink_mask * 0.88);
 
 	float life_fade = 1.0 - smoothstep(0.32, 1.0, progress);
 	ALBEDO = col;
-	ALPHA = clamp(blade_shape * bristle_cut * life_fade * 1.28, 0.0, 0.92);
+	ALPHA = clamp(blade_shape * bristle_cut * life_fade * 1.18, 0.0, 0.88);
 }

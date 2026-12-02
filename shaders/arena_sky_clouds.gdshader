@@ -5,19 +5,20 @@ render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 // Multi-octave sculpted cumulus billows with sunlit silver-gold backlit crests,
 // luminous azure-cobalt cloud bellies, and silky atmospheric horizon fade.
 
-uniform vec4 cloud_sun_top : source_color = vec4(1.0, 0.96, 0.86, 1.0);
-uniform vec4 cloud_mid : source_color = vec4(0.84, 0.92, 1.0, 1.0);
-uniform vec4 cloud_shadow : source_color = vec4(0.42, 0.65, 0.90, 1.0);
-uniform vec4 horizon_tint : source_color = vec4(0.56, 0.78, 0.96, 1.0);
+uniform vec4 cloud_sun_top : source_color = vec4(0.92, 0.89, 0.82, 1.0);
+uniform vec4 cloud_mid : source_color = vec4(0.76, 0.84, 0.92, 1.0);
+uniform vec4 cloud_shadow : source_color = vec4(0.44, 0.59, 0.78, 1.0);
+uniform vec4 horizon_tint : source_color = vec4(0.62, 0.76, 0.88, 1.0);
 
 uniform float scroll_speed : hint_range(-1.5, 1.5) = 0.045;
 uniform float cloud_scale : hint_range(0.5, 16.0) = 4.2;
 uniform float coverage : hint_range(0.1, 0.95) = 0.56;
-uniform float opacity : hint_range(0.05, 1.0) = 0.86;
+uniform float opacity : hint_range(0.05, 1.0) = 0.84;
 uniform float fade_radius : hint_range(30.0, 260.0) = 135.0;
 uniform vec2 drift_dir = vec2(1.0, 0.35);
 uniform float neon_underlight : hint_range(0.0, 1.0) = 0.0;
-uniform vec4 underlight_color : source_color = vec4(0.22, 0.72, 0.98, 1.0);
+uniform vec4 underlight_color : source_color = vec4(0.32, 0.54, 0.68, 1.0);
+uniform float low_quality : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 v_world_pos;
 
@@ -54,11 +55,16 @@ void fragment() {
 	vec2 uv_a = UV * cloud_scale + flow;
 	vec2 uv_b = UV * (cloud_scale * 1.75) - flow * 0.58 + vec2(7.3, -4.1);
 
-	// Domain warp for billowy Ghibli cumulus silhouettes
-	float warp = vnoise(uv_a * 0.82 + vec2(1.2, 4.6)) - 0.5;
-	vec2 warped_a = uv_a + vec2(warp, -warp * 0.85) * 0.62;
-
-	float puff_a = fbm_cloud(warped_a);
+	// Domain warp for billowy Ghibli cumulus silhouettes (single-octave fast path on WebGL2)
+	vec2 warped_a = uv_a;
+	float puff_a = 0.0;
+	if (low_quality < 0.5) {
+		float warp = vnoise(uv_a * 0.82 + vec2(1.2, 4.6)) - 0.5;
+		warped_a = uv_a + vec2(warp, -warp * 0.85) * 0.62;
+		puff_a = fbm_cloud(warped_a);
+	} else {
+		puff_a = vnoise(warped_a) * 0.64 + vnoise(warped_a * 2.12 + vec2(3.7, -2.4)) * 0.36;
+	}
 	float puff_b = vnoise(uv_b);
 	float density = puff_a * 0.72 + puff_b * 0.28;
 
@@ -73,10 +79,10 @@ void fragment() {
 	float crest_rim = smoothstep(0.78, 0.95, sun_slope) * smoothstep(0.20, 0.65, shape);
 
 	vec3 col = mix(cloud_shadow.rgb, cloud_mid.rgb, mid_band);
-	col = mix(col, cloud_sun_top.rgb, clamp(top_band + crest_rim * 0.45, 0.0, 1.0));
+	col = mix(col, cloud_sun_top.rgb, clamp(top_band + crest_rim * 0.32, 0.0, 1.0));
 	if (neon_underlight > 0.01) {
 		float belly = (1.0 - mid_band) * smoothstep(0.10, 0.55, shape);
-		col = mix(col, underlight_color.rgb, belly * neon_underlight * 0.48);
+		col = mix(col, underlight_color.rgb, belly * neon_underlight * 0.32);
 	}
 
 	// Atmospheric aerial perspective toward horizon

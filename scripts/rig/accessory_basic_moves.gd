@@ -1660,26 +1660,57 @@ static func customize_move(
 		mv["hits"] = 1
 		mv["active"] = minf(float(mv.get("active", 0.16)), 0.17)
 
+	# V2 IP convergence & archetype melee separation
+	var archetype: String = CSD.get_mercenary_archetype(acc_id)
+	var is_ranged_proj: bool = bool(mv.get("spawns_projectile", false))
+	if acc_id == CSD.AccessoryId.FLAME_GAUNTLET or acc_id == CSD.AccessoryId.ADMIRAL_ICE:
+		mv["damage"] = float(mv.get("damage", 2.2)) * 0.90
+		mv["radius"] = maxf(1.55, float(mv.get("radius", 2.4)) - 0.14)
+		mv["windup"] = clampf(float(mv.get("windup", 0.09)) * 1.06, 0.055, 0.28)
+	elif acc_id in [
+		CSD.AccessoryId.RASENGAN_SCROLL, CSD.AccessoryId.LIGHTNING_CLAW,
+		CSD.AccessoryId.NARUTO_ITACHI, CSD.AccessoryId.NARUTO_PAIN,
+		CSD.AccessoryId.LOL_LEESIN, CSD.AccessoryId.LOL_YASUO,
+		CSD.AccessoryId.LOL_ZED, CSD.AccessoryId.LOL_LUX
+	]:
+		mv["windup"] = clampf(float(mv.get("windup", 0.09)) * 0.88, 0.045, 0.24)
+		mv["radius"] = float(mv.get("radius", 2.4)) + (0.14 if archetype == "ranged" else 0.12)
+		if is_c and step < 4:
+			mv["hitstun"] = maxf(float(mv.get("hitstun", 0.44)), 0.52)
+
+	if archetype == "close":
+		mv["windup"] = clampf(float(mv.get("windup", 0.09)) * 0.88, 0.045, 0.22)
+		mv["damage"] = float(mv.get("damage", 2.2)) + (0.24 if int(mv.get("hits", 1)) == 1 else 0.12)
+	elif archetype == "ranged" and not is_ranged_proj:
+		mv["windup"] = clampf(float(mv.get("windup", 0.09)) * 1.18, 0.068, 0.28)
+		mv["damage"] = float(mv.get("damage", 2.0)) * 0.84
+
 	# Normalize calibrated damage bands across all 19 crossover accessories & awakening modifiers
 	var hit_cnt: int = maxi(1, int(mv.get("hits", 1)))
 	var cur_dmg: float = float(mv.get("damage", 2.2))
 	if is_c:
 		if step >= 4:
-			mv["damage"] = snappedf(clampf(cur_dmg, 2.5, 3.5), 0.1)
+			var fin_cap: float = 3.0 if archetype == "ranged" else 3.5
+			mv["damage"] = snappedf(clampf(cur_dmg, 2.4, fin_cap), 0.1)
 		elif hit_cnt >= 2:
-			mv["damage"] = snappedf(clampf(cur_dmg, 1.5, 2.2), 0.1)
+			var m_cap: float = 1.9 if archetype == "ranged" else 2.2
+			mv["damage"] = snappedf(clampf(cur_dmg, 1.5, m_cap), 0.1)
 		else:
-			mv["damage"] = snappedf(clampf(cur_dmg, 1.5, 3.0), 0.1)
+			var s_min: float = 2.1 if archetype == "close" else 1.5
+			var s_max: float = 2.2 if archetype == "ranged" else 3.0
+			mv["damage"] = snappedf(clampf(cur_dmg, s_min, s_max), 0.1)
 	elif is_dc or is_ac:
 		if hit_cnt >= 2:
 			mv["damage"] = snappedf(clampf(cur_dmg, 1.5, 2.2), 0.1)
 		else:
-			mv["damage"] = snappedf(clampf(cur_dmg, 1.8, 3.0), 0.1)
+			var da_max: float = 2.4 if archetype == "ranged" else 3.0
+			mv["damage"] = snappedf(clampf(cur_dmg, 1.6, da_max), 0.1)
 	elif is_x or is_dx or is_ax:
 		if hit_cnt >= 2:
 			mv["damage"] = snappedf(clampf(cur_dmg, 2.1, 3.2), 0.1)
 		else:
-			mv["damage"] = snappedf(clampf(cur_dmg, 4.0, 6.5), 0.1)
+			var x_max: float = 5.4 if archetype == "ranged" else 6.5
+			mv["damage"] = snappedf(clampf(cur_dmg, 4.0, x_max), 0.1)
 
 	resolve_motion_sync(mv, acc_id, _slot_key_from_parts(slot_kind, step), is_awakened, awakening_stage)
 	return mv
@@ -2450,8 +2481,9 @@ static func get_c_combo_chain(
 		mv["id"] = "c%d" % (step + 1)
 		if step < count - 1:
 			if not bool(mv.get("opens_chase", false)) or acc_id != CSD.AccessoryId.LOL_YASUO:
-				mv["kb_horiz"] = minf(float(mv.get("kb_horiz", 1.2)), 2.2)
+				mv["kb_horiz"] = minf(float(mv.get("kb_horiz", 0.9)), 1.05)
 				mv["kb_vert"] = 0.0
+			mv["hitstun"] = maxf(float(mv.get("hitstun", 0.50)), 0.52)
 			mv["causes_knockdown"] = false
 		else:
 			mv["kb_horiz"] = maxf(float(mv.get("kb_horiz", 12.0)), 12.0)
@@ -2538,15 +2570,15 @@ static func get_cx_branch_move(
 	mv["label"] = str(prof["cx"])
 	mv["acc_slot_kind"] = "cx_branch"
 	mv["acc_step"] = c_step
-	mv["damage"] = snappedf(clampf(float(mv.get("damage", 5.2)), 4.5, 6.0), 0.1)
-	mv["windup"] = 0.09
+	mv["damage"] = snappedf(clampf(float(mv.get("damage", 5.2)), 4.5, 6.2), 0.1)
+	mv["windup"] = 0.072
 	mv["active"] = 0.18
-	mv["recovery"] = 0.26
-	mv["kb_horiz"] = 2.2
-	mv["kb_vert"] = 9.2
-	mv["hitstun"] = 0.94
+	mv["recovery"] = 0.24
+	mv["kb_horiz"] = 1.6
+	mv["kb_vert"] = 9.8
+	mv["hitstun"] = 1.04
 	mv["opens_chase"] = true
 	if acc_id == CSD.AccessoryId.LOL_YASUO:
-		mv["kb_vert"] = maxf(float(mv.get("kb_vert", 9.2)), 10.6)
+		mv["kb_vert"] = maxf(float(mv.get("kb_vert", 9.8)), 10.8)
 	resolve_motion_sync(mv, acc_id, "cx_branch", is_awakened, awakening_stage)
 	return mv

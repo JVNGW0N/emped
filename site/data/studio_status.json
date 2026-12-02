@@ -1,8 +1,8 @@
 {
   "studio_name": "EMPED STUDIO",
-  "sprint": "Sprint 40",
-  "version": "v0.40.0-s40",
-  "qa_status": "9/9 PASS",
+  "sprint": "Sprint 41",
+  "version": "v0.41.0-w5",
+  "qa_status": "10/10 QA",
   "perf_ms": "6.8ms (60fps)",
   "live_play_url": "../",
   "fallback_play_url": "https://emped-team.github.io/emped/",
@@ -24,7 +24,7 @@
       "note": "Co-Founder Mirror"
     }
   ],
-  "updated_at": "2026-12-02 11:35 KST",
+  "updated_at": "2026-12-02 12:55 KST",
   "zones": [
     {
       "id": "command_bridge",
@@ -70,7 +70,7 @@
       "id": "publishing_lounge",
       "code": "ZONE 05",
       "name": "PUBLISHING & GROWTH LOUNGE",
-      "kr_name": "퍼블리싱 · 성장 라운지",
+      "kr_name": "퍼블리싱 · 영상 · 성장 라운지",
       "x": 810,
       "y": 20,
       "w": 330,
@@ -85,19 +85,19 @@
       "full_title": "0. 총괄디렉터",
       "wing": "COMMAND BRIDGE",
       "zone_id": "command_bridge",
-      "role_tag": "WAVE RELAY & MERGE",
+      "role_tag": "15-DIV WAVE RELAY",
       "status": "working",
-      "current_task": "Sprint 40 Wave 3 단일 용병 체제(4인 용병 덱 F1~F4 태그) 통합 및 9/9 헤드리스 QA·WebGL2 3타겟 배포 총괄",
+      "current_task": "Sprint 41 Wave 4(LoL 4종·6대 VFX·60fps 캡처) 통합 및 Wave 5 실전 피드백 9건 · 10종 QA · 15부서 오피스 총괄",
       "recent_deliverables": [
-        "14개 전문 부서 오피스 체제 · Wave 1~3 병렬 워커 파일 소유권 분리 및 릴레이 통합",
-        "단일 용병 체제(F1~F4 태그) + 피통 100 장기전 + 2.5× 거대 보스 로드맵 확정",
-        "Forward+ & WebGL2 25종 셰이더 듀얼 GPU 실사 눈 검수 게이트 운영"
+        "15개 전문 부서(총 16석) 스튜디오 오케스트레이션 & Wave 4~5 파일 소유권 분리",
+        "12:30·12:45 실전 플레이테스트 피드백 9건 즉시 Wave 5 승격 지휘",
+        "10종 헤드리스 QA(verify_balance_metrics 포함) & WebGL2 3타겟 배포 총괄"
       ],
       "owned_files": [
         ".agents/rules/emped_studio_director.md",
         "docs/STUDIO_HANDOFF.md"
       ],
-      "speech_bubble": "커밋은 내가 한 번에 묶는다. 파일 소유권 선 넘지 마!",
+      "speech_bubble": "형광 빼고 손맛 살리고 15부서 릴스까지, Wave 5 한 번에 묶어 간다!",
       "desk_coord": {
         "x": 38,
         "y": 76,
@@ -114,13 +114,13 @@
       "full_title": "1. 전투·프레임",
       "wing": "COMBAT & STABILITY LAB",
       "zone_id": "combat_lab",
-      "role_tag": "COMBAT FSM & LOCKON",
-      "status": "shipped",
-      "current_task": "단일 용병 체제(F1~F4 4인 용병 덱 태그) + 오토에임 제거 & Z 수동 3D 락온 + IPS 무콤 차단 납품 완료",
+      "role_tag": "COMBO · UKEMI · ZX",
+      "status": "working",
+      "current_task": "Wave 5 미끄덩 제거 · 3~4타 콤보 복원 · 초근접 미세 락온 · 낙법 0.6s 무적/회피/MP · ZX 선딜 & Z+XC 리턴 강화",
       "recent_deliverables": [
-        "4인 용병 덱 F1~F4 실시간 히트-캔슬 태그 교체 및 IPS 카운터 유지 구현",
-        "Z 홀드 전용 발밑 링·상단 마커·레이저 3D 락온 레티클 구현 (오토에임 전면 제거)",
-        "연속 5타 / 2.1s 강제 다운 & 기상 무적 0.75s + 피격·가드 중심 라운드 1회 각성 적용"
+        "4인 용병 덱 F1~F4 히트-캔슬 태그 · Z 수동 3D 락온 · IPS 무콤 차단 구현",
+        "Wave 5 관성 슬라이딩 제거, 3~4타 연타 손맛 & 초근접 미세 방향 보정 적용 중",
+        "낙법 0.6s 무적+회피+MP 보너스 및 ZX 선딜 단축·Z+XC 필살 리턴 상향 중"
       ],
       "owned_files": [
         "scripts/fighter_base.gd",
@@ -128,7 +128,7 @@
         "scripts/projectile.gd",
         "scripts/rig/accessory_basic_moves.gd"
       ],
-      "speech_bubble": "오토에임 뺐으니까 이제 진짜 Z 예측샷 실력으로 승부 보시죠.",
+      "speech_bubble": "미끄덩 싹 잡고 초근접 미세 보정 넣으니까 3~4타 손맛이 확 살아납니다!",
       "desk_coord": {
         "x": 46,
         "y": 304,
@@ -145,19 +145,20 @@
       "full_title": "10. 전투 밸런스팀",
       "wing": "COMBAT & STABILITY LAB",
       "zone_id": "combat_lab",
-      "role_tag": "DAMAGE & TEMPO",
-      "status": "shipped",
-      "current_task": "HP 100 장기전 호흡 정립 (평타 1.5~3 / 기술 4~6.5 / 필살 12, 속도 -24% BASE_SPEED 5.5) 완료",
+      "role_tag": "ROLE & AUTO-BALANCE",
+      "status": "working",
+      "current_task": "원/중/근 역할군 정립 · 아오키지 빙결 상한/파쇄/면역 · 원피스 vs 나루토·롤 자동 수렴(verify_balance_metrics) 구축",
       "recent_deliverables": [
-        "3초 컷 난전 해소를 위해 이동속도 -24%(BASE_SPEED 5.5), 선후딜 +14% 여유 부여",
-        "투사체 속도 0.80× 하향으로 보고 가드·반격 가능한 심리전 확보",
-        "42ms Chord 디바운스 & 기술 위계별 MP 경제 밸런싱"
+        "19종 용병 원거리·중거리·근거리 3대 역할군 및 니가와 타파 공격자 리워드 설계",
+        "아오키지 빙결 지속/중첩 상한 + 피격 즉시 파쇄 해제 + 빙결 면역 룰 정립",
+        "10번째 QA verify_balance_metrics.gd 진영/역할군 자동 수치 수렴 검증 추진"
       ],
       "owned_files": [
         "scripts/character_style_data.gd",
-        "docs/COMBAT_BALANCE_AND_STABILITY_SPEC.md"
+        "docs/COMBAT_BALANCE_AND_STABILITY_SPEC.md",
+        "tests/verify_balance_metrics.gd"
       ],
-      "speech_bubble": "피통 100에 평타 2뎀, 이제 3초 컷은 없다. 숨 좀 쉬면서 싸우자!",
+      "speech_bubble": "원피스랑 나루토/롤 어느 쪽도 날먹 못 하게 매 버전 자동 숫자로 맞춥니다.",
       "desk_coord": {
         "x": 46,
         "y": 414,
@@ -176,7 +177,7 @@
       "zone_id": "combat_lab",
       "role_tag": "P0 WATCHDOG & FIX",
       "status": "shipped",
-      "current_task": "키난타 프리즈 P0 버그 근절 (19종 1,425프레임 퍼즈 0에러) 및 7종 상태머신 워치독 가동 완료",
+      "current_task": "키난타 프리즈 P0 버그 근절(19종 1,425프레임 퍼즈 0에러) 완료 — Wave 5 회귀 테스트 대기",
       "recent_deliverables": [
         "19종 용병 1,425프레임 키난타 퍼즈 테스트(verify_key_mash_stability) 0에러 통과",
         "빈 _active_move ATTACK 루프 프리즈 수정, 히트스톱 0.24s 상한 & NaN 정규화",
@@ -188,7 +189,7 @@
         "tests/verify_combat.gd",
         "tests/verify_key_mash_stability.gd"
       ],
-      "speech_bubble": "1,425프레임 키난타 퍼즈 0에러! 이제 키보드 부서지게 연타해도 절대 안 멈춥니다.",
+      "speech_bubble": "1,425프레임 키난타 퍼즈 0에러! Wave 5 신기능도 바로 퍼즈 돌립니다.",
       "desk_coord": {
         "x": 46,
         "y": 524,
@@ -205,21 +206,21 @@
       "full_title": "4. 3D모델·텍스처",
       "wing": "3D ART & VFX ATELIER",
       "zone_id": "art_atelier",
-      "role_tag": "7.4K TRIS & 18 WEAPONS",
+      "role_tag": "LOL 4 REDESIGN & 512 FACE",
       "status": "shipped",
-      "current_task": "7,480 tris base_fighter, #03 성좌 중력 해머 vs #19 카이도우 완전 분리, VRoid 외부 3D 파일럿 설계 완료",
+      "current_task": "Wave 4A LoL 4종(제드·리신·야스오·럭스) 512×512 SDF 얼굴 & 3D 투구/클로/견갑/지팡이 리디자인 완료",
       "recent_deliverables": [
-        "#03 성좌 중력 해머(코발트·골드) vs #19 카이도우(보라·금쇄봉) 3D 모델·얼굴 완전 분리",
-        "VRoid .vrm/.glb 외부 3D 파일럿 도입 설계서 및 10~14k tris·4슬롯 예산 수립",
-        "53본 7,480 tris 유기체 바디 + 19종 얼굴 텍스처 + 18종 3D 무기 + UAL2 89모션 통합"
+        "제드 투구·클로, 야스오 견갑, 럭스 스태프 .glb 리모델링 & 블러 프린지 제거 512px 얼굴",
+        "#03 성좌 중력 해머 vs #19 카이도우 분리 및 VRoid 외부 3D 파일럿 설계 완료",
+        "53본 7,480 tris 유기체 바디 + 19종 얼굴 + 18종 3D 무기 + UAL2 89모션 통합"
       ],
       "owned_files": [
         "assets/models/base_fighter.glb",
         "assets/models/weapons/",
         "assets/textures/char/",
-        "docs/VROID_EXTERNAL_3D_PILOT_DESIGN.md"
+        "docs/ANIME_BRAWLER_POSE_AND_MODEL_STUDY.md"
       ],
-      "speech_bubble": "#03 성좌 중력 해머랑 #19 카이도우 분리 끝! 이제 VRoid 외부 3D 파일럿 갑니다.",
+      "speech_bubble": "제드 둥근 투구·럭스 뜬 티아라 싹 깎고 만화 눈 규격으로 다시 그렸습니다!",
       "desk_coord": {
         "x": 398,
         "y": 76,
@@ -236,20 +237,20 @@
       "full_title": "5. 셀셰이딩·아레나",
       "wing": "3D ART & VFX ATELIER",
       "zone_id": "art_atelier",
-      "role_tag": "SHADERS & +40% MAP",
-      "status": "shipped",
-      "current_task": "천공 콜로세움 · 네온 타워 옥상 +40% 광활 아레나 확장 및 25종 셰이더 검수 완료",
+      "role_tag": "NO NEON · 2F FLOOR",
+      "status": "working",
+      "current_task": "Wave 5 형광색 톤다운 · 전장/캐릭터 가시성 개선 & 천공/옥상 2층 플로어 상향 작업 중",
       "recent_deliverables": [
-        "+40% 광활 아레나(천공 콜로세움·네온 옥상) 확장 및 2.5× 거대 보스전 레이아웃 재설계",
-        "vfx_pve_telegraph 포함 Forward+ 4× MSAA & WebGL2 gl_compatibility 25종 셰이더 정합",
-        "바람 깃발(arena_banner_wind) · 습윤 반사 헬리패드 구현"
+        "+40% 광활 아레나(천공 콜로세움·네온 옥상) 확장 및 2.5× 거대 보스전 레이아웃 완성",
+        "Wave 5 과포화 형광 알베도·글로우 톤다운으로 WebGL2 눈부심·백화 해소 중",
+        "2층 상단 플랫폼 높이·동선 상향으로 입체 고저차 공방 활성화"
       ],
       "owned_files": [
         "scripts/arena_builder.gd",
         "shaders/toon_character.gdshader",
         "shaders/arena_banner_wind.gdshader"
       ],
-      "speech_bubble": "보스 2.5배 커져서 전장도 +40% 넓혔습니다. 링아웃 각 잘 나와요.",
+      "speech_bubble": "형광 빼고 2층 플로어 올리니까 캐릭터 실루엣이랑 점프 각이 딱 보입니다!",
       "desk_coord": {
         "x": 590,
         "y": 76,
@@ -266,20 +267,21 @@
       "full_title": "6. VFX·타격감",
       "wing": "3D ART & VFX ATELIER",
       "zone_id": "art_atelier",
-      "role_tag": "BLADETRAIL & HITSTOP",
+      "role_tag": "6-ELEM VFX · 1:1 SYNC",
       "status": "shipped",
-      "current_task": "3D 검기 스미어 리본 · 방향성 카메라 펀치 · 2프레임 임팩트 프레임 튜닝 완료",
+      "current_task": "Wave 4C 6대 속성 멀티레이어 VFX & 히트박스 1:1 정합(VFX_HITBOX_SYNC_SPEC) 납품 완료",
       "recent_deliverables": [
-        "Catmull-Rom 보간 실시간 3D 검기 리본 (BladeTrail3D)",
-        "방향성 카메라 진동 + FOV 킥 + 강타 2프레임 만화 임팩트 프레임",
-        "투명도·발광 최적화된 텔레그래프 장판 및 페인터리 VFX 팩"
+        "화염·패기번개·질풍·빙정·그림자사이버·무술충격 6대 속성 풀링 VFX 팩 구축",
+        "FighterBase._get_move_hitbox_metrics 단일 기준과 검기·장판·빔 1:1 정밀 정합",
+        "HDR 백화 상한 제어 + Catmull-Rom BladeTrail3D + 2프레임 임팩트 프레임"
       ],
       "owned_files": [
         "scripts/vfx_helper.gd",
         "scripts/camera_rig.gd",
-        "shaders/vfx_slash.gdshader"
+        "shaders/vfx_slash.gdshader",
+        "docs/VFX_HITBOX_SYNC_SPEC.md"
       ],
-      "speech_bubble": "강타 꽂힐 때 2프레임 흑백 반전 들어가야 겟앰 손맛이 살죠!",
+      "speech_bubble": "이제 칼빛 닿으면 진짜 맞고 안 닿으면 안 맞습니다. 1:1 자 대고 맞췄어요!",
       "desk_coord": {
         "x": 398,
         "y": 200,
@@ -296,20 +298,21 @@
       "full_title": "7. 용병·각성 리깅",
       "wing": "3D ART & VFX ATELIER",
       "zone_id": "art_atelier",
-      "role_tag": "19 ROSTER & 20 AWK",
+      "role_tag": "S-CURVE · 19 ROSTER",
       "status": "shipped",
-      "current_task": "단일 용병 체제 19종 다관절 리깅 · #03/#19 완전 분리 · VRoid 호환 훅 & 20종 각성 완료",
+      "current_task": "Wave 4A 나루토/원피스식 비대칭 S-커브 스탠스 & LoL 4종 + 19종 용병·20종 각성 리깅 완료",
       "recent_deliverables": [
-        "단일 용병 체제 19종 고유 실루엣 분리 & SDCharacterRig VRoid/J_Bip 호환 훅 탑재",
-        "#03 성좌 중력 기사 헤일로·망토 리디자인 및 카이도우 1·2단·스사노오·구미 각성 완료",
-        "89클립 + 14종 무술 절차 오버레이 + 6방향 피격 리액션 결합"
+        "Tri-Axis Counter-Twist 비대칭 전투 스탠스 & 부츠 바닥 접지 보정 적용",
+        "제드 전방 숙임·리신 용권·야스오 발도·럭스 마도기사 전용 Idle 포즈 구축",
+        "단일 용병 19종 고유 실루엣 · VRoid/J_Bip 훅 · 20종 각성 변신 완비"
       ],
       "owned_files": [
         "scripts/sd_character_rig.gd",
-        "scripts/combat_motion_choreographer.gd",
+        "scripts/rig/combat_motion_choreographer.gd",
+        "scripts/rig/acc_lol_classic.gd",
         "scripts/rig/rig_dispatcher.gd"
       ],
-      "speech_bubble": "이타치 스사노오 눈 안 부시게 영체 투명도 기깔나게 깎았습니다.",
+      "speech_bubble": "차렷 자세 버리고 허리·어깨 역회전 S-커브 넣으니까 바로 소년만화 폼 나죠?",
       "desk_coord": {
         "x": 590,
         "y": 200,
@@ -326,12 +329,12 @@
       "full_title": "2. PVE 사업부",
       "wing": "CONTENT & ENGINE ROOM",
       "zone_id": "content_engine",
-      "role_tag": "2.5X BOSS & TOWER",
-      "status": "shipped",
-      "current_task": "2.5× 거대 보스 레이드 · 장판 텔레그래프 카운터 · 페이즈 2 광폭화 업데이트 완료",
+      "role_tag": "ACTIVE AI · 2.5X BOSS",
+      "status": "working",
+      "current_task": "Wave 5 니가와 타파 능동 AI(적극 추격·점프 압박) & 2.5× 거대 보스 레이드 패턴 고도화 중",
       "recent_deliverables": [
-        "4대 스토리 챕터 보스 2.5× 체급 확장 및 호위 정예 AI 패턴화",
-        "원형·도넛·직선·부채꼴 장판 시전 중 강타 적중 시 1.35× 그로기 캔슬",
+        "4대 스토리 챕터 보스 2.5× 체급 · 장판 텔레그래프 1.35× 그로기 브레이크 완료",
+        "Wave 5 도망형 AI 폐기 → 거리 좁히기·대시 추격·가드 압박 능동형 AI 전환 중",
         "무한의 탑 18종 로그라이트 3택1 버프 카드 & S/A/B/C 정산 모달"
       ],
       "owned_files": [
@@ -339,7 +342,7 @@
         "scripts/enemy_ai.gd",
         "docs/pve/PVE_MASTER_DESIGN.md"
       ],
-      "speech_bubble": "보스 2.5배 키우니까 장판 피하고 브레이크 거는 맛이 확 삽니다.",
+      "speech_bubble": "AI도 이제 뒷걸음질 안 칩니다. 먼저 붙어서 간 보고 압박 들어옵니다!",
       "desk_coord": {
         "x": 398,
         "y": 450,
@@ -358,7 +361,7 @@
       "zone_id": "content_engine",
       "role_tag": "PITY +10 & FAIR PLAY",
       "status": "standby",
-      "current_task": "+0→+10 무파괴 천장 강화 · PVP 1.0× 중립화 검증 완료, S41 단일 용병 코인 구조 대기",
+      "current_task": "+0→+10 무파괴 천장 강화 · PVP 1.0× 중립화 검증 완료, 단일 용병 코인 구조 대기",
       "recent_deliverables": [
         "파괴·하락 0% 장인의 기운 100% 천장 확정 강화 & Tier 1~3 오라",
         "일반 PVP 스탯 1.0× 자동 평준화 프로토콜 (Fair Play) 적용",
@@ -385,19 +388,19 @@
       "full_title": "8. 전담 최적화",
       "wing": "CONTENT & ENGINE ROOM",
       "zone_id": "content_engine",
-      "role_tag": "6.8MS / 60FPS GUARD",
-      "status": "standby",
-      "current_task": "4인 각성 난투 6.8ms 프레임 예산 방어선 확인 — 릴리즈 직전 최종 프로파일링 대기",
+      "role_tag": "WEBGL2 & 6.8MS GUARD",
+      "status": "working",
+      "current_task": "Wave 5 WebGL2 웹 브라우저 로딩·셰이더 워밍업·드로우콜 추가 최적화 및 6.8ms 방어선 수호",
       "recent_deliverables": [
-        "4P 각성 난투 120프레임 평균 6.799ms / p95 9.78ms (60fps 여유 확보)",
-        "OmniLight3D 0개 유지 & 아레나·VFX·각성 풀링 및 WebGL2 워밍업",
-        "오브젝트 누수 0건(obj_delta=0) 회귀 가드 테스트 통과"
+        "4P 각성 난투 120프레임 평균 6.799ms / p95 9.78ms · obj_delta=0 회귀 방어",
+        "OmniLight3D 0개 유지 & 6대 속성 VFX 풀링(_pool_elem_atk/hit) 통합",
+        "Wave 5 WebGL2 브라우저 초기 로딩 및 프레임 스파이크 경량화 진행 중"
       ],
       "owned_files": [
         "tests/verify_performance.gd",
         "project.godot"
       ],
-      "speech_bubble": "라이트 1개만 몰래 늘려도 경고등 켭니다. 6.8ms 방어선 사수!",
+      "speech_bubble": "PC는 물론 크롬 웹 브라우저에서도 60fps 칼유지 되게 깎고 있습니다!",
       "desk_coord": {
         "x": 398,
         "y": 576,
@@ -414,13 +417,13 @@
       "full_title": "9. UI·로비·QA·웹배포",
       "wing": "PUBLISHING & GROWTH LOUNGE",
       "zone_id": "publishing_lounge",
-      "role_tag": "HUD · 9 QA · WEBGL2",
+      "role_tag": "HUD · 10 QA · WEBGL2",
       "status": "working",
-      "current_task": "단일 용병 체제 4인 용병 덱(F1~F4) HUD/로비 전환 · 9/9 헤드리스 QA PASS & 3타겟 웹 배포",
+      "current_task": "10종 헤드리스 QA(verify_balance_metrics 추가) 최종 검증 및 3타겟 WebGL2 + /studio/ 배포 준비",
       "recent_deliverables": [
-        "레거시 기본 스타일 UI 제거 → 4인 용병 덱(F1~F4 태그) 로비·대기방·인게임 HUD 전환",
-        "9/9 헤드리스 QA(키난타 1,425프레임·60화면 UI·멀티·PVE·성능) 전수 통과",
-        "무VPN 4자리 방코드 WebSocket 릴레이 & GitHub Pages 3타겟(/studio/ 포함) 동시 배포"
+        "4인 용병 덱(F1~F4 태그) 로비·대기방·인게임 HUD 및 60화면 레이아웃 무충돌",
+        "기존 9/9 QA PASS 기반 → 10번째 자동 밸런스 QA 스위트 통합 검수",
+        "무VPN 4자리 방코드 릴레이 & GitHub Pages 3타겟(/studio/ 포함) 동시 배포"
       ],
       "owned_files": [
         "scripts/ui.gd",
@@ -428,12 +431,12 @@
         "scripts/main.gd",
         "tests/test_ui_layout.gd"
       ],
-      "speech_bubble": "9종 QA 전부 초록불 찍어야 오늘 배포 버튼 누릅니다!",
+      "speech_bubble": "이제 10종 QA 전부 초록불 찍고 3곳 동시 배포 버튼 누릅니다!",
       "desk_coord": {
         "x": 836,
-        "y": 72,
+        "y": 66,
         "w": 278,
-        "h": 88,
+        "h": 82,
         "layout": "wide",
         "shirt": "#E5392D"
       }
@@ -445,24 +448,26 @@
       "full_title": "12. 홍보·커뮤니티·바이럴팀",
       "wing": "PUBLISHING & GROWTH LOUNGE",
       "zone_id": "publishing_lounge",
-      "role_tag": "DEVLOG & 2P REELS",
-      "status": "working",
-      "current_task": "단일 용병 체제(4인 용병 덱 F1~F4 태그) 기준 겟콤카·로사 개발일지 & 2인 릴스 5편 동기화 완료",
+      "role_tag": "NOTEBOOKLM · REELS",
+      "status": "shipped",
+      "current_task": "Wave 4B NotebookLM 7분19초 홍보 동영상 개요 완본 & 겟콤카·로사 개발일지 + 오늘의 한줌 연동 완료",
       "recent_deliverables": [
-        "레거시 격투가·스파이 제거 → 4인 용병 덱(F1~F4) + Z·X·C·V + 2.5× 보스 기준 개편",
-        "IP 안전 Green Zone을 EMPED 오리지널 용병(사이버 블레이드·#03 성좌 중력 기사)으로 갱신",
-        "겟콤카·로사카페 무링크 개발일지 1~3화 & 2인 얼굴공개 릴스 5편 대본 완성"
+        "NotebookLM 한국어 홍보 동영상 'EMPED 3D 난투 액션 쇼케이스'(7:19 · 720p) 제작",
+        "겟콤카·로사카페 무링크 개발일지 1~3화 & 2인 실사 릴스 5편 대본 완성",
+        "CEO 지식 도우미 '오늘의 한줌' #01 블로그/카드뉴스/30초 릴스 원소스 연계"
       ],
       "owned_files": [
         "docs/marketing/COMMUNITY_PR_PLAYBOOK.md",
-        "docs/marketing/DEVLOG_EPISODES_DRAFT.md"
+        "docs/marketing/DEVLOG_EPISODES_DRAFT.md",
+        "docs/marketing/EMPED_PROMO_NOTEBOOKLM_SOURCE.md",
+        "docs/marketing/NOTEBOOKLM_VIDEO_GUIDE.md"
       ],
-      "speech_bubble": "형님들 이모지 빼고 'ㅋㅋ' 써야 진짜 겟콤카 글로 읽혀요!",
+      "speech_bubble": "NotebookLM 7분 쇼케이스에 60fps 릴스·오늘의 한줌까지 홍보 탄약 가득합니다!",
       "desk_coord": {
         "x": 836,
-        "y": 176,
+        "y": 158,
         "w": 278,
-        "h": 88,
+        "h": 82,
         "layout": "wide",
         "shirt": "#2563EB"
       }
@@ -470,28 +475,29 @@
     {
       "id": "13",
       "number": "13",
-      "name": "브레인스토밍·아이디어실",
-      "full_title": "13. 브레인스토밍·아이디어실",
+      "name": "브레인스토밍·CEO지식",
+      "full_title": "13. 브레인스토밍·아이디어 · CEO 지식 도우미",
       "wing": "PUBLISHING & GROWTH LOUNGE",
       "zone_id": "publishing_lounge",
-      "role_tag": "ORIGINAL IP INCUBATOR",
+      "role_tag": "WAVE 5 · CEO HANJUM",
       "status": "working",
-      "current_task": "단일 용병 체제 오리지널 IP 신캐(사채업자·데드라인 메이지 등) 10종 기믹 인큐베이팅",
+      "current_task": "12:30·12:45 실전 피드백 9건 Wave 5 승격 아카이빙 + CEO 지식 도우미 「오늘의 한줌 #01」 & 텔레그램 발송기 구축",
       "recent_deliverables": [
-        "Sprint 40 카톡 브레인스토밍 6대 코어 결정(단일 용병 Wave 3 승격·14부서 신설) 아카이브",
-        "FUN·VIRAL·COST·IP 4축 평가 게이트 및 오리지널 시드 10종 설계",
-        "유저 댓글 참여형 48시간 병맛 용병 제작 이벤트 포맷 기획"
+        "우정원·임정혁 12:30/12:45 플레이테스트 피드백 9종 PRM-S41-01~09 아카이빙",
+        "나루토/원피스 3인칭 백뷰·모바일 대비(BRN-11) & CEO 지식 파이프라인(BRN-12) 기획",
+        "오늘의 한줌 #01 창간호(텔레그램·블로그·릴스) + tools/send_telegram_hanjum.py 완성"
       ],
       "owned_files": [
         "docs/IDEA_INBOX_AND_BRAINSTORM.md",
-        "docs/character_bible/04_FUN_IDEAS_BACKLOG.md"
+        "docs/knowledge/CEO_GAMEDEV_HANJUM_SERIES.md",
+        "tools/send_telegram_hanjum.py"
       ],
-      "speech_bubble": "서류가방에 [압류] 딱지 붙이고 이자 넉백 터뜨리면 개웃길 듯요.",
+      "speech_bubble": "대표님 매일 아침 1분 텔레그램 한줌 읽으시면 개발팀이랑 10배 빨라집니다!",
       "desk_coord": {
         "x": 836,
-        "y": 280,
+        "y": 250,
         "w": 278,
-        "h": 88,
+        "h": 82,
         "layout": "wide",
         "shirt": "#F59E0B"
       }
@@ -503,13 +509,13 @@
       "full_title": "14. 홈페이지·오피스 대시보드팀",
       "wing": "PUBLISHING & GROWTH LOUNGE",
       "zone_id": "publishing_lounge",
-      "role_tag": "EDITORIAL WEB & FLOORPLAN",
+      "role_tag": "EDITORIAL WEB · 15-DIV",
       "status": "working",
-      "current_task": "14개 부서 실시간 15석 오피스 배치도 · 단일 용병 체제 & Sprint 40 공식 홈페이지 동기화 완료",
+      "current_task": "15개 부서(총 16석) 인터랙티브 오피스 배치도 · Sprint 41 Wave 4~5 공식 홈페이지 동기화",
       "recent_deliverables": [
-        "studio_status.json 기반 5구역·15석(14개 부서) 인터랙티브 SVG 평면도 & F1~F4 조작법 갱신",
-        "Forward+ & WebGL2 GPU 실사 5종 1280px 경량 콘택트 시트 구축",
-        "Godot .gdignore 격리 및 GitHub Pages 3타겟(/studio/) 즉시 플레이 CTA 연동"
+        "15부서(#15 영상 캡처팀 합류 · 총 16석) 인터랙티브 SVG 오피스 평면도 확장",
+        "Sprint 41 Wave 4~5 개발일지(LoL 4종·6대 VFX·10종 QA·오늘의 한줌) 반영",
+        "1440×900 Headless Edge 실사 렌더링 눈검수 & /studio/ 3타겟 배포 대비"
       ],
       "owned_files": [
         "site/index.html",
@@ -517,14 +523,45 @@
         "site/app.js",
         "site/data/studio_status.json"
       ],
-      "speech_bubble": "보라색 그라데이션 넣으면 바로 시말서 씁니다. 에디토리얼 종이 질감!",
+      "speech_bubble": "15개 부서 16석으로 늘어나도 에디토리얼 그리드 비율은 1px도 안 깨집니다.",
       "desk_coord": {
         "x": 836,
-        "y": 384,
+        "y": 342,
         "w": 278,
-        "h": 88,
+        "h": 82,
         "layout": "wide",
         "shirt": "#14151A"
+      }
+    },
+    {
+      "id": "15",
+      "number": "15",
+      "name": "영상 녹화·트레일러팀",
+      "full_title": "15. 플레이 영상 녹화·트레일러 캡처팀",
+      "wing": "PUBLISHING & GROWTH LOUNGE",
+      "zone_id": "publishing_lounge",
+      "role_tag": "60FPS MOVIE & REELS",
+      "status": "shipped",
+      "current_task": "Godot --write-movie 60fps Forward+ 캡처 + ffmpeg 16:9 트레일러 & 9:16 인스타 릴스 MP4 파이프라인 구축 완료",
+      "recent_deliverables": [
+        "3씬 실전 전투 디렉팅(4인 덱 태그 → 2.5× 카이도우 브레이크 → 스사노오 링아웃)",
+        "1280×720 16:9 트레일러(35.7MB) & 1080×1920 9:16 릴스(34.9MB) 60fps MP4 생성",
+        "tools/.gdignore + C:\\dev\\emped_videos\\ 리포 외부 격리 및 키프레임 6종 눈검수 통과"
+      ],
+      "owned_files": [
+        "tools/capture_gameplay_video.gd",
+        "tools/build_promo_videos.ps1",
+        "tools/.gdignore",
+        "docs/marketing/VIDEO_CAPTURE_PIPELINE.md"
+      ],
+      "speech_bubble": "Godot 60fps 실플레이에 상단 35% 페이스캠 안전영역까지 한 방에 뽑아놨습니다!",
+      "desk_coord": {
+        "x": 836,
+        "y": 434,
+        "w": 278,
+        "h": 82,
+        "layout": "wide",
+        "shirt": "#0D9488"
       }
     }
   ]

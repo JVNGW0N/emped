@@ -3,10 +3,10 @@ render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 
 // AAA Anime Asymmetric Cross-Lens Flare & Needle Spark Shader (Guilty Gear / Demon Slayer style)
 // Zero blobby petals, zero thick black borders — crisp razor light rays + directional spark needles.
-uniform vec4 primary_color : source_color = vec4(1.0, 0.78, 0.16, 1.0);
-uniform vec4 secondary_color : source_color = vec4(1.0, 0.42, 0.08, 1.0);
-uniform vec4 ink_color : source_color = vec4(0.04, 0.03, 0.06, 1.0);
-uniform float intensity : hint_range(0.5, 6.0) = 1.85;
+uniform vec4 primary_color : source_color = vec4(0.92, 0.70, 0.24, 1.0);
+uniform vec4 secondary_color : source_color = vec4(0.86, 0.40, 0.16, 1.0);
+uniform vec4 ink_color : source_color = vec4(0.05, 0.04, 0.07, 1.0);
+uniform float intensity : hint_range(0.5, 6.0) = 1.20;
 uniform float progress : hint_range(0.0, 1.0) = 0.0;
 uniform float spin_angle : hint_range(-6.283185, 6.283185) = 0.0;
 uniform float use_secondary : hint_range(0.0, 1.0) = 0.0;
@@ -120,18 +120,18 @@ void fragment() {
 		flare_mask = clamp(mix(flare_mask, max(flare_mask * 0.72, tex_mask), 0.62), 0.0, 1.0);
 	}
 
-	float safe_i = clamp(intensity, 0.6, 1.82);
+	float safe_i = clamp(intensity, 0.55, 1.28);
 	vec3 sec_wing = mix(primary_color.rgb, secondary_color.rgb, use_secondary);
 	vec3 wing_col = mix(sec_wing, primary_color.rgb, 1.0 - smoothstep(0.12, 0.72, r)) * safe_i;
-	vec3 hot_white = mix(primary_color.rgb, vec3(1.0, 0.98, 0.92), 0.58) * (safe_i * 1.08);
+	vec3 hot_white = mix(primary_color.rgb, vec3(0.96, 0.94, 0.88), 0.50) * (safe_i * 1.02);
 
 	// Subtle ink grounding only at very low-intensity fringes for readability against bright sky
 	vec3 col = mix(wing_col, hot_white, hot_center);
 	float fringe = smoothstep(0.04, 0.16, flare_mask) * (1.0 - smoothstep(0.18, 0.34, flare_mask));
-	col = mix(col, mix(ink_color.rgb, primary_color.rgb * 0.45, 0.5), fringe * 0.28);
+	col = mix(col, mix(ink_color.rgb, primary_color.rgb * 0.45, 0.5), fringe * 0.32);
 
 	float life_fade = 1.0 - smoothstep(0.55, 1.0, progress);
 	float bound = 1.0 - smoothstep(0.90, 1.0, r);
 	ALBEDO = col;
-	ALPHA = clamp(flare_mask * life_fade * bound, 0.0, 0.96);
+	ALPHA = clamp(flare_mask * life_fade * bound, 0.0, 0.88);
 }

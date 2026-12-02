@@ -42,53 +42,57 @@ static func build_arena(parent: Node3D, stage: StageId = StageId.SKY_ARENA) -> v
 		_build_environment(parent, false)
 		_build_sky_colosseum(parent)
 
+static func _is_lightweight_renderer() -> bool:
+	return OS.has_feature("web") or RenderingServer.get_current_rendering_method() == "gl_compatibility"
+
 static func _build_environment(parent: Node3D, sunset: bool) -> void:
-	var is_web := OS.has_feature("web")
+	var is_light := _is_lightweight_renderer()
 	# Primary key sun light (keep exact node name "SunLight" & SHADOW_ORTHOGONAL for perf/test contracts)
 	var sun := DirectionalLight3D.new()
 	sun.name = "SunLight"
 	sun.rotation_degrees = Vector3(-30.0, 42.0, 0.0) if sunset else Vector3(-42.0, 34.0, 0.0)
-	sun.light_energy = 1.16 if sunset else 1.06
-	sun.light_color = Color(1.0, 0.70, 0.48) if sunset else Color(1.0, 0.92, 0.78)
+	sun.light_energy = 0.94 if sunset else 0.96
+	sun.light_color = Color(0.98, 0.84, 0.72) if sunset else Color(1.0, 0.94, 0.84)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 64.0
+	sun.directional_shadow_max_distance = 44.0 if is_light else 64.0
 	sun.shadow_bias = 0.03
 	sun.shadow_normal_bias = 1.2
-	sun.shadow_blur = 1.0
+	sun.shadow_blur = 0.0 if is_light else 0.85
 	parent.add_child(sun)
 
-	# Crisp anime silhouette rim backlight (zero shadow cost, aligns with directional cel rim!)
-	var rim := DirectionalLight3D.new()
-	rim.name = "RimLight"
-	rim.rotation_degrees = Vector3(-20.0, -142.0, 0.0) if sunset else Vector3(-24.0, -146.0, 0.0)
-	rim.light_energy = 0.45 if sunset else 0.32
-	rim.light_color = Color(0.22, 0.88, 1.0) if sunset else Color(0.48, 0.80, 1.0)
-	rim.shadow_enabled = false
-	parent.add_child(rim)
+	if not is_light:
+		# PC Forward+: subtle theatrical rim backlight (soft cool sky tint, zero neon cyan bleed)
+		var rim := DirectionalLight3D.new()
+		rim.name = "RimLight"
+		rim.rotation_degrees = Vector3(-20.0, -142.0, 0.0) if sunset else Vector3(-24.0, -146.0, 0.0)
+		rim.light_energy = 0.22 if sunset else 0.20
+		rim.light_color = Color(0.54, 0.70, 0.88) if sunset else Color(0.74, 0.84, 0.94)
+		rim.shadow_enabled = false
+		parent.add_child(rim)
 
-	var env_key := (1 if sunset else 0) + (2 if is_web else 0)
+	var env_key := (1 if sunset else 0) + (2 if is_light else 0)
 	var env: Environment = _env_cache.get(env_key, null)
 	if env == null:
 		var sky_mat := ProceduralSkyMaterial.new()
 		if sunset:
-			# Akira / Guilty Gear Tokyo Night-Twilight dramatic crimson-indigo-violet gradient
-			sky_mat.sky_top_color = Color(0.025, 0.025, 0.10)
-			sky_mat.sky_horizon_color = Color(0.92, 0.32, 0.36)
-			sky_mat.sky_curve = 0.15
-			sky_mat.ground_bottom_color = Color(0.03, 0.025, 0.09)
-			sky_mat.ground_horizon_color = Color(0.38, 0.14, 0.34)
-			sky_mat.sun_angle_max = 24.0
-			sky_mat.sun_curve = 0.15
+			# Theatrical anime dusk skyline gradient (calm twilight slate-indigo -> soft rose-plum horizon)
+			sky_mat.sky_top_color = Color(0.08, 0.10, 0.20)
+			sky_mat.sky_horizon_color = Color(0.46, 0.30, 0.40)
+			sky_mat.sky_curve = 0.20
+			sky_mat.ground_bottom_color = Color(0.14, 0.15, 0.24)
+			sky_mat.ground_horizon_color = Color(0.28, 0.22, 0.34)
+			sky_mat.sun_angle_max = 22.0
+			sky_mat.sun_curve = 0.16
 		else:
-			# Granblue / Ghibli cobalt zenith -> sunlit golden-azure horizon gradient
-			sky_mat.sky_top_color = Color(0.04, 0.19, 0.56)
-			sky_mat.sky_horizon_color = Color(0.68, 0.84, 0.96)
-			sky_mat.sky_curve = 0.16
-			sky_mat.ground_bottom_color = Color(0.24, 0.48, 0.80)
-			sky_mat.ground_horizon_color = Color(0.74, 0.86, 0.96)
-			sky_mat.sun_angle_max = 28.0
-			sky_mat.sun_curve = 0.14
+			# Calm anime afternoon sky (cerulean zenith -> soft airy horizon mist)
+			sky_mat.sky_top_color = Color(0.16, 0.34, 0.58)
+			sky_mat.sky_horizon_color = Color(0.74, 0.83, 0.91)
+			sky_mat.sky_curve = 0.18
+			sky_mat.ground_bottom_color = Color(0.24, 0.40, 0.60)
+			sky_mat.ground_horizon_color = Color(0.72, 0.81, 0.89)
+			sky_mat.sun_angle_max = 26.0
+			sky_mat.sun_curve = 0.16
 
 		var sky := Sky.new()
 		sky.sky_material = sky_mat
@@ -97,33 +101,35 @@ static func _build_environment(parent: Node3D, sunset: bool) -> void:
 		env.background_mode = Environment.BG_SKY
 		env.sky = sky
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-		env.ambient_light_energy = 0.44 if sunset else 0.42
+		env.ambient_light_color = Color(0.36, 0.40, 0.52) if sunset else Color(0.62, 0.72, 0.84)
+		env.ambient_light_sky_contribution = 0.55 if sunset else 0.75
+		env.ambient_light_energy = (0.72 if sunset else 0.48) if is_light else (0.58 if sunset else 0.40)
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
-		env.tonemap_exposure = 0.94 if is_web else 0.96
+		env.tonemap_exposure = 0.90 if is_light else 0.92
 		env.fog_enabled = true
-		env.fog_light_color = Color(0.28, 0.13, 0.28) if sunset else Color(0.56, 0.78, 0.96)
-		env.fog_density = 0.0044 if sunset else 0.0028
-		env.fog_aerial_perspective = 0.52
-		env.fog_sky_affect = 0.32
+		env.fog_light_color = Color(0.16, 0.14, 0.25) if sunset else Color(0.66, 0.78, 0.88)
+		env.fog_density = 0.0036 if sunset else 0.0022
+		env.fog_aerial_perspective = 0.0 if is_light else 0.42
+		env.fog_sky_affect = 0.28
 
-		if not is_web:
-			# PC Forward+ (D3D12/Vulkan): unlock SSAO, selective HDR cinematic bloom, and filmic contrast
+		if not is_light:
+			# PC Forward+ (D3D12/Vulkan): crisp SSAO + restrained selective bloom + balanced filmic tone
 			env.ssao_enabled = true
 			env.ssao_radius = 1.0
-			env.ssao_intensity = 1.35
+			env.ssao_intensity = 1.25
 			env.ssao_power = 1.5
 			env.ssao_detail = 0.5
 			env.glow_enabled = true
-			env.glow_hdr_threshold = 1.24
-			env.glow_intensity = 0.26
-			env.glow_bloom = 0.05
+			env.glow_hdr_threshold = 1.48
+			env.glow_intensity = 0.14
+			env.glow_bloom = 0.02
 			env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 			env.adjustment_enabled = true
-			env.adjustment_contrast = 1.07
-			env.adjustment_saturation = 1.12
+			env.adjustment_contrast = 1.03
+			env.adjustment_saturation = 0.98
 			env.adjustment_brightness = 1.0
 		else:
-			# WebGL2 (gl_compatibility): crisp tonemapped contrast with fast frame budget
+			# WebGL2 (gl_compatibility): fast single-pass lighting budget without post-FX overhead
 			env.ssao_enabled = false
 			env.glow_enabled = false
 			env.adjustment_enabled = false
@@ -135,31 +141,35 @@ static func _build_environment(parent: Node3D, sunset: bool) -> void:
 	parent.add_child(world_env)
 
 static func _build_sky_colosseum(parent: Node3D) -> void:
-	var build_decor := not _merged_decor_cache.has("sky")
-	# Shared procedural anime materials (mid-value travertine so fighters & VFX pop cleanly)
+	var is_light := _is_lightweight_renderer()
+	var stage_key := "sky_gl" if is_light else "sky_fp"
+	var build_decor := not _merged_decor_cache.has(stage_key)
+	# Calm theatrical travertine & slate materials so fighters & VFX pop effortlessly
 	var floor_mat := _get_floor_shader_mat(0.0, ARENA_HALF_X, ARENA_HALF_Z, 0.0)
-	var wall_stone_mat := _get_pillar_shader_mat("col_wall", 0.0, 12.0, 0.75, 0.38, Color(0.66, 0.59, 0.49), Color(0.44, 0.39, 0.32))
-	var col_fluted_mat := _get_pillar_shader_mat("col_fluted", 0.82, 14.0, 0.88, 0.32, Color(0.70, 0.64, 0.54), Color(0.47, 0.42, 0.35))
-	var arch_stone_mat := _get_pillar_shader_mat("col_arch", 0.22, 10.0, 0.92, 0.28, Color(0.68, 0.62, 0.52), Color(0.46, 0.41, 0.34))
-	var dais_stone_mat := _get_pillar_shader_mat("col_dais", 0.10, 10.0, 0.95, 0.24, Color(0.66, 0.59, 0.49), Color(0.43, 0.38, 0.32))
-	var ruin_stone_mat := _get_pillar_shader_mat("col_ruin", 0.65, 12.0, 0.55, 0.52, Color(0.62, 0.56, 0.47), Color(0.41, 0.37, 0.31))
-	var gold_mat := _get_cached_metal_mat("col_gold", Color(0.84, 0.64, 0.22), 0.78, 0.26, Color(0.80, 0.60, 0.18), 0.08)
-	var bronze_mat := _get_cached_metal_mat("col_bronze", Color(0.58, 0.41, 0.20), 0.70, 0.36, Color(-1.0, 0.0, 0.0), 0.0)
+	var wall_stone_mat := _get_pillar_shader_mat("col_wall", 0.0, 12.0, 0.55, 0.38, Color(0.60, 0.54, 0.46), Color(0.41, 0.37, 0.31))
+	var col_fluted_mat := _get_pillar_shader_mat("col_fluted", 0.82, 14.0, 0.65, 0.32, Color(0.63, 0.58, 0.49), Color(0.43, 0.39, 0.33))
+	var arch_stone_mat := _get_pillar_shader_mat("col_arch", 0.22, 10.0, 0.68, 0.28, Color(0.61, 0.56, 0.47), Color(0.42, 0.38, 0.32))
+	var dais_stone_mat := _get_pillar_shader_mat("col_dais", 0.10, 10.0, 0.68, 0.24, Color(0.58, 0.53, 0.45), Color(0.39, 0.35, 0.30))
+	var ruin_stone_mat := _get_pillar_shader_mat("col_ruin", 0.65, 12.0, 0.42, 0.52, Color(0.56, 0.51, 0.43), Color(0.38, 0.34, 0.29))
+	var gold_mat := _get_cached_metal_mat("col_gold", Color(0.74, 0.59, 0.28), 0.72, 0.32, Color(0.70, 0.56, 0.24), 0.03)
+	var bronze_mat := _get_cached_metal_mat("col_bronze", Color(0.48, 0.36, 0.22), 0.64, 0.40, Color(-1.0, 0.0, 0.0), 0.0)
+	var center_slate_mat := _get_cached_toon_mat("center_slate_inlay", Color(0.30, 0.40, 0.48), Color(0.42, 0.52, 0.58), 0.06)
+	var floor_pad_mat := _get_cached_toon_mat("floor_contact_pad", Color(0.24, 0.22, 0.20), Color(0.28, 0.26, 0.24), 0.0)
 	var banner_crimson_mat := _get_banner_shader_mat(
 		"banner_crimson_wind",
-		Color(0.64, 0.10, 0.14),
-		Color(0.30, 0.04, 0.09),
-		Color(0.92, 0.72, 0.24),
-		Color(1.0, 0.88, 0.62),
+		Color(0.52, 0.14, 0.16),
+		Color(0.26, 0.06, 0.09),
+		Color(0.78, 0.62, 0.28),
+		Color(0.86, 0.78, 0.60),
 		0.075, 2.5, 5.4, 0.0
 	)
-	var crystal_mat := _get_cached_glow_mat("sky_crystal", Color(0.24, 0.78, 0.96), 1.08)
-	var crystal_aura_mat := _get_cached_aura_mat("sky_crystal_aura", Color(0.18, 0.76, 0.96), Color(0.76, 0.94, 1.0), 0.40, 1.05, 1.4, 2.8)
-	var waterfall_mat := _get_cached_aura_mat("sky_waterfall", Color(0.42, 0.80, 0.96), Color(0.88, 0.96, 1.0), 0.52, 1.02, -2.4, 1.8)
-	var grass_mat := _get_cached_toon_mat("island_grass", Color(0.24, 0.54, 0.30), Color(0.58, 0.80, 0.46), 0.16)
-	var rock_mat := _get_cached_toon_mat("island_rock", Color(0.48, 0.42, 0.36), Color(0.68, 0.62, 0.54), 0.12)
-	var rock_dark_mat := _get_cached_toon_mat("island_rock_dark", Color(0.34, 0.30, 0.29), Color(0.50, 0.48, 0.46), 0.10)
-	var cloud_puff_mat := _get_cached_toon_mat("cloud_puff_3d", Color(0.84, 0.88, 0.95), Color(0.96, 0.90, 0.78), 0.18)
+	var crystal_mat := _get_cached_glow_mat("sky_crystal", Color(0.36, 0.60, 0.70), 0.26)
+	var crystal_aura_mat := _get_cached_aura_mat("sky_crystal_aura", Color(0.38, 0.58, 0.70), Color(0.68, 0.80, 0.88), 0.24, 0.45, 1.2, 2.0)
+	var waterfall_mat := _get_cached_aura_mat("sky_waterfall", Color(0.52, 0.70, 0.80), Color(0.80, 0.88, 0.93), 0.34, 0.42, -2.0, 1.4)
+	var grass_mat := _get_cached_toon_mat("island_grass", Color(0.28, 0.44, 0.30), Color(0.44, 0.58, 0.42), 0.08)
+	var rock_mat := _get_cached_toon_mat("island_rock", Color(0.46, 0.41, 0.36), Color(0.60, 0.55, 0.49), 0.08)
+	var rock_dark_mat := _get_cached_toon_mat("island_rock_dark", Color(0.33, 0.30, 0.28), Color(0.46, 0.44, 0.42), 0.06)
+	var cloud_puff_mat := _get_cached_toon_mat("cloud_puff_3d", Color(0.82, 0.85, 0.90), Color(0.92, 0.88, 0.80), 0.10)
 
 	# 1) Massive sculpted travertine stone colosseum deck (46m x 35m, exact collision bounds!)
 	var floor_body := _create_static_box_mat(
@@ -171,8 +181,8 @@ static func _build_sky_colosseum(parent: Node3D) -> void:
 		false
 	)
 
-	if build_decor:
-		# Sculpted stepped travertine underside foundation + glowing sky-crystal floating engine core!
+	if build_decor and not is_light:
+		# Sculpted stepped travertine underside foundation (skipped on WebGL2 for lean geometry)
 		var under_tier_1 := _create_visual_box_mat(floor_body, "UnderSlabTier1", Vector3(0.0, -1.05, 0.0), Vector3(ARENA_HALF_X * 1.82, 0.72, ARENA_HALF_Z * 1.80), wall_stone_mat)
 		under_tier_1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var under_tier_2 := _create_visual_cylinder_mat(floor_body, "UnderCoreBase", Vector3(0.0, -2.45, 0.0), 15.6, 6.2, 3.0, ruin_stone_mat, 16)
@@ -184,7 +194,7 @@ static func _build_sky_colosseum(parent: Node3D) -> void:
 		var core_shard := _get_cached_shard("main_core_shard", 5.6, 2.45, 6, 0.32)
 		MB.add_mesh(floor_body, core_shard, crystal_mat, Vector3(0.0, -3.1, 0.0), Vector3(180.0, 0.0, 0.0))
 
-	# Central Circular Battle Medallion (sculpted travertine-bronze radial stonework; zero white glare!)
+	# Central Circular Battle Medallion (calm travertine-bronze-slate stonework; zero neon ring glare!)
 	# CONTRACT: CenterRingInner MUST be CylinderMesh with global top_y < 0.025 (0.006 + 0.003 = 0.009)
 	var outer_med_mat := _get_floor_shader_mat(0.0, ARENA_HALF_X, ARENA_HALF_Z, 1.0)
 	var inner_med_mat := _get_floor_shader_mat(0.0, ARENA_HALF_X, ARENA_HALF_Z, 2.0)
@@ -197,7 +207,7 @@ static func _build_sky_colosseum(parent: Node3D) -> void:
 		center_gold_outer.scale = Vector3(1.0, 0.12, 1.0)
 		var inner_gold := _create_visual_torus_mat(floor_body, "InnerGoldRing", Vector3(0.0, 0.761, 0.0), 2.38, 2.55, gold_mat)
 		inner_gold.scale = Vector3(1.0, 0.12, 1.0)
-		var center_crystal_ring := _create_visual_torus_mat(floor_body, "CenterCrystalRing", Vector3(0.0, 0.760, 0.0), 5.05, 5.20, crystal_mat)
+		var center_crystal_ring := _create_visual_torus_mat(floor_body, "CenterCrystalRing", Vector3(0.0, 0.760, 0.0), 5.05, 5.20, center_slate_mat)
 		center_crystal_ring.scale = Vector3(1.0, 0.11, 1.0)
 
 	# 2) North Colosseum Wall + Grand Fluted Colonnade + Curved Stone Arches + Crimson Banners!
@@ -236,31 +246,32 @@ static func _build_sky_colosseum(parent: Node3D) -> void:
 		for bx_hi in [-7.2, 7.2]:
 			_build_tournament_banner(parent, "GrandBanner_%d" % int(bx_hi * 10), Vector3(bx_hi, 6.45, north_z + 0.64), 1.08, 3.15, 0.0, banner_crimson_mat, gold_mat)
 
-		# Outer Flanking Broken Colonnade Ruins (OUTSIDE arena slab beyond x = ±27.5 so Ring-Outs stay 100% open!)
-		for side_sign in [-1.0, 1.0]:
-			var s_tag := "West" if side_sign < 0.0 else "East"
-			var wing_x: float = side_sign * 29.4
-			var wing_rot_y: float = 90.0 if side_sign < 0.0 else -90.0
-			# Floating ruin ledge beneath flanking colonnade (inner face at x = ±27.8)
-			var ledge := _create_visual_box_mat(parent, "%sWingLedge" % s_tag, Vector3(wing_x, -0.85, -7.2), Vector3(3.2, 1.4, 21.6), ruin_stone_mat)
-			ledge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var ledge_bot := _create_visual_cylinder_mat(parent, "%sWingCrag" % s_tag, Vector3(wing_x, -3.5, -7.2), 2.6, 0.50, 4.6, rock_dark_mat, 10)
-			ledge_bot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Outer Flanking Broken Colonnade Ruins (OUTSIDE arena slab beyond x = ±27.5 so Ring-Outs stay 100% open!; skipped on WebGL2)
+		if not is_light:
+			for side_sign in [-1.0, 1.0]:
+				var s_tag := "West" if side_sign < 0.0 else "East"
+				var wing_x: float = side_sign * 29.4
+				var wing_rot_y: float = 90.0 if side_sign < 0.0 else -90.0
+				# Floating ruin ledge beneath flanking colonnade (inner face at x = ±27.8)
+				var ledge := _create_visual_box_mat(parent, "%sWingLedge" % s_tag, Vector3(wing_x, -0.85, -7.2), Vector3(3.2, 1.4, 21.6), ruin_stone_mat)
+				ledge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var ledge_bot := _create_visual_cylinder_mat(parent, "%sWingCrag" % s_tag, Vector3(wing_x, -3.5, -7.2), 2.6, 0.50, 4.6, rock_dark_mat, 10)
+				ledge_bot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-			# 4 columns along the flanking ruin: intact north pair with arch, weathered broken stumps southward!
-			_build_fluted_column(parent, "%sWingCol_0" % s_tag, Vector3(wing_x, -0.15, -15.8), 6.0, 0.50, false, true, col_fluted_mat, wall_stone_mat, gold_mat, crystal_mat)
-			_build_fluted_column(parent, "%sWingCol_1" % s_tag, Vector3(wing_x, -0.15, -8.8), 6.0, 0.50, false, false, col_fluted_mat, wall_stone_mat, gold_mat, crystal_mat)
-			_build_fluted_column(parent, "%sWingCol_2" % s_tag, Vector3(wing_x, -0.15, -1.8), 3.9, 0.50, true, false, ruin_stone_mat, wall_stone_mat, gold_mat, crystal_mat)
-			_build_fluted_column(parent, "%sWingCol_3" % s_tag, Vector3(wing_x, -0.15, 2.8), 2.2, 0.50, true, false, ruin_stone_mat, wall_stone_mat, gold_mat, crystal_mat)
+				# 4 columns along the flanking ruin: intact north pair with arch, weathered broken stumps southward!
+				_build_fluted_column(parent, "%sWingCol_0" % s_tag, Vector3(wing_x, -0.15, -15.8), 6.0, 0.50, false, true, col_fluted_mat, wall_stone_mat, gold_mat, crystal_mat)
+				_build_fluted_column(parent, "%sWingCol_1" % s_tag, Vector3(wing_x, -0.15, -8.8), 6.0, 0.50, false, false, col_fluted_mat, wall_stone_mat, gold_mat, crystal_mat)
+				_build_fluted_column(parent, "%sWingCol_2" % s_tag, Vector3(wing_x, -0.15, -1.8), 3.9, 0.50, true, false, ruin_stone_mat, wall_stone_mat, gold_mat, crystal_mat)
+				_build_fluted_column(parent, "%sWingCol_3" % s_tag, Vector3(wing_x, -0.15, 2.8), 2.2, 0.50, true, false, ruin_stone_mat, wall_stone_mat, gold_mat, crystal_mat)
 
-			# Curved stone arch connecting the two intact flanking columns
-			var arch_root := Node3D.new()
-			arch_root.name = "%sWingArchPivot" % s_tag
-			arch_root.position = Vector3(wing_x, 0.0, -12.3)
-			arch_root.rotation_degrees = Vector3(0.0, wing_rot_y, 0.0)
-			parent.add_child(arch_root)
-			_build_stone_arch(arch_root, "%sWingArch" % s_tag, -3.5, 3.5, 0.0, 5.75, 2.55, 0.38, arch_stone_mat, gold_mat, 0.0)
-			_build_tournament_banner(arch_root, "%sWingBanner" % s_tag, Vector3(0.0, 5.35, 0.44), 1.18, 2.65, 0.0, banner_crimson_mat, gold_mat)
+				# Curved stone arch connecting the two intact flanking columns
+				var arch_root := Node3D.new()
+				arch_root.name = "%sWingArchPivot" % s_tag
+				arch_root.position = Vector3(wing_x, 0.0, -12.3)
+				arch_root.rotation_degrees = Vector3(0.0, wing_rot_y, 0.0)
+				parent.add_child(arch_root)
+				_build_stone_arch(arch_root, "%sWingArch" % s_tag, -3.5, 3.5, 0.0, 5.75, 2.55, 0.38, arch_stone_mat, gold_mat, 0.0)
+				_build_tournament_banner(arch_root, "%sWingBanner" % s_tag, Vector3(0.0, 5.35, 0.44), 1.18, 2.65, 0.0, banner_crimson_mat, gold_mat)
 
 	# South-West & South-East Corner Parapets (center 16m [-8.0..+8.0] open for Ring-Outs, matching shader trim!)
 	var sw_rail := _create_static_box_mat(parent, "SouthWestRail", Vector3(-15.5, 0.85, ARENA_HALF_Z - 0.3), Vector3(15.0, 1.7, 0.6), wall_stone_mat, false)
@@ -276,11 +287,11 @@ static func _build_sky_colosseum(parent: Node3D) -> void:
 			var is_outer := absf(x_pos) > 19.0
 			_build_fluted_column(parent, "SouthCol_%d" % int(x_pos * 10), Vector3(x_pos, 0.0, ARENA_HALF_Z - 0.3), 3.3 if is_outer else 2.65, 0.44, false, true, col_fluted_mat, wall_stone_mat, gold_mat, crystal_mat)
 
-	# 3) Carved Floating Stone Daises (Platform_1 covers (-8.0, 0.0) for test compatibility!)
+	# 3) Elevated 2nd-Floor Stone Balconies (Platform_1 covers (-8.0, 0.0) for test compatibility; top_y = 2.68..2.75m for single-jump reachability!)
 	var plat_defs: Array[Dictionary] = [
-		{"pos": Vector3(-11.2, 2.15, -1.0), "size": Vector3(8.4, 0.5, 7.6)},
-		{"pos": Vector3(11.2, 2.15, -1.0), "size": Vector3(8.4, 0.5, 7.6)},
-		{"pos": Vector3(0.0, 3.25, -11.2), "size": Vector3(11.4, 0.5, 4.4)},
+		{"pos": Vector3(-11.2, 2.41, -1.0), "size": Vector3(8.4, 0.54, 7.6)},
+		{"pos": Vector3(11.2, 2.41, -1.0), "size": Vector3(8.4, 0.54, 7.6)},
+		{"pos": Vector3(0.0, 2.48, -11.2), "size": Vector3(11.4, 0.54, 4.4)},
 	]
 	for i in plat_defs.size():
 		var pd: Dictionary = plat_defs[i]
@@ -288,7 +299,7 @@ static func _build_sky_colosseum(parent: Node3D) -> void:
 		var sz: Vector3 = pd["size"]
 		var plat := _create_static_box_mat(parent, "Platform_%d" % (i + 1), pos, sz, dais_stone_mat, true)
 		if build_decor:
-			_build_floating_dais_details(plat, sz, gold_mat, bronze_mat, wall_stone_mat, crystal_mat, crystal_aura_mat)
+			_build_floating_dais_details(plat, pos, sz, gold_mat, bronze_mat, wall_stone_mat, col_fluted_mat, floor_pad_mat)
 
 	# 4) Multi-Tiered Floating Sky Islands, Ancient Temple Ruins, Wind-Crystals & Waterfalls!
 	# CONTRACT: Keep SkyIslandTop_0 .. SkyIslandTop_6 named "SkyIslandTop_%d" with SHADOW_CASTING_SETTING_OFF!
@@ -306,9 +317,9 @@ static func _build_sky_colosseum(parent: Node3D) -> void:
 		var ip: Vector3 = isl["pos"]
 		var rad: float = float(isl["rad"])
 		if build_decor:
-			var has_temple: bool = bool(isl["temple"])
-			var has_wf: bool = bool(isl["waterfall"])
-			_build_sky_island(parent, i, ip, rad, has_temple, has_wf, grass_mat, rock_mat, rock_dark_mat, ruin_stone_mat, gold_mat, crystal_mat, waterfall_mat, cloud_puff_mat)
+			var has_temple: bool = bool(isl["temple"]) and not is_light
+			var has_wf: bool = bool(isl["waterfall"]) and not is_light
+			_build_sky_island(parent, i, ip, rad, has_temple, has_wf, grass_mat, rock_mat, rock_dark_mat, ruin_stone_mat, gold_mat, crystal_mat, waterfall_mat, cloud_puff_mat, is_light)
 		else:
 			var top_cap := _create_visual_cylinder_mat(parent, "SkyIslandTop_%d" % i, ip, rad, rad * 0.92, 1.15, grass_mat, 16)
 			top_cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -323,84 +334,90 @@ static func _build_sky_colosseum(parent: Node3D) -> void:
 		gate_stone_ring.rotation_degrees = Vector3(84.0, 0.0, 6.0)
 		var gate_gold_ring := _create_visual_torus_mat(gate_root, "DistantSkyGateGold", Vector3.ZERO, 12.8, 13.5, gold_mat)
 		gate_gold_ring.rotation_degrees = Vector3(84.0, 0.0, 6.0)
-		var gate_halo := _create_visual_torus_mat(gate_root, "DistantSkyGateHalo", Vector3.ZERO, 11.8, 12.6, crystal_aura_mat)
-		gate_halo.rotation_degrees = Vector3(84.0, 0.0, 6.0)
-		# Floating crystal crown shards orbiting the Sky Gate
-		var gate_shard := _get_cached_shard("gate_shard", 4.0, 0.78, 6, 0.30)
-		for si in 5:
-			var ang := deg_to_rad(-60.0 + float(si) * 30.0)
-			var sp := Vector3(sin(ang) * 17.0, cos(ang) * 17.0, 0.0)
-			MB.add_mesh(gate_root, gate_shard, crystal_mat, sp, Vector3(0.0, 0.0, -rad_to_deg(ang)))
+		if not is_light:
+			var gate_halo := _create_visual_torus_mat(gate_root, "DistantSkyGateHalo", Vector3.ZERO, 11.8, 12.6, crystal_aura_mat)
+			gate_halo.rotation_degrees = Vector3(84.0, 0.0, 6.0)
+			# Floating crystal crown shards orbiting the Sky Gate
+			var gate_shard := _get_cached_shard("gate_shard", 4.0, 0.78, 6, 0.30)
+			for si in 5:
+				var ang := deg_to_rad(-60.0 + float(si) * 30.0)
+				var sp := Vector3(sin(ang) * 17.0, cos(ang) * 17.0, 0.0)
+				MB.add_mesh(gate_root, gate_shard, crystal_mat, sp, Vector3(0.0, 0.0, -rad_to_deg(ang)))
 
-		# Southern floating colosseum crags & ruined islands below RING_OUT_Y (z = +23.5..+46.0)
-		var south_rocks: Array[Dictionary] = [
-			{"pos": Vector3(-31.0, -5.5, 24.5), "r": 4.4, "h": 4.8, "ruin": true, "crystal": true},
-			{"pos": Vector3(-16.0, -7.0, 29.5), "r": 3.8, "h": 5.0, "ruin": false, "crystal": true},
-			{"pos": Vector3(-2.0, -8.2, 34.5), "r": 5.2, "h": 5.8, "ruin": true, "crystal": false},
-			{"pos": Vector3(15.0, -6.8, 28.0), "r": 4.0, "h": 4.9, "ruin": false, "crystal": true},
-			{"pos": Vector3(32.5, -5.2, 23.5), "r": 4.6, "h": 5.2, "ruin": true, "crystal": true},
-			{"pos": Vector3(-23.5, -8.8, 41.0), "r": 5.4, "h": 6.2, "ruin": false, "crystal": false},
-			{"pos": Vector3(7.5, -9.8, 45.5), "r": 6.0, "h": 6.8, "ruin": true, "crystal": true},
-			{"pos": Vector3(26.0, -7.8, 39.5), "r": 4.8, "h": 5.6, "ruin": false, "crystal": false},
-		]
-		var mini_shard := _get_cached_shard("south_crystal_shard", 1.85, 0.36, 6, 0.30)
-		for i in south_rocks.size():
-			var sr: Dictionary = south_rocks[i]
-			var sp: Vector3 = sr["pos"]
-			var r: float = float(sr["r"])
-			var h: float = float(sr["h"])
-			var cap := _create_visual_cylinder_mat(parent, "SouthRockCap_%d" % i, sp, r, r * 0.90, 0.85, grass_mat, 14)
-			cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var rim_stone := _create_visual_cylinder_mat(parent, "SouthRockRim_%d" % i, sp + Vector3(0.0, -0.62, 0.0), r * 0.94, r * 0.82, 0.65, rock_mat, 12)
-			rim_stone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var body := _create_visual_cylinder_mat(parent, "SouthRockBody_%d" % i, sp + Vector3(0.0, -h * 0.5 - 0.85, 0.0), r * 0.80, r * 0.16, h, rock_dark_mat, 10)
-			body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if bool(sr["ruin"]):
-				_build_distant_ruin_column(parent, "SouthRuinPillar_%d" % i, sp + Vector3(r * 0.22, 0.38, -r * 0.15), 2.35, 0.34, true, ruin_stone_mat, wall_stone_mat)
-			if bool(sr["crystal"]):
-				MB.add_mesh(parent, mini_shard, crystal_mat, sp + Vector3(-r * 0.32, 0.25, r * 0.18), Vector3(14.0, float(i * 47), -18.0))
+			# Southern floating colosseum crags & ruined islands below RING_OUT_Y (z = +23.5..+46.0)
+			var south_rocks: Array[Dictionary] = [
+				{"pos": Vector3(-31.0, -5.5, 24.5), "r": 4.4, "h": 4.8, "ruin": true, "crystal": true},
+				{"pos": Vector3(-16.0, -7.0, 29.5), "r": 3.8, "h": 5.0, "ruin": false, "crystal": true},
+				{"pos": Vector3(-2.0, -8.2, 34.5), "r": 5.2, "h": 5.8, "ruin": true, "crystal": false},
+				{"pos": Vector3(15.0, -6.8, 28.0), "r": 4.0, "h": 4.9, "ruin": false, "crystal": true},
+				{"pos": Vector3(32.5, -5.2, 23.5), "r": 4.6, "h": 5.2, "ruin": true, "crystal": true},
+				{"pos": Vector3(-23.5, -8.8, 41.0), "r": 5.4, "h": 6.2, "ruin": false, "crystal": false},
+				{"pos": Vector3(7.5, -9.8, 45.5), "r": 6.0, "h": 6.8, "ruin": true, "crystal": true},
+				{"pos": Vector3(26.0, -7.8, 39.5), "r": 4.8, "h": 5.6, "ruin": false, "crystal": false},
+			]
+			var mini_shard := _get_cached_shard("south_crystal_shard", 1.85, 0.36, 6, 0.30)
+			for i in south_rocks.size():
+				var sr: Dictionary = south_rocks[i]
+				var sp: Vector3 = sr["pos"]
+				var r: float = float(sr["r"])
+				var h: float = float(sr["h"])
+				var cap := _create_visual_cylinder_mat(parent, "SouthRockCap_%d" % i, sp, r, r * 0.90, 0.85, grass_mat, 14)
+				cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var rim_stone := _create_visual_cylinder_mat(parent, "SouthRockRim_%d" % i, sp + Vector3(0.0, -0.62, 0.0), r * 0.94, r * 0.82, 0.65, rock_mat, 12)
+				rim_stone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var body := _create_visual_cylinder_mat(parent, "SouthRockBody_%d" % i, sp + Vector3(0.0, -h * 0.5 - 0.85, 0.0), r * 0.80, r * 0.16, h, rock_dark_mat, 10)
+				body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if bool(sr["ruin"]):
+					_build_distant_ruin_column(parent, "SouthRuinPillar_%d" % i, sp + Vector3(r * 0.22, 0.38, -r * 0.15), 2.35, 0.34, true, ruin_stone_mat, wall_stone_mat)
+				if bool(sr["crystal"]):
+					MB.add_mesh(parent, mini_shard, crystal_mat, sp + Vector3(-r * 0.32, 0.25, r * 0.18), Vector3(14.0, float(i * 47), -18.0))
 
-	# 5) Breathtaking Stylized Anime Sky Cloud-Sea (Granblue / Ghibli backlit cumulus billows!)
+	# 5) Calm Theatrical Anime Sky Cloud-Sea (single lightweight pass on WebGL2)
 	var cloud_upper_mat := _get_cloud_shader_mat(
-		"sky_cloud_upper",
-		Color(1.0, 0.96, 0.84),
-		Color(0.76, 0.88, 0.98),
-		Color(0.32, 0.55, 0.84),
-		Color(0.54, 0.78, 0.96),
-		0.042, 4.4, 0.56, 0.84, 185.0, Vector2(1.0, 0.32)
-	)
-	var cloud_lower_mat := _get_cloud_shader_mat(
-		"sky_cloud_lower",
-		Color(0.92, 0.90, 0.86),
-		Color(0.62, 0.78, 0.94),
-		Color(0.22, 0.42, 0.74),
-		Color(0.46, 0.68, 0.90),
-		0.024, 3.1, 0.78, 0.92, 230.0, Vector2(-0.65, 0.75)
+		"sky_cloud_upper_" + ("gl" if is_light else "fp"),
+		Color(0.92, 0.89, 0.82),
+		Color(0.75, 0.83, 0.91),
+		Color(0.42, 0.57, 0.76),
+		Color(0.62, 0.76, 0.88),
+		0.042, 4.4, 0.64 if is_light else 0.56, 0.82, 185.0, Vector2(1.0, 0.32),
+		0.0, Color(0.32, 0.54, 0.68), 1.0 if is_light else 0.0
 	)
 	_create_visual_plane(parent, "CloudSeaUpper", Vector3(0.0, -12.6, 6.0), Vector2(360.0, 360.0), cloud_upper_mat)
-	_create_visual_plane(parent, "CloudSeaLower", Vector3(0.0, -21.0, 8.0), Vector2(440.0, 440.0), cloud_lower_mat)
+	if not is_light:
+		var cloud_lower_mat := _get_cloud_shader_mat(
+			"sky_cloud_lower",
+			Color(0.86, 0.85, 0.82),
+			Color(0.62, 0.75, 0.88),
+			Color(0.32, 0.47, 0.70),
+			Color(0.56, 0.70, 0.84),
+			0.024, 3.1, 0.78, 0.90, 230.0, Vector2(-0.65, 0.75)
+		)
+		_create_visual_plane(parent, "CloudSeaLower", Vector3(0.0, -21.0, 8.0), Vector2(440.0, 440.0), cloud_lower_mat)
 
 	if build_decor:
-		# Stylized 3D cumulus cloud banks hugging the outer sky abyss for volumetric anime depth
-		var cloud_bank_positions: Array[Vector3] = [
-			Vector3(-36.0, -10.0, -20.0),
-			Vector3(37.0, -9.4, -18.0),
-			Vector3(-26.0, -11.0, 22.0),
-			Vector3(28.0, -10.6, 21.0),
-			Vector3(0.0, -11.6, -34.0),
-		]
-		for ci in cloud_bank_positions.size():
-			var cp: Vector3 = cloud_bank_positions[ci]
-			var bank := MB.build_cloud_puff(parent, cloud_puff_mat, cp, 2.6 + float(ci % 2) * 0.8, 4, float(ci) * 1.37)
-			bank.name = "CumulusBank_%d" % ci
-			bank.scale = Vector3(2.05, 0.78, 1.48)
-		_merge_and_cache_decor(parent, "sky")
+		if not is_light:
+			# Stylized 3D cumulus cloud banks hugging the outer sky abyss for volumetric anime depth
+			var cloud_bank_positions: Array[Vector3] = [
+				Vector3(-36.0, -10.0, -20.0),
+				Vector3(37.0, -9.4, -18.0),
+				Vector3(-26.0, -11.0, 22.0),
+				Vector3(28.0, -10.6, 21.0),
+				Vector3(0.0, -11.6, -34.0),
+			]
+			for ci in cloud_bank_positions.size():
+				var cp: Vector3 = cloud_bank_positions[ci]
+				var bank := MB.build_cloud_puff(parent, cloud_puff_mat, cp, 2.6 + float(ci % 2) * 0.8, 4, float(ci) * 1.37)
+				bank.name = "CumulusBank_%d" % ci
+				bank.scale = Vector3(2.05, 0.78, 1.48)
+		_merge_and_cache_decor(parent, stage_key)
 	else:
-		_attach_merged_decor(parent, "sky")
+		_attach_merged_decor(parent, stage_key)
 
 static func _build_rooftop_stage(parent: Node3D) -> void:
-	var build_decor := not _merged_decor_cache.has("roof")
-	# Expanded 38m x 30m Cyberpunk Wet-Slate Skyscraper Rooftop — all 4 sides open for epic Ring-Outs!
+	var is_light := _is_lightweight_renderer()
+	var stage_key := "roof_gl" if is_light else "roof_fp"
+	var build_decor := not _merged_decor_cache.has(stage_key)
+	# Expanded 38m x 30m Calm Twilight Slate Rooftop — all 4 sides open for epic Ring-Outs!
 	var roof_mat := _get_floor_shader_mat(1.0, ROOFTOP_HALF_X, ROOFTOP_HALF_Z, 0.0)
 	var floor_body := _create_static_box_mat(
 		parent,
@@ -411,22 +428,26 @@ static func _build_rooftop_stage(parent: Node3D) -> void:
 		false
 	)
 
-	var dark_steel_mat := _get_cached_metal_mat("roof_dark_steel", Color(0.11, 0.12, 0.20), 0.72, 0.34, Color(-1.0, 0.0, 0.0), 0.0)
-	var slate_trim_mat := _get_cached_metal_mat("roof_slate_trim", Color(0.22, 0.21, 0.33), 0.58, 0.38, Color(-1.0, 0.0, 0.0), 0.0)
-	var neon_cyan_mat := _get_cached_glow_mat("roof_neon_cyan", Color(0.18, 0.88, 1.0), 1.32)
-	var neon_mag_mat := _get_cached_glow_mat("roof_neon_mag", Color(1.0, 0.24, 0.62), 1.30)
-	var neon_amber_mat := _get_cached_glow_mat("roof_neon_amber", Color(1.0, 0.76, 0.18), 1.26)
-	var beacon_red_mat := _get_cached_glow_mat("roof_beacon_red", Color(1.0, 0.22, 0.22), 1.35)
-	var roof_concrete_mat := _get_rooftop_structure_shader_mat("roof_concrete_struct", Color(0.22, 0.21, 0.31), Color(0.10, 0.10, 0.18), 0.75)
+	var dark_steel_mat := _get_cached_metal_mat("roof_dark_steel", Color(0.22, 0.24, 0.31), 0.58, 0.42, Color(-1.0, 0.0, 0.0), 0.0)
+	var slate_trim_mat := _get_cached_metal_mat("roof_slate_trim", Color(0.32, 0.34, 0.42), 0.48, 0.44, Color(-1.0, 0.0, 0.0), 0.0)
+	var floor_pad_mat := _get_cached_toon_mat("roof_contact_pad", Color(0.10, 0.11, 0.15), Color(0.14, 0.15, 0.20), 0.0)
+	var heli_amber_mat := _get_cached_toon_mat("roof_heli_paint_amber", Color(0.60, 0.49, 0.27), Color(0.68, 0.57, 0.34), 0.04)
+	var heli_teal_mat := _get_cached_toon_mat("roof_heli_paint_teal", Color(0.28, 0.48, 0.56), Color(0.36, 0.56, 0.64), 0.04)
+	var neon_cyan_mat := _get_cached_glow_mat("roof_neon_cyan", Color(0.28, 0.56, 0.66), 0.38)
+	var neon_mag_mat := _get_cached_glow_mat("roof_neon_mag", Color(0.64, 0.30, 0.44), 0.36)
+	var neon_amber_mat := _get_cached_glow_mat("roof_neon_amber", Color(0.72, 0.56, 0.28), 0.32)
+	var beacon_red_mat := _get_cached_glow_mat("roof_beacon_red", Color(0.70, 0.24, 0.24), 0.40)
+	var roof_concrete_mat := _get_rooftop_structure_shader_mat("roof_concrete_struct", Color(0.32, 0.34, 0.42), Color(0.20, 0.22, 0.29), 0.24)
 
 	if build_decor:
-		# Deep skyscraper tower body beneath rooftop + sleek perimeter neon rim light bars
+		# Deep skyscraper tower body beneath rooftop + subtle perimeter trim rails
 		var shaft := _create_visual_box_mat(floor_body, "TowerShaft", Vector3(0.0, -14.0, 0.0), Vector3(ROOFTOP_HALF_X * 1.92, 26.0, ROOFTOP_HALF_Z * 1.92), roof_concrete_mat)
 		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		for sx in [-ROOFTOP_HALF_X * 0.94, ROOFTOP_HALF_X * 0.94]:
-			var fin := _create_visual_box_mat(floor_body, "TowerNeonFin_%d" % int(sx), Vector3(sx, -11.0, ROOFTOP_HALF_Z * 0.965), Vector3(0.36, 20.0, 0.18), neon_cyan_mat)
-			fin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		# Flush outer perimeter neon rim light rails along cliff drop-offs (y = -0.025 world so zero collision interference)
+		if not is_light:
+			for sx in [-ROOFTOP_HALF_X * 0.94, ROOFTOP_HALF_X * 0.94]:
+				var fin := _create_visual_box_mat(floor_body, "TowerNeonFin_%d" % int(sx), Vector3(sx, -11.0, ROOFTOP_HALF_Z * 0.965), Vector3(0.36, 20.0, 0.18), neon_cyan_mat)
+				fin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Flush outer perimeter rim light rails along cliff drop-offs (y = -0.025 world so zero collision interference)
 		for sz_sign in [-1.0, 1.0]:
 			var bar_ns := _create_visual_box_mat(floor_body, "EdgeRimNS_%d" % int(sz_sign), Vector3(0.0, 0.725, sz_sign * (ROOFTOP_HALF_Z + 0.03)), Vector3(ROOFTOP_HALF_X * 2.0 - 1.2, 0.06, 0.07), neon_cyan_mat)
 			bar_ns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -434,73 +455,63 @@ static func _build_rooftop_stage(parent: Node3D) -> void:
 			var bar_ew := _create_visual_box_mat(floor_body, "EdgeRimEW_%d" % int(sx_sign), Vector3(sx_sign * (ROOFTOP_HALF_X + 0.03), 0.725, 0.0), Vector3(0.07, 0.06, ROOFTOP_HALF_Z * 2.0 - 1.2), neon_mag_mat)
 			bar_ew.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Helipad Center Ring + Glowing "H" Emblem (flattened flush so top_y < 0.025)
+	# Helipad Center Ring + Matte Painted "H" Emblem (flattened flush so top_y < 0.025, zero glare!)
 	var heli_disc_mat := _get_floor_shader_mat(1.0, ROOFTOP_HALF_X, ROOFTOP_HALF_Z, 1.0)
 	var heli_disc := _create_visual_cylinder_mat(floor_body, "HelipadDisc", Vector3(0.0, 0.753, 0.0), 6.1, 6.1, 0.006, heli_disc_mat, 32)
 	heli_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if build_decor:
-		var heli_ring := _create_visual_torus_mat(floor_body, "HelipadRing", Vector3(0.0, 0.759, 0.0), 5.65, 5.98, neon_amber_mat)
+		var heli_ring := _create_visual_torus_mat(floor_body, "HelipadRing", Vector3(0.0, 0.759, 0.0), 5.65, 5.98, heli_amber_mat)
 		heli_ring.scale = Vector3(1.0, 0.12, 1.0)
-		var heli_outer := _create_visual_torus_mat(floor_body, "HelipadOuterCyan", Vector3(0.0, 0.758, 0.0), 6.28, 6.44, neon_cyan_mat)
+		var heli_outer := _create_visual_torus_mat(floor_body, "HelipadOuterCyan", Vector3(0.0, 0.758, 0.0), 6.28, 6.44, heli_teal_mat)
 		heli_outer.scale = Vector3(1.0, 0.11, 1.0)
-		_create_visual_box_mat(floor_body, "HeliH_L", Vector3(-1.35, 0.756, 0.0), Vector3(0.54, 0.006, 3.6), neon_amber_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_create_visual_box_mat(floor_body, "HeliH_R", Vector3(1.35, 0.756, 0.0), Vector3(0.54, 0.006, 3.6), neon_amber_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_create_visual_box_mat(floor_body, "HeliH_M", Vector3(0.0, 0.756, 0.0), Vector3(2.8, 0.006, 0.54), neon_amber_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_create_visual_box_mat(floor_body, "HeliH_L", Vector3(-1.35, 0.756, 0.0), Vector3(0.54, 0.006, 3.6), heli_amber_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_create_visual_box_mat(floor_body, "HeliH_R", Vector3(1.35, 0.756, 0.0), Vector3(0.54, 0.006, 3.6), heli_amber_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_create_visual_box_mat(floor_body, "HeliH_M", Vector3(0.0, 0.756, 0.0), Vector3(2.8, 0.006, 0.54), heli_amber_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# 4 Corner Neon Bumper Towers for stylish Wall Bounces! (Exact collision preserved!)
+	# 4 Corner Bumper Towers for Wall Bounces (Exact collision preserved!)
 	for cx in [-ROOFTOP_HALF_X + 1.2, ROOFTOP_HALF_X - 1.2]:
 		for cz in [-ROOFTOP_HALF_Z + 1.2, ROOFTOP_HALF_Z - 1.2]:
 			var pil := _create_static_box_mat(parent, "CornerPillar_%d_%d" % [int(cx), int(cz)], Vector3(cx, 1.75, cz), Vector3(1.6, 3.5, 1.6), roof_concrete_mat, true)
 			if build_decor:
 				var band_mat := neon_mag_mat if (cx * cz > 0.0) else neon_cyan_mat
 				_create_visual_box_mat(pil, "BaseCollar", Vector3(0.0, -1.66, 0.0), Vector3(1.82, 0.18, 1.82), dark_steel_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				_create_visual_box_mat(pil, "NeonBandTop", Vector3(0.0, 1.32, 0.0), Vector3(1.70, 0.18, 1.70), band_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				_create_visual_box_mat(pil, "NeonBandLow", Vector3(0.0, -0.85, 0.0), Vector3(1.68, 0.12, 1.68), neon_cyan_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				_create_visual_box_mat(pil, "NeonBandTop", Vector3(0.0, 1.32, 0.0), Vector3(1.68, 0.14, 1.68), band_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				_create_visual_box_mat(pil, "NeonBandLow", Vector3(0.0, -0.85, 0.0), Vector3(1.66, 0.10, 1.66), neon_cyan_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				for ox in [-0.79, 0.79]:
 					for oz in [-0.79, 0.79]:
-						_create_visual_box_mat(pil, "CornerStrip_%d_%d" % [int(ox * 10), int(oz * 10)], Vector3(ox, 0.15, oz), Vector3(0.07, 2.75, 0.07), band_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+						_create_visual_box_mat(pil, "CornerStrip_%d_%d" % [int(ox * 10), int(oz * 10)], Vector3(ox, 0.15, oz), Vector3(0.06, 2.75, 0.06), slate_trim_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				_create_visual_box_mat(pil, "CapFrame", Vector3(0.0, 1.82, 0.0), Vector3(1.80, 0.16, 1.80), dark_steel_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				_create_visual_box_mat(pil, "CommsBox", Vector3(0.0, 2.08, 0.0), Vector3(0.95, 0.36, 0.95), slate_trim_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				var ant := _create_visual_cylinder_mat(pil, "Antenna", Vector3(0.0, 3.25, 0.0), 0.035, 0.095, 2.4, slate_trim_mat, 8)
 				ant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				var beacon := _create_visual_sphere_mat(pil, "Beacon", Vector3(0.0, 4.50, 0.0), 0.17, beacon_red_mat)
+				var beacon := _create_visual_sphere_mat(pil, "Beacon", Vector3(0.0, 4.50, 0.0), 0.16, beacon_red_mat)
 				beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Two Elevated HVAC / Helideck Side Platforms (widened proportionally for 38m x 30m rooftop!)
-	var deck_l := _create_static_box_mat(parent, "RoofDeckL", Vector3(-11.2, 1.35, -5.4), Vector3(5.2, 2.7, 4.4), roof_concrete_mat, true)
-	var deck_r := _create_static_box_mat(parent, "RoofDeckR", Vector3(11.2, 1.35, -5.4), Vector3(5.2, 2.7, 4.4), roof_concrete_mat, true)
+	# Two Elevated 2nd-Floor Steel Helideck Balconies (top_y = 2.70m, supported by grounded steel stilts down to y=0!)
+	var deck_l := _create_static_box_mat(parent, "RoofDeckL", Vector3(-11.2, 2.45, -5.4), Vector3(5.6, 0.50, 4.6), roof_concrete_mat, true)
+	var deck_r := _create_static_box_mat(parent, "RoofDeckR", Vector3(11.2, 2.45, -5.4), Vector3(5.6, 0.50, 4.6), roof_concrete_mat, true)
 	if build_decor:
 		for dk_idx in 2:
 			var dk: StaticBody3D = deck_l if dk_idx == 0 else deck_r
 			var dk_accent := neon_cyan_mat if dk_idx == 0 else neon_mag_mat
-			var strip_top := _create_visual_box_mat(dk, "DeckNeonFront", Vector3(0.0, 1.24, 2.23), Vector3(5.1, 0.12, 0.08), dk_accent)
-			strip_top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var louver := _create_visual_box_mat(dk, "DeckVentLouver", Vector3(0.0, 0.15, 2.22), Vector3(3.6, 1.25, 0.08), dark_steel_mat)
-			louver.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var trim_edge := _create_visual_box_mat(dk, "DeckCapTrim", Vector3(0.0, 1.37, 0.0), Vector3(5.32, 0.06, 4.52), slate_trim_mat)
-			trim_edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			# Twin rooftop HVAC exhaust fan housings on platform deck
-			for fx in [-1.45, 1.45]:
-				var fan_ring := _create_visual_cylinder_mat(dk, "FanShroud_%d" % int(fx * 10), Vector3(fx, 1.41, -0.65), 0.78, 0.82, 0.14, dark_steel_mat, 12)
-				fan_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				var fan_hub := _create_visual_cylinder_mat(dk, "FanHub_%d" % int(fx * 10), Vector3(fx, 1.44, -0.65), 0.46, 0.46, 0.10, dk_accent, 10)
-				fan_hub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var dk_sz := Vector3(5.6, 0.50, 4.6)
+			_build_rooftop_deck_supports(dk, 2.45, dk_sz, dark_steel_mat, slate_trim_mat, floor_pad_mat, dk_accent)
 
-		# Exterior Cyberpunk Holo-Banners fluttering on flanking comms pylons (outside 38m battle deck!)
+		# Exterior Holo-Banners fluttering on flanking comms pylons (outside 38m battle deck!)
 		var holo_cyan_mat := _get_banner_shader_mat(
 			"roof_holo_cyan",
-			Color(0.14, 0.86, 1.0),
-			Color(0.04, 0.06, 0.14),
-			Color(0.98, 0.78, 0.22),
-			Color(0.55, 0.95, 1.0),
+			Color(0.28, 0.56, 0.68),
+			Color(0.06, 0.08, 0.14),
+			Color(0.76, 0.60, 0.28),
+			Color(0.56, 0.72, 0.80),
 			0.085, 2.9, 6.0, 1.0
 		)
 		var holo_mag_mat := _get_banner_shader_mat(
 			"roof_holo_mag",
-			Color(0.98, 0.22, 0.62),
-			Color(0.06, 0.04, 0.13),
-			Color(0.20, 0.90, 1.0),
-			Color(1.0, 0.52, 0.82),
+			Color(0.66, 0.30, 0.46),
+			Color(0.08, 0.06, 0.13),
+			Color(0.32, 0.58, 0.70),
+			Color(0.76, 0.52, 0.64),
 			0.085, 2.9, 6.0, 1.0
 		)
 		for side_v in [-1.0, 1.0]:
@@ -517,7 +528,7 @@ static func _build_rooftop_stage(parent: Node3D) -> void:
 			cap_g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_build_tournament_banner(parent, "HoloBanner_%d" % int(side_s), Vector3(px - side_s * 0.90, 2.55, pz), 1.45, 3.65, 22.0 if side_s < 0.0 else -22.0, p_mat, p_glow)
 
-		# Multi-Layer Cyberpunk Tokyo Skyline (pushed outward cleanly for 38m x 30m ring-out visibility!)
+		# Multi-Layer Tokyo Night Skyline (pushed outward cleanly for 38m x 30m ring-out visibility!)
 		var skyline_mat := _get_skyline_shader_mat()
 		var skyline_root := Node3D.new()
 		skyline_root.name = "SkylineRoot"
@@ -528,12 +539,13 @@ static func _build_rooftop_stage(parent: Node3D) -> void:
 			[29, -41, 10.4, 52, 9.6, 1], [47, -36, 8.6, 44, 8.6, 0], [-49, -8, 8.6, 40, 9.4, 2], [50, -6, 8.6, 42, 9.4, 1],
 			[-46, 20, 9.0, 31, 8.6, 0], [46, 21, 9.0, 33, 8.6, 0], [-25, 36, 9.8, 24, 8.8, 0], [25, 36, 9.8, 24, 8.8, 0],
 			[-11, 31, 7.8, 19, 7.8, 0], [11, 32, 7.8, 20, 7.8, 0], [0, 42, 9.8, 22, 8.8, 0], [-38, 40, 8.8, 22, 7.8, 0], [38, 40, 8.8, 22, 7.8, 0],
-			# Far horizon mega-tower silhouette ring (multi-tier depth!)
+			# Far horizon mega-tower silhouette ring (Forward+ PC depth)
 			[-64, -58, 12.5, 70, 11.5, 0], [-40, -65, 13.5, 78, 12.5, 1], [-19, -68, 14.5, 86, 13.0, 2], [3, -72, 15.0, 90, 13.5, 1],
 			[24, -66, 13.5, 80, 12.5, 2], [48, -61, 12.5, 72, 11.5, 0], [66, -46, 11.5, 60, 11.0, 0], [-67, -30, 11.5, 58, 11.0, 0],
 			[-64, 6, 11.0, 46, 10.5, 0], [65, 8, 11.0, 48, 10.5, 0],
 		]
-		for i in skyline.size():
+		var sky_limit := 17 if is_light else skyline.size()
+		for i in sky_limit:
 			var b: Array = skyline[i]
 			var bx := float(b[0])
 			var bz := float(b[1])
@@ -552,48 +564,46 @@ static func _build_rooftop_stage(parent: Node3D) -> void:
 				tier.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				b_top_y += tier_h
 			var accent_mat := neon_mag_mat if (i % 3 == 0) else (neon_cyan_mat if (i % 3 == 1) else neon_amber_mat)
-			# Mechanical crown + glowing roof cornice attached to skyline_root (never child of merged MeshInstance3D!)
 			var crown := _create_visual_box_mat(skyline_root, "SkyCrown_%d" % i, Vector3(bx, b_top_y + 1.4, bz), Vector3(bw * 0.48, 2.8, bd * 0.48), dark_steel_mat)
 			crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var rg := _create_visual_box_mat(skyline_root, "SkyRoofGlow_%d" % i, Vector3(bx, b_top_y - 0.35, bz), Vector3(bw * 0.68 + 0.18, 0.36, bd * 0.68 + 0.18), accent_mat)
+			var rg := _create_visual_box_mat(skyline_root, "SkyRoofGlow_%d" % i, Vector3(bx, b_top_y - 0.35, bz), Vector3(bw * 0.68 + 0.18, 0.32, bd * 0.68 + 0.18), accent_mat)
 			rg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			# Tall rooftop antenna spire + aviation beacon on hero North towers
 			if bh >= 44.0:
 				var spire := _create_visual_cylinder_mat(skyline_root, "SkySpire_%d" % i, Vector3(bx, b_top_y + 6.4, bz), 0.06, 0.22, 7.6, slate_trim_mat, 6)
 				spire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				var s_beacon := _create_visual_box_mat(skyline_root, "SkyBeacon_%d" % i, Vector3(bx, b_top_y + 10.3, bz), Vector3(0.50, 0.50, 0.50), beacon_red_mat)
+				var s_beacon := _create_visual_box_mat(skyline_root, "SkyBeacon_%d" % i, Vector3(bx, b_top_y + 10.3, bz), Vector3(0.44, 0.44, 0.44), beacon_red_mat)
 				s_beacon.rotation_degrees = Vector3(0.0, 45.0, 0.0)
 				s_beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			# Glowing Holographic Neon Billboard Silhouettes on prominent North/Side skyscrapers!
 			if sign_type == 1:
 				var board_pos := Vector3(bx + bw * 0.5 + 0.45, b_y + bh * 0.24, bz + bd * 0.25)
 				var board := _create_visual_box_mat(skyline_root, "NeonBillboardV_%d" % i, board_pos, Vector3(0.28, 9.2, 2.2), dark_steel_mat)
 				board.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				var glow_face := _create_visual_box_mat(skyline_root, "NeonGlowFace_%d" % i, board_pos, Vector3(0.36, 8.3, 1.75), neon_mag_mat if (i % 2 == 0) else neon_cyan_mat)
+				var glow_face := _create_visual_box_mat(skyline_root, "NeonGlowFace_%d" % i, board_pos, Vector3(0.34, 8.1, 1.70), neon_mag_mat if (i % 2 == 0) else neon_cyan_mat)
 				glow_face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			elif sign_type == 2:
 				var hboard_pos := Vector3(bx, b_top_y + 3.4, bz + bd * 0.35)
 				var hboard := _create_visual_box_mat(skyline_root, "NeonBillboardH_%d" % i, hboard_pos, Vector3(bw * 0.96, 3.2, 0.35), dark_steel_mat)
 				hboard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				var hface := _create_visual_box_mat(skyline_root, "NeonHFace_%d" % i, hboard_pos + Vector3(0.0, 0.0, 0.14), Vector3(bw * 0.88, 2.55, 0.16), neon_cyan_mat if (i % 2 == 0) else neon_amber_mat)
+				var hface := _create_visual_box_mat(skyline_root, "NeonHFace_%d" % i, hboard_pos + Vector3(0.0, 0.0, 0.14), Vector3(bw * 0.88, 2.45, 0.14), neon_cyan_mat if (i % 2 == 0) else neon_amber_mat)
 				hface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Lower Neon City Grid at y = -24.0 + atmospheric twilight neon cloud mist using arena_sky_clouds.gdshader!
+	# Lower City Grid at y = -24.0 + calm twilight mist (skipped cloud pass on WebGL2 for FPS!)
 	_create_visual_plane(parent, "LowerNeonCityGrid", Vector3(0.0, -24.0, 4.0), Vector2(340.0, 340.0), _make_city_grid_material())
-	var twilight_mist_mat := _get_cloud_shader_mat(
-		"rooftop_cloud_mist",
-		Color(0.95, 0.44, 0.48),
-		Color(0.46, 0.22, 0.44),
-		Color(0.14, 0.10, 0.26),
-		Color(0.32, 0.16, 0.32),
-		0.036, 3.8, 0.48, 0.50, 180.0, Vector2(0.85, -0.45),
-		0.58, Color(0.20, 0.78, 1.0)
-	)
-	_create_visual_plane(parent, "SunsetCloudMist", Vector3(0.0, -14.2, 6.0), Vector2(320.0, 320.0), twilight_mist_mat)
+	if not is_light:
+		var twilight_mist_mat := _get_cloud_shader_mat(
+			"rooftop_cloud_mist",
+			Color(0.68, 0.42, 0.46),
+			Color(0.36, 0.22, 0.38),
+			Color(0.14, 0.11, 0.22),
+			Color(0.24, 0.16, 0.28),
+			0.036, 3.8, 0.48, 0.44, 180.0, Vector2(0.85, -0.45),
+			0.22, Color(0.28, 0.50, 0.62)
+		)
+		_create_visual_plane(parent, "SunsetCloudMist", Vector3(0.0, -14.2, 6.0), Vector2(320.0, 320.0), twilight_mist_mat)
 	if build_decor:
-		_merge_and_cache_decor(parent, "roof")
+		_merge_and_cache_decor(parent, stage_key)
 	else:
-		_attach_merged_decor(parent, "roof")
+		_attach_merged_decor(parent, stage_key)
 
 # ==============================================================================
 # SCULPTED ANIME ARCHITECTURE BUILDERS (Columns, Curved Arches, Banners, Daises, Islands)
@@ -751,14 +761,15 @@ static func _build_tournament_banner(
 
 static func _build_floating_dais_details(
 	plat_body: StaticBody3D,
+	world_pos: Vector3,
 	sz: Vector3,
 	gold_mat: Material,
 	bronze_mat: Material,
 	stone_mat: Material,
-	crystal_mat: Material,
-	aura_mat: Material
+	col_mat: Material,
+	floor_pad_mat: Material
 ) -> void:
-	# 1) Crisp inlaid golden perimeter border strips on top face (low height & zero white blowout!)
+	# 1) Crisp inlaid golden perimeter border strips on top face (zero glare)
 	var strip_y := sz.y * 0.5 + 0.012
 	var strip_t := 0.14
 	var strip_h := 0.024
@@ -767,26 +778,74 @@ static func _build_floating_dais_details(
 	_create_visual_box_mat(plat_body, "GoldTrimW", Vector3(-sz.x * 0.5 + strip_t * 0.5, strip_y, 0.0), Vector3(strip_t, strip_h, maxf(0.2, sz.z - strip_t * 2.0)), gold_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_create_visual_box_mat(plat_body, "GoldTrimE", Vector3(sz.x * 0.5 - strip_t * 0.5, strip_y, 0.0), Vector3(strip_t, strip_h, maxf(0.2, sz.z - strip_t * 2.0)), gold_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# 4 corner bronze medallion caps
 	for cx in [-sz.x * 0.5 + 0.18, sz.x * 0.5 - 0.18]:
 		for cz in [-sz.z * 0.5 + 0.18, sz.z * 0.5 - 0.18]:
 			var cap := _create_visual_box_mat(plat_body, "CornerBoss_%d_%d" % [int(cx * 10), int(cz * 10)], Vector3(cx, strip_y + 0.008, cz), Vector3(0.32, 0.04, 0.32), bronze_mat)
 			cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# 2) Stepped carved marble corbel underside tapering gracefully into the air!
-	var step1 := _create_visual_box_mat(plat_body, "DaisCorbel1", Vector3(0.0, -sz.y * 0.5 - 0.16, 0.0), Vector3(sz.x * 0.86, 0.32, sz.z * 0.84), stone_mat)
-	step1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var step2 := _create_visual_box_mat(plat_body, "DaisCorbel2", Vector3(0.0, -sz.y * 0.5 - 0.44, 0.0), Vector3(sz.x * 0.62, 0.28, sz.z * 0.58), bronze_mat)
-	step2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# 2) Crisp stepped side fascia & under-architrave frame connecting platform to support columns
+	var fascia := _create_visual_box_mat(plat_body, "DaisFascia", Vector3(0.0, sz.y * 0.5 - 0.14, 0.0), Vector3(sz.x + 0.14, 0.14, sz.z + 0.14), stone_mat)
+	fascia.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sub_fascia := _create_visual_box_mat(plat_body, "DaisSubFascia", Vector3(0.0, -sz.y * 0.5 - 0.10, 0.0), Vector3(sz.x * 0.96, 0.22, sz.z * 0.95), stone_mat)
+	sub_fascia.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var architrave := _create_visual_box_mat(plat_body, "DaisArchitrave", Vector3(0.0, -sz.y * 0.5 - 0.25, 0.0), Vector3(sz.x * 0.90, 0.12, sz.z * 0.88), bronze_mat)
+	architrave.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# 3) Glowing faceted sky-crystal levitation core + golden containment ring keeping the dais aloft!
-	var ring_r := minf(sz.x, sz.z) * 0.25
-	var under_ring := _create_visual_torus_mat(plat_body, "LevitationGoldRing", Vector3(0.0, -sz.y * 0.5 - 0.62, 0.0), ring_r * 0.86, ring_r, gold_mat)
-	under_ring.scale = Vector3(1.0, 0.48, 1.0)
-	var aura_ring := _create_visual_torus_mat(plat_body, "LevitationAuraRing", Vector3(0.0, -sz.y * 0.5 - 0.78, 0.0), ring_r * 0.58, ring_r * 0.78, aura_mat)
-	aura_ring.scale = Vector3(1.0, 0.42, 1.0)
-	var dais_shard := _get_cached_shard("dais_crystal_core", 1.15, 0.44, 6, 0.34)
-	MB.add_mesh(plat_body, dais_shard, crystal_mat, Vector3(0.0, -sz.y * 0.5 - 0.48, 0.0), Vector3(180.0, 15.0, 0.0))
+	# 3) Grounded fluted stone support columns reaching cleanly down to arena floor y=0.0
+	var floor_local_y := -world_pos.y
+	var underside_y := -sz.y * 0.5 - 0.16
+	var col_span := underside_y - floor_local_y
+	var shaft_h := maxf(0.4, col_span - 0.52)
+	var col_xs: Array[float] = [-sz.x * 0.5 + 0.85, sz.x * 0.5 - 0.85]
+	if sz.x > 10.0:
+		col_xs = [-sz.x * 0.5 + 0.85, 0.0, sz.x * 0.5 - 0.85]
+	var col_zs: Array[float] = [-sz.z * 0.5 + 0.85, sz.z * 0.5 - 0.85]
+	for px in col_xs:
+		for pz in col_zs:
+			var tag := "%d_%d" % [int(px * 10), int(pz * 10)]
+			_create_visual_box_mat(plat_body, "ColPad_%s" % tag, Vector3(px, floor_local_y + 0.006, pz), Vector3(1.06, 0.012, 1.06), floor_pad_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_create_visual_box_mat(plat_body, "ColPlinth_%s" % tag, Vector3(px, floor_local_y + 0.12, pz), Vector3(0.84, 0.24, 0.84), stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_create_visual_box_mat(plat_body, "ColBaseTrim_%s" % tag, Vector3(px, floor_local_y + 0.285, pz), Vector3(0.68, 0.09, 0.68), bronze_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_create_visual_cylinder_mat(plat_body, "ColShaft_%s" % tag, Vector3(px, floor_local_y + 0.33 + shaft_h * 0.5, pz), 0.25, 0.28, shaft_h, col_mat, 12).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_create_visual_box_mat(plat_body, "ColCapGold_%s" % tag, Vector3(px, underside_y - 0.19, pz), Vector3(0.66, 0.07, 0.66), gold_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_create_visual_box_mat(plat_body, "ColCapStone_%s" % tag, Vector3(px, underside_y - 0.07, pz), Vector3(0.76, 0.18, 0.76), stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+static func _build_rooftop_deck_supports(
+	deck_body: StaticBody3D,
+	deck_y: float,
+	sz: Vector3,
+	dark_steel_mat: Material,
+	slate_trim_mat: Material,
+	floor_pad_mat: Material,
+	accent_mat: Material
+) -> void:
+	# Top steel fascia frame + restrained front indicator bar + compact vents
+	_create_visual_box_mat(deck_body, "DeckCapTrim", Vector3(0.0, sz.y * 0.5 - 0.04, 0.0), Vector3(sz.x + 0.12, 0.08, sz.z + 0.12), slate_trim_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_create_visual_box_mat(deck_body, "DeckNeonFront", Vector3(0.0, 0.10, sz.z * 0.5 + 0.02), Vector3(sz.x - 0.30, 0.07, 0.06), accent_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_create_visual_box_mat(deck_body, "DeckUnderGirder", Vector3(0.0, -sz.y * 0.5 - 0.09, 0.0), Vector3(sz.x * 0.94, 0.22, sz.z * 0.92), dark_steel_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	for fx in [-1.55, 1.55]:
+		_create_visual_cylinder_mat(deck_body, "FanShroud_%d" % int(fx * 10), Vector3(fx, sz.y * 0.5 + 0.05, -0.75), 0.72, 0.76, 0.10, dark_steel_mat, 12).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_create_visual_cylinder_mat(deck_body, "FanHub_%d" % int(fx * 10), Vector3(fx, sz.y * 0.5 + 0.08, -0.75), 0.26, 0.26, 0.06, slate_trim_mat, 10).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# 4 heavy steel H-beam legs anchored cleanly to rooftop floor y=0.0 + cross-beams
+	var floor_local_y := -deck_y
+	var leg_top_y := -sz.y * 0.5 - 0.04
+	var leg_h := maxf(0.4, leg_top_y - (floor_local_y + 0.18))
+	var lx := sz.x * 0.5 - 0.55
+	var lz := sz.z * 0.5 - 0.52
+	for px in [-lx, lx]:
+		for pz in [-lz, lz]:
+			var tag := "%d_%d" % [int(px * 10), int(pz * 10)]
+			_create_visual_box_mat(deck_body, "LegPad_%s" % tag, Vector3(px, floor_local_y + 0.006, pz), Vector3(0.84, 0.012, 0.84), floor_pad_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_create_visual_box_mat(deck_body, "LegFoot_%s" % tag, Vector3(px, floor_local_y + 0.09, pz), Vector3(0.62, 0.18, 0.62), slate_trim_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_create_visual_box_mat(deck_body, "LegShaft_%s" % tag, Vector3(px, floor_local_y + 0.18 + leg_h * 0.5, pz), Vector3(0.36, leg_h, 0.36), dark_steel_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_create_visual_box_mat(deck_body, "LegGusset_%s" % tag, Vector3(px, -sz.y * 0.5 - 0.16, pz), Vector3(0.54, 0.16, 0.54), slate_trim_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	for bz in [-lz, lz]:
+		_create_visual_box_mat(deck_body, "TieBeamFB_%d" % int(bz * 10), Vector3(0.0, -sz.y * 0.5 - 0.30, bz), Vector3(lx * 2.0, 0.16, 0.22), slate_trim_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for bx in [-lx, lx]:
+		_create_visual_box_mat(deck_body, "TieBeamLR_%d" % int(bx * 10), Vector3(bx, -sz.y * 0.5 - 0.30, 0.0), Vector3(0.22, 0.16, lz * 2.0), slate_trim_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 static func _build_sky_island(
 	parent: Node3D,
@@ -802,7 +861,8 @@ static func _build_sky_island(
 	gold_mat: Material,
 	crystal_mat: Material,
 	waterfall_mat: Material,
-	cloud_mat: Material
+	cloud_mat: Material,
+	is_light: bool = false
 ) -> void:
 	# CONTRACT: Exact node name "SkyIslandTop_%d" with SHADOW_CASTING_SETTING_OFF!
 	var top_cap := _create_visual_cylinder_mat(parent, "SkyIslandTop_%d" % idx, pos, rad, rad * 0.92, 1.15, grass_mat, 16)
@@ -812,23 +872,23 @@ static func _build_sky_island(
 	var cliff_rim := _create_visual_cylinder_mat(parent, "SkyIslandRim_%d" % idx, pos + Vector3(0.0, -1.05, 0.0), rad * 0.96, rad * 0.78, 1.35, rock_mat, 14)
 	cliff_rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Main tapered rock spire + 3 asymmetric satellite rock crags for sculpted multi-tier silhouette
+	# Main tapered rock spire + satellite crags (crags/crystals/puffs skipped on WebGL2)
 	var spire_h := 4.8 + float(idx % 3) * 1.4
 	var bot_core := _create_visual_cylinder_mat(parent, "SkyIslandBot_%d" % idx, pos + Vector3(0.0, -1.6 - spire_h * 0.5, 0.0), rad * 0.76, rad * 0.14, spire_h, rock_dark_mat, 10)
 	bot_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	for s in 3:
-		var ang := float(idx) * 1.1 + (float(s) / 3.0) * TAU
-		var sub_r := rad * (0.36 + 0.08 * float(s))
-		var sub_h := spire_h * (0.55 + 0.15 * float(s))
-		var off := Vector3(cos(ang) * rad * 0.46, -1.5 - sub_h * 0.42, sin(ang) * rad * 0.46)
-		var sub_crag := _create_visual_cylinder_mat(parent, "SkyIslandCrag_%d_%d" % [idx, s], pos + off, sub_r, sub_r * 0.16, sub_h, rock_mat if (s % 2 == 0) else rock_dark_mat, 7)
-		sub_crag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not is_light:
+		for s in 3:
+			var ang := float(idx) * 1.1 + (float(s) / 3.0) * TAU
+			var sub_r := rad * (0.36 + 0.08 * float(s))
+			var sub_h := spire_h * (0.55 + 0.15 * float(s))
+			var off := Vector3(cos(ang) * rad * 0.46, -1.5 - sub_h * 0.42, sin(ang) * rad * 0.46)
+			var sub_crag := _create_visual_cylinder_mat(parent, "SkyIslandCrag_%d_%d" % [idx, s], pos + off, sub_r, sub_r * 0.16, sub_h, rock_mat if (s % 2 == 0) else rock_dark_mat, 7)
+			sub_crag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Glowing cyan wind-crystal cluster embedded in island flank keeping it buoyant!
-	var isl_shard := _get_cached_shard("island_wind_crystal", 2.6, 0.56, 6, 0.30)
-	MB.add_mesh(parent, isl_shard, crystal_mat, pos + Vector3(-rad * 0.55, -2.2, rad * 0.28), Vector3(135.0, float(idx * 37), 22.0))
-	MB.add_mesh(parent, isl_shard, crystal_mat, pos + Vector3(rad * 0.48, -1.8, rad * 0.35), Vector3(148.0, float(idx * 53), -18.0), Vector3(0.75, 0.80, 0.75))
+		var isl_shard := _get_cached_shard("island_wind_crystal", 2.6, 0.56, 6, 0.30)
+		MB.add_mesh(parent, isl_shard, crystal_mat, pos + Vector3(-rad * 0.55, -2.2, rad * 0.28), Vector3(135.0, float(idx * 37), 22.0))
+		MB.add_mesh(parent, isl_shard, crystal_mat, pos + Vector3(rad * 0.48, -1.8, rad * 0.35), Vector3(148.0, float(idx * 53), -18.0), Vector3(0.75, 0.80, 0.75))
 
 	# Miniature ancient ruined temple / broken arch on top of the sky island!
 	if has_temple:
@@ -859,11 +919,11 @@ static func _build_sky_island(
 		var edge_pos := pos + Vector3(dir_to_center.x * (rad * 0.82), -0.15, dir_to_center.y * (rad * 0.82))
 		MB.add_mesh(parent, wf_mesh, waterfall_mat, edge_pos, Vector3(0.0, wf_yaw, 0.0))
 
-	# Fluffy 3D cloud cluster drifting alongside the island underside
-	var puff_off := Vector3(rad * 0.65 if (idx % 2 == 0) else -rad * 0.65, -2.4, rad * 0.35)
-	var puff := MB.build_cloud_puff(parent, cloud_mat, pos + puff_off, 1.35 + float(idx % 2) * 0.35, 3, float(idx) * 2.1)
-	puff.name = "IslandCloud_%d" % idx
-	puff.scale = Vector3(1.55, 0.72, 1.20)
+	if not is_light:
+		var puff_off := Vector3(rad * 0.65 if (idx % 2 == 0) else -rad * 0.65, -2.4, rad * 0.35)
+		var puff := MB.build_cloud_puff(parent, cloud_mat, pos + puff_off, 1.35 + float(idx % 2) * 0.35, 3, float(idx) * 2.1)
+		puff.name = "IslandCloud_%d" % idx
+		puff.scale = Vector3(1.55, 0.72, 1.20)
 
 static func _build_distant_ruin_column(
 	parent: Node3D,
@@ -949,8 +1009,11 @@ static func _get_rooftop_structure_shader_mat(
 	m.set_shader_parameter("marble_light", light_col)
 	m.set_shader_parameter("marble_shadow", shadow_col)
 	m.set_shader_parameter("rune_band_strength", neon_str)
-	m.set_shader_parameter("rim_color", Color(0.28, 0.88, 1.0))
-	m.set_shader_parameter("rim_strength", 0.42)
+	m.set_shader_parameter("rim_color", Color(0.46, 0.60, 0.72))
+	m.set_shader_parameter("rim_strength", 0.16)
+	m.set_shader_parameter("cyber_accent_a", Color(0.28, 0.56, 0.66))
+	m.set_shader_parameter("cyber_accent_b", Color(0.64, 0.30, 0.44))
+	m.set_shader_parameter("cyber_amber", Color(0.70, 0.56, 0.26))
 	m.set_shader_parameter("tex_uv_scale", 0.28)
 	var roof_alb := _load_optional_tex("res://assets/textures/arena/rooftop_neon_concrete_albedo.png")
 	if roof_alb != null:
@@ -970,8 +1033,11 @@ static func _get_skyline_shader_mat() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = PILLAR_SHADER
 	m.set_shader_parameter("style_mode", 2.0)
-	m.set_shader_parameter("rim_color", Color(0.95, 0.42, 0.56))
-	m.set_shader_parameter("rim_strength", 0.36)
+	m.set_shader_parameter("rim_color", Color(0.54, 0.38, 0.46))
+	m.set_shader_parameter("rim_strength", 0.16)
+	m.set_shader_parameter("cyber_accent_a", Color(0.24, 0.46, 0.56))
+	m.set_shader_parameter("cyber_accent_b", Color(0.50, 0.26, 0.38))
+	m.set_shader_parameter("cyber_amber", Color(0.62, 0.48, 0.26))
 	_mat_cache["cyber_skyline_facade"] = m
 	return m
 
@@ -1046,7 +1112,8 @@ static func _get_cloud_shader_mat(
 	fade_r: float,
 	drift: Vector2,
 	neon_underlight: float = 0.0,
-	underlight_col: Color = Color(0.22, 0.72, 0.98)
+	underlight_col: Color = Color(0.32, 0.54, 0.68),
+	low_quality: float = 0.0
 ) -> ShaderMaterial:
 	var cached: ShaderMaterial = _mat_cache.get(key, null)
 	if cached != null:
@@ -1065,6 +1132,7 @@ static func _get_cloud_shader_mat(
 	m.set_shader_parameter("drift_dir", drift)
 	m.set_shader_parameter("neon_underlight", neon_underlight)
 	m.set_shader_parameter("underlight_color", underlight_col)
+	m.set_shader_parameter("low_quality", low_quality)
 	_mat_cache[key] = m
 	return m
 
@@ -1089,7 +1157,7 @@ static func _get_cached_glow_mat(key: String, col: Color, energy: float) -> Stan
 	var cached: StandardMaterial3D = _mat_cache.get(key, null)
 	if cached != null:
 		return cached
-	var m := MB.make_glow_mat(col, clampf(energy, 0.9, 1.38), 1.0, 0.0)
+	var m := MB.make_glow_mat(col, clampf(energy, 0.15, 1.10), 1.0, 0.0)
 	_mat_cache[key] = m
 	return m
 
@@ -1159,20 +1227,20 @@ static func _make_city_grid_material() -> StandardMaterial3D:
 			for x in sz:
 				var major_road := (x < 2 or y < 2 or (x >= 31 and x <= 32) or (y >= 31 and y <= 32))
 				var minor_road := ((x % 16) == 0 or (y % 16) == 0)
-				var col := Color(0.05, 0.04, 0.10, 1.0)
+				var col := Color(0.05, 0.05, 0.09, 1.0)
 				if major_road:
 					var inter := (x < 2 and y < 2) or (absi(x - 32) <= 1 and absi(y - 32) <= 1)
-					col = Color(1.0, 0.52, 0.22, 1.0) if inter else Color(0.22, 0.78, 1.0, 1.0)
+					col = Color(0.68, 0.48, 0.28, 1.0) if inter else Color(0.30, 0.52, 0.64, 1.0)
 				elif minor_road:
-					col = Color(0.45, 0.24, 0.52, 1.0)
+					col = Color(0.34, 0.24, 0.42, 1.0)
 				elif (x % 4) >= 1 and (x % 4) <= 2 and (y % 4) >= 1 and (y % 4) <= 2:
 					var r := rng.randf()
 					if r > 0.86:
-						col = Color(1.0, 0.62, 0.26, 1.0)
+						col = Color(0.72, 0.52, 0.30, 1.0)
 					elif r > 0.74:
-						col = Color(0.26, 0.74, 0.98, 1.0)
+						col = Color(0.32, 0.54, 0.66, 1.0)
 					elif r > 0.62:
-						col = Color(0.32, 0.18, 0.42, 1.0)
+						col = Color(0.28, 0.20, 0.38, 1.0)
 				bytes[idx] = int(col.r * 255.0)
 				bytes[idx + 1] = int(col.g * 255.0)
 				bytes[idx + 2] = int(col.b * 255.0)
@@ -1186,7 +1254,7 @@ static func _make_city_grid_material() -> StandardMaterial3D:
 	mat.albedo_texture = tex
 	mat.emission_enabled = true
 	mat.emission_texture = tex
-	mat.emission_energy_multiplier = 1.25
+	mat.emission_energy_multiplier = 0.34
 	mat.roughness = 0.85
 	mat.uv1_scale = Vector3(14.0, 14.0, 1.0)
 	_mat_cache["neon_city_grid_mat"] = mat

@@ -346,10 +346,11 @@ func _physics_process(delta: float) -> void:
 				dir = dir.normalized() if dir.length_squared() > 0.001 else Vector3.FORWARD
 				var landed: bool = node.receive_hit(owner_fighter, damage, dir, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, causes_knockdown, opens_chase, false, 8.0, true, hit_reaction_kind)
 				if landed and is_instance_valid(owner_fighter):
-					if sonic_mark_duration > 0.0 and owner_fighter.has_method("apply_sonic_mark"):
+					var was_blocked := (node is FighterBase and (node as FighterBase).state == FighterBase.State.GUARD)
+					if sonic_mark_duration > 0.0 and not was_blocked and owner_fighter.has_method("apply_sonic_mark"):
 						owner_fighter.apply_sonic_mark(node, sonic_mark_duration)
 					if owner_fighter.has_method("on_attack_landed"):
-						owner_fighter.on_attack_landed(is_strong_mp, node, opens_chase, gains_mp, true)
+						owner_fighter.on_attack_landed(is_strong_mp, node, opens_chase, gains_mp, true, was_blocked)
 				VfxHelper.spawn_burst(get_parent(), global_position, fx_color, 0.28, 2.2, 0.2)
 				queue_free()
 			return
@@ -386,8 +387,9 @@ func _trigger_explosion(center: Vector3) -> void:
 			dir = dir.normalized()
 			var landed: bool = target.receive_hit(owner_fighter, damage, dir, kb_horiz, kb_vert, hitstun, Color(1.0, 0.45, 0.1), breaks_guard, true, false, false, 8.0, true, hit_reaction_kind)
 			if landed and is_instance_valid(owner_fighter) and owner_fighter.has_method("on_attack_landed"):
+				var was_blocked := (target is FighterBase and (target as FighterBase).state == FighterBase.State.GUARD)
 				var allow_mp := gains_mp and not granted_mp
-				owner_fighter.on_attack_landed(is_strong_mp, node, false, allow_mp, true)
+				owner_fighter.on_attack_landed(is_strong_mp, node, false, allow_mp, true, was_blocked)
 				if allow_mp:
 					granted_mp = true
 

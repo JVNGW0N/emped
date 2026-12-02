@@ -69,9 +69,9 @@
   // Fallback used ONLY when opened directly via file:// protocol where fetch() is blocked by browser CORS.
   const FALLBACK_STUDIO_DATA = {
     "studio_name": "EMPED STUDIO",
-    "sprint": "Sprint 40",
-    "version": "v0.40.0-s40",
-    "qa_status": "9/9 PASS",
+    "sprint": "Sprint 41",
+    "version": "v0.41.0-w5",
+    "qa_status": "10/10 QA",
     "perf_ms": "6.8ms (60fps)",
     "live_play_url": "../",
     "fallback_play_url": "https://emped-team.github.io/emped/",
@@ -93,7 +93,7 @@
         "note": "Co-Founder Mirror"
       }
     ],
-    "updated_at": "2026-12-02 11:20 KST",
+    "updated_at": "2026-12-02 12:55 KST",
     "zones": [
       {
         "id": "command_bridge",
@@ -139,7 +139,7 @@
         "id": "publishing_lounge",
         "code": "ZONE 05",
         "name": "PUBLISHING & GROWTH LOUNGE",
-        "kr_name": "퍼블리싱 · 성장 라운지",
+        "kr_name": "퍼블리싱 · 영상 · 성장 라운지",
         "x": 810,
         "y": 20,
         "w": 330,
@@ -154,19 +154,19 @@
         "full_title": "0. 총괄디렉터",
         "wing": "COMMAND BRIDGE",
         "zone_id": "command_bridge",
-        "role_tag": "WAVE RELAY & MERGE",
+        "role_tag": "15-DIV WAVE RELAY",
         "status": "working",
-        "current_task": "Sprint 40 Wave 2 병렬 워커 산출물 통합 검수 및 9/9 헤드리스 QA·WebGL2 3타겟 배포 총괄",
+        "current_task": "Sprint 41 Wave 4(LoL 4종·6대 VFX·60fps 캡처) 통합 및 Wave 5 실전 피드백 9건 · 10종 QA · 15부서 오피스 총괄",
         "recent_deliverables": [
-          "14개 전문 부서 파일 소유권 분리 및 Wave 1·2 릴레이 오케스트레이션",
-          "단일 용병 체제 + 피통 100 장기전 + 2.5× 거대 보스 로드맵 확정",
-          "Forward+ & WebGL2 듀얼 GPU 실사 눈 검수 게이트 운영"
+          "15개 전문 부서(총 16석) 스튜디오 오케스트레이션 & Wave 4~5 파일 소유권 분리",
+          "12:30·12:45 실전 플레이테스트 피드백 9건 즉시 Wave 5 승격 지휘",
+          "10종 헤드리스 QA(verify_balance_metrics 포함) & WebGL2 3타겟 배포 총괄"
         ],
         "owned_files": [
           ".agents/rules/emped_studio_director.md",
           "docs/STUDIO_HANDOFF.md"
         ],
-        "speech_bubble": "커밋은 내가 한 번에 묶는다. 파일 소유권 선 넘지 마!",
+        "speech_bubble": "형광 빼고 손맛 살리고 15부서 릴스까지, Wave 5 한 번에 묶어 간다!",
         "desk_coord": {
           "x": 38,
           "y": 76,
@@ -183,13 +183,13 @@
         "full_title": "1. 전투·프레임",
         "wing": "COMBAT & STABILITY LAB",
         "zone_id": "combat_lab",
-        "role_tag": "COMBAT FSM & LOCKON",
-        "status": "shipped",
-        "current_task": "오토에임 전면 제거 + Z 수동 3D 락온 레티클 + IPS 무한콤보 방지 FSM 납품 완료",
+        "role_tag": "COMBO · UKEMI · ZX",
+        "status": "working",
+        "current_task": "Wave 5 미끄덩 제거 · 3~4타 콤보 복원 · 초근접 미세 락온 · 낙법 0.6s 무적/회피/MP · ZX 선딜 & Z+XC 리턴 강화",
         "recent_deliverables": [
-          "Z 홀드 전용 발밑 링·상단 마커·레이저 3D 락온 레티클 구현",
-          "연속 5타 / 누적 경직 2.1s 강제 다운 & 기상 무적 0.75s 보장",
-          "피격·가드 중심 각성 충전 및 라운드당 1회 사용 제한 적용"
+          "4인 용병 덱 F1~F4 히트-캔슬 태그 · Z 수동 3D 락온 · IPS 무콤 차단 구현",
+          "Wave 5 관성 슬라이딩 제거, 3~4타 연타 손맛 & 초근접 미세 방향 보정 적용 중",
+          "낙법 0.6s 무적+회피+MP 보너스 및 ZX 선딜 단축·Z+XC 필살 리턴 상향 중"
         ],
         "owned_files": [
           "scripts/fighter_base.gd",
@@ -197,7 +197,7 @@
           "scripts/projectile.gd",
           "scripts/rig/accessory_basic_moves.gd"
         ],
-        "speech_bubble": "오토에임 뺐으니까 이제 진짜 Z 예측샷 실력으로 승부 보시죠.",
+        "speech_bubble": "미끄덩 싹 잡고 초근접 미세 보정 넣으니까 3~4타 손맛이 확 살아납니다!",
         "desk_coord": {
           "x": 46,
           "y": 304,
@@ -214,19 +214,20 @@
         "full_title": "10. 전투 밸런스팀",
         "wing": "COMBAT & STABILITY LAB",
         "zone_id": "combat_lab",
-        "role_tag": "DAMAGE & TEMPO",
-        "status": "shipped",
-        "current_task": "HP 100 장기전 호흡 정립 (평타 1.5~3 / 강타 4~6.5 / 필살 12, BASE_SPEED 5.5) 완료",
+        "role_tag": "ROLE & AUTO-BALANCE",
+        "status": "working",
+        "current_task": "원/중/근 역할군 정립 · 아오키지 빙결 상한/파쇄/면역 · 원피스 vs 나루토·롤 자동 수렴(verify_balance_metrics) 구축",
         "recent_deliverables": [
-          "3초 컷 난전 해소를 위해 이동속도 -23.6%, 선후딜 +14% 여유 부여",
-          "투사체 속도 0.80× 하향으로 보고 가드·반격 가능한 심리전 확보",
-          "42ms Chord 디바운스 & 기술 위계별 MP 경제 밸런싱"
+          "19종 용병 원거리·중거리·근거리 3대 역할군 및 니가와 타파 공격자 리워드 설계",
+          "아오키지 빙결 지속/중첩 상한 + 피격 즉시 파쇄 해제 + 빙결 면역 룰 정립",
+          "10번째 QA verify_balance_metrics.gd 진영/역할군 자동 수치 수렴 검증 추진"
         ],
         "owned_files": [
           "scripts/character_style_data.gd",
-          "docs/COMBAT_BALANCE_AND_STABILITY_SPEC.md"
+          "docs/COMBAT_BALANCE_AND_STABILITY_SPEC.md",
+          "tests/verify_balance_metrics.gd"
         ],
-        "speech_bubble": "피통 100에 평타 2뎀, 이제 3초 컷은 없다. 숨 좀 쉬면서 싸우자!",
+        "speech_bubble": "원피스랑 나루토/롤 어느 쪽도 날먹 못 하게 매 버전 자동 숫자로 맞춥니다.",
         "desk_coord": {
           "x": 46,
           "y": 414,
@@ -245,18 +246,19 @@
         "zone_id": "combat_lab",
         "role_tag": "P0 WATCHDOG & FIX",
         "status": "shipped",
-        "current_task": "키난타(고속 연타) 시 멈춤 P0 버그 근절 및 7종 상태머신 워치독 가동 완료",
+        "current_task": "키난타 프리즈 P0 버그 근절(19종 1,425프레임 퍼즈 0에러) 완료 — Wave 5 회귀 테스트 대기",
         "recent_deliverables": [
-          "빈 _active_move 상태의 ATTACK 루프 프리즈 및 IPS 조기 기상 버그 수정",
-          "히트스톱 최대 0.24s 상한 + NaN/Inf 벡터 매 프레임 정규화",
+          "19종 용병 1,425프레임 키난타 퍼즈 테스트(verify_key_mash_stability) 0에러 통과",
+          "빈 _active_move ATTACK 루프 프리즈 수정, 히트스톱 0.24s 상한 & NaN 정규화",
           "BladeTrail3D 링버퍼 인덱스 클램프 및 투사체 이중히트 차단"
         ],
         "owned_files": [
           "scripts/fighter_base.gd",
           "scripts/vfx_blade_trail.gd",
-          "tests/verify_combat.gd"
+          "tests/verify_combat.gd",
+          "tests/verify_key_mash_stability.gd"
         ],
-        "speech_bubble": "C/X 키보드 부서지게 연타해도 이제 절대 안 멈춥니다. 테스트 끝!",
+        "speech_bubble": "1,425프레임 키난타 퍼즈 0에러! Wave 5 신기능도 바로 퍼즈 돌립니다.",
         "desk_coord": {
           "x": 46,
           "y": 524,
@@ -273,20 +275,21 @@
         "full_title": "4. 3D모델·텍스처",
         "wing": "3D ART & VFX ATELIER",
         "zone_id": "art_atelier",
-        "role_tag": "7.4K TRIS & 18 WEAPONS",
+        "role_tag": "LOL 4 REDESIGN & 512 FACE",
         "status": "shipped",
-        "current_task": "7,480 tris 유기체 base_fighter.glb, 19종 전용 얼굴, 18종 3D 무기 .glb 납품 완료",
+        "current_task": "Wave 4A LoL 4종(제드·리신·야스오·럭스) 512×512 SDF 얼굴 & 3D 투구/클로/견갑/지팡이 리디자인 완료",
         "recent_deliverables": [
-          "로봇 마네킹 파기 → 연속 매니폴드 53본 소년만화 바디 리스컬핑",
-          "전 19종 512×512 맞춤 얼굴 텍스처 & 18종 베벨 조각 무기 .glb 제작",
-          "CC0 Quaternius UAL2 43클립 모션 팩 통합 (총 89모션)"
+          "제드 투구·클로, 야스오 견갑, 럭스 스태프 .glb 리모델링 & 블러 프린지 제거 512px 얼굴",
+          "#03 성좌 중력 해머 vs #19 카이도우 분리 및 VRoid 외부 3D 파일럿 설계 완료",
+          "53본 7,480 tris 유기체 바디 + 19종 얼굴 + 18종 3D 무기 + UAL2 89모션 통합"
         ],
         "owned_files": [
           "assets/models/base_fighter.glb",
           "assets/models/weapons/",
-          "assets/textures/char/"
+          "assets/textures/char/",
+          "docs/ANIME_BRAWLER_POSE_AND_MODEL_STUDY.md"
         ],
-        "speech_bubble": "53본에 89클립 딱 맞췄습니다. 다음엔 VRoid 외부 메쉬도 붙이죠!",
+        "speech_bubble": "제드 둥근 투구·럭스 뜬 티아라 싹 깎고 만화 눈 규격으로 다시 그렸습니다!",
         "desk_coord": {
           "x": 398,
           "y": 76,
@@ -303,20 +306,20 @@
         "full_title": "5. 셀셰이딩·아레나",
         "wing": "3D ART & VFX ATELIER",
         "zone_id": "art_atelier",
-        "role_tag": "SHADERS & +40% MAP",
-        "status": "shipped",
-        "current_task": "천공 콜로세움 · 네온 타워 옥상 전장 면적 +40% 확장 및 24종 셰이더 검수 완료",
+        "role_tag": "NO NEON · 2F FLOOR",
+        "status": "working",
+        "current_task": "Wave 5 형광색 톤다운 · 전장/캐릭터 가시성 개선 & 천공/옥상 2층 플로어 상향 작업 중",
         "recent_deliverables": [
-          "장기전·거대 보스전을 위한 아레나 반경 확장 및 발판 레이아웃 재설계",
-          "Forward+ 4× MSAA & WebGL2 gl_compatibility 24종 셰이더 동시 정합",
-          "바람 깃발(arena_banner_wind) · 습윤 반사 헬리패드 구현"
+          "+40% 광활 아레나(천공 콜로세움·네온 옥상) 확장 및 2.5× 거대 보스전 레이아웃 완성",
+          "Wave 5 과포화 형광 알베도·글로우 톤다운으로 WebGL2 눈부심·백화 해소 중",
+          "2층 상단 플랫폼 높이·동선 상향으로 입체 고저차 공방 활성화"
         ],
         "owned_files": [
           "scripts/arena_builder.gd",
           "shaders/toon_character.gdshader",
           "shaders/arena_banner_wind.gdshader"
         ],
-        "speech_bubble": "보스 2.5배 커져서 전장도 +40% 넓혔습니다. 링아웃 각 잘 나와요.",
+        "speech_bubble": "형광 빼고 2층 플로어 올리니까 캐릭터 실루엣이랑 점프 각이 딱 보입니다!",
         "desk_coord": {
           "x": 590,
           "y": 76,
@@ -333,20 +336,21 @@
         "full_title": "6. VFX·타격감",
         "wing": "3D ART & VFX ATELIER",
         "zone_id": "art_atelier",
-        "role_tag": "BLADETRAIL & HITSTOP",
+        "role_tag": "6-ELEM VFX · 1:1 SYNC",
         "status": "shipped",
-        "current_task": "3D 검기 스미어 리본 · 방향성 카메라 펀치 · 2프레임 임팩트 프레임 튜닝 완료",
+        "current_task": "Wave 4C 6대 속성 멀티레이어 VFX & 히트박스 1:1 정합(VFX_HITBOX_SYNC_SPEC) 납품 완료",
         "recent_deliverables": [
-          "Catmull-Rom 보간 실시간 3D 검기 리본 (BladeTrail3D)",
-          "방향성 카메라 진동 + FOV 킥 + 강타 2프레임 만화 임팩트 프레임",
-          "투명도·발광 최적화된 텔레그래프 장판 및 페인터리 VFX 팩"
+          "화염·패기번개·질풍·빙정·그림자사이버·무술충격 6대 속성 풀링 VFX 팩 구축",
+          "FighterBase._get_move_hitbox_metrics 단일 기준과 검기·장판·빔 1:1 정밀 정합",
+          "HDR 백화 상한 제어 + Catmull-Rom BladeTrail3D + 2프레임 임팩트 프레임"
         ],
         "owned_files": [
           "scripts/vfx_helper.gd",
           "scripts/camera_rig.gd",
-          "shaders/vfx_slash.gdshader"
+          "shaders/vfx_slash.gdshader",
+          "docs/VFX_HITBOX_SYNC_SPEC.md"
         ],
-        "speech_bubble": "강타 꽂힐 때 2프레임 흑백 반전 들어가야 겟앰 손맛이 살죠!",
+        "speech_bubble": "이제 칼빛 닿으면 진짜 맞고 안 닿으면 안 맞습니다. 1:1 자 대고 맞췄어요!",
         "desk_coord": {
           "x": 398,
           "y": 200,
@@ -363,20 +367,21 @@
         "full_title": "7. 용병·각성 리깅",
         "wing": "3D ART & VFX ATELIER",
         "zone_id": "art_atelier",
-        "role_tag": "19 ROSTER & 20 AWK",
+        "role_tag": "S-CURVE · 19 ROSTER",
         "status": "shipped",
-        "current_task": "19종 용병 다관절 리깅 및 카이도우 1·2단 · 구미 9꼬리 · 스사노오 각성 완료",
+        "current_task": "Wave 4A 나루토/원피스식 비대칭 S-커브 스탠스 & LoL 4종 + 19종 용병·20종 각성 리깅 완료",
         "recent_deliverables": [
-          "89클립 + 14종 무술 절차 오버레이 + 6방향 피격 리액션 결합",
-          "카이도우 완전 청룡→인수형 2단계 변신 및 스사노오 반투명 영체 셰이더",
-          "단일 용병 체제 전환 대비 19종 고유 실루엣·장신구 분리 준비"
+          "Tri-Axis Counter-Twist 비대칭 전투 스탠스 & 부츠 바닥 접지 보정 적용",
+          "제드 전방 숙임·리신 용권·야스오 발도·럭스 마도기사 전용 Idle 포즈 구축",
+          "단일 용병 19종 고유 실루엣 · VRoid/J_Bip 훅 · 20종 각성 변신 완비"
         ],
         "owned_files": [
           "scripts/sd_character_rig.gd",
-          "scripts/combat_motion_choreographer.gd",
+          "scripts/rig/combat_motion_choreographer.gd",
+          "scripts/rig/acc_lol_classic.gd",
           "scripts/rig/rig_dispatcher.gd"
         ],
-        "speech_bubble": "이타치 스사노오 눈 안 부시게 영체 투명도 기깔나게 깎았습니다.",
+        "speech_bubble": "차렷 자세 버리고 허리·어깨 역회전 S-커브 넣으니까 바로 소년만화 폼 나죠?",
         "desk_coord": {
           "x": 590,
           "y": 200,
@@ -393,12 +398,12 @@
         "full_title": "2. PVE 사업부",
         "wing": "CONTENT & ENGINE ROOM",
         "zone_id": "content_engine",
-        "role_tag": "2.5X BOSS & TOWER",
-        "status": "shipped",
-        "current_task": "2.5× 거대 보스 레이드 · 장판 텔레그래프 카운터 · 페이즈 2 광폭화 업데이트 완료",
+        "role_tag": "ACTIVE AI · 2.5X BOSS",
+        "status": "working",
+        "current_task": "Wave 5 니가와 타파 능동 AI(적극 추격·점프 압박) & 2.5× 거대 보스 레이드 패턴 고도화 중",
         "recent_deliverables": [
-          "4대 스토리 챕터 보스 2.5× 체급 확장 및 호위 정예 AI 패턴화",
-          "원형·도넛·직선·부채꼴 장판 시전 중 강타 적중 시 1.35× 그로기 캔슬",
+          "4대 스토리 챕터 보스 2.5× 체급 · 장판 텔레그래프 1.35× 그로기 브레이크 완료",
+          "Wave 5 도망형 AI 폐기 → 거리 좁히기·대시 추격·가드 압박 능동형 AI 전환 중",
           "무한의 탑 18종 로그라이트 3택1 버프 카드 & S/A/B/C 정산 모달"
         ],
         "owned_files": [
@@ -406,7 +411,7 @@
           "scripts/enemy_ai.gd",
           "docs/pve/PVE_MASTER_DESIGN.md"
         ],
-        "speech_bubble": "보스 2.5배 키우니까 장판 피하고 브레이크 거는 맛이 확 삽니다.",
+        "speech_bubble": "AI도 이제 뒷걸음질 안 칩니다. 먼저 붙어서 간 보고 압박 들어옵니다!",
         "desk_coord": {
           "x": 398,
           "y": 450,
@@ -425,7 +430,7 @@
         "zone_id": "content_engine",
         "role_tag": "PITY +10 & FAIR PLAY",
         "status": "standby",
-        "current_task": "+0→+10 무파괴 천장 강화 · PVP 1.0× 중립화 검증 완료, S41 단일 용병 코인 구조 대기",
+        "current_task": "+0→+10 무파괴 천장 강화 · PVP 1.0× 중립화 검증 완료, 단일 용병 코인 구조 대기",
         "recent_deliverables": [
           "파괴·하락 0% 장인의 기운 100% 천장 확정 강화 & Tier 1~3 오라",
           "일반 PVP 스탯 1.0× 자동 평준화 프로토콜 (Fair Play) 적용",
@@ -452,19 +457,19 @@
         "full_title": "8. 전담 최적화",
         "wing": "CONTENT & ENGINE ROOM",
         "zone_id": "content_engine",
-        "role_tag": "6.8MS / 60FPS GUARD",
-        "status": "standby",
-        "current_task": "4인 각성 난투 6.8ms 프레임 예산 방어선 확인 — 릴리즈 직전 최종 프로파일링 대기",
+        "role_tag": "WEBGL2 & 6.8MS GUARD",
+        "status": "working",
+        "current_task": "Wave 5 WebGL2 웹 브라우저 로딩·셰이더 워밍업·드로우콜 추가 최적화 및 6.8ms 방어선 수호",
         "recent_deliverables": [
-          "4P 각성 난투 120프레임 평균 6.799ms / p95 9.78ms (60fps 여유 확보)",
-          "OmniLight3D 0개 유지 & 아레나·VFX·각성 풀링 및 WebGL2 워밍업",
-          "오브젝트 누수 0건(obj_delta=0) 회귀 가드 테스트 통과"
+          "4P 각성 난투 120프레임 평균 6.799ms / p95 9.78ms · obj_delta=0 회귀 방어",
+          "OmniLight3D 0개 유지 & 6대 속성 VFX 풀링(_pool_elem_atk/hit) 통합",
+          "Wave 5 WebGL2 브라우저 초기 로딩 및 프레임 스파이크 경량화 진행 중"
         ],
         "owned_files": [
           "tests/verify_performance.gd",
           "project.godot"
         ],
-        "speech_bubble": "라이트 1개만 몰래 늘려도 경고등 켭니다. 6.8ms 방어선 사수!",
+        "speech_bubble": "PC는 물론 크롬 웹 브라우저에서도 60fps 칼유지 되게 깎고 있습니다!",
         "desk_coord": {
           "x": 398,
           "y": 576,
@@ -481,13 +486,13 @@
         "full_title": "9. UI·로비·QA·웹배포",
         "wing": "PUBLISHING & GROWTH LOUNGE",
         "zone_id": "publishing_lounge",
-        "role_tag": "HUD · 9 QA · WEBGL2",
+        "role_tag": "HUD · 10 QA · WEBGL2",
         "status": "working",
-        "current_task": "Wave 2 변경분 포함 9종 헤드리스 QA 최종 점검 및 GitHub Pages 3타겟 웹 배포 준비",
+        "current_task": "10종 헤드리스 QA(verify_balance_metrics 추가) 최종 검증 및 3타겟 WebGL2 + /studio/ 배포 준비",
         "recent_deliverables": [
-          "60화면 UI 레이아웃 무충돌 검증 & 3D 포디움 로비/대기방/마이룸",
-          "무VPN 4자리 방코드 WebSocket 릴레이(wss://emped-relay.onrender.com)",
-          "Godot WebGL2 Export 및 GitHub Pages 3사이트 동시 배포 파이프라인"
+          "4인 용병 덱(F1~F4 태그) 로비·대기방·인게임 HUD 및 60화면 레이아웃 무충돌",
+          "기존 9/9 QA PASS 기반 → 10번째 자동 밸런스 QA 스위트 통합 검수",
+          "무VPN 4자리 방코드 릴레이 & GitHub Pages 3타겟(/studio/ 포함) 동시 배포"
         ],
         "owned_files": [
           "scripts/ui.gd",
@@ -495,12 +500,12 @@
           "scripts/main.gd",
           "tests/test_ui_layout.gd"
         ],
-        "speech_bubble": "9종 QA 전부 초록불 찍어야 오늘 배포 버튼 누릅니다!",
+        "speech_bubble": "이제 10종 QA 전부 초록불 찍고 3곳 동시 배포 버튼 누릅니다!",
         "desk_coord": {
           "x": 836,
-          "y": 72,
+          "y": 66,
           "w": 278,
-          "h": 88,
+          "h": 82,
           "layout": "wide",
           "shirt": "#E5392D"
         }
@@ -512,24 +517,26 @@
         "full_title": "12. 홍보·커뮤니티·바이럴팀",
         "wing": "PUBLISHING & GROWTH LOUNGE",
         "zone_id": "publishing_lounge",
-        "role_tag": "DEVLOG & 2P REELS",
-        "status": "working",
-        "current_task": "겟콤카·로사 타임게이트 개발일지 1~3화 검수 및 공동창업자 2인 얼굴공개 릴스 콘티 제작",
+        "role_tag": "NOTEBOOKLM · REELS",
+        "status": "shipped",
+        "current_task": "Wave 4B NotebookLM 7분19초 홍보 동영상 개요 완본 & 겟콤카·로사 개발일지 + 오늘의 한줌 연동 완료",
         "recent_deliverables": [
-          "겟콤카·로사카페 약관 준수 무링크 진정성 개발일지 1~3화 초안",
-          "상단 2인 실사 티키타카 + 하단 60fps 플레이 분할 릴스 포맷 설계",
-          "오리지널 IP 안전 선별 가이드 및 초기 테스터 피드백 루프 구축"
+          "NotebookLM 한국어 홍보 동영상 'EMPED 3D 난투 액션 쇼케이스'(7:19 · 720p) 제작",
+          "겟콤카·로사카페 무링크 개발일지 1~3화 & 2인 실사 릴스 5편 대본 완성",
+          "CEO 지식 도우미 '오늘의 한줌' #01 블로그/카드뉴스/30초 릴스 원소스 연계"
         ],
         "owned_files": [
           "docs/marketing/COMMUNITY_PR_PLAYBOOK.md",
-          "docs/marketing/DEVLOG_EPISODES_DRAFT.md"
+          "docs/marketing/DEVLOG_EPISODES_DRAFT.md",
+          "docs/marketing/EMPED_PROMO_NOTEBOOKLM_SOURCE.md",
+          "docs/marketing/NOTEBOOKLM_VIDEO_GUIDE.md"
         ],
-        "speech_bubble": "형님들 이모지 빼고 'ㅋㅋ' 써야 진짜 겟콤카 글로 읽혀요!",
+        "speech_bubble": "NotebookLM 7분 쇼케이스에 60fps 릴스·오늘의 한줌까지 홍보 탄약 가득합니다!",
         "desk_coord": {
           "x": 836,
-          "y": 176,
+          "y": 158,
           "w": 278,
-          "h": 88,
+          "h": 82,
           "layout": "wide",
           "shirt": "#2563EB"
         }
@@ -537,28 +544,29 @@
       {
         "id": "13",
         "number": "13",
-        "name": "브레인스토밍·아이디어실",
-        "full_title": "13. 브레인스토밍·아이디어실",
+        "name": "브레인스토밍·CEO지식",
+        "full_title": "13. 브레인스토밍·아이디어 · CEO 지식 도우미",
         "wing": "PUBLISHING & GROWTH LOUNGE",
         "zone_id": "publishing_lounge",
-        "role_tag": "ORIGINAL IP INCUBATOR",
+        "role_tag": "WAVE 5 · CEO HANJUM",
         "status": "working",
-        "current_task": "단일 용병 체제 오리지널 IP 신캐(사채업자·데드라인 메이지 등) 10종 기믹 인큐베이팅",
+        "current_task": "12:30·12:45 실전 피드백 9건 Wave 5 승격 아카이빙 + CEO 지식 도우미 「오늘의 한줌 #01」 & 텔레그램 발송기 구축",
         "recent_deliverables": [
-          "Sprint 40 카톡 브레인스토밍 5대 코어 결정 PRM-S40 승격 아카이브",
-          "FUN·VIRAL·COST·IP 4축 평가 게이트 및 오리지널 시드 10종 설계",
-          "유저 댓글 참여형 48시간 병맛 용병 제작 이벤트 포맷 기획"
+          "우정원·임정혁 12:30/12:45 플레이테스트 피드백 9종 PRM-S41-01~09 아카이빙",
+          "나루토/원피스 3인칭 백뷰·모바일 대비(BRN-11) & CEO 지식 파이프라인(BRN-12) 기획",
+          "오늘의 한줌 #01 창간호(텔레그램·블로그·릴스) + tools/send_telegram_hanjum.py 완성"
         ],
         "owned_files": [
           "docs/IDEA_INBOX_AND_BRAINSTORM.md",
-          "docs/character_bible/04_FUN_IDEAS_BACKLOG.md"
+          "docs/knowledge/CEO_GAMEDEV_HANJUM_SERIES.md",
+          "tools/send_telegram_hanjum.py"
         ],
-        "speech_bubble": "서류가방에 [압류] 딱지 붙이고 이자 넉백 터뜨리면 개웃길 듯요.",
+        "speech_bubble": "대표님 매일 아침 1분 텔레그램 한줌 읽으시면 개발팀이랑 10배 빨라집니다!",
         "desk_coord": {
           "x": 836,
-          "y": 280,
+          "y": 250,
           "w": 278,
-          "h": 88,
+          "h": 82,
           "layout": "wide",
           "shirt": "#F59E0B"
         }
@@ -570,13 +578,13 @@
         "full_title": "14. 홈페이지·오피스 대시보드팀",
         "wing": "PUBLISHING & GROWTH LOUNGE",
         "zone_id": "publishing_lounge",
-        "role_tag": "EDITORIAL WEB & FLOORPLAN",
+        "role_tag": "EDITORIAL WEB · 15-DIV",
         "status": "working",
-        "current_task": "AI 티 0% 에디토리얼 공식 홈페이지 & 실시간 15석 스튜디오 오피스 배치도 구축",
+        "current_task": "15개 부서(총 16석) 인터랙티브 오피스 배치도 · Sprint 41 Wave 4~5 공식 홈페이지 동기화",
         "recent_deliverables": [
-          "studio_status.json 기반 5구역·15석 인터랙티브 SVG 평면도 설계",
-          "Forward+ & WebGL2 GPU 실사 5종 1280px 경량 콘택트 시트 구축",
-          "Godot .gdignore 격리 및 GitHub Pages 루트 즉시 플레이 CTA 연동"
+          "15부서(#15 영상 캡처팀 합류 · 총 16석) 인터랙티브 SVG 오피스 평면도 확장",
+          "Sprint 41 Wave 4~5 개발일지(LoL 4종·6대 VFX·10종 QA·오늘의 한줌) 반영",
+          "1440×900 Headless Edge 실사 렌더링 눈검수 & /studio/ 3타겟 배포 대비"
         ],
         "owned_files": [
           "site/index.html",
@@ -584,14 +592,45 @@
           "site/app.js",
           "site/data/studio_status.json"
         ],
-        "speech_bubble": "보라색 그라데이션 넣으면 바로 시말서 씁니다. 에디토리얼 종이 질감!",
+        "speech_bubble": "15개 부서 16석으로 늘어나도 에디토리얼 그리드 비율은 1px도 안 깨집니다.",
         "desk_coord": {
           "x": 836,
-          "y": 384,
+          "y": 342,
           "w": 278,
-          "h": 88,
+          "h": 82,
           "layout": "wide",
           "shirt": "#14151A"
+        }
+      },
+      {
+        "id": "15",
+        "number": "15",
+        "name": "영상 녹화·트레일러팀",
+        "full_title": "15. 플레이 영상 녹화·트레일러 캡처팀",
+        "wing": "PUBLISHING & GROWTH LOUNGE",
+        "zone_id": "publishing_lounge",
+        "role_tag": "60FPS MOVIE & REELS",
+        "status": "shipped",
+        "current_task": "Godot --write-movie 60fps Forward+ 캡처 + ffmpeg 16:9 트레일러 & 9:16 인스타 릴스 MP4 파이프라인 구축 완료",
+        "recent_deliverables": [
+          "3씬 실전 전투 디렉팅(4인 덱 태그 → 2.5× 카이도우 브레이크 → 스사노오 링아웃)",
+          "1280×720 16:9 트레일러(35.7MB) & 1080×1920 9:16 릴스(34.9MB) 60fps MP4 생성",
+          "tools/.gdignore + C:\\dev\\emped_videos\\ 리포 외부 격리 및 키프레임 6종 눈검수 통과"
+        ],
+        "owned_files": [
+          "tools/capture_gameplay_video.gd",
+          "tools/build_promo_videos.ps1",
+          "tools/.gdignore",
+          "docs/marketing/VIDEO_CAPTURE_PIPELINE.md"
+        ],
+        "speech_bubble": "Godot 60fps 실플레이에 상단 35% 페이스캠 안전영역까지 한 방에 뽑아놨습니다!",
+        "desk_coord": {
+          "x": 836,
+          "y": 434,
+          "w": 278,
+          "h": 82,
+          "layout": "wide",
+          "shirt": "#0D9488"
         }
       }
     ]
@@ -644,31 +683,15 @@
     const statPerf = document.getElementById('stat-perf');
     const statDesks = document.getElementById('stat-desks');
 
-    if (navSprint) navSprint.textContent = `${data.sprint.toUpperCase()} · 14-DIV`;
+    const divCount = Math.max(0, (data.desks ? data.desks.length : 16) - 1);
+    if (navSprint) navSprint.textContent = `${data.sprint.toUpperCase()} · ${divCount}-DIV`;
     if (heroUpdated) heroUpdated.textContent = `UPDATED: ${data.updated_at}`;
     if (statSprint) statSprint.textContent = data.sprint;
     if (statQa) statQa.textContent = data.qa_status;
     if (statPerf) statPerf.textContent = data.perf_ms;
     if (statDesks) statDesks.textContent = `${data.desks.length} / ${data.desks.length} ONLINE`;
 
-    const counts = { all: data.desks.length, working: 0, shipped: 0, standby: 0 };
-    data.desks.forEach((d) => {
-      if (counts[d.status] !== undefined) counts[d.status] += 1;
-    });
-
-    const mapIds = [
-      ['count-working', counts.working],
-      ['count-shipped', counts.shipped],
-      ['count-standby', counts.standby],
-      ['pill-all', counts.all],
-      ['pill-working', counts.working],
-      ['pill-shipped', counts.shipped],
-      ['pill-standby', counts.standby]
-    ];
-    mapIds.forEach(([id, value]) => {
-      const node = document.getElementById(id);
-      if (node) node.textContent = String(value);
-    });
+    updateCountsUI(data);
 
     const footerRepo = document.getElementById('footer-repo-link');
     if (footerRepo && data.repo_url) {
@@ -747,7 +770,7 @@
     z1Board.appendChild(el('text', { x: 290, y: 91, 'text-anchor': 'middle', fill: '#FFFFFF', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 700 }, 'RELAY BOARD'));
     z1Board.appendChild(el('text', { x: 252, y: 113, fill: '#E2E8F0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.8, 'font-weight': 600 }, `QA: ${data.qa_status}`));
     z1Board.appendChild(el('text', { x: 252, y: 131, fill: '#4ADE80', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.8, 'font-weight': 700 }, 'FPS: 6.8ms'));
-    z1Board.appendChild(el('text', { x: 252, y: 149, fill: '#FCA5A5', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.8, 'font-weight': 700 }, 'SEATS: 15'));
+    z1Board.appendChild(el('text', { x: 252, y: 149, fill: '#FCA5A5', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.8, 'font-weight': 700 }, `SEATS: ${data.desks ? data.desks.length : 16}`));
     propsLayer.appendChild(z1Board);
     addPlant(314, 188, 0.95);
 
@@ -806,148 +829,263 @@
       z4Rack.appendChild(el('rect', { x: 634, y: ry + 5.5, width: 58, height: 5, rx: 1, fill: '#2E384E' }));
       z4Rack.appendChild(el('text', { x: 744, y: ry + 11.5, 'text-anchor': 'end', fill: '#E2E8F0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.5, 'font-weight': 700 }, ['WEBGL2', '6.8MS', '0 LEAK'][rIdx]));
     });
-    z4Rack.appendChild(el('text', { x: 580, y: 717, 'text-anchor': 'middle', fill: '#CBD5E1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.5, 'font-weight': 600 }, 'ARENA +40% · OMNI: 0 · 25 SHADERS OK'));
+    z4Rack.appendChild(el('text', { x: 580, y: 717, 'text-anchor': 'middle', fill: '#CBD5E1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.5, 'font-weight': 600 }, 'ARENA +40% · 6-ELEM VFX · 25 SHADERS OK'));
     propsLayer.appendChild(z4Rack);
 
-    // ZONE 05 Lounge Area (y: 492..724): Brainstorm Table + Coffee Machine + Whiteboard + Plants
+    // ZONE 05 Lounge Area (y: 528..726): Brainstorm Table + Coffee Machine + Whiteboard + Plants
     const z5Lounge = el('g');
     // Brainstorm Round Table
-    z5Lounge.appendChild(el('rect', { x: 836, y: 492, width: 142, height: 136, rx: 3, fill: '#161B26', stroke: '#364057' }));
-    z5Lounge.appendChild(el('text', { x: 907, y: 511, 'text-anchor': 'middle', fill: '#E2E8F0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.5, 'font-weight': 700 }, 'IDEA TABLE'));
+    z5Lounge.appendChild(el('rect', { x: 836, y: 528, width: 142, height: 114, rx: 3, fill: '#161B26', stroke: '#364057' }));
+    z5Lounge.appendChild(el('text', { x: 907, y: 545, 'text-anchor': 'middle', fill: '#E2E8F0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.2, 'font-weight': 700 }, 'IDEA TABLE'));
     // 4 Stools
-    [[907, 529], [907, 609], [866, 569], [948, 569]].forEach(([sx, sy]) => {
-      z5Lounge.appendChild(el('circle', { cx: sx, cy: sy, r: 9, fill: '#262D40', stroke: '#52607D' }));
+    [[907, 560], [907, 628], [871, 594], [943, 594]].forEach(([sx, sy]) => {
+      z5Lounge.appendChild(el('circle', { cx: sx, cy: sy, r: 8, fill: '#262D40', stroke: '#52607D' }));
     });
     // Round table surface
-    z5Lounge.appendChild(el('circle', { cx: 907, cy: 569, r: 27, fill: '#2E2622', stroke: '#7B695B', 'stroke-width': 1.5 }));
+    z5Lounge.appendChild(el('circle', { cx: 907, cy: 594, r: 23, fill: '#2E2622', stroke: '#7B695B', 'stroke-width': 1.5 }));
     // Sticky notes on table
-    z5Lounge.appendChild(el('rect', { x: 893, y: 557, width: 10, height: 10, fill: '#F59E0B', transform: 'rotate(-8 898 562)' }));
-    z5Lounge.appendChild(el('rect', { x: 909, y: 560, width: 10, height: 10, fill: '#E5392D', transform: 'rotate(10 914 565)' }));
-    z5Lounge.appendChild(el('rect', { x: 899, y: 573, width: 10, height: 10, fill: '#3B82F6', transform: 'rotate(4 904 578)' }));
+    z5Lounge.appendChild(el('rect', { x: 895, y: 583, width: 9, height: 9, fill: '#F59E0B', transform: 'rotate(-8 899 587)' }));
+    z5Lounge.appendChild(el('rect', { x: 909, y: 586, width: 9, height: 9, fill: '#E5392D', transform: 'rotate(10 913 590)' }));
+    z5Lounge.appendChild(el('rect', { x: 900, y: 598, width: 9, height: 9, fill: '#3B82F6', transform: 'rotate(4 904 602)' }));
 
     // Espresso Coffee Bar
-    z5Lounge.appendChild(el('rect', { x: 990, y: 492, width: 124, height: 136, rx: 3, fill: '#161B26', stroke: '#364057' }));
-    z5Lounge.appendChild(el('text', { x: 1052, y: 511, 'text-anchor': 'middle', fill: '#E2E8F0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.5, 'font-weight': 700 }, 'ESPRESSO BAR'));
+    z5Lounge.appendChild(el('rect', { x: 990, y: 528, width: 124, height: 114, rx: 3, fill: '#161B26', stroke: '#364057' }));
+    z5Lounge.appendChild(el('text', { x: 1052, y: 545, 'text-anchor': 'middle', fill: '#E2E8F0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.2, 'font-weight': 700 }, 'ESPRESSO BAR'));
     // Countertop & coffee machine
-    z5Lounge.appendChild(el('rect', { x: 1004, y: 526, width: 96, height: 40, rx: 2, fill: '#232837', stroke: '#52607D' }));
-    z5Lounge.appendChild(el('rect', { x: 1014, y: 533, width: 42, height: 26, rx: 2, fill: '#11131A', stroke: '#E5392D', 'stroke-width': 1.2 }));
-    z5Lounge.appendChild(el('circle', { cx: 1047, cy: 540, r: 2.8, fill: '#22C55E' }));
+    z5Lounge.appendChild(el('rect', { x: 1004, y: 556, width: 96, height: 36, rx: 2, fill: '#232837', stroke: '#52607D' }));
+    z5Lounge.appendChild(el('rect', { x: 1014, y: 562, width: 42, height: 24, rx: 2, fill: '#11131A', stroke: '#E5392D', 'stroke-width': 1.2 }));
+    z5Lounge.appendChild(el('circle', { cx: 1047, cy: 569, r: 2.6, fill: '#22C55E' }));
     // 2 Mugs
-    z5Lounge.appendChild(el('circle', { cx: 1072, cy: 546, r: 6, fill: '#F5F3EE' }));
-    z5Lounge.appendChild(el('circle', { cx: 1088, cy: 546, r: 6, fill: '#E5392D' }));
-    z5Lounge.appendChild(el('text', { x: 1052, y: 597, 'text-anchor': 'middle', fill: '#F1F5F9', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 700 }, '2-DEV FUEL'));
-    z5Lounge.appendChild(el('text', { x: 1052, y: 614, 'text-anchor': 'middle', fill: '#94A3B8', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.2 }, 'NO CRUNCH SLEEP'));
+    z5Lounge.appendChild(el('circle', { cx: 1072, cy: 574, r: 5.5, fill: '#F5F3EE' }));
+    z5Lounge.appendChild(el('circle', { cx: 1088, cy: 574, r: 5.5, fill: '#E5392D' }));
+    z5Lounge.appendChild(el('text', { x: 1052, y: 614, 'text-anchor': 'middle', fill: '#F1F5F9', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 700 }, '2-DEV FUEL'));
+    z5Lounge.appendChild(el('text', { x: 1052, y: 630, 'text-anchor': 'middle', fill: '#94A3B8', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.2 }, 'NO CRUNCH SLEEP'));
 
     // Lounge Bottom Whiteboard & Plants
-    z5Lounge.appendChild(el('rect', { x: 874, y: 642, width: 202, height: 78, rx: 3, fill: '#1D2333', stroke: '#52607D', 'stroke-width': 1.4 }));
-    z5Lounge.appendChild(el('text', { x: 975, y: 663, 'text-anchor': 'middle', fill: '#FCA5A5', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.5, 'font-weight': 700 }, 'WHITEBOARD // ROADMAP'));
-    z5Lounge.appendChild(el('text', { x: 975, y: 684, 'text-anchor': 'middle', fill: '#FFFFFF', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.2, 'font-weight': 700 }, 'SINGLE MERCENARY 4-DECK'));
-    z5Lounge.appendChild(el('text', { x: 975, y: 703, 'text-anchor': 'middle', fill: '#CBD5E1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.8 }, '100% ORIGINAL IP · 2P REELS'));
+    z5Lounge.appendChild(el('rect', { x: 874, y: 652, width: 202, height: 74, rx: 3, fill: '#1D2333', stroke: '#52607D', 'stroke-width': 1.4 }));
+    z5Lounge.appendChild(el('text', { x: 975, y: 672, 'text-anchor': 'middle', fill: '#FCA5A5', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.5, 'font-weight': 700 }, 'WHITEBOARD // ROADMAP'));
+    z5Lounge.appendChild(el('text', { x: 975, y: 692, 'text-anchor': 'middle', fill: '#FFFFFF', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.2, 'font-weight': 700 }, 'WAVE 5 · 15-DIV STUDIO'));
+    z5Lounge.appendChild(el('text', { x: 975, y: 711, 'text-anchor': 'middle', fill: '#CBD5E1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.8 }, '60FPS REELS · CEO HANJUM'));
     propsLayer.appendChild(z5Lounge);
 
-    addPlant(850, 682, 1.0);
-    addPlant(1100, 682, 1.0);
+    addPlant(850, 689, 1.0);
+    addPlant(1100, 689, 1.0);
 
     svg.appendChild(propsLayer);
   }
 
-  const ROAMING_STAFF_CONFIG = [
-    {
-      deskId: '0',
-      label: '#00 총괄',
-      shirt: '#E5392D',
-      speed: 44,
-      route: [
-        { x: 364, y: 130, pause: 1.8, act: '지휘 체크' },
-        { x: 364, y: 368, pause: 2.0, act: '전투 검수' },
-        { x: 580, y: 382, pause: 1.6, act: '빌드 합류' },
-        { x: 796, y: 382, pause: 0.4, act: '' },
-        { x: 796, y: 208, pause: 2.0, act: '배포 릴레이' },
-        { x: 796, y: 540, pause: 2.2, act: '회의 브리핑' },
-        { x: 796, y: 382, pause: 0.3, act: '' },
-        { x: 364, y: 382, pause: 0.3, act: '' }
-      ]
-    },
-    {
-      deskId: '12',
-      label: '#12 홍보',
-      shirt: '#0EA5E9',
-      speed: 40,
-      route: [
-        { x: 796, y: 208, pause: 1.4, act: '겟콤카 동향' },
-        { x: 796, y: 382, pause: 0.3, act: '' },
-        { x: 470, y: 382, pause: 2.3, act: '스샷 수집' },
-        { x: 796, y: 382, pause: 0.3, act: '' },
-        { x: 796, y: 560, pause: 0.3, act: '' },
-        { x: 1040, y: 575, pause: 2.5, act: '에스프레소' },
-        { x: 796, y: 560, pause: 0.3, act: '' }
-      ]
-    },
-    {
-      deskId: '13',
-      label: '#13 아이디어',
-      shirt: '#F59E0B',
-      speed: 38,
-      route: [
-        { x: 907, y: 618, pause: 2.4, act: '카톡 브레인' },
-        { x: 975, y: 636, pause: 2.2, act: '로드맵 메모' },
-        { x: 1052, y: 580, pause: 1.9, act: '커피 수혈' },
-        { x: 796, y: 560, pause: 0.4, act: '' },
-        { x: 796, y: 382, pause: 0.3, act: '' },
-        { x: 364, y: 382, pause: 2.0, act: '용병 아이디어' },
-        { x: 796, y: 382, pause: 0.3, act: '' },
-        { x: 796, y: 560, pause: 0.3, act: '' }
-      ]
-    },
-    {
-      deskId: '8',
-      label: '#08 최적화',
-      shirt: '#10B981',
-      speed: 42,
-      route: [
-        { x: 580, y: 700, pause: 2.4, act: '60fps 점검' },
-        { x: 364, y: 690, pause: 0.3, act: '' },
-        { x: 364, y: 518, pause: 1.8, act: '서버 체크' },
-        { x: 364, y: 382, pause: 0.3, act: '' },
-        { x: 364, y: 242, pause: 0.3, act: '' },
-        { x: 185, y: 242, pause: 2.2, act: '프레임 측정' },
-        { x: 364, y: 242, pause: 0.3, act: '' },
-        { x: 364, y: 690, pause: 0.3, act: '' }
-      ]
-    },
-    {
-      deskId: '3',
-      label: '#03 보상',
-      shirt: '#3B82F6',
-      speed: 36,
-      route: [
-        { x: 796, y: 520, pause: 1.8, act: '강화 밸런스' },
-        { x: 796, y: 640, pause: 0.3, act: '' },
-        { x: 907, y: 632, pause: 2.5, act: '보상 회의' },
-        { x: 1050, y: 582, pause: 2.2, act: '커피 브레이크' },
-        { x: 796, y: 560, pause: 0.3, act: '' },
-        { x: 796, y: 382, pause: 1.6, act: '시트 확인' }
-      ]
-    }
-  ];
+  const AGENT_SHORT_LABELS = {
+    '0': '#00 총괄',
+    '1': '#01 전투',
+    '2': '#02 PVE',
+    '3': '#03 보상',
+    '4': '#04 3D모델',
+    '5': '#05 아레나',
+    '6': '#06 VFX',
+    '7': '#07 리깅',
+    '8': '#08 최적화',
+    '9': '#09 UI·QA',
+    '10': '#10 밸런스',
+    '11': '#11 버그수정',
+    '12': '#12 홍보',
+    '13': '#13 CEO지식',
+    '14': '#14 홈피',
+    '15': '#15 영상캡처'
+  };
 
-  const ROAMING_DESK_IDS = new Set(ROAMING_STAFF_CONFIG.map((r) => r.deskId));
+  const STUDIO_NAV_NODES = {
+    L1: { x: 364, y: 130 },
+    L2: { x: 364, y: 242 },
+    L3: { x: 364, y: 382 },
+    L4: { x: 364, y: 518 },
+    L5: { x: 364, y: 706 },
+    C3: { x: 580, y: 382 },
+    R1: { x: 796, y: 208 },
+    R3: { x: 796, y: 382 },
+    R4: { x: 796, y: 582 },
+    R5: { x: 796, y: 696 },
+    P_ARC: { x: 145, y: 724 },
+    P_PERF: { x: 675, y: 696 },
+    P_TURN: { x: 472, y: 382 },
+    P_PAL: { x: 642, y: 382 },
+    P_IDEA: { x: 896, y: 622 },
+    P_BRD: { x: 975, y: 644 },
+    P_COF: { x: 1052, y: 606 }
+  };
+
+  const STUDIO_NAV_EDGES = {
+    L1: ['L2'],
+    L2: ['L1', 'L3'],
+    L3: ['L2', 'L4', 'P_TURN', 'C3'],
+    L4: ['L3', 'L5'],
+    L5: ['L4', 'P_ARC', 'P_PERF'],
+    C3: ['L3', 'P_TURN', 'P_PAL', 'R3'],
+    R1: ['R3'],
+    R3: ['R1', 'C3', 'P_PAL', 'R4'],
+    R4: ['R3', 'R5', 'P_IDEA', 'P_BRD', 'P_COF'],
+    R5: ['R4', 'P_PERF'],
+    P_ARC: ['L5'],
+    P_PERF: ['L5', 'R5'],
+    P_TURN: ['L3', 'C3'],
+    P_PAL: ['C3', 'R3'],
+    P_IDEA: ['R4', 'P_BRD', 'P_COF'],
+    P_BRD: ['R4', 'P_IDEA', 'P_COF'],
+    P_COF: ['R4', 'P_IDEA', 'P_BRD']
+  };
+
+  const STROLL_SPOTS = {
+    coffee1: { x: 1052, y: 588, act: '에스프레소' },
+    coffee2: { x: 1052, y: 592, act: '커피 수혈' },
+    idea1: { x: 896, y: 622, act: '수다 타임' },
+    idea2: { x: 930, y: 626, act: '아이디어 구경' },
+    board: { x: 975, y: 648, act: '로드맵 체크' },
+    boardReels: { x: 676, y: 724, act: '릴스 휴식' },
+    turntable: { x: 472, y: 400, act: '턴테이블 구경' },
+    palette: { x: 642, y: 400, act: '색감 감상' },
+    arcade: { x: 145, y: 724, act: '오락실 한판' },
+    perf: { x: 676, y: 724, act: '서버 산책' },
+    hallL: { x: 364, y: 268, act: '복도 어슬렁' },
+    hallR: { x: 796, y: 310, act: '기지개 켜기' }
+  };
+
+  const DESK_STROLL_LOOPS = {
+    '0': ['coffee2', 'hallR', 'board', 'hallL'],
+    '1': ['arcade', 'hallL', 'coffee1', 'idea2'],
+    '2': ['perf', 'idea1', 'coffee2', 'hallL'],
+    '3': ['idea1', 'coffee2', 'board', 'hallR'],
+    '4': ['turntable', 'palette', 'coffee1', 'hallL'],
+    '5': ['palette', 'turntable', 'coffee2', 'hallR'],
+    '6': ['palette', 'turntable', 'idea2', 'coffee2'],
+    '7': ['hallR', 'perf', 'coffee1', 'turntable'],
+    '8': ['perf', 'arcade', 'coffee2', 'hallR'],
+    '9': ['coffee1', 'board', 'hallR', 'turntable'],
+    '10': ['arcade', 'idea2', 'coffee1', 'hallL'],
+    '11': ['arcade', 'hallL', 'perf', 'idea1'],
+    '12': ['coffee1', 'board', 'idea2', 'hallR'],
+    '13': ['idea2', 'coffee1', 'board', 'turntable'],
+    '14': ['board', 'coffee2', 'palette', 'hallR'],
+    '15': ['boardReels', 'coffee2', 'turntable', 'hallR']
+  };
+
   let roamingRafId = null;
+  let agentStates = new Map();
+  let deskNodesById = new Map();
+  let roamerNodesById = new Map();
 
-  function renderAvatarAndDeskRig(group, cx, cy, desk, compact) {
+  function getDeskSeatAnchor(desk) {
+    const { x, y, w, h, layout } = desk.desk_coord;
+    if (layout === 'wide') {
+      const cy = y + h / 2 - (h <= 84 ? 1 : 2);
+      return { x: x + 42, y: cy + 12, rigX: x + 42, rigY: cy, compact: false };
+    }
+    const cy = y + h / 2 - 4;
+    return { x: x + w / 2, y: cy + 9, rigX: x + w / 2, rigY: cy, compact: true };
+  }
+
+  function getZoneDoorPoint(desk) {
+    switch (desk.zone_id) {
+      case 'command_bridge':
+        return { x: 356, y: 130, node: 'L1' };
+      case 'combat_lab':
+        return { x: 356, y: 368, node: 'L3' };
+      case 'art_atelier':
+        return { x: 372, y: 158, node: 'L1' };
+      case 'content_engine':
+        return { x: 372, y: 518, node: 'L4' };
+      case 'publishing_lounge':
+        if (String(desk.id) === '15') {
+          return { x: 802, y: 476, node: 'R4' };
+        }
+        return { x: 802, y: 208, node: 'R1' };
+      default:
+        return { x: 580, y: 382, node: 'C3' };
+    }
+  }
+
+  function findNearestNavNode(pt) {
+    let bestKey = 'C3';
+    let bestDist = Infinity;
+    for (const [key, node] of Object.entries(STUDIO_NAV_NODES)) {
+      const d = Math.hypot(node.x - pt.x, node.y - pt.y);
+      if (d < bestDist) {
+        bestDist = d;
+        bestKey = key;
+      }
+    }
+    return bestKey;
+  }
+
+  function bfsNavNodes(startKey, endKey) {
+    if (startKey === endKey) return [startKey];
+    const queue = [[startKey]];
+    const visited = new Set([startKey]);
+    while (queue.length > 0) {
+      const path = queue.shift();
+      const tail = path[path.length - 1];
+      const neighbors = STUDIO_NAV_EDGES[tail] || [];
+      for (const next of neighbors) {
+        if (next === endKey) return path.concat(next);
+        if (!visited.has(next)) {
+          visited.add(next);
+          queue.push(path.concat(next));
+        }
+      }
+    }
+    return [startKey, endKey];
+  }
+
+  function buildCorridorPath(fromPt, toPt, options = {}) {
+    const startKey = options.startNode || findNearestNavNode(fromPt);
+    const endKey = options.endNode || findNearestNavNode(toPt);
+    const navKeys = bfsNavNodes(startKey, endKey);
+
+    const pts = [];
+    const pushUnique = (pt) => {
+      const prev = pts[pts.length - 1];
+      if (!prev || Math.hypot(pt.x - prev.x, pt.y - prev.y) > 4) {
+        pts.push({ x: pt.x, y: pt.y });
+      }
+    };
+
+    if (options.exitDoor) pushUnique(options.exitDoor);
+    navKeys.forEach((k) => {
+      if (STUDIO_NAV_NODES[k]) pushUnique(STUDIO_NAV_NODES[k]);
+    });
+    if (options.entryDoor) pushUnique(options.entryDoor);
+    pushUnique(toPt);
+    return pts;
+  }
+
+  function renderDeskRigSlot(rigSlot, desk, isSeated) {
+    rigSlot.innerHTML = '';
+    const seat = getDeskSeatAnchor(desk);
     const shirt = (desk.desk_coord && desk.desk_coord.shirt) || '#3B82F6';
     const isWorking = desk.status === 'working';
     const isShipped = desk.status === 'shipped';
-    const isAwayRoaming = ROAMING_DESK_IDS.has(String(desk.id));
 
-    // Mini Desk Workstation Sub-group
-    const rig = el('g', { transform: `translate(${cx}, ${cy})`, 'aria-hidden': 'true' });
+    const rig = el('g', { transform: `translate(${seat.rigX}, ${seat.rigY})`, 'aria-hidden': 'true' });
 
     // Monitor screen (top)
-    rig.appendChild(el('rect', { x: -24, y: -18, width: 48, height: 14, rx: 2, fill: '#0A0D14', stroke: '#52607D', 'stroke-width': 1.1 }));
-    // Monitor tiny graphic lines
-    rig.appendChild(el('line', { x1: -18, y1: -13, x2: 4, y2: -13, stroke: isWorking ? '#22C55E' : '#3B82F6', 'stroke-width': 1.8 }));
-    rig.appendChild(el('line', { x1: -18, y1: -9, x2: 14, y2: -9, stroke: '#64748B', 'stroke-width': 1.3 }));
+    rig.appendChild(el('rect', {
+      x: -24, y: -18, width: 48, height: 14, rx: 2,
+      fill: isSeated && isWorking ? '#0E1722' : '#0A0D14',
+      stroke: isSeated && isWorking ? '#34D399' : '#52607D',
+      'stroke-width': 1.1
+    }));
+
+    // Monitor code/activity lines (pulses when actively working & seated!)
+    const screenContent = el('g', { class: isSeated && isWorking ? 'screen-glow' : '' });
+    screenContent.appendChild(el('line', {
+      x1: -18, y1: -13, x2: 6, y2: -13,
+      stroke: isWorking ? '#22C55E' : '#3B82F6',
+      'stroke-width': 1.8
+    }));
+    screenContent.appendChild(el('line', {
+      x1: -18, y1: -9, x2: 15, y2: -9,
+      stroke: isWorking ? '#86EFAC' : '#64748B',
+      'stroke-width': 1.3
+    }));
+    rig.appendChild(screenContent);
 
     // Keyboard
     rig.appendChild(el('rect', { x: -16, y: 0, width: 32, height: 6, rx: 1, fill: '#2A3142', stroke: '#475569', 'stroke-width': 0.8 }));
@@ -955,32 +1093,75 @@
     // Chair back behind developer
     rig.appendChild(el('rect', { x: -12, y: 18, width: 24, height: 6, rx: 3, fill: '#11131A', stroke: '#475569', 'stroke-width': 1 }));
 
-    if (isAwayRoaming) {
-      // Empty swivel chair cushion (staff is currently walking around the office!)
-      rig.appendChild(el('rect', { x: -10, y: 10, width: 20, height: 9, rx: 4, fill: '#1D2332', stroke: '#3D4863', 'stroke-width': 1, 'stroke-dasharray': '2 2' }));
+    if (!isSeated) {
+      // Empty swivel chair cushion (developer is currently out strolling or dashing!)
+      rig.appendChild(el('rect', {
+        x: -10, y: 10, width: 20, height: 9, rx: 4,
+        fill: '#1D2332', stroke: '#475569', 'stroke-width': 1, 'stroke-dasharray': '2 2'
+      }));
     } else {
-      // Developer shoulders
+      // Seated Developer Shoulders
       rig.appendChild(el('rect', { x: -13, y: 9, width: 26, height: 11, rx: 5, fill: shirt, stroke: '#0D0F14', 'stroke-width': 1 }));
 
       // Left & Right typing hands
       rig.appendChild(el('circle', { cx: -7, cy: 6, r: 2.5, fill: '#F3D2B3', class: 'hand-left' }));
       rig.appendChild(el('circle', { cx: 7, cy: 6, r: 2.5, fill: '#F3D2B3', class: 'hand-right' }));
 
-      // Head
+      // Head & Hair
       rig.appendChild(el('circle', { cx: 0, cy: 13, r: 6.2, fill: '#F3D2B3', stroke: '#0D0F14', 'stroke-width': 1 }));
-      // Hair cap
       rig.appendChild(el('path', { d: 'M -6.2 13 A 6.2 6.2 0 0 1 6.2 13 L 6.2 10 Q 0 7 -6.2 10 Z', fill: '#14151A' }));
+
+      // Subtle floating "타닥" typing indicator when actively working at desk
+      if (isWorking) {
+        const clack = el('g', { class: 'typing-clack' });
+        const clackX = seat.compact ? 43 : 0;
+        const clackY = seat.compact ? -1 : -23;
+        clack.appendChild(el('text', {
+          class: 'typing-clack-txt',
+          x: clackX, y: clackY,
+          'text-anchor': 'middle'
+        }, '타닥'));
+        rig.appendChild(clack);
+      }
     }
 
     // Tiny coffee mug or shipped badge on desk side
     if (isShipped) {
       rig.appendChild(el('circle', { cx: 22, cy: 1, r: 4.5, fill: '#1D4ED8' }));
       rig.appendChild(el('path', { d: 'M 19.8 1 L 21.3 2.5 L 24.4 -0.8', fill: 'none', stroke: '#FFFFFF', 'stroke-width': 1.3, 'stroke-linecap': 'round' }));
-    } else if (!compact) {
+    } else if (!seat.compact) {
       rig.appendChild(el('circle', { cx: 23, cy: 2, r: 3.5, fill: '#F5F3EE' }));
     }
 
-    group.appendChild(rig);
+    rigSlot.appendChild(rig);
+  }
+
+  function refreshDeskVisualNode(desk) {
+    const refs = deskNodesById.get(String(desk.id));
+    if (!refs) return;
+    const meta = STATUS_META[desk.status] || STATUS_META.standby;
+    const isWorking = desk.status === 'working';
+    const agent = agentStates.get(String(desk.id));
+    const isSeated = agent ? agent.mode === 'seated' : isWorking;
+
+    refs.g.setAttribute('data-status', desk.status);
+    refs.g.classList.toggle('is-seated', isSeated);
+    refs.g.setAttribute('aria-label', `${desk.full_title}, 구역 ${desk.wing}, 상태 ${meta.kr}`);
+
+    if (refs.pulseRing) {
+      refs.pulseRing.style.display = isWorking ? '' : 'none';
+      refs.pulseRing.setAttribute('fill', meta.color);
+    }
+    refs.ledCircle.setAttribute('fill', meta.color);
+    refs.statusTxt.setAttribute('fill', meta.color);
+    refs.statusTxt.textContent = meta.label;
+
+    renderDeskRigSlot(refs.rigSlot, desk, isSeated);
+
+    if (refs.seatedPop) {
+      const showPop = agent && agent.seatedPopTimer > 0 && isSeated;
+      refs.seatedPop.setAttribute('opacity', showPop ? '1' : '0');
+    }
   }
 
   function renderDeskNode(svg, desk) {
@@ -1003,73 +1184,105 @@
       x, y, width: w, height: h, rx: 4
     }));
 
-    if (layout === 'wide') {
-      // Wide Horizontal Desk (278 x 88~92)
-      renderAvatarAndDeskRig(g, x + 42, y + h / 2 - 2, desk, false);
+    const rigSlot = el('g', { class: 'desk-rig-slot' });
+    g.appendChild(rigSlot);
 
-      // Divider
+    let pulseRing = null;
+    let ledCircle = null;
+    let statusTxt = null;
+
+    if (layout === 'wide') {
+      const isSlim = h <= 84;
       g.appendChild(el('line', {
         x1: x + 78, y1: y + 10, x2: x + 78, y2: y + h - 10,
         stroke: '#364057', 'stroke-width': 1.2
       }));
-
-      // Top line: #number + LED + Status text
-      g.appendChild(el('text', { class: 'desk-num', x: x + 88, y: y + 24 }, `#${desk.number}`));
+      g.appendChild(el('text', { class: 'desk-num', x: x + 88, y: y + (isSlim ? 21 : 24) }, `#${desk.number}`));
 
       const ledX = x + w - 82;
-      const ledY = y + 19;
-      if (isWorking) {
-        g.appendChild(el('circle', {
-          class: 'led-pulse-ring',
-          cx: ledX, cy: ledY, r: 4.2, fill: meta.color
-        }));
-      }
-      g.appendChild(el('circle', { cx: ledX, cy: ledY, r: 4, fill: meta.color }));
-      g.appendChild(el('text', {
-        class: 'desk-status-txt',
-        x: ledX + 8, y: y + 23,
-        fill: meta.color
-      }, meta.label));
+      const ledY = y + (isSlim ? 16 : 19);
+      pulseRing = el('circle', {
+        class: 'led-pulse-ring',
+        cx: ledX, cy: ledY, r: 4.2, fill: meta.color
+      });
+      if (!isWorking) pulseRing.style.display = 'none';
+      g.appendChild(pulseRing);
 
-      // Department Name (bigger, crisper white!)
+      ledCircle = el('circle', { cx: ledX, cy: ledY, r: 4, fill: meta.color });
+      g.appendChild(ledCircle);
+
+      statusTxt = el('text', {
+        class: 'desk-status-txt',
+        x: ledX + 8, y: y + (isSlim ? 20 : 23),
+        fill: meta.color
+      }, meta.label);
+      g.appendChild(statusTxt);
+
       g.appendChild(el('text', {
         class: 'desk-name',
-        x: x + 88, y: y + 51
+        x: x + 88, y: y + (isSlim ? 45 : 51)
       }, desk.name));
 
-      // Role Tag
       g.appendChild(el('text', {
         class: 'desk-role',
-        x: x + 88, y: y + 73
+        x: x + 88, y: y + (isSlim ? 66 : 73)
       }, desk.role_tag));
     } else {
-      // Compact Desk (172 x 104 or 196 x 128)
       g.appendChild(el('text', { class: 'desk-num', x: x + 11, y: y + 22 }, `#${desk.number}`));
 
       const ledX = x + w - 74;
       const ledY = y + 18;
-      if (isWorking) {
-        g.appendChild(el('circle', {
-          class: 'led-pulse-ring',
-          cx: ledX, cy: ledY, r: 4, fill: meta.color
-        }));
-      }
-      g.appendChild(el('circle', { cx: ledX, cy: ledY, r: 3.8, fill: meta.color }));
-      g.appendChild(el('text', {
+      pulseRing = el('circle', {
+        class: 'led-pulse-ring',
+        cx: ledX, cy: ledY, r: 4, fill: meta.color
+      });
+      if (!isWorking) pulseRing.style.display = 'none';
+      g.appendChild(pulseRing);
+
+      ledCircle = el('circle', { cx: ledX, cy: ledY, r: 3.8, fill: meta.color });
+      g.appendChild(ledCircle);
+
+      statusTxt = el('text', {
         class: 'desk-status-txt',
         x: ledX + 7.5, y: y + 21.5,
         fill: meta.color
-      }, meta.label));
+      }, meta.label);
+      g.appendChild(statusTxt);
 
-      renderAvatarAndDeskRig(g, x + w / 2, y + h / 2 - 4, desk, true);
-
-      // Department Name centered at bottom (bigger, pure white!)
       g.appendChild(el('text', {
         class: 'desk-name',
         x: x + w / 2, y: y + h - 11,
         'text-anchor': 'middle'
       }, desk.name));
     }
+
+    // "착석!" pop badge shown briefly when agent finishes dashing back into chair
+    const seat = getDeskSeatAnchor(desk);
+    const seatedPop = el('g', {
+      class: 'seated-pop-group',
+      transform: `translate(${seat.rigX}, ${seat.rigY - 26})`,
+      opacity: 0,
+      'aria-hidden': 'true'
+    });
+    seatedPop.appendChild(el('rect', {
+      x: -20, y: -11, width: 40, height: 16, rx: 3,
+      fill: '#15803D', stroke: '#86EFAC', 'stroke-width': 1.1
+    }));
+    seatedPop.appendChild(el('text', {
+      x: 0, y: 0.5, 'text-anchor': 'middle',
+      fill: '#FFFFFF', 'font-family': 'Pretendard Variable, Pretendard, sans-serif',
+      'font-size': 10, 'font-weight': 800
+    }, '착석!'));
+    g.appendChild(seatedPop);
+
+    deskNodesById.set(String(desk.id), {
+      g,
+      rigSlot,
+      pulseRing,
+      ledCircle,
+      statusTxt,
+      seatedPop
+    });
 
     // Event bindings
     g.addEventListener('click', () => selectDesk(desk.id));
@@ -1085,12 +1298,16 @@
     g.addEventListener('blur', hideSpeechBubble);
 
     svg.appendChild(g);
+    refreshDeskVisualNode(desk);
   }
 
   function renderFloorplan(data) {
     const svg = document.getElementById('floorplan-svg');
     if (!svg) return;
     svg.innerHTML = '';
+    deskNodesById.clear();
+    roamerNodesById.clear();
+    agentStates.clear();
 
     buildSvgDefs(svg);
 
@@ -1101,7 +1318,6 @@
     // Outer boundary frame
     svg.appendChild(el('rect', { x: 8, y: 8, width: 1144, height: 744, fill: 'none', stroke: '#232837', 'stroke-width': 1 }));
 
-    // Render 5 Zone Rooms with bold Korean headers + compact English badges + top wing color bars
     const zoneAccents = {
       'ZONE 01': '#E5392D',
       'ZONE 02': '#3B82F6',
@@ -1114,7 +1330,7 @@
       'ZONE 02': 'COMBAT LAB',
       'ZONE 03': 'ART ATELIER',
       'ZONE 04': 'ENGINE ROOM',
-      'ZONE 05': 'GROWTH LOUNGE'
+      'ZONE 05': 'LOUNGE'
     };
     const roomsLayer = el('g', { class: 'studio-zones' });
     data.zones.forEach((zone) => {
@@ -1125,18 +1341,15 @@
         x: zone.x, y: zone.y, width: zone.w, height: zone.h, rx: 3,
         fill: '#141822', stroke: '#46526E', 'stroke-width': 2
       }));
-      // Zone Header Bar
       zGroup.appendChild(el('rect', {
         x: zone.x, y: zone.y, width: zone.w, height: 36, rx: 2,
         fill: '#1E2434', stroke: '#46526E', 'stroke-width': 1
       }));
-      // Distinct 3.5px top architectural wing stripe
       zGroup.appendChild(el('rect', {
         x: zone.x, y: zone.y, width: zone.w, height: 3.5, rx: 1,
         fill: accent
       }));
       const zoneNum = zone.code.replace('ZONE ', '');
-      // Accent number badge
       zGroup.appendChild(el('rect', {
         x: zone.x + 9, y: zone.y + 9, width: 26, height: 19, rx: 2,
         fill: accent
@@ -1150,7 +1363,6 @@
         'font-weight': 700
       }, zoneNum));
 
-      // Big, high-contrast Korean Zone Title
       zGroup.appendChild(el('text', {
         x: zone.x + 42, y: zone.y + 23.5,
         fill: '#FFFFFF',
@@ -1159,7 +1371,6 @@
         'font-weight': 800
       }, zone.kr_name));
 
-      // Compact right English wing tag
       zGroup.appendChild(el('text', {
         x: zone.x + zone.w - 10, y: zone.y + 22.5,
         'text-anchor': 'end',
@@ -1176,11 +1387,147 @@
     // Render Doors, Furniture, Server Rack, Espresso Bar, Plants
     renderStudioProps(svg, data);
 
-    // Render all 15 Interactive Desks
+    // Initialize runtime state per desk BEFORE rendering desks & roamers
+    data.desks.forEach((desk, idx) => {
+      desk._restStatus = desk.status === 'working' ? 'standby' : desk.status;
+      const seat = getDeskSeatAnchor(desk);
+      const isWorking = desk.status === 'working';
+      const loopKeys = DESK_STROLL_LOOPS[String(desk.id)] || ['coffee1', 'hallR', 'turntable', 'hallL'];
+      const loopPts = loopKeys.map((k) => STROLL_SPOTS[k] || STROLL_SPOTS.coffee1);
+      const startSpot = loopPts[0];
+
+      agentStates.set(String(desk.id), {
+        desk,
+        mode: isWorking ? 'seated' : 'strolling',
+        x: isWorking ? seat.x : startSpot.x,
+        y: isWorking ? seat.y : startSpot.y,
+        seatX: seat.x,
+        seatY: seat.y,
+        strollSpeed: 35 + (idx % 4) * 3,
+        dashSpeed: 245,
+        loopPts,
+        spotIdx: 0,
+        waypoints: [],
+        pauseLeft: isWorking ? 0 : 1.0 + (idx % 5) * 0.65,
+        currentAct: isWorking ? '' : startSpot.act,
+        leaveBubbleTimer: 0,
+        seatedPopTimer: 0,
+        phase: idx * 1.15
+      });
+    });
+
+    // Render all 16 Interactive Desks
     data.desks.forEach((desk) => renderDeskNode(svg, desk));
 
-    // Render Living Roaming Studio Staff Walking Along Hallways & Visiting Rooms
+    // Render All 16 Staff Agents in Roaming Layer (visible when strolling/leaving/dashing!)
     renderRoamingStaff(svg, data);
+  }
+
+  function createRoamerNode(desk, agent) {
+    const shirt = (desk.desk_coord && desk.desk_coord.shirt) || '#3B82F6';
+    const label = AGENT_SHORT_LABELS[String(desk.id)] || `#${desk.number} ${desk.name}`;
+
+    const g = el('g', {
+      class: 'roamer-node',
+      'data-id': desk.id,
+      'data-status': desk.status,
+      transform: `translate(${agent.x.toFixed(1)}, ${agent.y.toFixed(1)})`,
+      role: 'button',
+      tabindex: '0',
+      'aria-label': `${desk.full_title} 오피스 이동 중`
+    });
+    if (agent.mode === 'seated') {
+      g.style.display = 'none';
+    }
+
+    // Dash Dust Puffs & Speed Streaks (shown only when dashing back to seat!)
+    const dustGroup = el('g', { opacity: 0, 'aria-hidden': 'true' });
+    dustGroup.appendChild(el('circle', { class: 'dash-dust-a', cx: -14, cy: 11, r: 4.5, fill: '#F5F3EE', opacity: 0.78 }));
+    dustGroup.appendChild(el('circle', { class: 'dash-dust-b', cx: -22, cy: 8, r: 3.4, fill: '#E2E8F0', opacity: 0.62 }));
+    dustGroup.appendChild(el('line', { x1: -12, y1: -2, x2: -26, y2: -2, stroke: '#FCA5A5', 'stroke-width': 1.8, 'stroke-linecap': 'round' }));
+    dustGroup.appendChild(el('line', { x1: -14, y1: 4, x2: -29, y2: 4, stroke: '#FDE68A', 'stroke-width': 1.5, 'stroke-linecap': 'round' }));
+    g.appendChild(dustGroup);
+
+    // Ground shadow
+    g.appendChild(el('ellipse', { cx: 0, cy: 13, rx: 10, ry: 4.5, fill: '#000000', opacity: 0.45 }));
+
+    // Animated walking/sprinting feet
+    const footL = el('circle', { cx: -4, cy: 11, r: 2.7, fill: '#0F172A', stroke: '#64748B', 'stroke-width': 0.8 });
+    const footR = el('circle', { cx: 4, cy: 11, r: 2.7, fill: '#0F172A', stroke: '#64748B', 'stroke-width': 0.8 });
+    g.appendChild(footL);
+    g.appendChild(footR);
+
+    // Character body sub-group (bob + lean when dashing)
+    const body = el('g');
+    body.appendChild(el('rect', { x: -8.5, y: -1, width: 17, height: 12, rx: 5, fill: shirt, stroke: '#0B0D14', 'stroke-width': 1.2 }));
+    body.appendChild(el('circle', { cx: -9.5, cy: 4, r: 2.5, fill: '#F3D2B3', stroke: '#0B0D14', 'stroke-width': 0.8 }));
+    body.appendChild(el('circle', { cx: 9.5, cy: 4, r: 2.5, fill: '#F3D2B3', stroke: '#0B0D14', 'stroke-width': 0.8 }));
+    body.appendChild(el('circle', { cx: 0, cy: -6.5, r: 6.8, fill: '#F3D2B3', stroke: '#0B0D14', 'stroke-width': 1.1 }));
+    body.appendChild(el('path', { d: 'M -6.8 -6.5 A 6.8 6.8 0 0 1 6.8 -6.5 L 6.8 -9.5 Q 0 -13 -6.8 -9.5 Z', fill: '#14151A' }));
+    body.appendChild(el('circle', { cx: -2.2, cy: -5.5, r: 1, fill: '#14151A' }));
+    body.appendChild(el('circle', { cx: 2.2, cy: -5.5, r: 1, fill: '#14151A' }));
+    g.appendChild(body);
+
+    // High-contrast floating name tag above head
+    const tagW = label.length > 7 ? 84 : 72;
+    g.appendChild(el('rect', {
+      class: 'roamer-tag-bg',
+      x: -tagW / 2, y: -33, width: tagW, height: 17, rx: 3,
+      fill: '#0B0E17', stroke: shirt, 'stroke-width': 1.3
+    }));
+    g.appendChild(el('text', {
+      class: 'roamer-tag-txt',
+      x: 0, y: -21, 'text-anchor': 'middle'
+    }, label));
+
+    // Hangout activity chip when paused strolling
+    const actGroup = el('g', { opacity: agent.mode === 'strolling' && agent.currentAct ? 0.96 : 0 });
+    actGroup.appendChild(el('rect', {
+      x: -38, y: -51, width: 76, height: 15, rx: 2,
+      fill: '#1E2434', stroke: '#F59E0B', 'stroke-width': 0.9
+    }));
+    const actTxt = el('text', {
+      class: 'roamer-act-txt',
+      x: 0, y: -40.5, 'text-anchor': 'middle'
+    }, agent.currentAct || '');
+    actGroup.appendChild(actTxt);
+    g.appendChild(actGroup);
+
+    // Comic "도도도도!" Dash Bubble
+    const dashGroup = el('g', { opacity: 0 });
+    dashGroup.appendChild(el('rect', {
+      x: -34, y: -53, width: 68, height: 17, rx: 3,
+      fill: '#E5392D', stroke: '#FEF08A', 'stroke-width': 1.3
+    }));
+    dashGroup.appendChild(el('text', {
+      class: 'roamer-dash-txt',
+      x: 0, y: -41, 'text-anchor': 'middle'
+    }, '도도도도!'));
+    g.appendChild(dashGroup);
+
+    // "휴식~" Leaving Bubble
+    const leaveGroup = el('g', { opacity: 0 });
+    leaveGroup.appendChild(el('rect', {
+      x: -24, y: -51, width: 48, height: 15, rx: 3,
+      fill: '#1D4ED8', stroke: '#93C5FD', 'stroke-width': 1.0
+    }));
+    leaveGroup.appendChild(el('text', {
+      class: 'roamer-dash-txt',
+      x: 0, y: -40.5, 'text-anchor': 'middle'
+    }, '휴식~'));
+    g.appendChild(leaveGroup);
+
+    g.addEventListener('click', () => selectDesk(desk.id));
+    g.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        selectDesk(desk.id);
+      }
+    });
+    g.addEventListener('mouseenter', () => showSpeechBubble(desk, g));
+    g.addEventListener('mouseleave', hideSpeechBubble);
+
+    return { g, dustGroup, body, footL, footR, actGroup, actTxt, dashGroup, leaveGroup };
   }
 
   function renderRoamingStaff(svg, data) {
@@ -1190,102 +1537,13 @@
     }
 
     const layer = el('g', { id: 'roaming-staff-layer', class: 'roaming-staff-layer' });
-    const walkers = [];
 
-    ROAMING_STAFF_CONFIG.forEach((cfg, idx) => {
-      const desk = data.desks.find((d) => String(d.id) === String(cfg.deskId));
-      if (!desk) return;
-
-      const startPt = cfg.route[0];
-      const g = el('g', {
-        class: 'roamer-node',
-        'data-id': desk.id,
-        transform: `translate(${startPt.x}, ${startPt.y})`,
-        role: 'button',
-        tabindex: '0',
-        'aria-label': `${desk.full_title} 스튜디오 순회 중`
-      });
-
-      // Soft ground shadow
-      g.appendChild(el('ellipse', { cx: 0, cy: 13, rx: 10, ry: 4.5, fill: '#000000', opacity: 0.45 }));
-
-      // Animated walking feet
-      const footL = el('circle', { cx: -4, cy: 11, r: 2.7, fill: '#0F172A', stroke: '#64748B', 'stroke-width': 0.8 });
-      const footR = el('circle', { cx: 4, cy: 11, r: 2.7, fill: '#0F172A', stroke: '#64748B', 'stroke-width': 0.8 });
-      g.appendChild(footL);
-      g.appendChild(footR);
-
-      // Character body sub-group (for gentle walk bob)
-      const body = el('g');
-      // Torso hoodie
-      body.appendChild(el('rect', { x: -8.5, y: -1, width: 17, height: 12, rx: 5, fill: cfg.shirt, stroke: '#0B0D14', 'stroke-width': 1.2 }));
-      // Arms
-      body.appendChild(el('circle', { cx: -9.5, cy: 4, r: 2.5, fill: '#F3D2B3', stroke: '#0B0D14', 'stroke-width': 0.8 }));
-      body.appendChild(el('circle', { cx: 9.5, cy: 4, r: 2.5, fill: '#F3D2B3', stroke: '#0B0D14', 'stroke-width': 0.8 }));
-      // Head
-      body.appendChild(el('circle', { cx: 0, cy: -6.5, r: 6.8, fill: '#F3D2B3', stroke: '#0B0D14', 'stroke-width': 1.1 }));
-      // Hair
-      body.appendChild(el('path', { d: 'M -6.8 -6.5 A 6.8 6.8 0 0 1 6.8 -6.5 L 6.8 -9.5 Q 0 -13 -6.8 -9.5 Z', fill: '#14151A' }));
-      // Tiny eyes
-      body.appendChild(el('circle', { cx: -2.2, cy: -5.5, r: 1, fill: '#14151A' }));
-      body.appendChild(el('circle', { cx: 2.2, cy: -5.5, r: 1, fill: '#14151A' }));
-      g.appendChild(body);
-
-      // High-contrast floating name tag above head
-      const tagW = cfg.label.length > 6 ? 78 : 66;
-      const tagBg = el('rect', {
-        class: 'roamer-tag-bg',
-        x: -tagW / 2, y: -33, width: tagW, height: 17, rx: 3,
-        fill: '#0B0E17', stroke: cfg.shirt, 'stroke-width': 1.3
-      });
-      g.appendChild(tagBg);
-      g.appendChild(el('text', {
-        class: 'roamer-tag-txt',
-        x: 0, y: -21, 'text-anchor': 'middle'
-      }, cfg.label));
-
-      // Activity chip shown while paused at destination
-      const actGroup = el('g', { opacity: 0 });
-      actGroup.appendChild(el('rect', {
-        x: -36, y: -51, width: 72, height: 15, rx: 2,
-        fill: '#1E2434', stroke: '#F59E0B', 'stroke-width': 0.9
-      }));
-      const actTxt = el('text', {
-        class: 'roamer-act-txt',
-        x: 0, y: -40.5, 'text-anchor': 'middle'
-      }, startPt.act || '');
-      actGroup.appendChild(actTxt);
-      g.appendChild(actGroup);
-
-      g.addEventListener('click', () => selectDesk(desk.id));
-      g.addEventListener('mouseenter', () => showSpeechBubble(desk, g));
-      g.addEventListener('mouseleave', hideSpeechBubble);
-
-      layer.appendChild(g);
-
-      // Stagger initial positions along route so walkers spread naturally across the studio on first paint!
-      const initSeg = idx % cfg.route.length;
-      const pA = cfg.route[initSeg];
-      const pB = cfg.route[(initSeg + 1) % cfg.route.length];
-      const initT = 0.35;
-      const startX = pA.x + (pB.x - pA.x) * initT;
-      const startY = pA.y + (pB.y - pA.y) * initT;
-      g.setAttribute('transform', `translate(${startX.toFixed(1)}, ${startY.toFixed(1)})`);
-
-      walkers.push({
-        cfg,
-        g,
-        body,
-        footL,
-        footR,
-        actGroup,
-        actTxt,
-        segIdx: initSeg,
-        x: startX,
-        y: startY,
-        pauseLeft: idx === 0 ? 0.6 : 0,
-        phase: idx * 1.4
-      });
+    data.desks.forEach((desk) => {
+      const agent = agentStates.get(String(desk.id));
+      if (!agent) return;
+      const refs = createRoamerNode(desk, agent);
+      roamerNodesById.set(String(desk.id), refs);
+      layer.appendChild(refs.g);
     });
 
     svg.appendChild(layer);
@@ -1299,55 +1557,256 @@
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
 
-      for (const w of walkers) {
-        const route = w.cfg.route;
-        const nextIdx = (w.segIdx + 1) % route.length;
-        const target = route[nextIdx];
+      for (const agent of agentStates.values()) {
+        const refs = roamerNodesById.get(String(agent.desk.id));
+        if (!refs) continue;
 
-        if (w.pauseLeft > 0) {
-          w.pauseLeft -= dt;
-          w.body.setAttribute('transform', 'translate(0, 0)');
-          w.footL.setAttribute('cy', '11');
-          w.footR.setAttribute('cy', '11');
-          const curAct = route[w.segIdx].act || '';
-          if (curAct) {
-            w.actTxt.textContent = curAct;
-            w.actGroup.setAttribute('opacity', '0.96');
-          } else {
-            w.actGroup.setAttribute('opacity', '0');
+        if (agent.seatedPopTimer > 0) {
+          agent.seatedPopTimer = Math.max(0, agent.seatedPopTimer - dt);
+          if (agent.seatedPopTimer === 0) {
+            refreshDeskVisualNode(agent.desk);
+          }
+        }
+
+        if (agent.mode === 'seated') {
+          if (refs.g.style.display !== 'none') {
+            refs.g.style.display = 'none';
           }
           continue;
         }
 
-        w.actGroup.setAttribute('opacity', '0');
-        const dx = target.x - w.x;
-        const dy = target.y - w.y;
-        const dist = Math.hypot(dx, dy);
-        const step = w.cfg.speed * dt;
-
-        if (dist <= step + 0.5) {
-          w.x = target.x;
-          w.y = target.y;
-          w.segIdx = nextIdx;
-          w.pauseLeft = target.pause || 0;
-        } else {
-          w.x += (dx / dist) * step;
-          w.y += (dy / dist) * step;
-          w.phase += dt * 11;
-          const stride = Math.sin(w.phase);
-          const bob = Math.abs(stride) * -1.8;
-          w.body.setAttribute('transform', `translate(0, ${bob.toFixed(2)})`);
-          w.footL.setAttribute('cy', (11 + stride * 2.4).toFixed(1));
-          w.footR.setAttribute('cy', (11 - stride * 2.4).toFixed(1));
+        if (refs.g.style.display === 'none') {
+          refs.g.style.display = '';
         }
 
-        w.g.setAttribute('transform', `translate(${w.x.toFixed(1)}, ${w.y.toFixed(1)})`);
+        const isDashing = agent.mode === 'dashing';
+        const isLeaving = agent.mode === 'leaving';
+        refs.g.classList.toggle('is-dashing', isDashing);
+
+        if (agent.leaveBubbleTimer > 0) {
+          agent.leaveBubbleTimer = Math.max(0, agent.leaveBubbleTimer - dt);
+        }
+
+        // Handle idle pause while strolling at a hangout spot
+        if (agent.mode === 'strolling' && agent.pauseLeft > 0) {
+          agent.pauseLeft -= dt;
+          refs.body.setAttribute('transform', 'translate(0, 0)');
+          refs.footL.setAttribute('cy', '11');
+          refs.footR.setAttribute('cy', '11');
+          refs.dustGroup.setAttribute('opacity', '0');
+          refs.dashGroup.setAttribute('opacity', '0');
+          refs.leaveGroup.setAttribute('opacity', '0');
+
+          if (agent.currentAct) {
+            refs.actTxt.textContent = agent.currentAct;
+            refs.actGroup.setAttribute('opacity', '0.96');
+          } else {
+            refs.actGroup.setAttribute('opacity', '0');
+          }
+
+          if (agent.pauseLeft <= 0) {
+            const curSpot = agent.loopPts[agent.spotIdx];
+            const nextIdx = (agent.spotIdx + 1) % agent.loopPts.length;
+            const nextSpot = agent.loopPts[nextIdx];
+            agent.spotIdx = nextIdx;
+            agent.currentAct = nextSpot.act;
+            agent.waypoints = buildCorridorPath(curSpot, nextSpot);
+          }
+          continue;
+        }
+
+        // Ensure strolling agents always have a next waypoint
+        if (agent.waypoints.length === 0) {
+          const nextIdx = (agent.spotIdx + 1) % agent.loopPts.length;
+          const nextSpot = agent.loopPts[nextIdx];
+          agent.spotIdx = nextIdx;
+          agent.currentAct = nextSpot.act;
+          agent.waypoints = buildCorridorPath({ x: agent.x, y: agent.y }, nextSpot);
+        }
+
+        const target = agent.waypoints[0];
+        const dx = target.x - agent.x;
+        const dy = target.y - agent.y;
+        const dist = Math.hypot(dx, dy);
+        const speed = isDashing ? agent.dashSpeed : (isLeaving ? agent.strollSpeed * 1.25 : agent.strollSpeed);
+        const step = speed * dt;
+
+        // UI Bubble & Dust visibility during motion
+        refs.actGroup.setAttribute('opacity', '0');
+        refs.dashGroup.setAttribute('opacity', isDashing ? '1' : '0');
+        refs.leaveGroup.setAttribute('opacity', !isDashing && agent.leaveBubbleTimer > 0 ? '1' : '0');
+        refs.dustGroup.setAttribute('opacity', isDashing ? '0.95' : '0');
+
+        if (isDashing && dist > 1) {
+          // Flip dust trail behind movement direction
+          const dustDir = dx < -1 ? -1 : 1;
+          refs.dustGroup.setAttribute('transform', `scale(${dustDir}, 1)`);
+        }
+
+        if (dist <= step + 0.8) {
+          agent.x = target.x;
+          agent.y = target.y;
+          agent.waypoints.shift();
+
+          if (agent.waypoints.length === 0) {
+            if (isDashing) {
+              // Arrived right back at own desk seat! Snap into seated working mode!
+              agent.mode = 'seated';
+              agent.seatedPopTimer = 1.4;
+              refs.g.style.display = 'none';
+              refs.g.classList.remove('is-dashing');
+              refs.dustGroup.setAttribute('opacity', '0');
+              refs.dashGroup.setAttribute('opacity', '0');
+              refreshDeskVisualNode(agent.desk);
+              if (String(selectedDeskId) === String(agent.desk.id)) {
+                updateInspector(agent.desk);
+              }
+              continue;
+            } else {
+              // Arrived at hangout spot (either from 'leaving' or 'strolling')
+              agent.mode = 'strolling';
+              agent.pauseLeft = 2.2 + ((Number(agent.desk.id) || 0) % 4) * 0.5;
+            }
+          }
+        } else {
+          agent.x += (dx / dist) * step;
+          agent.y += (dy / dist) * step;
+          agent.phase += dt * (isDashing ? 32 : 11);
+          const stride = Math.sin(agent.phase);
+          const bob = Math.abs(stride) * (isDashing ? -2.8 : -1.8);
+          const leanDeg = isDashing ? (dx >= 0 ? 12 : -12) : 0;
+          refs.body.setAttribute('transform', `translate(0, ${bob.toFixed(2)}) rotate(${leanDeg})`);
+          refs.footL.setAttribute('cy', (11 + stride * (isDashing ? 3.8 : 2.4)).toFixed(1));
+          refs.footR.setAttribute('cy', (11 - stride * (isDashing ? 3.8 : 2.4)).toFixed(1));
+        }
+
+        refs.g.setAttribute('transform', `translate(${agent.x.toFixed(1)}, ${agent.y.toFixed(1)})`);
       }
 
       roamingRafId = requestAnimationFrame(tick);
     };
 
     roamingRafId = requestAnimationFrame(tick);
+  }
+
+  function updateCountsUI(data) {
+    const counts = { all: data.desks.length, working: 0, shipped: 0, standby: 0 };
+    data.desks.forEach((d) => {
+      if (counts[d.status] !== undefined) counts[d.status] += 1;
+    });
+
+    const mapIds = [
+      ['count-working', counts.working],
+      ['count-shipped', counts.shipped],
+      ['count-standby', counts.standby],
+      ['pill-all', counts.all],
+      ['pill-working', counts.working],
+      ['pill-shipped', counts.shipped],
+      ['pill-standby', counts.standby]
+    ];
+    mapIds.forEach(([id, value]) => {
+      const node = document.getElementById(id);
+      if (node) node.textContent = String(value);
+    });
+  }
+
+  function setDeskWorking(deskId, shouldWork) {
+    if (!studioData) return;
+    const desk = studioData.desks.find((d) => String(d.id) === String(deskId));
+    if (!desk) return;
+    const agent = agentStates.get(String(desk.id));
+    const door = getZoneDoorPoint(desk);
+    const seat = getDeskSeatAnchor(desk);
+
+    if (shouldWork) {
+      desk.status = 'working';
+      if (agent) {
+        if (agent.mode !== 'seated') {
+          agent.mode = 'dashing';
+          agent.pauseLeft = 0;
+          agent.leaveBubbleTimer = 0;
+          const distToSeat = Math.hypot(seat.x - agent.x, seat.y - agent.y);
+          if (distToSeat < 110) {
+            agent.waypoints = [{ x: seat.x, y: seat.y }];
+          } else {
+            agent.waypoints = buildCorridorPath(
+              { x: agent.x, y: agent.y },
+              { x: seat.x, y: seat.y },
+              { endNode: door.node, entryDoor: { x: door.x, y: door.y } }
+            );
+          }
+        }
+      }
+    } else {
+      desk.status = desk._restStatus || 'standby';
+      if (agent) {
+        if (agent.mode === 'seated') {
+          agent.x = seat.x;
+          agent.y = seat.y;
+        }
+        agent.mode = 'leaving';
+        agent.pauseLeft = 0;
+        agent.seatedPopTimer = 0;
+        agent.leaveBubbleTimer = 1.65;
+        const targetSpot = agent.loopPts[agent.spotIdx] || STROLL_SPOTS.coffee1;
+        agent.currentAct = targetSpot.act;
+        agent.waypoints = buildCorridorPath(
+          { x: agent.x, y: agent.y },
+          targetSpot,
+          { startNode: door.node, exitDoor: { x: door.x, y: door.y } }
+        );
+      }
+    }
+
+    const roamerRefs = roamerNodesById.get(String(desk.id));
+    if (roamerRefs) {
+      roamerRefs.g.setAttribute('data-status', desk.status);
+      if (agent && agent.mode !== 'seated') {
+        roamerRefs.g.style.display = '';
+        roamerRefs.g.setAttribute('transform', `translate(${agent.x.toFixed(1)}, ${agent.y.toFixed(1)})`);
+      }
+    }
+
+    const pill = document.querySelector(`.desk-pill[data-id="${desk.id}"]`);
+    if (pill) {
+      const meta = STATUS_META[desk.status] || STATUS_META.standby;
+      pill.setAttribute('data-status', desk.status);
+      const led = pill.querySelector('.led');
+      if (led) led.className = `led ${meta.ledClass}`;
+    }
+
+    refreshDeskVisualNode(desk);
+    updateCountsUI(studioData);
+    applySelectionAndFilter();
+
+    if (String(selectedDeskId) === String(desk.id)) {
+      updateInspector(desk);
+    }
+  }
+
+  function triggerRandomDrill() {
+    if (!studioData) return;
+    const resting = studioData.desks.filter((d) => {
+      const a = agentStates.get(String(d.id));
+      return d.status !== 'working' || (a && (a.mode === 'strolling' || a.mode === 'leaving'));
+    });
+    const workingSeated = studioData.desks.filter((d) => {
+      const a = agentStates.get(String(d.id));
+      return d.status === 'working' && a && a.mode === 'seated';
+    });
+
+    const shuffle = (arr) => arr.slice().sort(() => Math.random() - 0.5);
+    const toSummon = shuffle(resting).slice(0, 2);
+    const toRest = shuffle(workingSeated).slice(0, toSummon.length > 0 ? 1 : 2);
+
+    toSummon.forEach((d) => setDeskWorking(d.id, true));
+    toRest.forEach((d) => setDeskWorking(d.id, false));
+
+    if (toSummon.length > 0) {
+      selectDesk(toSummon[0].id);
+    } else if (toRest.length > 0) {
+      selectDesk(toRest[0].id);
+    }
   }
 
   function showSpeechBubble(desk, svgGroup) {
@@ -1411,6 +1870,8 @@
   function updateInspector(desk) {
     if (!desk) return;
     const meta = STATUS_META[desk.status] || STATUS_META.standby;
+    const agent = agentStates.get(String(desk.id));
+    const isWorking = desk.status === 'working';
 
     const setText = (id, text) => {
       const node = document.getElementById(id);
@@ -1424,6 +1885,28 @@
     setText('insp-role', desk.role_tag);
     setText('insp-bubble', `“${desk.speech_bubble}”`);
     setText('insp-task', desk.current_task);
+
+    const stateNode = document.getElementById('insp-agent-state');
+    const toggleBtn = document.getElementById('toggle-work-btn');
+    if (stateNode) {
+      if (agent && agent.mode === 'dashing') {
+        stateNode.textContent = '💨 도도도도! 자기 자리로 전력 복귀 중';
+      } else if (isWorking) {
+        stateNode.textContent = '🪑 자리 착석 · 타이핑 열일 중';
+      } else {
+        const actLabel = agent && agent.currentAct ? ` (${agent.currentAct})` : '';
+        stateNode.textContent = `☕ 자리 비움 · 오피스 산책 중${actLabel}`;
+      }
+    }
+    if (toggleBtn) {
+      if (isWorking) {
+        toggleBtn.textContent = '☕ 휴식 보내기 (산책)';
+        toggleBtn.className = 'agent-toggle-btn is-rest';
+      } else {
+        toggleBtn.textContent = '⚡ 작업 투입 (도도도 복귀!)';
+        toggleBtn.className = 'agent-toggle-btn is-work';
+      }
+    }
 
     const led = document.getElementById('insp-status-led');
     if (led) {
@@ -1458,6 +1941,15 @@
     document.querySelectorAll('.desk-node').forEach((node) => {
       const id = node.getAttribute('data-id');
       const status = node.getAttribute('data-status');
+      const matches = activeFilter === 'all' || status === activeFilter;
+      node.classList.toggle('is-selected', id === selectedDeskId);
+      node.classList.toggle('is-dimmed', !matches);
+    });
+
+    document.querySelectorAll('.roamer-node').forEach((node) => {
+      const id = node.getAttribute('data-id');
+      const desk = studioData.desks.find((d) => String(d.id) === String(id));
+      const status = desk ? desk.status : node.getAttribute('data-status');
       const matches = activeFilter === 'all' || status === activeFilter;
       node.classList.toggle('is-selected', id === selectedDeskId);
       node.classList.toggle('is-dimmed', !matches);
@@ -1526,6 +2018,9 @@
   function setupInspectorSteppers() {
     const prevBtn = document.getElementById('prev-desk-btn');
     const nextBtn = document.getElementById('next-desk-btn');
+    const toggleBtn = document.getElementById('toggle-work-btn');
+    const drillBtn = document.getElementById('random-drill-btn');
+
     const step = (delta) => {
       if (!studioData) return;
       const pool = activeFilter === 'all'
@@ -1538,6 +2033,19 @@
     };
     if (prevBtn) prevBtn.addEventListener('click', () => step(-1));
     if (nextBtn) nextBtn.addEventListener('click', () => step(1));
+
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', () => {
+        if (!studioData) return;
+        const desk = studioData.desks.find((d) => String(d.id) === String(selectedDeskId));
+        if (!desk) return;
+        setDeskWorking(desk.id, desk.status !== 'working');
+      });
+    }
+
+    if (drillBtn) {
+      drillBtn.addEventListener('click', triggerRandomDrill);
+    }
   }
 
   function setupMobileMenu() {

@@ -747,6 +747,36 @@ code {
   background: var(--led-standby);
 }
 
+.office-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.drill-btn {
+  background: #1C2232;
+  border: 1px solid #4A5A7D;
+  color: #F8FAFC;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 8px 12px;
+  border-radius: var(--radius-xs);
+  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.1s ease;
+  white-space: nowrap;
+}
+
+.drill-btn:hover {
+  background: #252D42;
+  border-color: var(--vermilion);
+  color: #FFFFFF;
+}
+
+.drill-btn:active {
+  transform: translateY(1px);
+}
+
 .filter-group {
   display: inline-flex;
   border: 1px solid var(--obsidian-border);
@@ -914,10 +944,21 @@ code {
 /* Roaming Studio Staff Avatars */
 .roamer-node {
   cursor: pointer;
+  transition: opacity 0.18s ease;
 }
 
-.roamer-node:hover .roamer-tag-bg {
+.roamer-node.is-dimmed {
+  opacity: 0.22;
+}
+
+.roamer-node:hover .roamer-tag-bg,
+.roamer-node.is-selected .roamer-tag-bg {
   stroke: #FFFFFF;
+  stroke-width: 1.7;
+}
+
+.roamer-node.is-dashing .roamer-tag-bg {
+  stroke: #E5392D;
   stroke-width: 1.6;
 }
 
@@ -933,6 +974,51 @@ code {
   font-family: var(--font-sans);
   font-weight: 700;
   font-size: 10.5px;
+}
+
+.roamer-dash-txt {
+  fill: #FFFFFF;
+  font-family: var(--font-sans);
+  font-weight: 800;
+  font-size: 10.5px;
+}
+
+.typing-clack-txt {
+  fill: #86EFAC;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 8.5px;
+}
+
+@keyframes typingClack {
+  0%, 100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateY(-2.5px);
+    opacity: 1;
+  }
+}
+
+@keyframes monitorFlicker {
+  0%, 100% {
+    opacity: 0.92;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes dashDust {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.75);
+  }
+  100% {
+    opacity: 0.12;
+    transform: scale(1.45);
+  }
 }
 
 @keyframes workingPulse {
@@ -978,11 +1064,27 @@ code {
 }
 
 .desk-node[data-status="working"] .hand-left {
-  animation: typingLeft 0.34s steps(2, end) infinite;
+  animation: typingLeft 0.32s steps(2, end) infinite;
 }
 
 .desk-node[data-status="working"] .hand-right {
-  animation: typingRight 0.34s steps(2, end) infinite;
+  animation: typingRight 0.32s steps(2, end) infinite;
+}
+
+.desk-node[data-status="working"] .screen-glow {
+  animation: monitorFlicker 0.65s ease-in-out infinite;
+}
+
+.desk-node[data-status="working"] .typing-clack {
+  animation: typingClack 0.72s steps(2, end) infinite;
+}
+
+.roamer-node.is-dashing .dash-dust-a {
+  animation: dashDust 0.24s ease-out infinite;
+}
+
+.roamer-node.is-dashing .dash-dust-b {
+  animation: dashDust 0.24s ease-out 0.12s infinite;
 }
 
 .server-blink-a {
@@ -1143,6 +1245,59 @@ code {
   border-radius: var(--radius-xs);
 }
 
+.insp-agent-ctrl {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #131620;
+  border: 1px solid #2D3549;
+  border-radius: var(--radius-xs);
+}
+
+.insp-agent-state {
+  font-size: 11px;
+  font-weight: 600;
+  color: #CBD5E1;
+}
+
+.agent-toggle-btn {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: var(--radius-xs);
+  border: 1.5px solid transparent;
+  font-size: 13px;
+  font-weight: 700;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+
+.agent-toggle-btn.is-work {
+  background: var(--vermilion);
+  border-color: var(--vermilion);
+  color: #FFFFFF;
+}
+
+.agent-toggle-btn.is-work:hover {
+  background: var(--vermilion-hover);
+  border-color: var(--vermilion-hover);
+}
+
+.agent-toggle-btn.is-rest {
+  background: #1E2434;
+  border-color: #465372;
+  color: #F1F5F9;
+}
+
+.agent-toggle-btn.is-rest:hover {
+  background: #273046;
+  border-color: #93C5FD;
+  color: #FFFFFF;
+}
+
+.agent-toggle-btn:active {
+  transform: translateY(1px);
+}
+
 .insp-bubble {
   margin: 0;
   padding: 12px 14px;
@@ -1214,7 +1369,7 @@ code {
 
 .desk-pills {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -1772,6 +1927,10 @@ code {
   .led-pulse-ring,
   .hand-left,
   .hand-right,
+  .screen-glow,
+  .typing-clack,
+  .dash-dust-a,
+  .dash-dust-b,
   .server-blink-a,
   .server-blink-b {
     animation: none !important;
@@ -1839,6 +1998,11 @@ code {
 
   .office-controls {
     align-items: flex-start;
+    width: 100%;
+  }
+
+  .office-action-row {
+    justify-content: flex-start;
     width: 100%;
   }
 
@@ -1942,6 +2106,10 @@ code {
 
   .chrome-hint-mobile {
     display: inline;
+  }
+
+  .drill-btn {
+    width: 100%;
   }
 
   .filter-group {
