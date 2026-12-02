@@ -239,21 +239,125 @@ code {
 .site-nav {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 8px;
 }
 
 .site-nav a {
-  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--ink-muted);
-  padding: 6px 0;
-  border-bottom: 1.5px solid transparent;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  padding: 6px 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid transparent;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.site-nav .nav-idx {
+  font-size: 10px;
+  font-weight: 700;
+  opacity: 0.65;
 }
 
 .site-nav a:hover {
   color: var(--ink);
-  border-bottom-color: var(--vermilion);
+  background: var(--paper-deep);
+  border-color: var(--hairline-strong);
+}
+
+.site-nav a.is-current {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #FFFFFF;
+}
+
+.site-nav a.is-current .nav-idx {
+  color: #FCA5A5;
+  opacity: 1;
+}
+
+.scroll-progress-track {
+  width: 100%;
+  height: 3px;
+  background: var(--paper-deep);
+  overflow: hidden;
+}
+
+.scroll-progress-bar {
+  width: 0%;
+  height: 100%;
+  background: var(--vermilion);
+  transition: width 0.08s linear;
+}
+
+/* ---------- Full-Width Section Chapter Ribbon Bars ---------- */
+#overview,
+#office,
+#gallery,
+#changelog,
+#controls {
+  scroll-margin-top: 76px;
+}
+
+.section-band-bar {
+  border-bottom: 1.5px solid var(--ink);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.section-band-dark {
+  background: #0B0D12;
+  border-top: 3px solid var(--vermilion);
+  border-bottom: 1px solid #2C3346;
+  color: #9CA3AF;
+  margin-bottom: 44px;
+}
+
+.section-band-light {
+  background: #F4F1EA;
+  border-bottom: 1.5px solid var(--ink);
+  color: var(--ink-muted);
+  margin-bottom: 46px;
+}
+
+.section-band-sand {
+  background: #DDD6C8;
+  border-bottom: 1.5px solid var(--ink);
+  color: var(--ink);
+  margin-bottom: 46px;
+}
+
+.band-bar-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 18px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.band-chip {
+  display: inline-block;
+  padding: 2px 9px;
+  background: var(--ink);
+  color: #FFFFFF;
+  font-weight: 700;
+  border-radius: var(--radius-xs);
+}
+
+.band-chip-vermilion {
+  background: var(--vermilion);
+}
+
+.band-chip-cobalt {
+  background: var(--cobalt);
+}
+
+.band-end {
+  opacity: 0.78;
 }
 
 .header-actions {
@@ -398,16 +502,22 @@ code {
 
 .spec-ledger {
   margin: 0 0 22px;
-  border-top: 1.5px solid var(--ink);
+  background: #FFFFFF;
+  border: 1.5px solid var(--ink);
+  box-shadow: 4px 4px 0 #DCD5C7;
 }
 
 .spec-row {
   display: grid;
   grid-template-columns: 112px 1fr;
   gap: 14px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--hairline);
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--hairline-strong);
   align-items: baseline;
+}
+
+.spec-row:last-child {
+  border-bottom: none;
 }
 
 .spec-row dt {
@@ -511,16 +621,17 @@ code {
 
 /* Telemetry Strip */
 .telemetry-strip {
-  margin-top: 26px;
+  margin-top: 28px;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  border: 1px solid var(--hairline-strong);
-  background: var(--paper-card);
+  border: 2px solid var(--ink);
+  background: #FFFFFF;
+  box-shadow: 5px 5px 0 var(--ink);
 }
 
 .telemetry-cell {
-  padding: 13px 16px;
-  border-right: 1px solid var(--hairline);
+  padding: 14px 16px;
+  border-right: 1.5px solid var(--ink);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -554,8 +665,8 @@ code {
 .office-section {
   background-color: var(--obsidian);
   color: var(--obsidian-text);
-  padding: 64px 0 68px;
-  border-bottom: 1.5px solid var(--ink);
+  padding: 0 0 72px;
+  border-bottom: 2.5px solid var(--ink);
 }
 
 .office-header {
@@ -684,8 +795,8 @@ code {
 /* Floorplan + Inspector Split */
 .office-workbench {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 370px;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) 338px;
+  gap: 18px;
   align-items: stretch;
 }
 
@@ -768,17 +879,18 @@ code {
 }
 
 .desk-node .desk-name {
-  fill: #F3F4F6;
+  fill: #FFFFFF;
   font-family: var(--font-sans);
-  font-weight: 700;
-  font-size: 13px;
+  font-weight: 800;
+  font-size: 15.5px;
+  letter-spacing: -0.02em;
 }
 
 .desk-node .desk-num {
-  fill: #94A3B8;
+  fill: #CBD5E1;
   font-family: var(--font-mono);
   font-weight: 700;
-  font-size: 11px;
+  font-size: 12.5px;
 }
 
 .desk-node.is-selected .desk-num {
@@ -786,16 +898,41 @@ code {
 }
 
 .desk-node .desk-role {
-  fill: #7E879B;
+  fill: #B4C0D6;
   font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.03em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .desk-node .desk-status-txt {
   font-family: var(--font-mono);
   font-weight: 700;
-  font-size: 9.5px;
+  font-size: 11px;
+}
+
+/* Roaming Studio Staff Avatars */
+.roamer-node {
+  cursor: pointer;
+}
+
+.roamer-node:hover .roamer-tag-bg {
+  stroke: #FFFFFF;
+  stroke-width: 1.6;
+}
+
+.roamer-tag-txt {
+  fill: #FFFFFF;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 11.5px;
+}
+
+.roamer-act-txt {
+  fill: #FDE68A;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 10.5px;
 }
 
 @keyframes workingPulse {
@@ -1122,10 +1259,11 @@ code {
   white-space: nowrap;
 }
 
-/* ---------- 03. Contact Sheet Gallery ---------- */
+/* ---------- 03. Contact Sheet Gallery (Crisp White Surface) ---------- */
 .gallery-section {
-  padding: 68px 0;
-  border-bottom: 1.5px solid var(--ink);
+  background-color: #FFFFFF;
+  padding: 0 0 72px;
+  border-bottom: 2.5px solid var(--ink);
 }
 
 .section-head-split {
@@ -1133,9 +1271,9 @@ code {
   grid-template-columns: 5fr 7fr;
   gap: 28px;
   align-items: end;
-  padding-bottom: 24px;
-  border-bottom: 1px solid var(--hairline-strong);
-  margin-bottom: 28px;
+  padding-bottom: 22px;
+  border-bottom: 2px solid var(--ink);
+  margin-bottom: 30px;
 }
 
 .section-lead {
@@ -1147,18 +1285,19 @@ code {
 .contact-sheet-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
+  gap: 22px;
 }
 
 .contact-card {
-  background: var(--paper-card);
-  border: 1px solid var(--ink);
+  background: #FAF8F4;
+  border: 1.5px solid var(--ink);
+  box-shadow: 4px 4px 0 #DDD6C8;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .contact-card:hover {
   transform: translateY(-2px);
-  box-shadow: 4px 4px 0 var(--ink);
+  box-shadow: 6px 6px 0 var(--ink);
 }
 
 .contact-card-featured {
@@ -1220,20 +1359,58 @@ code {
   color: var(--ink-muted);
 }
 
-/* ---------- 04 & 05. Changelog & Controls ---------- */
+/* ---------- 04 & 05. Changelog & Controls (Drafting Sand Band + Framed Compartments) ---------- */
 .log-controls-section {
-  padding: 68px 0;
+  background-color: #E8E2D6;
+  padding: 0 0 76px;
+  border-bottom: 3px solid var(--vermilion);
 }
 
 .editorial-split {
   display: grid;
-  grid-template-columns: 1.08fr 0.92fr;
-  gap: 44px;
+  grid-template-columns: 1.06fr 0.94fr;
+  gap: 28px;
   align-items: start;
 }
 
+.compartment-card {
+  background: #FFFFFF;
+  border: 2px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+.compartment-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  background: var(--ink);
+  color: #D4D7DF;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.comp-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  background: var(--cobalt);
+  color: #FFFFFF;
+  font-weight: 700;
+  border-radius: var(--radius-xs);
+}
+
+.comp-badge-vermilion {
+  background: var(--vermilion);
+}
+
+.compartment-body {
+  padding: 24px 24px 26px;
+}
+
 .column-sub {
-  margin: 10px 0 24px;
+  margin: 10px 0 22px;
   font-size: 14.5px;
   color: var(--ink-muted);
 }
@@ -1242,12 +1419,22 @@ code {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1.5px solid var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .sprint-entry {
-  padding: 22px 0;
-  border-bottom: 1px solid var(--hairline-strong);
+  padding: 18px 18px 20px;
+  background: #FAF8F4;
+  border: 1.5px solid #C5BEB0;
+  border-left: 4px solid var(--ink);
+}
+
+.sprint-entry.is-current {
+  background: #FFFDF9;
+  border-color: var(--ink);
+  border-left: 5px solid var(--vermilion);
 }
 
 .sprint-tag {
@@ -1724,7 +1911,29 @@ code {
   }
 
   .office-section {
-    padding: 44px 0;
+    padding: 0 0 44px;
+  }
+
+  .section-band-dark,
+  .section-band-light,
+  .section-band-sand {
+    margin-bottom: 28px;
+  }
+
+  .band-end {
+    display: none;
+  }
+
+  .compartment-card {
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+
+  .compartment-body {
+    padding: 18px 16px 20px;
+  }
+
+  .telemetry-strip {
+    box-shadow: 4px 4px 0 var(--ink);
   }
 
   .chrome-hint-desktop {
@@ -1766,6 +1975,6 @@ code {
 
   .gallery-section,
   .log-controls-section {
-    padding: 48px 0;
+    padding: 0 0 48px;
   }
 }

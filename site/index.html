@@ -47,11 +47,11 @@
         </a>
 
         <nav class="site-nav" aria-label="주요 섹션">
-          <a href="#overview">게임 소개</a>
-          <a href="#office">실시간 스튜디오 오피스</a>
-          <a href="#gallery">실사 스크린샷</a>
-          <a href="#changelog">개발 일지</a>
-          <a href="#controls">조작법</a>
+          <a href="#overview" data-section="overview" class="is-current"><span class="nav-idx mono">01</span>게임 소개</a>
+          <a href="#office" data-section="office"><span class="nav-idx mono">02</span>스튜디오 오피스</a>
+          <a href="#gallery" data-section="gallery"><span class="nav-idx mono">03</span>실사 스크린샷</a>
+          <a href="#changelog" data-section="changelog"><span class="nav-idx mono">04</span>개발 일지</a>
+          <a href="#controls" data-section="controls"><span class="nav-idx mono">05</span>조작법</a>
         </nav>
 
         <div class="header-actions">
@@ -81,15 +81,18 @@
       <!-- Mobile Navigation Drawer -->
       <div class="mobile-drawer" id="mobile-drawer" hidden>
         <nav class="mobile-nav-list" aria-label="모바일 내비게이션">
-          <a href="#overview">게임 소개</a>
-          <a href="#office">실시간 스튜디오 오피스</a>
-          <a href="#gallery">실사 스크린샷</a>
-          <a href="#changelog">개발 일지</a>
-          <a href="#controls">조작법</a>
+          <a href="#overview">01 · 게임 소개</a>
+          <a href="#office">02 · 실시간 스튜디오 오피스</a>
+          <a href="#gallery">03 · 실사 스크린샷</a>
+          <a href="#changelog">04 · 개발 일지</a>
+          <a href="#controls">05 · 조작법</a>
           <a class="btn btn-vermilion play-cta mobile-play-btn" href="../">
             브라우저에서 바로 플레이 ↗
           </a>
         </nav>
+      </div>
+      <div class="scroll-progress-track" aria-hidden="true">
+        <div class="scroll-progress-bar" id="scroll-progress-bar"></div>
       </div>
     </header>
 
@@ -203,6 +206,13 @@
 
       <!-- 02. Live Studio Floorplan Section (Obsidian Architectural Plate) -->
       <section class="office-section" id="office">
+        <div class="section-band-bar section-band-dark mono">
+          <div class="container band-bar-inner">
+            <span class="band-chip band-chip-vermilion">SECTION 02</span>
+            <span>LIVE STUDIO FLOORPLAN // 5 ZONES · 15 DESKS</span>
+            <span class="band-end">ARCH DWG FL-02</span>
+          </div>
+        </div>
         <div class="container">
           <div class="office-header">
             <div class="office-title-block">
@@ -332,6 +342,13 @@
 
       <!-- 03. Editorial Contact Sheet Gallery -->
       <section class="gallery-section" id="gallery">
+        <div class="section-band-bar section-band-light mono">
+          <div class="container band-bar-inner">
+            <span class="band-chip">SECTION 03</span>
+            <span>CONTACT SHEET // UNEDITED ENGINE GPU CAPTURES</span>
+            <span class="band-end">5 FRAMES · CLICK TO ZOOM</span>
+          </div>
+        </div>
         <div class="container">
           <div class="section-head-split">
             <div>
@@ -485,10 +502,22 @@
 
       <!-- 04. Changelog & Controls Two-Up Editorial Band -->
       <section class="log-controls-section" id="changelog">
+        <div class="section-band-bar section-band-sand mono">
+          <div class="container band-bar-inner">
+            <span class="band-chip band-chip-cobalt">SECTION 04 &amp; 05</span>
+            <span>SPRINT LOG &amp; AUTHENTIC KEYBOARD CONTROLS</span>
+            <span class="band-end">Z·X·C·V + F1~F4 DECK</span>
+          </div>
+        </div>
         <div class="container">
           <div class="editorial-split">
             <!-- Left: Sprint 39 -> 40 Changelog -->
-            <div class="log-column">
+            <div class="log-column compartment-card">
+              <div class="compartment-head mono">
+                <span class="comp-badge">04 // CHANGELOG</span>
+                <span>SPRINT 39 → 40</span>
+              </div>
+              <div class="compartment-body">
               <p class="eyebrow mono">04 / CHANGELOG · SPRINT LOG</p>
               <h2 class="section-title">개발 일지: Sprint 39 → 40</h2>
               <p class="column-sub">
@@ -541,10 +570,16 @@
                   </div>
                 </li>
               </ol>
+              </div>
             </div>
 
             <!-- Right: Authentic GetAmped Keyboard Controls + 4-Mercenary Deck Tag -->
-            <div class="controls-column" id="controls">
+            <div class="controls-column compartment-card" id="controls">
+              <div class="compartment-head mono">
+                <span class="comp-badge comp-badge-vermilion">05 // CONTROLS</span>
+                <span>MOUSE 0% · KEYBOARD ONLY</span>
+              </div>
+              <div class="compartment-body">
               <p class="eyebrow mono">05 / AUTHENTIC CONTROLS</p>
               <h2 class="section-title">마우스 0% 정통 키보드 · 용병 덱 조작법</h2>
               <p class="column-sub">
@@ -616,6 +651,7 @@
                     </tr>
                   </tbody>
                 </table>
+              </div>
               </div>
             </div>
           </div>

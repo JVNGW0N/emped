@@ -742,107 +742,107 @@
 
     // ZONE 01: Relay Monitor Wallboard + Plant (x: 248..336, y: 76..204)
     const z1Board = el('g');
-    z1Board.appendChild(el('rect', { x: 246, y: 76, width: 90, height: 82, rx: 3, fill: '#111520', stroke: '#2F3A52', 'stroke-width': 1.2 }));
-    z1Board.appendChild(el('rect', { x: 252, y: 82, width: 78, height: 14, fill: '#1D4ED8', opacity: 0.9 }));
-    z1Board.appendChild(el('text', { x: 291, y: 92, 'text-anchor': 'middle', fill: '#FFFFFF', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8.5, 'font-weight': 700 }, 'RELAY BOARD'));
-    z1Board.appendChild(el('text', { x: 255, y: 112, fill: '#94A3B8', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8 }, `QA: ${data.qa_status}`));
-    z1Board.appendChild(el('text', { x: 255, y: 126, fill: '#22C55E', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8 }, 'FPS: 6.8ms'));
-    z1Board.appendChild(el('text', { x: 255, y: 140, fill: '#FCA5A5', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8 }, 'SEATS: 15'));
+    z1Board.appendChild(el('rect', { x: 242, y: 74, width: 96, height: 88, rx: 3, fill: '#111520', stroke: '#3D4B6A', 'stroke-width': 1.4 }));
+    z1Board.appendChild(el('rect', { x: 247, y: 79, width: 86, height: 17, fill: '#1D4ED8', opacity: 0.95 }));
+    z1Board.appendChild(el('text', { x: 290, y: 91, 'text-anchor': 'middle', fill: '#FFFFFF', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 700 }, 'RELAY BOARD'));
+    z1Board.appendChild(el('text', { x: 252, y: 113, fill: '#E2E8F0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.8, 'font-weight': 600 }, `QA: ${data.qa_status}`));
+    z1Board.appendChild(el('text', { x: 252, y: 131, fill: '#4ADE80', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.8, 'font-weight': 700 }, 'FPS: 6.8ms'));
+    z1Board.appendChild(el('text', { x: 252, y: 149, fill: '#FCA5A5', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.8, 'font-weight': 700 }, 'SEATS: 15'));
     propsLayer.appendChild(z1Board);
-    addPlant(314, 186, 0.95);
+    addPlant(314, 188, 0.95);
 
     // ZONE 02 Bottom Props (y: 634..724): Fight Stick Bench + Frame Whiteboard
     const z2Props = el('g');
     // Fight Stick Test Bench
-    z2Props.appendChild(el('rect', { x: 46, y: 638, width: 132, height: 78, rx: 3, fill: '#171A24', stroke: '#30374A', 'stroke-width': 1.2 }));
-    z2Props.appendChild(el('text', { x: 112, y: 653, 'text-anchor': 'middle', fill: '#94A3B8', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8.5, 'font-weight': 700 }, 'ARCADE TEST RIG'));
+    z2Props.appendChild(el('rect', { x: 42, y: 636, width: 136, height: 82, rx: 3, fill: '#171C28', stroke: '#3D4863', 'stroke-width': 1.3 }));
+    z2Props.appendChild(el('text', { x: 110, y: 654, 'text-anchor': 'middle', fill: '#E2E8F0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 700 }, 'ARCADE TEST RIG'));
     // Two stick boxes
-    [60, 120].forEach((bx) => {
-      z2Props.appendChild(el('rect', { x: bx, y: 662, width: 44, height: 34, rx: 2, fill: '#0E1017', stroke: '#475569' }));
-      z2Props.appendChild(el('circle', { cx: bx + 13, cy: 679, r: 5, fill: '#E5392D' }));
-      z2Props.appendChild(el('circle', { cx: bx + 27, cy: 674, r: 2.3, fill: '#3B82F6' }));
-      z2Props.appendChild(el('circle', { cx: bx + 34, cy: 674, r: 2.3, fill: '#22C55E' }));
-      z2Props.appendChild(el('circle', { cx: bx + 27, cy: 683, r: 2.3, fill: '#F59E0B' }));
-      z2Props.appendChild(el('circle', { cx: bx + 34, cy: 683, r: 2.3, fill: '#F8FAFC' }));
+    [56, 118].forEach((bx) => {
+      z2Props.appendChild(el('rect', { x: bx, y: 664, width: 46, height: 36, rx: 2, fill: '#0E1017', stroke: '#475569' }));
+      z2Props.appendChild(el('circle', { cx: bx + 13, cy: 682, r: 5.2, fill: '#E5392D' }));
+      z2Props.appendChild(el('circle', { cx: bx + 28, cy: 676, r: 2.5, fill: '#3B82F6' }));
+      z2Props.appendChild(el('circle', { cx: bx + 36, cy: 676, r: 2.5, fill: '#22C55E' }));
+      z2Props.appendChild(el('circle', { cx: bx + 28, cy: 686, r: 2.5, fill: '#F59E0B' }));
+      z2Props.appendChild(el('circle', { cx: bx + 36, cy: 686, r: 2.5, fill: '#F8FAFC' }));
     });
     // Frame-Data Whiteboard
-    z2Props.appendChild(el('rect', { x: 192, y: 638, width: 132, height: 78, rx: 3, fill: '#1D2230', stroke: '#475569', 'stroke-width': 1.2 }));
-    z2Props.appendChild(el('text', { x: 202, y: 655, fill: '#60A5FA', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8.5, 'font-weight': 700 }, 'FRAME / IPS SPEC'));
-    z2Props.appendChild(el('text', { x: 202, y: 672, fill: '#CBD5E1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8 }, 'HP 100 · SPD 5.5'));
-    z2Props.appendChild(el('text', { x: 202, y: 687, fill: '#CBD5E1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8 }, 'IPS: 5-HIT -> KD'));
-    z2Props.appendChild(el('text', { x: 202, y: 702, fill: '#22C55E', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8 }, 'WATCHDOG: ARMED'));
+    z2Props.appendChild(el('rect', { x: 188, y: 636, width: 140, height: 82, rx: 3, fill: '#1D2333', stroke: '#4E5C7A', 'stroke-width': 1.3 }));
+    z2Props.appendChild(el('text', { x: 198, y: 655, fill: '#93C5FD', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 700 }, 'FRAME / IPS SPEC'));
+    z2Props.appendChild(el('text', { x: 198, y: 674, fill: '#F1F5F9', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.8 }, 'HP 100 · SPD 5.5'));
+    z2Props.appendChild(el('text', { x: 198, y: 691, fill: '#F1F5F9', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.8 }, 'IPS: 5-HIT → KD'));
+    z2Props.appendChild(el('text', { x: 198, y: 708, fill: '#4ADE80', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.8, 'font-weight': 700 }, 'WATCHDOG: ARMED'));
     propsLayer.appendChild(z2Props);
 
-    // ZONE 03 Bottom Strip (y: 318..360): 3D Turntable + Palette Swatches + Plant
+    // ZONE 03 Bottom Strip (y: 316..360): 3D Turntable + Palette Swatches + Plant
     const z3Props = el('g');
     // Turntable
-    z3Props.appendChild(el('rect', { x: 398, y: 318, width: 146, height: 38, rx: 3, fill: '#171A24', stroke: '#30374A' }));
-    z3Props.appendChild(el('circle', { cx: 422, cy: 337, r: 12, fill: '#0F131D', stroke: '#3B82F6', 'stroke-width': 1.2 }));
-    z3Props.appendChild(el('circle', { cx: 422, cy: 337, r: 5, fill: '#60A5FA', opacity: 0.7 }));
-    z3Props.appendChild(el('text', { x: 444, y: 334, fill: '#E2E8F0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8, 'font-weight': 700 }, '3D TURNTABLE'));
-    z3Props.appendChild(el('text', { x: 444, y: 347, fill: '#94A3B8', 'font-family': 'JetBrains Mono, monospace', 'font-size': 7.5 }, '53-BONE / 89-CLIP'));
+    z3Props.appendChild(el('rect', { x: 396, y: 316, width: 152, height: 42, rx: 3, fill: '#171C28', stroke: '#3D4863' }));
+    z3Props.appendChild(el('circle', { cx: 418, cy: 337, r: 12, fill: '#0F131D', stroke: '#3B82F6', 'stroke-width': 1.4 }));
+    z3Props.appendChild(el('circle', { cx: 418, cy: 337, r: 5, fill: '#60A5FA', opacity: 0.85 }));
+    z3Props.appendChild(el('text', { x: 438, y: 333, fill: '#FFFFFF', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 700 }, '3D TURNTABLE'));
+    z3Props.appendChild(el('text', { x: 438, y: 349, fill: '#CBD5E1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.5 }, '53-BONE / 89-CLIP'));
     // Palette rail
-    z3Props.appendChild(el('rect', { x: 558, y: 318, width: 158, height: 38, rx: 3, fill: '#171A24', stroke: '#30374A' }));
-    z3Props.appendChild(el('text', { x: 568, y: 333, fill: '#94A3B8', 'font-family': 'JetBrains Mono, monospace', 'font-size': 7.5 }, 'CEL-SHADE PALETTE'));
+    z3Props.appendChild(el('rect', { x: 558, y: 316, width: 162, height: 42, rx: 3, fill: '#171C28', stroke: '#3D4863' }));
+    z3Props.appendChild(el('text', { x: 568, y: 332, fill: '#E2E8F0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.5, 'font-weight': 700 }, 'CEL-SHADE PALETTE'));
     ['#F5F3EE', '#E5392D', '#1D4ED8', '#F59E0B', '#22C55E', '#14151A'].forEach((hex, idx) => {
-      z3Props.appendChild(el('rect', { x: 568 + idx * 22, y: 339, width: 16, height: 10, rx: 1, fill: hex, stroke: '#334155', 'stroke-width': 0.8 }));
+      z3Props.appendChild(el('rect', { x: 568 + idx * 23, y: 340, width: 17, height: 11, rx: 1, fill: hex, stroke: '#475569', 'stroke-width': 0.9 }));
     });
     propsLayer.appendChild(z3Props);
-    addPlant(746, 337, 1.0);
+    addPlant(748, 337, 1.0);
 
     // ZONE 04 Bottom-Right Bay (x: 590..762, y: 576..680): Server Rack & Telemetry Bay
     const z4Rack = el('g');
-    z4Rack.appendChild(el('rect', { x: 590, y: 576, width: 172, height: 104, rx: 3, fill: '#12151E', stroke: '#30374A', 'stroke-width': 1.4 }));
-    z4Rack.appendChild(el('text', { x: 604, y: 596, fill: '#60A5FA', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.5, 'font-weight': 700 }, 'SERVER & PERF BAY'));
+    z4Rack.appendChild(el('rect', { x: 590, y: 576, width: 172, height: 104, rx: 3, fill: '#121621', stroke: '#3D4863', 'stroke-width': 1.5 }));
+    z4Rack.appendChild(el('text', { x: 602, y: 597, fill: '#93C5FD', 'font-family': 'JetBrains Mono, monospace', 'font-size': 11, 'font-weight': 700 }, 'SERVER & PERF BAY'));
     [0, 1, 2].forEach((rIdx) => {
-      const ry = 608 + rIdx * 21;
-      z4Rack.appendChild(el('rect', { x: 604, y: ry, width: 144, height: 15, rx: 2, fill: '#1B202C', stroke: '#334155' }));
+      const ry = 609 + rIdx * 22;
+      z4Rack.appendChild(el('rect', { x: 602, y: ry, width: 148, height: 16, rx: 2, fill: '#1B2130', stroke: '#3D4863' }));
       z4Rack.appendChild(el('circle', {
-        cx: 614, cy: ry + 7.5, r: 2.5,
+        cx: 612, cy: ry + 8, r: 2.8,
         fill: rIdx === 1 ? '#3B82F6' : '#22C55E',
         class: rIdx % 2 === 0 ? 'server-blink-a' : 'server-blink-b'
       }));
-      z4Rack.appendChild(el('circle', { cx: 624, cy: ry + 7.5, r: 2.5, fill: '#22C55E' }));
-      z4Rack.appendChild(el('rect', { x: 636, y: ry + 5, width: 72, height: 5, rx: 1, fill: '#2C3446' }));
-      z4Rack.appendChild(el('text', { x: 742, y: ry + 10, 'text-anchor': 'end', fill: '#94A3B8', 'font-family': 'JetBrains Mono, monospace', 'font-size': 7.5 }, ['WEBGL2', '6.8MS', '0 LEAK'][rIdx]));
+      z4Rack.appendChild(el('circle', { cx: 622, cy: ry + 8, r: 2.8, fill: '#22C55E' }));
+      z4Rack.appendChild(el('rect', { x: 634, y: ry + 5.5, width: 58, height: 5, rx: 1, fill: '#2E384E' }));
+      z4Rack.appendChild(el('text', { x: 744, y: ry + 11.5, 'text-anchor': 'end', fill: '#E2E8F0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.5, 'font-weight': 700 }, ['WEBGL2', '6.8MS', '0 LEAK'][rIdx]));
     });
-    z4Rack.appendChild(el('text', { x: 580, y: 716, 'text-anchor': 'middle', fill: '#64748B', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8.5 }, 'ARENA EXPANSION +40% · OMNI LIGHTS: 0 · 24 SHADERS OK'));
+    z4Rack.appendChild(el('text', { x: 580, y: 717, 'text-anchor': 'middle', fill: '#CBD5E1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.5, 'font-weight': 600 }, 'ARENA +40% · OMNI: 0 · 25 SHADERS OK'));
     propsLayer.appendChild(z4Rack);
 
     // ZONE 05 Lounge Area (y: 492..724): Brainstorm Table + Coffee Machine + Whiteboard + Plants
     const z5Lounge = el('g');
     // Brainstorm Round Table
-    z5Lounge.appendChild(el('rect', { x: 836, y: 492, width: 142, height: 136, rx: 3, fill: '#151822', stroke: '#2A3040' }));
-    z5Lounge.appendChild(el('text', { x: 907, y: 509, 'text-anchor': 'middle', fill: '#94A3B8', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8, 'font-weight': 700 }, 'IDEA TABLE'));
+    z5Lounge.appendChild(el('rect', { x: 836, y: 492, width: 142, height: 136, rx: 3, fill: '#161B26', stroke: '#364057' }));
+    z5Lounge.appendChild(el('text', { x: 907, y: 511, 'text-anchor': 'middle', fill: '#E2E8F0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.5, 'font-weight': 700 }, 'IDEA TABLE'));
     // 4 Stools
-    [[907, 526], [907, 608], [866, 567], [948, 567]].forEach(([sx, sy]) => {
-      z5Lounge.appendChild(el('circle', { cx: sx, cy: sy, r: 9, fill: '#242A3A', stroke: '#475569' }));
+    [[907, 529], [907, 609], [866, 569], [948, 569]].forEach(([sx, sy]) => {
+      z5Lounge.appendChild(el('circle', { cx: sx, cy: sy, r: 9, fill: '#262D40', stroke: '#52607D' }));
     });
     // Round table surface
-    z5Lounge.appendChild(el('circle', { cx: 907, cy: 567, r: 28, fill: '#2B2420', stroke: '#6B5B4E', 'stroke-width': 1.5 }));
+    z5Lounge.appendChild(el('circle', { cx: 907, cy: 569, r: 27, fill: '#2E2622', stroke: '#7B695B', 'stroke-width': 1.5 }));
     // Sticky notes on table
-    z5Lounge.appendChild(el('rect', { x: 893, y: 555, width: 10, height: 10, fill: '#F59E0B', transform: 'rotate(-8 898 560)' }));
-    z5Lounge.appendChild(el('rect', { x: 909, y: 558, width: 10, height: 10, fill: '#E5392D', transform: 'rotate(10 914 563)' }));
-    z5Lounge.appendChild(el('rect', { x: 899, y: 571, width: 10, height: 10, fill: '#3B82F6', transform: 'rotate(4 904 576)' }));
+    z5Lounge.appendChild(el('rect', { x: 893, y: 557, width: 10, height: 10, fill: '#F59E0B', transform: 'rotate(-8 898 562)' }));
+    z5Lounge.appendChild(el('rect', { x: 909, y: 560, width: 10, height: 10, fill: '#E5392D', transform: 'rotate(10 914 565)' }));
+    z5Lounge.appendChild(el('rect', { x: 899, y: 573, width: 10, height: 10, fill: '#3B82F6', transform: 'rotate(4 904 578)' }));
 
     // Espresso Coffee Bar
-    z5Lounge.appendChild(el('rect', { x: 990, y: 492, width: 124, height: 136, rx: 3, fill: '#151822', stroke: '#2A3040' }));
-    z5Lounge.appendChild(el('text', { x: 1052, y: 509, 'text-anchor': 'middle', fill: '#94A3B8', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8, 'font-weight': 700 }, 'ESPRESSO BAR'));
+    z5Lounge.appendChild(el('rect', { x: 990, y: 492, width: 124, height: 136, rx: 3, fill: '#161B26', stroke: '#364057' }));
+    z5Lounge.appendChild(el('text', { x: 1052, y: 511, 'text-anchor': 'middle', fill: '#E2E8F0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.5, 'font-weight': 700 }, 'ESPRESSO BAR'));
     // Countertop & coffee machine
-    z5Lounge.appendChild(el('rect', { x: 1004, y: 526, width: 96, height: 40, rx: 2, fill: '#232734', stroke: '#475569' }));
-    z5Lounge.appendChild(el('rect', { x: 1014, y: 533, width: 42, height: 26, rx: 2, fill: '#11131A', stroke: '#E5392D', 'stroke-width': 1 }));
-    z5Lounge.appendChild(el('circle', { cx: 1047, cy: 540, r: 2.5, fill: '#22C55E' }));
+    z5Lounge.appendChild(el('rect', { x: 1004, y: 526, width: 96, height: 40, rx: 2, fill: '#232837', stroke: '#52607D' }));
+    z5Lounge.appendChild(el('rect', { x: 1014, y: 533, width: 42, height: 26, rx: 2, fill: '#11131A', stroke: '#E5392D', 'stroke-width': 1.2 }));
+    z5Lounge.appendChild(el('circle', { cx: 1047, cy: 540, r: 2.8, fill: '#22C55E' }));
     // 2 Mugs
     z5Lounge.appendChild(el('circle', { cx: 1072, cy: 546, r: 6, fill: '#F5F3EE' }));
     z5Lounge.appendChild(el('circle', { cx: 1088, cy: 546, r: 6, fill: '#E5392D' }));
-    z5Lounge.appendChild(el('text', { x: 1052, y: 598, 'text-anchor': 'middle', fill: '#CBD5E1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8 }, '2-DEV FUEL'));
-    z5Lounge.appendChild(el('text', { x: 1052, y: 612, 'text-anchor': 'middle', fill: '#64748B', 'font-family': 'JetBrains Mono, monospace', 'font-size': 7.5 }, 'NO CRUNCH SLEEP'));
+    z5Lounge.appendChild(el('text', { x: 1052, y: 597, 'text-anchor': 'middle', fill: '#F1F5F9', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 700 }, '2-DEV FUEL'));
+    z5Lounge.appendChild(el('text', { x: 1052, y: 614, 'text-anchor': 'middle', fill: '#94A3B8', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.2 }, 'NO CRUNCH SLEEP'));
 
     // Lounge Bottom Whiteboard & Plants
-    z5Lounge.appendChild(el('rect', { x: 874, y: 644, width: 202, height: 74, rx: 3, fill: '#1D2230', stroke: '#475569', 'stroke-width': 1.2 }));
-    z5Lounge.appendChild(el('text', { x: 975, y: 663, 'text-anchor': 'middle', fill: '#FCA5A5', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8.5, 'font-weight': 700 }, 'WHITEBOARD // ROADMAP'));
-    z5Lounge.appendChild(el('text', { x: 975, y: 681, 'text-anchor': 'middle', fill: '#E2E8F0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8 }, 'SINGLE MERCENARY SYSTEM'));
-    z5Lounge.appendChild(el('text', { x: 975, y: 697, 'text-anchor': 'middle', fill: '#94A3B8', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8 }, '100% ORIGINAL IP · 2P REELS'));
+    z5Lounge.appendChild(el('rect', { x: 874, y: 642, width: 202, height: 78, rx: 3, fill: '#1D2333', stroke: '#52607D', 'stroke-width': 1.4 }));
+    z5Lounge.appendChild(el('text', { x: 975, y: 663, 'text-anchor': 'middle', fill: '#FCA5A5', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.5, 'font-weight': 700 }, 'WHITEBOARD // ROADMAP'));
+    z5Lounge.appendChild(el('text', { x: 975, y: 684, 'text-anchor': 'middle', fill: '#FFFFFF', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10.2, 'font-weight': 700 }, 'SINGLE MERCENARY 4-DECK'));
+    z5Lounge.appendChild(el('text', { x: 975, y: 703, 'text-anchor': 'middle', fill: '#CBD5E1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.8 }, '100% ORIGINAL IP · 2P REELS'));
     propsLayer.appendChild(z5Lounge);
 
     addPlant(850, 682, 1.0);
@@ -851,19 +851,103 @@
     svg.appendChild(propsLayer);
   }
 
+  const ROAMING_STAFF_CONFIG = [
+    {
+      deskId: '0',
+      label: '#00 총괄',
+      shirt: '#E5392D',
+      speed: 44,
+      route: [
+        { x: 364, y: 130, pause: 1.8, act: '지휘 체크' },
+        { x: 364, y: 368, pause: 2.0, act: '전투 검수' },
+        { x: 580, y: 382, pause: 1.6, act: '빌드 합류' },
+        { x: 796, y: 382, pause: 0.4, act: '' },
+        { x: 796, y: 208, pause: 2.0, act: '배포 릴레이' },
+        { x: 796, y: 540, pause: 2.2, act: '회의 브리핑' },
+        { x: 796, y: 382, pause: 0.3, act: '' },
+        { x: 364, y: 382, pause: 0.3, act: '' }
+      ]
+    },
+    {
+      deskId: '12',
+      label: '#12 홍보',
+      shirt: '#0EA5E9',
+      speed: 40,
+      route: [
+        { x: 796, y: 208, pause: 1.4, act: '겟콤카 동향' },
+        { x: 796, y: 382, pause: 0.3, act: '' },
+        { x: 470, y: 382, pause: 2.3, act: '스샷 수집' },
+        { x: 796, y: 382, pause: 0.3, act: '' },
+        { x: 796, y: 560, pause: 0.3, act: '' },
+        { x: 1040, y: 575, pause: 2.5, act: '에스프레소' },
+        { x: 796, y: 560, pause: 0.3, act: '' }
+      ]
+    },
+    {
+      deskId: '13',
+      label: '#13 아이디어',
+      shirt: '#F59E0B',
+      speed: 38,
+      route: [
+        { x: 907, y: 618, pause: 2.4, act: '카톡 브레인' },
+        { x: 975, y: 636, pause: 2.2, act: '로드맵 메모' },
+        { x: 1052, y: 580, pause: 1.9, act: '커피 수혈' },
+        { x: 796, y: 560, pause: 0.4, act: '' },
+        { x: 796, y: 382, pause: 0.3, act: '' },
+        { x: 364, y: 382, pause: 2.0, act: '용병 아이디어' },
+        { x: 796, y: 382, pause: 0.3, act: '' },
+        { x: 796, y: 560, pause: 0.3, act: '' }
+      ]
+    },
+    {
+      deskId: '8',
+      label: '#08 최적화',
+      shirt: '#10B981',
+      speed: 42,
+      route: [
+        { x: 580, y: 700, pause: 2.4, act: '60fps 점검' },
+        { x: 364, y: 690, pause: 0.3, act: '' },
+        { x: 364, y: 518, pause: 1.8, act: '서버 체크' },
+        { x: 364, y: 382, pause: 0.3, act: '' },
+        { x: 364, y: 242, pause: 0.3, act: '' },
+        { x: 185, y: 242, pause: 2.2, act: '프레임 측정' },
+        { x: 364, y: 242, pause: 0.3, act: '' },
+        { x: 364, y: 690, pause: 0.3, act: '' }
+      ]
+    },
+    {
+      deskId: '3',
+      label: '#03 보상',
+      shirt: '#3B82F6',
+      speed: 36,
+      route: [
+        { x: 796, y: 520, pause: 1.8, act: '강화 밸런스' },
+        { x: 796, y: 640, pause: 0.3, act: '' },
+        { x: 907, y: 632, pause: 2.5, act: '보상 회의' },
+        { x: 1050, y: 582, pause: 2.2, act: '커피 브레이크' },
+        { x: 796, y: 560, pause: 0.3, act: '' },
+        { x: 796, y: 382, pause: 1.6, act: '시트 확인' }
+      ]
+    }
+  ];
+
+  const ROAMING_DESK_IDS = new Set(ROAMING_STAFF_CONFIG.map((r) => r.deskId));
+  let roamingRafId = null;
+
   function renderAvatarAndDeskRig(group, cx, cy, desk, compact) {
     const shirt = (desk.desk_coord && desk.desk_coord.shirt) || '#3B82F6';
     const isWorking = desk.status === 'working';
     const isShipped = desk.status === 'shipped';
+    const isAwayRoaming = ROAMING_DESK_IDS.has(String(desk.id));
 
     // Mini Desk Workstation Sub-group
     const rig = el('g', { transform: `translate(${cx}, ${cy})`, 'aria-hidden': 'true' });
 
     // Monitor screen (top)
-    rig.appendChild(el('rect', { x: -24, y: -18, width: 48, height: 14, rx: 2, fill: '#0A0D14', stroke: '#475569', 'stroke-width': 1 }));
+    rig.appendChild(el('rect', { x: -24, y: -18, width: 48, height: 14, rx: 2, fill: '#0A0D14', stroke: '#52607D', 'stroke-width': 1.1 }));
     // Monitor tiny graphic lines
-    rig.appendChild(el('line', { x1: -18, y1: -13, x2: 4, y2: -13, stroke: isWorking ? '#22C55E' : '#3B82F6', 'stroke-width': 1.6 }));
-    rig.appendChild(el('line', { x1: -18, y1: -9, x2: 14, y2: -9, stroke: '#64748B', 'stroke-width': 1.2 }));
+    rig.appendChild(el('line', { x1: -18, y1: -13, x2: 4, y2: -13, stroke: isWorking ? '#22C55E' : '#3B82F6', 'stroke-width': 1.8 }));
+    rig.appendChild(el('line', { x1: -18, y1: -9, x2: 14, y2: -9, stroke: '#64748B', 'stroke-width': 1.3 }));
 
     // Keyboard
     rig.appendChild(el('rect', { x: -16, y: 0, width: 32, height: 6, rx: 1, fill: '#2A3142', stroke: '#475569', 'stroke-width': 0.8 }));
@@ -871,17 +955,22 @@
     // Chair back behind developer
     rig.appendChild(el('rect', { x: -12, y: 18, width: 24, height: 6, rx: 3, fill: '#11131A', stroke: '#475569', 'stroke-width': 1 }));
 
-    // Developer shoulders
-    rig.appendChild(el('rect', { x: -13, y: 9, width: 26, height: 11, rx: 5, fill: shirt, stroke: '#0D0F14', 'stroke-width': 1 }));
+    if (isAwayRoaming) {
+      // Empty swivel chair cushion (staff is currently walking around the office!)
+      rig.appendChild(el('rect', { x: -10, y: 10, width: 20, height: 9, rx: 4, fill: '#1D2332', stroke: '#3D4863', 'stroke-width': 1, 'stroke-dasharray': '2 2' }));
+    } else {
+      // Developer shoulders
+      rig.appendChild(el('rect', { x: -13, y: 9, width: 26, height: 11, rx: 5, fill: shirt, stroke: '#0D0F14', 'stroke-width': 1 }));
 
-    // Left & Right typing hands
-    rig.appendChild(el('circle', { cx: -7, cy: 6, r: 2.5, fill: '#F3D2B3', class: 'hand-left' }));
-    rig.appendChild(el('circle', { cx: 7, cy: 6, r: 2.5, fill: '#F3D2B3', class: 'hand-right' }));
+      // Left & Right typing hands
+      rig.appendChild(el('circle', { cx: -7, cy: 6, r: 2.5, fill: '#F3D2B3', class: 'hand-left' }));
+      rig.appendChild(el('circle', { cx: 7, cy: 6, r: 2.5, fill: '#F3D2B3', class: 'hand-right' }));
 
-    // Head
-    rig.appendChild(el('circle', { cx: 0, cy: 13, r: 6.2, fill: '#F3D2B3', stroke: '#0D0F14', 'stroke-width': 1 }));
-    // Hair cap
-    rig.appendChild(el('path', { d: 'M -6.2 13 A 6.2 6.2 0 0 1 6.2 13 L 6.2 10 Q 0 7 -6.2 10 Z', fill: '#14151A' }));
+      // Head
+      rig.appendChild(el('circle', { cx: 0, cy: 13, r: 6.2, fill: '#F3D2B3', stroke: '#0D0F14', 'stroke-width': 1 }));
+      // Hair cap
+      rig.appendChild(el('path', { d: 'M -6.2 13 A 6.2 6.2 0 0 1 6.2 13 L 6.2 10 Q 0 7 -6.2 10 Z', fill: '#14151A' }));
+    }
 
     // Tiny coffee mug or shipped badge on desk side
     if (isShipped) {
@@ -920,15 +1009,45 @@
 
       // Divider
       g.appendChild(el('line', {
-        x1: x + 78, y1: y + 12, x2: x + 78, y2: y + h - 12,
-        stroke: '#282E3E', 'stroke-width': 1
+        x1: x + 78, y1: y + 10, x2: x + 78, y2: y + h - 10,
+        stroke: '#364057', 'stroke-width': 1.2
       }));
 
       // Top line: #number + LED + Status text
-      g.appendChild(el('text', { class: 'desk-num', x: x + 90, y: y + 23 }, `#${desk.number}`));
+      g.appendChild(el('text', { class: 'desk-num', x: x + 88, y: y + 24 }, `#${desk.number}`));
+
+      const ledX = x + w - 82;
+      const ledY = y + 19;
+      if (isWorking) {
+        g.appendChild(el('circle', {
+          class: 'led-pulse-ring',
+          cx: ledX, cy: ledY, r: 4.2, fill: meta.color
+        }));
+      }
+      g.appendChild(el('circle', { cx: ledX, cy: ledY, r: 4, fill: meta.color }));
+      g.appendChild(el('text', {
+        class: 'desk-status-txt',
+        x: ledX + 8, y: y + 23,
+        fill: meta.color
+      }, meta.label));
+
+      // Department Name (bigger, crisper white!)
+      g.appendChild(el('text', {
+        class: 'desk-name',
+        x: x + 88, y: y + 51
+      }, desk.name));
+
+      // Role Tag
+      g.appendChild(el('text', {
+        class: 'desk-role',
+        x: x + 88, y: y + 73
+      }, desk.role_tag));
+    } else {
+      // Compact Desk (172 x 104 or 196 x 128)
+      g.appendChild(el('text', { class: 'desk-num', x: x + 11, y: y + 22 }, `#${desk.number}`));
 
       const ledX = x + w - 74;
-      const ledY = y + 19;
+      const ledY = y + 18;
       if (isWorking) {
         g.appendChild(el('circle', {
           class: 'led-pulse-ring',
@@ -938,46 +1057,16 @@
       g.appendChild(el('circle', { cx: ledX, cy: ledY, r: 3.8, fill: meta.color }));
       g.appendChild(el('text', {
         class: 'desk-status-txt',
-        x: ledX + 8, y: y + 22.5,
-        fill: meta.color
-      }, meta.label));
-
-      // Department Name
-      g.appendChild(el('text', {
-        class: 'desk-name',
-        x: x + 90, y: y + 49
-      }, desk.name));
-
-      // Role Tag
-      g.appendChild(el('text', {
-        class: 'desk-role',
-        x: x + 90, y: y + 70
-      }, desk.role_tag));
-    } else {
-      // Compact Desk (172 x 104 or 196 x 128)
-      g.appendChild(el('text', { class: 'desk-num', x: x + 12, y: y + 20 }, `#${desk.number}`));
-
-      const ledX = x + w - 64;
-      const ledY = y + 16;
-      if (isWorking) {
-        g.appendChild(el('circle', {
-          class: 'led-pulse-ring',
-          cx: ledX, cy: ledY, r: 4, fill: meta.color
-        }));
-      }
-      g.appendChild(el('circle', { cx: ledX, cy: ledY, r: 3.6, fill: meta.color }));
-      g.appendChild(el('text', {
-        class: 'desk-status-txt',
-        x: ledX + 7, y: y + 19.5,
+        x: ledX + 7.5, y: y + 21.5,
         fill: meta.color
       }, meta.label));
 
       renderAvatarAndDeskRig(g, x + w / 2, y + h / 2 - 4, desk, true);
 
-      // Department Name centered at bottom
+      // Department Name centered at bottom (bigger, pure white!)
       g.appendChild(el('text', {
         class: 'desk-name',
-        x: x + w / 2, y: y + h - 13,
+        x: x + w / 2, y: y + h - 11,
         'text-anchor': 'middle'
       }, desk.name));
     }
@@ -1012,36 +1101,73 @@
     // Outer boundary frame
     svg.appendChild(el('rect', { x: 8, y: 8, width: 1144, height: 744, fill: 'none', stroke: '#232837', 'stroke-width': 1 }));
 
-    // Render 5 Zone Rooms
+    // Render 5 Zone Rooms with bold Korean headers + compact English badges + top wing color bars
+    const zoneAccents = {
+      'ZONE 01': '#E5392D',
+      'ZONE 02': '#3B82F6',
+      'ZONE 03': '#F59E0B',
+      'ZONE 04': '#10B981',
+      'ZONE 05': '#06B6D4'
+    };
+    const zoneShortEn = {
+      'ZONE 01': 'BRIDGE',
+      'ZONE 02': 'COMBAT LAB',
+      'ZONE 03': 'ART ATELIER',
+      'ZONE 04': 'ENGINE ROOM',
+      'ZONE 05': 'GROWTH LOUNGE'
+    };
     const roomsLayer = el('g', { class: 'studio-zones' });
     data.zones.forEach((zone) => {
+      const accent = zoneAccents[zone.code] || '#60A5FA';
+      const shortEn = zoneShortEn[zone.code] || zone.name;
       const zGroup = el('g');
       zGroup.appendChild(el('rect', {
         x: zone.x, y: zone.y, width: zone.w, height: zone.h, rx: 3,
-        fill: '#141720', stroke: '#343B4E', 'stroke-width': 2
+        fill: '#141822', stroke: '#46526E', 'stroke-width': 2
       }));
       // Zone Header Bar
       zGroup.appendChild(el('rect', {
-        x: zone.x, y: zone.y, width: zone.w, height: 34, rx: 2,
-        fill: '#1B1F2B', stroke: '#343B4E', 'stroke-width': 1
+        x: zone.x, y: zone.y, width: zone.w, height: 36, rx: 2,
+        fill: '#1E2434', stroke: '#46526E', 'stroke-width': 1
+      }));
+      // Distinct 3.5px top architectural wing stripe
+      zGroup.appendChild(el('rect', {
+        x: zone.x, y: zone.y, width: zone.w, height: 3.5, rx: 1,
+        fill: accent
       }));
       const zoneNum = zone.code.replace('ZONE ', '');
+      // Accent number badge
+      zGroup.appendChild(el('rect', {
+        x: zone.x + 9, y: zone.y + 9, width: 26, height: 19, rx: 2,
+        fill: accent
+      }));
       zGroup.appendChild(el('text', {
-        x: zone.x + 11, y: zone.y + 21,
-        fill: '#60A5FA',
+        x: zone.x + 22, y: zone.y + 22.5,
+        'text-anchor': 'middle',
+        fill: '#FFFFFF',
         'font-family': 'JetBrains Mono, monospace',
-        'font-size': 9.2,
+        'font-size': 11,
         'font-weight': 700
-      }, `${zoneNum} · ${zone.name}`));
+      }, zoneNum));
 
+      // Big, high-contrast Korean Zone Title
       zGroup.appendChild(el('text', {
-        x: zone.x + zone.w - 11, y: zone.y + 21,
-        'text-anchor': 'end',
-        fill: '#9CA3AF',
+        x: zone.x + 42, y: zone.y + 23.5,
+        fill: '#FFFFFF',
         'font-family': 'Pretendard Variable, Pretendard, sans-serif',
-        'font-size': 9.5,
-        'font-weight': 600
+        'font-size': 13.5,
+        'font-weight': 800
       }, zone.kr_name));
+
+      // Compact right English wing tag
+      zGroup.appendChild(el('text', {
+        x: zone.x + zone.w - 10, y: zone.y + 22.5,
+        'text-anchor': 'end',
+        fill: '#94A3B8',
+        'font-family': 'JetBrains Mono, monospace',
+        'font-size': 10,
+        'font-weight': 700
+      }, shortEn));
 
       roomsLayer.appendChild(zGroup);
     });
@@ -1052,6 +1178,176 @@
 
     // Render all 15 Interactive Desks
     data.desks.forEach((desk) => renderDeskNode(svg, desk));
+
+    // Render Living Roaming Studio Staff Walking Along Hallways & Visiting Rooms
+    renderRoamingStaff(svg, data);
+  }
+
+  function renderRoamingStaff(svg, data) {
+    if (roamingRafId) {
+      cancelAnimationFrame(roamingRafId);
+      roamingRafId = null;
+    }
+
+    const layer = el('g', { id: 'roaming-staff-layer', class: 'roaming-staff-layer' });
+    const walkers = [];
+
+    ROAMING_STAFF_CONFIG.forEach((cfg, idx) => {
+      const desk = data.desks.find((d) => String(d.id) === String(cfg.deskId));
+      if (!desk) return;
+
+      const startPt = cfg.route[0];
+      const g = el('g', {
+        class: 'roamer-node',
+        'data-id': desk.id,
+        transform: `translate(${startPt.x}, ${startPt.y})`,
+        role: 'button',
+        tabindex: '0',
+        'aria-label': `${desk.full_title} 스튜디오 순회 중`
+      });
+
+      // Soft ground shadow
+      g.appendChild(el('ellipse', { cx: 0, cy: 13, rx: 10, ry: 4.5, fill: '#000000', opacity: 0.45 }));
+
+      // Animated walking feet
+      const footL = el('circle', { cx: -4, cy: 11, r: 2.7, fill: '#0F172A', stroke: '#64748B', 'stroke-width': 0.8 });
+      const footR = el('circle', { cx: 4, cy: 11, r: 2.7, fill: '#0F172A', stroke: '#64748B', 'stroke-width': 0.8 });
+      g.appendChild(footL);
+      g.appendChild(footR);
+
+      // Character body sub-group (for gentle walk bob)
+      const body = el('g');
+      // Torso hoodie
+      body.appendChild(el('rect', { x: -8.5, y: -1, width: 17, height: 12, rx: 5, fill: cfg.shirt, stroke: '#0B0D14', 'stroke-width': 1.2 }));
+      // Arms
+      body.appendChild(el('circle', { cx: -9.5, cy: 4, r: 2.5, fill: '#F3D2B3', stroke: '#0B0D14', 'stroke-width': 0.8 }));
+      body.appendChild(el('circle', { cx: 9.5, cy: 4, r: 2.5, fill: '#F3D2B3', stroke: '#0B0D14', 'stroke-width': 0.8 }));
+      // Head
+      body.appendChild(el('circle', { cx: 0, cy: -6.5, r: 6.8, fill: '#F3D2B3', stroke: '#0B0D14', 'stroke-width': 1.1 }));
+      // Hair
+      body.appendChild(el('path', { d: 'M -6.8 -6.5 A 6.8 6.8 0 0 1 6.8 -6.5 L 6.8 -9.5 Q 0 -13 -6.8 -9.5 Z', fill: '#14151A' }));
+      // Tiny eyes
+      body.appendChild(el('circle', { cx: -2.2, cy: -5.5, r: 1, fill: '#14151A' }));
+      body.appendChild(el('circle', { cx: 2.2, cy: -5.5, r: 1, fill: '#14151A' }));
+      g.appendChild(body);
+
+      // High-contrast floating name tag above head
+      const tagW = cfg.label.length > 6 ? 78 : 66;
+      const tagBg = el('rect', {
+        class: 'roamer-tag-bg',
+        x: -tagW / 2, y: -33, width: tagW, height: 17, rx: 3,
+        fill: '#0B0E17', stroke: cfg.shirt, 'stroke-width': 1.3
+      });
+      g.appendChild(tagBg);
+      g.appendChild(el('text', {
+        class: 'roamer-tag-txt',
+        x: 0, y: -21, 'text-anchor': 'middle'
+      }, cfg.label));
+
+      // Activity chip shown while paused at destination
+      const actGroup = el('g', { opacity: 0 });
+      actGroup.appendChild(el('rect', {
+        x: -36, y: -51, width: 72, height: 15, rx: 2,
+        fill: '#1E2434', stroke: '#F59E0B', 'stroke-width': 0.9
+      }));
+      const actTxt = el('text', {
+        class: 'roamer-act-txt',
+        x: 0, y: -40.5, 'text-anchor': 'middle'
+      }, startPt.act || '');
+      actGroup.appendChild(actTxt);
+      g.appendChild(actGroup);
+
+      g.addEventListener('click', () => selectDesk(desk.id));
+      g.addEventListener('mouseenter', () => showSpeechBubble(desk, g));
+      g.addEventListener('mouseleave', hideSpeechBubble);
+
+      layer.appendChild(g);
+
+      // Stagger initial positions along route so walkers spread naturally across the studio on first paint!
+      const initSeg = idx % cfg.route.length;
+      const pA = cfg.route[initSeg];
+      const pB = cfg.route[(initSeg + 1) % cfg.route.length];
+      const initT = 0.35;
+      const startX = pA.x + (pB.x - pA.x) * initT;
+      const startY = pA.y + (pB.y - pA.y) * initT;
+      g.setAttribute('transform', `translate(${startX.toFixed(1)}, ${startY.toFixed(1)})`);
+
+      walkers.push({
+        cfg,
+        g,
+        body,
+        footL,
+        footR,
+        actGroup,
+        actTxt,
+        segIdx: initSeg,
+        x: startX,
+        y: startY,
+        pauseLeft: idx === 0 ? 0.6 : 0,
+        phase: idx * 1.4
+      });
+    });
+
+    svg.appendChild(layer);
+
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+
+    let lastTs = performance.now();
+    const tick = (now) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      lastTs = now;
+
+      for (const w of walkers) {
+        const route = w.cfg.route;
+        const nextIdx = (w.segIdx + 1) % route.length;
+        const target = route[nextIdx];
+
+        if (w.pauseLeft > 0) {
+          w.pauseLeft -= dt;
+          w.body.setAttribute('transform', 'translate(0, 0)');
+          w.footL.setAttribute('cy', '11');
+          w.footR.setAttribute('cy', '11');
+          const curAct = route[w.segIdx].act || '';
+          if (curAct) {
+            w.actTxt.textContent = curAct;
+            w.actGroup.setAttribute('opacity', '0.96');
+          } else {
+            w.actGroup.setAttribute('opacity', '0');
+          }
+          continue;
+        }
+
+        w.actGroup.setAttribute('opacity', '0');
+        const dx = target.x - w.x;
+        const dy = target.y - w.y;
+        const dist = Math.hypot(dx, dy);
+        const step = w.cfg.speed * dt;
+
+        if (dist <= step + 0.5) {
+          w.x = target.x;
+          w.y = target.y;
+          w.segIdx = nextIdx;
+          w.pauseLeft = target.pause || 0;
+        } else {
+          w.x += (dx / dist) * step;
+          w.y += (dy / dist) * step;
+          w.phase += dt * 11;
+          const stride = Math.sin(w.phase);
+          const bob = Math.abs(stride) * -1.8;
+          w.body.setAttribute('transform', `translate(0, ${bob.toFixed(2)})`);
+          w.footL.setAttribute('cy', (11 + stride * 2.4).toFixed(1));
+          w.footR.setAttribute('cy', (11 - stride * 2.4).toFixed(1));
+        }
+
+        w.g.setAttribute('transform', `translate(${w.x.toFixed(1)}, ${w.y.toFixed(1)})`);
+      }
+
+      roamingRafId = requestAnimationFrame(tick);
+    };
+
+    roamingRafId = requestAnimationFrame(tick);
   }
 
   function showSpeechBubble(desk, svgGroup) {
@@ -1329,11 +1625,49 @@
     }
   }
 
+  function setupScrollSpy() {
+    const progressBar = document.getElementById('scroll-progress-bar');
+    const navLinks = Array.from(document.querySelectorAll('.site-nav a[data-section]'));
+    const targets = ['overview', 'office', 'gallery', 'changelog', 'controls']
+      .map((id) => ({ id, el: document.getElementById(id) }))
+      .filter((t) => t.el);
+
+    const update = () => {
+      const doc = document.documentElement;
+      const scrollTop = window.scrollY || doc.scrollTop || 0;
+      const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
+      if (progressBar) {
+        const pct = Math.min(100, Math.max(0, (scrollTop / maxScroll) * 100));
+        progressBar.style.width = `${pct.toFixed(1)}%`;
+      }
+      let currentId = 'overview';
+      const probeY = scrollTop + 140;
+      for (const t of targets) {
+        const rect = t.el.getBoundingClientRect();
+        const topAbs = rect.top + scrollTop;
+        if (topAbs <= probeY) {
+          currentId = t.id;
+        }
+      }
+      if (scrollTop + window.innerHeight >= doc.scrollHeight - 24) {
+        currentId = 'controls';
+      }
+      navLinks.forEach((a) => {
+        a.classList.toggle('is-current', a.getAttribute('data-section') === currentId);
+      });
+    };
+
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update, { passive: true });
+    update();
+  }
+
   async function init() {
     setupMobileMenu();
     setupLightbox();
     setupFilterButtons();
     setupInspectorSteppers();
+    setupScrollSpy();
 
     studioData = await loadStudioData();
     resolvePlayLinks(studioData);
