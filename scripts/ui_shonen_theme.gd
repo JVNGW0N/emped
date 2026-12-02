@@ -29,8 +29,12 @@ const COL_VIOLET       := Color(0.62, 0.32, 0.92, 1.0)     # Awakening / Boss ac
 const COL_IVORY        := Color(0.97, 0.94, 0.87, 1.0)     # Warm manga paper white text
 const COL_SUBTEXT      := Color(0.76, 0.71, 0.66, 1.0)     # Muted warm parchment secondary text
 
+const NANUM_FONT_PATH := "res://assets/fonts/NanumGothic-Regular.ttf"
+
 # --- Static caches so procedural 9-slice textures and fonts are generated once ---
 static var _tex_cache: Dictionary = {}
+static var _font_base: Font = null
+static var _font_regular: Font = null
 static var _font_display: Font = null
 static var _font_ui: Font = null
 static var _backdrop_shader: Shader = null
@@ -38,66 +42,94 @@ static var _cutin_shader: Shader = null
 static var _ko_burst_shader: Shader = null
 
 # ==============================================================================
-# TYPOGRAPHY (Bold Shonen Display & Crisp Ink Outlines)
+# TYPOGRAPHY (Embedded NanumGothic FontVariations + Crisp Readable Ink Outlines)
 # ==============================================================================
+
+static func _get_base_font() -> Font:
+	if _font_base == null:
+		var loaded := load(NANUM_FONT_PATH) as Font
+		if loaded != null:
+			_font_base = loaded
+		else:
+			_font_base = ThemeDB.fallback_font
+	return _font_base
+
+static func get_regular_font() -> Font:
+	if _font_regular == null:
+		var fv := FontVariation.new()
+		fv.base_font = _get_base_font()
+		fv.variation_embolden = 0.0
+		_font_regular = fv
+	return _font_regular
 
 static func get_display_font() -> Font:
 	if _font_display == null:
-		var sf := SystemFont.new()
-		sf.font_names = PackedStringArray([
-			"Malgun Gothic",
-			"Noto Sans CJK KR",
-			"Noto Sans KR",
-			"Apple SD Gothic Neo",
-			"Segoe UI",
-			"sans-serif",
-		])
-		sf.font_weight = 900
-		sf.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
-		_font_display = sf
+		var fv := FontVariation.new()
+		fv.base_font = _get_base_font()
+		fv.variation_embolden = 0.45
+		_font_display = fv
 	return _font_display
 
 static func get_ui_font() -> Font:
 	if _font_ui == null:
-		var sf := SystemFont.new()
-		sf.font_names = PackedStringArray([
-			"Malgun Gothic",
-			"Noto Sans CJK KR",
-			"Noto Sans KR",
-			"Apple SD Gothic Neo",
-			"Segoe UI",
-			"sans-serif",
-		])
-		sf.font_weight = 700
-		sf.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
-		_font_ui = sf
+		var fv := FontVariation.new()
+		fv.base_font = _get_base_font()
+		fv.variation_embolden = 0.25
+		_font_ui = fv
 	return _font_ui
 
+static func clamp_small_outline(size_px: int, outline_px: int) -> int:
+	if outline_px <= 0:
+		return 0
+	if size_px <= 16:
+		return mini(outline_px, 1)
+	if size_px <= 22:
+		return mini(outline_px, 2)
+	return outline_px
+
+static func style_regular_label(lbl: Label, size_px: int = 14, text_col: Color = COL_IVORY) -> void:
+	lbl.add_theme_font_override("font", get_regular_font())
+	lbl.add_theme_font_size_override("font_size", size_px)
+	lbl.add_theme_color_override("font_color", text_col)
+	lbl.add_theme_constant_override("outline_size", 0)
+
 static func style_title_label(lbl: Label, size_px: int, text_col: Color = COL_IVORY, outline_px: int = 4, outline_col: Color = COL_INK_PURE) -> void:
+	var eff_outline := clamp_small_outline(size_px, outline_px)
 	lbl.add_theme_font_override("font", get_display_font())
 	lbl.add_theme_font_size_override("font_size", size_px)
 	lbl.add_theme_color_override("font_color", text_col)
 	lbl.add_theme_color_override("font_outline_color", outline_col)
-	lbl.add_theme_constant_override("outline_size", outline_px)
-	lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
-	lbl.add_theme_constant_override("shadow_offset_x", 2)
-	lbl.add_theme_constant_override("shadow_offset_y", 2)
-	lbl.add_theme_constant_override("shadow_outline_size", 2)
+	lbl.add_theme_constant_override("outline_size", eff_outline)
+	if size_px >= 20:
+		lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.80))
+		lbl.add_theme_constant_override("shadow_offset_x", 2)
+		lbl.add_theme_constant_override("shadow_offset_y", 2)
+		lbl.add_theme_constant_override("shadow_outline_size", 1 if size_px < 28 else 2)
+	else:
+		lbl.add_theme_constant_override("shadow_offset_x", 0)
+		lbl.add_theme_constant_override("shadow_offset_y", 0)
+		lbl.add_theme_constant_override("shadow_outline_size", 0)
 
-static func style_bold_label(lbl: Label, size_px: int, text_col: Color = COL_IVORY, outline_px: int = 2) -> void:
+static func style_bold_label(lbl: Label, size_px: int, text_col: Color = COL_IVORY, outline_px: int = 1) -> void:
+	var eff_outline := clamp_small_outline(size_px, outline_px)
 	lbl.add_theme_font_override("font", get_ui_font())
 	lbl.add_theme_font_size_override("font_size", size_px)
 	lbl.add_theme_color_override("font_color", text_col)
-	if outline_px > 0:
+	if eff_outline > 0:
 		lbl.add_theme_color_override("font_outline_color", COL_INK_PURE)
-		lbl.add_theme_constant_override("outline_size", outline_px)
+		lbl.add_theme_constant_override("outline_size", eff_outline)
+	else:
+		lbl.add_theme_constant_override("outline_size", 0)
 
-static func style_button_font(btn: Button, size_px: int, display: bool = false, outline_px: int = 2) -> void:
+static func style_button_font(btn: Button, size_px: int, display: bool = false, outline_px: int = 1) -> void:
+	var eff_outline := clamp_small_outline(size_px, outline_px)
 	btn.add_theme_font_override("font", get_display_font() if display else get_ui_font())
 	btn.add_theme_font_size_override("font_size", size_px)
-	if outline_px > 0:
+	if eff_outline > 0:
 		btn.add_theme_color_override("font_outline_color", COL_INK_PURE)
-		btn.add_theme_constant_override("outline_size", outline_px)
+		btn.add_theme_constant_override("outline_size", eff_outline)
+	else:
+		btn.add_theme_constant_override("outline_size", 0)
 
 ## Auto-fits a Label's font_size between min_px and max_px so its text fits inside max_width.
 static func autofit_label_font(lbl: Label, max_px: int, min_px: int, max_width: float) -> void:
@@ -872,8 +904,8 @@ static func make_rank_stage_style(rank_col: Color) -> StyleBoxFlat:
 
 static func build_shonen_theme() -> Theme:
 	var t := Theme.new()
-	t.default_font = get_ui_font()
-	t.default_font_size = 12
+	t.default_font = get_regular_font()
+	t.default_font_size = 14
 
 	# Sunken ink-well LineEdit
 	var le_norm := make_well_box(COL_IRON_BORDER, 8, 5)
@@ -881,6 +913,8 @@ static func build_shonen_theme() -> Theme:
 	le_foc.set_border_width_all(2)
 	t.set_stylebox("normal", "LineEdit", le_norm)
 	t.set_stylebox("focus", "LineEdit", le_foc)
+	t.set_font("font", "LineEdit", get_ui_font())
+	t.set_font_size("font_size", "LineEdit", 14)
 	t.set_color("font_color", "LineEdit", COL_IVORY)
 	t.set_color("font_placeholder_color", "LineEdit", Color(0.56, 0.50, 0.48))
 	t.set_color("caret_color", "LineEdit", COL_GOLD)

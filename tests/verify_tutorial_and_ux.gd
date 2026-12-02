@@ -1,0 +1,284 @@
+extends SceneTree
+
+const UIShonenTheme := preload("res://scripts/ui_shonen_theme.gd")
+
+# Wave 7A QA Suite 12: Embedded Font Readability, First-Boot 30s Interactive Tutorial,
+# Beginner EASY AI Separation, Simplified 4-Slot Squad Lobby UX, and 10s Multi UX.
+
+var _passed: int = 0
+var _failed: int = 0
+
+
+func _assert(cond: bool, label: String, detail: String = "") -> void:
+	if cond:
+		_passed += 1
+		print("  [PASS] %s%s" % [label, (" — " + detail) if detail != "" else ""])
+	else:
+		_failed += 1
+		printerr("  [FAIL] %s%s" % [label, (" — " + detail) if detail != "" else ""])
+
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+
+func _tick_physics(frames: int) -> void:
+	for _i in frames:
+		await physics_frame
+
+
+func _collect_visible_text(node: Node, out: Array[String]) -> void:
+	if node is Control:
+		var c := node as Control
+		if not c.visible:
+			return
+		if c is Label:
+			var t := (c as Label).text.strip_edges()
+			if t != "":
+				out.append(t)
+		elif c is Button:
+			var b := (c as Button).text.strip_edges()
+			if b != "":
+				out.append(b)
+	for child in node.get_children():
+		_collect_visible_text(child, out)
+
+
+func _run() -> void:
+	print("=== VERIFY TUTORIAL AND BEGINNER UX START ===")
+
+	# ------------------------------------------------------------------
+	# 1. Embedded NanumGothic Font Readability (Zero SystemFont)
+	# ------------------------------------------------------------------
+	var f_reg := UIShonenTheme.get_regular_font()
+	var f_ui := UIShonenTheme.get_ui_font()
+	var f_disp := UIShonenTheme.get_display_font()
+	_assert(
+		f_reg is FontVariation and (f_reg as FontVariation).base_font != null and not ((f_reg as FontVariation).base_font is SystemFont),
+		"embedded_font_regular_no_systemfont",
+		"class=%s base=%s" % [f_reg.get_class(), (f_reg as FontVariation).base_font.get_class() if f_reg is FontVariation else "none"]
+	)
+	_assert(
+		f_ui is FontVariation and absf((f_ui as FontVariation).variation_embolden - 0.25) < 0.01
+		and f_disp is FontVariation and absf((f_disp as FontVariation).variation_embolden - 0.45) < 0.01,
+		"embedded_font_3_weight_variations",
+		"ui=%.2f disp=%.2f" % [
+			(f_ui as FontVariation).variation_embolden if f_ui is FontVariation else -1.0,
+			(f_disp as FontVariation).variation_embolden if f_disp is FontVariation else -1.0,
+		]
+	)
+	var test_lbl := Label.new()
+	UIShonenTheme.style_bold_label(test_lbl, 14, Color.WHITE, 4)
+	_assert(
+		test_lbl.get_theme_constant("outline_size") <= 1,
+		"small_label_outline_clamped_to_1",
+		"outline=%d" % test_lbl.get_theme_constant("outline_size")
+	)
+	test_lbl.queue_free()
+
+	# ------------------------------------------------------------------
+	# 2. Scene Boot, First-Launch Auto-Tutorial Flag & Lobby UX
+	# ------------------------------------------------------------------
+	var main: MainGame = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	await _tick_physics(6)
+
+	var tmp_flag := "user://emped_tut_test_flag.tmp"
+	if FileAccess.file_exists(tmp_flag):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_flag))
+	_assert(
+		main.should_auto_start_tutorial(true, tmp_flag) == true,
+		"first_boot_requires_auto_tutorial_when_flag_missing"
+	)
+	main.mark_tutorial_done(tmp_flag, true)
+	_assert(
+		main.should_auto_start_tutorial(true, tmp_flag) == false,
+		"subsequent_boot_skips_auto_tutorial_after_flag_saved"
+	)
+	if FileAccess.file_exists(tmp_flag):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_flag))
+
+	# Verify Lobby simplification, 4 Beginner Cards, Welcome Modal & Hidden Enhancement
+	main.hud.show_lobby()
+	await process_frame
+	await process_frame
+
+	_assert(
+		main.hud._lobby_left_enh_box != null and not main.hud._lobby_left_enh_box.visible,
+		"lobby_enhancement_hidden_by_default_for_beginners"
+	)
+	_assert(
+		main.hud._lobby_squad_btns.size() == 4
+		and main.hud._lobby_squad_hint_lbl != null
+		and main.hud._lobby_squad_hint_lbl.text.find("F1") >= 0
+		and main.hud._lobby_acc_btns.size() == 19,
+		"lobby_lost_saga_4slot_deck_and_19_mercenaries",
+		"hint=%s" % (main.hud._lobby_squad_hint_lbl.text if main.hud._lobby_squad_hint_lbl else "")
+	)
+	var badge_cnt := 0
+	for a_id in main.hud._lobby_acc_badge_lbls.keys():
+		var bl: Label = main.hud._lobby_acc_badge_lbls[a_id]
+		if bl.text.find("장착중") >= 0:
+			badge_cnt += 1
+	_assert(
+		badge_cnt == 4,
+		"lobby_shows_4_equipped_badges_on_roster",
+		"badges=%d" % badge_cnt
+	)
+	_assert(
+		main.hud._lobby_hero_tut_btn != null and main.hud._lobby_hero_tut_btn.visible
+		and main.hud._lobby_hero_friend_btn != null and main.hud._lobby_hero_friend_btn.visible
+		and main.hud._lobby_hero_ai_btn != null and main.hud._lobby_hero_ai_btn.visible
+		and main.hud._lobby_hero_raid_btn != null and main.hud._lobby_hero_raid_btn.visible,
+		"lobby_4_beginner_one_click_hero_cards_visible"
+	)
+
+	var lobby_texts: Array[String] = []
+	_collect_visible_text(main.hud._lobby_overlay, lobby_texts)
+	var joined_lobby := "\n".join(lobby_texts)
+	var no_jargon := (
+		joined_lobby.find("MODE FILTER") < 0
+		and joined_lobby.find("CH-01") < 0
+		and joined_lobby.find("BATTLE LIST") < 0
+		and joined_lobby.find("QUICK START") < 0
+	)
+	_assert(no_jargon, "lobby_cleaned_english_jargon_and_slashes")
+
+	main.hud._set_lobby_left_subtab("enh")
+	await process_frame
+	_assert(
+		main.hud._lobby_left_enh_box.visible and main.hud._lobby_enh_btn != null,
+		"lobby_enhancement_subtab_toggles_cleanly"
+	)
+	main.hud._set_lobby_left_subtab("deck")
+
+	# Welcome modal reopenable via Guide button
+	main.hud.open_welcome_modal()
+	await process_frame
+	_assert(main.hud._welcome_overlay != null and main.hud._welcome_overlay.visible, "welcome_modal_opens_on_guide")
+	main.hud.dismiss_welcome_modal()
+	_assert(not main.hud._welcome_overlay.visible, "welcome_modal_dismisses_cleanly")
+
+	# ------------------------------------------------------------------
+	# 3. Playable 30s 6-Step Tutorial against Passive DUMMY_IDLE Dummy
+	# ------------------------------------------------------------------
+	main.start_tutorial()
+	await _tick_physics(6)
+	_assert(
+		main.is_tutorial_active()
+		and main.tutorial.current_step == 0
+		and main.enemy_ai.brain_mode == EnemyAIFighter.BrainMode.DUMMY_IDLE
+		and main.hud._tutorial_banner_panel != null
+		and main.hud._tutorial_banner_panel.visible,
+		"tutorial_starts_with_banner_and_idle_dummy",
+		"step=%d mode=%d" % [main.tutorial.current_step, int(main.enemy_ai.brain_mode)]
+	)
+
+	# Confirm dummy stays peaceful during 25 frames
+	var dummy_attacked := false
+	for _i in 25:
+		await physics_frame
+		if main.enemy_ai.state == FighterBase.State.ATTACK:
+			dummy_attacked = true
+	_assert(not dummy_attacked, "tutorial_dummy_never_attacks_player")
+
+	# Step 1 -> 2: Real Move + Dash via Godot input actions
+	Input.action_press("move_right")
+	Input.action_press("dash")
+	await _tick_physics(15)
+	Input.action_release("dash")
+	Input.action_release("move_right")
+	await _tick_physics(35)
+	_assert(main.tutorial.current_step == 1, "tutorial_step1_to_step2_move_dash", "step=%d" % main.tutorial.current_step)
+
+	# Step 2 -> 3: Real Weak C combo hits on DUMMY_IDLE
+	main.player.global_position = Vector3(0.0, 0.25, 0.0)
+	main.enemy_ai.global_position = Vector3(1.5, 0.25, 0.0)
+	main.player.facing_dir = Vector3.RIGHT
+	for _h in 3:
+		main.player.try_weak_attack()
+		await _tick_physics(12)
+	await _tick_physics(40)
+	_assert(main.tutorial.current_step == 2, "tutorial_step2_to_step3_weak_combo_3hits", "step=%d" % main.tutorial.current_step)
+
+	# Step 3 -> 4: Real Strong X hit on DUMMY_IDLE
+	main.player.state = FighterBase.State.IDLE
+	main.player.global_position = Vector3(0.0, 0.25, 0.0)
+	main.enemy_ai.global_position = Vector3(1.45, 0.25, 0.0)
+	main.player.facing_dir = Vector3.RIGHT
+	main.player.try_strong_attack()
+	await _tick_physics(45)
+	_assert(main.tutorial.current_step == 3, "tutorial_step3_to_step4_strong_attack", "step=%d" % main.tutorial.current_step)
+
+	# Step 4 -> 5: Real X+C Guard stance
+	main.player.state = FighterBase.State.IDLE
+	Input.action_press("attack_weak")
+	Input.action_press("attack_strong")
+	await _tick_physics(18)
+	Input.action_release("attack_weak")
+	Input.action_release("attack_strong")
+	await _tick_physics(38)
+	_assert(main.tutorial.current_step == 4, "tutorial_step4_to_step5_guard", "step=%d" % main.tutorial.current_step)
+
+	# Step 5 -> 6: Real Z Lock-On Skill (try_aim_weak)
+	main.player.state = FighterBase.State.IDLE
+	Input.action_press("skill_special")
+	main.player.try_aim_weak()
+	await _tick_physics(12)
+	Input.action_release("skill_special")
+	await _tick_physics(38)
+	_assert(main.tutorial.current_step == 5, "tutorial_step5_to_step6_lockon_skill", "step=%d" % main.tutorial.current_step)
+
+	# Step 6 -> Complete: Real Squad Tag Switch + Awakening
+	main.player.state = FighterBase.State.IDLE
+	main.player.try_tag_switch_mercenary(1)
+	await _tick_physics(12)
+	main.player.awakening_gauge = 100.0
+	main.player.try_activate_awakening()
+	await _tick_physics(45)
+	_assert(
+		main.tutorial.completed and not main.is_tutorial_active()
+		and main.hud._tutorial_complete_overlay != null and main.hud._tutorial_complete_overlay.visible,
+		"tutorial_step6_tag_and_awaken_completes_tutorial"
+	)
+
+	# ------------------------------------------------------------------
+	# 4. Beginner EASY AI Separation (NORMAL default untouched!)
+	# ------------------------------------------------------------------
+	var default_ai := EnemyAIFighter.new()
+	_assert(
+		default_ai.get_effective_difficulty() == EnemyAIFighter.Difficulty.NORMAL
+		and default_ai.get_easy_cooldown_range() == Vector2(1.8, 2.6),
+		"default_ai_remains_normal_with_easy_range_1_8_to_2_6"
+	)
+	default_ai.queue_free()
+
+	main.start_beginner_duel()
+	await _tick_physics(4)
+	_assert(
+		main.current_mode == MainGame.GameMode.DUEL_1V1
+		and main.selected_ai_difficulty == EnemyAIFighter.Difficulty.EASY
+		and main.enemy_ai.difficulty == EnemyAIFighter.Difficulty.EASY,
+		"beginner_duel_uses_easy_ai",
+		"diff=%d" % int(main.enemy_ai.difficulty)
+	)
+
+	# Waiting Room AI difficulty buttons + collapsed advanced URL + cold-start constant
+	main.hud.toggle_waiting_room()
+	await process_frame
+	_assert(
+		main.hud._room_ai_diff_btns.size() == 3
+		and main.hud._room_net_adv_box != null
+		and not main.hud._room_net_adv_box.visible,
+		"waiting_room_has_3_ai_diff_btns_and_hides_wss_url"
+	)
+	_assert(
+		NetManager.PUBLIC_COLD_START_BUDGET_SEC >= 65.0
+		and NetManager.build_share_url("ROOM", NetManager.DEFAULT_RELAY_URL).find("?room=ROOM") >= 0,
+		"multi_65s_cold_start_and_share_link_ready"
+	)
+
+	main.queue_free()
+	await process_frame
+	print("=== TUTORIAL AND BEGINNER UX VERIFY: %d passed, %d failed ===" % [_passed, _failed])
+	quit(0 if _failed == 0 else 1)

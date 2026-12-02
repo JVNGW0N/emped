@@ -254,6 +254,22 @@ func _run() -> void:
 	# 8) RemotePlayerFighter input / Awakening Stage 1 & 2 / Puppet smoothing checks
 	await _verify_remote_player_fighter()
 
+	# 9) Render 65s cold-start wakeup budget & friendly share link UX checks
+	_assert(
+		NetManager.PUBLIC_COLD_START_BUDGET_SEC >= 65.0 and p1.get_cold_start_budget_sec() >= 65.0,
+		"render_cold_start_budget_65s",
+		"budget=%.1f retries=%d timeout=%.1f" % [NetManager.PUBLIC_COLD_START_BUDGET_SEC, NetManager.PUBLIC_MAX_RETRIES, NetManager.PUBLIC_CONNECT_TIMEOUT_SEC]
+	)
+	_assert(
+		NetManager.can_retry_cold_start(30.0, 2) and not NetManager.can_retry_cold_start(70.0, 2),
+		"cold_start_retry_window_respects_budget"
+	)
+	_assert(
+		NetManager.build_share_url("W7UX", NetManager.DEFAULT_RELAY_URL).find("?room=W7UX") >= 0,
+		"share_url_contains_room_query",
+		"url=%s" % NetManager.build_share_url("W7UX", NetManager.DEFAULT_RELAY_URL)
+	)
+
 	for nm in [p1, p2, p3, p4, browser, extra]:
 		nm.disconnect_room(false)
 	print("=== MULTIPLAYER VERIFY: %d passed, %d failed ===" % [_passed, _failed])

@@ -21,21 +21,27 @@ enum GameMode {
 @onready var hud: GameHUD = $UI
 
 const MAX_CHALLENGE_WAVES := 4
+const TUTORIAL_DONE_FLAG_PATH := "user://emped_tutorial_done.flag"
 const RIG_DISPATCHER := preload("res://scripts/rig/rig_dispatcher.gd")
 const CUSTOM_LAB := preload("res://scripts/custom_fighter_lab.gd")
+const TUTORIAL_DIR_SCRIPT := preload("res://scripts/tutorial_director.gd")
 
 var net: NetManager
 var bgm: BgmManager
 var pve: PveManager
 var progression: ProgressionManager
+var tutorial: TutorialDirector = null
 var active_custom_lab_config: Dictionary = {}
 var current_mode: GameMode = GameMode.HQ_TRAINING
 var selected_stage: ArenaBuilder.StageId = ArenaBuilder.StageId.SKY_ARENA
+var selected_ai_difficulty: EnemyAIFighter.Difficulty = EnemyAIFighter.Difficulty.NORMAL
 var selected_pve_chapter_id: String = "ch1_pirate_raid"
 var selected_pve_raid_id: String = "raid_ch2_kaido_descent"
 var match_stocks: int = 3
 var items_enabled: bool = true
 var dummy_mode: EnemyAIFighter.BrainMode = EnemyAIFighter.BrainMode.DUMMY_IDLE
+var _tutorial_active: bool = false
+var _entering_tutorial: bool = false
 var challenge_wave: int = 1
 var challenge_score: int = 0
 var _challenge_start_ms: int = 0
@@ -124,11 +130,23 @@ func _ready() -> void:
 	player.guard_crushed.connect(_on_guard_crushed)
 	enemy_ai.guard_crushed.connect(_on_guard_crushed)
 
+	tutorial = TUTORIAL_DIR_SCRIPT.new()
+	tutorial.name = "TutorialDirector"
+	add_child(tutorial)
+	tutorial.state_changed.connect(_on_tutorial_state_changed)
+	tutorial.tutorial_completed.connect(_on_tutorial_completed)
+	tutorial.tutorial_stopped.connect(_on_tutorial_stopped)
+
 	_local_hud_fighter = player
 	hud.bind_main(self)
 	_enhance_podium_viewports()
 	progression.currencies_changed.emit(progression.get_currencies())
-	start_mode(GameMode.HQ_TRAINING)
+	if NetManager.get_web_query_param("room").strip_edges() != "":
+		start_mode(GameMode.HQ_TRAINING)
+	elif should_auto_start_tutorial():
+		start_tutorial()
+	else:
+		start_mode(GameMode.HQ_TRAINING)
 
 func _is_pve_mode(mode: GameMode = current_mode) -> bool:
 	return mode in [GameMode.CHALLENGE, GameMode.TOWER, GameMode.RAID]
@@ -189,6 +207,81 @@ func set_menu_open(is_open: bool) -> void:
 	_menu_open = is_open
 	player.input_blocked = is_open
 	_sync_bgm()
+
+func should_auto_start_tutorial(ignore_headless: bool = false, flag_path: String = TUTORIAL_DONE_FLAG_PATH) -> bool:
+	if not ignore_headless and DisplayServer.get_name() == "headless":
+		return false
+	if NetManager.get_web_query_param("room").strip_edges() != "":
+		return false
+	return not FileAccess.file_exists(flag_path)
+
+func mark_tutorial_done(flag_path: String = TUTORIAL_DONE_FLAG_PATH, write_in_headless: bool = false) -> void:
+	if DisplayServer.get_name() == "headless" and not write_in_headless:
+		return
+	var f := FileAccess.open(flag_path, FileAccess.WRITE)
+	if f != null:
+		f.store_string("1\n")
+		f.close()
+
+func is_tutorial_active() -> bool:
+	return _tutorial_active and tutorial != null and tutorial.active
+
+func set_ai_difficulty(diff: EnemyAIFighter.Difficulty) -> void:
+	selected_ai_difficulty = diff
+
+func start_beginner_duel() -> void:
+	selected_ai_difficulty = EnemyAIFighter.Difficulty.EASY
+	selected_stage = ArenaBuilder.StageId.SKY_ARENA
+	if hud != null:
+		hud.close_all_modals()
+	start_mode(GameMode.DUEL_1V1)
+
+func start_tutorial() -> void:
+	_entering_tutorial = true
+	_tutorial_active = true
+	selected_stage = ArenaBuilder.StageId.SKY_ARENA
+	dummy_mode = EnemyAIFighter.BrainMode.DUMMY_IDLE
+	active_custom_lab_config = {}
+	if hud != null:
+		hud.close_all_modals()
+	start_mode(GameMode.HQ_TRAINING)
+	_entering_tutorial = false
+	if is_instance_valid(enemy_ai):
+		enemy_ai.set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
+		enemy_ai.fighter_name = "훈련 더미 (반격 안 함)"
+	player.training_infinite_mp = true
+	if tutorial != null:
+		tutorial.start_tutorial(player, enemy_ai)
+	if hud != null:
+		hud.refresh_mode_ui()
+
+func skip_tutorial(open_lobby: bool = true) -> void:
+	mark_tutorial_done()
+	_tutorial_active = false
+	if tutorial != null and tutorial.active:
+		tutorial.stop_tutorial(false)
+	if is_instance_valid(enemy_ai) and current_mode == GameMode.HQ_TRAINING:
+		enemy_ai.fighter_name = "연습 샌드백"
+		enemy_ai.set_brain_mode(dummy_mode)
+	if hud != null:
+		hud.refresh_mode_ui()
+		if open_lobby:
+			hud.show_lobby()
+
+func _on_tutorial_state_changed(info: Dictionary) -> void:
+	if hud != null and hud.has_method("on_tutorial_state_changed"):
+		hud.on_tutorial_state_changed(info)
+
+func _on_tutorial_completed(elapsed_sec: float) -> void:
+	mark_tutorial_done()
+	_tutorial_active = false
+	if hud != null and hud.has_method("on_tutorial_completed"):
+		hud.on_tutorial_completed(elapsed_sec)
+
+func _on_tutorial_stopped() -> void:
+	_tutorial_active = false
+	if hud != null:
+		hud.refresh_mode_ui()
 
 func cycle_dummy_mode() -> EnemyAIFighter.BrainMode:
 	match dummy_mode:
@@ -356,9 +449,14 @@ func start_custom_lab_test(cfg: Dictionary, mode: GameMode = GameMode.HQ_TRAININ
 
 func start_mode(mode: GameMode) -> void:
 	# If currently Host of a multi-player room, launch online match for everyone!
-	if net != null and net.is_host() and net.peers.size() >= 2 and not _is_pve_mode(mode):
+	if not _entering_tutorial and net != null and net.is_host() and net.peers.size() >= 2 and not _is_pve_mode(mode):
 		start_online_match(mode)
 		return
+
+	if not _entering_tutorial and _tutorial_active:
+		_tutorial_active = false
+		if tutorial != null and tutorial.active:
+			tutorial.stop_tutorial(false)
 
 	_pve_awaiting_buff = false
 	_pve_reward_granted = false
@@ -408,7 +506,7 @@ func start_mode(mode: GameMode) -> void:
 		enemy_ai.apply_style(CharacterStyleData.StyleId.AI_ENEMY, true)
 		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
 		enemy_ai.fighter_name = "AI 에이스"
-		enemy_ai.set_difficulty(EnemyAIFighter.Difficulty.NORMAL)
+		enemy_ai.set_difficulty(selected_ai_difficulty)
 		enemy_ai.set_boss_wave(0)
 		enemy_ai.set_brain_mode(EnemyAIFighter.BrainMode.FIGHT)
 	elif mode == GameMode.FFA_4P:
@@ -416,7 +514,7 @@ func start_mode(mode: GameMode) -> void:
 		enemy_ai.apply_style(CharacterStyleData.get_mercenary_native_style(int(CharacterStyleData.AccessoryId.LOL_YASUO)) as CharacterStyleData.StyleId, true)
 		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.LOL_YASUO)
 		enemy_ai.fighter_name = "AI 야스오"
-		enemy_ai.set_difficulty(EnemyAIFighter.Difficulty.NORMAL)
+		enemy_ai.set_difficulty(selected_ai_difficulty)
 		enemy_ai.set_boss_wave(0)
 		enemy_ai.set_brain_mode(EnemyAIFighter.BrainMode.FIGHT)
 
@@ -429,7 +527,7 @@ func start_mode(mode: GameMode) -> void:
 		enemy_ai.apply_style(CharacterStyleData.get_mercenary_native_style(int(CharacterStyleData.AccessoryId.OP_SHANKS)) as CharacterStyleData.StyleId, true)
 		enemy_ai.equip_accessory(CharacterStyleData.AccessoryId.OP_SHANKS)
 		enemy_ai.fighter_name = "[RED] 샹크스"
-		enemy_ai.set_difficulty(EnemyAIFighter.Difficulty.NORMAL)
+		enemy_ai.set_difficulty(selected_ai_difficulty)
 		enemy_ai.set_boss_wave(0)
 		enemy_ai.set_brain_mode(EnemyAIFighter.BrainMode.FIGHT)
 
@@ -744,7 +842,7 @@ func _spawn_bot(bot_name: String, st_id: CharacterStyleData.StyleId, acc_id: Cha
 	bot.stats_changed.connect(_on_any_fighter_stats_changed)
 	add_child(bot)
 	bot.fighter_name = bot_name
-	bot.set_difficulty(EnemyAIFighter.Difficulty.NORMAL)
+	bot.set_difficulty(selected_ai_difficulty)
 	bot.set_boss_wave(0)
 	bot.set_brain_mode(EnemyAIFighter.BrainMode.FIGHT)
 	_extra_fighters.append(bot)

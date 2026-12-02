@@ -132,6 +132,14 @@ static var _style_cache: Dictionary = {}
 static var _acc_cache: Dictionary = {}
 static var _flagship_cache: Dictionary = {}
 static var _ext_combo_cache: Dictionary = {}
+static var _awakened_scripts_cache: Dictionary = {}
+static var _awakened_moves_cache: Dictionary = {}
+
+const _AWAKENED_MODULE_PATHS: Array[String] = [
+	"res://scripts/awakening_moves_lol_orig.gd",
+	"res://scripts/awakening_moves_onepiece.gd",
+	"res://scripts/awakening_moves_naruto.gd",
+]
 
 static func is_flagship_accessory(acc_id: AccessoryId) -> bool:
 	return acc_id in [
@@ -947,6 +955,95 @@ static func get_awakening_info(acc_id: AccessoryId) -> Dictionary:
 			return {"form": "haki_emperor", "title": "패왕 중력 각성!!", "color": Color(0.26, 0.86, 1.0)}
 		_:
 			return {"form": "haki_emperor", "title": "오버드라이브 각성!!", "color": Color(0.20, 0.90, 1.0)}
+
+static func _load_awakened_module(path: String) -> Variant:
+	if _awakened_scripts_cache.has(path):
+		return _awakened_scripts_cache[path]
+	if not ResourceLoader.exists(path):
+		return null
+	var scr: Variant = load(path)
+	if scr != null:
+		_awakened_scripts_cache[path] = scr
+	return scr
+
+static func get_awakened_moves(acc_id: int) -> Dictionary:
+	if _awakened_moves_cache.has(acc_id):
+		return _awakened_moves_cache[acc_id]
+	for path in _AWAKENED_MODULE_PATHS:
+		var mod: Variant = _load_awakened_module(path)
+		if mod != null and mod.has_method("get_awakened_moves"):
+			var moves: Dictionary = mod.get_awakened_moves(acc_id)
+			if not moves.is_empty():
+				_awakened_moves_cache[acc_id] = moves
+				return moves
+	return {}
+
+static func get_loaded_awakened_accessory_ids() -> Array[int]:
+	var ids: Array[int] = []
+	for a_id in get_all_accessory_ids():
+		if not get_awakened_moves(int(a_id)).is_empty():
+			ids.append(int(a_id))
+	return ids
+
+static func _get_normal_special_labels(acc_id: int) -> Dictionary:
+	match acc_id:
+		AccessoryId.FLAME_GAUNTLET:
+			return {"a_s": "화권 (火拳)!", "a_b": "염계 · 화염 기둥!", "a_x": "염제 (大炎帝)!", "d_x": "이럽션 브레이크!", "j_x": "메테오 크래시!"}
+		AccessoryId.CYBER_BLADE:
+			return {"a_s": "사이버 대거 2연사!", "a_b": "크로스 레이저!", "a_x": "사이버 검기 참격", "d_x": "플래시 팬텀 일섬!", "j_x": "사이버 레인!"}
+		AccessoryId.GRAVITY_HAMMER:
+			return {"a_s": "중력장 끌어당기기!", "a_b": "그라비티 스매시!", "a_x": "그라비티 크러시!", "d_x": "해머 사이클론!", "j_x": "메테오 해머!"}
+		AccessoryId.LIGHTNING_CLAW:
+			return {"a_s": "비뢰신 · 순간이동 습격!", "a_b": "치도리 · 뇌절 관통!", "a_x": "기린 낙뢰!", "d_x": "뇌전 섬광 돌진!", "j_x": "천뢰 · 기린 낙하!"}
+		AccessoryId.WIND_KATANA:
+			return {"a_s": "삼도류 · 108번뇌봉!", "a_b": "삼도류 · 용권(龍卷)!", "a_x": "삼도류 오의 · 삼천세계!", "d_x": "아수라 · 일무은!", "j_x": "삼도류 · 호랑이 사냥!"}
+		AccessoryId.RUBBER_FIST:
+			return {"a_s": "고무고무 피스톨!", "a_b": "고무고무 바주카!", "a_x": "고무고무 제트 개틀링!", "d_x": "기어2 제트 블릿!", "j_x": "고무고무 거인 도끼!"}
+		AccessoryId.RASENGAN_SCROLL:
+			return {"a_s": "그림자 분신 연격!", "a_b": "나선환 (螺旋丸)!", "a_x": "풍둔 · 나선수리검!", "d_x": "선법 · 대옥 나선환!", "j_x": "대옥 나선환 강하!"}
+		AccessoryId.ADMIRAL_MAGMA:
+			return {"a_s": "명구 (冥狗)!", "a_b": "대분화 (大噴火)!", "a_x": "유성화산 (流星火山)!", "d_x": "명구 (冥狗) · 용암 쇄도!", "j_x": "용암 유성 강하!"}
+		AccessoryId.ADMIRAL_ICE:
+			return {"a_s": "아이스 파르티잔 5연창!", "a_b": "아이스 타임 (빙결)!", "a_x": "아이스 에이지 (氷河時代)!", "d_x": "아이스 타임 캡슐 쇄도!", "j_x": "빙하 강하!"}
+		AccessoryId.ADMIRAL_LIGHT:
+			return {"a_s": "야타의 거울 · 광속 킥!", "a_b": "천총운검 (天叢雲劍)!", "a_x": "야사카니의 곡옥!", "d_x": "빛의 속도로 차여본 적 있나?", "j_x": "팔척경 곡옥 폭격!"}
+		AccessoryId.OP_LAW:
+			return {"a_s": "ROOM · 샴블즈!", "a_b": "라디오 나이프!", "a_x": "ROOM · 감마 나이프!", "d_x": "인젝션 샷 (Injection Shot)!", "j_x": "ROOM · 택트 (TAKT) 낙하!"}
+		AccessoryId.OP_SHANKS:
+			return {"a_s": "패기 섬광참!", "a_b": "패왕색 위압!", "a_x": "신피 (神避 · 카무사리)!", "d_x": "그리폰 패기 일섬!", "j_x": "패왕의 천격!"}
+		AccessoryId.NARUTO_ITACHI:
+			return {"a_s": "화둔 · 호화구의 술!", "a_b": "아마테라스 (흑염)!", "a_x": "스사노오 · 토츠카의 검!", "d_x": "환술 · 까마귀 섬광 베기!", "j_x": "카라스 분신 · 아마테라스!"}
+		AccessoryId.NARUTO_PAIN:
+			return {"a_s": "만상천인 (끌어당기기)!", "a_b": "신라천정 (神羅天征)!", "a_x": "지폭천성 (地爆天星)!", "d_x": "수라도 · 로켓 돌진!", "j_x": "천도 · 신라천정 강하!"}
+		AccessoryId.LOL_YASUO:
+			return {"a_s": "강철 폭풍 (회오리)!", "a_b": "질풍검 관통!", "a_x": "최후의 숨결 (Last Breath)!", "d_x": "질풍 돌진 베기!", "j_x": "질풍검 · 에어블레이드!"}
+		AccessoryId.LOL_LEESIN:
+			return {"a_s": "음파 (Sonic Wave)!", "a_b": "폭풍 · 무력화!", "a_x": "용의 분노 (Dragon's Rage)!", "d_x": "방호 · 폭풍 연격!", "j_x": "공명의 일격 · 강하!"}
+		AccessoryId.LOL_ZED:
+			return {"a_s": "예리한 표창 3연발!", "a_b": "그림자 베기!", "a_x": "죽음의 표식 (Death Mark)!", "d_x": "살아있는 그림자 일섬!", "j_x": "그림자 분신 급습!"}
+		AccessoryId.LOL_LUX:
+			return {"a_s": "빛의 속박!", "a_b": "광휘의 특이점!", "a_x": "최후의 섬광 (Final Spark)!", "d_x": "광채 섬광 돌진!", "j_x": "광휘의 폭발 강하!"}
+		AccessoryId.OP_KAIDO:
+			return {"a_s": "열식 보로 브레스!", "a_b": "괴풍 (Demolition Gust)!", "a_x": "화룡대거 (火龍大炬) · 승룡화염!", "d_x": "인수형 · 고우세이 라그나라쿠!", "j_x": "괴풍 (壊風) · 용권!"}
+	return {"a_s": "견제 필살기", "a_b": "강력 브레이크", "a_x": "초필살기", "d_x": "대시 필살기", "j_x": "공중 필살기"}
+
+static func get_active_special_labels(acc_id: int, is_awakened: bool) -> Dictionary:
+	var base := _get_normal_special_labels(acc_id)
+	if not is_awakened:
+		return base.duplicate()
+	var awk_moves := get_awakened_moves(acc_id)
+	var out: Dictionary = {}
+	for slot in ["a_s", "a_b", "a_x", "d_x", "j_x"]:
+		var lbl := ""
+		if awk_moves.has(slot) and awk_moves[slot] is Dictionary:
+			var mv: Dictionary = awk_moves[slot]
+			lbl = str(mv.get("label", mv.get("name", "")))
+		if lbl == "":
+			lbl = "[각성] " + str(base.get(slot, slot))
+		elif not lbl.begins_with("[각성]"):
+			lbl = "[각성] " + lbl
+		out[slot] = lbl
+	return out
 
 static func _make_move(
 	id: String,

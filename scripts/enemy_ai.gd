@@ -137,7 +137,7 @@ func _reset_ai_runtime_state(reset_awakening_flags: bool) -> void:
 	_ai_dash_want = false
 	_ai_aim_hold_active = false
 	_ai_guard_timer = 0.0
-	_ai_attack_cooldown = 0.70
+	_ai_attack_cooldown = 1.60 if get_effective_difficulty() == Difficulty.EASY else 0.70
 	_ai_combo_remaining = 0
 	_ai_combo_step_timer = 0.0
 	_ai_combo_finish_strong = false
@@ -276,6 +276,14 @@ func _resolve_effective_difficulty(eff_wave: int) -> Difficulty:
 	return difficulty
 
 
+func get_effective_difficulty() -> Difficulty:
+	return _resolve_effective_difficulty(get_effective_boss_wave())
+
+
+func get_easy_cooldown_range() -> Vector2:
+	return Vector2(1.8, 2.6)
+
+
 func get_difficulty_profile() -> Dictionary:
 	var eff_wave := get_effective_boss_wave()
 	var eff_diff := _resolve_effective_difficulty(eff_wave)
@@ -285,20 +293,22 @@ func get_difficulty_profile() -> Dictionary:
 	match eff_diff:
 		Difficulty.EASY:
 			base = {
-				"reaction_delay": 0.21,
-				"ukemi_delay": 0.17,
-				"decision_cd_mult": 1.35,
-				"guard_prob": 0.22,
-				"proj_guard_prob": 0.28,
-				"guard_counter_prob": 0.15,
-				"ukemi_prob": 0.25,
-				"dash_ambush_prob": 0.22,
-				"special_aggression": 0.14,
-				"aim_skill_prob": 0.16,
-				"charge_break_prob": 0.12,
-				"combo_extend_rate": 0.40,
-				"spacing_prob": 0.22,
-				"chase_followup_prob": 0.18,
+				"reaction_delay": 0.28,
+				"ukemi_delay": 0.24,
+				"decision_cd_mult": 2.15,
+				"attack_cd_min": 1.8,
+				"attack_cd_max": 2.6,
+				"guard_prob": 0.15,
+				"proj_guard_prob": 0.20,
+				"guard_counter_prob": 0.08,
+				"ukemi_prob": 0.18,
+				"dash_ambush_prob": 0.08,
+				"special_aggression": 0.10,
+				"aim_skill_prob": 0.12,
+				"charge_break_prob": 0.06,
+				"combo_extend_rate": 0.28,
+				"spacing_prob": 0.55,
+				"chase_followup_prob": 0.10,
 				"allow_hp50_awaken": false,
 			}
 		Difficulty.HARD:
@@ -363,7 +373,9 @@ func get_difficulty_profile() -> Dictionary:
 		"wave": eff_wave,
 		"reaction_delay": clampf(float(base["reaction_delay"]) / spd, 0.02, 0.50),
 		"ukemi_delay": clampf(float(base["ukemi_delay"]) / spd, 0.02, 0.35),
-		"decision_cd_mult": clampf(float(base["decision_cd_mult"]) / sqrt(spd), 0.38, 2.2),
+		"decision_cd_mult": clampf(float(base["decision_cd_mult"]) / sqrt(spd), 0.38, 2.6),
+		"attack_cd_min": float(base.get("attack_cd_min", 0.0)),
+		"attack_cd_max": float(base.get("attack_cd_max", 0.0)),
 		"guard_prob": clampf(float(base["guard_prob"]) + prob_bias, 0.05, 0.94),
 		"proj_guard_prob": clampf(float(base["proj_guard_prob"]) + prob_bias, 0.05, 0.96),
 		"guard_counter_prob": clampf(float(base["guard_counter_prob"]) + prob_bias, 0.05, 0.95),
@@ -839,8 +851,12 @@ func _update_ai_brain(delta: float) -> void:
 					_ai_combo_finish_strong = false
 				else:
 					try_weak_attack()
-				if _ai_combo_remaining == 0 and randf() < float(prof["spacing_prob"]) * 0.65 and _ai_spacing_cd <= 0.0:
-					_enter_spacing(randf_range(0.35, 0.60))
+				if _ai_combo_remaining == 0 and _ai_spacing_cd <= 0.0:
+					if int(prof["difficulty"]) == int(Difficulty.EASY):
+						_ai_attack_cooldown = _scale_attack_cooldown(1.0, prof)
+						_enter_spacing(randf_range(0.85, 1.35))
+					elif randf() < float(prof["spacing_prob"]) * 0.65:
+						_enter_spacing(randf_range(0.35, 0.60))
 			return
 
 	# 13) Wave 3 Boss Fair Recovery Window (brief readable punish window after big boss patterns)
@@ -896,7 +912,9 @@ func _update_ai_brain(delta: float) -> void:
 
 	# 19) Mid-Range Aimed Skills & Ranged Pressure (3.2m - aim_range)
 	var max_aim_r := minf(get_aim_range(), 11.5)
-	if not is_test_pacified and _ai_neutral_stall_timer >= 1.2 and is_on_floor() and state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE, State.GUARD]:
+	var is_easy_mode := (int(prof["difficulty"]) == int(Difficulty.EASY))
+	var stall_threshold := 3.2 if is_easy_mode else 1.2
+	if not is_test_pacified and _ai_neutral_stall_timer >= stall_threshold and (not is_easy_mode or _ai_attack_cooldown <= 0.15) and is_on_floor() and state in [State.IDLE, State.MOVE, State.DASH, State.BRAKE, State.GUARD]:
 		_ai_spacing_timer = 0.0
 		try_guard(false)
 		_ai_attack_cooldown = minf(_ai_attack_cooldown, 0.05)
@@ -975,12 +993,13 @@ func _update_ai_brain(delta: float) -> void:
 	if eff_wave == 3 and is_escort_unit() and flat_dist > 2.3:
 		move_goal_dir = _compute_escort_flank_dir(active_target, dir_to_target, flat_dist)
 
-	var desired_stop := ZONER_PREF_MIN if _is_zoner_archetype() else 1.65
+	var desired_stop := ZONER_PREF_MIN if _is_zoner_archetype() else (2.05 if is_easy_mode else 1.65)
+	var dash_chase_thresh := 7.5 if is_easy_mode else DASH_CHASE_DIST
 	if flat_dist > desired_stop:
 		ai_state = AIState.CHASE
 		var safe_desired := _make_cliff_safe_dir(move_goal_dir, 1.6, 1.4)
 		var near_edge_ahead := ArenaBuilder.is_position_near_open_edge(global_position + move_goal_dir * 1.8, 1.5)
-		if not near_edge_ahead and flat_dist >= DASH_CHASE_DIST and is_on_floor():
+		if not near_edge_ahead and flat_dist >= dash_chase_thresh and is_on_floor():
 			_ai_dash_want = true
 		else:
 			_ai_dash_want = false
@@ -1190,7 +1209,7 @@ func _execute_dash_strike(
 		_ai_move_dir = Vector3.ZERO
 		try_special_skill()
 		_ai_dash_want = false
-		_ai_attack_cooldown = 1.20 * cd_mult
+		_ai_attack_cooldown = _scale_attack_cooldown(1.20, prof)
 		return true
 
 	# Dash Strong (high chance vs guarding opponent to break/pressure guard)
@@ -1200,7 +1219,7 @@ func _execute_dash_strike(
 		_ai_move_dir = Vector3.ZERO
 		try_strong_attack()
 		_ai_dash_want = false
-		_ai_attack_cooldown = 1.05 * cd_mult
+		_ai_attack_cooldown = _scale_attack_cooldown(1.05, prof)
 		return true
 
 	# Dash Weak (fast gap-close starter)
@@ -1208,7 +1227,7 @@ func _execute_dash_strike(
 	_ai_move_dir = Vector3.ZERO
 	try_weak_attack()
 	_ai_dash_want = false
-	_ai_attack_cooldown = 0.82 * cd_mult
+	_ai_attack_cooldown = _scale_attack_cooldown(0.82, prof)
 	return true
 
 
@@ -1301,6 +1320,14 @@ func _try_boss_wave3_pattern(
 	return false
 
 
+func _scale_attack_cooldown(base_sec: float, prof: Dictionary) -> float:
+	if int(prof.get("difficulty", Difficulty.NORMAL)) == int(Difficulty.EASY):
+		var cd_min := float(prof.get("attack_cd_min", 1.8))
+		var cd_max := float(prof.get("attack_cd_max", 2.6))
+		return randf_range(cd_min, cd_max)
+	return base_sec * float(prof.get("decision_cd_mult", 1.0))
+
+
 func _execute_midrange_skill(
 	active_target: FighterBase,
 	dir_to_target: Vector3,
@@ -1324,20 +1351,20 @@ func _execute_midrange_skill(
 			_ai_move_dir = _make_cliff_safe_dir(dir_to_target, 1.5, 1.4)
 			_ai_dash_want = false
 			try_jump()
-			_ai_attack_cooldown = 1.25 * cd_mult
+			_ai_attack_cooldown = _scale_attack_cooldown(1.25, prof)
 			return true
 		else:
 			_execute_aimed_attack(active_target, "aim_special")
-			_ai_attack_cooldown = 1.35 * cd_mult
+			_ai_attack_cooldown = _scale_attack_cooldown(1.35, prof)
 			return true
 
 	if mp >= 16.0 and (active_target.state == State.GUARD or roll < 0.48):
 		_execute_aimed_attack(active_target, "aim_strong")
-		_ai_attack_cooldown = 1.15 * cd_mult
+		_ai_attack_cooldown = _scale_attack_cooldown(1.15, prof)
 		return true
 	elif mp >= 12.0:
 		_execute_aimed_attack(active_target, "aim_weak")
-		_ai_attack_cooldown = 0.95 * cd_mult
+		_ai_attack_cooldown = _scale_attack_cooldown(0.95, prof)
 		return true
 
 	return false
@@ -1355,14 +1382,15 @@ func _execute_close_range_offense(
 	_update_visual_facing()
 	_ai_move_dir = Vector3.ZERO
 	_ai_dash_want = false
+	var is_easy := (int(prof.get("difficulty", Difficulty.NORMAL)) == int(Difficulty.EASY))
 	var sp_cost: float = float(accessory_cfg.get("mp_cost", 25.0))
 
 	# Anti-Guard Tactics: Grab or Charge Guard-Break!
 	if active_target.state == State.GUARD:
-		if flat_dist <= GRAB_RADIUS and is_on_floor() and randf() < 0.48:
+		if flat_dist <= GRAB_RADIUS and is_on_floor() and randf() < (0.14 if is_easy else 0.48):
 			if try_grab():
 				ai_state = AIState.ATTACK
-				_ai_attack_cooldown = 1.10 * cd_mult
+				_ai_attack_cooldown = _scale_attack_cooldown(1.10, prof)
 				return true
 		if can_start_charge_strong() and randf() < float(prof["charge_break_prob"]):
 			_begin_charge_break(dir_to_target)
@@ -1373,7 +1401,7 @@ func _execute_close_range_offense(
 	if mp >= sp_cost and randf() < sp_chance:
 		ai_state = AIState.ATTACK
 		try_special_skill()
-		_ai_attack_cooldown = 1.35 * cd_mult
+		_ai_attack_cooldown = _scale_attack_cooldown(1.35, prof)
 		return true
 
 	# Occasional Charge Guard-Break mixup on HARD / BOSS
@@ -1386,19 +1414,21 @@ func _execute_close_range_offense(
 	var roll := randf()
 	if roll < 0.68:
 		var extra_hits := 0
-		if eff_wave == 1:
+		if is_easy or eff_wave == 1:
 			extra_hits = 1 if randf() < float(prof["combo_extend_rate"]) else 0
 		else:
 			if randf() < float(prof["combo_extend_rate"]):
 				extra_hits = 2 if randf() < float(prof["combo_extend_rate"]) else 1
 		_ai_combo_remaining = extra_hits
-		_ai_combo_finish_strong = extra_hits >= 1 and randf() < float(prof["combo_extend_rate"]) * 0.65
-		_ai_combo_step_timer = clampf(0.24 * cd_mult, 0.14, 0.30)
+		_ai_combo_finish_strong = (not is_easy) and extra_hits >= 1 and randf() < float(prof["combo_extend_rate"]) * 0.65
+		_ai_combo_step_timer = clampf(0.28 if is_easy else (0.24 * cd_mult), 0.14, 0.34)
 		try_weak_attack()
-		_ai_attack_cooldown = (0.95 if eff_wave != 1 else 1.30) * cd_mult
+		_ai_attack_cooldown = _scale_attack_cooldown(0.95 if (not is_easy and eff_wave != 1) else 1.30, prof)
 	else:
 		try_strong_attack()
-		_ai_attack_cooldown = (1.05 if eff_wave != 1 else 1.40) * cd_mult
+		_ai_attack_cooldown = _scale_attack_cooldown(1.05 if (not is_easy and eff_wave != 1) else 1.40, prof)
+		if is_easy and _ai_spacing_cd <= 0.0:
+			_enter_spacing(randf_range(0.85, 1.30))
 	return true
 
 

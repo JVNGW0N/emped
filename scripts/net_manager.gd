@@ -24,10 +24,11 @@ const DEFAULT_RELAY_URL := PUBLIC_RELAY_URL
 const WEB_GAME_URL := "https://emped-team.github.io/emped/"
 
 const PING_INTERVAL_SEC := 2.0
-const PUBLIC_CONNECT_TIMEOUT_SEC := 14.0
+const PUBLIC_CONNECT_TIMEOUT_SEC := 16.0
 const LOCAL_CONNECT_TIMEOUT_SEC := 5.0
-const PUBLIC_MAX_RETRIES := 3
-const WARMUP_COOLDOWN_MS := 60000
+const PUBLIC_MAX_RETRIES := 8
+const PUBLIC_COLD_START_BUDGET_SEC := 65.0
+const WARMUP_COOLDOWN_MS := 12000
 
 var ws: WebSocketPeer = null
 var relay_url: String = DEFAULT_RELAY_URL
@@ -52,6 +53,8 @@ var _connect_elapsed: float = 0.0
 var _waking_notified: bool = false
 var _retry_count: int = 0
 var _retry_delay_timer: float = 0.0
+var _public_attempt_start_ms: int = 0
+var _last_countdown_sec: int = -1
 var _ping_accum: float = 0.0
 var _ping_seq: int = 0
 var _last_warmup_ms: int = -WARMUP_COOLDOWN_MS
@@ -167,6 +170,8 @@ func request_room_list(url: String = "", mode_filter: String = "") -> void:
 	relay_url = norm
 	_pending_action = {"t": "list_rooms", "mode": mode_filter}
 	_retry_count = 0
+	_public_attempt_start_ms = Time.get_ticks_msec()
+	_last_countdown_sec = -1
 	_connect_ws()
 
 func _http_fetch_room_list(norm_url: String, mode_filter: String = "") -> void:
@@ -219,6 +224,8 @@ func create_room(
 	relay_url = norm
 	_pending_action = payload
 	_retry_count = 0
+	_public_attempt_start_ms = Time.get_ticks_msec()
+	_last_countdown_sec = -1
 	_connect_ws()
 
 func join_room(url: String, code: String, player_name: String) -> void:
@@ -242,6 +249,8 @@ func join_room(url: String, code: String, player_name: String) -> void:
 	relay_url = norm
 	_pending_action = payload
 	_retry_count = 0
+	_public_attempt_start_ms = Time.get_ticks_msec()
+	_last_countdown_sec = -1
 	_connect_ws()
 
 func disconnect_room(emit_signal: bool = true) -> void:
@@ -254,6 +263,8 @@ func disconnect_room(emit_signal: bool = true) -> void:
 	_was_open = false
 	_connect_elapsed = 0.0
 	_waking_notified = false
+	_public_attempt_start_ms = 0
+	_last_countdown_sec = -1
 	_pending_action = {}
 	_ping_accum = 0.0
 	current_ping_ms = -1
@@ -360,6 +371,29 @@ func send_to_peer(target_id: int, data: Dictionary) -> void:
 func _cancel_retry() -> void:
 	_retry_delay_timer = 0.0
 	_retry_count = 0
+	_last_countdown_sec = -1
+
+func _get_public_attempt_elapsed_sec() -> float:
+	if _public_attempt_start_ms <= 0:
+		return _connect_elapsed
+	return maxf(0.0, float(Time.get_ticks_msec() - _public_attempt_start_ms) / 1000.0)
+
+static func get_cold_start_budget_sec() -> float:
+	return PUBLIC_COLD_START_BUDGET_SEC
+
+static func can_retry_cold_start(elapsed_sec: float, retry_count: int) -> bool:
+	return elapsed_sec < PUBLIC_COLD_START_BUDGET_SEC and retry_count < 24
+
+func _emit_public_waking_countdown() -> void:
+	if _is_local_url(relay_url):
+		return
+	var total_sec := int(floor(_get_public_attempt_elapsed_sec()))
+	if total_sec < 2 or total_sec == _last_countdown_sec:
+		return
+	_last_countdown_sec = total_sec
+	_waking_notified = true
+	_set_connection_state("waking")
+	status_changed.emit("무료 멀티 서버 깨우는 중... (최대 40초 소요, 잠시만 기다려주세요! · %d초)" % total_sec)
 
 func _connect_ws() -> void:
 	if not _is_local_url(relay_url):
@@ -372,16 +406,21 @@ func _connect_ws() -> void:
 	if err != OK:
 		ws = null
 		_set_connection_state("error")
-		status_changed.emit("중계 서버 연결 실패 (%s)" % relay_url)
+		status_changed.emit("멀티 서버 연결 실패. 잠시 후 다시 시도해 주세요.")
 		return
 	_was_open = false
 	_connect_elapsed = 0.0
 	_waking_notified = false
 	_set_connection_state("connecting")
+	var is_local := _is_local_url(relay_url)
 	if _retry_count > 0:
-		status_changed.emit("중계 서버 재접속 중... (%d/%d)" % [_retry_count, PUBLIC_MAX_RETRIES])
+		if is_local:
+			status_changed.emit("로컬 멀티 서버 재접속 중... (%d)" % _retry_count)
+		else:
+			var elapsed_s := int(floor(_get_public_attempt_elapsed_sec()))
+			status_changed.emit("무료 멀티 서버 깨우는 중... (최대 40초 소요, 잠시만 기다려주세요! · %d초)" % maxi(1, elapsed_s))
 	else:
-		status_changed.emit("중계 서버 접속 중... (%s)" % relay_url)
+		status_changed.emit("로컬 멀티 서버 접속 중..." if is_local else "무료 멀티 서버에 연결 중... (잠시만 기다려주세요!)")
 
 func _send_raw(obj: Dictionary) -> void:
 	if ws == null or ws.get_ready_state() != WebSocketPeer.STATE_OPEN:
@@ -391,6 +430,7 @@ func _send_raw(obj: Dictionary) -> void:
 func _process(delta: float) -> void:
 	if _retry_delay_timer > 0.0:
 		_retry_delay_timer -= delta
+		_emit_public_waking_countdown()
 		if _retry_delay_timer <= 0.0:
 			_retry_delay_timer = 0.0
 			_connect_ws()
@@ -404,10 +444,8 @@ func _process(delta: float) -> void:
 	if st == WebSocketPeer.STATE_CONNECTING:
 		_connect_elapsed += delta
 		var is_local := _is_local_url(relay_url)
-		if not is_local and not _waking_notified and _connect_elapsed >= 3.0:
-			_waking_notified = true
-			_set_connection_state("waking")
-			status_changed.emit("온라인 중계 서버 깨우는 중... (최초 접속 시 10~30초 소요)")
+		if not is_local:
+			_emit_public_waking_countdown()
 		var timeout := LOCAL_CONNECT_TIMEOUT_SEC if is_local else PUBLIC_CONNECT_TIMEOUT_SEC
 		if _connect_elapsed >= timeout:
 			ws.close()
@@ -420,6 +458,8 @@ func _process(delta: float) -> void:
 			_retry_count = 0
 			_connect_elapsed = 0.0
 			_waking_notified = false
+			_public_attempt_start_ms = 0
+			_last_countdown_sec = -1
 			_set_connection_state("connected")
 			if not _pending_action.is_empty():
 				_send_raw(_pending_action)
@@ -446,22 +486,26 @@ func _handle_socket_closed() -> void:
 	current_ping_ms = -1
 	last_ping_ms = -1
 
-	# Auto-retry cold-starting Render public relay before reporting failure
+	# Auto-retry cold-starting Render public relay up to ~65s before reporting failure
+	var total_elapsed := _get_public_attempt_elapsed_sec()
 	var can_retry := (
 		not had_open
 		and not _is_local_url(relay_url)
 		and not _pending_action.is_empty()
-		and _retry_count < PUBLIC_MAX_RETRIES
+		and can_retry_cold_start(total_elapsed, _retry_count)
 	)
 	if can_retry:
 		_retry_count += 1
-		_retry_delay_timer = 1.5 * float(_retry_count)
+		_retry_delay_timer = clampf(2.0 + 0.5 * float(_retry_count), 2.0, 4.5)
 		_set_connection_state("reconnecting")
-		status_changed.emit("Render 서버 응답 대기 중 · 재시도 (%d/%d)..." % [_retry_count, PUBLIC_MAX_RETRIES])
+		var sec_disp := maxi(1, int(floor(total_elapsed)))
+		status_changed.emit("무료 멀티 서버 깨우는 중... (최대 40초 소요, 잠시만 기다려주세요! · %d초)" % sec_disp)
 		return
 
 	_pending_action = {}
 	_retry_count = 0
+	_public_attempt_start_ms = 0
+	_last_countdown_sec = -1
 	room_code = ""
 	my_peer_id = 0
 	host_peer_id = 0
