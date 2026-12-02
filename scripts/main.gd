@@ -304,7 +304,7 @@ func _physics_process(delta: float) -> void:
 				hud.refresh_pve_boss_hud()
 	if is_online_match and net.is_host():
 		_snap_accum += delta
-		if _snap_accum >= 0.033:
+		if _snap_accum >= 0.022:
 			_snap_accum = 0.0
 			_broadcast_snapshot()
 

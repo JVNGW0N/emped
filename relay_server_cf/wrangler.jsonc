@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "emped-relay",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-04-01",
+  "account_id": "d99702ee3c16eda80de7d23df9a9a879",
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "RELAY_HUB",
+        "class_name": "EmpedRelayHub"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["EmpedRelayHub"]
+    }
+  ]
+}

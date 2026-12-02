@@ -514,36 +514,44 @@ static func _build_shanks(color: Color, right_hand: Node3D, head: Node3D, back: 
 			coil_rads.append(lerpf(0.011, 0.003, t))
 		MB.add_mesh(gryphon, MB.build_lofted_tube(coil_pts, coil_rads, 6, true, true), haki_edge_mat)
 
-	# --- HEAD: Skull-hugging windswept crimson Emperor hair framing face without blocking scar ---
+	# --- HEAD: Lush matte crimson Emperor hair (zero white bullseye bald spot, zero devil horns!) ---
 	if head != null:
 		var hair_root := Node3D.new()
 		hair_root.name = "ShanksCrimsonHair"
 		head.add_child(hair_root)
 
-		# Fitted crimson hair cap hugging skull cleanly
-		MB.add_mesh(hair_root, _build_hat_dome_mesh(0.186, 0.214, 0.165, 20, 8, 0.02), hair_red_mat, Vector3(0.0, 0.390, -0.018))
+		var shanks_hair_mat: ShaderMaterial = MB.make_toon_mat(Color(0.64, 0.08, 0.10), Color(0.82, 0.22, 0.22), 0.04, 0.014)
+		shanks_hair_mat.set_shader_parameter("specular_strength", 0.0)
+		shanks_hair_mat.set_shader_parameter("rim_strength", 0.05)
+		shanks_hair_mat.set_shader_parameter("material_surface_type", 0.0)
+		shanks_hair_mat.set_shader_parameter("hair_angel_ring_strength", 0.0)
+		shanks_hair_mat.set_shader_parameter("gradient_strength", 0.06)
 
-		# Center-parted windswept side bangs framing temples clear of eyes & scar
+		# Smooth single-volume full skull & nape hair coverage (slightly taller so Mannequin scalp NEVER pokes through!)
+		MB.add_sphere(hair_root, 0.214, Vector3(0.0, 0.402, -0.020), shanks_hair_mat, Vector3(1.07, 0.94, 1.16))
+		MB.add_sphere(hair_root, 0.188, Vector3(0.0, 0.308, -0.092), shanks_hair_mat, Vector3(1.04, 1.00, 1.02))
+
+		# Center-parted windswept crimson side bangs framing temples clear of eyes & 3 scars
 		for side in [-1.0, 1.0]:
 			var inner_bang: ArrayMesh = MB.build_curved_horn(0.15, 0.036, 0.006, side * 0.08, 0.03, 7, 8)
-			MB.add_mesh(hair_root, inner_bang, hair_red_mat, Vector3(side * 0.042, 0.475, 0.155), Vector3(132.0, side * 16.0, side * 22.0))
+			MB.add_mesh(hair_root, inner_bang, shanks_hair_mat, Vector3(side * 0.042, 0.468, 0.152), Vector3(134.0, side * 16.0, side * 22.0))
 
 			var outer_bang: ArrayMesh = MB.build_curved_horn(0.20, 0.042, 0.007, side * 0.08, 0.02, 7, 8)
-			MB.add_mesh(hair_root, outer_bang, hair_red_mat, Vector3(side * 0.125, 0.455, 0.125), Vector3(140.0, side * 24.0, side * 26.0))
+			MB.add_mesh(hair_root, outer_bang, shanks_hair_mat, Vector3(side * 0.125, 0.450, 0.122), Vector3(142.0, side * 24.0, side * 26.0))
 
 			var cheek_lock: ArrayMesh = MB.build_curved_horn(0.22, 0.040, 0.007, side * 0.05, -0.04, 7, 8)
-			MB.add_mesh(hair_root, cheek_lock, hair_red_mat, Vector3(side * 0.172, 0.405, 0.035), Vector3(154.0, side * 16.0, side * 18.0))
+			MB.add_mesh(hair_root, cheek_lock, shanks_hair_mat, Vector3(side * 0.172, 0.402, 0.035), Vector3(154.0, side * 16.0, side * 18.0))
 
-			# Upper crown & nape windswept spikes streaming back
-			var crown_tuft: ArrayMesh = MB.build_curved_horn(0.19, 0.042, 0.007, side * 0.08, -0.11, 7, 8)
-			MB.add_mesh(hair_root, crown_tuft, hair_red_mat, Vector3(side * 0.105, 0.495, -0.035), Vector3(-34.0, side * 16.0, -side * 34.0))
+			# Swept-back flowing Emperor locks hugging nape & shoulders (laid back flat — NO upright devil horns!)
+			var sweep_lock: ArrayMesh = MB.build_curved_horn(0.22, 0.042, 0.007, side * 0.06, -0.10, 7, 8)
+			MB.add_mesh(hair_root, sweep_lock, shanks_hair_mat, Vector3(side * 0.112, 0.465, -0.075), Vector3(-118.0, side * 18.0, side * 14.0))
 
 			var back_lock: ArrayMesh = MB.build_curved_horn(0.25, 0.048, 0.008, side * 0.05, -0.10, 7, 8)
-			MB.add_mesh(hair_root, back_lock, hair_red_mat, Vector3(side * 0.095, 0.400, -0.185), Vector3(-136.0, side * 14.0, side * 12.0))
+			MB.add_mesh(hair_root, back_lock, shanks_hair_mat, Vector3(side * 0.095, 0.395, -0.185), Vector3(-138.0, side * 14.0, side * 12.0))
 
-		# Center top & nape windswept locks
-		MB.add_mesh(hair_root, MB.build_curved_horn(0.20, 0.046, 0.007, 0.03, -0.12, 7, 8), hair_red_mat, Vector3(0.0, 0.515, -0.025), Vector3(-38.0, 0.0, -6.0))
-		MB.add_mesh(hair_root, MB.build_curved_horn(0.26, 0.052, 0.008, -0.02, -0.11, 7, 8), hair_red_mat, Vector3(0.0, 0.410, -0.205), Vector3(-140.0, 0.0, 0.0))
+		# Center nape swept-back locks
+		MB.add_mesh(hair_root, MB.build_curved_horn(0.24, 0.050, 0.008, 0.0, -0.11, 7, 8), shanks_hair_mat, Vector3(0.0, 0.465, -0.110), Vector3(-124.0, 0.0, 0.0))
+		MB.add_mesh(hair_root, MB.build_curved_horn(0.26, 0.052, 0.008, -0.02, -0.11, 7, 8), shanks_hair_mat, Vector3(0.0, 0.405, -0.205), Vector3(-142.0, 0.0, 0.0))
 
 	# --- BACK: Billowing black Pirate Emperor cloak + high standing collar + crimson inner lining trim ---
 	if back != null:

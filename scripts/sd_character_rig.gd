@@ -184,6 +184,8 @@ var _hero_gimmick_rig: HeroGimmickRig = null
 var _fighter_owner: Node = null
 var _invincible_alpha_last: float = 1.0
 var _last_synced_fighter_hit_kind: String = ""
+var _last_synced_fighter_hit_seq: int = -1
+var _floor_foot_bone_ids: PackedInt32Array = PackedInt32Array()
 var _gimmick_bone_arm_r: int = -1
 var _gimmick_bone_arm_l: int = -1
 var _gimmick_bone_hip_r: int = -1
@@ -462,6 +464,11 @@ func _build_glb_rig(glb_instance: Node3D, skel: Skeleton3D) -> void:
 	body_pivot.add_child(_glb_root)
 
 	_skeleton = skel
+	_floor_foot_bone_ids = PackedInt32Array()
+	for fb_name in ["DEF-foot.L", "DEF-foot.R", "DEF-toe.L", "DEF-toe.R", "foot.L", "foot.R", "LeftFoot", "RightFoot"]:
+		var fbi := skel.find_bone(fb_name)
+		if fbi >= 0 and not _floor_foot_bone_ids.has(fbi):
+			_floor_foot_bone_ids.append(fbi)
 	_is_vroid_or_external_mesh = _detect_vroid_or_external_skeleton(skel) or (_external_model_path != "")
 	_anim_player = _find_animation_player(_glb_root)
 	_apply_glb_toon_materials(_glb_root)
@@ -1865,6 +1872,10 @@ func _sync_bone_attachments() -> void:
 	if _left_foot_bone_attach != null:
 		_left_foot_bone_attach.on_skeleton_update()
 
+func sync_hit_seq(seq: int) -> void:
+	_last_synced_fighter_hit_seq = seq
+	_last_synced_fighter_hit_kind = _hit_reaction_kind
+
 func update_pose(
 	delta: float,
 	state: int,
@@ -1891,11 +1902,15 @@ func update_pose(
 	var eff_attack_phase: String = attack_phase
 	var eff_phase_prog: float = phase_progress
 	var tel_hit_kind: String = ""
+	var tel_hit_seq: int = -1
 	var tel_wakeup_invul: bool = (_invincible_alpha_last < 0.96)
 	if fighter != null:
 		var t_hk: Variant = fighter.get("hit_reaction_kind")
 		if t_hk is String:
 			tel_hit_kind = String(t_hk)
+		var t_hs: Variant = fighter.get("hit_reaction_seq")
+		if t_hs is int:
+			tel_hit_seq = int(t_hs)
 		var t_ap: Variant = fighter.get("attack_phase_name")
 		if t_ap is String and String(t_ap) != "" and eff_attack_phase == "":
 			eff_attack_phase = String(t_ap)
@@ -1912,12 +1927,22 @@ func update_pose(
 			_hit_reaction_kind = ""
 			_hit_reaction_restart = false
 		_last_synced_fighter_hit_kind = ""
+	elif state == 10:
+		# Guaranteed flat ground KO sprawl with X X face while DOWNED
+		if _hit_reaction_kind != "downed":
+			set_hit_reaction("downed", Vector3(0.0, 0.0, -1.0), 1.0)
+		_hit_reaction_timer = maxf(_hit_reaction_timer, 0.14)
+		_last_synced_fighter_hit_kind = "downed"
 	elif tel_hit_kind != "":
-		if tel_hit_kind != _last_synced_fighter_hit_kind:
+		var seq_advanced: bool = (tel_hit_seq > 0 and tel_hit_seq != _last_synced_fighter_hit_seq)
+		if seq_advanced or (tel_hit_kind != _last_synced_fighter_hit_kind and tel_hit_kind != _hit_reaction_kind):
 			_last_synced_fighter_hit_kind = tel_hit_kind
+			if tel_hit_seq > 0:
+				_last_synced_fighter_hit_seq = tel_hit_seq
 			set_hit_reaction(tel_hit_kind, _hit_reaction_dir, 1.0)
-		elif state == 9 or state == 10:
-			_hit_reaction_timer = maxf(_hit_reaction_timer, 0.12)
+		elif state == 9:
+			# Keep hit-reaction pose alive cleanly across full hitstun & airborne flight (never snap upright mid-air!)
+			_hit_reaction_timer = maxf(_hit_reaction_timer, 0.14)
 			_hit_reaction_restart = false
 	elif _last_synced_fighter_hit_kind != "":
 		_last_synced_fighter_hit_kind = ""
@@ -1927,7 +1952,9 @@ func update_pose(
 	elif _hit_reaction_timer > 0.0:
 		if not _hit_reaction_restart:
 			_hit_reaction_timer = maxf(0.0, _hit_reaction_timer - delta)
-			if _hit_reaction_timer <= 0.0:
+			if state == 9 and not is_on_floor:
+				_hit_reaction_timer = maxf(_hit_reaction_timer, 0.12)
+			elif _hit_reaction_timer <= 0.0:
 				_hit_reaction_kind = ""
 	else:
 		if state == 9 and _prev_state != 9:
@@ -2218,8 +2245,42 @@ func _update_glb_pose(
 	body_pivot.position = body_pivot.position.lerp(target_body_pos, body_blend)
 	body_pivot.rotation = body_pivot.rotation.lerp(target_body_rot, body_blend)
 	body_pivot.scale = body_pivot.scale.lerp(target_body_scale, body_blend)
+	# Universal ALL-HERO Attack HIPS Yaw Stabilizer:
+	# Guarantees NO attack clip (CMU / KayKit / UAL2 / Base) on ANY hero (Lee Sin, Luffy, Shanks, Law, Zed, Kaido, etc.)
+	# ever leaves the character twisted 70-135 deg sideways/backward during or after X->X / C combos!
+	if state == 4 and _skeleton != null and resolved_style != "spin_slash_360" and not _awakening_replace_human and not _awakening_hide_human:
+		var sh_l_i: int = _gimmick_bone_arm_l
+		var sh_r_i: int = _gimmick_bone_arm_r
+		if sh_l_i >= 0 and sh_r_i >= 0:
+			var p_l: Vector3 = body_pivot.transform * _skeleton.get_bone_global_pose(sh_l_i).origin
+			var p_r: Vector3 = body_pivot.transform * _skeleton.get_bone_global_pose(sh_r_i).origin
+			var sh_vec: Vector3 = p_l - p_r
+			sh_vec.y = 0.0
+			if sh_vec.length_squared() > 0.002:
+				var chest_fwd: Vector3 = sh_vec.cross(Vector3.UP).normalized()
+				var net_yaw: float = atan2(chest_fwd.x, chest_fwd.z)
+				var max_net_yaw: float = 0.45
+				if absf(net_yaw) > max_net_yaw:
+					var fix_yaw: float = net_yaw - clampf(net_yaw, -max_net_yaw, max_net_yaw)
+					body_pivot.rotation.y = wrapf(body_pivot.rotation.y - fix_yaw, -PI, PI)
 	if _custom_modular_active:
 		_apply_custom_proportions_to_skeleton()
+	# Universal Zero-GC Real-Time Foot-Bone Floor Grounding Clamp:
+	# Prevents ANY mocap clip (e.g., ual2/Sword_Regular_C -0.23m), attack crouch, guard, or hitstun from sinking into the arena floor!
+	if _skeleton != null and not _awakening_replace_human and not _awakening_hide_human:
+		if state == 10 or _hit_reaction_kind == "downed":
+			body_pivot.position.y = maxf(body_pivot.position.y, 0.16)
+		elif is_on_floor and not allow_hover and not _floor_foot_bone_ids.is_empty():
+			var b_xf_g: Transform3D = body_pivot.transform
+			var min_foot_y: float = 999.0
+			for fbi in _floor_foot_bone_ids:
+				var fp_y: float = (b_xf_g * _skeleton.get_bone_global_pose(fbi).origin).y
+				if fp_y < min_foot_y:
+					min_foot_y = fp_y
+			# Boot mesh sole extends ~0.032m below DEF-toe bone center + arena center medallion top sits at y=+0.010m.
+			# Keeping min_foot_y >= 0.040m plants boot soles 100% cleanly ON TOP of floor with zero sink & zero float!
+			if min_foot_y < 0.040:
+				body_pivot.position.y += clampf(0.040 - min_foot_y, 0.0, 0.55)
 	_sync_bone_attachments()
 
 func _update_primitive_pose(

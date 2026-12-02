@@ -257,7 +257,8 @@ var _rig_pose_arg_count: int = -1
 var last_awakened_skill_event: Dictionary = {}
 
 # Wave 15A/15B Shared Combat & Elite 6 Gimmick Telemetry
-var hit_reaction_kind: String = "" # "light", "kneel", "launch", "downed", ""
+var hit_reaction_kind: String = "" # "light", "heavy", "kneel", "launch", "knockback", "ground_bounce", "wall_splat", "downed", ""
+var hit_reaction_seq: int = 0
 var attack_phase_name: String = "" # "windup", "active", "recovery", ""
 var attack_phase_progress: float = 0.0
 var active_rubber_stretch_len: float = 0.0
@@ -2163,6 +2164,9 @@ func to_net_snapshot() -> Dictionary:
 		"fr": 1 if freeze_timer > 0.0 else 0,
 		"aw": awakening_stage if is_awakened else 0,
 		"ag": int(awakening_gauge),
+		"hk": hit_reaction_kind,
+		"hs": hit_reaction_seq,
+		"vy": snappedf(velocity.y, 0.1),
 	}
 
 func apply_net_snapshot(d: Dictionary) -> void:
@@ -2173,6 +2177,7 @@ func apply_net_snapshot(d: Dictionary) -> void:
 		if not _net_has_snap or global_position.distance_to(_net_target_pos) > 4.5:
 			global_position = _net_target_pos
 		_net_has_snap = true
+	velocity.y = float(d.get("vy", 0.0))
 	var f_arr: Array = d.get("f", [0.0, 1.0])
 	if f_arr.size() >= 2:
 		var fv := Vector3(float(f_arr[0]), 0.0, float(f_arr[1]))
@@ -2236,6 +2241,19 @@ func apply_net_snapshot(d: Dictionary) -> void:
 		SfxHelper.play(vfx_parent, "hit_heavy" if dmg >= 13.0 else "hit_light", -7.0)
 		if camera_rig:
 			camera_rig.add_shake(0.35 if dmg >= 13.0 else 0.14)
+
+	# Wave 18: 1:1 Online Hit-Reaction & Facial Expression Sync (matches Host physics identically!)
+	var snap_hk := str(d.get("hk", ""))
+	var snap_hs := int(d.get("hs", 0))
+	if state == State.DOWNED:
+		if hit_reaction_kind != "downed" or (sd_rig != null and sd_rig._hit_reaction_kind != "downed"):
+			_apply_rig_hit_reaction("downed", -facing_dir, 1.0)
+	elif snap_hk != "" and (snap_hs != hit_reaction_seq or snap_hk != hit_reaction_kind):
+		hit_reaction_seq = snap_hs
+		var r_int := 1.15 if snap_hk in ["launch", "knockback", "ground_bounce", "wall_splat"] else 0.95
+		_apply_rig_hit_reaction(snap_hk, -facing_dir, r_int, false)
+	elif snap_hk == "" and state in [State.IDLE, State.MOVE, State.DASH, State.GUARD, State.ATTACK]:
+		hit_reaction_kind = ""
 
 	stats_changed.emit()
 
@@ -2304,14 +2322,33 @@ func _physics_process(delta: float) -> void:
 		Engine.time_scale = 1.0
 
 	if net_client_puppet:
+		var is_local_pred := (self is PlayerFighter) and not is_dead_or_respawning and (state in [State.IDLE, State.MOVE, State.DASH])
+		var pred_mv := _get_desired_move_vector() if is_local_pred else Vector3.ZERO
+		var is_moving_pred := pred_mv.length_squared() > 0.01
+		if is_moving_pred:
+			var pred_dir := pred_mv.normalized()
+			var pred_spd := BASE_SPEED * get_speed_mult() * (DASH_SPEED_MULT if _is_dash_held() else 1.0)
+			global_position.x += pred_dir.x * pred_spd * delta
+			global_position.z += pred_dir.z * pred_spd * delta
+			facing_dir = _turn_dir_toward(facing_dir, pred_dir, TAU * 10.0 * delta)
 		if _net_has_snap and _net_target_pos.is_finite():
-			global_position = global_position.lerp(_net_target_pos, clampf(delta * 20.0, 0.0, 1.0))
-			facing_dir = _turn_dir_toward(facing_dir, _net_target_facing, TAU * 6.0 * delta)
+			var snap_dist := global_position.distance_to(_net_target_pos)
+			if snap_dist > 3.8:
+				global_position = _net_target_pos
+			else:
+				var recon_rate := 10.5 if is_moving_pred else 22.0
+				var alpha := 1.0 - exp(-recon_rate * delta)
+				global_position = global_position.lerp(_net_target_pos, alpha)
+			if not is_moving_pred:
+				facing_dir = _turn_dir_toward(facing_dir, _net_target_facing, TAU * 7.5 * delta)
 		visible = not is_dead_or_respawning
 		guard_shield.visible = (state == State.GUARD)
 		_set_invincible_visual(invincible_timer > 0.0)
 		_update_visual_facing()
-		_rig_update_pose(delta, int(state), global_position.y <= 0.35, 1.0 if state == State.MOVE else 0.0, _attack_phase, str(_active_move.get("id", "")), 0.5, get_weapon_archetype(), 0.35)
+		var puppet_grounded := (global_position.y <= 0.28 and absf(velocity.y) < 1.2)
+		var puppet_spd := 1.0 if (is_moving_pred or state == State.MOVE or state == State.DASH) else 0.0
+		var puppet_st := int(State.DASH if (is_moving_pred and _is_dash_held()) else (State.MOVE if is_moving_pred else state))
+		_rig_update_pose(delta, puppet_st, puppet_grounded, puppet_spd, _attack_phase, str(_active_move.get("id", "")), 0.5, get_weapon_archetype(), 0.35)
 		_update_blade_trails(delta)
 		return
 
@@ -2595,7 +2632,7 @@ func _physics_process(delta: float) -> void:
 		_force_recover_to_idle("watchdog_chase")
 	elif state == State.GRAB_HOLD and _state_stuck_timer > 2.2:
 		_force_recover_to_idle("watchdog_grab")
-	elif state == State.STUNNED and ((_hitstun_timer <= 0.0 and _state_stuck_timer > 0.35 and not _pending_knockdown) or _state_stuck_timer > 2.2):
+	elif state == State.STUNNED and ((_hitstun_timer <= 0.0 and _state_stuck_timer > 0.45 and not _pending_knockdown) or _state_stuck_timer > 3.6):
 		if _pending_knockdown or _victim_ips_kd_forced:
 			_pending_knockdown = false
 			_victim_ips_kd_forced = false
@@ -3162,13 +3199,18 @@ func _get_attack_emit_transform(socket_name: String = "") -> Transform3D:
 	return Transform3D(Basis.looking_at(f, Vector3.UP), global_position + off)
 
 
-func _apply_rig_hit_reaction(kind: String, world_hit_dir: Vector3, intensity: float) -> void:
+func _apply_rig_hit_reaction(kind: String, world_hit_dir: Vector3, intensity: float, advance_seq: bool = true) -> void:
+	hit_reaction_kind = kind
+	if advance_seq:
+		hit_reaction_seq += 1
 	if sd_rig == null or not sd_rig.has_method("set_hit_reaction"):
 		return
 	var wdir := world_hit_dir.normalized() if world_hit_dir.length_squared() > 0.0001 else -facing_dir
 	var local_dir := sd_rig.global_transform.basis.inverse() * wdir
 	local_dir = local_dir.normalized() if local_dir.length_squared() > 0.0001 else Vector3.BACK
 	sd_rig.call("set_hit_reaction", kind, local_dir, clampf(intensity, 0.1, 2.0))
+	if sd_rig.has_method("sync_hit_seq"):
+		sd_rig.call("sync_hit_seq", hit_reaction_seq)
 
 func try_activate_awakening() -> bool:
 	if custom_lab_active or is_dead_or_respawning:
@@ -3543,6 +3585,8 @@ func _process_state(delta: float) -> void:
 			_process_attack(delta)
 
 func _trigger_ground_bounce_fx() -> void:
+	# Reset state watchdog on genuine ground bounce so combo bounce NEVER falsely fires instant wakeup invulnerability!
+	_state_stuck_timer = 0.0
 	_apply_rig_hit_reaction("ground_bounce", Vector3.DOWN, 1.25)
 	VfxHelper.spawn_dust(vfx_parent, global_position, 6)
 	VfxHelper.spawn_burst(vfx_parent, global_position + Vector3(0.0, 0.2, 0.0), Color(1.0, 0.78, 0.28), 0.45, 3.2, 0.24)
@@ -3573,6 +3617,7 @@ func _check_wall_bounce(pre_kb: Vector3) -> void:
 		var n := col.get_normal()
 		if absf(n.y) < 0.35:
 			_wall_bounce_cd = 0.65
+			_state_stuck_timer = 0.0
 			var bounce_dir := Vector3(n.x, 0.0, n.z).normalized()
 			var rebound_h := clampf(flat_spd * 0.68, 7.2, 12.5)
 			knockback_vel = bounce_dir * rebound_h
@@ -5588,14 +5633,14 @@ func _process_attack(delta: float) -> void:
 				lunge_spd = float(_active_move.get("step_in_impulse", -1.0))
 			if lunge_spd < 0.0:
 				lunge_spd = def_lunge
-			var close_t: FighterBase = opponent if (is_instance_valid(opponent) and not opponent.is_dead_or_respawning) else _find_nearest_enemy(2.0)
+			var close_t: FighterBase = _find_nearest_enemy(2.2)
 			if is_instance_valid(close_t) and not close_t.is_dead_or_respawning:
 				var to_t := close_t.global_position - global_position
 				to_t.y = 0.0
 				var dist := to_t.length()
-				if dist < 1.15 and dist > 0.01 and facing_dir.dot(to_t / dist) > 0.35:
-					var max_step := maxf(0.0, dist - 0.80)
-					lunge_spd = minf(lunge_spd, minf(2.0, max_step / maxf(active * 0.68, 0.04)))
+				if dist < 1.40 and dist > 0.01 and facing_dir.dot(to_t / dist) > 0.25:
+					var max_step := maxf(0.0, dist - 0.95)
+					lunge_spd = minf(lunge_spd, minf(1.8, max_step / maxf(active * 0.68, 0.04)))
 			velocity.x = facing_dir.x * lunge_spd + knockback_vel.x
 			velocity.z = facing_dir.z * lunge_spd + knockback_vel.z
 		else:
@@ -8353,6 +8398,9 @@ func receive_hit(
 		SfxHelper.play(vfx_parent, "guard", -6.0, randf_range(0.95, 1.08))
 	else:
 		state = State.STUNNED
+		# Reset state watchdog on every fresh hit so multi-hit combos + ground bounce NEVER falsely trigger instant wakeup invul!
+		_state_stuck_timer = 0.0
+		_last_watched_state = int(State.STUNNED)
 		var raw_stun := maxf(hitstun * (1.35 if is_guard_broken else 1.0) * ips_stun_scale, GUARD_CRUSH_STUN if is_guard_broken else 0.0)
 		if was_freeze_chip and freeze_timer > 0.0:
 			raw_stun = maxf(raw_stun, freeze_timer)
@@ -8403,27 +8451,20 @@ func receive_hit(
 		_chase_target = null
 		_guard_counter_timer = 0.0
 		_release_grabbed_stun()
-		var atk_move_react: String = "kneel" if is_kneel_hit else (override_hit_react if override_hit_react != "" else (str(attacker._active_move.get("hit_reaction_kind", "")) if is_instance_valid(attacker) else ""))
-		if not is_kneel_hit and is_instance_valid(attacker) and override_hit_react == "" and int(attacker._active_move.get("hits", 1)) > 1 and final_kbh <= 1.2 and absf(final_kbv) <= 0.5 and not causes_knockdown and not causes_bounce and not opens_chase:
-			atk_move_react = "light"
-		var react_kind := "ground_bounce" if triggered_instant_bounce else atk_move_react
-		if react_kind == "":
-			if final_kbv >= 6.0 or (opens_chase and final_kbv >= 3.5):
-				react_kind = "launch"
-			elif is_guard_broken or causes_knockdown or final_kbh >= 10.0:
-				react_kind = "knockback"
-			elif is_heavy:
-				react_kind = "heavy"
-			else:
-				react_kind = "light"
-		elif not triggered_instant_bounce and not is_kneel_hit and is_guard_broken and react_kind != "launch":
+		# Wave 18: Strict 1:1 Physics -> Hit-Reaction Mapping (guarantees visual pose ALWAYS matches whether target stays grounded, kneels, launches skyward, or blows away!)
+		var react_kind: String
+		if triggered_instant_bounce:
+			react_kind = "ground_bounce"
+		elif is_kneel_hit:
+			react_kind = "kneel"
+		elif final_kbv >= 4.0 or (opens_chase and final_kbv >= 2.8) or (not is_on_floor() and not causes_knockdown and not is_guard_broken and not ips_forced_kd and final_kbh < 5.5):
+			react_kind = "launch"
+		elif is_guard_broken or causes_knockdown or ips_forced_kd or final_kbh >= 5.0:
 			react_kind = "knockback"
-		if is_kneel_hit:
-			hit_reaction_kind = "kneel"
-		elif react_kind in ["launch", "knockback", "ground_bounce"] or _pending_knockdown or final_kbv >= 6.0 or final_kbh >= 10.0:
-			hit_reaction_kind = "launch"
+		elif is_heavy or damage >= 4.2:
+			react_kind = "heavy"
 		else:
-			hit_reaction_kind = "light"
+			react_kind = "light"
 		var react_intensity := clampf((damage / 6.5) + (final_kbh / 18.0) * 0.45, 0.35, 1.8)
 		if is_guard_broken:
 			react_intensity = maxf(react_intensity, 1.35)

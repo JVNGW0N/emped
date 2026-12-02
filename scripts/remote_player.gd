@@ -311,7 +311,7 @@ func _process_client_puppet(delta: float) -> void:
 		sd_rig.update_pose(
 			delta,
 			int(state),
-			global_position.y <= 0.35,
+			global_position.y <= 0.28 and absf(velocity.y) < 1.2,
 			move_ratio,
 			_attack_phase,
 			str(_active_move.get("id", "")),

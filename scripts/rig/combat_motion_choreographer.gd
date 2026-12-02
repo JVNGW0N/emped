@@ -39,14 +39,15 @@ const SWORD_ARCHETYPES: PackedStringArray = ["sword", "dual_sword", "heavy"]
 const _CLIPS_HIT_LIGHT: PackedStringArray = ["Hit_Chest", "Hit_Head", "kk/Hit_A"]
 const _CLIPS_HIT_HEAVY: PackedStringArray = ["Hit_Chest", "Hit_Head", "kk/Hit_A"]
 const _CLIPS_HIT_KNEEL: PackedStringArray = ["Idle", "Hit_Chest"]
-const _CLIPS_HIT_DOWNED: PackedStringArray = ["Death01", "Hit_Head", "Idle"]
+# Never play Death01 under procedural out_body_rot.x=-1.42 (double-lays character straight through the floor!)
+const _CLIPS_HIT_DOWNED: PackedStringArray = ["Idle", "Hit_Head"]
 const _CLIPS_JUMP_HIT: PackedStringArray = ["ual2/Hit_Knockback", "kk/Hit_B", "Jump", "Hit_Head"]
 const _CLIPS_IDLE_HIT: PackedStringArray = ["Hit_Chest", "Hit_Head", "kk/Hit_A", "Idle"]
-# Elite 6 signature melee clip pools (used only when stance_profile identifies the mercenary)
-const _CLIPS_LEESIN_PALM: PackedStringArray = ["cmu/karate_knifehand_strike", "cmu/martial_punch_strike", "cmu/karate_lunge_punch", "kk/Melee_Unarmed_Attack_Kick"]
-const _CLIPS_LEESIN_KICK: PackedStringArray = ["cmu/karate_roundhouse_kick", "cmu/karate_front_kick", "cmu/karate_side_kick", "kk/Melee_Unarmed_Attack_Kick"]
-const _CLIPS_LEESIN_HEAVY_KICK: PackedStringArray = ["cmu/karate_side_kick", "cmu/brawler_heavy_kick", "cmu/karate_roundhouse_kick", "kk/Melee_Unarmed_Attack_Kick"]
-const _CLIPS_LEESIN_FLURRY: PackedStringArray = ["cmu/karate_elbow_combo", "cmu/combo_punch_and_kick", "cmu/karate_heian_combo", "kk/Melee_Unarmed_Attack_Kick"]
+# Elite 6 signature melee clip pools (forward-facing, zero 90-110 deg sideways hips drift!)
+const _CLIPS_LEESIN_PALM: PackedStringArray = ["cmu/martial_punch_strike", "cmu/karate_lunge_punch", "kk/Melee_Unarmed_Attack_Punch_A"]
+const _CLIPS_LEESIN_KICK: PackedStringArray = ["kk/Melee_Unarmed_Attack_Kick", "cmu/brawler_heavy_kick", "cmu/karate_front_kick"]
+const _CLIPS_LEESIN_HEAVY_KICK: PackedStringArray = ["cmu/brawler_heavy_kick", "cmu/karate_front_kick", "kk/Melee_Unarmed_Attack_Kick"]
+const _CLIPS_LEESIN_FLURRY: PackedStringArray = ["cmu/combo_punch_and_kick", "cmu/karate_heian_combo", "kk/Melee_Unarmed_Attack_Kick"]
 const _CLIPS_SHANKS_A: PackedStringArray = ["ual2/Sword_Regular_A", "ual2/Sword_Regular_B", "ual2/Sword_Regular_C", "Sword_Attack"]
 const _CLIPS_SHANKS_B: PackedStringArray = ["ual2/Sword_Regular_B", "ual2/Sword_Regular_C", "ual2/Sword_Regular_A", "Sword_Attack"]
 const _CLIPS_SHANKS_C: PackedStringArray = ["ual2/Sword_Regular_C", "ual2/Sword_Heavy_Combo", "ual2/Sword_Regular_A", "Sword_Attack"]
@@ -687,29 +688,39 @@ func evaluate(
 		_sync_mocap_attack_phase(mocap_clip, attack_phase, phase_progress, attack_progress)
 		var pp_m: float = clampf(phase_progress, 0.0, 1.0)
 		if attack_phase == "windup":
-			out_body_pos = Vector3(0.0, -0.04, lerpf(-0.04, -0.14, pp_m))
-			out_body_rot = Vector3(lerpf(-0.04, -0.14, pp_m), lerpf(-0.18, -0.52, pp_m), 0.0)
-			out_body_scale = Vector3(1.06, 0.94, 1.06)
+			out_body_pos = Vector3(0.0, 0.0, lerpf(-0.04, -0.14, pp_m))
+			out_body_rot = Vector3(lerpf(-0.04, -0.12, pp_m), lerpf(-0.14, -0.34, pp_m), 0.0)
+			out_body_scale = Vector3(1.05, 0.96, 1.05)
 			out_blend_speed = 28.0
 		elif attack_phase == "active":
 			var apex_hold: float = clampf(pp_m / 0.55, 0.0, 1.0)
-			out_body_pos = Vector3(0.0, -0.01, lerpf(0.06, 0.26, apex_hold))
-			out_body_rot = Vector3(0.14, lerpf(-0.18, 0.34, apex_hold), 0.0)
-			out_body_scale = Vector3(0.95, 1.03, 1.12)
+			out_body_pos = Vector3(0.0, 0.0, lerpf(0.06, 0.24, apex_hold))
+			out_body_rot = Vector3(0.12, lerpf(-0.14, 0.24, apex_hold), 0.0)
+			out_body_scale = Vector3(0.96, 1.03, 1.10)
 			out_blend_speed = 36.0
 			out_instant_snap = true
 		elif attack_phase == "recovery":
 			var rec_u: float = _recovery_snap_u(pp_m, 0.60)
 			if stance_profile == "op_shanks":
 				# Regal Shanks follow-through & hip-sheathe composure before returning to ready pose
-				out_body_pos = Vector3(0.0, -0.01 * (1.0 - rec_u), lerpf(0.22, 0.0, rec_u))
-				out_body_rot = Vector3(lerpf(0.10, 0.0, rec_u), lerpf(-0.32, 0.0, rec_u), lerpf(-0.06, 0.0, rec_u))
+				out_body_pos = Vector3(0.0, 0.0, lerpf(0.20, 0.0, rec_u))
+				out_body_rot = Vector3(lerpf(0.08, 0.0, rec_u), lerpf(-0.22, 0.0, rec_u), lerpf(-0.05, 0.0, rec_u))
 			else:
-				out_body_pos = Vector3(0.0, -0.02 * (1.0 - rec_u), lerpf(0.22, 0.0, rec_u))
-				out_body_rot = Vector3(lerpf(0.14, 0.0, rec_u), lerpf(0.32, 0.0, rec_u), 0.0)
+				out_body_pos = Vector3(0.0, 0.0, lerpf(0.20, 0.0, rec_u))
+				out_body_rot = Vector3(lerpf(0.10, 0.0, rec_u), lerpf(0.20, 0.0, rec_u), 0.0)
 			out_blend_speed = 26.0 if rec_u > 0.01 else 18.0
 		else:
 			out_blend_speed = 24.0
+		# Universal Mocap HIPS Yaw Stabilizer: cancels 85-135 deg sideways/backward root-yaw baked into CMU/UAL2 clips
+		# so fighters ALWAYS strike & recover cleanly facing their opponent (except intentional 360-spin moves)!
+		var hips_i_m: int = _bone_idx[BoneSlot.HIPS]
+		if _skeleton != null and hips_i_m >= 0 and motion_style != "spin_slash_360":
+			var h_fwd: Vector3 = _skeleton.get_bone_global_pose(hips_i_m).basis.z
+			var clip_yaw: float = atan2(h_fwd.x, h_fwd.z)
+			var max_allow_yaw: float = 0.34 # ~19.5 deg natural combat twist
+			if absf(clip_yaw) > max_allow_yaw:
+				var excess_yaw: float = clip_yaw - clampf(clip_yaw, -max_allow_yaw, max_allow_yaw)
+				out_body_rot.y = clampf(out_body_rot.y - excess_yaw, -PI, PI)
 		if stance_profile == "lol_lux":
 			out_body_scale *= Vector3(0.92, 0.97, 0.94)
 		return
@@ -1489,27 +1500,28 @@ func _eval_hit_reaction(
 			_tw_leg_r = 0.90
 
 		"knockback":
-			# Blasted horizontally through the air (Dragon's Rage / Bazooka)
-			var k_env: float = clampf(1.0 - progress * 0.35, 0.35, 1.0)
-			out_body_pos = d * (0.24 * k_env) + Vector3(0.0, 0.08 * impulse, 0.0)
-			out_body_rot = Vector3(d.z * 1.15 * k_env, 0.0, -d.x * 0.95 * k_env)
-			out_body_scale = Vector3(0.92, 0.94, 1.18)
-			_tgt_hips = Vector3(d.z * 0.30, 0.0, -d.x * 0.25)
-			_tgt_spine = Vector3(d.z * 0.45, 0.0, -d.x * 0.35)
-			_tgt_head = Vector3(d.z * 0.35, 0.0, 0.0)
-			_tgt_ua_r = Vector3(0.0, 1.15, -0.35)
+			# Clearly blown backward horizontally through the air (55 deg supine blowback, limbs thrown forward, unmistakably distinct from standing light/heavy stagger!)
+			var k_env: float = clampf(1.0 - progress * 0.25, 0.55, 1.0)
+			out_body_pos = Vector3(d.x * 0.16 * k_env, 0.22 * k_env, d.z * 0.18 * k_env)
+			out_body_rot = Vector3(-0.96 * k_env, 0.0, -d.x * 0.42 * k_env)
+			out_body_scale = Vector3(0.94, 0.96, 1.14)
+			_tgt_hips = Vector3(-0.24 * k_env, 0.0, -d.x * 0.18)
+			_tgt_spine = Vector3(-0.34 * k_env, 0.0, -d.x * 0.22)
+			# Head lifted slightly toward camera so > < wince stays readable while flying back!
+			_tgt_head = Vector3(0.28 * k_env, 0.0, 0.12)
+			_tgt_ua_r = Vector3(0.0, 1.18, -0.45)
 			_tgt_fa_r = Vector3(0.0, 0.35, 0.0)
-			_tgt_ua_l = Vector3(0.0, -1.15, 0.35)
+			_tgt_ua_l = Vector3(0.0, -1.18, 0.45)
 			_tgt_fa_l = Vector3(0.0, -0.35, 0.0)
-			_tgt_th_l = Vector3(-0.25, 0.0, 0.14)
-			_tgt_sn_l = Vector3(0.42, 0.0, 0.0)
-			_tgt_th_r = Vector3(-0.18, 0.0, -0.14)
-			_tgt_sn_r = Vector3(0.32, 0.0, 0.0)
-			_tw_hips = 0.88
-			_tw_spine = 0.92
-			_tw_head = 0.85
-			_tw_arm_r = 0.90
-			_tw_arm_l = 0.90
+			_tgt_th_l = Vector3(-0.32, 0.0, 0.16)
+			_tgt_sn_l = Vector3(0.55, 0.0, 0.0)
+			_tgt_th_r = Vector3(-0.22, 0.0, -0.16)
+			_tgt_sn_r = Vector3(0.42, 0.0, 0.0)
+			_tw_hips = 0.90
+			_tw_spine = 0.94
+			_tw_head = 0.88
+			_tw_arm_r = 0.92
+			_tw_arm_l = 0.92
 			_tw_leg_l = 0.86
 			_tw_leg_r = 0.86
 

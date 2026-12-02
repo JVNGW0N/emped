@@ -227,12 +227,12 @@ void light() {
 
 	// 2) Skin: specular = 0.0 (only warm SSS above)
 
-	// 3) Hair: crisp curved anime Angel-Ring highlight band across upper crown & bangs
+	// 3) Hair: subtle directional anime highlight sheen (tinted with hair albedo, NEVER a blinding white crown donut!)
 	float ring_wave = 0.69 + 0.045 * cos(v_obj_norm.x * 6.5);
-	float ring_band = smoothstep(ring_wave - 0.085, ring_wave - 0.035, v_world_up) * (1.0 - smoothstep(ring_wave + 0.035, ring_wave + 0.085, v_world_up));
-	float ring_core = smoothstep(0.32, 0.62, ndh) * smoothstep(-0.20, 0.22, ndl);
-	float angel_ring = ring_band * (0.48 + 0.52 * ring_core) * shadow_cut * smoothstep(-0.24, 0.20, ndl);
-	vec3 hair_hi_col = mix(hair_highlight_tint.rgb, ALBEDO * 0.85 + vec3(0.38), 0.42);
+	float ring_band = smoothstep(ring_wave - 0.080, ring_wave - 0.025, v_world_up) * (1.0 - smoothstep(ring_wave + 0.025, ring_wave + 0.080, v_world_up));
+	float ring_core = smoothstep(0.56, 0.84, ndh) * smoothstep(0.05, 0.35, ndl);
+	float angel_ring = ring_band * ring_core * shadow_cut * 0.32;
+	vec3 hair_hi_col = mix(ALBEDO * 1.38 + vec3(0.08), hair_highlight_tint.rgb, 0.22);
 	SPECULAR_LIGHT += hair_hi_col * l_col * angel_ring * hair_angel_ring_strength * w_hair;
 
 	// 4) Metal / Armor / Blade: crisp 2-step anime metallic specular
