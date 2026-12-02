@@ -46,20 +46,31 @@ EMPED는 대전 문법(14슬롯 기술표, `C/X` 콤보, `Z` 록온, `X+C` 가�
 
 | 챕터 ID | 챕터명 | 아레나 | 웨이브 구성 (1 → 2 → 3 → 4 BOSS) | 핵심 기믹 & 공략 포인트 |
 | :--- | :--- | :--- | :--- | :--- |
-| **`ch1_pirate_raid`** | **Ch.1 해적단 소탕**<br>*(위대한 항로의 관문)* | 천공 콜로세움 (`SKY_ARENA`) | **W1:** 해적 견습 2기 (`FLAME_GAUNTLET`, `RUBBER_FIST`)<br>**W2:** 조로 & 로우 (`WIND_KATANA`, `OP_LAW`)<br>**W3:** 해군 3대장 전초 (아카이누 `ADMIRAL_MAGMA` + 아오키지 `ADMIRAL_ICE`)<br>**W4 [BOSS]:** **붉은 머리 샹크스 (`OP_SHANKS`)** + 호위 에이스 | 빙결/용암 교차 장판 견제 후, 보스 샹크스의 **패왕색 위압(원형 흑적 번개 장판)**을 점프·가드로 넘기고 그로기 게이지를 깎아 폭딜 |
-| **`ch2_kaido_descent`** | **Ch.2 사황 카이도우 강림**<br>*(오니가시마 용의 결전)* | 천공 콜로세움 (`SKY_ARENA`) | **W1:** 백수 선봉대 (`GRAVITY_HAMMER`, `FLAME_GAUNTLET`)<br>**W2:** 최악의 세대 연합 (루피 + 로우 + 조로)<br>**W3:** 재앙의 방어선 (아카이누 + 중력 해머 정예)<br>**W4 [BOSS]:** **백수 카이도우 (`OP_KAIDO`)** + 호위 샹크스 | **2단 변신 보스 레이드**: Phase 1 뇌명 팔재계/보로브레스 → **HP 50% `kaido_dragon` 청룡 각성** + 호무라구모 화염구름 낙하 장판 + 용오름 링아웃 위협 |
-| **`ch3_akatsuki_susanoo`** | **Ch.3 아카츠키 & 완성체 스사노오**<br>*(붉은 구름의 심판)* | 천공 콜로세움 (`SKY_ARENA`) | **W1:** 닌자 정찰조 (사스케 `LIGHTNING_CLAW` + 나루토 `RASENGAN_SCROLL`)<br>**W2:** 뇌전 & 그림자 암습 (사스케 + 제드 `LOL_ZED`)<br>**W3:** **윤회안 육도 페인 (`NARUTO_PAIN`)** 중보스전<br>**W4 [BOSS]:** **만화경 이타치 (`NARUTO_ITACHI`)** + 호위 페인 | W3 페인의 `만상천인(인력) → 신라천정(장외 넉백)` 연계 주의. W4 보스는 HP 50% 시 **2.4배 거신 스사노오(`susanoo`) 각성** 후 아마테라스 흑염 도트 지대 + 토츠카 광역 검기 발동 |
-| **`ch4_lol_rift`** | **Ch.4 롤 전설 스킨 차원 균열**<br>*(룬테라 초월전)* | 네온 타워 옥상 (`ROOFTOP_RING`) | **W1:** 아이오니아 & 데마시아 (야스오 + 럭스)<br>**W2:** 그림자단 & 수도승 (제드 + 리 신 — 번지 저격)<br>**W3:** 초월 전설 수호대 (은하계 제드 + 우주 럭스)<br>**W4 [BOSS]:** **어둠의 인도자 야스오 (`LOL_YASUO`)** + 폭풍용 리 신 (`LOL_LEESIN`) | 4면 개방 번지 맵(`ROOFTOP_RING`) 특화! 리 신 `용의 분노` 장외 킥과 럭스 `최후의 섬광` 14m 관통 빔 텔레그래프를 피하며 야스오를 링아웃 또는 그로기로 격파 |
+| **`ch1_pirate_raid`** | **Ch.1 해적단 소탕**<br>*(위대한 항로의 관문)* | 천공 콜로세움 (`SKY_ARENA`, `46m×35m`) | **W1:** 해적 견습 2기 (`FLAME_GAUNTLET`, `RUBBER_FIST`)<br>**W2:** 조로 & 로우 (`WIND_KATANA`, `OP_LAW`)<br>**W3:** 해군 3대장 전초 (아카이누 `ADMIRAL_MAGMA` + 아오키지 `ADMIRAL_ICE`)<br>**W4 [BOSS]:** **거인 사황 샹크스 (`OP_SHANKS`, `2.20x`, HP `155`)** + 호위 에이스 | 빙결/용암 교차 장판 견제 후, 거대 보스 샹크스의 **4대 레이드 패턴(`COLOSSAL_CLEAVE` · `LEAP_SLAM` · `TRIPLE_BARRAGE` · `CATACLYSM_SAFEZONE`)**을 파훼하고 그로기 게이지를 깎아 폭딜 |
+| **`ch2_kaido_descent`** | **Ch.2 사황 카이도우 강림**<br>*(오니가시마 용의 결전)* | 천공 콜로세움 (`SKY_ARENA`, `46m×35m`) | **W1:** 백수 선봉대 (`GRAVITY_HAMMER`, `FLAME_GAUNTLET`)<br>**W2:** 최악의 세대 연합 (루피 + 로우 + 조로)<br>**W3:** 재앙의 방어선 (아카이누 + 중력 해머 정예)<br>**W4 [BOSS]:** **거대 백수 카이도우 (`OP_KAIDO`, `2.50x → 2.75x`, HP `205`)** + 호위 샹크스 | **거신 2단 변신 보스 레이드**: Phase 1 `2.50x` 강인도 공방 → **HP 50% `kaido_dragon` 거대 청룡 각성(`2.75x`)** + 연쇄 화염구름 포격 + 전장 대재앙 세이프존 |
+| **`ch3_akatsuki_susanoo`** | **Ch.3 아카츠키 & 완성체 스사노오**<br>*(붉은 구름의 심판)* | 천공 콜로세움 (`SKY_ARENA`, `46m×35m`) | **W1:** 닌자 정찰조 (사스케 `LIGHTNING_CLAW` + 나루토 `RASENGAN_SCROLL`)<br>**W2:** 뇌전 & 그림자 암습 (사스케 + 제드 `LOL_ZED`)<br>**W3:** **윤회안 육도 페인 (`NARUTO_PAIN`)** 중보스전<br>**W4 [BOSS]:** **거신 이타치 (`NARUTO_ITACHI`, `2.35x → 2.68x`, HP `185`)** + 호위 페인 | W3 페인의 `만상천인(인력) → 신라천정(장외 넉백)` 연계 주의. W4 보스는 HP 50% 시 **완성체 스사노오(`susanoo`) 각성(`2.68x`)** 후 호형 강타 + 광폭화 충격파 발동 |
+| **`ch4_lol_rift`** | **Ch.4 롤 전설 스킨 차원 균열**<br>*(룬테라 초월전)* | 네온 타워 옥상 (`ROOFTOP_RING`, `38m×30m`) | **W1:** 아이오니아 & 데마시아 (야스오 + 럭스)<br>**W2:** 그림자단 & 수도승 (제드 + 리 신 — 번지 저격)<br>**W3:** 초월 전설 수호대 (은하계 제드 + 우주 럭스)<br>**W4 [BOSS]:** **거인 어둠의 인도자 야스오 (`LOL_YASUO`, `2.15x → 2.45x`, HP `195`)** + 폭풍용 리 신 (`LOL_LEESIN`) | +40% 넓어진 4면 개방 번지 맵(`ROOFTOP_RING`) 특화! 거대 야스오의 도약 대지 분쇄와 4대 패턴을 피하며 그로기·링아웃 공략 |
 
 ---
 
-### 2.2 콘텐츠 ② 보스 레이드 (1인 솔로 / 2~4인 온라인 협동 대응)
-기존 `NetManager`(4인 WebSocket 릴레이)와 호환되는 **보스 전용 전투 상태 머신**을 도입합니다.
+### 2.2 콘텐츠 ② 보스 레이드 (1인 솔로 / 2~4인 온라인 협동 대응 · 거대 보스 & 4대 레이드 패턴)
+기존 `NetManager`(4인 WebSocket 릴레이)와 호환되는 **거대 보스 전용 패턴 상태 머신 & 강인도(Poise) 시스템**을 도입합니다.
+
+#### (0) 거대화 스케일링 · 강인도(Poise) · 밸런스 규격 (워커 2A 전투 계약 정합)
+* **거대 보스 체급 (`2.15x ~ 2.55x`, Phase 2 최대 `2.75x`):**
+  * 스토리 보스 솔로 HP `155 ~ 205` (`boss_scale: 2.15 ~ 2.50`), 독립 보스 레이드 솔로 HP `210 ~ 275` (`boss_scale: 2.20 ~ 2.55`).
+  * Phase 2 광폭화 각성 시 `+12~14%` 추가 팽창(최대 `2.75x` 캡) + 발밑 거대 오라 링 확대 + 와이드 시네마틱 카메라(`boss_scale_hint`).
+  * 보스 전용 **강인도(Poise)**: 일반 평타/띄우기에 경직·에어저글되지 않고 묵직하게 버티며, **그로기 브레이크(`STAGGERED`)** 또는 **텔레그래프 카운터 브레이크** 시에만 `4.5초` 대형 그로기 오픈!
+* **4대 전용 레이드 패턴 로테이션 (`start_boss_raid_pattern`, 피격 데미지 `10~18` 대역):**
+  1. **`COLOSSAL_CLEAVE` (거대 전방 호형 강타):** 전방 대형 부채꼴(`cone`, 반경 `8.2~10.6m`) 예고 후 거대 횡베기 충격파(Phase 2 시 직선 열파 연쇄).
+  2. **`LEAP_SLAM` (도약 대지 분쇄):** 보스가 `6.4m` 높이로 도약해 플레이어 위치를 겨냥한 대형 원형 장판(`6.4~7.4m`)에 착지 대폭발(Phase 2 시 외곽 여진 링 추가).
+  3. **`TRIPLE_BARRAGE` (3연속 연쇄 포격):** `0.45초`(Phase 2 `0.36초`) 간격으로 플레이어의 실시간 이동 동선을 추적하며 3발의 원형 장판을 연쇄 폭격.
+  4. **`CATACLYSM_SAFEZONE` (전장 대재앙 — 세이프존 링):** 전장 대부분을 덮는 초대형 도넛 링(`12.6~14.2m`) 예고 → 내측 `0.32x` 안전지대(`4.0~4.5m`)로 돌입하거나 카운터 브레이크로 저지!
 
 #### (1) 바닥 장판 텔레그래프 (Ground Telegraph System)
-* **시각 규격:** LoL Polar-UV 원형(`circle`) · 링(`ring`) · 직선 빔(`line`) · 부채꼴(`cone`) 예고 장판.
-* **진행 흐름:** `예고 생성 (0.0 → 1.0 충전, 1.0~2.2초)` → `발동 판정 (Active)` → `후딜레이 공략 창(Punish Window)`.
-* **전술적 상호작용:** 보스가 장판을 충전(`Telegraphing`)하는 동안 **강공격(`X`) / 차지 가드브레이크 / 스페셜**을 적중시키면 **그로기 피해 1.35배**가 들어가며, 그로기 게이지가 가득 차면 **장판 시전이 즉시 캔슬(Interrupt)**됩니다!
+* **시각 규격:** WebGL2 호환 전용 셰이더(`shaders/vfx_pve_telegraph.gdshader`) + 풀링 3D 데칼(`VfxHelper.create_pve_telegraph_visual`) 기반 원형(`circle`) · 링(`ring`) · 직선 빔(`line`) · 부채꼴(`cone`) 예고 장판.
+* **진행 흐름:** `예고 생성 (0.0 → 1.0 중심-외곽 채움 진행도, 1.0~2.2초)` → `발동 판정 (Active + 폭발 충격파/SFX)` → `후딜레이 공략 창(Punish Window)`.
+* **전술적 상호작용 (`COUNTER BREAK!!`):** 보스가 장판을 충전(`Telegraphing`)하는 동안 **강공격(`X`) / 차지 가드브레이크 / 스페셜**을 적중시키면 장판에 골드 카운터 플래시가 발동하며 **그로기 피해 1.35배**가 누적됩니다. 충전 중 그로기 게이지가 가득 차면 **장판 시전이 즉시 캔슬(`boss_telegraph_interrupted` / `COUNTER BREAK!!` 스파크 폭발 + 히트스톱 + 카메라 펀치)** 되며 `telegraph_interrupt_count`가 기록됩니다!
 
 #### (2) 그로기(브레이크 / Stagger) 게이지 & 폭딜 타임
 * **누적 공식:**  
@@ -70,11 +81,11 @@ EMPED는 대전 문법(14슬롯 기술표, `C/X` 콤보, `Z` 록온, `X+C` 가�
   * 2~4인 협동 레이드에서는 1명이 브레이크를 터뜨리고 나머지 파티원이 `[Q]` 각성 · `Z+XC` 궁극기를 집중 투하하는 협동 쾌감 극대화!
 * **연속 브레이크 보정:** 그로기 복구 후 다음 최대 Stagger 게이지는 `+15%`씩 상승(최대 `2.0x` 상한)해 무한 경직을 방지합니다.
 
-#### (3) HP 50% 페이즈 2 각성 변신 기믹 (`BossState.PHASE_TRANSITION → PHASE_2`)
+#### (3) HP 50% 페이즈 2 광폭화 예고 & 각성 변신 (`BossState.PHASE_TRANSITION → PHASE_2`)
 * **발동 조건:** 보스 HP가 `50%` 이하로 내려가는 순간 자동 발동 (`1회성`).
-* **전환 연출 (`1.4초` 전환 윈도우):**
-  1. 순간 무적(`PHASE_TRANSITION`) + 진행 중이던 1페이즈 장판 초기화 + 주변 플레이어 소폭 넉백.
-  2. 원작 전용 `[Q]` 각성 폼 변신(`kaido_dragon`, `susanoo`, `lol_ascended`, `haki_emperor`) + 컷인 배너.
+* **광폭화 예고 텔레그래프 & 전환 연출 (`1.4~1.8초` 윈도우, 기본 `1.4초`, `enrage_telegraph_ratio: 0.0 → 1.0`):**
+  1. **전조 개시:** 순간 무적(`PHASE_TRANSITION`) + 진행 중이던 1페이즈 장판 초기화 + 보스 발밑 **진홍-황금 이중 경계 링 · 내측 충전 원 · 수직 경고 에너지 기둥(`VfxHelper.spawn_boss_enrage_windup`, OmniLight 0)** 가동 + 상단 HUD 경보 스트립(`⚠ BOSS ENRAGE IMMINENT`) 카운트다운 + 경고 사이렌 SFX + 카메라 포커스 풀/FOV 킥.
+  2. **광폭화 대폭발 (`boss_enrage_completed`):** 전환 완료 순간 화염 기둥·충격파·2프레임 임팩트 프레임 폭발 + `5.4m` 넉백 판정(가드 미사용/미회피 피격, 회피 시 `EVADE!!` 콜아웃) + 원작 전용 `[Q]` 각성 폼 변신(`kaido_dragon`, `susanoo`, `lol_ascended`, `haki_emperor`) + 컷인 배너.
   3. **Phase 2 변화:** 공격력 `+18%`, 장판 충전 속도 단축(`×0.85`), 2페이즈 전용 대형 장판 패턴(`화룡대거`, `토츠카의 검`, `최후의 숨결 폭풍` 등) 해금.
 
 #### (4) 1인 / 2~4인 파티 스케일링 규칙
@@ -124,22 +135,23 @@ EMPED는 대전 문법(14슬롯 기술표, `C/X` 콤보, `Z` 록온, `X+C` 가�
 
 ---
 
-### 2.4 콘텐츠 ④ 타임어택 / 랭크 챌린지 (`S / A / B / C`)
-모든 PVE 런(스토리 챕터 · 보스 레이드 · 무한의 탑 세션 · 타임어택)은 종료 시 **4대 전투 지표**를 기반으로 즉시 등급을 산출합니다.
+### 2.4 콘텐츠 ④ 타임어택 / 랭크 챌린지 & 전용 보스 보상 결산 (`S / A / B / C`)
+모든 PVE 런(스토리 챕터 · 보스 레이드 · 무한의 탑 세션 · 타임어택)은 종료 시 **5대 전투 지표**를 기반으로 즉시 등급을 산출하고, **보스 격파 피니시 비트(슬로모 · KO 버스트 · 팡파레)** 후 **애니메이션 랭크 스탬프 + 보상 루트 카드 모달**을 표시합니다.
 
 #### 평가 지표 & 점수 산식 (총 1000+ 점 기준, 목표 시간 `par_time_sec` 기본 `120.0초`)
 1. **클리어 타임 (`elapsed_sec`, 최대 `400점`):** 목표 시간 `0.75배` 이하 만점 `400점`, 초과 시 선형 감소 (최저 `60점`).
 2. **피격 관리 (`damage_taken`, 최대 `300점`):** `max(0, 300 - damage_taken × 1.1)` — 노데미지/패링 플레이 보상.
 3. **콤보 테크닉 (`max_combo`, 최대 `200점`):** `min(200, max_combo × 10)` — 겟앰프드 스타일 콤보/추격 장려.
 4. **격파 기여 (`ko_count`, 최대 `140점`):** `min(140, ko_count × 16)` — 웨이브/호위 적 신속 제압 보상.
+5. **보스 공략 테크닉 (`boss_stagger_count`, `telegraph_interrupt_count`, 최대 `160점`):** `min(160, boss_stagger × 20 + telegraph_interrupt × 35)` — 보스 스태거 & `COUNTER BREAK!!` 장판 인터럽트 보상.
 
 #### 랭크 등급표 & 보상 배율
 | 랭크 | 달성 점수 기준 | 보상 배율 (`reward_mult`) | 골드 배율 (`gold_mult`) | 경험치 배율 (`exp_mult`) | 평가 타이틀 |
 | :---: | :---: | :---: | :---: | :---: | :--- |
-| **S** | `820점 이상` | **`2.00x`** | `2.00x` | `1.75x` | `S · 완벽한 정복!` |
-| **A** | `640 ~ 819점` | **`1.50x`** | `1.50x` | `1.35x` | `A · 탁월한 공략` |
-| **B** | `440 ~ 639점` | **`1.15x`** | `1.15x` | `1.10x` | `B · 안정적 돌파` |
-| **C** | `439점 이하` | **`1.00x`** | `1.00x` | `1.00x` | `C · 임무 완수` |
+| **S** | `820점 이상` | **`2.00x`** | `2.00x` | `1.75x` | `압도적 제패!!` |
+| **A** | `640 ~ 819점` | **`1.50x`** | `1.50x` | `1.35x` | `전설의 사냥꾼!` |
+| **B** | `440 ~ 639점` | **`1.15x`** | `1.15x` | `1.10x` | `안정적 돌파` |
+| **C** | `439점 이하` | **`1.00x`** | `1.00x` | `1.00x` | `임무 완수` |
 
 ---
 
@@ -149,10 +161,10 @@ EMPED는 대전 문법(14슬롯 기술표, `C/X` 콤보, `Z` 록온, `X+C` 가�
 * **Pure Data & State Machine (`RefCounted`):** SceneTree/렌더러 의존성 없이 헤드리스 환경(`verify_pve.gd`)과 실제 인게임(`main.gd`) 양쪽에서 동일하게 동작.
 * **읽기 전용 레퍼런스:** `scripts/character_style_data.gd`의 `StyleId`, `AccessoryId`만 `preload`하여 참조하며 기존 전투/경제/UI 스크립트를 침범하지 않음.
 
-### 3.2 타 사업부 연동 포인트 (15 · 16 세션용)
-1. **15번 경제/성장 사업부 연동:** `evaluate_run_rank(...)`가 반환하는 `reward_mult`, `gold_mult`, `exp_mult`와 `build_endless_floor(floor_num)`의 `reward_tier`를 그대로 성장/재화 지급 계수에 곱연산 적용 가능.
-2. **16번 통합 세션 연동 (`main.gd` / `ui.gd` / `fighter_base.gd`):**
+### 3.2 타 사업부 연동 포인트 (15 · 16 · 연출 리드 연동 규격)
+1. **경제/성장 사업부 연동:** `evaluate_run_rank(...)`가 반환하는 `reward_mult`, `gold_mult`, `exp_mult`, `breakdown`(`time_score`, `survival_score`, `combo_score`, `ko_score`, `technique_score`), `inputs`(`boss_stagger_count`, `telegraph_interrupt_count`, `boss_defeated`)를 성장/재화 지급 및 일일 미션 결산 모달에 그대로 연결.
+2. **전투/VFX/UI 통합 연동 (`main.gd` / `ui.gd` / `vfx_helper.gd` / `camera_rig.gd` / `sfx_helper.gd`):**
    * **웨이브/층 스폰:** `start_story_chapter()` 또는 `build_endless_floor(n)`의 `enemies` 배열을 순회하며 `EnemyAIFighter` 생성·배치.
    * **전투 스탯 보정:** `get_aggregated_modifiers()`의 `atk_mult`, `def_mult`, `mp_regen_mult`, `lifesteal_pct`, `knockback_mult`, `stagger_damage_mult`, `awakening_duration_bonus`, `wave_shield`를 플레이어 스탯/피격/타격 훅에 연결.
-   * **보스 레이드 HUD:** `get_boss_state()`의 `hp`, `max_hp`, `stagger`, `max_stagger`, `phase`, `state`, `telegraphs`를 HUD 보스 바 및 `VfxHelper.spawn_floor_decal(...)` 텔레그래프에 바인딩.
-   * **웨이브 사이 버프 선택 모달:** 웨이브/층 클리어 시 `roll_buff_choices(3)` 결과를 3장 카드로 표시하고 유저 클릭 시 `apply_buff(id)` 호출.
+   * **보스 레이드 HUD & 3D 텔레그래프:** `get_boss_state()`의 `hp`, `max_hp`, `stagger`, `max_stagger`, `phase`, `state`, `is_enrage_telegraph`, `enrage_telegraph_ratio`, `transition_duration`, `telegraphs`를 상단 보스 바 + **광폭화 경보 스트립(`_boss_enrage_strip`)** 및 **WebGL2 호환 풀링 텔레그래프(`shaders/vfx_pve_telegraph.gdshader`, `VfxHelper.create_pve_telegraph_visual`, `spawn_boss_enrage_windup`, OmniLight 0)** 에 바인딩.
+   * **웨이브 버프 & 전용 보상 결산 모달:** 웨이브/층 클리어 시 `roll_buff_choices(3)` 결과를 3장 카드로 표시하고, 런 종료 시 `finish_run()` (`active_buffs` 딕셔너리 배열 + 5대 점수 브레이크다운 포함) 결과를 **랭크 스탬프 슬램 + 6카드 보상 루트 팝업(`show_pve_result_modal`)** 으로 표시.

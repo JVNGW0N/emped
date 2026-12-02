@@ -99,8 +99,10 @@ static func build(
 				_build_shanks_haki(root, result)
 			CSD.AccessoryId.OP_LAW:
 				_build_law_kroom(root, result)
+			CSD.AccessoryId.GRAVITY_HAMMER:
+				_build_gravity_emperor(root, result, accent_col, true)
 			_:
-				_build_gravity_emperor(root, result, accent_col)
+				_build_gravity_emperor(root, result, accent_col, false)
 
 	(result["anim_parts"] as Dictionary)["root"] = root
 	_disable_shadows_recursive(root)
@@ -1702,34 +1704,52 @@ static func _build_law_kroom(root: Node3D, res: Dictionary) -> void:
 
 
 # =============================================================================
-# 3E. GRAVITY HAMMER / FALLBACK — GRAVITY EMPEROR (FRACTURED METEORS & WARPED WELLS)
+# 3E. GRAVITY HAMMER / FALLBACK — ASTRAL CELESTIAL SOVEREIGN / GRAVITY EMPEROR
 # =============================================================================
-static func _build_gravity_emperor(root: Node3D, res: Dictionary, accent_col: Color) -> void:
+static func _build_gravity_emperor(root: Node3D, res: Dictionary, accent_col: Color, is_astral_paladin: bool = false) -> void:
 	res["rig_scale"] = 1.07
 	res["hover_y"] = 0.06
 
-	var grav_col: Color = Color(0.66, 0.22, 1.0) if accent_col.get_luminance() < 0.05 else accent_col
-	var rim_col: Color = grav_col.lightened(0.45)
-	res["palette"] = {
-		"primary": grav_col.darkened(0.58),
-		"rim": rim_col,
-		"secondary": grav_col.darkened(0.74),
-		"iris": rim_col,
-		"iris_emit": grav_col,
-	}
+	var grav_col: Color = Color(0.24, 0.84, 1.0) if is_astral_paladin else (Color(0.66, 0.22, 1.0) if accent_col.get_luminance() < 0.05 else accent_col)
+	var rim_col: Color = Color(1.0, 0.90, 0.52) if is_astral_paladin else grav_col.lightened(0.45)
+	if is_astral_paladin:
+		res["palette"] = {
+			"primary": Color(0.09, 0.25, 0.68),
+			"rim": Color(0.24, 0.66, 0.92),
+			"secondary": Color(0.06, 0.14, 0.44),
+			"hair": Color(0.14, 0.28, 0.58),
+			"skin": Color(0.86, 0.63, 0.47),
+			"pants": Color(0.07, 0.13, 0.32),
+			"iris": Color(0.20, 0.84, 1.0),
+			"iris_emit": Color(0.16, 0.72, 0.92),
+		}
+	else:
+		res["palette"] = {
+			"primary": grav_col.darkened(0.58),
+			"rim": rim_col,
+			"secondary": grav_col.darkened(0.74),
+			"iris": rim_col,
+			"iris_emit": grav_col,
+		}
 
 	var meteor_mat: ShaderMaterial = _with_noise(MB.make_obsidian_lava_mat(
 		7.8,
 		0.92,
 		2.15,
 		0.018,
-		Color(0.04, 0.02, 0.08, 1.0)
+		Color(0.02, 0.05, 0.14, 1.0) if is_astral_paladin else Color(0.04, 0.02, 0.08, 1.0)
 	))
-	meteor_mat.set_shader_parameter("deep_magma", Color(0.28, 0.06, 0.56, 1.0))
-	meteor_mat.set_shader_parameter("mid_lava", rim_col)
-	meteor_mat.set_shader_parameter("hot_core", Color(0.95, 0.82, 1.0, 1.0))
+	if is_astral_paladin:
+		meteor_mat.set_shader_parameter("deep_magma", Color(0.08, 0.28, 0.72, 1.0))
+		meteor_mat.set_shader_parameter("mid_lava", Color(0.24, 0.88, 1.0, 1.0))
+		meteor_mat.set_shader_parameter("hot_core", Color(1.0, 0.92, 0.54, 1.0))
+	else:
+		meteor_mat.set_shader_parameter("deep_magma", Color(0.28, 0.06, 0.56, 1.0))
+		meteor_mat.set_shader_parameter("mid_lava", rim_col)
+		meteor_mat.set_shader_parameter("hot_core", Color(0.95, 0.82, 1.0, 1.0))
+
 	var grav_aura_mat: ShaderMaterial = _with_noise(MB.make_chakra_mat(
-		Color(0.14, 0.03, 0.28, 0.48),
+		Color(0.06, 0.22, 0.56, 0.44) if is_astral_paladin else Color(0.14, 0.03, 0.28, 0.48),
 		grav_col,
 		rim_col,
 		2.1,
@@ -1741,55 +1761,81 @@ static func _build_gravity_emperor(root: Node3D, res: Dictionary, accent_col: Co
 		Vector2(0.12, -0.95)
 	))
 	var void_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.03, 0.01, 0.06),
+		Color(0.06, 0.20, 0.58) if is_astral_paladin else Color(0.03, 0.01, 0.06),
 		rim_col,
 		0.95,
 		0.016,
 		Color(grav_col.r, grav_col.g, grav_col.b, 1.0)
 	)
+	var astral_gold_mat: StandardMaterial3D = MB.make_metal_mat(
+		Color(0.98, 0.80, 0.24), 0.90, 0.16, Color(0.96, 0.76, 0.18), 0.34, 0.010
+	) if is_astral_paladin else null
+	var astral_gem_mat: ShaderMaterial = MB.make_toon_mat(
+		Color(0.08, 0.36, 0.88), Color(0.32, 0.88, 1.0), 0.55, 0.012, Color(0.02, 0.05, 0.14, 1.0)
+	) if is_astral_paladin else null
 
-	# 1) Orbiting dark-violet fractured gravity meteor rocks
+	# 1) Orbiting celestial starstone monoliths (crisp solid faceted pillars with gold astrolabe girdle for #03)
 	var meteor_ring := Node3D.new()
 	meteor_ring.name = "GravityMeteorOrbit"
-	meteor_ring.position = Vector3(0.0, 0.28, 0.0)
+	meteor_ring.position = Vector3(0.0, 0.34, 0.0)
 	root.add_child(meteor_ring)
 
 	var meteors: Array = []
-	for mi in 7:
-		var ang: float = (float(mi) / 7.0) * TAU
+	for mi in 6:
+		var ang: float = (float(mi) / 6.0) * TAU + 0.3
 		var m_node := Node3D.new()
-		var r_orb: float = 0.78 + float(mi % 2) * 0.12
-		m_node.position = Vector3(cos(ang) * r_orb, sin(ang * 2.0) * 0.16, sin(ang) * r_orb)
+		var r_orb: float = 0.84 + float(mi % 2) * 0.10
+		m_node.position = Vector3(cos(ang) * r_orb, 0.08 + sin(ang * 2.0) * 0.18, sin(ang) * r_orb)
 		meteor_ring.add_child(m_node)
-		var sz: float = 0.085 + float(mi % 3) * 0.022
-		MB.add_mesh(m_node, MB.build_faceted_shard(sz * 2.2, sz, 5, 0.44), meteor_mat, Vector3(0.0, -sz, 0.0), Vector3(float(mi) * 28.0, float(mi) * 42.0, 18.0))
-		MB.add_mesh(m_node, MB.build_faceted_shard(sz * 1.9, sz * 0.85, 5, 0.52), grav_aura_mat, Vector3(0.0, -sz * 0.9, 0.0), Vector3(-40.0, float(mi) * 55.0, 74.0))
+		var sz: float = 0.082 + float(mi % 3) * 0.018
+		var m_tilt := Vector3(float(mi % 3 - 1) * 14.0, float(mi) * 35.0, float((mi + 1) % 3 - 1) * 12.0)
+		MB.add_mesh(m_node, MB.build_faceted_shard(sz * 2.1, sz * 0.92, 6, 0.42), meteor_mat, Vector3(0.0, -sz * 0.9, 0.0), m_tilt)
+		if is_astral_paladin and astral_gold_mat != null and astral_gem_mat != null:
+			MB.add_mesh(m_node, MB.build_band_ring(sz * 0.86, sz * 1.04, sz * 0.28, sz * 0.28, 6), astral_gold_mat, Vector3(0.0, -sz * 0.15, 0.0), m_tilt)
+			MB.add_mesh(m_node, MB.build_faceted_shard(sz * 0.95, sz * 0.52, 6, 0.30), astral_gem_mat, Vector3(0.0, sz * 0.45, 0.0), m_tilt + Vector3(180.0, 0.0, 0.0))
+		else:
+			MB.add_mesh(m_node, MB.build_faceted_shard(sz * 1.9, sz * 0.85, 5, 0.52), grav_aura_mat, Vector3(0.0, -sz * 0.9, 0.0), Vector3(-40.0, float(mi) * 55.0, 74.0))
 		m_node.set_meta("base_pos", m_node.position)
 		meteors.append(m_node)
 
-	# 2) Warped purple gravity well bands (undulating non-flat gravitational wave loops)
+	# 2) Celestial gravity field bands: 1 ground gravity aura circle under feet + 2 tilted astrolabe halo bands
 	var well_bands: Array = []
 	for bi in 3:
 		var band_pivot := Node3D.new()
-		band_pivot.position = Vector3(0.0, 0.10 + float(bi) * 0.22, 0.0)
-		band_pivot.rotation_degrees = Vector3(18.0 * float(bi - 1), float(bi) * 45.0, -14.0 * float(bi - 1))
+		if is_astral_paladin:
+			band_pivot.set_meta("astral_bi", bi)
+			if bi == 0:
+				band_pivot.position = Vector3(0.0, -0.76, 0.0)
+				band_pivot.rotation_degrees = Vector3(0.0, 0.0, 0.0)
+			else:
+				var sign_b: float = -1.0 if bi == 1 else 1.0
+				band_pivot.position = Vector3(0.0, 0.42, -0.22)
+				band_pivot.rotation_degrees = Vector3(48.0, sign_b * 24.0, sign_b * 34.0)
+		else:
+			band_pivot.position = Vector3(0.0, 0.10 + float(bi) * 0.22, 0.0)
+			band_pivot.rotation_degrees = Vector3(18.0 * float(bi - 1), float(bi) * 45.0, -14.0 * float(bi - 1))
 		root.add_child(band_pivot)
 		var w_pts := PackedVector3Array()
 		var w_rads := PackedFloat32Array()
 		var segs: int = 28
-		var r_band: float = 0.62 + float(bi) * 0.13
+		var r_band: float = (0.86 if bi == 0 else (0.58 + float(bi) * 0.10)) if is_astral_paladin else (0.62 + float(bi) * 0.13)
 		for si in segs + 1:
 			var a: float = (float(si) / float(segs)) * TAU
-			var warp_y: float = sin(a * 3.0 + float(bi) * 1.4) * 0.085
-			var warp_r: float = r_band + cos(a * 2.0) * 0.055
+			var warp_y: float = (0.025 if (is_astral_paladin and bi == 0) else 0.075) * sin(a * 3.0 + float(bi) * 1.4)
+			var warp_r: float = r_band + cos(a * 2.0) * (0.025 if is_astral_paladin else 0.055)
 			w_pts.append(Vector3(cos(a) * warp_r, warp_y, sin(a) * warp_r))
-			w_rads.append(0.018 + 0.008 * absf(sin(a * 3.0)))
+			w_rads.append(0.016 + 0.006 * absf(sin(a * 3.0)))
 		MB.add_mesh(band_pivot, MB.build_lofted_tube(w_pts, w_rads, 7, false, false), grav_aura_mat)
+		if astral_gold_mat != null:
+			MB.add_torus(band_pivot, r_band - 0.012, r_band + 0.010, Vector3.ZERO, astral_gold_mat)
 		well_bands.append(band_pivot)
 
-	# 3) Floating dark singularity core behind upper back
-	var sing_core: MeshInstance3D = MB.add_sphere(root, 0.14, Vector3(0.0, 0.56, -0.34), void_mat)
-	MB.add_sphere(sing_core, 0.21, Vector3.ZERO, grav_aura_mat)
+	# 3) Elevated cosmic singularity star behind upper shoulders (zero head overlap!)
+	var sing_pos: Vector3 = Vector3(0.0, 0.84, -0.48) if is_astral_paladin else Vector3(0.0, 0.56, -0.34)
+	var sing_core: MeshInstance3D = MB.add_sphere(root, 0.13, sing_pos, void_mat)
+	MB.add_sphere(sing_core, 0.19, Vector3.ZERO, grav_aura_mat)
+	if astral_gold_mat != null:
+		MB.add_torus(sing_core, 0.22, 0.246, Vector3.ZERO, astral_gold_mat, Vector3(72.0, 18.0, 0.0))
 
 	res["anim_parts"] = {
 		"mode": "gravity_emperor",
@@ -3484,6 +3530,13 @@ static func _animate_gravity(
 			var b_spin: float = 4.8 if (is_active or is_dash or is_charge) else (1.5 + spd_ratio * 1.6)
 			wb.rotation.y = wrapf(wb.rotation.y + dt * dir * b_spin, -PI, PI)
 			var b_rx: float = 0.65 if is_guard else (0.12 * spd_ratio + sin(t * 2.4 + float(bi)) * 0.28)
+			if wb.has_meta("astral_bi"):
+				var abi: int = int(wb.get_meta("astral_bi"))
+				if abi == 0:
+					b_rx = 0.04 * sin(t * 2.0)
+				else:
+					var tilt_dir: float = 1.0 if abi == 1 else -1.0
+					b_rx = tilt_dir * ((0.84 if not is_guard else 1.10) + sin(t * 2.4 + float(bi)) * 0.12)
 			var b_scl := Vector3.ONE
 			if is_downed:
 				b_scl = Vector3.ONE * 0.75

@@ -116,6 +116,9 @@ var _toon_mats: Array[ShaderMaterial] = []
 var _use_glb_model: bool = false
 var _glb_root: Node3D = null
 static var _segmented_mesh_cache: Dictionary = {}
+static var _external_glb_scene_cache: Dictionary = {}
+var _external_model_path: String = ""
+var _is_vroid_or_external_mesh: bool = false
 var _skeleton: Skeleton3D = null
 var _anim_player: AnimationPlayer = null
 var _head_bone_attach: BoneAttachment3D = null
@@ -189,6 +192,12 @@ func _notification(what: int) -> void:
 func is_using_glb() -> bool:
 	return _use_glb_model
 
+func is_external_character_model() -> bool:
+	return _is_vroid_or_external_mesh
+
+func set_external_model_path(glb_path: String) -> void:
+	_external_model_path = glb_path
+
 func get_skeleton() -> Skeleton3D:
 	return _skeleton
 
@@ -246,6 +255,11 @@ func build() -> void:
 	_build_primitive_fallback()
 
 func _load_base_model() -> Node3D:
+	if _external_model_path != "":
+		var ext_inst: Node3D = _load_cached_external_model(_external_model_path)
+		if ext_inst != null:
+			return ext_inst
+
 	if _base_glb_checked:
 		if _base_glb_scene != null:
 			var c_inst: Node = _base_glb_scene.instantiate()
@@ -282,6 +296,51 @@ func _load_base_model() -> Node3D:
 				gen_node.queue_free()
 
 	return null
+
+func _load_cached_external_model(path: String) -> Node3D:
+	if path == "":
+		return null
+	if _external_glb_scene_cache.has(path):
+		var cached_ps: PackedScene = _external_glb_scene_cache[path] as PackedScene
+		if cached_ps != null:
+			var c_inst: Node = cached_ps.instantiate()
+			if c_inst is Node3D:
+				return c_inst as Node3D
+			if c_inst != null:
+				c_inst.queue_free()
+		return null
+	if ResourceLoader.exists(path):
+		var res: Resource = load(path)
+		if res is PackedScene:
+			_external_glb_scene_cache[path] = res
+			var r_inst: Node = (res as PackedScene).instantiate()
+			if r_inst is Node3D:
+				return r_inst as Node3D
+			if r_inst != null:
+				r_inst.queue_free()
+	if FileAccess.file_exists(path):
+		var gltf_doc := GLTFDocument.new()
+		var gltf_state := GLTFState.new()
+		var abs_path: String = ProjectSettings.globalize_path(path)
+		if gltf_doc.append_from_file(abs_path, gltf_state) == OK:
+			var gen_node: Node = gltf_doc.generate_scene(gltf_state)
+			if gen_node is Node3D:
+				var ps := PackedScene.new()
+				if ps.pack(gen_node) == OK:
+					_external_glb_scene_cache[path] = ps
+				return gen_node as Node3D
+			if gen_node != null:
+				gen_node.queue_free()
+	return null
+
+static func _detect_vroid_or_external_skeleton(skel: Skeleton3D) -> bool:
+	if skel == null:
+		return false
+	if skel.find_bone("J_Bip_C_Hips") >= 0 or skel.find_bone("J_Bip_C_Head") >= 0:
+		return true
+	if skel.find_bone("DEF-hips") < 0 and skel.find_bone("Hips") >= 0:
+		return true
+	return false
 
 func _find_skeleton(node: Node) -> Skeleton3D:
 	if node is Skeleton3D:
@@ -335,13 +394,14 @@ func _create_bone_attachment(skel: Skeleton3D, attach_name: String, candidates: 
 func _build_glb_rig(glb_instance: Node3D, skel: Skeleton3D) -> void:
 	_use_glb_model = true
 	_glb_root = glb_instance
-	_glb_root.name = "BaseFighterGLB"
+	_glb_root.name = "ExternalCharacterGLB" if _external_model_path != "" else "BaseFighterGLB"
 	_glb_root.position = Vector3.ZERO
 	_glb_root.rotation = Vector3.ZERO
 	_glb_root.scale = Vector3.ONE
 	body_pivot.add_child(_glb_root)
 
 	_skeleton = skel
+	_is_vroid_or_external_mesh = _detect_vroid_or_external_skeleton(skel) or (_external_model_path != "")
 	_anim_player = _find_animation_player(_glb_root)
 	_apply_glb_toon_materials(_glb_root)
 	_configure_animation_player()
@@ -421,12 +481,14 @@ func _build_glb_rig(glb_instance: Node3D, skel: Skeleton3D) -> void:
 	_face_patch_mesh_inst.mesh = RIG_BUILDER.build_curved_face_patch_mesh()
 	_face_patch_mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_face_patch_mesh_inst.material_override = RIG_BUILDER.get_cached_face_mat(_get_face_tex_path_for_accessory(_active_acc_id))
+	_face_patch_mesh_inst.visible = not _is_vroid_or_external_mesh
 	head_socket_parent.add_child(_face_patch_mesh_inst)
 
 	style_ornament_root = Node3D.new()
 	style_ornament_root.name = "StyleOrnaments"
 	style_ornament_root.position = Vector3(0.0, 0.015, 0.0)
 	style_ornament_root.scale = Vector3.ONE * 0.48
+	style_ornament_root.visible = not _is_vroid_or_external_mesh
 	head_socket_parent.add_child(style_ornament_root)
 
 	accessory_head_attach = Node3D.new()
@@ -481,6 +543,8 @@ func _build_glb_rig(glb_instance: Node3D, skel: Skeleton3D) -> void:
 
 	_choreographer = MOTION_CHOREOGRAPHER.new()
 	_choreographer.bind_skeleton(_skeleton)
+	if _is_vroid_or_external_mesh:
+		_calibrate_vroid_socket_offsets()
 
 	# Start in Idle immediately so frame 0 is never a T-pose
 	var idle_clip: String = _pick_anim(PackedStringArray(["Idle", "Sword_Idle"]))
@@ -490,10 +554,38 @@ func _build_glb_rig(glb_instance: Node3D, skel: Skeleton3D) -> void:
 		_current_anim = idle_clip
 		_sync_bone_attachments()
 
+func _calibrate_vroid_socket_offsets() -> void:
+	# VRoid J_Bip_* skeletons use Y-up head origin at neck base and X-aligned hand palms;
+	# adjust attachment offsets so EMPED accessories & weapons seat cleanly without touching base_fighter.glb.
+	if _skeleton == null:
+		return
+	var has_jbip: bool = (_skeleton.find_bone("J_Bip_C_Head") >= 0 or _skeleton.find_bone("J_Bip_R_Hand") >= 0)
+	if not has_jbip:
+		return
+	if accessory_head_attach != null:
+		accessory_head_attach.position = Vector3(0.0, -0.055, 0.01)
+		accessory_head_attach.scale = Vector3.ONE * 0.50
+	if right_hand_attach != null:
+		right_hand_attach.position = Vector3(-0.075, 0.0, 0.015)
+		right_hand_attach.rotation_degrees = Vector3(0.0, 0.0, -90.0)
+	if left_hand_attach != null:
+		left_hand_attach.position = Vector3(0.075, 0.0, 0.015)
+		left_hand_attach.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+
 func _apply_glb_toon_materials(node: Node) -> void:
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
 		if mi.mesh != null:
+			if _is_vroid_or_external_mesh:
+				var ext_surfs: int = mi.mesh.get_surface_count()
+				for s in ext_surfs:
+					var sname: String = mi.mesh.surface_get_name(s)
+					var bmat: Material = mi.mesh.surface_get_material(s)
+					mi.set_surface_override_material(s, _apply_external_vroid_toon_material(sname, bmat))
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				for ch_ext in node.get_children():
+					_apply_glb_toon_materials(ch_ext)
+				return
 			if _skeleton != null:
 				var seg_mesh := _get_segmented_glb_mesh(mi.mesh, _skeleton)
 				if seg_mesh != null:
@@ -512,6 +604,29 @@ func _apply_glb_toon_materials(node: Node) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for ch in node.get_children():
 		_apply_glb_toon_materials(ch)
+
+func _apply_external_vroid_toon_material(surf_name: String, base_mat: Material) -> Material:
+	var key_l: String = (surf_name + " " + (base_mat.resource_name if base_mat != null else "")).to_lower()
+	# Preserve alpha-cutout eyelash/eyebrow/linework surfaces cleanly without bloated inverted-hull outlines
+	var is_cutout: bool = key_l.contains("eyelash") or key_l.contains("eyebrow") or key_l.contains("eyeline") or key_l.contains("eyeextra")
+	if base_mat is BaseMaterial3D:
+		var bm := base_mat as BaseMaterial3D
+		if bm.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR or is_cutout:
+			return base_mat
+		var toon_mat := ShaderMaterial.new()
+		toon_mat.shader = TOON_SHADER
+		toon_mat.set_shader_parameter("use_region_palette", 0.0)
+		toon_mat.set_shader_parameter("albedo_color", bm.albedo_color)
+		toon_mat.set_shader_parameter("rim_color", bm.albedo_color.lightened(0.35))
+		toon_mat.set_shader_parameter("rim_strength", 0.14 if key_l.contains("face") or key_l.contains("skin") else 0.24)
+		if bm.albedo_texture != null:
+			toon_mat.set_shader_parameter("albedo_tex", bm.albedo_texture)
+			toon_mat.set_shader_parameter("use_albedo_tex", 1.0)
+		if not key_l.contains("face") and not key_l.contains("iris") and not key_l.contains("highlight"):
+			toon_mat.next_pass = _outline_mat
+		_toon_mats.append(toon_mat)
+		return toon_mat
+	return _make_toon_mat(Color(0.85, 0.87, 0.92), Color.WHITE)
 
 static func _get_segmented_glb_mesh(orig_mesh: Mesh, skel: Skeleton3D) -> ArrayMesh:
 	var cache_key := orig_mesh.get_rid()
@@ -650,15 +765,23 @@ func _resolve_glb_surface_material(surf_idx: int, key: String, base_mat: Materia
 
 func _configure_animation_player() -> void:
 	if _anim_player == null:
-		return
+		if _is_vroid_or_external_mesh and _glb_root != null:
+			_anim_player = AnimationPlayer.new()
+			_anim_player.name = "ExternalAnimPlayer"
+			_glb_root.add_child(_anim_player)
+		else:
+			return
 	for cname in LOOPING_CLIP_NAMES:
 		if _anim_player.has_animation(cname):
 			var anim: Animation = _anim_player.get_animation(cname)
 			if anim != null:
 				anim.loop_mode = Animation.LOOP_LINEAR
-	var ual2_lib := _get_or_load_ual2_library()
-	if ual2_lib != null and not _anim_player.has_animation_library("ual2"):
-		_anim_player.add_animation_library("ual2", ual2_lib)
+	# Only mount DEF-bone UAL2 library directly when skeleton has DEF-hips (retargeted VRoid packs use SkeletonProfileHumanoid)
+	var has_def_bones: bool = (_skeleton != null and _skeleton.find_bone("DEF-hips") >= 0)
+	if has_def_bones or not _is_vroid_or_external_mesh:
+		var ual2_lib := _get_or_load_ual2_library()
+		if ual2_lib != null and not _anim_player.has_animation_library("ual2"):
+			_anim_player.add_animation_library("ual2", ual2_lib)
 	# Drive skeleton evaluation manually from update_pose() so AnimationPlayer never overwrites procedural bone overlays
 	_anim_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 
@@ -1176,7 +1299,8 @@ func _apply_style_uniforms_only(style_id: CharacterStyleData.StyleId, style_cfg:
 		collar_skin = float(ov.get("collar_skin", collar_skin))
 		trim_col = ov.get("trim", trim_col) as Color
 
-	_sync_glb_region_uniforms(forearm_skin, trim_col, collar_skin)
+	if not _is_vroid_or_external_mesh:
+		_sync_glb_region_uniforms(forearm_skin, trim_col, collar_skin)
 
 static func _get_accessory_palette_override(acc_id: int) -> Dictionary:
 	match acc_id:
@@ -1288,16 +1412,16 @@ static func _get_accessory_palette_override(acc_id: int) -> Dictionary:
 			}
 		CharacterStyleData.AccessoryId.GRAVITY_HAMMER:
 			return {
-				"skin": Color(0.88, 0.69, 0.56),
-				"hair": Color(0.16, 0.13, 0.22),
-				"primary": Color(0.18, 0.17, 0.25),
-				"secondary": Color(0.28, 0.20, 0.40),
-				"rim": Color(0.76, 0.38, 1.0),
-				"pants": Color(0.13, 0.12, 0.19),
-				"glove": Color(0.20, 0.18, 0.28),
-				"shoe": Color(0.14, 0.12, 0.18),
+				"skin": Color(0.88, 0.65, 0.49),
+				"hair": Color(0.22, 0.42, 0.74),
+				"primary": Color(0.13, 0.34, 0.80),
+				"secondary": Color(0.10, 0.22, 0.54),
+				"rim": Color(0.36, 0.94, 1.0),
+				"pants": Color(0.08, 0.14, 0.32),
+				"glove": Color(0.76, 0.82, 0.92),
+				"shoe": Color(0.10, 0.22, 0.52),
 				"forearm_skin": 0.0,
-				"trim": Color(0.88, 0.68, 0.24),
+				"trim": Color(0.98, 0.78, 0.20),
 			}
 		CharacterStyleData.AccessoryId.LIGHTNING_CLAW:
 			return {
@@ -1501,7 +1625,8 @@ func apply_style_visuals(style_id: CharacterStyleData.StyleId, style_cfg: Dictio
 		c.queue_free()
 
 	if _use_glb_model:
-		_build_glb_anime_face_and_hair(style_id)
+		if not _is_vroid_or_external_mesh:
+			_build_glb_anime_face_and_hair(style_id)
 	else:
 		match style_id:
 			CharacterStyleData.StyleId.SPY:
@@ -2690,11 +2815,11 @@ func _set_human_body_visible(vis: bool) -> void:
 	if _glb_root:
 		_glb_root.visible = vis
 	if _face_patch_mesh_inst:
-		_face_patch_mesh_inst.visible = vis
+		_face_patch_mesh_inst.visible = (vis and not _is_vroid_or_external_mesh)
 	if head_pivot:
 		head_pivot.visible = vis
 	if style_ornament_root:
-		style_ornament_root.visible = (vis and _active_acc_id != CharacterStyleData.AccessoryId.LOL_ZED)
+		style_ornament_root.visible = (vis and not _is_vroid_or_external_mesh and _active_acc_id != CharacterStyleData.AccessoryId.LOL_ZED)
 	if accessory_head_attach:
 		accessory_head_attach.visible = vis
 	if accessory_back_attach:
@@ -2726,7 +2851,7 @@ func apply_accessory_visuals(acc_id: int, acc_col: Color, held_item_visual: Node
 	build()
 	_active_acc_id = acc_id
 	if style_ornament_root != null and (_glb_root == null or _glb_root.visible):
-		style_ornament_root.visible = (_active_acc_id != CharacterStyleData.AccessoryId.LOL_ZED)
+		style_ornament_root.visible = (not _is_vroid_or_external_mesh and _active_acc_id != CharacterStyleData.AccessoryId.LOL_ZED)
 	if _face_patch_mesh_inst != null:
 		_face_patch_mesh_inst.material_override = RIG_BUILDER.get_cached_face_mat(_get_face_tex_path_for_accessory(acc_id))
 	if _awakening_form == "" and not _saved_style_cfg.is_empty():
@@ -2957,7 +3082,7 @@ func set_awakening_form(form_id: String, accent_col: Color = Color(1.0, 0.55, 0.
 		var ic: Color = pal["iris"]
 		_iris_mat.albedo_color = ic
 		_iris_mat.emission = ic
-	if _use_glb_model:
+	if _use_glb_model and not _is_vroid_or_external_mesh:
 		var awk_trim: Color = pal.get("secondary", Color(0.14, 0.15, 0.22))
 		_sync_glb_region_uniforms(0.0 if pal.has("primary") else 1.0, awk_trim)
 

@@ -815,6 +815,61 @@ static func make_shonen_tab_style(active: bool, accent: Color, hovered: bool = f
 	st.content_margin_bottom = 7
 	return st
 
+static func make_enrage_warning_style(border_col: Color = COL_CRIMSON) -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.22, 0.04, 0.06, 0.96)
+	st.border_color = border_col
+	st.border_width_left = 5
+	st.border_width_top = 2
+	st.border_width_right = 5
+	st.border_width_bottom = 3
+	st.set_corner_radius_all(2)
+	st.skew = Vector2(-0.10, 0.0)
+	st.content_margin_left = 10
+	st.content_margin_right = 10
+	st.content_margin_top = 5
+	st.content_margin_bottom = 5
+	st.shadow_size = 3
+	st.shadow_offset = Vector2(2, 2)
+	st.shadow_color = Color(0.0, 0.0, 0.0, 0.82)
+	return st
+
+static func make_reward_card_style(accent: Color) -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(accent.r * 0.14 + 0.075, accent.g * 0.12 + 0.062, accent.b * 0.14 + 0.078, 0.98)
+	st.border_color = accent
+	st.border_width_left = 4
+	st.border_width_top = 2
+	st.border_width_right = 2
+	st.border_width_bottom = 3
+	st.set_corner_radius_all(3)
+	st.content_margin_left = 10
+	st.content_margin_right = 10
+	st.content_margin_top = 7
+	st.content_margin_bottom = 7
+	st.shadow_size = 2
+	st.shadow_offset = Vector2(2, 2)
+	st.shadow_color = Color(0.02, 0.01, 0.03, 0.72)
+	return st
+
+static func make_rank_stage_style(rank_col: Color) -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(rank_col.r * 0.16 + 0.06, rank_col.g * 0.14 + 0.05, rank_col.b * 0.14 + 0.06, 0.98)
+	st.border_color = rank_col
+	st.border_width_left = 3
+	st.border_width_top = 3
+	st.border_width_right = 3
+	st.border_width_bottom = 5
+	st.set_corner_radius_all(4)
+	st.content_margin_left = 10
+	st.content_margin_right = 10
+	st.content_margin_top = 8
+	st.content_margin_bottom = 8
+	st.shadow_size = 3
+	st.shadow_offset = Vector2(2, 3)
+	st.shadow_color = Color(0.02, 0.01, 0.02, 0.85)
+	return st
+
 static func build_shonen_theme() -> Theme:
 	var t := Theme.new()
 	t.default_font = get_ui_font()

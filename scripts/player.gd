@@ -33,6 +33,11 @@ func _clear_combat_timers() -> void:
 	_last_tap_timer = 0.0
 	_double_tap_dash_active = false
 	_dash_grace_timer = 0.0
+	_xc_pending_key = ""
+	_xc_pending_timer = 0.0
+	_xc_pending_aim = false
+	_xc_pending_strong_released = false
+	_net_queued_acts.clear()
 
 func _is_xc_chord_held() -> bool:
 	return Input.is_action_pressed("attack_weak") and Input.is_action_pressed("attack_strong")
@@ -41,7 +46,8 @@ func _is_aim_held() -> bool:
 	return not input_blocked and Input.is_action_pressed("skill_special")
 
 func _queue_net_act(act_name: String) -> void:
-	_net_queued_acts.append(act_name)
+	if _net_queued_acts.size() < 16:
+		_net_queued_acts.append(act_name)
 	_flush_net_input()
 
 func _flush_net_input() -> void:
@@ -116,6 +122,9 @@ func _trigger_xc_chord() -> void:
 			refund_recent_skew_mp()
 			_active_move = {}
 			_special_mode = ""
+			_buffered_input = ""
+			_combo_step = 0
+			_combo_kind = ""
 			state = State.AIMING if is_on_floor() else State.IDLE
 		try_special_skill()
 		return
@@ -125,6 +134,8 @@ func _trigger_xc_chord() -> void:
 			_active_move = {}
 			_special_mode = ""
 			_buffered_input = ""
+			_combo_step = 0
+			_combo_kind = ""
 			state = State.MOVE
 		try_special_skill()
 		return
@@ -132,9 +143,12 @@ func _trigger_xc_chord() -> void:
 		try_special_skill()
 		return
 	elif state == State.ATTACK and _attack_elapsed <= XC_GUARD_GRACE and _special_mode == "dash_attack":
+		refund_recent_skew_mp()
 		_active_move = {}
 		_special_mode = ""
 		_buffered_input = ""
+		_combo_step = 0
+		_combo_kind = ""
 		state = State.DASH
 		try_special_skill()
 		return
@@ -225,6 +239,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _xc_pending_key == "x":
 				_trigger_xc_chord()
 			else:
+				if _xc_pending_key == "c":
+					_flush_xc_pending(false)
 				_xc_pending_key = "c"
 				_xc_pending_timer = XC_CHORD_DEBOUNCE
 				_xc_pending_aim = _is_aim_held()
@@ -236,6 +252,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _xc_pending_key == "c":
 				_trigger_xc_chord()
 			else:
+				if _xc_pending_key == "x":
+					_flush_xc_pending(false)
 				_xc_pending_key = "x"
 				_xc_pending_timer = XC_CHORD_DEBOUNCE
 				_xc_pending_aim = _is_aim_held()
@@ -314,6 +332,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _xc_pending_key == "c":
 			_trigger_xc_chord()
 		else:
+			if _xc_pending_key == "x":
+				_flush_xc_pending(false)
 			_xc_pending_key = "x"
 			_xc_pending_timer = XC_CHORD_DEBOUNCE
 			_xc_pending_aim = _is_aim_held()
@@ -387,6 +407,8 @@ func _get_desired_move_vector() -> Vector3:
 		return Vector3.ZERO
 	var x := Input.get_axis("move_left", "move_right")
 	var z := Input.get_axis("move_up", "move_down")
+	if not (is_finite(x) and is_finite(z)):
+		return Vector3.ZERO
 	var dir := Vector3(x, 0.0, z)
 	if dir.length_squared() > 1.0:
 		dir = dir.normalized()

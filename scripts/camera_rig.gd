@@ -12,6 +12,8 @@ var targets: Array[Node3D] = []
 var target_a: Node3D
 var target_b: Node3D
 var camera: Camera3D
+var boss_scale_hint: float = 1.0
+var _boss_hint_smooth: float = 1.0
 
 var _trauma: float = 0.0
 var _shake_time: float = 0.0
@@ -100,6 +102,9 @@ func set_fighters(fighter_list: Array) -> void:
 	target_a = targets[0] if targets.size() > 0 else null
 	target_b = targets[1] if targets.size() > 1 else null
 
+func set_boss_scale_hint(scale_hint: float) -> void:
+	boss_scale_hint = clampf(scale_hint, 1.0, 3.0)
+
 func add_shake(amount: float) -> void:
 	_trauma = minf(1.0, _trauma + amount)
 
@@ -135,6 +140,22 @@ func trigger_slowmo(scale_val: float = 0.25, real_duration: float = 0.16) -> voi
 		return
 	Engine.time_scale = clampf(scale_val, 0.1, 1.0)
 	_slowmo_timer = maxf(_slowmo_timer, real_duration)
+
+## Triggers a coordinated anime boss beat (focus pull + FOV kick + slowmo + shake).
+func trigger_boss_dramatic_beat(
+	focus_pos: Vector3,
+	slow_scale: float = 0.26,
+	slow_dur: float = 0.16,
+	fov_delta: float = -4.5,
+	focus_weight: float = 0.42,
+	focus_dur: float = 0.42,
+	shake: float = 0.65
+) -> void:
+	add_shake(shake)
+	kick_fov(fov_delta, maxf(0.12, focus_dur * 0.85))
+	set_dramatic_focus(focus_pos, focus_weight, focus_dur)
+	if slow_dur > 0.0 and slow_scale < 0.99:
+		trigger_slowmo(slow_scale, slow_dur)
 
 func trigger_impact_frame(frames: int = 2, accent: Color = Color.WHITE, speedline_dur: float = 0.22) -> void:
 	if DisplayServer.get_name() == "headless" or _impact_mat == null or _impact_rect == null:
@@ -222,12 +243,22 @@ func _process(delta: float) -> void:
 		focus = focus.lerp(_dramatic_target, eff_w)
 		dramatic_pull = eff_w
 
-	var zoom_extra := clampf((separation - 7.0) * 0.50, 0.0, 12.5)
-	var desired_pos := focus + base_offset + Vector3(0.0, zoom_extra * 0.78 - dramatic_pull * 1.35, zoom_extra * 0.88 - dramatic_pull * 1.45)
+	_boss_hint_smooth = lerpf(_boss_hint_smooth, boss_scale_hint, clampf(real_dt * 4.5, 0.0, 1.0))
+	var boss_zoom_extra := clampf((_boss_hint_smooth - 1.0) * 2.5, 0.0, 4.6)
+	var boss_y_lift := clampf((_boss_hint_smooth - 1.0) * 0.45, 0.0, 0.85)
+	var boss_fov_bonus := clampf((_boss_hint_smooth - 1.0) * 2.1, 0.0, 3.8)
+	focus.y += boss_y_lift
+
+	var zoom_extra := clampf((separation - 7.0) * 0.52, 0.0, 16.5)
+	var desired_pos := focus + base_offset + Vector3(
+		0.0,
+		zoom_extra * 0.78 + boss_zoom_extra * 0.72 - dramatic_pull * 1.35,
+		zoom_extra * 0.88 + boss_zoom_extra * 0.94 - dramatic_pull * 1.45
+	)
 	var eff_follow := follow_speed * (1.45 if dramatic_pull > 0.01 else 1.0)
 	global_position = global_position.lerp(desired_pos, clampf(eff_follow * real_dt, 0.0, 1.0))
 
-	# Combine legacy add_fov_punch + bidirectional kick_fov
+	# Combine legacy add_fov_punch + bidirectional kick_fov + giant boss wide framing
 	var fov_kick_target_here := 0.0
 	if _fov_kick_timer > 0.0:
 		_fov_kick_timer = maxf(0.0, _fov_kick_timer - real_dt)
@@ -236,12 +267,13 @@ func _process(delta: float) -> void:
 		fov_kick_target_here = _fov_kick_target * env
 	_fov_kick_current = lerpf(_fov_kick_current, fov_kick_target_here, clampf(real_dt * 34.0, 0.0, 1.0))
 
-	var target_fov := clampf(base_fov - _fov_punch + _fov_kick_current, 24.0, 72.0)
+	var eff_base_fov := base_fov + boss_fov_bonus
+	var target_fov := clampf(eff_base_fov - _fov_punch + _fov_kick_current, 24.0, 74.0)
 	if _fov_punch > 0.01 or absf(_fov_kick_current) > 0.01 or _fov_kick_timer > 0.0:
 		camera.fov = lerpf(camera.fov, target_fov, clampf(real_dt * 28.0, 0.0, 1.0))
 		_fov_punch = move_toward(_fov_punch, 0.0, real_dt * 28.0)
 	else:
-		camera.fov = lerpf(camera.fov, base_fov, clampf(real_dt * 12.0, 0.0, 1.0))
+		camera.fov = lerpf(camera.fov, eff_base_fov, clampf(real_dt * 12.0, 0.0, 1.0))
 
 	# Critically damped spring for directional punch offset & roll
 	if _punch_offset.length_squared() > 0.00001 or _punch_vel.length_squared() > 0.0001:
@@ -289,8 +321,11 @@ func _exit_tree() -> void:
 	Engine.time_scale = 1.0
 
 func _clamped_focus(pos: Vector3) -> Vector3:
+	var is_roof := ArenaBuilder.current_stage == ArenaBuilder.StageId.ROOFTOP_RING
+	var lim_x: float = (ArenaBuilder.ROOFTOP_HALF_X if is_roof else ArenaBuilder.ARENA_HALF_X) - 0.8
+	var lim_z: float = (ArenaBuilder.ROOFTOP_HALF_Z if is_roof else ArenaBuilder.ARENA_HALF_Z) - 0.8
 	return Vector3(
-		clampf(pos.x, -15.5, 15.5),
-		clampf(pos.y, -2.0, 6.0),
-		clampf(pos.z, -11.5, 11.5)
+		clampf(pos.x, -lim_x, lim_x),
+		clampf(pos.y, -2.0, 8.5),
+		clampf(pos.z, -lim_z, lim_z)
 	)

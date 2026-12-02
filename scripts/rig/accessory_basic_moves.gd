@@ -394,7 +394,7 @@ static func resolve_motion_sync(
 		rec = char_tbl[slot_key]
 	if rec.size() < 5:
 		return
-	var imp: float = float(rec[3] if is_awakened else rec[2])
+	var imp: float = snappedf(float(rec[3] if is_awakened else rec[2]) * 0.72, 0.05)
 	mv["motion_style"] = str(rec[0])
 	mv["emit_socket"] = str(rec[1])
 	mv["step_in_impulse"] = imp
@@ -410,14 +410,15 @@ static func _pick_label(labels: Array[String], step: int) -> String:
 
 static func _apply_multi_hit(mv: Dictionary, desired_hits: int, total_bonus: float = 0.0) -> void:
 	var cur_hits: int = maxi(1, int(mv.get("hits", 1)))
-	var cur_dmg: float = float(mv.get("damage", 6.0))
+	var cur_dmg: float = float(mv.get("damage", 2.0))
+	var scaled_bonus: float = total_bonus * 0.25
 	if desired_hits <= cur_hits:
 		mv["hits"] = cur_hits
-		mv["damage"] = cur_dmg + (total_bonus / float(cur_hits))
+		mv["damage"] = snappedf(maxf(1.5, cur_dmg + (scaled_bonus / float(cur_hits))), 0.1)
 		return
-	var total_dmg: float = cur_dmg * float(cur_hits) + total_bonus
-	# Slight multi-hit scaling so 2-hit flourishes feel crisp and stay GetAmped-balanced
-	var per_hit: float = maxf(3.8, (total_dmg * 1.12) / float(desired_hits))
+	var total_dmg: float = cur_dmg * float(cur_hits) + scaled_bonus
+	# Slight multi-hit scaling so 2-hit flourishes feel crisp and stay within low-damage tier
+	var per_hit: float = maxf(1.5, (total_dmg * 1.05) / float(desired_hits))
 	mv["hits"] = desired_hits
 	mv["damage"] = snappedf(per_hit, 0.1)
 	mv["active"] = maxf(float(mv.get("active", 0.16)), 0.21)
@@ -438,7 +439,7 @@ static func _add_stats(
 	hitstun_delta: float = 0.0
 ) -> void:
 	if dmg_delta != 0.0:
-		mv["damage"] = maxf(2.5, float(mv.get("damage", 6.0)) + dmg_delta)
+		mv["damage"] = maxf(1.5, float(mv.get("damage", 2.0)) + dmg_delta * 0.25)
 	if rad_delta != 0.0:
 		mv["radius"] = maxf(1.4, float(mv.get("radius", 2.2)) + rad_delta)
 	if windup_mult != 1.0:
@@ -498,19 +499,21 @@ static func _pick_proj_kind(acc_id: int) -> int:
 
 
 static func _pick_c_lunge(acc_id: int, step: int, is_awakened: bool) -> float:
+	var base_lunge := 6.6
 	match acc_id:
 		CSD.AccessoryId.ADMIRAL_LIGHT, CSD.AccessoryId.CYBER_BLADE, CSD.AccessoryId.LOL_ZED, CSD.AccessoryId.LIGHTNING_CLAW:
-			return 11.8 if step >= 3 else (9.6 if step >= 1 else 8.2)
+			base_lunge = 11.8 if step >= 3 else (9.6 if step >= 1 else 8.2)
 		CSD.AccessoryId.LOL_LEESIN, CSD.AccessoryId.LOL_YASUO, CSD.AccessoryId.WIND_KATANA, CSD.AccessoryId.OP_SHANKS:
-			return 11.2 if step >= 3 else (9.0 if step >= 1 else 7.6)
+			base_lunge = 11.2 if step >= 3 else (9.0 if step >= 1 else 7.6)
 		CSD.AccessoryId.LOL_LUX:
-			return 4.8 if (step == 0 or step == 2) else (8.4 if step >= 3 else 6.2)
+			base_lunge = 4.8 if (step == 0 or step == 2) else (8.4 if step >= 3 else 6.2)
 		CSD.AccessoryId.GRAVITY_HAMMER, CSD.AccessoryId.ADMIRAL_MAGMA:
-			return 8.6 if step >= 3 else 5.8
+			base_lunge = 8.6 if step >= 3 else 5.8
 		CSD.AccessoryId.OP_KAIDO:
-			return 10.6 if (is_awakened or step >= 3) else 6.8
+			base_lunge = 10.6 if (is_awakened or step >= 3) else 6.8
 		_:
-			return 9.8 if step >= 3 else (7.8 if step >= 1 else 6.6)
+			base_lunge = 9.8 if step >= 3 else (7.8 if step >= 1 else 6.6)
+	return snappedf(base_lunge * 0.72, 0.05)
 
 
 static func customize_move(
@@ -1657,6 +1660,27 @@ static func customize_move(
 		mv["hits"] = 1
 		mv["active"] = minf(float(mv.get("active", 0.16)), 0.17)
 
+	# Normalize calibrated damage bands across all 19 crossover accessories & awakening modifiers
+	var hit_cnt: int = maxi(1, int(mv.get("hits", 1)))
+	var cur_dmg: float = float(mv.get("damage", 2.2))
+	if is_c:
+		if step >= 4:
+			mv["damage"] = snappedf(clampf(cur_dmg, 2.5, 3.5), 0.1)
+		elif hit_cnt >= 2:
+			mv["damage"] = snappedf(clampf(cur_dmg, 1.5, 2.2), 0.1)
+		else:
+			mv["damage"] = snappedf(clampf(cur_dmg, 1.5, 3.0), 0.1)
+	elif is_dc or is_ac:
+		if hit_cnt >= 2:
+			mv["damage"] = snappedf(clampf(cur_dmg, 1.5, 2.2), 0.1)
+		else:
+			mv["damage"] = snappedf(clampf(cur_dmg, 1.8, 3.0), 0.1)
+	elif is_x or is_dx or is_ax:
+		if hit_cnt >= 2:
+			mv["damage"] = snappedf(clampf(cur_dmg, 2.1, 3.2), 0.1)
+		else:
+			mv["damage"] = snappedf(clampf(cur_dmg, 4.0, 6.5), 0.1)
+
 	resolve_motion_sync(mv, acc_id, _slot_key_from_parts(slot_kind, step), is_awakened, awakening_stage)
 	return mv
 
@@ -2451,7 +2475,7 @@ static func get_x_combo_chain(
 	var x1: Dictionary = customize_move(tmpl, acc_id, "x", 0, is_awakened, awakening_stage, acc_col)
 	x1["id"] = "x1"
 	x1["label"] = str(prof["x1"])
-	x1["damage"] = maxf(10.5, float(x1.get("damage", 12.0)) * 0.85)
+	x1["damage"] = snappedf(clampf(float(x1.get("damage", 4.6)) * 0.92, 4.0, 5.2), 0.1)
 	x1["windup"] = clampf(float(x1.get("windup", 0.13)), 0.09, 0.16)
 	x1["active"] = 0.16
 	x1["recovery"] = 0.24
@@ -2466,7 +2490,7 @@ static func get_x_combo_chain(
 	var x2: Dictionary = customize_move(x2_base, acc_id, "x", 1, is_awakened, awakening_stage, acc_col)
 	x2["id"] = "x2"
 	x2["label"] = str(prof["x2"])
-	x2["damage"] = maxf(13.0, float(x2.get("damage", 14.0)))
+	x2["damage"] = snappedf(clampf(float(x2.get("damage", 5.2)), 4.5, 5.8), 0.1)
 	x2["windup"] = clampf(float(x2.get("windup", 0.12)), 0.09, 0.16)
 	x2["active"] = 0.20
 	x2["recovery"] = 0.28
@@ -2479,9 +2503,9 @@ static func get_x_combo_chain(
 	var x3: Dictionary = customize_move(tmpl, acc_id, "x", 2, is_awakened, awakening_stage, acc_col)
 	x3["id"] = "x3"
 	x3["label"] = str(prof["x3"])
-	var x3_hits: int = int(prof.get("x3_hits", 1))
+	var x3_hits: int = maxi(1, int(prof.get("x3_hits", 1)))
 	x3["hits"] = x3_hits
-	x3["damage"] = snappedf((17.5 + (3.0 if is_awakened else 0.0)) / float(x3_hits), 0.1)
+	x3["damage"] = snappedf(clampf((5.6 + (0.8 if is_awakened else 0.0)) / float(x3_hits), 1.8, 6.5), 0.1)
 	x3["windup"] = 0.14
 	x3["active"] = 0.24 if x3_hits > 1 else 0.20
 	x3["recovery"] = 0.34
@@ -2514,7 +2538,7 @@ static func get_cx_branch_move(
 	mv["label"] = str(prof["cx"])
 	mv["acc_slot_kind"] = "cx_branch"
 	mv["acc_step"] = c_step
-	mv["damage"] = maxf(12.5, float(mv.get("damage", 13.0)))
+	mv["damage"] = snappedf(clampf(float(mv.get("damage", 5.2)), 4.5, 6.0), 0.1)
 	mv["windup"] = 0.09
 	mv["active"] = 0.18
 	mv["recovery"] = 0.26

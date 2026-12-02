@@ -701,8 +701,30 @@ static func _build_admiral_light(
 		)
 
 # ==============================================================================
-# 4. EMPEROR GRAVITY HAMMER (GRAVITY_HAMMER)
+# 4. ASTRAL GRAVITY PALADIN EMPEROR (GRAVITY_HAMMER)
 # ==============================================================================
+
+static func _apply_hammer_cel_materials(
+	node: Node,
+	cobalt_mat: Material,
+	steel_mat: Material,
+	gold_mat: Material,
+	glow_mat: Material
+) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			var sc: int = mi.mesh.get_surface_count()
+			if sc >= 1:
+				mi.set_surface_override_material(0, cobalt_mat)
+			if sc >= 2:
+				mi.set_surface_override_material(1, steel_mat)
+			if sc >= 3:
+				mi.set_surface_override_material(2, gold_mat)
+			if sc >= 4:
+				mi.set_surface_override_material(3, glow_mat)
+	for ch in node.get_children():
+		_apply_hammer_cel_materials(ch, cobalt_mat, steel_mat, gold_mat, glow_mat)
 
 static func _build_gravity_hammer(
 	color: Color,
@@ -712,135 +734,198 @@ static func _build_gravity_hammer(
 	back_root: Node3D,
 	torso_root: Node3D
 ) -> void:
-	var grav_col: Color = color if (color.r + color.g + color.b > 0.1) else Color(0.72, 0.26, 1.0)
-	var titanium_mat: StandardMaterial3D = MB.make_metal_mat(
-		Color(0.22, 0.15, 0.34), 0.88, 0.24, Color(-1.0, 0.0, 0.0), 0.0, 0.014
+	var astral_cyan: Color = color if (color.b > 0.55 and color.r < 0.45) else Color(0.24, 0.80, 1.0)
+	var celestial_cobalt_mat: ShaderMaterial = MB.make_toon_mat(
+		Color(0.10, 0.24, 0.60), Color(0.38, 0.84, 1.0), 0.46, 0.015, Color(0.02, 0.04, 0.12, 1.0)
 	)
-	var dark_plate_mat: ShaderMaterial = MB.make_toon_mat(
-		Color(0.12, 0.08, 0.20), grav_col.lightened(0.25), 0.44, 0.016, Color(0.02, 0.02, 0.05, 1.0)
+	var silver_steel_mat: ShaderMaterial = MB.make_toon_mat(
+		Color(0.46, 0.56, 0.76), Color(0.84, 0.94, 1.0), 0.40, 0.014, Color(0.03, 0.06, 0.14, 1.0)
+	)
+	var ivory_mantle_mat: ShaderMaterial = MB.make_toon_mat(
+		Color(0.76, 0.82, 0.92), Color(1.0, 0.96, 0.80), 0.34, 0.015, Color(0.04, 0.07, 0.16, 1.0)
 	)
 	var gold_mat: StandardMaterial3D = MB.make_metal_mat(
-		Color(0.94, 0.76, 0.26), 0.90, 0.18, Color(0.92, 0.70, 0.18), 0.20, 0.011
+		Color(0.98, 0.78, 0.20), 0.88, 0.18, Color(0.94, 0.70, 0.14), 0.22, 0.011
 	)
-	var grav_core_mat: StandardMaterial3D = MB.make_glow_mat(
-		grav_col.lightened(0.25), 2.8, 1.0, 0.010
+	var cyan_core_mat: StandardMaterial3D = MB.make_glow_mat(
+		Color(0.22, 0.90, 1.0), 2.3, 1.0, 0.010
 	)
-	var grav_aura_mat: ShaderMaterial = MB.make_aura_mat(
-		grav_col, Color(0.96, 0.74, 1.0), 0.84, 2.25, 2.8, 4.6
+	var astral_aura_mat: ShaderMaterial = MB.make_aura_mat(
+		astral_cyan, Color(1.0, 0.90, 0.48), 0.78, 1.9, 2.4, 4.0
 	)
 
-	# Right Hand: Beveled Gravity Core War Hammer (.glb) + Spinning Orbit Ring
+	# Right Hand: Open-Frame Hexagonal Astrolabe War Hammer (.glb) + Compact Gyro Bezel
 	if right_hand != null:
 		var hammer_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/hammer_gravity_core.glb", false)
 		if hammer_glb != null:
+			hammer_glb.name = "AstralGravityHammer"
 			hammer_glb.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+			_apply_hammer_cel_materials(hammer_glb, celestial_cobalt_mat, silver_steel_mat, gold_mat, cyan_core_mat)
 			right_hand.add_child(hammer_glb)
 
-		var head_z: float = 1.24
-		# Tilted micro gravity ring + orbiting crystal debris around the hammer head
+		var head_z: float = 1.22
 		var grav_ring_root := Node3D.new()
+		grav_ring_root.name = "HammerGyroRing"
 		grav_ring_root.position = Vector3(0.0, 0.0, head_z)
-		grav_ring_root.rotation_degrees = Vector3(26.0, 18.0, -24.0)
+		grav_ring_root.rotation_degrees = Vector3(24.0, 16.0, -20.0)
 		grav_ring_root.set_meta("orbit_spin", 3.6)
 		right_hand.add_child(grav_ring_root)
 
-		MB.add_torus(grav_ring_root, 0.43, 0.475, Vector3.ZERO, grav_aura_mat)
-		MB.add_torus(grav_ring_root, 0.37, 0.392, Vector3.ZERO, gold_mat, Vector3(16.0, 0.0, 32.0))
-		var orb_shard: ArrayMesh = MB.build_faceted_shard(0.11, 0.028, 5, 0.42)
-		for oi: int in 4:
-			var oang: float = (float(oi) / 4.0) * TAU + 0.4
+		MB.add_torus(grav_ring_root, 0.172, 0.194, Vector3.ZERO, astral_aura_mat)
+		MB.add_torus(grav_ring_root, 0.142, 0.156, Vector3.ZERO, gold_mat, Vector3(22.0, 0.0, 34.0))
+		var orb_shard: ArrayMesh = MB.build_faceted_shard(0.062, 0.018, 4, 0.42)
+		for oi: int in 3:
+			var oang: float = (float(oi) / 3.0) * TAU + 0.35
 			MB.add_mesh(
 				grav_ring_root,
 				orb_shard,
-				grav_core_mat,
-				Vector3(cos(oang) * 0.455, 0.0, sin(oang) * 0.455),
-				Vector3(0.0, -rad_to_deg(oang), 38.0)
+				cyan_core_mat,
+				Vector3(cos(oang) * 0.198, 0.0, sin(oang) * 0.198),
+				Vector3(0.0, -rad_to_deg(oang), 42.0)
 			)
 
-	# Left Hand: Fitted dark titanium-violet gravity wrist bracer with inlaid crystal
+	# Left Hand: Cobalt-Silver Paladin Gauntlet Vambrace with Gold Trim & Cyan Core Gem
 	if left_hand != null:
-		MB.add_cyl(left_hand, 0.052, 0.048, 0.13, Vector3(0.0, -0.095, -0.016), titanium_mat, Vector3.ZERO, 8)
-		MB.add_torus(left_hand, 0.047, 0.058, Vector3(0.0, -0.042, -0.016), gold_mat)
+		MB.add_cyl(left_hand, 0.052, 0.046, 0.135, Vector3(0.0, -0.095, -0.016), celestial_cobalt_mat, Vector3.ZERO, 8)
+		MB.add_torus(left_hand, 0.046, 0.058, Vector3(0.0, -0.036, -0.016), gold_mat)
+		MB.add_torus(left_hand, 0.043, 0.053, Vector3(0.0, -0.152, -0.016), gold_mat)
 		MB.add_mesh(
 			left_hand,
-			MB.build_faceted_shard(0.10, 0.026, 6, 0.40),
-			grav_core_mat,
-			Vector3(0.0, -0.090, 0.042),
+			MB.build_faceted_shard(0.092, 0.024, 4, 0.42),
+			cyan_core_mat,
+			Vector3(0.0, -0.092, 0.042),
 			Vector3(82.0, 0.0, 0.0)
 		)
 
-	# Head: Sculpted curved ivory-obsidian twin warlord horns
+	# Head: Sleek Celestial Gold & Cobalt Brow Circlet + Swept Winged Paladin Temple Fins (ZERO horns!)
 	if head_root != null:
-		var ivory_mat: ShaderMaterial = MB.make_toon_mat(
-			Color(0.90, 0.85, 0.76), Color(1.0, 0.96, 0.88), 0.38, 0.015, Color(0.04, 0.03, 0.07, 1.0)
+		MB.add_mesh(
+			head_root,
+			MB.build_band_ring(0.208, 0.218, 0.030, 0.014, 20),
+			gold_mat,
+			Vector3(0.0, 0.398, -0.008)
 		)
-		var obsidian_mat: ShaderMaterial = MB.make_toon_mat(
-			Color(0.13, 0.09, 0.22), grav_col.lightened(0.28), 0.50, 0.015, Color(0.02, 0.02, 0.05, 1.0)
+		MB.add_mesh(
+			head_root,
+			MB.build_band_ring(0.202, 0.212, 0.018, 0.012, 20),
+			celestial_cobalt_mat,
+			Vector3(0.0, 0.388, -0.006)
 		)
+		# Sharp golden royal V-crest + glowing cyan star gem centered cleanly on brow circlet
+		MB.add_mesh(
+			head_root,
+			MB.build_faceted_shard(0.145, 0.036, 4, 0.28),
+			gold_mat,
+			Vector3(0.0, 0.392, 0.218),
+			Vector3(10.0, 0.0, 0.0)
+		)
+		MB.add_mesh(
+			head_root,
+			MB.build_faceted_shard(0.088, 0.020, 4, 0.36),
+			cyan_core_mat,
+			Vector3(0.0, 0.404, 0.236),
+			Vector3(10.0, 0.0, 0.0)
+		)
+		# Swept Golden & Cobalt Paladin Winged Temple Fins
+		var upper_fin: ArrayMesh = MB.build_wing_feather(0.32, 0.086, 0.016, 0.05)
+		var lower_fin: ArrayMesh = MB.build_wing_feather(0.22, 0.064, 0.014, 0.03)
 		for side: float in [-1.0, 1.0]:
-			var horn_base: ArrayMesh = MB.build_curved_horn(0.24, 0.062, 0.038, side * 0.09, 0.06, 7, 10)
 			MB.add_mesh(
-				head_root, horn_base, ivory_mat,
-				Vector3(side * 0.152, 0.440, 0.045),
-				Vector3(14.0, 0.0, -side * 42.0)
+				head_root, upper_fin, gold_mat,
+				Vector3(side * 0.205, 0.375, -0.010),
+				Vector3(-34.0, 180.0 - side * 28.0, side * 14.0)
 			)
-			var horn_tip: ArrayMesh = MB.build_curved_horn(0.23, 0.039, 0.008, -side * 0.05, 0.08, 7, 10)
 			MB.add_mesh(
-				head_root, horn_tip, obsidian_mat,
-				Vector3(side * 0.335, 0.562, 0.132),
-				Vector3(18.0, 0.0, -side * 12.0)
-			)
-			# Golden horn root collar band
-			MB.add_torus(
-				head_root, 0.044, 0.064,
-				Vector3(side * 0.160, 0.450, 0.050), gold_mat,
-				Vector3(14.0, 0.0, -side * 42.0)
+				head_root, lower_fin, celestial_cobalt_mat,
+				Vector3(side * 0.200, 0.334, -0.016),
+				Vector3(-16.0, 180.0 - side * 34.0, side * 18.0)
 			)
 
-	# Back & Torso: Shorter heroic dark-violet battle mantle scarf-cape
+	# Back: Iconic Golden Astrolabe Halo Ring Assembly + Split Swallowtail Cobalt & Silver Mantle
 	if back_root != null:
-		var mantle_mat: ShaderMaterial = MB.make_toon_mat(
-			Color(0.20, 0.10, 0.34), grav_col.lightened(0.32), 0.42, 0.018, Color(0.03, 0.02, 0.06, 1.0)
-		)
-		var lining_mat: ShaderMaterial = MB.make_toon_mat(
-			grav_col.darkened(0.22), Color(0.95, 0.72, 1.0), 0.44, 0.012
-		)
-		MB.add_mesh(
-			back_root,
-			MB.build_curved_cape(0.56, 0.94, 0.84, 0.22, -0.30),
-			mantle_mat,
-			Vector3(0.0, -0.07, -0.01)
-		)
-		MB.add_mesh(
-			back_root,
-			MB.build_curved_cape(0.50, 0.86, 0.80, 0.20, -0.28, 8, 6, 0.014),
-			lining_mat,
-			Vector3(0.0, -0.082, 0.014)
-		)
+		var astrolabe_root := Node3D.new()
+		astrolabe_root.name = "BackAstrolabeHalo"
+		astrolabe_root.position = Vector3(0.0, 0.16, -0.10)
+		back_root.add_child(astrolabe_root)
 
-	if torso_root != null:
-		var collar_mesh: ArrayMesh = _build_open_collar_mesh(0.18, 0.225, 0.135, 0.022, 145.0, 14)
-		MB.add_mesh(torso_root, collar_mesh, dark_plate_mat, Vector3(0.0, 0.455, -0.018))
-		# Heavy sculpted layered dark-steel & gold armored shoulder pauldrons
-		var lower_pauldron: ArrayMesh = MB.build_curved_plate(0.118, 0.150, 132.0, 0.112, 0.022, 8, 4, 0.014)
-		var upper_pauldron: ArrayMesh = MB.build_curved_plate(0.128, 0.095, 126.0, 0.125, 0.018, 8, 3, 0.010)
-		var pauldron_gem: ArrayMesh = MB.build_faceted_shard(0.095, 0.028, 6, 0.36)
+		MB.add_torus(astrolabe_root, 0.42, 0.462, Vector3.ZERO, gold_mat, Vector3(90.0, 0.0, 0.0))
+		MB.add_torus(astrolabe_root, 0.33, 0.354, Vector3.ZERO, astral_aura_mat, Vector3(76.0, 18.0, 14.0))
+
+		var star_prong: ArrayMesh = MB.build_faceted_shard(0.14, 0.026, 4, 0.32)
+		var prong_angles: Array[float] = [0.0, 90.0, 180.0, 270.0]
+		for pang_deg: float in prong_angles:
+			var rad: float = deg_to_rad(pang_deg)
+			var px: float = sin(rad) * 0.460
+			var py: float = cos(rad) * 0.460
+			MB.add_mesh(
+				astrolabe_root,
+				star_prong,
+				gold_mat,
+				Vector3(px, py, 0.0),
+				Vector3(0.0, 0.0, -pang_deg)
+			)
+
+		# Sleek split swallowtail twin-pennant royal cloak (cobalt outer + silver-ivory inner)
+		var tail_outer: ArrayMesh = MB.build_curved_cape(0.24, 0.34, 0.88, 0.08, -0.26, 5, 6, 0.020)
+		var tail_inner: ArrayMesh = MB.build_curved_cape(0.20, 0.30, 0.82, 0.06, -0.24, 5, 5, 0.012)
 		for side: float in [-1.0, 1.0]:
-			var shoulder_pos := Vector3(side * 0.225, 0.435, -0.020)
+			MB.add_mesh(
+				back_root, tail_outer, celestial_cobalt_mat,
+				Vector3(side * 0.165, -0.05, 0.005),
+				Vector3(0.0, -side * 10.0, side * 9.0)
+			)
+			MB.add_mesh(
+				back_root, tail_inner, ivory_mantle_mat,
+				Vector3(side * 0.165, -0.06, 0.020),
+				Vector3(0.0, -side * 10.0, side * 9.0)
+			)
+
+	# Torso: Silver-Cobalt Paladin Collar Gorget, Winged Cobalt-Gold Pauldrons & Chest Star Crest
+	if torso_root != null:
+		var collar_mesh: ArrayMesh = _build_open_collar_mesh(0.185, 0.230, 0.135, 0.020, 140.0, 14)
+		MB.add_mesh(torso_root, collar_mesh, celestial_cobalt_mat, Vector3(0.0, 0.455, -0.018))
+
+		var lower_pauldron: ArrayMesh = MB.build_curved_plate(0.118, 0.148, 130.0, 0.110, 0.022, 8, 4, 0.014)
+		var upper_pauldron: ArrayMesh = MB.build_curved_plate(0.128, 0.095, 124.0, 0.122, 0.018, 8, 3, 0.010)
+		var pauldron_wing: ArrayMesh = MB.build_faceted_shard(0.135, 0.030, 4, 0.34)
+		for side: float in [-1.0, 1.0]:
+			var shoulder_pos := Vector3(side * 0.228, 0.435, -0.020)
 			var rot_y: float = -90.0 if side > 0.0 else 90.0
 			MB.add_mesh(
-				torso_root, lower_pauldron, dark_plate_mat,
+				torso_root, lower_pauldron, silver_steel_mat,
 				shoulder_pos, Vector3(0.0, rot_y, -side * 24.0)
 			)
 			MB.add_mesh(
-				torso_root, upper_pauldron, gold_mat,
-				shoulder_pos + Vector3(side * 0.008, 0.036, 0.0), Vector3(0.0, rot_y, -side * 18.0)
+				torso_root, upper_pauldron, celestial_cobalt_mat,
+				shoulder_pos + Vector3(side * 0.008, 0.036, 0.0), Vector3(0.0, rot_y, -side * 16.0)
 			)
 			MB.add_mesh(
-				torso_root, pauldron_gem, grav_core_mat,
-				shoulder_pos + Vector3(side * 0.125, 0.028, 0.0),
-				Vector3(0.0, 0.0, -side * 72.0)
+				torso_root, pauldron_wing, gold_mat,
+				shoulder_pos + Vector3(side * 0.085, 0.068, -0.010),
+				Vector3(-8.0, 0.0, -side * 52.0)
 			)
+			MB.add_mesh(
+				torso_root, MB.build_faceted_shard(0.082, 0.024, 4, 0.38), cyan_core_mat,
+				shoulder_pos + Vector3(side * 0.122, 0.026, 0.0),
+				Vector3(0.0, 0.0, -side * 74.0)
+			)
+
+		# Draped golden chest shoulder-sash + star medallion clasp
+		for side: float in [-1.0, 1.0]:
+			var sash_pts := PackedVector3Array([
+				Vector3(side * 0.175, 0.440, 0.140),
+				Vector3(side * 0.090, 0.395, 0.175),
+				Vector3(0.0, 0.370, 0.185),
+			])
+			MB.add_mesh(torso_root, MB.build_lofted_tube(sash_pts, PackedFloat32Array([0.014, 0.016, 0.018]), 6, true, true), gold_mat)
+		MB.add_sphere(torso_root, 0.044, Vector3(0.0, 0.370, 0.185), gold_mat, Vector3(1.15, 1.15, 0.48))
+		MB.add_mesh(
+			torso_root,
+			MB.build_faceted_shard(0.072, 0.022, 4, 0.45),
+			cyan_core_mat,
+			Vector3(0.0, 0.336, 0.198),
+			Vector3(-6.0, 0.0, 0.0)
+		)
 
 # ==============================================================================
 # 5. EMPEROR KAIDO — BASE HUMAN FORM (OP_KAIDO)

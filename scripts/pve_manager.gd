@@ -22,6 +22,13 @@ enum BossState {
 	DEFEATED,
 }
 
+enum BossPattern {
+	COLOSSAL_CLEAVE,
+	LEAP_SLAM,
+	TRIPLE_BARRAGE,
+	CATACLYSM_SAFEZONE,
+}
+
 signal run_started(mode: int, run_id: String)
 signal wave_changed(wave_num: int, wave_data: Dictionary)
 signal buff_applied(buff_id: String, stack_count: int, modifiers: Dictionary)
@@ -30,6 +37,9 @@ signal boss_staggered(duration_sec: float, stagger_damage_mult: float)
 signal boss_stagger_recovered(new_max_stagger: float)
 signal boss_telegraph_started(telegraph: Dictionary)
 signal boss_telegraph_detonated(telegraph: Dictionary)
+signal boss_telegraph_interrupted(interrupted_telegraphs: Array)
+signal boss_enrage_completed(awakening_form: String, awakening_title: String)
+signal boss_pattern_started(pattern_name: String, info: Dictionary)
 signal boss_defeated(boss_id: String)
 signal run_completed(result: Dictionary)
 
@@ -41,7 +51,8 @@ const PHASE2_HP_THRESHOLD := 0.50
 const PHASE_TRANSITION_DURATION := 1.4
 const DEFAULT_STAGGER_DURATION := 4.5
 const STAGGER_DECAY_IDLE_DELAY := 4.0
-const STAGGER_DECAY_PER_SEC := 8.0
+const STAGGER_DECAY_PER_SEC := 4.5
+const BOSS_SCALE_CAP := 2.75
 
 const RANK_THRESHOLDS := {
 	"S": 820,
@@ -50,10 +61,10 @@ const RANK_THRESHOLDS := {
 }
 
 const RANK_REWARDS := {
-	"S": {"reward_mult": 2.00, "gold_mult": 2.00, "exp_mult": 1.75, "title": "S · 완벽한 정복!"},
-	"A": {"reward_mult": 1.50, "gold_mult": 1.50, "exp_mult": 1.35, "title": "A · 탁월한 공략"},
-	"B": {"reward_mult": 1.15, "gold_mult": 1.15, "exp_mult": 1.10, "title": "B · 안정적 돌파"},
-	"C": {"reward_mult": 1.00, "gold_mult": 1.00, "exp_mult": 1.00, "title": "C · 임무 완수"},
+	"S": {"reward_mult": 2.00, "gold_mult": 2.00, "exp_mult": 1.75, "title": "압도적 제패!!"},
+	"A": {"reward_mult": 1.50, "gold_mult": 1.50, "exp_mult": 1.35, "title": "전설의 사냥꾼!"},
+	"B": {"reward_mult": 1.15, "gold_mult": 1.15, "exp_mult": 1.10, "title": "안정적 돌파"},
+	"C": {"reward_mult": 1.00, "gold_mult": 1.00, "exp_mult": 1.00, "title": "임무 완수"},
 }
 
 static var _chapters_cache: Array[Dictionary] = []
@@ -95,14 +106,39 @@ var _boss_stagger_duration: float = DEFAULT_STAGGER_DURATION
 var _boss_stagger_dmg_mult: float = STAGGER_DAMAGE_MULT
 var _boss_stagger_timer: float = 0.0
 var _boss_transition_timer: float = 0.0
+var _boss_transition_duration: float = PHASE_TRANSITION_DURATION
 var _boss_stagger_count: int = 0
+var _boss_telegraph_interrupt_count: int = 0
+var _boss_defeated_flag: bool = false
 var _boss_since_last_hit_t: float = 0.0
 var _boss_awakening_form: String = ""
 var _boss_awakening_title: String = ""
 var _boss_phase2_atk_mult: float = 1.18
+var _boss_enrage_radius: float = 7.0
+var _boss_enrage_damage: float = 15.0
+var _boss_enrage_kb: float = 14.5
+var _boss_scale: float = 2.25
+var _boss_phase2_scale_mult: float = 1.13
+var _boss_pattern_cursor: int = 0
+var _boss_active_pattern: String = ""
+var _boss_last_target_pos: Vector3 = Vector3.ZERO
+var _boss_last_target_dir: Vector3 = Vector3.LEFT
 var _boss_telegraph_defs: Array[Dictionary] = []
 var _boss_active_telegraphs: Array[Dictionary] = []
+var _boss_pending_telegraphs: Array[Dictionary] = []
 var _boss_telegraph_seq: int = 0
+
+var enrage_telegraph_ratio: float:
+	get:
+		return get_enrage_telegraph_ratio()
+
+var telegraph_interrupt_count: int:
+	get:
+		return _boss_telegraph_interrupt_count
+
+var boss_stagger_count: int:
+	get:
+		return _boss_stagger_count
 
 
 func _init() -> void:
@@ -347,9 +383,9 @@ func build_endless_floor(floor_num: int) -> Dictionary:
 			enemy_count = 3
 		var pool := _get_endless_enemy_pool(f)
 		var spawn_offsets: Array[Vector3] = [
-			Vector3(5.8, 1.5, -2.6),
-			Vector3(5.8, 1.5, 2.6),
-			Vector3(7.2, 1.8, 0.0),
+			Vector3(5.6, 0.35, -3.2),
+			Vector3(5.6, 0.35, 3.2),
+			Vector3(7.0, 0.35, 0.0),
 		]
 		var diff_str := "HARD" if (is_elite or f >= 7) else ("NORMAL" if f >= 3 else "EASY")
 		for i in enemy_count:
@@ -610,14 +646,67 @@ func _reset_boss_state() -> void:
 	_boss_stagger_dmg_mult = STAGGER_DAMAGE_MULT
 	_boss_stagger_timer = 0.0
 	_boss_transition_timer = 0.0
+	_boss_transition_duration = PHASE_TRANSITION_DURATION
 	_boss_stagger_count = 0
+	_boss_telegraph_interrupt_count = 0
+	_boss_defeated_flag = false
 	_boss_since_last_hit_t = 0.0
 	_boss_awakening_form = ""
 	_boss_awakening_title = ""
-	_boss_phase2_atk_mult = 1.18
+	_boss_phase2_atk_mult = 1.16
+	_boss_enrage_radius = 7.0
+	_boss_enrage_damage = 15.0
+	_boss_enrage_kb = 14.5
+	_boss_scale = 2.25
+	_boss_phase2_scale_mult = 1.13
+	_boss_pattern_cursor = 0
+	_boss_active_pattern = ""
+	_boss_last_target_pos = Vector3.ZERO
+	_boss_last_target_dir = Vector3.LEFT
 	_boss_telegraph_defs.clear()
 	_boss_active_telegraphs.clear()
+	_boss_pending_telegraphs.clear()
 	_boss_telegraph_seq = 0
+
+
+static func boss_pattern_to_str(pat: int) -> String:
+	match pat:
+		BossPattern.COLOSSAL_CLEAVE:
+			return "COLOSSAL_CLEAVE"
+		BossPattern.LEAP_SLAM:
+			return "LEAP_SLAM"
+		BossPattern.TRIPLE_BARRAGE:
+			return "TRIPLE_BARRAGE"
+		BossPattern.CATACLYSM_SAFEZONE:
+			return "CATACLYSM_SAFEZONE"
+		_:
+			return "COLOSSAL_CLEAVE"
+
+
+static func get_raid_pattern_names() -> Array[String]:
+	return ["COLOSSAL_CLEAVE", "LEAP_SLAM", "TRIPLE_BARRAGE", "CATACLYSM_SAFEZONE"]
+
+
+## Returns effective giant boss visual/collision scale (Phase 1 base scale or Phase 2 enraged expansion, capped at 2.75x).
+func get_effective_boss_scale() -> float:
+	if _boss_state == BossState.INACTIVE:
+		return 1.0
+	var mult := _boss_phase2_scale_mult if _boss_phase >= 2 else 1.0
+	return snappedf(clampf(_boss_scale * mult, 1.0, BOSS_SCALE_CAP), 0.01)
+
+
+## Returns normalized 0..1 progress of Phase 2 Enrage windup telegraph.
+func get_enrage_telegraph_ratio() -> float:
+	if _boss_state == BossState.PHASE_TRANSITION:
+		return clampf(1.0 - (_boss_transition_timer / maxf(_boss_transition_duration, 0.01)), 0.0, 1.0)
+	if _boss_phase >= 2 and _boss_state != BossState.INACTIVE:
+		return 1.0
+	return 0.0
+
+
+## Returns true if the active run's boss has been defeated.
+func is_boss_defeated() -> bool:
+	return _boss_defeated_flag or _boss_state == BossState.DEFEATED
 
 
 ## Initializes the Boss Stagger / Phase 2 / Telegraph state machine from a boss_config Dictionary.
@@ -632,9 +721,9 @@ func init_boss(boss_config: Dictionary, party_size: int = 1) -> Dictionary:
 
 	_boss_id = str(boss_config.get("id", "raid_boss"))
 	_boss_name = str(boss_config.get("name", "레이드 보스"))
-	_boss_max_hp = roundf(maxf(50.0, float(boss_config.get("max_hp", 260.0)) * hp_party_mult))
+	_boss_max_hp = roundf(maxf(50.0, float(boss_config.get("max_hp", 175.0)) * hp_party_mult))
 	_boss_hp = _boss_max_hp
-	_boss_base_max_stagger = roundf(maxf(40.0, float(boss_config.get("max_stagger", 100.0)) * stagger_party_mult))
+	_boss_base_max_stagger = roundf(maxf(35.0, float(boss_config.get("max_stagger", 60.0)) * stagger_party_mult))
 	_boss_max_stagger = _boss_base_max_stagger
 	_boss_stagger = 0.0
 	_boss_phase2_hp_ratio = clampf(float(boss_config.get("phase2_hp_ratio", PHASE2_HP_THRESHOLD)), 0.15, 0.85)
@@ -642,7 +731,13 @@ func init_boss(boss_config: Dictionary, party_size: int = 1) -> Dictionary:
 	_boss_stagger_dmg_mult = maxf(1.1, float(boss_config.get("stagger_damage_mult", STAGGER_DAMAGE_MULT)))
 	_boss_awakening_form = str(boss_config.get("awakening_form", "haki_emperor"))
 	_boss_awakening_title = str(boss_config.get("awakening_title", "페이즈 2 · 각성!!"))
-	_boss_phase2_atk_mult = maxf(1.0, float(boss_config.get("phase2_atk_mult", 1.18)))
+	_boss_phase2_atk_mult = maxf(1.0, float(boss_config.get("phase2_atk_mult", 1.16)))
+	_boss_transition_duration = clampf(float(boss_config.get("transition_duration", PHASE_TRANSITION_DURATION)), 1.4, 1.8)
+	_boss_enrage_radius = maxf(3.0, float(boss_config.get("enrage_radius", 7.0)))
+	_boss_enrage_damage = maxf(0.0, float(boss_config.get("enrage_damage", 15.0)))
+	_boss_enrage_kb = maxf(4.0, float(boss_config.get("enrage_kb", 14.5)))
+	_boss_scale = clampf(float(boss_config.get("boss_scale", 2.25)), 1.0, BOSS_SCALE_CAP)
+	_boss_phase2_scale_mult = clampf(float(boss_config.get("phase2_scale_mult", 1.13)), 1.0, 1.35)
 
 	var raw_tels: Array = boss_config.get("telegraphs", [])
 	for t in raw_tels:
@@ -657,10 +752,10 @@ func init_boss(boss_config: Dictionary, party_size: int = 1) -> Dictionary:
 ## Applies HP and Stagger damage to the active boss, handling Groggy Break and HP<=50% Phase 2 Awakening.
 func apply_boss_hit(hp_damage: float, stagger_damage: float = 0.0, is_heavy_or_special: bool = false) -> Dictionary:
 	if _boss_state in [BossState.INACTIVE, BossState.DEFEATED]:
-		return {"applied_damage": 0.0, "invulnerable": false, "phase_changed": false, "stagger_triggered": false, "defeated": _boss_state == BossState.DEFEATED}
+		return {"applied_damage": 0.0, "invulnerable": false, "phase_changed": false, "stagger_triggered": false, "telegraph_interrupted": false, "telegraph_counter_hit": false, "defeated": _boss_state == BossState.DEFEATED}
 
 	if _boss_state == BossState.PHASE_TRANSITION:
-		return {"applied_damage": 0.0, "invulnerable": true, "phase_changed": false, "stagger_triggered": false, "defeated": false}
+		return {"applied_damage": 0.0, "invulnerable": true, "phase_changed": false, "stagger_triggered": false, "telegraph_interrupted": false, "telegraph_counter_hit": false, "defeated": false}
 
 	_boss_since_last_hit_t = 0.0
 	var dmg_mult := _boss_stagger_dmg_mult if _boss_state == BossState.STAGGERED else 1.0
@@ -669,25 +764,33 @@ func apply_boss_hit(hp_damage: float, stagger_damage: float = 0.0, is_heavy_or_s
 
 	var phase_changed := false
 	var stagger_triggered := false
+	var telegraph_interrupted := false
+	var had_active_telegraphs := (not _boss_active_telegraphs.is_empty()) or (not _boss_pending_telegraphs.is_empty())
+	var telegraph_counter_hit := had_active_telegraphs and is_heavy_or_special and stagger_damage > 0.0
 	var defeated := false
 
 	if _boss_hp <= 0.0:
 		_boss_state = BossState.DEFEATED
+		_boss_defeated_flag = true
 		_boss_active_telegraphs.clear()
+		_boss_pending_telegraphs.clear()
+		_boss_active_pattern = ""
 		defeated = true
 		boss_defeated.emit(_boss_id)
 	elif not _boss_phase2_triggered and (_boss_hp / maxf(_boss_max_hp, 1.0)) <= _boss_phase2_hp_ratio:
 		_boss_phase2_triggered = true
 		_boss_phase = 2
 		_boss_state = BossState.PHASE_TRANSITION
-		_boss_transition_timer = PHASE_TRANSITION_DURATION
+		_boss_transition_timer = _boss_transition_duration
 		_boss_active_telegraphs.clear()
+		_boss_pending_telegraphs.clear()
+		_boss_active_pattern = ""
 		_boss_stagger = minf(_boss_stagger, _boss_max_stagger * 0.5)
 		phase_changed = true
 		boss_phase_changed.emit(2, _boss_awakening_form, _boss_awakening_title)
 	elif _boss_state != BossState.STAGGERED and stagger_damage > 0.0:
 		var mods := get_aggregated_modifiers()
-		var interrupt_mult := TELEGRAPH_INTERRUPT_STAGGER_MULT if not _boss_active_telegraphs.is_empty() else 1.0
+		var interrupt_mult := TELEGRAPH_INTERRUPT_STAGGER_MULT if had_active_telegraphs else 1.0
 		var heavy_mult := 1.15 if is_heavy_or_special else 1.0
 		var final_stagger := stagger_damage * float(mods["stagger_damage_mult"]) * interrupt_mult * heavy_mult
 		_boss_stagger = minf(_boss_max_stagger, _boss_stagger + final_stagger)
@@ -695,8 +798,17 @@ func apply_boss_hit(hp_damage: float, stagger_damage: float = 0.0, is_heavy_or_s
 			_boss_state = BossState.STAGGERED
 			_boss_stagger_timer = _boss_stagger_duration
 			_boss_stagger_count += 1
+			var interrupted_list: Array = []
+			if had_active_telegraphs:
+				interrupted_list = _boss_active_telegraphs.duplicate(true)
+				_boss_telegraph_interrupt_count += 1
+				telegraph_interrupted = true
 			_boss_active_telegraphs.clear()
+			_boss_pending_telegraphs.clear()
+			_boss_active_pattern = ""
 			stagger_triggered = true
+			if telegraph_interrupted:
+				boss_telegraph_interrupted.emit(interrupted_list)
 			boss_staggered.emit(_boss_stagger_duration, _boss_stagger_dmg_mult)
 
 	return {
@@ -704,20 +816,23 @@ func apply_boss_hit(hp_damage: float, stagger_damage: float = 0.0, is_heavy_or_s
 		"invulnerable": false,
 		"phase_changed": phase_changed,
 		"stagger_triggered": stagger_triggered,
+		"telegraph_interrupted": telegraph_interrupted,
+		"telegraph_counter_hit": telegraph_counter_hit,
 		"defeated": defeated,
 		"boss_state": get_boss_state(),
 	}
 
 
-## Advances boss transition, stagger recovery, passive stagger decay, and telegraph timers.
-func tick_boss(delta: float) -> Dictionary:
+## Advances boss transition, stagger recovery, passive stagger decay, pending raid telegraphs, and telegraph timers.
+func tick_boss(delta: float, live_target_pos: Vector3 = Vector3.INF) -> Dictionary:
 	var dt := maxf(0.0, delta)
 	var recovered_stagger := false
 	var finished_transition := false
 	var detonated: Array[Dictionary] = []
+	var spawned: Array[Dictionary] = []
 
 	if _boss_state in [BossState.INACTIVE, BossState.DEFEATED]:
-		return {"boss_state": get_boss_state(), "detonated_telegraphs": detonated, "recovered_stagger": false, "finished_transition": false}
+		return {"boss_state": get_boss_state(), "detonated_telegraphs": detonated, "spawned_telegraphs": spawned, "recovered_stagger": false, "finished_transition": false}
 
 	if _boss_state == BossState.PHASE_TRANSITION:
 		_boss_transition_timer -= dt
@@ -725,6 +840,7 @@ func tick_boss(delta: float) -> Dictionary:
 			_boss_transition_timer = 0.0
 			_boss_state = BossState.PHASE_2
 			finished_transition = true
+			boss_enrage_completed.emit(_boss_awakening_form, _boss_awakening_title)
 	elif _boss_state == BossState.STAGGERED:
 		_boss_stagger_timer -= dt
 		if _boss_stagger_timer <= 0.0:
@@ -739,6 +855,31 @@ func tick_boss(delta: float) -> Dictionary:
 		if _boss_since_last_hit_t >= STAGGER_DECAY_IDLE_DELAY and _boss_stagger > 0.0:
 			_boss_stagger = maxf(0.0, _boss_stagger - STAGGER_DECAY_PER_SEC * dt)
 
+		if live_target_pos.is_finite():
+			_boss_last_target_pos = live_target_pos
+
+		# Spawn any delayed queued raid pattern telegraphs (e.g., TRIPLE_BARRAGE shots 2 & 3 or Phase 2 followups)
+		if not _boss_pending_telegraphs.is_empty():
+			var still_pending: Array[Dictionary] = []
+			for pend in _boss_pending_telegraphs:
+				var p_copy := pend.duplicate(true)
+				var rem_delay := float(p_copy.get("delay", 0.0)) - dt
+				if rem_delay <= 0.0:
+					var spec: Dictionary = (p_copy.get("spec", {}) as Dictionary).duplicate(true)
+					var s_origin: Vector3 = p_copy.get("origin", Vector3.ZERO)
+					if bool(p_copy.get("track_live", false)):
+						var base_t := live_target_pos if live_target_pos.is_finite() else (p_copy.get("fallback_pos", _boss_last_target_pos) as Vector3)
+						var hx := float(p_copy.get("arena_half_x", 23.0))
+						var hz := float(p_copy.get("arena_half_z", 17.5))
+						s_origin = _clamp_arena_xz(base_t, 2.8, hx, hz)
+					spec["origin"] = s_origin
+					var activated := _activate_telegraph_entry(spec)
+					spawned.append(activated)
+				else:
+					p_copy["delay"] = rem_delay
+					still_pending.append(p_copy)
+			_boss_pending_telegraphs = still_pending
+
 		var remaining: Array[Dictionary] = []
 		for tel in _boss_active_telegraphs:
 			var next_t := tel.duplicate(true)
@@ -752,13 +893,295 @@ func tick_boss(delta: float) -> Dictionary:
 			else:
 				remaining.append(next_t)
 		_boss_active_telegraphs = remaining
+		if _boss_active_telegraphs.is_empty() and _boss_pending_telegraphs.is_empty():
+			_boss_active_pattern = ""
 
 	return {
 		"boss_state": get_boss_state(),
 		"detonated_telegraphs": detonated,
+		"spawned_telegraphs": spawned,
 		"recovered_stagger": recovered_stagger,
 		"finished_transition": finished_transition,
 	}
+
+
+static func _clamp_arena_xz(pos: Vector3, margin: float, half_x: float, half_z: float) -> Vector3:
+	var lx := maxf(2.0, half_x - margin)
+	var lz := maxf(2.0, half_z - margin)
+	return Vector3(clampf(pos.x, -lx, lx), 0.0, clampf(pos.z, -lz, lz))
+
+
+func _activate_telegraph_entry(spec: Dictionary) -> Dictionary:
+	_boss_telegraph_seq += 1
+	var dir_v: Vector3 = spec.get("dir", Vector3.LEFT)
+	dir_v.y = 0.0
+	var dir_n := dir_v.normalized() if dir_v.length_squared() > 0.0001 else Vector3.LEFT
+	var tel := {
+		"uid": _boss_telegraph_seq,
+		"id": str(spec.get("id", "telegraph")),
+		"pattern": str(spec.get("pattern", "")),
+		"label": str(spec.get("label", "위험 장판")),
+		"shape": str(spec.get("shape", "circle")),
+		"origin": spec.get("origin", Vector3.ZERO),
+		"dir": dir_n,
+		"radius": float(spec.get("radius", 3.5)),
+		"length": float(spec.get("length", 10.0)),
+		"width": float(spec.get("width", 2.2)),
+		"charge_sec": snappedf(float(spec.get("charge_sec", 1.4)), 0.01),
+		"elapsed": 0.0,
+		"progress": 0.0,
+		"damage": roundf(float(spec.get("damage", 13.0))),
+		"kb_horiz": float(spec.get("kb_horiz", 12.0)),
+		"color": spec.get("color", Color(1.0, 0.25, 0.12)),
+		"counter_window": true,
+		"interrupt_mult": TELEGRAPH_INTERRUPT_STAGGER_MULT,
+		"triggered": false,
+	}
+	_boss_active_telegraphs.append(tel)
+	boss_telegraph_started.emit(tel)
+	return tel.duplicate(true)
+
+
+## Executes one of the 4 dedicated Raid Boss Patterns (COLOSSAL_CLEAVE, LEAP_SLAM, TRIPLE_BARRAGE, CATACLYSM_SAFEZONE).
+func start_boss_raid_pattern(
+	origin: Vector3,
+	target_pos: Vector3,
+	pattern_override: int = -1,
+	arena_half_x: float = 23.0,
+	arena_half_z: float = 17.5
+) -> Dictionary:
+	if not (_boss_state in [BossState.PHASE_1, BossState.PHASE_2]):
+		return {}
+
+	var pat_idx: int = clampi(pattern_override, 0, 3) if pattern_override >= 0 else (_boss_pattern_cursor % 4)
+	if pattern_override < 0:
+		_boss_pattern_cursor += 1
+	else:
+		_boss_pattern_cursor = (pat_idx + 1) % 4
+
+	var pat_name := boss_pattern_to_str(pat_idx)
+	_boss_active_pattern = pat_name
+	_boss_pending_telegraphs.clear()
+
+	var to_tgt := target_pos - origin
+	to_tgt.y = 0.0
+	var dir := to_tgt.normalized() if to_tgt.length_squared() > 0.001 else Vector3.LEFT
+	_boss_last_target_pos = target_pos
+	_boss_last_target_dir = dir
+
+	var p2 := (_boss_phase >= 2)
+	var spd_mult := 0.84 if p2 else 1.0
+	var dmg_mult := _boss_phase2_atk_mult if p2 else 1.0
+	var eff_scale := get_effective_boss_scale()
+	var base_col: Color = Color(1.0, 0.25, 0.12)
+	if not _boss_telegraph_defs.is_empty():
+		base_col = _boss_telegraph_defs[0].get("color", base_col)
+
+	var spawned_now: Array[Dictionary] = []
+	var result := {
+		"pattern": pat_name,
+		"pattern_enum": pat_idx,
+		"duration": 1.5,
+		"leap": false,
+		"leap_target": Vector3.ZERO,
+		"leap_duration": 0.0,
+		"safezone_center": Vector3.ZERO,
+		"safezone_radius": 0.0,
+		"telegraphs": spawned_now,
+	}
+
+	match pat_idx:
+		BossPattern.COLOSSAL_CLEAVE:
+			var charge_s := snappedf(1.42 * spd_mult, 0.01)
+			var cleave_rad := snappedf(maxf(8.2, 3.85 * eff_scale), 0.1)
+			var cleave_dmg := roundf(13.0 * dmg_mult)
+			var cone_tel := _activate_telegraph_entry({
+				"id": "raid_colossal_cleave",
+				"pattern": pat_name,
+				"label": "거대 호형 강타 · %s" % _boss_name,
+				"shape": "cone",
+				"origin": Vector3(origin.x, 0.0, origin.z),
+				"dir": dir,
+				"radius": cleave_rad,
+				"charge_sec": charge_s,
+				"damage": cleave_dmg,
+				"kb_horiz": 15.0,
+				"color": base_col,
+			})
+			spawned_now.append(cone_tel)
+			if p2:
+				_boss_pending_telegraphs.append({
+					"delay": 0.34,
+					"track_live": false,
+					"origin": Vector3(origin.x, 0.0, origin.z),
+					"spec": {
+						"id": "raid_colossal_cleave_wave",
+						"pattern": pat_name,
+						"label": "광폭화 충격파 일섬!",
+						"shape": "line",
+						"origin": Vector3(origin.x, 0.0, origin.z),
+						"dir": dir,
+						"length": 15.0,
+						"width": 3.0,
+						"charge_sec": 1.05,
+						"damage": roundf(12.0 * dmg_mult),
+						"kb_horiz": 16.0,
+						"color": base_col.lerp(Color(1.0, 0.55, 0.12), 0.35),
+					},
+				})
+				result["duration"] = maxf(charge_s, 1.39)
+			else:
+				result["duration"] = charge_s
+
+		BossPattern.LEAP_SLAM:
+			var slam_pos := _clamp_arena_xz(target_pos, 3.6, arena_half_x, arena_half_z)
+			var charge_s := snappedf(1.52 * spd_mult, 0.01)
+			var slam_rad := 6.4 if not p2 else 7.4
+			var slam_dmg := roundf(15.0 * dmg_mult)
+			var slam_tel := _activate_telegraph_entry({
+				"id": "raid_leap_slam",
+				"pattern": pat_name,
+				"label": "도약 대지 분쇄!!",
+				"shape": "circle",
+				"origin": slam_pos,
+				"dir": dir,
+				"radius": slam_rad,
+				"charge_sec": charge_s,
+				"damage": slam_dmg,
+				"kb_horiz": 16.5,
+				"color": Color(1.0, 0.32, 0.08),
+			})
+			spawned_now.append(slam_tel)
+			if p2:
+				_boss_pending_telegraphs.append({
+					"delay": 0.44,
+					"track_live": false,
+					"origin": slam_pos,
+					"spec": {
+						"id": "raid_leap_aftershock",
+						"pattern": pat_name,
+						"label": "대지 붕괴 여진 링!",
+						"shape": "ring",
+						"origin": slam_pos,
+						"dir": dir,
+						"radius": 10.6,
+						"charge_sec": 1.32,
+						"damage": roundf(12.0 * dmg_mult),
+						"kb_horiz": 15.5,
+						"color": Color(0.95, 0.18, 0.52),
+					},
+				})
+			result["duration"] = charge_s
+			result["leap"] = true
+			result["leap_target"] = slam_pos
+			result["leap_duration"] = charge_s
+
+		BossPattern.TRIPLE_BARRAGE:
+			var interval := 0.36 if p2 else 0.45
+			var charge_s := snappedf(1.15 * spd_mult, 0.01)
+			var p1_pos := _clamp_arena_xz(target_pos, 2.8, arena_half_x, arena_half_z)
+			var p2_pos := _clamp_arena_xz(target_pos + dir * 2.8, 2.8, arena_half_x, arena_half_z)
+			var p3_pos := _clamp_arena_xz(target_pos + dir * 5.6, 2.8, arena_half_x, arena_half_z)
+			var shot1 := _activate_telegraph_entry({
+				"id": "raid_barrage_1",
+				"pattern": pat_name,
+				"label": "3연속 포격 · 1탄!",
+				"shape": "circle",
+				"origin": p1_pos,
+				"dir": dir,
+				"radius": 3.8,
+				"charge_sec": charge_s,
+				"damage": roundf(10.0 * dmg_mult),
+				"kb_horiz": 12.5,
+				"color": Color(1.0, 0.48, 0.12),
+			})
+			spawned_now.append(shot1)
+			_boss_pending_telegraphs.append({
+				"delay": interval,
+				"track_live": true,
+				"fallback_pos": p2_pos,
+				"arena_half_x": arena_half_x,
+				"arena_half_z": arena_half_z,
+				"spec": {
+					"id": "raid_barrage_2",
+					"pattern": pat_name,
+					"label": "3연속 포격 · 2탄!",
+					"shape": "circle",
+					"dir": dir,
+					"radius": 4.1,
+					"charge_sec": charge_s,
+					"damage": roundf(11.0 * dmg_mult),
+					"kb_horiz": 13.5,
+					"color": Color(1.0, 0.32, 0.14),
+				},
+			})
+			_boss_pending_telegraphs.append({
+				"delay": interval * 2.0,
+				"track_live": true,
+				"fallback_pos": p3_pos,
+				"arena_half_x": arena_half_x,
+				"arena_half_z": arena_half_z,
+				"spec": {
+					"id": "raid_barrage_3",
+					"pattern": pat_name,
+					"label": "3연속 포격 · 3탄 (대폭발)!",
+					"shape": "circle",
+					"dir": dir,
+					"radius": 4.7 if not p2 else 5.2,
+					"charge_sec": charge_s,
+					"damage": roundf(13.0 * dmg_mult),
+					"kb_horiz": 15.5,
+					"color": Color(0.95, 0.14, 0.32),
+				},
+			})
+			result["duration"] = snappedf(interval * 2.0 + charge_s, 0.01)
+
+		BossPattern.CATACLYSM_SAFEZONE:
+			var cat_center := _clamp_arena_xz(origin, 5.0, arena_half_x, arena_half_z)
+			var charge_s := snappedf(2.00 * spd_mult, 0.01)
+			var cat_rad := 12.6 if not p2 else 14.2
+			var cat_dmg := roundf(16.0 * dmg_mult)
+			var ring_tel := _activate_telegraph_entry({
+				"id": "raid_cataclysm_safezone",
+				"pattern": pat_name,
+				"label": "전장 대재앙 · 보스 발밑 안전지대!!",
+				"shape": "ring",
+				"origin": cat_center,
+				"dir": dir,
+				"radius": cat_rad,
+				"charge_sec": charge_s,
+				"damage": cat_dmg,
+				"kb_horiz": 17.5,
+				"color": Color(0.76, 0.16, 0.96),
+			})
+			spawned_now.append(ring_tel)
+			if p2:
+				_boss_pending_telegraphs.append({
+					"delay": 0.65,
+					"track_live": false,
+					"origin": cat_center,
+					"spec": {
+						"id": "raid_cataclysm_cross",
+						"pattern": pat_name,
+						"label": "광폭화 차원 열선!",
+						"shape": "line",
+						"origin": cat_center,
+						"dir": dir,
+						"length": 16.0,
+						"width": 2.8,
+						"charge_sec": 1.15,
+						"damage": roundf(11.0 * dmg_mult),
+						"kb_horiz": 14.5,
+						"color": Color(1.0, 0.24, 0.45),
+					},
+				})
+			result["duration"] = charge_s
+			result["safezone_center"] = cat_center
+			result["safezone_radius"] = snappedf(cat_rad * 0.32, 0.01)
+
+	result["telegraphs"] = spawned_now
+	boss_pattern_started.emit(pat_name, result.duplicate(true))
+	return result
 
 
 ## Spawns a boss floor telegraph hazard from the boss's configured pattern pool.
@@ -773,17 +1196,15 @@ func spawn_boss_telegraph(origin: Vector3, target_pos: Vector3, pattern_index: i
 		return {}
 
 	var idx := pattern_index if (pattern_index >= 0 and pattern_index < eligible.size()) else (_boss_telegraph_seq % eligible.size())
-	_boss_telegraph_seq += 1
 	var spec: Dictionary = eligible[idx]
 
 	var to_tgt := target_pos - origin
 	to_tgt.y = 0.0
 	var dir := to_tgt.normalized() if to_tgt.length_squared() > 0.001 else Vector3.LEFT
 	var charge_sec := float(spec.get("charge_sec", 1.4)) * (0.85 if _boss_phase >= 2 else 1.0)
-
-	var tel := {
-		"uid": _boss_telegraph_seq,
+	return _activate_telegraph_entry({
 		"id": str(spec.get("id", "telegraph")),
+		"pattern": str(spec.get("pattern", "")),
 		"label": str(spec.get("label", "위험 장판")),
 		"shape": str(spec.get("shape", "circle")),
 		"origin": origin if str(spec.get("anchor", "self")) == "self" else target_pos,
@@ -791,17 +1212,11 @@ func spawn_boss_telegraph(origin: Vector3, target_pos: Vector3, pattern_index: i
 		"radius": float(spec.get("radius", 3.5)),
 		"length": float(spec.get("length", 10.0)),
 		"width": float(spec.get("width", 2.2)),
-		"charge_sec": snappedf(charge_sec, 0.01),
-		"elapsed": 0.0,
-		"progress": 0.0,
-		"damage": roundf(float(spec.get("damage", 22.0)) * (_boss_phase2_atk_mult if _boss_phase >= 2 else 1.0)),
+		"charge_sec": charge_sec,
+		"damage": roundf(float(spec.get("damage", 13.0)) * (_boss_phase2_atk_mult if _boss_phase >= 2 else 1.0)),
 		"kb_horiz": float(spec.get("kb_horiz", 12.0)),
 		"color": spec.get("color", Color(1.0, 0.25, 0.12)),
-		"triggered": false,
-	}
-	_boss_active_telegraphs.append(tel)
-	boss_telegraph_started.emit(tel)
-	return tel.duplicate(true)
+	})
 
 
 ## Returns a complete snapshot of the active Boss state for HUD / AI / VFX binding.
@@ -821,9 +1236,24 @@ func get_boss_state() -> Dictionary:
 		"is_staggered": _boss_state == BossState.STAGGERED,
 		"is_phase2": _boss_phase >= 2,
 		"is_invulnerable": _boss_state == BossState.PHASE_TRANSITION,
+		"is_enrage_telegraph": _boss_state == BossState.PHASE_TRANSITION,
 		"stagger_timer": snappedf(_boss_stagger_timer, 0.01),
 		"transition_timer": snappedf(_boss_transition_timer, 0.01),
+		"transition_duration": snappedf(_boss_transition_duration, 0.01),
+		"enrage_telegraph_ratio": snappedf(get_enrage_telegraph_ratio(), 0.001),
+		"enrage_radius": _boss_enrage_radius,
+		"enrage_damage": _boss_enrage_damage,
+		"enrage_kb": _boss_enrage_kb,
+		"boss_scale": snappedf(_boss_scale, 0.01),
+		"phase2_scale_mult": snappedf(_boss_phase2_scale_mult, 0.01),
+		"effective_boss_scale": get_effective_boss_scale(),
+		"active_pattern": _boss_active_pattern,
+		"pattern_cursor": _boss_pattern_cursor,
+		"pending_telegraph_count": _boss_pending_telegraphs.size(),
 		"stagger_count": _boss_stagger_count,
+		"boss_stagger_count": _boss_stagger_count,
+		"telegraph_interrupt_count": _boss_telegraph_interrupt_count,
+		"boss_defeated": _boss_defeated_flag or _boss_state == BossState.DEFEATED,
 		"awakening_form": _boss_awakening_form if _boss_phase >= 2 else "",
 		"awakening_title": _boss_awakening_title if _boss_phase >= 2 else "",
 		"atk_mult": _boss_phase2_atk_mult if _boss_phase >= 2 else 1.0,
@@ -887,21 +1317,27 @@ func evaluate_run_rank(
 	damage_taken: float,
 	max_combo: int,
 	ko_count: int,
-	par_time_sec: float = DEFAULT_PAR_TIME_SEC
+	par_time_sec: float = DEFAULT_PAR_TIME_SEC,
+	boss_staggers: int = 0,
+	telegraph_interrupts: int = 0,
+	boss_was_defeated: bool = false
 ) -> Dictionary:
 	var clean_elapsed := maxf(0.0, elapsed_sec)
 	var clean_dmg := maxf(0.0, damage_taken)
 	var clean_combo := maxi(0, max_combo)
 	var clean_ko := maxi(0, ko_count)
 	var clean_par := maxf(10.0, par_time_sec)
+	var clean_staggers := maxi(0, boss_staggers)
+	var clean_interrupts := maxi(0, telegraph_interrupts)
 
 	var time_ratio := clean_elapsed / clean_par
 	var time_score := 400.0 if time_ratio <= 0.75 else clampf(400.0 - (time_ratio - 0.75) * 260.0, 60.0, 400.0)
 	var survival_score := clampf(300.0 - clean_dmg * 1.1, 0.0, 300.0)
 	var combo_score := clampf(float(clean_combo) * 10.0, 0.0, 200.0)
 	var ko_score := clampf(float(clean_ko) * 16.0, 0.0, 140.0)
+	var technique_score := clampf(float(clean_staggers) * 20.0 + float(clean_interrupts) * 35.0, 0.0, 160.0)
 
-	var total_score := int(roundf(time_score + survival_score + combo_score + ko_score))
+	var total_score := int(roundf(time_score + survival_score + combo_score + ko_score + technique_score))
 	var rank := "C"
 	if total_score >= int(RANK_THRESHOLDS["S"]):
 		rank = "S"
@@ -923,6 +1359,7 @@ func evaluate_run_rank(
 			"survival_score": int(roundf(survival_score)),
 			"combo_score": int(roundf(combo_score)),
 			"ko_score": int(roundf(ko_score)),
+			"technique_score": int(roundf(technique_score)),
 		},
 		"inputs": {
 			"elapsed_sec": snappedf(clean_elapsed, 0.01),
@@ -930,6 +1367,9 @@ func evaluate_run_rank(
 			"max_combo": clean_combo,
 			"ko_count": clean_ko,
 			"par_time_sec": clean_par,
+			"boss_stagger_count": clean_staggers,
+			"telegraph_interrupt_count": clean_interrupts,
+			"boss_defeated": boss_was_defeated,
 		},
 	}
 
@@ -950,13 +1390,22 @@ func finish_run(cleared: bool, override_elapsed_sec: float = -1.0) -> Dictionary
 	elif active_mode == PveMode.ENDLESS_TOWER:
 		par = 65.0 + float(current_floor) * 20.0
 
-	var eval := evaluate_run_rank(final_elapsed, run_damage_taken, run_max_combo, run_ko_count, par)
+	var eval := evaluate_run_rank(
+		final_elapsed,
+		run_damage_taken,
+		run_max_combo,
+		run_ko_count,
+		par,
+		_boss_stagger_count,
+		_boss_telegraph_interrupt_count,
+		_boss_defeated_flag or _boss_state == BossState.DEFEATED
+	)
 	if not cleared:
 		eval["rank"] = "C"
 		eval["reward_mult"] = 0.50
 		eval["gold_mult"] = 0.50
 		eval["exp_mult"] = 0.60
-		eval["grade_title"] = "FAILED · 재도전 필요"
+		eval["grade_title"] = "재도전 필요"
 
 	var summary := {
 		"cleared": cleared,
@@ -965,7 +1414,18 @@ func finish_run(cleared: bool, override_elapsed_sec: float = -1.0) -> Dictionary
 		"party_size": active_party_size,
 		"reached_wave": current_wave,
 		"reached_floor": current_floor,
-		"active_buffs": _buff_pick_history.duplicate(),
+		"elapsed_sec": snappedf(final_elapsed, 0.01),
+		"damage_taken": snappedf(run_damage_taken, 0.1),
+		"max_combo": run_max_combo,
+		"ko_count": run_ko_count,
+		"boss_id": _boss_id,
+		"boss_name": _boss_name,
+		"boss_phase_reached": _boss_phase,
+		"boss_stagger_count": _boss_stagger_count,
+		"telegraph_interrupt_count": _boss_telegraph_interrupt_count,
+		"boss_defeated": _boss_defeated_flag or _boss_state == BossState.DEFEATED,
+		"active_buffs": get_active_buffs(),
+		"buff_pick_history": _buff_pick_history.duplicate(),
 		"modifiers": get_aggregated_modifiers(),
 		"rank_result": eval,
 	}
@@ -1016,9 +1476,9 @@ func _scale_wave_for_party(raw_wave: Dictionary, party_size: int) -> Dictionary:
 			continue
 		var copy := (e as Dictionary).duplicate(true)
 		if bool(copy.get("is_boss", false)):
-			copy["hp"] = roundf(float(copy.get("hp", 200.0)) * (1.0 + 0.65 * float(party_size - 1)))
+			copy["hp"] = roundf(float(copy.get("hp", 175.0)) * (1.0 + 0.65 * float(party_size - 1)))
 		else:
-			copy["hp"] = roundf(float(copy.get("hp", 80.0)) * minion_hp_mult)
+			copy["hp"] = roundf(float(copy.get("hp", 45.0)) * minion_hp_mult)
 		copy["atk_mult"] = snappedf(float(copy.get("atk_mult", 1.0)) * atk_party_mult, 0.01)
 		scaled_enemies.append(copy)
 	wave["enemies"] = scaled_enemies
@@ -1083,6 +1543,7 @@ static func _make_telegraph(
 
 
 static func _build_chapters() -> Array[Dictionary]:
+	# Balanced to Worker 2A contract (Player HP 100, light 1.5-3, skill 4-6.5, ult ~12; Boss solo HP 140..210, pattern dmg 10..18)
 	# Chapter 1: Pirate Raid
 	var ch1_waves: Array[Dictionary] = [
 		{
@@ -1091,8 +1552,8 @@ static func _build_chapters() -> Array[Dictionary]:
 			"stage": "SKY_ARENA",
 			"gimmick": "없음 (기본 다대일 콤보 워밍업)",
 			"enemies": [
-				_make_enemy("견습 해적 에이스", CSD.StyleId.BRAWLER, CSD.AccessoryId.FLAME_GAUNTLET, 76.0, "EASY", Vector3(5.5, 1.5, -2.5), 0.90),
-				_make_enemy("견습 해적 루피", CSD.StyleId.BRAWLER, CSD.AccessoryId.RUBBER_FIST, 78.0, "EASY", Vector3(5.5, 1.5, 2.5), 0.90),
+				_make_enemy("견습 해적 에이스", CSD.StyleId.BRAWLER, CSD.AccessoryId.FLAME_GAUNTLET, 38.0, "EASY", Vector3(5.2, 0.35, -3.0), 0.72),
+				_make_enemy("견습 해적 루피", CSD.StyleId.BRAWLER, CSD.AccessoryId.RUBBER_FIST, 40.0, "EASY", Vector3(5.2, 0.35, 3.0), 0.72),
 			],
 			"boss_config": {},
 		},
@@ -1102,8 +1563,8 @@ static func _build_chapters() -> Array[Dictionary]:
 			"stage": "SKY_ARENA",
 			"gimmick": "ROOM 샴블즈 배후 강습 주의",
 			"enemies": [
-				_make_enemy("삼도류 조로", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.WIND_KATANA, 102.0, "NORMAL", Vector3(6.2, 1.8, -3.0), 1.00),
-				_make_enemy("외과의 로우", CSD.StyleId.ESPER, CSD.AccessoryId.OP_LAW, 96.0, "NORMAL", Vector3(6.2, 1.8, 3.0), 1.00),
+				_make_enemy("삼도류 조로", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.WIND_KATANA, 54.0, "NORMAL", Vector3(5.8, 0.35, -3.4), 0.80),
+				_make_enemy("외과의 로우", CSD.StyleId.ESPER, CSD.AccessoryId.OP_LAW, 50.0, "NORMAL", Vector3(5.8, 0.35, 3.4), 0.80),
 			],
 			"boss_config": {},
 		},
@@ -1113,33 +1574,37 @@ static func _build_chapters() -> Array[Dictionary]:
 			"stage": "SKY_ARENA",
 			"gimmick": "마그마 화상 & 절대영도 빙결 교차 공격",
 			"enemies": [
-				_make_enemy("아카이누 대장", CSD.StyleId.BRAWLER, CSD.AccessoryId.ADMIRAL_MAGMA, 128.0, "HARD", Vector3(6.5, 2.0, -3.2), 1.08),
-				_make_enemy("아오키지 대장", CSD.StyleId.ESPER, CSD.AccessoryId.ADMIRAL_ICE, 122.0, "HARD", Vector3(6.5, 2.0, 3.2), 1.08),
+				_make_enemy("아카이누 대장", CSD.StyleId.BRAWLER, CSD.AccessoryId.ADMIRAL_MAGMA, 68.0, "HARD", Vector3(6.0, 0.35, -3.6), 0.88),
+				_make_enemy("아오키지 대장", CSD.StyleId.ESPER, CSD.AccessoryId.ADMIRAL_ICE, 64.0, "HARD", Vector3(6.0, 0.35, 3.6), 0.88),
 			],
 			"boss_config": {},
 		},
 		{
 			"wave": 4,
-			"title": "FINAL BOSS · 붉은 머리 샹크스",
+			"title": "FINAL BOSS · 거인 사황 샹크스",
 			"stage": "SKY_ARENA",
-			"gimmick": "패왕색 원형 텔레그래프 & HP 50% 패왕색 각성",
+			"gimmick": "2.20x 거대 레이드 · 4대 패턴 로테이션 & HP 50% 패왕색 각성",
 			"enemies": [
-				_make_enemy("[BOSS] 사황 샹크스", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.OP_SHANKS, 260.0, "BOSS", Vector3(7.0, 2.5, 0.0), 1.15, true, false, 1.22),
-				_make_enemy("[호위] 화권 에이스", CSD.StyleId.BRAWLER, CSD.AccessoryId.FLAME_GAUNTLET, 105.0, "HARD", Vector3(5.2, 2.0, -3.8), 1.02, false, true),
+				_make_enemy("[BOSS] 사황 샹크스", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.OP_SHANKS, 155.0, "BOSS", Vector3(5.4, 0.35, 0.0), 0.90, true, false, 2.20),
+				_make_enemy("[호위] 화권 에이스", CSD.StyleId.BRAWLER, CSD.AccessoryId.FLAME_GAUNTLET, 54.0, "HARD", Vector3(6.0, 0.35, -4.8), 0.78, false, true),
 			],
 			"boss_config": {
 				"id": "boss_shanks",
 				"name": "사황 붉은 머리 샹크스",
-				"max_hp": 260.0,
-				"max_stagger": 110.0,
+				"max_hp": 155.0,
+				"max_stagger": 56.0,
 				"stagger_duration": 4.5,
 				"stagger_damage_mult": 1.65,
+				"boss_scale": 2.20,
+				"phase2_scale_mult": 1.13,
 				"awakening_form": "haki_emperor",
 				"awakening_title": "패왕색 극의 각성 · 하늘 가르기!!",
-				"phase2_atk_mult": 1.18,
+				"phase2_atk_mult": 1.15,
+				"enrage_radius": 6.8,
+				"enrage_damage": 14.0,
 				"telegraphs": [
-					_make_telegraph("shanks_haki_burst", "패왕색 위압 파동", "circle", 4.6, 1.35, 22.0, Color(0.95, 0.12, 0.25), 1, "self"),
-					_make_telegraph("shanks_kamusari", "신피 · 카무사리 일섬", "line", 2.4, 1.25, 28.0, Color(1.0, 0.22, 0.28), 2, "self", 12.0, 2.6, 16.0),
+					_make_telegraph("shanks_haki_burst", "패왕색 위압 파동", "circle", 5.8, 1.35, 13.0, Color(0.95, 0.12, 0.25), 1, "self"),
+					_make_telegraph("shanks_kamusari", "신피 · 카무사리 일섬", "line", 2.8, 1.25, 16.0, Color(1.0, 0.22, 0.28), 2, "self", 14.0, 3.0, 16.0),
 				],
 			},
 		},
@@ -1153,8 +1618,8 @@ static func _build_chapters() -> Array[Dictionary]:
 			"stage": "SKY_ARENA",
 			"gimmick": "중력 해머 슈퍼아머 돌파",
 			"enemies": [
-				_make_enemy("백수 기프터즈 중력병", CSD.StyleId.BRAWLER, CSD.AccessoryId.GRAVITY_HAMMER, 95.0, "NORMAL", Vector3(5.8, 1.5, -2.8), 1.00),
-				_make_enemy("백수 화염 포격수", CSD.StyleId.SPY, CSD.AccessoryId.FLAME_GAUNTLET, 88.0, "NORMAL", Vector3(5.8, 1.5, 2.8), 1.00),
+				_make_enemy("백수 기프터즈 중력병", CSD.StyleId.BRAWLER, CSD.AccessoryId.GRAVITY_HAMMER, 50.0, "NORMAL", Vector3(5.4, 0.35, -3.2), 0.78),
+				_make_enemy("백수 화염 포격수", CSD.StyleId.SPY, CSD.AccessoryId.FLAME_GAUNTLET, 46.0, "NORMAL", Vector3(5.4, 0.35, 3.2), 0.78),
 			],
 			"boss_config": {},
 		},
@@ -1164,9 +1629,9 @@ static func _build_chapters() -> Array[Dictionary]:
 			"stage": "SKY_ARENA",
 			"gimmick": "3인 동시 태그 압박",
 			"enemies": [
-				_make_enemy("밀짚모자 루피", CSD.StyleId.BRAWLER, CSD.AccessoryId.RUBBER_FIST, 108.0, "HARD", Vector3(6.0, 1.8, -3.5), 1.05),
-				_make_enemy("트라팔가 로우", CSD.StyleId.ESPER, CSD.AccessoryId.OP_LAW, 100.0, "HARD", Vector3(7.2, 1.8, 0.0), 1.05),
-				_make_enemy("롤로노아 조로", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.WIND_KATANA, 106.0, "HARD", Vector3(6.0, 1.8, 3.5), 1.05),
+				_make_enemy("밀짚모자 루피", CSD.StyleId.BRAWLER, CSD.AccessoryId.RUBBER_FIST, 56.0, "HARD", Vector3(5.8, 0.35, -4.0), 0.84),
+				_make_enemy("트라팔가 로우", CSD.StyleId.ESPER, CSD.AccessoryId.OP_LAW, 52.0, "HARD", Vector3(6.6, 0.35, 0.0), 0.84),
+				_make_enemy("롤로노아 조로", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.WIND_KATANA, 55.0, "HARD", Vector3(5.8, 0.35, 4.0), 0.84),
 			],
 			"boss_config": {},
 		},
@@ -1176,34 +1641,38 @@ static func _build_chapters() -> Array[Dictionary]:
 			"stage": "SKY_ARENA",
 			"gimmick": "고방어 브레이크 요구 웨이브",
 			"enemies": [
-				_make_enemy("재앙의 중력 거인", CSD.StyleId.BRAWLER, CSD.AccessoryId.GRAVITY_HAMMER, 145.0, "HARD", Vector3(6.4, 2.0, -2.5), 1.12),
-				_make_enemy("작열의 마그마 정예", CSD.StyleId.BRAWLER, CSD.AccessoryId.ADMIRAL_MAGMA, 138.0, "HARD", Vector3(6.4, 2.0, 2.5), 1.12),
+				_make_enemy("재앙의 중력 거인", CSD.StyleId.BRAWLER, CSD.AccessoryId.GRAVITY_HAMMER, 76.0, "HARD", Vector3(6.0, 0.35, -3.0), 0.90),
+				_make_enemy("작열의 마그마 정예", CSD.StyleId.BRAWLER, CSD.AccessoryId.ADMIRAL_MAGMA, 72.0, "HARD", Vector3(6.0, 0.35, 3.0), 0.90),
 			],
 			"boss_config": {},
 		},
 		{
 			"wave": 4,
-			"title": "FINAL BOSS · 사황 백수 카이도우",
+			"title": "FINAL BOSS · 거대 사황 백수 카이도우",
 			"stage": "SKY_ARENA",
-			"gimmick": "HP 50% 완전 청룡 각성(kaido_dragon) & 보로브레스/화룡대거 장판",
+			"gimmick": "2.50x 거신 청룡 레이드 · 도약 분쇄 & 전장 대재앙 세이프존",
 			"enemies": [
-				_make_enemy("[BOSS] 백수 카이도우", CSD.StyleId.BRAWLER, CSD.AccessoryId.OP_KAIDO, 340.0, "BOSS", Vector3(7.0, 2.5, 0.0), 1.20, true, false, 1.35),
-				_make_enemy("[호위] 사황 샹크스", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.OP_SHANKS, 118.0, "HARD", Vector3(5.0, 2.2, -4.0), 1.08, false, true),
+				_make_enemy("[BOSS] 백수 카이도우", CSD.StyleId.BRAWLER, CSD.AccessoryId.OP_KAIDO, 205.0, "BOSS", Vector3(5.4, 0.35, 0.0), 0.96, true, false, 2.50),
+				_make_enemy("[호위] 사황 샹크스", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.OP_SHANKS, 62.0, "HARD", Vector3(6.0, 0.35, -4.8), 0.82, false, true),
 			],
 			"boss_config": {
 				"id": "boss_kaido",
 				"name": "사황 백수 카이도우",
-				"max_hp": 340.0,
-				"max_stagger": 130.0,
+				"max_hp": 205.0,
+				"max_stagger": 68.0,
 				"stagger_duration": 4.8,
 				"stagger_damage_mult": 1.70,
+				"boss_scale": 2.50,
+				"phase2_scale_mult": 1.12,
 				"awakening_form": "kaido_dragon",
-				"awakening_title": "1단계 각성 · 완전 청룡 용폼 강림!!",
-				"phase2_atk_mult": 1.22,
+				"awakening_title": "1단계 각성 · 거대 청룡 강림!!",
+				"phase2_atk_mult": 1.16,
+				"enrage_radius": 7.4,
+				"enrage_damage": 16.0,
 				"telegraphs": [
-					_make_telegraph("kaido_bolo_breath", "열식 · 보로 브레스", "line", 2.5, 1.45, 28.0, Color(1.0, 0.38, 0.08), 1, "self", 13.5, 2.8, 15.0),
-					_make_telegraph("kaido_homuragumo", "호무라구모 화염구름 낙하", "circle", 4.4, 1.50, 26.0, Color(0.96, 0.24, 0.12), 1, "target"),
-					_make_telegraph("kaido_flaming_dragon", "화룡대거 · 승룡화염팔괘", "ring", 6.2, 1.65, 36.0, Color(0.72, 0.18, 0.96), 2, "self", 12.0, 3.0, 18.0),
+					_make_telegraph("kaido_bolo_breath", "열식 · 보로 브레스", "line", 2.8, 1.45, 14.0, Color(1.0, 0.38, 0.08), 1, "self", 15.0, 3.2, 15.0),
+					_make_telegraph("kaido_homuragumo", "호무라구모 화염구름 낙하", "circle", 5.6, 1.50, 14.0, Color(0.96, 0.24, 0.12), 1, "target"),
+					_make_telegraph("kaido_flaming_dragon", "화룡대거 · 승룡화염팔괘", "ring", 12.6, 1.65, 17.0, Color(0.72, 0.18, 0.96), 2, "self", 14.0, 3.2, 18.0),
 				],
 			},
 		},
@@ -1217,8 +1686,8 @@ static func _build_chapters() -> Array[Dictionary]:
 			"stage": "SKY_ARENA",
 			"gimmick": "고속 분신 & 비뢰신 배후 이동",
 			"enemies": [
-				_make_enemy("치도리 사스케", CSD.StyleId.SPY, CSD.AccessoryId.LIGHTNING_CLAW, 92.0, "NORMAL", Vector3(5.8, 1.6, -2.8), 1.02),
-				_make_enemy("나선환 나루토", CSD.StyleId.BRAWLER, CSD.AccessoryId.RASENGAN_SCROLL, 98.0, "NORMAL", Vector3(5.8, 1.6, 2.8), 1.02),
+				_make_enemy("치도리 사스케", CSD.StyleId.SPY, CSD.AccessoryId.LIGHTNING_CLAW, 48.0, "NORMAL", Vector3(5.4, 0.35, -3.2), 0.80),
+				_make_enemy("나선환 나루토", CSD.StyleId.BRAWLER, CSD.AccessoryId.RASENGAN_SCROLL, 52.0, "NORMAL", Vector3(5.4, 0.35, 3.2), 0.80),
 			],
 			"boss_config": {},
 		},
@@ -1228,8 +1697,8 @@ static func _build_chapters() -> Array[Dictionary]:
 			"stage": "SKY_ARENA",
 			"gimmick": "양면 암습(가드 방향 교란 주의)",
 			"enemies": [
-				_make_enemy("주인 사스케", CSD.StyleId.SPY, CSD.AccessoryId.LIGHTNING_CLAW, 112.0, "HARD", Vector3(6.4, 1.8, -3.2), 1.10),
-				_make_enemy("그림자 제드", CSD.StyleId.SPY, CSD.AccessoryId.LOL_ZED, 108.0, "HARD", Vector3(6.4, 1.8, 3.2), 1.10),
+				_make_enemy("주인 사스케", CSD.StyleId.SPY, CSD.AccessoryId.LIGHTNING_CLAW, 60.0, "HARD", Vector3(5.8, 0.35, -3.6), 0.88),
+				_make_enemy("그림자 제드", CSD.StyleId.SPY, CSD.AccessoryId.LOL_ZED, 58.0, "HARD", Vector3(5.8, 0.35, 3.6), 0.88),
 			],
 			"boss_config": {},
 		},
@@ -1239,33 +1708,37 @@ static func _build_chapters() -> Array[Dictionary]:
 			"stage": "SKY_ARENA",
 			"gimmick": "만상천인 인력 후 신라천정 링아웃 콤보",
 			"enemies": [
-				_make_enemy("페인 천도", CSD.StyleId.ESPER, CSD.AccessoryId.NARUTO_PAIN, 155.0, "HARD", Vector3(6.8, 2.0, 0.0), 1.14),
-				_make_enemy("선인 나루토", CSD.StyleId.BRAWLER, CSD.AccessoryId.RASENGAN_SCROLL, 115.0, "HARD", Vector3(5.2, 2.0, 3.6), 1.08),
+				_make_enemy("페인 천도", CSD.StyleId.ESPER, CSD.AccessoryId.NARUTO_PAIN, 82.0, "HARD", Vector3(6.2, 0.35, 0.0), 0.92),
+				_make_enemy("선인 나루토", CSD.StyleId.BRAWLER, CSD.AccessoryId.RASENGAN_SCROLL, 62.0, "HARD", Vector3(5.4, 0.35, 4.0), 0.86),
 			],
 			"boss_config": {},
 		},
 		{
 			"wave": 4,
-			"title": "FINAL BOSS · 만화경 이타치 & 완성체 스사노오",
+			"title": "FINAL BOSS · 거신 스사노오 이타치",
 			"stage": "SKY_ARENA",
-			"gimmick": "HP 50% 거대 스사노오(susanoo) 2.4x 변신 & 아마테라스 흑염 장판",
+			"gimmick": "2.35x 거신 보스 · 3연속 포격 & HP 50% 완성체 스사노오 강림",
 			"enemies": [
-				_make_enemy("[BOSS] 만화경 이타치", CSD.StyleId.ESPER, CSD.AccessoryId.NARUTO_ITACHI, 310.0, "BOSS", Vector3(7.0, 2.5, 0.0), 1.18, true, false, 1.25),
-				_make_enemy("[호위] 윤회안 페인", CSD.StyleId.ESPER, CSD.AccessoryId.NARUTO_PAIN, 118.0, "HARD", Vector3(5.4, 2.0, -3.8), 1.08, false, true),
+				_make_enemy("[BOSS] 만화경 이타치", CSD.StyleId.ESPER, CSD.AccessoryId.NARUTO_ITACHI, 185.0, "BOSS", Vector3(5.4, 0.35, 0.0), 0.94, true, false, 2.35),
+				_make_enemy("[호위] 윤회안 페인", CSD.StyleId.ESPER, CSD.AccessoryId.NARUTO_PAIN, 60.0, "HARD", Vector3(6.0, 0.35, -4.8), 0.82, false, true),
 			],
 			"boss_config": {
 				"id": "boss_itachi_susanoo",
 				"name": "만화경 이타치 · 스사노오",
-				"max_hp": 310.0,
-				"max_stagger": 120.0,
+				"max_hp": 185.0,
+				"max_stagger": 62.0,
 				"stagger_duration": 4.6,
 				"stagger_damage_mult": 1.65,
+				"boss_scale": 2.35,
+				"phase2_scale_mult": 1.14,
 				"awakening_form": "susanoo",
 				"awakening_title": "만화경 · 완성체 스사노오 강림!!",
-				"phase2_atk_mult": 1.20,
+				"phase2_atk_mult": 1.15,
+				"enrage_radius": 7.0,
+				"enrage_damage": 15.0,
 				"telegraphs": [
-					_make_telegraph("itachi_amaterasu", "아마테라스 흑염 지대", "circle", 4.0, 1.35, 24.0, Color(0.22, 0.12, 0.28), 1, "target"),
-					_make_telegraph("itachi_totsuka", "스사노오 · 토츠카의 검", "cone", 6.5, 1.50, 34.0, Color(1.0, 0.36, 0.08), 2, "self", 8.0, 4.5, 16.0),
+					_make_telegraph("itachi_amaterasu", "아마테라스 흑염 지대", "circle", 5.2, 1.35, 13.0, Color(0.28, 0.14, 0.38), 1, "target"),
+					_make_telegraph("itachi_totsuka", "스사노오 · 토츠카의 검", "cone", 9.0, 1.50, 16.0, Color(1.0, 0.36, 0.08), 2, "self", 9.5, 4.5, 16.0),
 				],
 			},
 		},
@@ -1277,10 +1750,10 @@ static func _build_chapters() -> Array[Dictionary]:
 			"wave": 1,
 			"title": "아이오니아 & 데마시아 척후대",
 			"stage": "ROOFTOP_RING",
-			"gimmick": "4면 개방 옥상 아레나 · 에어본 + 레이저 연계",
+			"gimmick": "38m x 30m 4면 개방 옥상 아레나 · 에어본 + 레이저 연계",
 			"enemies": [
-				_make_enemy("방랑검객 야스오", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.LOL_YASUO, 102.0, "NORMAL", Vector3(5.4, 1.6, -2.5), 1.06),
-				_make_enemy("광명의 럭스", CSD.StyleId.ESPER, CSD.AccessoryId.LOL_LUX, 96.0, "NORMAL", Vector3(5.4, 1.6, 2.5), 1.06),
+				_make_enemy("방랑검객 야스오", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.LOL_YASUO, 54.0, "NORMAL", Vector3(5.2, 0.35, -3.0), 0.84),
+				_make_enemy("광명의 럭스", CSD.StyleId.ESPER, CSD.AccessoryId.LOL_LUX, 50.0, "NORMAL", Vector3(5.2, 0.35, 3.0), 0.84),
 			],
 			"boss_config": {},
 		},
@@ -1290,8 +1763,8 @@ static func _build_chapters() -> Array[Dictionary]:
 			"stage": "ROOFTOP_RING",
 			"gimmick": "리 신 용의 분노 링아웃 저격 경계!",
 			"enemies": [
-				_make_enemy("은하계 제드", CSD.StyleId.SPY, CSD.AccessoryId.LOL_ZED, 118.0, "HARD", Vector3(5.8, 1.8, -3.0), 1.12),
-				_make_enemy("폭풍용 리 신", CSD.StyleId.BRAWLER, CSD.AccessoryId.LOL_LEESIN, 124.0, "HARD", Vector3(5.8, 1.8, 3.0), 1.14),
+				_make_enemy("은하계 제드", CSD.StyleId.SPY, CSD.AccessoryId.LOL_ZED, 62.0, "HARD", Vector3(5.6, 0.35, -3.4), 0.90),
+				_make_enemy("폭풍용 리 신", CSD.StyleId.BRAWLER, CSD.AccessoryId.LOL_LEESIN, 66.0, "HARD", Vector3(5.6, 0.35, 3.4), 0.92),
 			],
 			"boss_config": {},
 		},
@@ -1301,34 +1774,38 @@ static func _build_chapters() -> Array[Dictionary]:
 			"stage": "ROOFTOP_RING",
 			"gimmick": "14m 관통 최후의 섬광 & 사이버 레이저 교차",
 			"enemies": [
-				_make_enemy("원소술사 럭스", CSD.StyleId.ESPER, CSD.AccessoryId.LOL_LUX, 132.0, "HARD", Vector3(6.4, 2.0, -3.0), 1.16),
-				_make_enemy("사이버 오버드라이브", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.CYBER_BLADE, 126.0, "HARD", Vector3(6.4, 2.0, 3.0), 1.14),
-				_make_enemy("그림자 군주 제드", CSD.StyleId.SPY, CSD.AccessoryId.LOL_ZED, 118.0, "HARD", Vector3(7.4, 2.0, 0.0), 1.14),
+				_make_enemy("원소술사 럭스", CSD.StyleId.ESPER, CSD.AccessoryId.LOL_LUX, 70.0, "HARD", Vector3(5.8, 0.35, -3.4), 0.94),
+				_make_enemy("사이버 오버드라이브", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.CYBER_BLADE, 68.0, "HARD", Vector3(5.8, 0.35, 3.4), 0.92),
+				_make_enemy("그림자 군주 제드", CSD.StyleId.SPY, CSD.AccessoryId.LOL_ZED, 62.0, "HARD", Vector3(6.8, 0.35, 0.0), 0.92),
 			],
 			"boss_config": {},
 		},
 		{
 			"wave": 4,
-			"title": "FINAL BOSS · 어둠의 인도자 야스오 & 폭풍용 리 신",
+			"title": "FINAL BOSS · 거신 어둠의 인도자 야스오",
 			"stage": "ROOFTOP_RING",
-			"gimmick": "전설 스킨 차원 각성(lol_ascended) · 강풍 에어본 + 장외 넉백 강화",
+			"gimmick": "2.15x 거대 초월 보스 · 차원 폭풍 강타 & 광폭화 팽창",
 			"enemies": [
-				_make_enemy("[BOSS] 어둠의 인도자 야스오", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.LOL_YASUO, 325.0, "BOSS", Vector3(6.6, 2.2, 0.0), 1.22, true, false, 1.24),
-				_make_enemy("[호위] 폭풍용 리 신", CSD.StyleId.BRAWLER, CSD.AccessoryId.LOL_LEESIN, 135.0, "HARD", Vector3(4.8, 2.0, -3.6), 1.14, false, true),
+				_make_enemy("[BOSS] 어둠의 인도자 야스오", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.LOL_YASUO, 195.0, "BOSS", Vector3(5.4, 0.35, 0.0), 0.96, true, false, 2.15),
+				_make_enemy("[호위] 폭풍용 리 신", CSD.StyleId.BRAWLER, CSD.AccessoryId.LOL_LEESIN, 64.0, "HARD", Vector3(6.0, 0.35, -4.6), 0.88, false, true),
 			],
 			"boss_config": {
 				"id": "boss_yasuo_nightbringer",
 				"name": "어둠의 인도자 야스오",
-				"max_hp": 325.0,
-				"max_stagger": 125.0,
+				"max_hp": 195.0,
+				"max_stagger": 64.0,
 				"stagger_duration": 4.4,
 				"stagger_damage_mult": 1.65,
+				"boss_scale": 2.15,
+				"phase2_scale_mult": 1.14,
 				"awakening_form": "lol_ascended",
 				"awakening_title": "전설 스킨 각성 · 어둠의 인도자!!",
-				"phase2_atk_mult": 1.22,
+				"phase2_atk_mult": 1.16,
+				"enrage_radius": 6.8,
+				"enrage_damage": 15.0,
 				"telegraphs": [
-					_make_telegraph("yasuo_night_tornado", "어둠의 강철 폭풍 회오리", "circle", 4.2, 1.25, 24.0, Color(1.0, 0.30, 0.12), 1, "target"),
-					_make_telegraph("yasuo_rift_spark", "차원 균열 · 최후의 숨결 폭풍", "line", 2.4, 1.35, 34.0, Color(0.95, 0.25, 0.18), 2, "self", 13.0, 2.8, 17.5),
+					_make_telegraph("yasuo_night_tornado", "어둠의 강철 폭풍 회오리", "circle", 5.4, 1.25, 13.0, Color(1.0, 0.30, 0.12), 1, "target"),
+					_make_telegraph("yasuo_rift_spark", "차원 균열 · 최후의 숨결 폭풍", "line", 2.8, 1.35, 17.0, Color(0.95, 0.25, 0.18), 2, "self", 14.5, 3.0, 17.5),
 				],
 			},
 		},
@@ -1339,7 +1816,7 @@ static func _build_chapters() -> Array[Dictionary]:
 			"id": "ch1_pirate_raid",
 			"chapter_num": 1,
 			"title": "Ch.1 해적단 소탕 — 위대한 항로의 관문",
-			"subtitle": "해적 선봉대 · 해군 3대장 · 사황 샹크스",
+			"subtitle": "해적 선봉대 · 해군 3대장 · 거대 사황 샹크스",
 			"recommended_power": 100,
 			"par_time_sec": 140.0,
 			"stage": "SKY_ARENA",
@@ -1349,7 +1826,7 @@ static func _build_chapters() -> Array[Dictionary]:
 			"id": "ch2_kaido_descent",
 			"chapter_num": 2,
 			"title": "Ch.2 사황 카이도우 강림 — 오니가시마 결전",
-			"subtitle": "2단계 청룡 변신 레이드 · 화룡대거",
+			"subtitle": "2.5x 거대 청룡 레이드 · 화룡대거",
 			"recommended_power": 180,
 			"par_time_sec": 165.0,
 			"stage": "SKY_ARENA",
@@ -1369,7 +1846,7 @@ static func _build_chapters() -> Array[Dictionary]:
 			"id": "ch4_lol_rift",
 			"chapter_num": 4,
 			"title": "Ch.4 롤 전설 스킨 차원 균열 — 룬테라 초월전",
-			"subtitle": "어둠의 인도자 야스오 & 폭풍용 리 신",
+			"subtitle": "거대 어둠의 인도자 야스오 & 폭풍용 리 신",
 			"recommended_power": 260,
 			"par_time_sec": 175.0,
 			"stage": "ROOFTOP_RING",
@@ -1379,13 +1856,33 @@ static func _build_chapters() -> Array[Dictionary]:
 
 
 static func _build_raid_presets() -> Array[Dictionary]:
+	# Standalone Boss Raid solo HP band: 200..280 (scales up to 2.95x in 4P co-op), giant boss_scale 2.20..2.55
+	var raid_tunings := {
+		"ch1_pirate_raid": {"hp": 210.0, "stagger": 72.0, "boss_scale": 2.25, "p2_scale": 1.13},
+		"ch2_kaido_descent": {"hp": 275.0, "stagger": 88.0, "boss_scale": 2.55, "p2_scale": 1.12},
+		"ch3_akatsuki_susanoo": {"hp": 248.0, "stagger": 80.0, "boss_scale": 2.40, "p2_scale": 1.14},
+		"ch4_lol_rift": {"hp": 260.0, "stagger": 82.0, "boss_scale": 2.20, "p2_scale": 1.14},
+	}
 	var presets: Array[Dictionary] = []
 	for ch in _build_chapters():
+		var ch_id := str(ch["id"])
 		var waves: Array = ch["waves"]
 		var boss_wave: Dictionary = (waves[waves.size() - 1] as Dictionary).duplicate(true)
-		var bcfg: Dictionary = boss_wave.get("boss_config", {})
-		boss_wave["id"] = "raid_%s" % str(ch["id"])
-		boss_wave["chapter_id"] = str(ch["id"])
+		var bcfg: Dictionary = (boss_wave.get("boss_config", {}) as Dictionary).duplicate(true)
+		var rt: Dictionary = raid_tunings.get(ch_id, {"hp": 240.0, "stagger": 78.0, "boss_scale": 2.35, "p2_scale": 1.13})
+		bcfg["max_hp"] = float(rt["hp"])
+		bcfg["max_stagger"] = float(rt["stagger"])
+		bcfg["boss_scale"] = float(rt["boss_scale"])
+		bcfg["phase2_scale_mult"] = float(rt["p2_scale"])
+		boss_wave["boss_config"] = bcfg
+		var enemies: Array = boss_wave.get("enemies", [])
+		for ei in enemies.size():
+			var ed: Dictionary = enemies[ei]
+			if bool(ed.get("is_boss", false)):
+				ed["hp"] = float(rt["hp"])
+				ed["scale_mult"] = float(rt["boss_scale"])
+		boss_wave["id"] = "raid_%s" % ch_id
+		boss_wave["chapter_id"] = ch_id
 		boss_wave["par_time_sec"] = 115.0
 		boss_wave["title"] = "보스 레이드 · %s" % str(bcfg.get("name", ch["title"]))
 		presets.append(boss_wave)
@@ -1395,26 +1892,26 @@ static func _build_raid_presets() -> Array[Dictionary]:
 static func _get_endless_enemy_pool(floor_num: int) -> Array[Dictionary]:
 	if floor_num <= 4:
 		return [
-			{"name": "해적 견습 에이스", "style_id": CSD.StyleId.BRAWLER, "accessory_id": CSD.AccessoryId.FLAME_GAUNTLET, "base_hp": 74.0},
-			{"name": "사이버 척후병", "style_id": CSD.StyleId.SPY, "accessory_id": CSD.AccessoryId.CYBER_BLADE, "base_hp": 70.0},
-			{"name": "나선 수련생", "style_id": CSD.StyleId.BRAWLER, "accessory_id": CSD.AccessoryId.RASENGAN_SCROLL, "base_hp": 76.0},
-			{"name": "질풍 검객 야스오", "style_id": CSD.StyleId.WIND_SAMURAI, "accessory_id": CSD.AccessoryId.LOL_YASUO, "base_hp": 76.0},
+			{"name": "해적 견습 에이스", "style_id": CSD.StyleId.BRAWLER, "accessory_id": CSD.AccessoryId.FLAME_GAUNTLET, "base_hp": 38.0},
+			{"name": "사이버 척후병", "style_id": CSD.StyleId.SPY, "accessory_id": CSD.AccessoryId.CYBER_BLADE, "base_hp": 36.0},
+			{"name": "나선 수련생", "style_id": CSD.StyleId.BRAWLER, "accessory_id": CSD.AccessoryId.RASENGAN_SCROLL, "base_hp": 40.0},
+			{"name": "질풍 검객 야스오", "style_id": CSD.StyleId.WIND_SAMURAI, "accessory_id": CSD.AccessoryId.LOL_YASUO, "base_hp": 40.0},
 		]
 	elif floor_num <= 11:
 		return [
-			{"name": "삼도류 귀기 조로", "style_id": CSD.StyleId.WIND_SAMURAI, "accessory_id": CSD.AccessoryId.WIND_KATANA, "base_hp": 86.0},
-			{"name": "수술수술 로우", "style_id": CSD.StyleId.ESPER, "accessory_id": CSD.AccessoryId.OP_LAW, "base_hp": 84.0},
-			{"name": "뇌전 사스케", "style_id": CSD.StyleId.SPY, "accessory_id": CSD.AccessoryId.LIGHTNING_CLAW, "base_hp": 82.0},
-			{"name": "그림자 제드", "style_id": CSD.StyleId.SPY, "accessory_id": CSD.AccessoryId.LOL_ZED, "base_hp": 84.0},
-			{"name": "폭풍용 리 신", "style_id": CSD.StyleId.BRAWLER, "accessory_id": CSD.AccessoryId.LOL_LEESIN, "base_hp": 88.0},
+			{"name": "삼도류 귀기 조로", "style_id": CSD.StyleId.WIND_SAMURAI, "accessory_id": CSD.AccessoryId.WIND_KATANA, "base_hp": 46.0},
+			{"name": "수술수술 로우", "style_id": CSD.StyleId.ESPER, "accessory_id": CSD.AccessoryId.OP_LAW, "base_hp": 44.0},
+			{"name": "뇌전 사스케", "style_id": CSD.StyleId.SPY, "accessory_id": CSD.AccessoryId.LIGHTNING_CLAW, "base_hp": 43.0},
+			{"name": "그림자 제드", "style_id": CSD.StyleId.SPY, "accessory_id": CSD.AccessoryId.LOL_ZED, "base_hp": 44.0},
+			{"name": "폭풍용 리 신", "style_id": CSD.StyleId.BRAWLER, "accessory_id": CSD.AccessoryId.LOL_LEESIN, "base_hp": 47.0},
 		]
 	return [
-		{"name": "아카이누 대장", "style_id": CSD.StyleId.BRAWLER, "accessory_id": CSD.AccessoryId.ADMIRAL_MAGMA, "base_hp": 96.0},
-		{"name": "아오키지 대장", "style_id": CSD.StyleId.ESPER, "accessory_id": CSD.AccessoryId.ADMIRAL_ICE, "base_hp": 94.0},
-		{"name": "키자루 대장", "style_id": CSD.StyleId.SPY, "accessory_id": CSD.AccessoryId.ADMIRAL_LIGHT, "base_hp": 90.0},
-		{"name": "윤회안 페인", "style_id": CSD.StyleId.ESPER, "accessory_id": CSD.AccessoryId.NARUTO_PAIN, "base_hp": 96.0},
-		{"name": "원소술사 럭스", "style_id": CSD.StyleId.ESPER, "accessory_id": CSD.AccessoryId.LOL_LUX, "base_hp": 92.0},
-		{"name": "사황 중력 해머", "style_id": CSD.StyleId.BRAWLER, "accessory_id": CSD.AccessoryId.GRAVITY_HAMMER, "base_hp": 98.0},
+		{"name": "아카이누 대장", "style_id": CSD.StyleId.BRAWLER, "accessory_id": CSD.AccessoryId.ADMIRAL_MAGMA, "base_hp": 52.0},
+		{"name": "아오키지 대장", "style_id": CSD.StyleId.ESPER, "accessory_id": CSD.AccessoryId.ADMIRAL_ICE, "base_hp": 50.0},
+		{"name": "키자루 대장", "style_id": CSD.StyleId.SPY, "accessory_id": CSD.AccessoryId.ADMIRAL_LIGHT, "base_hp": 48.0},
+		{"name": "윤회안 페인", "style_id": CSD.StyleId.ESPER, "accessory_id": CSD.AccessoryId.NARUTO_PAIN, "base_hp": 52.0},
+		{"name": "원소술사 럭스", "style_id": CSD.StyleId.ESPER, "accessory_id": CSD.AccessoryId.LOL_LUX, "base_hp": 49.0},
+		{"name": "사황 중력 해머", "style_id": CSD.StyleId.BRAWLER, "accessory_id": CSD.AccessoryId.GRAVITY_HAMMER, "base_hp": 54.0},
 	]
 
 
@@ -1430,9 +1927,9 @@ static func _get_endless_boss_template(
 	var waves: Array = ch["waves"]
 	var boss_wave: Dictionary = (waves[waves.size() - 1] as Dictionary).duplicate(true)
 	var bcfg: Dictionary = (boss_wave["boss_config"] as Dictionary).duplicate(true)
-	var boss_hp_scale := hp_scale * 1.15
-	bcfg["max_hp"] = roundf(float(bcfg.get("max_hp", 260.0)) * boss_hp_scale * 0.72)
-	bcfg["max_stagger"] = roundf(float(bcfg.get("max_stagger", 110.0)) * (1.0 + float(floor_num - 1) * 0.05))
+	var boss_hp_scale := hp_scale * 0.90
+	bcfg["max_hp"] = roundf(float(bcfg.get("max_hp", 175.0)) * boss_hp_scale)
+	bcfg["max_stagger"] = roundf(float(bcfg.get("max_stagger", 62.0)) * (1.0 + float(floor_num - 1) * 0.05))
 	bcfg["id"] = "%s_f%d" % [str(bcfg.get("id", "endless_boss")), floor_num]
 
 	var scaled_enemies: Array[Dictionary] = []
@@ -1441,8 +1938,8 @@ static func _get_endless_boss_template(
 		if bool(ec.get("is_boss", false)):
 			ec["hp"] = bcfg["max_hp"]
 		else:
-			ec["hp"] = roundf(float(ec.get("hp", 95.0)) * hp_scale * 0.85)
-		ec["atk_mult"] = snappedf(atk_scale * (1.10 if bool(ec.get("is_boss", false)) else 1.0), 0.01)
+			ec["hp"] = roundf(float(ec.get("hp", 54.0)) * hp_scale * 0.85)
+		ec["atk_mult"] = snappedf(atk_scale * (0.95 if bool(ec.get("is_boss", false)) else 0.85), 0.01)
 		ec["reaction_scale"] = snappedf(reaction_scale, 0.01)
 		scaled_enemies.append(ec)
 

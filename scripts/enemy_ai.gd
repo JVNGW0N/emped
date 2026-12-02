@@ -84,6 +84,25 @@ var _ai_stage1_awakened_this_stock: bool = false
 var _ai_stage2_awakened_this_stock: bool = false
 var _ai_boss_pattern_idx: int = 0
 var _ai_boss_recovery_timer: float = 0.0
+var pve_managed_boss: bool = false
+var pve_enrage_windup_timer: float = 0.0
+var pve_boss_is_staggered: bool = false
+var pve_boss_is_phase2: bool = false
+var boss_scale_mult: float = 1.0
+var _boss_aura_root: Node3D = null
+var _boss_aura_ring: MeshInstance3D = null
+var _boss_aura_inner: MeshInstance3D = null
+var _boss_aura_ring_mat: StandardMaterial3D = null
+var _boss_aura_inner_mat: StandardMaterial3D = null
+var _boss_active_pattern: String = ""
+var _boss_pattern_elapsed: float = 0.0
+var _boss_pattern_duration: float = 0.0
+var _boss_leap_start: Vector3 = Vector3.ZERO
+var _boss_leap_target: Vector3 = Vector3.ZERO
+var _boss_leap_slammed: bool = false
+var _boss_pattern_recovery: float = 0.0
+var _boss_heavy_cd: float = 0.0
+var _boss_aura_pulse_t: float = 0.0
 
 
 func _ready() -> void:
@@ -139,9 +158,25 @@ func _reset_ai_runtime_state(reset_awakening_flags: bool) -> void:
 	_ai_air_special_was_airborne = false
 	_ai_boss_pattern_idx = 0
 	_ai_boss_recovery_timer = 0.0
+	pve_enrage_windup_timer = 0.0
+	_boss_active_pattern = ""
+	_boss_pattern_elapsed = 0.0
+	_boss_pattern_duration = 0.0
+	_boss_leap_slammed = false
+	_boss_pattern_recovery = 0.0
+	_boss_heavy_cd = 0.8
 	if reset_awakening_flags:
 		_ai_stage1_awakened_this_stock = false
 		_ai_stage2_awakened_this_stock = false
+		pve_managed_boss = false
+		pve_boss_is_staggered = false
+		pve_boss_is_phase2 = false
+		boss_scale_mult = 1.0
+		if visual_root:
+			visual_root.scale = Vector3.ONE
+			visual_root.position = Vector3.ZERO
+		if is_instance_valid(_boss_aura_root):
+			_boss_aura_root.visible = false
 	if brain_mode == BrainMode.DUMMY_GUARD:
 		ai_state = AIState.GUARD
 	else:
@@ -373,8 +408,22 @@ func _physics_process(delta: float) -> void:
 	if net_client_puppet:
 		super._physics_process(delta)
 		return
+	if pve_managed_boss:
+		_sync_boss_rig_and_collider_scale()
+		_animate_boss_aura(delta)
 	_update_ai_brain(delta)
+	if pve_managed_boss and _boss_active_pattern == "LEAP_SLAM" and not _boss_leap_slammed and not pve_boss_is_staggered and not is_dead_or_respawning:
+		_step_boss_leap_physics(delta)
+		return
 	super._physics_process(delta)
+	if pve_managed_boss:
+		_sync_boss_rig_and_collider_scale()
+		if _boss_active_pattern != "" and _boss_active_pattern != "LEAP_SLAM" and not pve_boss_is_staggered and sd_rig != null and state == State.IDLE:
+			var pat_t := clampf(_boss_pattern_elapsed / maxf(_boss_pattern_duration, 0.2), 0.0, 1.0)
+			var ph := "windup" if pat_t < 0.78 else "active"
+			var mv_id := "x1" if _boss_active_pattern == "COLOSSAL_CLEAVE" else "z_special"
+			var m_style := "iaido_draw_slash" if _boss_active_pattern == "COLOSSAL_CLEAVE" else "beam_cast"
+			sd_rig.call("update_pose", delta, int(State.ATTACK), is_on_floor(), 0.0, ph, mv_id, pat_t, get_weapon_archetype(), pat_t, m_style, 0)
 
 
 func _update_ai_brain(delta: float) -> void:
@@ -437,6 +486,31 @@ func _update_ai_brain(delta: float) -> void:
 	var eff_wave: int = int(prof["wave"])
 	var cd_mult: float = float(prof["decision_cd_mult"])
 	var is_test_pacified := _ai_attack_cooldown > 20.0
+
+	# PVE Phase 2 Enrage Windup Hold: stand menacingly inside telegraph pillar until detonation!
+	if pve_enrage_windup_timer > 0.0:
+		pve_enrage_windup_timer = maxf(0.0, pve_enrage_windup_timer - delta)
+		ai_state = AIState.IDLE
+		_ai_move_dir = Vector3.ZERO
+		_ai_dash_want = false
+		_ai_combo_remaining = 0
+		_ai_pending_guard_timer = 0.0
+		_ai_air_special_pending = false
+		_ai_ambush_timer = 0.0
+		try_guard(false)
+		var tgt_wind := _find_nearest_enemy(35.0)
+		if is_instance_valid(tgt_wind):
+			var to_w := tgt_wind.global_position - global_position
+			to_w.y = 0.0
+			if to_w.length_squared() > 0.001:
+				facing_dir = to_w.normalized()
+				_update_visual_facing()
+		return
+
+	# Dedicated PVE Giant Raid Boss State Machine (replaces PvP C/X spam!)
+	if pve_managed_boss:
+		_update_pve_raid_boss_brain(delta)
+		return
 
 	# Modest Boss MP sustain during Phase 2 / 3 so multi-pattern cycles stay active
 	if eff_wave == 3 and is_boss_unit():
@@ -899,8 +973,10 @@ func _try_ai_awakening(prof: Dictionary, eff_wave: int) -> bool:
 				_ai_attack_cooldown = 0.25
 				return true
 
-	# Stage 1 [Q] Awakening
+	# Stage 1 [Q] Awakening (PVE managed bosses trigger Stage 1 at PHASE_TRANSITION completion)
 	if not is_awakened:
+		if pve_managed_boss and not _ai_stage1_awakened_this_stock:
+			return false
 		var organic_ready := awakening_gauge >= 100.0
 		var hp50_trigger := bool(prof["allow_hp50_awaken"]) and hp <= max_hp * 0.50 and not _ai_stage1_awakened_this_stock
 		# If Stage 1 expired before Stage 2 triggered on a Stage-2-capable Boss, allow re-entering Stage 1 at <= 30% HP
@@ -1424,6 +1500,357 @@ func _start_low_guard_evasion() -> void:
 	_ai_move_dir = away
 	if randf() < 0.50 and is_on_floor():
 		try_jump()
+
+
+# --- PVE Giant Raid Boss Scale, Aura, Poise, Reach & Pattern State Machine ---
+
+func set_boss_giant_scale(target_total_scale: float, is_phase2: bool, accent_col: Color = Color(1.0, 0.28, 0.14)) -> void:
+	boss_scale_mult = clampf(target_total_scale, 1.0, 2.80)
+	pve_boss_is_phase2 = is_phase2
+	scale = Vector3.ONE
+	_sync_boss_rig_and_collider_scale()
+	_ensure_boss_aura_visual(accent_col, is_phase2)
+
+
+func _sync_boss_rig_and_collider_scale() -> void:
+	if not pve_managed_boss:
+		return
+	var rig_sc: float = 1.0
+	if sd_rig != null and is_awakened:
+		rig_sc = maxf(1.0, sd_rig.scale.x)
+	var vr_scale: float = boss_scale_mult / rig_sc
+	if visual_root != null:
+		visual_root.scale = Vector3.ONE * vr_scale
+		if _hitstop_timer <= 0.0:
+			var hover_offset := 0.0
+			if sd_rig != null and is_awakened and sd_rig._awakening_hover_y > 0.1:
+				hover_offset = -(sd_rig._awakening_hover_y * 0.62) * vr_scale
+			visual_root.position = Vector3(0.0, hover_offset, 0.0)
+	if collision_shape != null and collision_shape.shape is CapsuleShape3D:
+		var base_r: float = float(style_cfg.get("capsule_radius", 0.42))
+		var base_h: float = float(style_cfg.get("capsule_height", 1.75))
+		var cs := collision_shape.shape as CapsuleShape3D
+		var target_r := base_r * boss_scale_mult
+		var target_h := base_h * boss_scale_mult
+		if not is_equal_approx(cs.radius, target_r) or not is_equal_approx(cs.height, target_h):
+			cs.radius = target_r
+			cs.height = target_h
+			collision_shape.position = Vector3(0.0, target_h * 0.5, 0.0)
+
+
+func _ensure_boss_aura_visual(accent_col: Color, is_phase2: bool) -> void:
+	if _boss_aura_root == null or not is_instance_valid(_boss_aura_root):
+		_boss_aura_root = Node3D.new()
+		_boss_aura_root.name = "BossGiantAuraRoot"
+		add_child(_boss_aura_root)
+
+		_boss_aura_ring_mat = StandardMaterial3D.new()
+		_boss_aura_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_boss_aura_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_boss_aura_ring_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_boss_aura_ring_mat.no_depth_test = false
+		_boss_aura_ring_mat.render_priority = 2
+
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.86
+		tm.outer_radius = 1.0
+		tm.rings = 32
+		tm.ring_segments = 8
+		_boss_aura_ring = MeshInstance3D.new()
+		_boss_aura_ring.name = "BossAuraOuterRing"
+		_boss_aura_ring.mesh = tm
+		_boss_aura_ring.material_override = _boss_aura_ring_mat
+		_boss_aura_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_boss_aura_ring.scale = Vector3(1.0, 0.12, 1.0)
+		_boss_aura_root.add_child(_boss_aura_ring)
+
+		_boss_aura_inner_mat = StandardMaterial3D.new()
+		_boss_aura_inner_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_boss_aura_inner_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_boss_aura_inner_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_boss_aura_inner_mat.render_priority = 1
+
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.85
+		cm.bottom_radius = 0.85
+		cm.height = 0.012
+		cm.radial_segments = 28
+		_boss_aura_inner = MeshInstance3D.new()
+		_boss_aura_inner.name = "BossAuraInnerDisc"
+		_boss_aura_inner.mesh = cm
+		_boss_aura_inner.material_override = _boss_aura_inner_mat
+		_boss_aura_inner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_boss_aura_root.add_child(_boss_aura_inner)
+
+	var ring_col := Color(0.95, 0.22, 0.65) if is_phase2 else accent_col.lerp(Color(1.0, 0.45, 0.14), 0.35)
+	_boss_aura_ring_mat.albedo_color = Color(ring_col.r, ring_col.g, ring_col.b, 0.82 if is_phase2 else 0.65)
+	_boss_aura_inner_mat.albedo_color = Color(ring_col.r * 0.45, ring_col.g * 0.25, ring_col.b * 0.35, 0.28 if is_phase2 else 0.18)
+	var aura_r := boss_scale_mult * (1.22 if is_phase2 else 1.12)
+	_boss_aura_root.position = Vector3(0.0, 0.055, 0.0)
+	_boss_aura_root.scale = Vector3(aura_r, 1.0, aura_r)
+	_boss_aura_root.visible = (boss_scale_mult > 1.05) and not is_dead_or_respawning
+
+
+func _animate_boss_aura(delta: float) -> void:
+	if _boss_aura_root == null or not is_instance_valid(_boss_aura_root):
+		return
+	var show_aura := (boss_scale_mult > 1.05) and not is_dead_or_respawning
+	_boss_aura_root.visible = show_aura
+	if not show_aura:
+		return
+	_boss_aura_pulse_t += delta
+	var pulse := 1.0 + 0.045 * sin(_boss_aura_pulse_t * (5.2 if pve_boss_is_phase2 else 3.2))
+	var aura_r := boss_scale_mult * (1.22 if pve_boss_is_phase2 else 1.12) * pulse
+	_boss_aura_root.scale = Vector3(aura_r, 1.0, aura_r)
+	_boss_aura_root.rotation.y += delta * (1.15 if pve_boss_is_phase2 else 0.55)
+
+
+func begin_pve_raid_pattern(pat_res: Dictionary) -> void:
+	if pat_res.is_empty():
+		return
+	_boss_active_pattern = str(pat_res.get("pattern", ""))
+	_boss_pattern_elapsed = 0.0
+	_boss_pattern_duration = maxf(0.4, float(pat_res.get("duration", 1.5)))
+	_boss_leap_slammed = false
+	_boss_pattern_recovery = 0.0
+	_ai_combo_remaining = 0
+	try_guard(false)
+	if bool(pat_res.get("leap", false)):
+		_boss_leap_start = global_position
+		_boss_leap_target = pat_res.get("leap_target", global_position)
+		_boss_leap_target.y = 0.0
+		var to_l := _boss_leap_target - _boss_leap_start
+		to_l.y = 0.0
+		if to_l.length_squared() > 0.001:
+			facing_dir = to_l.normalized()
+			_update_visual_facing()
+	elif is_instance_valid(opponent):
+		var to_o := opponent.global_position - global_position
+		to_o.y = 0.0
+		if to_o.length_squared() > 0.001:
+			facing_dir = to_o.normalized()
+			_update_visual_facing()
+
+
+func cancel_pve_raid_pattern() -> void:
+	_boss_active_pattern = ""
+	_boss_pattern_elapsed = 0.0
+	_boss_pattern_duration = 0.0
+	_boss_leap_slammed = false
+	_boss_pattern_recovery = 0.0
+
+
+func _step_boss_leap_physics(delta: float) -> void:
+	_boss_pattern_elapsed += delta
+	var dur := maxf(0.2, _boss_pattern_duration)
+	var t := clampf(_boss_pattern_elapsed / dur, 0.0, 1.0)
+	var horiz_t := smoothstep(0.0, 1.0, t)
+	var arc_y := sin(t * PI) * 6.4
+	var next_pos := Vector3(
+		lerpf(_boss_leap_start.x, _boss_leap_target.x, horiz_t),
+		maxf(0.05, lerpf(_boss_leap_start.y, 0.05, horiz_t) + arc_y),
+		lerpf(_boss_leap_start.z, _boss_leap_target.z, horiz_t)
+	)
+	global_position = next_pos
+	velocity = Vector3.ZERO
+	knockback_vel = Vector3.ZERO
+	_update_visual_facing()
+	if sd_rig != null:
+		_rig_update_pose(delta, int(State.MOVE), false, 0.85, "windup" if t < 0.72 else "active", "x1", t, get_weapon_archetype(), t)
+	if t >= 1.0:
+		_boss_leap_slammed = true
+		global_position = Vector3(_boss_leap_target.x, 0.05, _boss_leap_target.z)
+		_boss_active_pattern = ""
+		_boss_pattern_recovery = 0.65 if pve_boss_is_phase2 else 0.88
+
+
+func _update_pve_raid_boss_brain(delta: float) -> void:
+	_ai_dash_want = false
+	_ai_aim_hold_active = false
+	_ai_pending_guard_timer = 0.0
+	_ai_combo_remaining = 0
+
+	if mp < max_mp:
+		mp = minf(max_mp, mp + (8.5 if pve_boss_is_phase2 else 5.5) * delta)
+
+	if _boss_heavy_cd > 0.0:
+		_boss_heavy_cd = maxf(0.0, _boss_heavy_cd - delta)
+	if _boss_pattern_recovery > 0.0:
+		_boss_pattern_recovery = maxf(0.0, _boss_pattern_recovery - delta)
+
+	# 1) Groggy Staggered Punish Window -> stay stunned cleanly!
+	if pve_boss_is_staggered or state == State.STUNNED or state == State.DOWNED:
+		ai_state = AIState.STUNNED
+		_ai_move_dir = Vector3.ZERO
+		_boss_active_pattern = ""
+		try_guard(false)
+		return
+
+	var active_target := _find_nearest_enemy(48.0)
+	if not is_instance_valid(active_target):
+		ai_state = AIState.IDLE
+		_ai_move_dir = Vector3.ZERO
+		try_guard(false)
+		return
+	opponent = active_target
+
+	var to_t := active_target.global_position - global_position
+	var flat_to_t := Vector3(to_t.x, 0.0, to_t.z)
+	var flat_dist := flat_to_t.length()
+	var dir_to_t := flat_to_t / flat_dist if flat_dist > 0.001 else facing_dir
+
+	# 2) Active Raid Pattern Execution (COLOSSAL_CLEAVE, TRIPLE_BARRAGE, CATACLYSM_SAFEZONE)
+	if _boss_active_pattern != "" and _boss_active_pattern != "LEAP_SLAM":
+		_boss_pattern_elapsed += delta
+		ai_state = AIState.ATTACK
+		_ai_move_dir = Vector3.ZERO
+		try_guard(false)
+		if _boss_active_pattern == "COLOSSAL_CLEAVE":
+			if _boss_pattern_elapsed <= 0.35:
+				facing_dir = facing_dir.lerp(dir_to_t, clampf(delta * 8.0, 0.0, 1.0)).normalized()
+		else:
+			facing_dir = facing_dir.lerp(dir_to_t, clampf(delta * 4.0, 0.0, 1.0)).normalized()
+		if _boss_pattern_elapsed >= _boss_pattern_duration:
+			_boss_active_pattern = ""
+			_boss_pattern_recovery = 0.60 if pve_boss_is_phase2 else 0.85
+		return
+
+	# 3) Post-Pattern Punish Recovery Window (boss pauses briefly so player can punish!)
+	if _boss_pattern_recovery > 0.0:
+		ai_state = AIState.SPACING
+		_ai_move_dir = Vector3.ZERO
+		facing_dir = facing_dir.lerp(dir_to_t, clampf(delta * 3.0, 0.0, 1.0)).normalized()
+		return
+
+	# 4) Cliff safety (prevent giant boss from walking off edges accidentally)
+	if ArenaBuilder.is_position_near_open_edge(global_position, 2.8):
+		ai_state = AIState.CHASE
+		var to_center := Vector3(-global_position.x, 0.0, -global_position.z)
+		_ai_move_dir = to_center.normalized() if to_center.length_squared() > 0.01 else Vector3.ZERO
+		return
+
+	# 5) Deliberate Heavy Stalking & Occasional Weighty Boss Strike (NO C/C/C mashing!)
+	var melee_reach := 2.4 * lerpf(1.0, boss_scale_mult, 0.55)
+	if state in [State.IDLE, State.MOVE] and _boss_heavy_cd <= 0.0:
+		if flat_dist <= melee_reach and absf(to_t.y) <= 2.4:
+			facing_dir = dir_to_t
+			_update_visual_facing()
+			ai_state = AIState.ATTACK
+			_ai_move_dir = Vector3.ZERO
+			try_strong_attack()
+			_boss_heavy_cd = 1.95 if pve_boss_is_phase2 else 2.55
+			return
+		elif flat_dist >= 11.0 and mp >= 16.0:
+			_execute_aimed_attack(active_target, "aim_weak")
+			_boss_heavy_cd = 2.25 if pve_boss_is_phase2 else 2.85
+			return
+
+	if flat_dist > melee_reach * 0.85:
+		ai_state = AIState.CHASE
+		_ai_move_dir = _make_cliff_safe_dir(dir_to_t, 2.2, 2.2) * (0.88 if pve_boss_is_phase2 else 0.76)
+	else:
+		ai_state = AIState.IDLE
+		_ai_move_dir = Vector3.ZERO
+		facing_dir = facing_dir.lerp(dir_to_t, clampf(delta * 5.0, 0.0, 1.0)).normalized()
+
+
+func receive_hit(
+	attacker: FighterBase,
+	damage: float,
+	kb_dir: Vector3,
+	kb_horiz: float,
+	kb_vert: float,
+	hitstun: float,
+	fx_color: Color,
+	breaks_guard: bool = false,
+	causes_knockdown: bool = false,
+	opens_chase: bool = false,
+	causes_bounce: bool = false,
+	bounce_vy: float = 8.0,
+	is_ranged_or_aoe: bool = false,
+	override_hit_react: String = ""
+) -> bool:
+	if not pve_managed_boss or pve_boss_is_staggered:
+		return super.receive_hit(attacker, damage, kb_dir, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, causes_knockdown, opens_chase, causes_bounce, bounce_vy, is_ranged_or_aoe, override_hit_react)
+
+	var pre_state: State = state
+	var pre_move: Dictionary = _active_move
+	var pre_spec: String = _special_mode
+	var in_leap: bool = (_boss_active_pattern == "LEAP_SLAM" and not _boss_leap_slammed)
+	var landed := super.receive_hit(attacker, damage, kb_dir, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, causes_knockdown, opens_chase, causes_bounce, bounce_vy, is_ranged_or_aoe, override_hit_react)
+	# Maintain Giant Boss Poise until Stagger Gauge breaks (pve_boss_is_staggered) or Boss is defeated!
+	if landed and pve_managed_boss and not pve_boss_is_staggered and hp > 0.0 and pve_enrage_windup_timer <= 0.0:
+		knockback_vel = Vector3.ZERO
+		if not in_leap:
+			velocity.y = minf(velocity.y, 0.0)
+		if state in [State.STUNNED, State.DOWNED]:
+			state = pre_state if not (pre_state in [State.STUNNED, State.DOWNED]) else State.IDLE
+			_hitstun_timer = 0.0
+			_pending_knockdown = false
+			_pending_ground_bounce = false
+			_active_move = pre_move
+			_special_mode = pre_spec
+	return landed
+
+
+func _perform_melee_check(
+	radius: float,
+	damage: float,
+	kb_horiz: float,
+	kb_vert: float,
+	hitstun: float,
+	is_strong_mp: bool,
+	opens_chase: bool,
+	fx_color: Color,
+	breaks_guard: bool = false,
+	causes_knockdown: bool = false,
+	inflict_freeze: float = 0.0,
+	causes_bounce: bool = false,
+	bounce_vy: float = 8.0,
+	allow_360: bool = false
+) -> bool:
+	var eff_r := radius * lerpf(1.0, boss_scale_mult, 0.72) if (pve_managed_boss and boss_scale_mult > 1.05) else radius
+	return super._perform_melee_check(eff_r, damage, kb_horiz, kb_vert, hitstun, is_strong_mp, opens_chase, fx_color, breaks_guard, causes_knockdown, inflict_freeze, causes_bounce, bounce_vy, allow_360)
+
+
+func _perform_line_pierce(
+	length: float,
+	width: float,
+	damage: float,
+	kb_horiz: float,
+	kb_vert: float,
+	hitstun: float,
+	fx_color: Color,
+	breaks_guard: bool = false,
+	causes_knockdown: bool = false,
+	opens_chase: bool = false,
+	inflict_freeze: float = 0.0,
+	causes_bounce: bool = false,
+	bounce_vy: float = 8.0
+) -> void:
+	var eff_l := length * lerpf(1.0, boss_scale_mult, 0.50) if (pve_managed_boss and boss_scale_mult > 1.05) else length
+	var eff_w := width * lerpf(1.0, boss_scale_mult, 0.65) if (pve_managed_boss and boss_scale_mult > 1.05) else width
+	super._perform_line_pierce(eff_l, eff_w, damage, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, causes_knockdown, opens_chase, inflict_freeze, causes_bounce, bounce_vy)
+
+
+func _perform_aoe_at(
+	center: Vector3,
+	radius: float,
+	damage: float,
+	kb_horiz: float,
+	kb_vert: float,
+	hitstun: float,
+	is_strong_mp: bool,
+	fx_color: Color,
+	breaks_guard: bool = false,
+	causes_knockdown: bool = false,
+	inflict_freeze: float = 0.0,
+	causes_bounce: bool = false,
+	bounce_vy: float = 8.0,
+	opens_chase: bool = false
+) -> void:
+	var eff_r := radius * lerpf(1.0, boss_scale_mult, 0.65) if (pve_managed_boss and boss_scale_mult > 1.05) else radius
+	super._perform_aoe_at(center, eff_r, damage, kb_horiz, kb_vert, hitstun, is_strong_mp, fx_color, breaks_guard, causes_knockdown, inflict_freeze, causes_bounce, bounce_vy, opens_chase)
 
 
 # --- FighterBase Virtual Overrides ---

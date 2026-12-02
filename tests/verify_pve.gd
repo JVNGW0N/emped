@@ -72,11 +72,11 @@ func _run_all() -> void:
 	pve.advance_story_wave()
 	var ch1_w4: Dictionary = pve.advance_story_wave()
 	var w4_boss_state: Dictionary = pve.get_boss_state()
-	_assert(pve.current_wave == 4 and int(w4_boss_state["state"]) == PveMgrScript.BossState.PHASE_1 and float(w4_boss_state["max_hp"]) == 260.0, "story_wave4_auto_inits_boss", "state=%s hp=%.1f" % [str(w4_boss_state["state_name"]), float(w4_boss_state["max_hp"])])
+	_assert(pve.current_wave == 4 and int(w4_boss_state["state"]) == PveMgrScript.BossState.PHASE_1 and float(w4_boss_state["max_hp"]) == 155.0 and float(w4_boss_state["boss_scale"]) >= 2.0, "story_wave4_auto_inits_giant_boss", "state=%s hp=%.1f scale=%.2f" % [str(w4_boss_state["state_name"]), float(w4_boss_state["max_hp"]), float(w4_boss_state["boss_scale"])])
 
 	var raid_4p: Dictionary = pve.start_boss_raid("raid_ch2_kaido_descent", 4)
 	var raid_4p_boss: Dictionary = pve.get_boss_state()
-	_assert(not raid_4p.is_empty() and float(raid_4p_boss["max_hp"]) > 900.0 and float(raid_4p_boss["max_stagger"]) > 250.0, "boss_raid_4p_coop_scaling", "hp=%.1f stag=%.1f" % [float(raid_4p_boss["max_hp"]), float(raid_4p_boss["max_stagger"])])
+	_assert(not raid_4p.is_empty() and float(raid_4p_boss["max_hp"]) > 750.0 and float(raid_4p_boss["max_stagger"]) > 180.0 and float(raid_4p_boss["boss_scale"]) >= 2.35, "boss_raid_4p_coop_scaling", "hp=%.1f stag=%.1f scale=%.2f" % [float(raid_4p_boss["max_hp"]), float(raid_4p_boss["max_stagger"]), float(raid_4p_boss["boss_scale"])])
 
 	# ------------------------------------------------------------------
 	# 2. Endless Tower Dynamic Floor Generator (Floors 1..20 scaling & types)
@@ -202,14 +202,14 @@ func _run_all() -> void:
 	pve.start_story_chapter("ch2_kaido_descent", 1)
 	pve.advance_story_wave()
 	pve.advance_story_wave()
-	pve.advance_story_wave() # Wave 4 -> Boss Kaido (max_hp=340, max_stagger=130, stagger_dmg_mult=1.70)
+	pve.advance_story_wave() # Wave 4 -> Giant Boss Kaido (max_hp=205, max_stagger=68, stagger_dmg_mult=1.70, boss_scale=2.50)
 
 	var tel1: Dictionary = pve.spawn_boss_telegraph(Vector3(7.0, 0.0, 0.0), Vector3.ZERO, 0)
 	var tick_mid: Dictionary = pve.tick_boss(0.5)
 	var tel_progress_ok := not tel1.is_empty() and float((tick_mid["boss_state"]["telegraphs"][0] as Dictionary)["progress"]) > 0.25
 
-	# Interrupt active telegraph with heavy stagger hits: 130 / (1.35 * 1.15) ~= 83.7 -> 90 stagger triggers STAGGERED immediately!
-	var hit_stag: Dictionary = pve.apply_boss_hit(40.0, 90.0, true)
+	# Interrupt active telegraph with heavy stagger hits: 68 / (1.35 * 1.15) ~= 43.8 -> 50 stagger triggers STAGGERED immediately!
+	var hit_stag: Dictionary = pve.apply_boss_hit(20.0, 50.0, true)
 	var st_staggered: Dictionary = pve.get_boss_state()
 	var staggered_ok := (
 		bool(hit_stag["stagger_triggered"])
@@ -217,17 +217,17 @@ func _run_all() -> void:
 		and (st_staggered["telegraphs"] as Array).is_empty()
 	)
 
-	# Burst damage during Staggered gets 1.70x multiplier (20 * 1.70 = 34.0)
-	var hit_burst: Dictionary = pve.apply_boss_hit(20.0, 0.0, false)
-	var burst_ok := is_equal_approx(float(hit_burst["applied_damage"]), 34.0)
+	# Burst damage during Staggered gets 1.70x multiplier (10 * 1.70 = 17.0)
+	var hit_burst: Dictionary = pve.apply_boss_hit(10.0, 0.0, false)
+	var burst_ok := is_equal_approx(float(hit_burst["applied_damage"]), 17.0)
 
 	# Recover from stagger -> returns to PHASE_1 and bumps max_stagger
 	var tick_rec: Dictionary = pve.tick_boss(5.0)
 	var st_rec: Dictionary = tick_rec["boss_state"]
-	var rec_ok := bool(tick_rec["recovered_stagger"]) and int(st_rec["state"]) == PveMgrScript.BossState.PHASE_1 and float(st_rec["max_stagger"]) > 130.0
+	var rec_ok := bool(tick_rec["recovered_stagger"]) and int(st_rec["state"]) == PveMgrScript.BossState.PHASE_1 and float(st_rec["max_stagger"]) > 68.0
 
-	# Drop HP <= 50% (currently 340 - 40 - 34 = 266; hitting 100 drops to 166 <= 170) -> PHASE_TRANSITION
-	var hit_p2: Dictionary = pve.apply_boss_hit(100.0, 10.0, true)
+	# Drop HP <= 50% (currently 205 - 20 - 17 = 168; hitting 75 drops to 93 <= 102.5) -> PHASE_TRANSITION
+	var hit_p2: Dictionary = pve.apply_boss_hit(75.0, 10.0, true)
 	var st_trans: Dictionary = pve.get_boss_state()
 	var hit_invuln: Dictionary = pve.apply_boss_hit(50.0, 50.0, true)
 	var tick_p2: Dictionary = pve.tick_boss(1.5)
@@ -246,6 +246,8 @@ func _run_all() -> void:
 		and bool(tick_p2["finished_transition"])
 		and int(st_p2["state"]) == PveMgrScript.BossState.PHASE_2
 		and str(st_p2["awakening_form"]) == "kaido_dragon"
+		and float(st_p2["effective_boss_scale"]) > float(st_rec["effective_boss_scale"])
+		and float(st_p2["effective_boss_scale"]) <= 2.75
 		and str(tel_p2.get("id", "")) == "kaido_flaming_dragon"
 		and detonated_list.size() == 1
 	)
@@ -257,6 +259,76 @@ func _run_all() -> void:
 		tel_progress_ok and staggered_ok and burst_ok and rec_ok and phase2_ok and bool(hit_kill["defeated"]) and int(st_dead["state"]) == PveMgrScript.BossState.DEFEATED,
 		"boss_stagger_telegraph_and_phase2_state_machine",
 		"tel=%s stag=%s burst=%s rec=%s p2=%s dead=%s" % [str(tel_progress_ok), str(staggered_ok), str(burst_ok), str(rec_ok), str(phase2_ok), str(hit_kill.get("defeated", false))]
+	)
+
+	# ------------------------------------------------------------------
+	# 4B. Giant Boss Scale Contract (>=2.0) & 4-Pattern Raid Rotation
+	# ------------------------------------------------------------------
+	var all_scales_ok := true
+	var scale_detail := ""
+	for cid in expected_ids:
+		var ch_d: Dictionary = pve.get_chapter(cid)
+		var b_d: Dictionary = (ch_d["waves"][3] as Dictionary).get("boss_config", {})
+		var bs := float(b_d.get("boss_scale", 1.0))
+		var bhp := float(b_d.get("max_hp", 0.0))
+		if bs < 2.0 or bhp < 140.0 or bhp > 210.0:
+			all_scales_ok = false
+			scale_detail += "[ch:%s scale=%.2f hp=%.1f] " % [cid, bs, bhp]
+	for r_preset in pve.get_boss_raid_presets():
+		var rb: Dictionary = (r_preset as Dictionary).get("boss_config", {})
+		var rbs := float(rb.get("boss_scale", 1.0))
+		var rbhp := float(rb.get("max_hp", 0.0))
+		if rbs < 2.0 or rbhp < 200.0 or rbhp > 280.0:
+			all_scales_ok = false
+			scale_detail += "[raid:%s scale=%.2f hp=%.1f] " % [str(r_preset.get("id", "")), rbs, rbhp]
+	_assert(all_scales_ok, "giant_boss_scale_ge_2_and_2a_balanced_hp_bands", scale_detail)
+
+	pve.reset_run()
+	pve.start_boss_raid("raid_ch2_kaido_descent", 1)
+	var pat_seen: Array[String] = []
+	var pat_shapes_ok := true
+	var pat_dmg_ok := true
+	for _pi in 4:
+		var pat_res: Dictionary = pve.start_boss_raid_pattern(Vector3(5.4, 0.0, 0.0), Vector3(-5.2, 0.0, 0.0), -1, 23.0, 17.5)
+		var pname := str(pat_res.get("pattern", ""))
+		pat_seen.append(pname)
+		var t_arr: Array = pat_res.get("telegraphs", [])
+		if t_arr.is_empty():
+			pat_shapes_ok = false
+		else:
+			var t0: Dictionary = t_arr[0]
+			var tdmg := float(t0.get("damage", 0.0))
+			if tdmg < 10.0 or tdmg > 20.0:
+				pat_dmg_ok = false
+			if pname == "COLOSSAL_CLEAVE" and str(t0.get("shape", "")) != "cone":
+				pat_shapes_ok = false
+			elif pname == "LEAP_SLAM" and (not bool(pat_res.get("leap", false)) or str(t0.get("shape", "")) != "circle"):
+				pat_shapes_ok = false
+			elif pname == "TRIPLE_BARRAGE":
+				var tr1: Dictionary = pve.tick_boss(0.46, Vector3(-3.0, 0.0, 2.0))
+				var tr2: Dictionary = pve.tick_boss(0.46, Vector3(1.5, 0.0, -3.5))
+				var sp1: Array = tr1.get("spawned_telegraphs", [])
+				var sp2: Array = tr2.get("spawned_telegraphs", [])
+				if sp1.size() != 1 or sp2.size() != 1:
+					pat_shapes_ok = false
+			elif pname == "CATACLYSM_SAFEZONE" and (str(t0.get("shape", "")) != "ring" or float(pat_res.get("safezone_radius", 0.0)) < 3.5):
+				pat_shapes_ok = false
+		pve.tick_boss(3.0)
+	var expected_pat_order := ["COLOSSAL_CLEAVE", "LEAP_SLAM", "TRIPLE_BARRAGE", "CATACLYSM_SAFEZONE"]
+	_assert(
+		pat_seen == expected_pat_order and pat_shapes_ok and pat_dmg_ok,
+		"raid_boss_4_pattern_rotation_barrage_and_safezone",
+		"seen=%s shapes=%s dmg=%s" % [str(pat_seen), str(pat_shapes_ok), str(pat_dmg_ok)]
+	)
+
+	# Verify interrupting mid-TRIPLE_BARRAGE cancels queued pending shots cleanly
+	pve.start_boss_raid_pattern(Vector3(5.4, 0.0, 0.0), Vector3(-4.0, 0.0, 0.0), PveMgrScript.BossPattern.TRIPLE_BARRAGE, 23.0, 17.5)
+	var pre_int_st: Dictionary = pve.get_boss_state()
+	var brk_barrage: Dictionary = pve.apply_boss_hit(10.0, 200.0, true)
+	var post_int_st: Dictionary = pve.get_boss_state()
+	_assert(
+		int(pre_int_st["pending_telegraph_count"]) == 2 and bool(brk_barrage["telegraph_interrupted"]) and int(post_int_st["pending_telegraph_count"]) == 0,
+		"stagger_interrupt_cancels_pending_triple_barrage"
 	)
 
 	# ------------------------------------------------------------------
@@ -327,7 +399,7 @@ func _run_all() -> void:
 	var empty_roll: Array = pve.roll_buff_choices(3)
 	_assert(applied_all_18 and empty_roll.is_empty(), "all_18_buffs_stackable_to_max_and_exhaust_cleanly")
 
-	# Verify all 10 signals fire + failed run handling + stagger idle decay
+	# Verify all 12 signals fire (10 core + telegraph_interrupted + enrage_completed) + enrage ratio + counter break + summary fields
 	var sig_counts := {
 		"run_started": 0,
 		"wave_changed": 0,
@@ -337,6 +409,8 @@ func _run_all() -> void:
 		"boss_stagger_recovered": 0,
 		"boss_telegraph_started": 0,
 		"boss_telegraph_detonated": 0,
+		"boss_telegraph_interrupted": 0,
+		"boss_enrage_completed": 0,
 		"boss_defeated": 0,
 		"run_completed": 0,
 	}
@@ -349,22 +423,35 @@ func _run_all() -> void:
 	spve.boss_stagger_recovered.connect(func(_ns): sig_counts["boss_stagger_recovered"] += 1)
 	spve.boss_telegraph_started.connect(func(_t): sig_counts["boss_telegraph_started"] += 1)
 	spve.boss_telegraph_detonated.connect(func(_t): sig_counts["boss_telegraph_detonated"] += 1)
+	spve.boss_telegraph_interrupted.connect(func(_arr): sig_counts["boss_telegraph_interrupted"] += 1)
+	spve.boss_enrage_completed.connect(func(_fm, _tt): sig_counts["boss_enrage_completed"] += 1)
 	spve.boss_defeated.connect(func(_bid): sig_counts["boss_defeated"] += 1)
 	spve.run_completed.connect(func(_res): sig_counts["run_completed"] += 1)
 
 	spve.start_boss_raid("raid_ch3_akatsuki_susanoo", 2)
 	spve.apply_buff("stagger_breaker")
-	spve.apply_boss_hit(20.0, 50.0, false)
+	spve.apply_boss_hit(15.0, 50.0, false)
 	var stag_before_decay: float = float(spve.get_boss_state()["stagger"])
 	spve.tick_boss(5.5) # 4.0s delay + 1.5s decay
 	var stag_after_decay: float = float(spve.get_boss_state()["stagger"])
 	spve.spawn_boss_telegraph(Vector3.ZERO, Vector3.LEFT, 0)
 	spve.tick_boss(2.0) # detonates telegraph
-	spve.apply_boss_hit(10.0, 300.0, true) # triggers stagger
+	spve.apply_boss_hit(10.0, 150.0, true) # triggers stagger
 	spve.tick_boss(5.0) # recovers stagger
-	spve.apply_boss_hit(350.0, 0.0, true) # drops <=50% -> Phase 2 transition
-	spve.tick_boss(2.0) # completes transition
+	# Test telegraph counter hit & counter break interrupt
+	spve.spawn_boss_telegraph(Vector3.ZERO, Vector3.LEFT, 0)
+	var hit_cnt_chip: Dictionary = spve.apply_boss_hit(5.0, 15.0, true)
+	var hit_cnt_brk: Dictionary = spve.apply_boss_hit(10.0, 200.0, true)
+	spve.tick_boss(5.0) # recovers stagger
+	# Drop <=50% -> Phase 2 Enrage Windup Telegraph
+	spve.apply_boss_hit(220.0, 0.0, true)
+	var st_enr_start: Dictionary = spve.get_boss_state()
+	spve.tick_boss(0.7)
+	var st_enr_mid: Dictionary = spve.get_boss_state()
+	spve.tick_boss(1.3) # completes transition -> PHASE_2
+	var st_enr_end: Dictionary = spve.get_boss_state()
 	spve.apply_boss_hit(999.0, 0.0, true) # defeats boss
+	var st_dead_chk: Dictionary = spve.get_boss_state()
 	var fail_res: Dictionary = spve.finish_run(false, 95.0)
 
 	var all_sigs_fired := true
@@ -375,6 +462,58 @@ func _run_all() -> void:
 		all_sigs_fired and stag_after_decay < stag_before_decay and not bool(fail_res["cleared"]) and is_equal_approx(float(fail_res["rank_result"]["reward_mult"]), 0.50),
 		"signals_stagger_decay_and_failed_run_handling",
 		"sigs=%s decay=%.1f->%.1f" % [str(sig_counts), stag_before_decay, stag_after_decay]
+	)
+
+	var enrage_prog_ok := (
+		bool(st_enr_start["is_enrage_telegraph"])
+		and is_equal_approx(float(st_enr_start["enrage_telegraph_ratio"]), 0.0)
+		and bool(st_enr_mid["is_enrage_telegraph"])
+		and float(st_enr_mid["enrage_telegraph_ratio"]) > 0.35
+		and float(st_enr_mid["enrage_telegraph_ratio"]) < 0.70
+		and not bool(st_enr_end["is_enrage_telegraph"])
+		and is_equal_approx(float(st_enr_end["enrage_telegraph_ratio"]), 1.0)
+		and int(st_enr_end["state"]) == PveMgrScript.BossState.PHASE_2
+	)
+	_assert(
+		enrage_prog_ok,
+		"boss_enrage_telegraph_ratio_progression",
+		"start=%.2f mid=%.2f end=%.2f" % [float(st_enr_start["enrage_telegraph_ratio"]), float(st_enr_mid["enrage_telegraph_ratio"]), float(st_enr_end["enrage_telegraph_ratio"])]
+	)
+
+	var counter_brk_ok := (
+		bool(hit_cnt_chip["telegraph_counter_hit"])
+		and not bool(hit_cnt_chip["telegraph_interrupted"])
+		and bool(hit_cnt_brk["telegraph_interrupted"])
+		and int(st_dead_chk["telegraph_interrupt_count"]) == 1
+		and int(st_dead_chk["boss_stagger_count"]) == 2
+		and bool(st_dead_chk["boss_defeated"])
+		and spve.is_boss_defeated()
+	)
+	_assert(
+		counter_brk_ok,
+		"boss_telegraph_counter_break_and_boss_defeated_fields",
+		"chip=%s brk=%s cnt=%d stag=%d dead=%s" % [str(hit_cnt_chip.get("telegraph_counter_hit", false)), str(hit_cnt_brk.get("telegraph_interrupted", false)), int(st_dead_chk["telegraph_interrupt_count"]), int(st_dead_chk["boss_stagger_count"]), str(st_dead_chk["boss_defeated"])]
+	)
+
+	var buffs_arr: Array = fail_res.get("active_buffs", [])
+	var bd: Dictionary = (fail_res["rank_result"] as Dictionary).get("breakdown", {})
+	var bd_inp: Dictionary = (fail_res["rank_result"] as Dictionary).get("inputs", {})
+	var summary_fields_ok := (
+		buffs_arr.size() == 1
+		and buffs_arr[0] is Dictionary
+		and str((buffs_arr[0] as Dictionary).get("id", "")) == "stagger_breaker"
+		and int(fail_res["telegraph_interrupt_count"]) == 1
+		and int(fail_res["boss_stagger_count"]) == 2
+		and bool(fail_res["boss_defeated"])
+		and bd.has("technique_score") and int(bd["technique_score"]) > 0
+		and int(bd_inp["telegraph_interrupt_count"]) == 1
+		and int(bd_inp["boss_stagger_count"]) == 2
+		and bool(bd_inp["boss_defeated"])
+	)
+	_assert(
+		summary_fields_ok,
+		"pve_run_summary_breakdown_and_active_buff_dicts",
+		"buffs=%s bd=%s inp=%s" % [str(buffs_arr), str(bd), str(bd_inp)]
 	)
 
 	print("=== PVE VERIFY SUMMARY: %d passed, %d failed ===" % [_passed, _failures.size()])

@@ -49,7 +49,7 @@
 | :--- | :--- | :--- | :---: | :--- |
 | `FLAME_GAUNTLET` | **에이스** | **`face_ace.png`** | `24,819 B` | 깊은 흑갈색 눈 · 양볼 4점 주근깨 · 당당한 치아 미소 |
 | `CYBER_BLADE` | **사이버 닌자** | **`face_cyber.png`** | `26,441 B` | 시안 네온 발광 디지털 바이저 슬릿 · 각진 금속 하관 마스크 라인 |
-| `GRAVITY_HAMMER` | **중력 해머** | **`face_hammer.png`** | `24,059 B` | 굵고 호쾌한 눈썹 · 황금빛 호박 안광 · 터프한 전투 미소 |
+| `GRAVITY_HAMMER` | **중력 해머 (성좌 중력 기사)** | **`face_hammer.png`** | `30,860 B` | 스틸-코발트 예각 눈썹 · 시안-사파이어 홍채 + 금빛 성좌 링 · 미간 다이아/광대 골드 문양 · 당당한 성기사 미소 |
 | `LIGHTNING_CLAW` | **사스케** | **`face_sasuke.png`** | `21,248 B` | **오른눈(좌) 진홍 6각 만화경 사륜안** + **왼눈(우) 보라 동심원 윤회안** · 무표정 |
 | `ADMIRAL_MAGMA` | **아카이누** | **`face_akainu.png`** | `27,491 B` | 짙은 미간 주름 · 날카로운 눈썹 · 왼관자놀이 흉터 · 팔자 군인 주름 |
 | `ADMIRAL_ICE` | **아오키지** | **`face_aokiji.png`** | `20,969 B` | 나른한 반쯤 감긴 슬레이트블루 눈 · 턱 수염 자국 · 느긋한 입매 |
@@ -77,7 +77,7 @@
 | :--- | :--- | :---: | :---: | :--- | :--- |
 | **`hat_ace_cowboy.glb`** | 에이스 (`FLAME_GAUNTLET`) | `147,944 B` | `3,452` / `5,276` | `(-0.298, -0.069, -0.328)` → `(0.298, 0.140, 0.328)` | `0: HatOrange`, `1: HatTrimDark`, `2: BeadRed`, `3: BadgeCream`, `4: BadgeBlue`, `5: InkAccent` |
 | **`blade_cyber_plasma.glb`** | 사이버 닌자 (`CYBER_BLADE`) | `101,384 B` | `2,624` / `2,230` | `(-0.033, -0.200, -0.066)` → `(0.033, 1.200, 0.066)` | `0: BladeSteel`, `1: PlasmaNeonCyan` *(발광)*, `2: TitaniumArmor`, `3: CyberGripDark` |
-| **`hammer_gravity_core.glb`** | 중력 해머 (`GRAVITY_HAMMER`) | `87,848 B` | `2,281` / `1,808` | `(-0.338, -0.323, -0.263)` → `(0.338, 1.583, 0.263)` | `0: TitaniumDark`, `1: ArmorPlate`, `2: GoldTrim`, `3: GravityCoreGlow` *(발광)* |
+| **`hammer_gravity_core.glb`** | 중력 해머 (`GRAVITY_HAMMER`) | `127,024 B` | `3,079` / `2,056` | `(-0.358, -0.340, -0.121)` → `(0.358, 1.600, 0.121)` | `0: CobaltArmor`, `1: SilverSteel`, `2: AstralGold`, `3: GravityCoreGlow` *(발광)* |
 | **`sword_kusanagi.glb`** | 사스케 (`LIGHTNING_CLAW`) | `37,012 B` | `920` / `598` | `(-0.024, -0.195, -0.016)` → `(0.024, 1.180, 0.028)` | `0: BladeSteel`, `1: LacquerHilt`, `2: GoldTrim`, `3: UchihaCrestRed` |
 | **`hat_marine_admiral.glb`** | 아카이누 등 해군 대장 | `57,476 B` | `1,283` / `2,074` | `(-0.145, -0.029, -0.141)` → `(0.145, 0.142, 0.214)` | `0: MarineWhite`, `1: VisorNavy`, `2: GoldCrest`, `3: BandCrimson` |
 | **`sword_kikoku_nodachi.glb`** | 트라팔가 로우 (`OP_LAW`) | `164,664 B` | `4,008` / `5,090` | `(-0.064, -0.503, -0.073)` → `(0.068, 1.680, 0.070)` | `0: BladeSteel`, `1: FurTsubaWhite`, `2: CrossWrapPurple`, `3: GoldTrim`, `4: TasselCrimson`, `5: HiltCoreDark` |
@@ -172,3 +172,15 @@ torso_root.add_child(yasuo_sode)
 - `Godot_v4.7.2-stable_win64_console.exe --headless --rendering-method gl_compatibility --path emped --import` → **`IMPORT_EXIT=0`**
 - `Godot_v4.7.2-stable_win64_console.exe --headless --rendering-method gl_compatibility --path emped --script res://tests/verify_rig_and_basics.gd` → **`VERIFY_RIG_AND_BASICS_PASS: accs=19 acc_meshes=1133 awk_meshes=1676 basic_vfx_checks=114 motion_slots=247 hit_react_types=6` (`VERIFY_EXIT=0`)**
 - 전수 리소스 검증(`verify_wave1_godot.gd`) → `BASE_FIGHTER_GODOT_OK: bones=53 matched_ual2=53/53 anims=46+43 surfs=[M_Main,M_Joints]`, `FACES_13_GODOT_OK: count=13 size=512x512`, `WEAPON_OK` 13종 전부 통과 (**`WAVE1_VERIFY_EXIT=0`**).
+
+---
+
+## 6. Wave 1 (#03 GRAVITY_HAMMER 리디자인 & VRoid 호환 훅 업데이트)
+
+- **`#03 GRAVITY_HAMMER` vs `#19 OP_KAIDO` 완전 분리 리디자인:**
+  - 보라·어두운 야수형 실루엣이 `#19 OP_KAIDO`(백수 사황)와 겹치던 문제를 해소하기 위해 `#03`을 **천체 중력 기사(Astral Gravity Paladin)** 컨셉으로 전환했습니다.
+  - **색감:** 로열 코발트 블루 + 실버 스틸 + 아스트랄 골드 + 시안-골드 중력 코어 (`character_style_data.gd`, `sd_character_rig.gd`, `awakening_onepiece.gd`).
+  - **무기 (`hammer_gravity_core.glb`):** 둥근 가시 몽둥이(`kanabo_hassaikai.glb`)와 대조되는 오픈 프레임 팔각/육각 성체 쌍두 워해머(타격면 실버 스틸 + 골드 4점 보스 + 시안 코어 스터드 + 중앙 자이로 중력 링).
+  - **실루엣 (`acc_onepiece_emperor.gd`):** 뿔 없는 서클릿 + 날개형 관자놀이 핀, 등 뒤 황금 성체 헤일로 링, 코발트-실버 스플릿 제비꼬리 망토, 흉부 성좌 메달리온.
+- **외부 3D 캐릭터(`VRoid .vrm/.glb` & CC0 휴머노이드) 파일럿 준비:**
+  - `SDCharacterRig`에 `set_external_model_path()`, `_detect_vroid_or_external_skeleton()`, `_calibrate_vroid_socket_offsets()`, `_apply_external_vroid_toon_material()` 및 `FaceOverlayPatch`/`StyleOrnaments`/`ual2` 안전 가드를 탑재했습니다. 상세 설계는 [VROID_EXTERNAL_3D_PILOT_DESIGN.md](VROID_EXTERNAL_3D_PILOT_DESIGN.md) 참조.

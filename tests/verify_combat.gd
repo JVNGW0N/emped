@@ -154,7 +154,7 @@ func _run_all() -> void:
 	var e_hp_start := enemy.hp
 	player.try_special_skill()
 	await _step(60)
-	_assert(player._multi_hit_stage == 4 and enemy.hp <= e_hp_start - 24.0, "b1_flame_rush_all_4_hits_and_finisher", "stages=%d hp=%.1f" % [player._multi_hit_stage, enemy.hp])
+	_assert(player._multi_hit_stage == 4 and enemy.hp <= e_hp_start - 9.0, "b1_flame_rush_all_4_hits_and_finisher", "stages=%d hp=%.1f" % [player._multi_hit_stage, enemy.hp])
 
 	# 10) B2: FieldItem lands on elevated side platform
 	var item := FieldItem.new()
@@ -466,7 +466,7 @@ func _run_all() -> void:
 	await _step(4)
 	player.invincible_timer = 0.0
 	var pre_sa_state := player.state
-	player.receive_hit(enemy, 6.0, Vector3.LEFT, 8.0, 0.0, 0.5, Color.WHITE)
+	player.receive_hit(enemy, 2.8, Vector3.LEFT, 5.0, 0.0, 0.5, Color.WHITE)
 	var sa_kept_attack := (player.state == pre_sa_state and player.state != FighterBase.State.STUNNED)
 	_assert(
 		kaido_aw and dragon_rig_count >= 10 and dragon_c1_tag == "kaido_dragon_claw" and sa_kept_attack,
@@ -554,9 +554,10 @@ func _run_all() -> void:
 	var bounce_ok: bool = enemy._ground_bounce_done and enemy.velocity.y >= 6.0 and enemy._airborne_chase_grace_timer > 0.0
 	await _step(12)
 	var shake_reset_ok: bool = enemy.visual_root.position.length() < 0.001
-	# Wall Bounce against NorthRailWall (z = -12.15)
-	player.reset_for_match(Vector3(0.0, 0.05, -9.2), Vector3.FORWARD)
-	enemy.reset_for_match(Vector3(0.0, 0.05, -10.8), Vector3.BACK)
+	# Wall Bounce against NorthRailWall (dynamic ArenaBuilder.ARENA_HALF_Z)
+	var north_wall_z := -ArenaBuilder.ARENA_HALF_Z + 0.35
+	player.reset_for_match(Vector3(0.0, 0.05, north_wall_z + 2.95), Vector3.FORWARD)
+	enemy.reset_for_match(Vector3(0.0, 0.05, north_wall_z + 1.35), Vector3.BACK)
 	enemy._ai_attack_cooldown = 99.0
 	await _step(6)
 	var wb_hp_pre: float = enemy.hp
@@ -625,7 +626,7 @@ func _run_all() -> void:
 				break
 		await _step(46)
 		var ult_end_hp: float = enemy.hp
-		var ult_dmg_ok: bool = ult_end_hp < 230.0
+		var ult_dmg_ok: bool = ult_end_hp <= 288.0
 
 		# (b) D+C non-knockdown starter -> X (cx_branch) cancel
 		player.reset_for_match(Vector3(-1.4, 0.05, 0.0), Vector3.RIGHT)
@@ -737,7 +738,7 @@ func _run_all() -> void:
 	var mp_after_special_hits: float = player.mp
 	var enemy_mp_after_hit: float = enemy.mp
 	_assert(
-		absf(mp_after_cast - (50.0 - exp_spec_cost)) < 0.35 and mp_after_special_hits < (50.0 - exp_spec_cost) + 2.5 and enemy.hp < 185.0 and enemy_mp_after_hit > 52.0,
+		absf(mp_after_cast - (50.0 - exp_spec_cost)) < 0.35 and mp_after_special_hits < (50.0 - exp_spec_cost) + 2.5 and enemy.hp <= 193.5 and enemy_mp_after_hit > 52.0,
 		"mp_special_no_refund_and_defender_gain",
 		"cast=%.2f exp=%.2f after=%.2f enemy_hp=%.1f enemy_mp=%.2f" % [mp_after_cast, 50.0 - exp_spec_cost, mp_after_special_hits, enemy.hp, enemy_mp_after_hit]
 	)
@@ -1199,7 +1200,7 @@ func _run_all() -> void:
 				if player._attack_landed_this_move and player._multi_hit_stage >= maxi(1, int(player._active_move.get("hits", 1))):
 					got_c3_hit = true
 					break
-		if not (got_c1_hit and saw_c2 and saw_c3 and got_c3_hit and enemy.hp <= 284.0):
+		if not (got_c1_hit and saw_c2 and saw_c3 and got_c3_hit and enemy.hp <= 295.5):
 			c19_all_ok = false
 			c19_fail += "[acc=%d m0=%s st=%d c1=%s c2=%s c3=%s c3hit=%s hp=%.1f]" % [int(acc_id), first_mid, first_state, str(got_c1_hit), str(saw_c2), str(saw_c3), str(got_c3_hit), enemy.hp]
 
@@ -1280,7 +1281,7 @@ func _run_all() -> void:
 	var q2_id: String = str(player._active_move.get("id", ""))
 	for _f in 32:
 		await _step(1)
-		if enemy.hp < hp_pre_q2 - 5.0 and player.sonic_mark_target == null:
+		if enemy.hp < hp_pre_q2 - 4.0 and player.sonic_mark_target == null:
 			break
 	await _step(3)
 	var hp_post_q2: float = enemy.hp
@@ -1292,7 +1293,8 @@ func _run_all() -> void:
 		and q2_mark_left == null
 		and q2_tmr_left == 0.0
 		and q2_pos_x > -0.5
-		and (hp_pre_q2 - hp_post_q2) >= 18.0
+		and (hp_pre_q2 - hp_post_q2) >= 4.5
+		and (hp_pre_q2 - hp_post_q2) <= 9.0
 	)
 
 	# (c) E Tempest / Cripple -> 3.0s 40% movement slow & NO magma decal
@@ -1515,6 +1517,214 @@ func _run_all() -> void:
 		if got_x2 != "launch":
 			sync_failures.append("acc%d:x2_react=%s!=launch" % [int(acc_id_sync), got_x2])
 	_assert(sync_failures.is_empty(), "all_19_chars_combo_and_hit_sync", ", ".join(sync_failures))
+
+	# 56) Mission 2 & 3: Damage Bands (Weak 1.5~3.0 / Strong&Special 4.0~6.5 / Ult 10.5~14.0) & Calmed Tempo
+	main.selected_stage = ArenaBuilder.StageId.SKY_ARENA
+	main.start_mode(MainGame.GameMode.DUEL_1V1)
+	await _step(6)
+	player = main.get_node("Player")
+	enemy = main.get_node("EnemyAI")
+	if enemy is EnemyAIFighter:
+		(enemy as EnemyAIFighter).set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_IDLE)
+		(enemy as EnemyAIFighter)._ai_attack_cooldown = 999.0
+	player.training_infinite_mp = false
+	enemy.training_infinite_mp = false
+	var tempo_ok: bool = is_equal_approx(FighterBase.BASE_SPEED, 5.5) and is_equal_approx(FighterBase.DASH_SPEED_MULT, 1.46) and is_equal_approx(player.max_hp, 100.0)
+	var band_failures := []
+	player.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+	for band_acc in CharacterStyleData.AccessoryId.values():
+		player.equip_accessory(band_acc)
+		var cc_band: Array = player._get_c_combo_chain()
+		for ci in cc_band.size():
+			var cdmg: float = float(cc_band[ci].get("damage", 0.0))
+			var cmax: float = 3.5 if ci == cc_band.size() - 1 else 3.05
+			if cdmg < 1.5 or cdmg > cmax:
+				band_failures.append("acc%d:c%d=%.2f" % [int(band_acc), ci + 1, cdmg])
+		var dc_mv: Dictionary = player._get_accessory_basic_move(player.style_cfg["d_c"], "d_c", 0)
+		var ac_mv: Dictionary = player._get_accessory_basic_move(player.style_cfg["air_c"], "air_c", 0)
+		if float(dc_mv.get("damage", 0.0)) < 1.5 or float(dc_mv.get("damage", 0.0)) > 3.05:
+			band_failures.append("acc%d:dc=%.2f" % [int(band_acc), float(dc_mv.get("damage", 0.0))])
+		if float(ac_mv.get("damage", 0.0)) < 1.5 or float(ac_mv.get("damage", 0.0)) > 3.05:
+			band_failures.append("acc%d:ac=%.2f" % [int(band_acc), float(ac_mv.get("damage", 0.0))])
+		var xc_band: Array = player._get_x_combo_chain()
+		if xc_band.size() > 0:
+			var x1dmg: float = float(xc_band[0].get("damage", 0.0))
+			if x1dmg < 4.0 or x1dmg > 6.5:
+				band_failures.append("acc%d:x1=%.2f" % [int(band_acc), x1dmg])
+		var dx_mv: Dictionary = player._get_accessory_basic_move(player.style_cfg["d_x"], "d_x", 0)
+		var ax_mv: Dictionary = player._get_accessory_basic_move(player.style_cfg["air_x"], "air_x", 0)
+		if float(dx_mv.get("damage", 0.0)) < 4.0 or float(dx_mv.get("damage", 0.0)) > 6.5:
+			band_failures.append("acc%d:dx=%.2f" % [int(band_acc), float(dx_mv.get("damage", 0.0))])
+		if float(ax_mv.get("damage", 0.0)) < 4.0 or float(ax_mv.get("damage", 0.0)) > 6.5:
+			band_failures.append("acc%d:ax=%.2f" % [int(band_acc), float(ax_mv.get("damage", 0.0))])
+	# Verify live Flame Gauntlet Z+XC single-hit equivalent stays inside 10.5~14.0 range
+	player.reset_for_match(Vector3(-1.0, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.5, 0.05, 0.0), Vector3.LEFT)
+	enemy._ai_attack_cooldown = 999.0
+	player.equip_accessory(CharacterStyleData.AccessoryId.OP_KAIDO)
+	player.mp = 100.0
+	await _step(4)
+	player.try_special_skill()
+	var ult_move_dmg: float = float(player._active_move.get("damage", 0.0))
+	var ult_band_ok: bool = ult_move_dmg >= 10.5 and ult_move_dmg <= 14.0
+	await _step(25)
+	_assert(
+		tempo_ok and band_failures.is_empty() and ult_band_ok,
+		"damage_bands_and_tempo_tuning",
+		"tempo=%s ult=%.2f fails=%s" % [str(tempo_ok), ult_move_dmg, ", ".join(band_failures)]
+	)
+
+	# 57) Mission 4: Anti-Infinite IPS (proration + stun decay + Tag Cancel preserves count + forced KD + 0.75s wakeup invuln)
+	player.reset_for_match(Vector3(-0.8, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.8, 0.05, 0.0), Vector3.LEFT)
+	enemy._ai_attack_cooldown = 999.0
+	player.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+	player.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
+	enemy.max_hp = 300.0
+	enemy.hp = 300.0
+	await _step(4)
+	var hit_losses: Array[float] = []
+	for hi in 4:
+		var hp_b := enemy.hp
+		enemy.receive_hit(player, 4.0, Vector3.RIGHT, 0.4, 0.0, 0.50, Color.WHITE)
+		hit_losses.append(hp_b - enemy.hp)
+		await _step(2)
+	var proration_ok: bool = (
+		hit_losses.size() == 4
+		and absf(hit_losses[1] / maxf(hit_losses[0], 0.01) - 0.88) < 0.03
+		and absf(hit_losses[2] / maxf(hit_losses[0], 0.01) - 0.76) < 0.03
+		and absf(hit_losses[3] / maxf(hit_losses[0], 0.01) - 0.65) < 0.03
+	)
+	# Tag Cancel mid-combo must NEVER reset victim's IPS counter!
+	player.state = FighterBase.State.ATTACK
+	player._tag_cancel_timer = 0.4
+	player._tag_cooldown = 0.0
+	player.try_tag_style(CharacterStyleData.StyleId.SPY)
+	var tag_kept_ips: bool = (enemy._victim_combo_hits == 4 and enemy._victim_stun_accum > 0.5)
+	# 5th & 6th hit trigger forced Hard Knockdown + >= 0.75s wakeup invincibility
+	enemy.receive_hit(player, 4.0, Vector3.RIGHT, 0.4, 0.0, 0.50, Color.WHITE)
+	await _step(2)
+	enemy.receive_hit(player, 4.0, Vector3.RIGHT, 0.4, 0.0, 0.50, Color.WHITE)
+	var ips_kd_triggered: bool = enemy._victim_ips_kd_forced and enemy._pending_knockdown
+	var saw_downed_ips := false
+	var saw_wakeup_invuln := false
+	for _f in 140:
+		await _step(1)
+		if enemy.state == FighterBase.State.DOWNED:
+			saw_downed_ips = true
+		if saw_downed_ips and enemy.state == FighterBase.State.IDLE:
+			if enemy.wakeup_invincible_timer >= 0.65:
+				saw_wakeup_invuln = true
+			break
+	await _step(2)
+	var ips_reset_on_neutral: bool = (enemy.state == FighterBase.State.IDLE and enemy._victim_combo_hits == 0)
+	_assert(
+		proration_ok and tag_kept_ips and ips_kd_triggered and saw_downed_ips and saw_wakeup_invuln and ips_reset_on_neutral,
+		"anti_infinite_ips_proration_cap_and_tag_cancel",
+		"pro=%s(%s) tag=%s kd=%s downed=%s inv=%s rst=%s" % [
+			str(proration_ok), str(hit_losses), str(tag_kept_ips), str(ips_kd_triggered),
+			str(saw_downed_ips), str(saw_wakeup_invuln), str(ips_reset_on_neutral)
+		]
+	)
+
+	# 58) Mission 5: Zero Auto-Aim + Clear Z Lock-On 3D Reticle (show on Z hold, hide on Z release)
+	Input.action_release("skill_special")
+	player.set_aim_visual(false)
+	player.reset_for_match(Vector3(0.0, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(-1.25, 0.05, 0.0), Vector3.LEFT)
+	enemy._ai_attack_cooldown = 999.0
+	player.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+	player.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
+	await _step(4)
+	# Attacking with enemy strictly behind player NEVER auto-snaps facing_dir
+	player.try_weak_attack()
+	var no_soft_lock_facing: bool = (player.facing_dir.x > 0.90)
+	await _step(22)
+	# Non-Z projectile flies straight without curving toward off-axis enemy
+	player.reset_for_match(Vector3(-3.0, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(2.0, 0.05, 2.5), Vector3.LEFT)
+	player.equip_accessory(CharacterStyleData.AccessoryId.RASENGAN_SCROLL)
+	player.mp = 100.0
+	await _step(4)
+	player._aim_was_active = false
+	player._aim_locked_target = null
+	player.try_aim_weak()
+	await _step(6)
+	var free_proj_straight := true
+	for pr_node in main.projectiles_node.get_children():
+		if pr_node is CombatProjectile:
+			var cp := pr_node as CombatProjectile
+			if is_instance_valid(cp.locked_target) or absf(cp.velocity.z) > 0.45:
+				free_proj_straight = false
+	await _step(22)
+	# Holding Z activates 3D lock-on reticle over nearest enemy; releasing Z immediately hides all 3 nodes
+	player.reset_for_match(Vector3(-2.0, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(2.0, 0.05, 0.0), Vector3.LEFT)
+	await _step(4)
+	Input.action_press("skill_special")
+	player.update_aim_lock_on(0.016)
+	var z_locked_ok: bool = (player._aim_locked_target == enemy)
+	var z_ring_on: bool = (player.aim_ring != null and player.aim_ring.visible)
+	var z_cross_on: bool = (player.aim_crosshair != null and player.aim_crosshair.visible and player.aim_crosshair.global_position.distance_to(enemy.global_position + Vector3(0.0, 2.45, 0.0)) < 0.45)
+	var z_line_on: bool = (player._aim_line != null and player._aim_line.visible)
+	Input.action_release("skill_special")
+	player.set_aim_visual(false)
+	var z_off_hidden: bool = (
+		player._aim_locked_target == null
+		and (player.aim_ring == null or not player.aim_ring.visible)
+		and (player.aim_crosshair == null or not player.aim_crosshair.visible)
+		and (player._aim_line == null or not player._aim_line.visible)
+	)
+	_assert(
+		no_soft_lock_facing and free_proj_straight and z_locked_ok and z_ring_on and z_cross_on and z_line_on and z_off_hidden,
+		"zero_auto_aim_and_z_lockon_3d_reticle",
+		"no_snap=%s proj_str=%s lock=%s ring=%s cross=%s line=%s off=%s" % [
+			str(no_soft_lock_facing), str(free_proj_straight), str(z_locked_ok),
+			str(z_ring_on), str(z_cross_on), str(z_line_on), str(z_off_hidden)
+		]
+	)
+
+	# 59) Mission 6: Awakening charges ONLY when taking/blocking hits + max 1 activation per round
+	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
+	enemy._ai_attack_cooldown = 999.0
+	player.training_infinite_mp = false
+	enemy.training_infinite_mp = false
+	player.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+	player.equip_accessory(CharacterStyleData.AccessoryId.OP_KAIDO)
+	player.awakening_gauge = 0.0
+	enemy.awakening_gauge = 0.0
+	await _step(3)
+	player.on_attack_landed(true, enemy, false, true, false)
+	var atk_no_awk_gain: bool = is_equal_approx(player.awakening_gauge, 0.0)
+	enemy.receive_hit(player, 10.0, Vector3.RIGHT, 2.0, 0.0, 0.25, Color.WHITE)
+	var unguard_gain_ok: bool = is_equal_approx(enemy.awakening_gauge, 15.5)
+	enemy.awakening_gauge = 0.0
+	enemy.state = FighterBase.State.GUARD
+	enemy.guard_hp = 100.0
+	enemy.receive_hit(player, 10.0, Vector3.RIGHT, 2.0, 0.0, 0.25, Color.WHITE)
+	var guard_gain_ok: bool = is_equal_approx(enemy.awakening_gauge, 6.5)
+	enemy.state = FighterBase.State.IDLE
+	# Activate Stage 1 -> Stage 2 (same 1/round budget), then end awakening and verify reuse blocked until reset
+	player.awakening_gauge = 100.0
+	player.awakening_used_this_round = false
+	var first_awk_ok: bool = player.try_activate_awakening() and player.awakening_used_this_round
+	player._awakening_stage_lock = 0.0
+	var kaido_s2_chain_ok: bool = player.try_activate_awakening() and player.awakening_stage == 2
+	player._end_awakening()
+	player.awakening_gauge = 100.0
+	var second_awk_blocked: bool = not player.try_activate_awakening()
+	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	player.awakening_gauge = 100.0
+	var reset_reallows_awk: bool = not player.awakening_used_this_round and player.try_activate_awakening()
+	_assert(
+		atk_no_awk_gain and unguard_gain_ok and guard_gain_ok and first_awk_ok and kaido_s2_chain_ok and second_awk_blocked and reset_reallows_awk,
+		"awakening_charges_only_on_hit_taken_and_once_per_round",
+		"no_atk=%s unguard=%.1f guard=%.1f 1st=%s s2=%s blk=%s rst=%s" % [
+			str(atk_no_awk_gain), enemy.awakening_gauge, 6.5 if guard_gain_ok else -1.0,
+			str(first_awk_ok), str(kaido_s2_chain_ok), str(second_awk_blocked), str(reset_reallows_awk)
+		]
+	)
 
 	print("=== VERIFY SUMMARY: %d passed, %d failed ===" % [_passed, _failures.size()])
 	quit(0 if _failures.is_empty() else 1)

@@ -36,6 +36,8 @@ static func prewarm() -> void:
 		"hit_light", "hit_light_alt", "hit_heavy", "hit_critical", "hit_counter",
 		"guard", "guard_break", "awakening", "awakening_stage2",
 		"ground_bounce", "wall_bounce", "cancel_flash",
+		"boss_enrage_warn", "boss_enrage_burst", "counter_break", "boss_telegraph_boom",
+		"pve_victory", "rank_stamp",
 		"slash", "dash", "jump", "special", "grab", "ukemi", "tag", "charge", "ko", "ko_gong"
 	]:
 		_resolve_play_stream(sfx_key)
@@ -159,6 +161,18 @@ static func _get_stream(sfx_name: String) -> AudioStreamWAV:
 			wav = _synth_tone_burst(0.16, 360.0, 880.0, 0.15)
 		"charge":
 			wav = _synth_tone_burst(0.18, 220.0, 520.0, 0.18)
+		"boss_enrage_warn":
+			wav = _synth_boss_enrage_warn(0.76)
+		"boss_enrage_burst":
+			wav = _synth_boss_enrage_burst(0.56)
+		"counter_break":
+			wav = _synth_counter_break(0.36)
+		"boss_telegraph_boom":
+			wav = _synth_punch_impact(0.30, 125.0, 30.0, 1950.0, 0.58, 2.05, 0.010, 0.34)
+		"pve_victory":
+			wav = _synth_pve_victory(0.54)
+		"rank_stamp":
+			wav = _synth_punch_impact(0.24, 165.0, 42.0, 2200.0, 0.45, 1.85, 0.008, 0.25)
 		"ko", "ko_gong":
 			wav = _synth_punch_impact(0.38, 145.0, 30.0, 2100.0, 0.62, 2.20, 0.012, 0.35)
 		_:
@@ -475,6 +489,110 @@ static func _synth_wall_slam(duration: float) -> AudioStreamWAV:
 		var rubble := lp * (exp(-sec / 0.015) * 0.65 + frac_env * 0.55)
 
 		var val := clampf(tanh((sub + fracture + rubble) * 2.0) * 0.96, -1.0, 1.0)
+		var s := int(round(val * 32767.0))
+		data[i * 2] = s & 0xFF
+		data[i * 2 + 1] = (s >> 8) & 0xFF
+	return _make_wav(data)
+
+static func _synth_boss_enrage_warn(duration: float) -> AudioStreamWAV:
+	var n := int(SAMPLE_RATE * duration)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var siren_phase := 0.0
+	var growl_phase := 0.0
+	for i in n:
+		var sec := float(i) / float(SAMPLE_RATE)
+		var t := float(i) / float(n)
+		# Escalating warning siren + low boss roar growl
+		var siren_hz := lerpf(320.0, 880.0, pow(t, 1.25)) * (1.0 + 0.06 * sin(TAU * 11.0 * sec))
+		siren_phase += TAU * siren_hz / float(SAMPLE_RATE)
+		var pulse := 0.55 + 0.45 * sin(TAU * lerpf(4.0, 10.0, t) * sec)
+		var siren := (sin(siren_phase) * 0.65 + sin(siren_phase * 2.0) * 0.35) * pulse * 0.58
+
+		var g_hz := lerpf(95.0, 145.0, t)
+		growl_phase += TAU * g_hz / float(SAMPLE_RATE)
+		var growl := tanh((sin(growl_phase) + sin(growl_phase * 1.5) * 0.55) * 1.8) * 0.52
+
+		var env := sin(minf(t * 7.0, 1.0) * PI * 0.5) * (0.45 + 0.55 * t) * (1.0 - maxf(0.0, t - 0.90) / 0.10)
+		var val := clampf((siren + growl) * env * 0.92, -1.0, 1.0)
+		var s := int(round(val * 32767.0))
+		data[i * 2] = s & 0xFF
+		data[i * 2 + 1] = (s >> 8) & 0xFF
+	return _make_wav(data)
+
+static func _synth_boss_enrage_burst(duration: float) -> AudioStreamWAV:
+	var n := int(SAMPLE_RATE * duration)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var sub_phase := 0.0
+	var roar_phase := 0.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4299
+	var lp := 0.0
+	for i in n:
+		var sec := float(i) / float(SAMPLE_RATE)
+		var t := float(i) / float(n)
+		var sub_hz := lerpf(150.0, 28.0, pow(t, 0.36))
+		sub_phase += TAU * sub_hz / float(SAMPLE_RATE)
+		var sub := sin(sub_phase) * pow(1.0 - t, 1.45) * 0.95
+
+		var r_hz := lerpf(240.0, 110.0, t)
+		roar_phase += TAU * r_hz / float(SAMPLE_RATE)
+		var roar := (sin(roar_phase) * 0.55 + sin(roar_phase * 1.5) * 0.45) * pow(1.0 - t, 1.3) * 0.65
+
+		var raw := rng.randf_range(-1.0, 1.0)
+		lp = lerpf(lp, raw, 0.58 if sec < 0.06 else 0.16)
+		var shock := lp * (exp(-sec / 0.035) * 0.85 + pow(1.0 - t, 2.0) * 0.35)
+
+		var val := clampf(tanh((sub + roar + shock) * 2.15) * 0.97, -1.0, 1.0)
+		var s := int(round(val * 32767.0))
+		data[i * 2] = s & 0xFF
+		data[i * 2 + 1] = (s >> 8) & 0xFF
+	return _make_wav(data)
+
+static func _synth_counter_break(duration: float) -> AudioStreamWAV:
+	var n := int(SAMPLE_RATE * duration)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var sub_phase := 0.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9876
+	for i in n:
+		var sec := float(i) / float(SAMPLE_RATE)
+		var t := float(i) / float(n)
+		var sub_hz := lerpf(185.0, 38.0, pow(t, 0.42))
+		sub_phase += TAU * sub_hz / float(SAMPLE_RATE)
+		var sub := sin(sub_phase) * pow(1.0 - t, 1.65) * 0.80
+
+		# Bright golden counter chime + crisp shatter transient
+		var chime_env := exp(-sec / 0.095) * (1.0 - t * 0.4)
+		var chime := (
+			sin(TAU * 987.77 * sec) * 0.40
+			+ sin(TAU * 1480.0 * sec) * 0.35
+			+ sin(TAU * 1975.5 * sec) * 0.25
+		) * chime_env * 0.85
+		var snap := rng.randf_range(-1.0, 1.0) * exp(-sec / 0.012) * 0.55
+
+		var val := clampf(tanh((sub + chime + snap) * 1.95) * 0.96, -1.0, 1.0)
+		var s := int(round(val * 32767.0))
+		data[i * 2] = s & 0xFF
+		data[i * 2 + 1] = (s >> 8) & 0xFF
+	return _make_wav(data)
+
+static func _synth_pve_victory(duration: float) -> AudioStreamWAV:
+	var n := int(SAMPLE_RATE * duration)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var notes: Array[float] = [523.25, 659.25, 783.99, 1046.50] # C5 - E5 - G5 - C6 heroic fanfare
+	for i in n:
+		var sec := float(i) / float(SAMPLE_RATE)
+		var t := float(i) / float(n)
+		var idx := clampi(int(t * 4.0), 0, 3)
+		var note_t := fmod(t * 4.0, 1.0)
+		var hz: float = notes[idx]
+		var env := sin(minf(note_t * 6.0, 1.0) * PI * 0.5) * pow(1.0 - t * 0.65, 1.2)
+		var chord := sin(TAU * hz * sec) * 0.62 + sin(TAU * hz * 2.0 * sec) * 0.24 + sin(TAU * hz * 0.5 * sec) * 0.22
+		var val := clampf(chord * env * 0.85, -1.0, 1.0)
 		var s := int(round(val * 32767.0))
 		data[i * 2] = s & 0xFF
 		data[i * 2 + 1] = (s >> 8) & 0xFF

@@ -33,16 +33,20 @@ func _spawn_random_item() -> void:
 	var item := FieldItem.new()
 	var item_type := FieldItem.ItemType.POWER_BAT if randf() < 0.5 else FieldItem.ItemType.BOMB
 	var is_rooftop := ArenaBuilder.current_stage == ArenaBuilder.StageId.ROOFTOP_RING
-	var max_x := ArenaBuilder.ROOFTOP_HALF_X - 2.6 if is_rooftop else ArenaBuilder.ARENA_HALF_X - 3.0
-	var max_z := ArenaBuilder.ROOFTOP_HALF_Z - 2.6 if is_rooftop else ArenaBuilder.ARENA_HALF_Z - 3.0
+	var half_x: float = ArenaBuilder.ROOFTOP_HALF_X if is_rooftop else ArenaBuilder.ARENA_HALF_X
+	var half_z: float = ArenaBuilder.ROOFTOP_HALF_Z if is_rooftop else ArenaBuilder.ARENA_HALF_Z
+	var max_x: float = half_x - 3.2
+	var max_z: float = half_z - 3.2
 	var rx := 0.0
 	var rz := 0.0
-	for _attempt in range(8):
+	for _attempt in range(12):
 		rx = randf_range(-max_x, max_x)
 		rz = randf_range(-max_z, max_z)
-		if is_rooftop and absf(rx) > ArenaBuilder.ROOFTOP_HALF_X - 2.6 and absf(rz) > ArenaBuilder.ROOFTOP_HALF_Z - 2.6:
+		if ArenaBuilder.is_position_near_open_edge(Vector3(rx, 0.0, rz), 2.8):
 			continue
-		if not is_rooftop and rz < -ArenaBuilder.ARENA_HALF_Z + 1.8:
+		if is_rooftop and absf(rx) > half_x - 3.6 and absf(rz) > half_z - 3.6:
+			continue
+		if not is_rooftop and rz < -half_z + 2.2:
 			continue
 		break
 	item.position = Vector3(rx, 6.5, rz)

@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EMPED STUDIO — 공식 게임 소개 &amp; 14-부서 실시간 오피스 배치도</title>
+    <meta
+      name="description"
+      content="겟앰프드 손맛과 로스트사가 용병 난투를 WebGL2 브라우저에서 무설치로. 공동창업자 2인과 14개 AI 전문 부서가 함께 만드는 EMPED 스튜디오 공식 홈페이지 및 실시간 오피스 대시보드."
+    />
+    <meta property="og:title" content="EMPED STUDIO — 브라우저 3D 난투 액션 &amp; 라이브 오피스" />
+    <meta
+      property="og:description"
+      content="마우스 0% 정통 키보드 3D 난투 · 2.5배 거대 보스 레이드 · 14개 AI 부서 실시간 오피스 배치도"
+    />
+    <meta property="og:image" content="./assets/hero_boss_raid.jpg" />
+    <meta name="theme-color" content="#F5F3EE" />
+
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">본문으로 바로가기</a>
+
+    <!-- Top Editorial Navigation -->
+    <header class="site-header" id="top">
+      <div class="container header-inner">
+        <a class="brand-lockup" href="#top" aria-label="EMPED STUDIO 홈">
+          <span class="brand-mark" aria-hidden="true">
+            <span class="brand-mark-bar"></span>
+            <span class="brand-mark-dot"></span>
+          </span>
+          <span class="brand-text">
+            <span class="brand-name">EMPED STUDIO</span>
+            <span class="brand-sub mono" id="nav-sprint-tag">SPRINT 40 · 14-DIV</span>
+          </span>
+        </a>
+
+        <nav class="site-nav" aria-label="주요 섹션">
+          <a href="#overview">게임 소개</a>
+          <a href="#office">실시간 스튜디오 오피스</a>
+          <a href="#gallery">실사 스크린샷</a>
+          <a href="#changelog">개발 일지</a>
+          <a href="#controls">조작법</a>
+        </nav>
+
+        <div class="header-actions">
+          <a
+            class="btn btn-vermilion play-cta"
+            id="header-play-cta"
+            href="../"
+          >
+            <span class="cta-full">브라우저에서 바로 플레이</span>
+            <span class="cta-short">바로 플레이</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+          <button
+            class="mobile-menu-btn"
+            id="mobile-menu-btn"
+            type="button"
+            aria-label="메뉴 열기"
+            aria-expanded="false"
+            aria-controls="mobile-drawer"
+          >
+            <span></span>
+            <span></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Navigation Drawer -->
+      <div class="mobile-drawer" id="mobile-drawer" hidden>
+        <nav class="mobile-nav-list" aria-label="모바일 내비게이션">
+          <a href="#overview">게임 소개</a>
+          <a href="#office">실시간 스튜디오 오피스</a>
+          <a href="#gallery">실사 스크린샷</a>
+          <a href="#changelog">개발 일지</a>
+          <a href="#controls">조작법</a>
+          <a class="btn btn-vermilion play-cta mobile-play-btn" href="../">
+            브라우저에서 바로 플레이 ↗
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <!-- 01. Editorial Hero Section -->
+      <section class="hero-section" id="overview">
+        <div class="container">
+          <div class="hero-meta-bar mono">
+            <span>ISSUE NO. 40 // STUDIO DISPATCH</span>
+            <span>ENGINE: GODOT 4.7.2 (FORWARD+ / WEBGL2)</span>
+            <span id="hero-updated-at">UPDATED: 2026-12-02 11:20 KST</span>
+          </div>
+
+          <div class="hero-grid">
+            <div class="hero-copy">
+              <p class="eyebrow mono">01 / PROTOTYPE ACTION ARENA</p>
+              <h1 class="hero-title">
+                겟앰프드 손맛 +<br />
+                로스트사가 용병 난투,<br />
+                <span class="accent-underline">브라우저에서 0초 만에.</span>
+              </h1>
+              <p class="hero-desc">
+                15년차 겟앰프드·로스트사가 공동개발자 2명과 14개 AI 전문 부서가 함께 깎는 3D 쿼터뷰 난투 액션입니다.
+                마우스 없이 왼손 <strong>Z·X·C·V</strong>와 방향키만으로 콤보·가드 반격·Z 수동 락온·번지 링아웃과
+                <strong>2.5× 거대 보스 레이드</strong>를 브라우저에서 즉시 플레이할 수 있습니다.
+              </p>
+
+              <dl class="spec-ledger" aria-label="핵심 스펙 3가지">
+                <div class="spec-row">
+                  <dt class="mono">01 / RUNTIME</dt>
+                  <dd>
+                    <strong>WebGL2 무설치</strong>
+                    <span>링크 클릭 0초 실행 · IndexedDB 영구 세이브 · 4인 WebSocket 릴레이</span>
+                  </dd>
+                </div>
+                <div class="spec-row">
+                  <dt class="mono">02 / COMBAT</dt>
+                  <dd>
+                    <strong>19종 용병·각성</strong>
+                    <span>53본 89클립 모션 · 20종 원작 각성 · 오토에임 제거 · PVP 1.0× 공정 스탯</span>
+                  </dd>
+                </div>
+                <div class="spec-row">
+                  <dt class="mono">03 / STUDIO</dt>
+                  <dd>
+                    <strong>14개 AI 스튜디오 분업</strong>
+                    <span>전투·밸런스·안정성·PVE·3D·셰이딩·최적화·홍보·오피스 상시 협업</span>
+                  </dd>
+                </div>
+              </dl>
+
+              <div class="hero-cta-row">
+                <a class="btn btn-vermilion btn-lg play-cta" href="../">
+                  <span>브라우저에서 바로 플레이</span>
+                  <span aria-hidden="true">↗</span>
+                </a>
+                <a class="btn btn-ink-outline btn-lg" href="#office">
+                  <span>14-부서 오피스 배치도</span>
+                  <span aria-hidden="true">↓</span>
+                </a>
+              </div>
+            </div>
+
+            <div class="hero-visual">
+              <figure class="editorial-frame">
+                <div class="frame-topbar mono">
+                  <span class="frame-badge">LIVE GPU CAPTURE</span>
+                  <span>1280 × 720 · 60FPS TARGET</span>
+                </div>
+                <div class="frame-media">
+                  <img
+                    src="./assets/hero_boss_raid.jpg"
+                    alt="EMPED 천공 콜로세움에서 펼쳐지는 2.5배 거대 보스 사황 백수 카이도우 레이드 실사 스크린샷"
+                    width="1280"
+                    height="720"
+                  />
+                </div>
+                <figcaption class="frame-caption mono">
+                  <span class="cap-title">FORWARD+ / GODOT 4.7.2 · SKY COLOSSEUM</span>
+                  <span class="cap-sub">FIG.01 — 2.5× GIANT BOSS RAID &amp; TELEGRAPH COUNTER</span>
+                </figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <!-- Telemetry Strip hydrated by studio_status.json -->
+          <div class="telemetry-strip" aria-label="스튜디오 실시간 상태 지표">
+            <div class="telemetry-cell">
+              <span class="tel-label mono">CURRENT SPRINT</span>
+              <span class="tel-value mono" id="stat-sprint">Sprint 40</span>
+            </div>
+            <div class="telemetry-cell">
+              <span class="tel-label mono">HEADLESS QA</span>
+              <span class="tel-value mono tel-cobalt" id="stat-qa">9/9 PASS</span>
+            </div>
+            <div class="telemetry-cell">
+              <span class="tel-label mono">4P AWAKENED FRAME</span>
+              <span class="tel-value mono" id="stat-perf">6.8ms (60fps)</span>
+            </div>
+            <div class="telemetry-cell">
+              <span class="tel-label mono">FAIR PLAY RULE</span>
+              <span class="tel-value mono">PVP 1.0× 평준화</span>
+            </div>
+            <div class="telemetry-cell">
+              <span class="tel-label mono">ACTIVE DESKS</span>
+              <span class="tel-value mono tel-vermilion" id="stat-desks">15 / 15 ONLINE</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 02. Live Studio Floorplan Section (Obsidian Architectural Plate) -->
+      <section class="office-section" id="office">
+        <div class="container">
+          <div class="office-header">
+            <div class="office-title-block">
+              <p class="eyebrow mono eyebrow-light">02 / LIVE STUDIO FLOORPLAN</p>
+              <h2 class="section-title section-title-light">
+                EMPED 14-부서 실시간 오피스 배치도
+              </h2>
+              <p class="office-subtitle">
+                총괄디렉터 1석 + 전문 AI 부서 14석(총 15석)이 5개 스튜디오 구역에서 병렬 협업합니다.
+                책상을 클릭하면 담당 파일과 최신 작업 로그를 즉시 확인할 수 있습니다.
+                <span class="mono subtitle-src">SOURCE: ./data/studio_status.json</span>
+              </p>
+            </div>
+
+            <div class="office-controls">
+              <div class="led-legend mono" aria-label="상태 LED 범례">
+                <span class="legend-item">
+                  <i class="led led-working"></i> WORKING <strong id="count-working">5</strong>
+                </span>
+                <span class="legend-item">
+                  <i class="led led-shipped"></i> SHIPPED <strong id="count-shipped">8</strong>
+                </span>
+                <span class="legend-item">
+                  <i class="led led-standby"></i> STANDBY <strong id="count-standby">2</strong>
+                </span>
+              </div>
+
+              <div class="filter-group" role="tablist" aria-label="부서 상태 필터">
+                <button class="filter-btn is-active" type="button" data-filter="all" aria-pressed="true">
+                  전체 <span class="mono" id="pill-all">15</span>
+                </button>
+                <button class="filter-btn" type="button" data-filter="working" aria-pressed="false">
+                  작업중 <span class="mono" id="pill-working">5</span>
+                </button>
+                <button class="filter-btn" type="button" data-filter="shipped" aria-pressed="false">
+                  완료 <span class="mono" id="pill-shipped">8</span>
+                </button>
+                <button class="filter-btn" type="button" data-filter="standby" aria-pressed="false">
+                  대기 <span class="mono" id="pill-standby">2</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Main Split: Interactive SVG Floorplan + Inspector Drawer -->
+          <div class="office-workbench">
+            <div class="floorplan-stage" id="floorplan-stage">
+              <div class="floorplan-chrome mono">
+                <span>ARCH DWG // EMPED-HQ-FL02 · SCALE 1:100</span>
+                <span class="chrome-hint chrome-hint-desktop">책상 호버: 말풍선 · 클릭: 상세 인스펙터</span>
+                <span class="chrome-hint chrome-hint-mobile">좌우 스와이프: 평면도 탐색 · 탭: 상세</span>
+              </div>
+
+              <div class="floorplan-viewport" id="floorplan-viewport">
+                <svg
+                  id="floorplan-svg"
+                  viewBox="0 0 1160 760"
+                  role="img"
+                  aria-label="EMPED 스튜디오 5구역 15석 인터랙티브 오피스 평면도"
+                ></svg>
+
+                <!-- Floating Developer Speech Bubble on Hover/Focus -->
+                <div class="speech-popover" id="speech-popover" hidden role="status">
+                  <div class="speech-head mono" id="speech-dept">00. 총괄디렉터</div>
+                  <p class="speech-text" id="speech-text"></p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Department Inspector Drawer -->
+            <aside class="inspector-drawer" id="inspector-drawer" aria-live="polite" aria-label="선택 부서 상세 정보">
+              <div class="inspector-topbar">
+                <span class="mono inspector-kicker">DESK INSPECTOR</span>
+                <div class="inspector-nav">
+                  <button type="button" class="step-btn mono" id="prev-desk-btn" aria-label="이전 부서">← PREV</button>
+                  <button type="button" class="step-btn mono" id="next-desk-btn" aria-label="다음 부서">NEXT →</button>
+                </div>
+              </div>
+
+              <div class="inspector-body" id="inspector-body">
+                <div class="insp-header-row">
+                  <span class="insp-num mono" id="insp-num">#00</span>
+                  <span class="insp-status-pill mono" id="insp-status-pill">
+                    <i class="led led-working" id="insp-status-led"></i>
+                    <span id="insp-status-label">WORKING</span>
+                  </span>
+                </div>
+
+                <h3 class="insp-title" id="insp-title">0. 총괄디렉터</h3>
+                <div class="insp-meta mono">
+                  <span id="insp-wing">COMMAND BRIDGE</span>
+                  <span id="insp-role">WAVE RELAY &amp; MERGE</span>
+                </div>
+
+                <blockquote class="insp-bubble" id="insp-bubble">
+                  “커밋은 내가 한 번에 묶는다. 파일 소유권 선 넘지 마!”
+                </blockquote>
+
+                <div class="insp-section">
+                  <h4 class="mono">CURRENT TASK // 현재 작업</h4>
+                  <p class="insp-task" id="insp-task"></p>
+                </div>
+
+                <div class="insp-section">
+                  <h4 class="mono">RECENT DELIVERABLES // 최근 성과</h4>
+                  <ul class="insp-list" id="insp-deliverables"></ul>
+                </div>
+
+                <div class="insp-section">
+                  <h4 class="mono">OWNED FILES // 독점 소유 파일</h4>
+                  <div class="insp-files mono" id="insp-files"></div>
+                </div>
+              </div>
+            </aside>
+          </div>
+
+          <!-- Quick Directory Strip (Accessible on Desktop & Thumb-friendly on 390px Mobile) -->
+          <div class="desk-roster-strip" aria-label="15석 빠른 선택 목록">
+            <div class="roster-strip-head mono">
+              <span>QUICK DESK INDEX (00–14)</span>
+              <span id="roster-filter-note">SHOWING ALL 15 SEATS</span>
+            </div>
+            <div class="desk-pills" id="desk-pills"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 03. Editorial Contact Sheet Gallery -->
+      <section class="gallery-section" id="gallery">
+        <div class="container">
+          <div class="section-head-split">
+            <div>
+              <p class="eyebrow mono">03 / CONTACT SHEET</p>
+              <h2 class="section-title">실제 엔진 구동 GPU 스크린샷</h2>
+            </div>
+            <p class="section-lead">
+              모형 렌더링이나 컨셉 아트가 아닌, Godot 4.7.2 <code>Forward+</code> 및 브라우저
+              <code>WebGL2</code>에서 직접 캡처한 무보정 실사 플레이 화면입니다. 클릭하면 크게 볼 수 있습니다.
+            </p>
+          </div>
+
+          <div class="contact-sheet-grid" id="contact-sheet-grid">
+            <article class="contact-card contact-card-featured">
+              <button
+                type="button"
+                class="contact-trigger"
+                data-gallery-index="0"
+                aria-label="01A 2.5배 거대 보스 레이드 확대 보기"
+              >
+                <div class="contact-bar mono">
+                  <span>FRAME 01A</span>
+                  <span>FORWARD+ · SKY ARENA</span>
+                </div>
+                <div class="contact-img-wrap">
+                  <img
+                    src="./assets/hero_boss_raid.jpg"
+                    alt="천공 콜로세움 2.5배 거대 보스 카이도우 레이드"
+                    loading="lazy"
+                    width="1280"
+                    height="720"
+                  />
+                </div>
+                <div class="contact-meta">
+                  <h3>2.5× 거대 보스 레이드 · 천공 콜로세움</h3>
+                  <p>기존 대비 +40% 확장된 천공 콜로세움 위에서 발동하는 대형 공격 텔레그래프와 1.35× 그로기 카운터 실전 장면.</p>
+                </div>
+              </button>
+            </article>
+
+            <article class="contact-card">
+              <button
+                type="button"
+                class="contact-trigger"
+                data-gallery-index="1"
+                aria-label="02A 네온 타워 옥상 페이즈 2 광폭화 확대 보기"
+              >
+                <div class="contact-bar mono">
+                  <span>FRAME 02A</span>
+                  <span>WEBGL2 · GL_COMPAT</span>
+                </div>
+                <div class="contact-img-wrap">
+                  <img
+                    src="./assets/rooftop_phase2.jpg"
+                    alt="네온 타워 옥상 보스 페이즈 2 광폭화 장판"
+                    loading="lazy"
+                    width="1280"
+                    height="720"
+                  />
+                </div>
+                <div class="contact-meta">
+                  <h3>네온 타워 옥상 · 페이즈 2 광폭화</h3>
+                  <p>HP 50% 이하 진입 시 어둠의 인도자 야스오 각성 &amp; 원형·직선 복합 장판 패턴 전개 (WebGL2 실측).</p>
+                </div>
+              </button>
+            </article>
+
+            <article class="contact-card">
+              <button
+                type="button"
+                class="contact-trigger"
+                data-gallery-index="2"
+                aria-label="03A 캐릭터 및 3D 무기 클로즈업 확대 보기"
+              >
+                <div class="contact-bar mono">
+                  <span>FRAME 03A</span>
+                  <span>7,480 TRIS · 18 GLB</span>
+                </div>
+                <div class="contact-img-wrap">
+                  <img
+                    src="./assets/hero_duel_compare.jpg"
+                    alt="사황 중력 해머와 백수 카이도우 3D 모델 클로즈업"
+                    loading="lazy"
+                    width="1280"
+                    height="720"
+                  />
+                </div>
+                <div class="contact-meta">
+                  <h3>유기체 리스컬핑 &amp; 3D 무기 클로즈업</h3>
+                  <p>로봇 마네킹을 탈피한 53본 7,480 tris 인체와 전용 얼굴 텍스처, 베벨 조각 3D 무기 매쉬 정합.</p>
+                </div>
+              </button>
+            </article>
+
+            <article class="contact-card">
+              <button
+                type="button"
+                class="contact-trigger"
+                data-gallery-index="3"
+                aria-label="04A PVE S랭크 토벌 정산 모달 확대 보기"
+              >
+                <div class="contact-bar mono">
+                  <span>FRAME 04A</span>
+                  <span>PVE REWARD · PITY +10</span>
+                </div>
+                <div class="contact-img-wrap">
+                  <img
+                    src="./assets/pve_reward_rank.jpg"
+                    alt="보스 토벌 S랭크 종합 스코어 및 보상 모달"
+                    loading="lazy"
+                    width="1280"
+                    height="720"
+                  />
+                </div>
+                <div class="contact-meta">
+                  <h3>S랭크 토벌 정산 &amp; 무파괴 성장</h3>
+                  <p>타임·피격·콤보·브레이크 정산 보상. 파밍한 강화석은 파괴 0% 천장 강화로 +10까지 안전 누적.</p>
+                </div>
+              </button>
+            </article>
+
+            <article class="contact-card">
+              <button
+                type="button"
+                class="contact-trigger"
+                data-gallery-index="4"
+                aria-label="05A Z 수동 3D 락온 레티클 확대 보기"
+              >
+                <div class="contact-bar mono">
+                  <span>FRAME 05A</span>
+                  <span>NO AUTO-AIM · Z-LOCK</span>
+                </div>
+                <div class="contact-img-wrap">
+                  <img
+                    src="./assets/combat_lockon.jpg"
+                    alt="오토에임 제거 후 Z 수동 락온 3D 레티클 표시"
+                    loading="lazy"
+                    width="1280"
+                    height="720"
+                  />
+                </div>
+                <div class="contact-meta">
+                  <h3>오토에임 폐기 · Z 수동 3D 락온 레티클</h3>
+                  <p>자석 자동 보정을 제거하고 Z 키를 누르는 동안만 발밑 링·머리 마커·조준 라인이 활성화됩니다.</p>
+                </div>
+              </button>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 04. Changelog & Controls Two-Up Editorial Band -->
+      <section class="log-controls-section" id="changelog">
+        <div class="container">
+          <div class="editorial-split">
+            <!-- Left: Sprint 39 -> 40 Changelog -->
+            <div class="log-column">
+              <p class="eyebrow mono">04 / CHANGELOG · SPRINT LOG</p>
+              <h2 class="section-title">개발 일지: Sprint 39 → 40</h2>
+              <p class="column-sub">
+                직접 두들겨 보고 불편했던 조작 버그와 3초 컷 난전 호흡부터 과감히 뜯어고쳤습니다.
+              </p>
+
+              <ol class="sprint-timeline">
+                <li class="sprint-entry is-current">
+                  <div class="sprint-tag mono">
+                    <span class="tag-badge tag-vermilion">SPRINT 40</span>
+                    <span>2026.12 · CURRENT WAVE</span>
+                  </div>
+                  <div class="sprint-body">
+                    <h3>조작 안정성 · 호흡 리밸런싱 · 2.5× 거대 보스 &amp; 오피스 통합</h3>
+                    <ul>
+                      <li>
+                        <strong>키난타 프리즈 P0 수정:</strong> 고속 연타 중 빈 <code>_active_move</code> 진입 시 굳던 현상 근절, 7종 상태머신 워치독 및 히트스톱 <code>0.24s</code> 상한·링버퍼 클램프 적용.
+                      </li>
+                      <li>
+                        <strong>피통 100 장기전 호흡 &amp; 맵 +40% 확장:</strong> 평타 <code>1.5~3</code> · 강타 <code>4~6.5</code> · 필살 <code>10.5~14</code> 화력 압축, <code>BASE_SPEED 5.5</code>, 아레나 면적 40% 확장으로 수싸움 복원.
+                      </li>
+                      <li>
+                        <strong>실력전 3종 세트:</strong> 오토에임 전면 제거 + <code>Z</code> 수동 3D 락온 레티클 도입, 5타 강제 다운(IPS)으로 무한콤보 차단, 각성 피격 충전·라운드 1회 제한.
+                      </li>
+                      <li>
+                        <strong>2.5× 거대 보스 &amp; 단일 용병 로드맵:</strong> PVE 보스 2.5배 거대화·페이즈 2 패턴화, 로스트사가식 「단일 용병 체제」 및 오리지널 신캐 10종 인큐베이팅 개시.
+                      </li>
+                    </ul>
+                  </div>
+                </li>
+
+                <li class="sprint-entry">
+                  <div class="sprint-tag mono">
+                    <span class="tag-badge">SPRINT 39</span>
+                    <span>BASELINE ecd51e2</span>
+                  </div>
+                  <div class="sprint-body">
+                    <h3>전신 3D 리스컬핑 · 24종 셰이더 · 6.8ms 최적화 · 3타겟 웹 배포</h3>
+                    <ul>
+                      <li>
+                        <strong>7,480 tris 유기체 바디:</strong> 로봇 마네킹 폐기 후 53본·89클립 호환 <code>base_fighter.glb</code>, 19종 전용 얼굴, 18종 3D 무기 <code>.glb</code> 완비.
+                      </li>
+                      <li>
+                        <strong>듀얼 렌더러 &amp; 타격감:</strong> PC <code>Forward+</code> 4× MSAA &amp; 웹 <code>WebGL2</code> 24종 커스텀 셰이더, <code>BladeTrail3D</code> 검기 리본·2프레임 임팩트 프레임.
+                      </li>
+                      <li>
+                        <strong>성능 &amp; 멀티플레이 검증:</strong> 4인 각성 난투 <code>6.8ms (60fps)</code> 통과, 무VPN 4자리 방코드 릴레이 및 8종 헤드리스 QA 전수 통과.
+                      </li>
+                    </ul>
+                  </div>
+                </li>
+              </ol>
+            </div>
+
+            <!-- Right: Authentic GetAmped Keyboard Controls -->
+            <div class="controls-column" id="controls">
+              <p class="eyebrow mono">05 / AUTHENTIC CONTROLS</p>
+              <h2 class="section-title">마우스 0% 정통 키보드 조작법</h2>
+              <p class="column-sub">
+                왼손 <code>Z · X · C · V</code>와 오른손 방향키만으로 대시·가드 반격·락온 필살기·낙법이 모두 연결됩니다.
+              </p>
+
+              <div class="controls-board">
+                <div class="keycap-cluster" aria-label="기본 조작 키 맵">
+                  <div class="cluster-box">
+                    <span class="cluster-label mono">LEFT HAND // ACTION</span>
+                    <div class="key-row">
+                      <kbd class="keycap key-accent">Z</kbd>
+                      <kbd class="keycap">X</kbd>
+                      <kbd class="keycap">C</kbd>
+                      <kbd class="keycap">V</kbd>
+                    </div>
+                    <div class="key-sub-row">
+                      <kbd class="keycap key-sm">Q 각성</kbd>
+                      <kbd class="keycap key-sm">F 잡기</kbd>
+                      <kbd class="keycap key-sm">Space 점프</kbd>
+                    </div>
+                  </div>
+                  <div class="cluster-box">
+                    <span class="cluster-label mono">RIGHT HAND // MOVE &amp; DASH</span>
+                    <div class="arrow-pad">
+                      <span></span><kbd class="keycap">↑</kbd><span></span>
+                      <kbd class="keycap">←</kbd><kbd class="keycap">↓</kbd><kbd class="keycap">→</kbd>
+                    </div>
+                    <span class="arrow-note mono">같은 방향 2연타 = DASH (D)</span>
+                  </div>
+                </div>
+
+                <table class="controls-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">입력 조합</th>
+                      <th scope="col">전투 동작</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><kbd>방향키 × 2</kbd> / <kbd>WASD</kbd></td>
+                      <td>8방향 이동 및 대시(<code>D</code>), <code>Shift</code> 보조 대시</td>
+                    </tr>
+                    <tr>
+                      <td><kbd>C</kbd> / <kbd>X</kbd></td>
+                      <td>약공격 연타(<code>C→C→C</code>) · 강공격 띄우기 · <kbd>X</kbd> 홀드 <strong>차지 가드 브레이크</strong></td>
+                    </tr>
+                    <tr>
+                      <td><kbd>X</kbd> + <kbd>C</kbd></td>
+                      <td>전방 180° 가드 · 피격 직후 <kbd>C</kbd>/<kbd>X</kbd> 입력 시 <strong>무적 가드 반격</strong></td>
+                    </tr>
+                    <tr>
+                      <td><kbd>Z</kbd> (유지) + <kbd>C</kbd>/<kbd>X</kbd>/<kbd>XC</kbd></td>
+                      <td>수동 3D 락온 조준 · 견제기(<code>Z+C</code>) · 중거리(<code>Z+X</code>) · 필살기(<code>Z+XC</code>)</td>
+                    </tr>
+                    <tr>
+                      <td><kbd>D</kbd>+<kbd>XC</kbd> / <kbd>V</kbd>+<kbd>XC</kbd></td>
+                      <td>대시 필살기(<code>D_x</code>) / 공중 급강하 필살기(<code>J_x</code>)</td>
+                    </tr>
+                    <tr>
+                      <td><kbd>V</kbd> / <kbd>Space</kbd> · <kbd>F</kbd> · <kbd>Q</kbd></td>
+                      <td>점프 &amp; 기상 <strong>낙법(Ukemi)</strong> · 가드 무시 잡기(<kbd>F</kbd>) · <strong>각성 변신(<kbd>Q</kbd>)</strong></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Studio Footer -->
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div class="footer-brand">
+            <div class="brand-lockup">
+              <span class="brand-mark" aria-hidden="true">
+                <span class="brand-mark-bar"></span>
+                <span class="brand-mark-dot"></span>
+              </span>
+              <span class="brand-name">EMPED STUDIO</span>
+            </div>
+            <p class="footer-note">
+              공동개발자 임정혁 · 우정원과 14개 AI 전문 부서가 만드는 GetAmped × Lost Saga 하이브리드 3D 난투 프로토타입입니다.
+              현재 로스터는 비영리 기술 검증용 프로토타입이며, 정식 공개·상용화 전 100% 오리지널 IP 용병으로 전환합니다.
+            </p>
+          </div>
+
+          <div class="footer-links-col">
+            <h3 class="mono">PLAY IN BROWSER (3 TARGETS)</h3>
+            <ul id="footer-mirror-list">
+              <li>
+                <a href="https://emped-team.github.io/emped/" target="_blank" rel="noopener">
+                  Official WebGL2 — emped-team.github.io/emped ↗
+                </a>
+              </li>
+              <li>
+                <a href="https://ljh-9809.github.io/emped-play/" target="_blank" rel="noopener">
+                  Mirror 1 — ljh-9809.github.io/emped-play ↗
+                </a>
+              </li>
+              <li>
+                <a href="https://jvngw0n.github.io/emped/" target="_blank" rel="noopener">
+                  Mirror 2 — jvngw0n.github.io/emped ↗
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div class="footer-links-col">
+            <h3 class="mono">STUDIO REPOSITORY</h3>
+            <ul>
+              <li>
+                <a id="footer-repo-link" href="https://github.com/emped-team/emped" target="_blank" rel="noopener">
+                  GitHub Source (emped-team/emped) ↗
+                </a>
+              </li>
+              <li><a href="#office">14-부서 실시간 오피스 배치도 ↑</a></li>
+              <li><a href="./data/studio_status.json" target="_blank" rel="noopener">studio_status.json 데이터 원본 ↗</a></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="footer-bottom mono">
+          <span>© 2026 EMPED STUDIO · PROTOTYPE BUILD</span>
+          <span>DEPT 14 // BRAND, WEB &amp; LIVE STUDIO DASHBOARD</span>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Lightbox Modal for Gallery -->
+    <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-labelledby="lightbox-title">
+      <div class="lightbox-backdrop" data-lightbox-close></div>
+      <div class="lightbox-panel">
+        <div class="lightbox-bar mono">
+          <span id="lightbox-frame">FRAME 01A</span>
+          <div class="lightbox-actions">
+            <button type="button" id="lightbox-prev" aria-label="이전 사진">← PREV</button>
+            <button type="button" id="lightbox-next" aria-label="다음 사진">NEXT →</button>
+            <button type="button" id="lightbox-close" data-lightbox-close aria-label="닫기">CLOSE [ESC]</button>
+          </div>
+        </div>
+        <figure class="lightbox-figure">
+          <img id="lightbox-img" src="" alt="" />
+          <figcaption>
+            <h3 id="lightbox-title"></h3>
+            <p id="lightbox-desc"></p>
+          </figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

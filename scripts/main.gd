@@ -57,6 +57,9 @@ var _pve_boss_fighter: EnemyAIFighter = null
 var _pve_boss_base_atk_mult: float = 1.0
 var _pve_boss_telegraph_cd: float = 2.6
 var _pve_telegraph_nodes: Dictionary = {}
+var _pve_enrage_visual: Dictionary = {}
+var _pve_counter_flash_timer: float = 0.0
+var _pve_counter_hint_cd: float = 0.0
 var _pve_reward_granted: bool = false
 var _pvp_reward_granted: bool = false
 var _pve_ko_lifesteal_pct: float = 0.0
@@ -86,6 +89,8 @@ func _ready() -> void:
 	pve.boss_stagger_recovered.connect(_on_pve_boss_stagger_recovered)
 	pve.boss_telegraph_started.connect(_on_pve_boss_telegraph_started)
 	pve.boss_telegraph_detonated.connect(_on_pve_boss_telegraph_detonated)
+	pve.boss_telegraph_interrupted.connect(_on_pve_boss_telegraph_interrupted)
+	pve.boss_enrage_completed.connect(_on_pve_boss_enrage_completed)
 	pve.boss_defeated.connect(_on_pve_boss_defeated)
 
 	var save_path := "user://emped_profile_headless_tmp.json" if DisplayServer.get_name() == "headless" else ProgressionManager.DEFAULT_SAVE_PATH
@@ -131,20 +136,35 @@ func _on_player_combo_metrics(count: int, _tag: String) -> void:
 		pve.record_combat_metrics(0.0, 0.0, count, 0)
 
 func _physics_process(delta: float) -> void:
+	if _pve_counter_flash_timer > 0.0:
+		_pve_counter_flash_timer = maxf(0.0, _pve_counter_flash_timer - delta)
+	if _pve_counter_hint_cd > 0.0:
+		_pve_counter_hint_cd = maxf(0.0, _pve_counter_hint_cd - delta)
 	if _is_pve_mode() and pve != null and pve.run_active and not _match_over and not _pve_awaiting_buff:
 		pve.record_combat_metrics(delta, 0.0, player._hit_combo_count, 0)
 		var bstate := pve.get_boss_state()
 		var b_enum := int(bstate.get("state", PveManager.BossState.INACTIVE))
 		if b_enum != PveManager.BossState.INACTIVE and b_enum != PveManager.BossState.DEFEATED:
-			var tick_res := pve.tick_boss(delta)
+			var tick_res := pve.tick_boss(delta, player.global_position)
 			bstate = tick_res["boss_state"]
+			b_enum = int(bstate.get("state", PveManager.BossState.INACTIVE))
 			_sync_pve_telegraph_visuals(bstate.get("telegraphs", []))
+			if b_enum == PveManager.BossState.PHASE_TRANSITION and not _pve_enrage_visual.is_empty() and is_instance_valid(_pve_boss_fighter):
+				VfxHelper.update_boss_enrage_windup(_pve_enrage_visual, _pve_boss_fighter.global_position, float(bstate.get("enrage_telegraph_ratio", 0.0)), delta)
+			elif b_enum != PveManager.BossState.PHASE_TRANSITION and not _pve_enrage_visual.is_empty():
+				_clear_pve_enrage_visual()
 			if is_instance_valid(_pve_boss_fighter) and not _pve_boss_fighter.is_dead_or_respawning:
 				if b_enum in [PveManager.BossState.PHASE_1, PveManager.BossState.PHASE_2]:
-					_pve_boss_telegraph_cd -= delta
-					if _pve_boss_telegraph_cd <= 0.0 and not (_pve_boss_fighter.state in [FighterBase.State.STUNNED, FighterBase.State.DOWNED]):
-						_pve_boss_telegraph_cd = 3.6 if bool(bstate.get("is_phase2", false)) else 4.6
-						pve.spawn_boss_telegraph(_pve_boss_fighter.global_position, player.global_position)
+					var has_live_tels := (not (bstate.get("telegraphs", []) as Array).is_empty()) or int(bstate.get("pending_telegraph_count", 0)) > 0
+					if not has_live_tels:
+						_pve_boss_telegraph_cd -= delta
+					if _pve_boss_telegraph_cd <= 0.0 and not has_live_tels and not (_pve_boss_fighter.state in [FighterBase.State.STUNNED, FighterBase.State.DOWNED]):
+						var is_roof := ArenaBuilder.current_stage == ArenaBuilder.StageId.ROOFTOP_RING
+						var hx: float = ArenaBuilder.ROOFTOP_HALF_X if is_roof else ArenaBuilder.ARENA_HALF_X
+						var hz: float = ArenaBuilder.ROOFTOP_HALF_Z if is_roof else ArenaBuilder.ARENA_HALF_Z
+						var pat_res := pve.start_boss_raid_pattern(_pve_boss_fighter.global_position, player.global_position, -1, hx, hz)
+						_pve_boss_fighter.begin_pve_raid_pattern(pat_res)
+						_pve_boss_telegraph_cd = 2.25 if bool(bstate.get("is_phase2", false)) else 3.05
 			if is_instance_valid(hud):
 				hud.refresh_pve_boss_hud()
 	if is_online_match and net.is_host():
@@ -202,9 +222,20 @@ func _clear_match_entities() -> void:
 	enemy_ai.net_peer_id = 0
 	enemy_ai.visible = true
 	enemy_ai.scale = Vector3.ONE
+	if enemy_ai.visual_root:
+		enemy_ai.visual_root.scale = Vector3.ONE
+		enemy_ai.visual_root.position = Vector3.ZERO
 	enemy_ai.boss_hit_hook = Callable()
+	enemy_ai.pve_managed_boss = false
+	enemy_ai.pve_enrage_windup_timer = 0.0
+	enemy_ai.pve_boss_is_staggered = false
+	enemy_ai.pve_boss_is_phase2 = false
+	enemy_ai.boss_scale_mult = 1.0
+	enemy_ai.cancel_pve_raid_pattern()
 	enemy_ai.reset_pve_modifiers(false)
 	enemy_ai.set_physics_process(true)
+	if camera_rig:
+		camera_rig.set_boss_scale_hint(1.0)
 
 func _mode_to_net_str(mode: GameMode) -> String:
 	match mode:
@@ -538,17 +569,24 @@ func _apply_online_start(pkt: Dictionary, host_authority: bool) -> void:
 
 func _place_and_bind_fighters(is_hq: bool, hud_local_fighter: FighterBase = null, run_spawner: bool = true) -> void:
 	var spawns: Array[Vector3] = [
-		Vector3(-4.2, 0.25, 0.0),
-		Vector3(4.2, 0.25, 0.0),
-		Vector3(-4.2, 0.25, -3.4),
-		Vector3(4.2, 0.25, 3.4),
+		Vector3(-4.8, 0.25, 0.0),
+		Vector3(4.8, 0.25, 0.0),
+		Vector3(-4.8, 0.25, -4.0),
+		Vector3(4.8, 0.25, 4.0),
 	]
-	if current_mode == GameMode.TEAM_2V2:
+	if current_mode == GameMode.FFA_4P:
 		spawns = [
-			Vector3(-4.5, 0.25, 2.0),
-			Vector3(-4.5, 0.25, -2.2),
-			Vector3(4.5, 0.25, 2.0),
-			Vector3(4.5, 0.25, -2.2),
+			Vector3(-6.2, 0.25, 4.2),
+			Vector3(6.2, 0.25, -4.2),
+			Vector3(-6.2, 0.25, -4.2),
+			Vector3(6.2, 0.25, 4.2),
+		]
+	elif current_mode == GameMode.TEAM_2V2:
+		spawns = [
+			Vector3(-5.8, 0.25, 3.0),
+			Vector3(-5.8, 0.25, -3.0),
+			Vector3(5.8, 0.25, 3.0),
+			Vector3(5.8, 0.25, -3.0),
 		]
 
 	for i in _all_fighters.size():
@@ -566,6 +604,7 @@ func _place_and_bind_fighters(is_hq: bool, hud_local_fighter: FighterBase = null
 	var local_f := hud_local_fighter if hud_local_fighter != null else player
 	_local_hud_fighter = local_f
 	_reset_awakening_tracking()
+	camera_rig.set_boss_scale_hint(1.0)
 	camera_rig.set_fighters(_all_fighters)
 	hud.bind_fighters_list(local_f, _all_fighters)
 	hud.reset_banners()
@@ -884,7 +923,7 @@ func _spawn_current_pve_wave() -> void:
 	_all_fighters.append(enemy_ai)
 
 	# Keep player stocks/HP across waves while resetting position cleanly for wave start
-	player.global_position = Vector3(-4.5, 0.25, 0.0)
+	player.global_position = Vector3(-5.2, 0.25, 0.0)
 	player.velocity = Vector3.ZERO
 	player.knockback_vel = Vector3.ZERO
 	player.facing_dir = Vector3.RIGHT
@@ -896,19 +935,29 @@ func _spawn_current_pve_wave() -> void:
 
 	enemy_ai.visible = true
 	enemy_ai.scale = Vector3.ONE
+	if enemy_ai.visual_root:
+		enemy_ai.visual_root.scale = Vector3.ONE
+		enemy_ai.visual_root.position = Vector3.ZERO
 	enemy_ai.team_id = 1
 	enemy_ai.boss_hit_hook = Callable()
+	enemy_ai.pve_managed_boss = false
+	enemy_ai.pve_enrage_windup_timer = 0.0
+	enemy_ai.pve_boss_is_staggered = false
+	enemy_ai.pve_boss_is_phase2 = false
+	enemy_ai.boss_scale_mult = 1.0
+	enemy_ai.cancel_pve_raid_pattern()
 	enemy_ai.reset_pve_modifiers(false)
 	enemy_ai.set_brain_mode(EnemyAIFighter.BrainMode.FIGHT)
 
+	var wave_boss_scale := 1.0
 	var enemies: Array = wave_data.get("enemies", [])
 	for idx in enemies.size():
 		var e: Dictionary = enemies[idx]
 		var e_name := str(e.get("name", "적 파이터"))
 		var st_id: CharacterStyleData.StyleId = e.get("style_id", CharacterStyleData.StyleId.BRAWLER)
 		var ac_id: CharacterStyleData.AccessoryId = e.get("accessory_id", CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
-		var spawn_pos: Vector3 = e.get("spawn_pos", Vector3(5.8, 1.5, 0.0))
-		var e_hp := float(e.get("hp", 90.0))
+		var spawn_pos: Vector3 = e.get("spawn_pos", Vector3(5.4, 0.35, 0.0))
+		var e_hp := float(e.get("hp", 50.0))
 		var e_atk := float(e.get("atk_mult", 1.0))
 		var e_diff_str := str(e.get("difficulty", "NORMAL")).to_upper()
 		var is_boss := bool(e.get("is_boss", false))
@@ -943,7 +992,7 @@ func _spawn_current_pve_wave() -> void:
 			ai_f.set_reaction_speed(1.0)
 		ai_f.set_boss_wave(3 if (is_boss or is_escort) else (2 if e_diff_str == "HARD" else 1))
 		ai_f.reset_for_match(spawn_pos, Vector3.LEFT)
-		ai_f.scale = Vector3.ONE * sc_mult
+		ai_f.scale = Vector3.ONE
 		ai_f.pve_atk_mult = e_atk
 		ai_f.max_hp = e_hp
 		ai_f.hp = e_hp
@@ -954,12 +1003,23 @@ func _spawn_current_pve_wave() -> void:
 		if is_boss:
 			_pve_boss_fighter = ai_f
 			_pve_boss_base_atk_mult = e_atk
-			_pve_boss_telegraph_cd = 2.6
+			_pve_boss_telegraph_cd = 1.8
+			ai_f.pve_managed_boss = true
+			ai_f.pve_enrage_windup_timer = 0.0
+			ai_f.pve_boss_is_staggered = false
 			ai_f.boss_hit_hook = Callable(self, "_on_pve_boss_hit")
 			var bstate := pve.get_boss_state()
 			if int(bstate.get("state", PveManager.BossState.INACTIVE)) != PveManager.BossState.INACTIVE:
 				ai_f.max_hp = float(bstate.get("max_hp", e_hp))
 				ai_f.hp = float(bstate.get("hp", e_hp))
+				wave_boss_scale = float(bstate.get("effective_boss_scale", sc_mult))
+			else:
+				wave_boss_scale = maxf(2.0, sc_mult)
+			var acc_col: Color = ai_f.accessory_cfg.get("color", Color(1.0, 0.28, 0.14))
+			ai_f.set_boss_giant_scale(wave_boss_scale, false, acc_col)
+		elif sc_mult > 1.05:
+			if ai_f.visual_root:
+				ai_f.visual_root.scale = Vector3.ONE * sc_mult
 
 	if enemies.is_empty():
 		enemy_ai.visible = false
@@ -975,6 +1035,7 @@ func _spawn_current_pve_wave() -> void:
 	item_spawner.set_enabled(items_enabled)
 	_local_hud_fighter = player
 	_reset_awakening_tracking()
+	camera_rig.set_boss_scale_hint(wave_boss_scale)
 	camera_rig.set_fighters(_all_fighters)
 	hud.bind_fighters_list(player, _all_fighters)
 	hud.reset_banners()
@@ -1073,6 +1134,16 @@ func _on_pve_boss_hit(hp_dmg: float, is_heavy: bool, is_guarding: bool) -> Dicti
 		return {"applied_damage": hp_dmg}
 	var stag := (hp_dmg * 0.18) if is_guarding else (hp_dmg * (1.20 if is_heavy else 0.72) * _pve_boss_break_mult)
 	var res := pve.apply_boss_hit(hp_dmg, stag, is_heavy)
+	if bool(res.get("telegraph_counter_hit", false)) and not bool(res.get("telegraph_interrupted", false)) and not bool(res.get("phase_changed", false)) and not bool(res.get("defeated", false)):
+		_pve_counter_flash_timer = 0.24
+		if _pve_counter_hint_cd <= 0.0 and is_instance_valid(_pve_boss_fighter):
+			_pve_counter_hint_cd = 0.35
+			var b_pos := _pve_boss_fighter.global_position
+			VfxHelper.spawn_hit_sparks(effects_node, b_pos + Vector3(0.0, 1.1, 0.0), Color(1.0, 0.88, 0.22), 10, 2.8, 0.22)
+			VfxHelper.spawn_floating_text(effects_node, b_pos + Vector3(0.0, 2.45, 0.0), "COUNTER ×1.35!", Color(1.0, 0.88, 0.22), 0.85)
+			SfxHelper.play(effects_node, "hit_counter", -5.0, 1.12)
+			if camera_rig and is_instance_valid(player):
+				camera_rig.punch_impact(b_pos - player.global_position, 0.65)
 	if is_instance_valid(hud):
 		hud.refresh_pve_boss_hud()
 	return res
@@ -1092,6 +1163,18 @@ func _handle_pve_wave_cleared(gen: int) -> void:
 	if not has_next:
 		_match_over = true
 		challenge_score += player.stocks * 400
+		var boss_won := pve != null and pve.is_boss_defeated()
+		var burst_pos := _pve_boss_fighter.global_position if is_instance_valid(_pve_boss_fighter) else (player.global_position if is_instance_valid(player) else Vector3.ZERO)
+		VfxHelper.spawn_burst(effects_node, burst_pos + Vector3(0.0, 1.0, 0.0), Color(1.0, 0.86, 0.22), 0.6, 5.8, 0.42)
+		VfxHelper.spawn_shockwave_ring(effects_node, burst_pos + Vector3(0.0, 0.18, 0.0), Color(1.0, 0.86, 0.22), 0.5, 7.2, 0.40)
+		VfxHelper.spawn_haki_lightning(effects_node, burst_pos + Vector3(0.0, 1.1, 0.0), 4.8, 8, 0.48)
+		SfxHelper.play(effects_node, "pve_victory", -2.0)
+		if camera_rig:
+			camera_rig.trigger_slowmo(0.20, 0.30)
+			camera_rig.trigger_impact_frame(2, Color(1.0, 0.88, 0.22), 0.34)
+			camera_rig.kick_fov(4.5, 0.28)
+		if is_instance_valid(hud):
+			hud.show_ko_stamp("BOSS CLEAR!!" if boss_won else "VICTORY!!", GameHUD.COL_GOLD, "전투 승리!!  //  결과 정산 중...", 1.2)
 		get_tree().create_timer(1.1).timeout.connect(func() -> void:
 			if gen == _match_generation and pve != null and pve.run_active:
 				pve.finish_run(true)
@@ -1158,10 +1241,35 @@ func _on_pve_run_completed(summary: Dictionary) -> void:
 	if is_instance_valid(hud):
 		hud.show_pve_result_modal(summary, reward_res)
 
-func _on_pve_boss_phase_changed(_new_phase: int, _awakening_form: String, awakening_title: String) -> void:
-	_clear_pve_telegraph_visuals()
+func _on_pve_boss_phase_changed(_new_phase: int, _awakening_form: String, _awakening_title: String) -> void:
+	_clear_pve_attack_telegraph_visuals()
+	_clear_pve_enrage_visual()
+	var bstate := pve.get_boss_state() if pve != null else {}
+	var dur := float(bstate.get("transition_duration", PveManager.PHASE_TRANSITION_DURATION))
+	var rad := float(bstate.get("enrage_radius", 7.0))
 	if is_instance_valid(_pve_boss_fighter) and not _pve_boss_fighter.is_dead_or_respawning:
-		_pve_boss_fighter.invincible_timer = maxf(_pve_boss_fighter.invincible_timer, PveManager.PHASE_TRANSITION_DURATION)
+		_pve_boss_fighter.cancel_pve_raid_pattern()
+		_pve_boss_fighter.pve_boss_is_staggered = false
+		_pve_boss_fighter.invincible_timer = maxf(_pve_boss_fighter.invincible_timer, dur)
+		_pve_boss_fighter.pve_enrage_windup_timer = dur
+		_pve_boss_fighter.state = FighterBase.State.IDLE
+		_pve_boss_fighter._active_move = {}
+		_pve_boss_fighter._special_mode = ""
+		_pve_boss_fighter.guard_shield.visible = false
+		var bpos := _pve_boss_fighter.global_position
+		_pve_enrage_visual = VfxHelper.spawn_boss_enrage_windup(effects_node, bpos, rad, Color(0.98, 0.18, 0.16))
+		VfxHelper.spawn_floating_text(effects_node, bpos + Vector3(0.0, 3.8, 0.0), "⚠ 거대 보스 광폭화 예고!", Color(1.0, 0.36, 0.18), 1.45)
+		SfxHelper.play(effects_node, "boss_enrage_warn", -2.0)
+		if camera_rig:
+			camera_rig.trigger_boss_dramatic_beat(bpos, 0.28, 0.14, -4.6, 0.42, 0.55, 0.58)
+	if is_instance_valid(hud):
+		hud.refresh_pve_boss_hud()
+
+func _on_pve_boss_enrage_completed(_awakening_form: String, awakening_title: String) -> void:
+	_clear_pve_enrage_visual()
+	if is_instance_valid(_pve_boss_fighter) and not _pve_boss_fighter.is_dead_or_respawning:
+		_pve_boss_fighter.pve_enrage_windup_timer = 0.0
+		_pve_boss_fighter.pve_boss_is_staggered = false
 		_pve_boss_fighter._ai_stage1_awakened_this_stock = true
 		_pve_boss_fighter.awakening_gauge = 100.0
 		if not _pve_boss_fighter.is_awakened:
@@ -1170,29 +1278,91 @@ func _on_pve_boss_phase_changed(_new_phase: int, _awakening_form: String, awaken
 				_pve_boss_fighter._active_move = {}
 				_pve_boss_fighter._special_mode = ""
 			_pve_boss_fighter.try_activate_awakening()
-		_pve_boss_fighter.pve_atk_mult = _pve_boss_base_atk_mult * float(pve.get_boss_state().get("atk_mult", 1.18))
+		var bstate := pve.get_boss_state() if pve != null else {}
+		_pve_boss_fighter.pve_atk_mult = _pve_boss_base_atk_mult * float(bstate.get("atk_mult", 1.16))
+		var col := Color(1.0, 0.30, 0.12)
+		var eff_sc := float(bstate.get("effective_boss_scale", 2.65))
+		_pve_boss_fighter.set_boss_giant_scale(eff_sc, true, col)
+		_pve_boss_telegraph_cd = 1.25
+
+		var bpos := _pve_boss_fighter.global_position
+		var rad := float(bstate.get("enrage_radius", 7.0))
+		var dmg := float(bstate.get("enrage_damage", 15.0))
+		var kb := float(bstate.get("enrage_kb", 14.5))
+
+		VfxHelper.spawn_flame_pillar(effects_node, bpos, 7.8, 2.5, col, 0.68)
+		VfxHelper.spawn_shockwave_ring(effects_node, bpos + Vector3(0.0, 0.22, 0.0), col, 0.8, rad * 1.25, 0.45)
+		VfxHelper.spawn_haki_lightning(effects_node, bpos + Vector3(0.0, 1.4, 0.0), rad * 0.95, 10, 0.56)
+		VfxHelper.spawn_burst(effects_node, bpos + Vector3(0.0, 1.3, 0.0), col, 0.7, rad * 0.78, 0.36)
+		VfxHelper.spawn_anime_impact_frame(effects_node, col, 0.060)
+		SfxHelper.play(effects_node, "boss_enrage_burst", -1.5)
+		if camera_rig:
+			camera_rig.set_boss_scale_hint(eff_sc)
+			var punch_d := (player.global_position - bpos) if is_instance_valid(player) else Vector3.LEFT
+			camera_rig.punch_impact(punch_d, 1.65)
+			camera_rig.kick_fov(5.5, 0.24)
+			camera_rig.trigger_impact_frame(2, col, 0.30)
+			camera_rig.add_shake(0.95)
+
+		# Shockwave Knockback / Evasion Check
+		for f in _all_fighters:
+			if not is_instance_valid(f) or f.is_dead_or_respawning or f.team_id == 1:
+				continue
+			if absf(f.global_position.y - bpos.y) > 2.6:
+				if f == player:
+					VfxHelper.spawn_floating_text(effects_node, f.global_position + Vector3(0.0, 2.2, 0.0), "EVADE!!", Color(0.35, 0.96, 1.0), 1.05)
+				continue
+			var rel := f.global_position - bpos
+			rel.y = 0.0
+			var dist := rel.length()
+			if dist <= rad:
+				var kb_d := rel.normalized() if dist > 0.05 else Vector3.LEFT
+				var norm_enr_dmg := dmg / maxf(_pve_boss_fighter.get_str_mult(), 0.75)
+				f.receive_hit(_pve_boss_fighter, norm_enr_dmg, kb_d, kb, 5.2, 0.65, col, false, false, false, false, 8.0, true)
+			elif f == player and dist <= rad + 3.4:
+				VfxHelper.spawn_floating_text(effects_node, f.global_position + Vector3(0.0, 2.2, 0.0), "EVADE!!", Color(0.35, 0.96, 1.0), 1.05)
+
 		if is_instance_valid(hud):
 			hud.show_awakening_cutin(awakening_title, Color(1.0, 0.36, 0.14), _pve_boss_fighter.fighter_name)
 			hud.refresh_pve_boss_hud()
+
+func _on_pve_boss_telegraph_interrupted(_interrupted_telegraphs: Array) -> void:
+	_clear_pve_attack_telegraph_visuals()
+	_pve_counter_flash_timer = 0.0
+	if is_instance_valid(_pve_boss_fighter) and not _pve_boss_fighter.is_dead_or_respawning:
+		_pve_boss_fighter.cancel_pve_raid_pattern()
+		var bpos := _pve_boss_fighter.global_position
+		VfxHelper.spawn_counter_break_burst(effects_node, bpos)
+		SfxHelper.play(effects_node, "counter_break", -1.5)
 		if camera_rig:
-			camera_rig.add_shake(0.95)
+			var hit_d := (bpos - player.global_position) if is_instance_valid(player) else Vector3.RIGHT
+			camera_rig.punch_impact(hit_d, 1.50)
+			camera_rig.kick_fov(-4.2, 0.22)
+			camera_rig.trigger_slowmo(0.22, 0.16)
+			camera_rig.trigger_impact_frame(2, Color(1.0, 0.88, 0.22), 0.26)
+	if is_instance_valid(hud):
+		hud.show_event_banner("COUNTER BREAK!! 패턴 저지 · 1.65배 폭딜!", 1.85, Color(1.0, 0.88, 0.20))
 
 func _on_pve_boss_staggered(duration_sec: float, _stagger_damage_mult: float) -> void:
-	_clear_pve_telegraph_visuals()
+	_clear_pve_attack_telegraph_visuals()
 	if is_instance_valid(_pve_boss_fighter) and not _pve_boss_fighter.is_dead_or_respawning:
+		_pve_boss_fighter.cancel_pve_raid_pattern()
+		_pve_boss_fighter.pve_boss_is_staggered = true
 		_pve_boss_fighter.state = FighterBase.State.STUNNED
 		_pve_boss_fighter._hitstun_timer = duration_sec
 		_pve_boss_fighter._active_move = {}
 		_pve_boss_fighter._special_mode = ""
 		_pve_boss_fighter.guard_shield.visible = false
-		VfxHelper.spawn_shockwave_ring(effects_node, _pve_boss_fighter.global_position + Vector3(0.0, 0.8, 0.0), Color(1.0, 0.82, 0.16), 0.5, 5.2, 0.32)
-		VfxHelper.spawn_floating_text(effects_node, _pve_boss_fighter.global_position + Vector3(0.0, 2.6, 0.0), "GROGGY BREAK!! 1.65x", Color(1.0, 0.84, 0.16), 1.35)
+		VfxHelper.spawn_shockwave_ring(effects_node, _pve_boss_fighter.global_position + Vector3(0.0, 0.8, 0.0), Color(1.0, 0.82, 0.16), 0.6, 6.2, 0.34)
+		VfxHelper.spawn_floating_text(effects_node, _pve_boss_fighter.global_position + Vector3(0.0, 3.6, 0.0), "GROGGY BREAK!! 1.65x", Color(1.0, 0.84, 0.16), 1.45)
 		SfxHelper.play(effects_node, "guard_break", -2.5)
 	if is_instance_valid(hud):
 		hud.show_event_banner("BOSS GROGGY BREAK!! 1.65배 폭딜 찬스!", 1.8, Color(1.0, 0.82, 0.16))
 		hud.refresh_pve_boss_hud()
 
 func _on_pve_boss_stagger_recovered(_new_max_stagger: float) -> void:
+	if is_instance_valid(_pve_boss_fighter):
+		_pve_boss_fighter.pve_boss_is_staggered = false
 	if is_instance_valid(hud):
 		hud.refresh_pve_boss_hud()
 
@@ -1207,61 +1377,13 @@ func _on_pve_boss_telegraph_started(tel: Dictionary) -> void:
 	var uid := int(tel.get("uid", 0))
 	if uid <= 0 or _pve_telegraph_nodes.has(uid):
 		return
-	var shape := str(tel.get("shape", "circle"))
-	var origin: Vector3 = tel.get("origin", Vector3.ZERO)
-	var col: Color = tel.get("color", Color(1.0, 0.25, 0.12))
-	var root := Node3D.new()
-	root.name = "BossTelegraph_%d" % uid
-	effects_node.add_child(root)
-	root.global_position = Vector3(origin.x, maxf(origin.y, 0.0) + 0.075, origin.z)
-
-	if shape == "line":
-		var dir: Vector3 = tel.get("dir", Vector3.LEFT)
-		var len_m := maxf(1.0, float(tel.get("length", 10.0)))
-		var wid_m := maxf(0.8, float(tel.get("width", 2.2)))
-		root.rotation.y = atan2(dir.x, dir.z)
-		var bg_mesh := MeshInstance3D.new()
-		bg_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var pm := PlaneMesh.new()
-		pm.size = Vector2(wid_m, len_m)
-		bg_mesh.mesh = pm
-		bg_mesh.position = Vector3(0.0, 0.0, len_m * 0.5)
-		var bg_mat := StandardMaterial3D.new()
-		bg_mat.albedo_color = Color(col.r, col.g, col.b, 0.24)
-		bg_mat.emission_enabled = true
-		bg_mat.emission = col
-		bg_mat.emission_energy_multiplier = 1.4
-		bg_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		bg_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		bg_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		bg_mesh.material_override = bg_mat
-		root.add_child(bg_mesh)
-
-		var fill_mesh := MeshInstance3D.new()
-		fill_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		fill_mesh.mesh = pm
-		fill_mesh.position = Vector3(0.0, 0.01, len_m * 0.5)
-		fill_mesh.scale = Vector3(1.0, 1.0, 0.05)
-		var fill_mat := bg_mat.duplicate() as StandardMaterial3D
-		fill_mat.albedo_color = Color(col.r, col.g, col.b, 0.58)
-		fill_mat.emission_energy_multiplier = 2.4
-		fill_mesh.material_override = fill_mat
-		root.add_child(fill_mesh)
-		_pve_telegraph_nodes[uid] = {"root": root, "fill": fill_mesh, "len": len_m, "shape": shape}
-	else:
-		var rad := maxf(1.0, float(tel.get("radius", 3.5)))
-		var mi := MeshInstance3D.new()
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var pm := PlaneMesh.new()
-		pm.size = Vector2(rad * 2.0, rad * 2.0)
-		mi.mesh = pm
-		var mat := VfxHelper._make_ground_decal_mat(0, col, Color(0.08, 0.03, 0.03), 2.8)
-		mi.material_override = mat
-		root.add_child(mi)
-		_pve_telegraph_nodes[uid] = {"root": root, "mat": mat, "shape": shape}
+	var entry := VfxHelper.create_pve_telegraph_visual(effects_node, tel)
+	if not entry.is_empty():
+		_pve_telegraph_nodes[uid] = entry
 
 func _sync_pve_telegraph_visuals(active_tels: Array) -> void:
 	var live_uids := {}
+	var flash_override := 1.0 if _pve_counter_flash_timer > 0.0 else -1.0
 	for t in active_tels:
 		if not (t is Dictionary):
 			continue
@@ -1271,33 +1393,30 @@ func _sync_pve_telegraph_visuals(active_tels: Array) -> void:
 			_on_pve_boss_telegraph_started(t)
 		var entry: Dictionary = _pve_telegraph_nodes.get(uid, {})
 		var prog := clampf(float(t.get("progress", 0.0)), 0.02, 1.0)
-		if entry.has("mat") and is_instance_valid(entry["mat"]):
-			(entry["mat"] as ShaderMaterial).set_shader_parameter("progress", prog)
-		elif entry.has("fill") and is_instance_valid(entry["fill"]):
-			var fm: MeshInstance3D = entry["fill"]
-			var lm := float(entry.get("len", 10.0))
-			fm.scale = Vector3(1.0, 1.0, prog)
-			fm.position.z = lm * prog * 0.5
+		VfxHelper.update_pve_telegraph_visual(entry, prog, flash_override)
 	for uid in _pve_telegraph_nodes.keys():
 		if not live_uids.has(uid):
-			var r: Node = _pve_telegraph_nodes[uid].get("root", null)
-			if is_instance_valid(r):
-				r.queue_free()
+			VfxHelper.recycle_pve_telegraph_visual(_pve_telegraph_nodes[uid])
 			_pve_telegraph_nodes.erase(uid)
 
-func _clear_pve_telegraph_visuals() -> void:
+func _clear_pve_attack_telegraph_visuals() -> void:
 	for uid in _pve_telegraph_nodes.keys():
-		var r: Node = _pve_telegraph_nodes[uid].get("root", null)
-		if is_instance_valid(r):
-			r.queue_free()
+		VfxHelper.recycle_pve_telegraph_visual(_pve_telegraph_nodes[uid])
 	_pve_telegraph_nodes.clear()
+
+func _clear_pve_enrage_visual() -> void:
+	if not _pve_enrage_visual.is_empty():
+		VfxHelper.recycle_boss_enrage_windup(_pve_enrage_visual)
+		_pve_enrage_visual.clear()
+
+func _clear_pve_telegraph_visuals() -> void:
+	_clear_pve_attack_telegraph_visuals()
+	_clear_pve_enrage_visual()
 
 func _on_pve_boss_telegraph_detonated(tel: Dictionary) -> void:
 	var uid := int(tel.get("uid", 0))
 	if _pve_telegraph_nodes.has(uid):
-		var r: Node = _pve_telegraph_nodes[uid].get("root", null)
-		if is_instance_valid(r):
-			r.queue_free()
+		VfxHelper.recycle_pve_telegraph_visual(_pve_telegraph_nodes[uid])
 		_pve_telegraph_nodes.erase(uid)
 
 	var origin: Vector3 = tel.get("origin", Vector3.ZERO)
@@ -1311,10 +1430,26 @@ func _on_pve_boss_telegraph_detonated(tel: Dictionary) -> void:
 		dir = Vector3.LEFT
 
 	var fx_pos := origin + (dir * (len_m * 0.5) if shape == "line" else Vector3.ZERO)
-	VfxHelper.spawn_burst(effects_node, fx_pos + Vector3(0.0, 0.5, 0.0), col, 0.55, maxf(rad, 3.5) * 1.15, 0.32)
-	VfxHelper.spawn_shockwave_ring(effects_node, origin + Vector3(0.0, 0.14, 0.0), col, 0.5, maxf(rad, 4.5), 0.28)
+	var pat_tag := str(tel.get("pattern", ""))
+	if shape == "line":
+		VfxHelper.spawn_energy_beam(effects_node, origin + Vector3(0.0, 0.95, 0.0), dir, len_m, wid_m * 0.36, col.lightened(0.35), col, 0.36)
+	elif shape == "cone":
+		VfxHelper.spawn_slash_arc(effects_node, origin + Vector3(0.0, 1.35, 0.0) + dir * (rad * 0.25), dir, col, Vector3(rad * 0.65, 0.45, 1.0), 0.34, 14.0)
+		VfxHelper.spawn_slash_arc(effects_node, origin + Vector3(0.0, 1.85, 0.0) + dir * (rad * 0.30), dir, col.lightened(0.30), Vector3(rad * 0.58, 0.40, 1.0), 0.32, -16.0)
+		VfxHelper.spawn_shockwave_ring(effects_node, origin + dir * (rad * 0.45) + Vector3(0.0, 0.20, 0.0), col, 0.8, rad * 0.72, 0.32)
+	elif shape == "ring":
+		VfxHelper.spawn_shockwave_ring(effects_node, origin + Vector3(0.0, 0.22, 0.0), col, maxf(rad * 0.32, 1.5), rad * 1.05, 0.42)
+		VfxHelper.spawn_flame_pillar(effects_node, origin, 6.2, 2.2, col, 0.45)
+	else:
+		var is_leap := (pat_tag == "LEAP_SLAM")
+		VfxHelper.spawn_burst(effects_node, fx_pos + Vector3(0.0, 0.65, 0.0), col, 0.65, maxf(rad, 3.8) * 1.18, 0.36)
+		VfxHelper.spawn_shockwave_ring(effects_node, origin + Vector3(0.0, 0.16, 0.0), col, 0.6, maxf(rad, 4.8) * (1.18 if is_leap else 1.02), 0.36)
+		if is_leap:
+			VfxHelper.spawn_dust(effects_node, origin + Vector3(0.0, 0.25, 0.0), 8)
+	SfxHelper.play(effects_node, "boss_telegraph_boom", -2.5)
 	if camera_rig:
-		camera_rig.add_shake(0.50)
+		camera_rig.add_shake(0.76 if (pat_tag == "LEAP_SLAM" or shape == "ring") else 0.56)
+		camera_rig.punch_impact(dir, 0.95 if (pat_tag == "LEAP_SLAM" or shape == "cone") else 0.72)
 
 	if not is_instance_valid(_pve_boss_fighter) or _pve_boss_fighter.is_dead_or_respawning:
 		return
@@ -1340,7 +1475,8 @@ func _on_pve_boss_telegraph_detonated(tel: Dictionary) -> void:
 			hit = dist <= rad and (dist < 0.5 or dir.dot(rel / dist) >= 0.35)
 		if hit:
 			var kb_d := rel.normalized() if dist > 0.05 else dir
-			f.receive_hit(_pve_boss_fighter, float(tel.get("damage", 22.0)), kb_d, float(tel.get("kb_horiz", 13.0)), 4.6, 0.65, col, false, false, false, false, 8.0, true)
+			var norm_tel_dmg := float(tel.get("damage", 13.0)) / maxf(_pve_boss_fighter.get_str_mult(), 0.75)
+			f.receive_hit(_pve_boss_fighter, norm_tel_dmg, kb_d, float(tel.get("kb_horiz", 13.0)), 4.6, 0.65, col, false, false, false, false, 8.0, true)
 
 func _evaluate_match_winner() -> Dictionary:
 	if current_mode == GameMode.TEAM_2V2:
@@ -1390,6 +1526,7 @@ func _start_shader_warmup_pass() -> void:
 		VfxHelper.ELEMENT_SHADER,
 		VfxHelper.HAKI_SHADER,
 		VfxHelper.GROUND_DECAL_SHADER,
+		VfxHelper.PVE_TELEGRAPH_SHADER,
 		VfxHelper.CEL_SMOKE_SHADER,
 		VfxHelper.STARBURST_SHADER,
 		ArenaBuilder.FLOOR_SHADER,

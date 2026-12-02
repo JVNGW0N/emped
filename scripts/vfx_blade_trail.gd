@@ -112,10 +112,12 @@ func begin_trail(
 
 ## Appends a world-space (base, tip) sample along the swinging blade or limb.
 func push_sample(base_world: Vector3, tip_world: Vector3) -> void:
-	if not _emitting:
+	if not _emitting or _imm == null or _mat == null:
 		return
 	if not (base_world.is_finite() and tip_world.is_finite()):
 		return
+	_head = posmod(_head, MAX_SAMPLES)
+	_count = clampi(_count, 0, MAX_SAMPLES)
 
 	if _count > 0:
 		var last_idx := (_head + _count - 1) % MAX_SAMPLES
@@ -148,11 +150,14 @@ func clear_trail() -> void:
 	_emitting = false
 	_head = 0
 	_count = 0
-	_imm.clear_surfaces()
+	if _imm != null:
+		_imm.clear_surfaces()
 	visible = false
 
 ## Advances sample lifetimes, prunes expired segments, and rebuilds the smoothed ribbon mesh.
 func tick(dt: float) -> void:
+	if not is_finite(dt) or dt < 0.0:
+		return
 	_last_manual_tick_frame = int(Engine.get_process_frames())
 	_manual_tick_grace = 0.08
 	_step_trail(dt)
@@ -173,11 +178,15 @@ func _process(delta: float) -> void:
 	_step_trail(delta)
 
 func _step_trail(dt: float) -> void:
+	if _imm == null or _mat == null:
+		return
+	_head = posmod(_head, MAX_SAMPLES)
+	_count = clampi(_count, 0, MAX_SAMPLES)
 	if _count <= 0:
 		visible = false
 		return
 
-	if dt > 0.0:
+	if is_finite(dt) and dt > 0.0:
 		for i in _count:
 			var idx := (_head + i) % MAX_SAMPLES
 			_ages[idx] += dt
@@ -193,7 +202,7 @@ func _step_trail(dt: float) -> void:
 
 	if not _emitting:
 		var newest_idx := (_head + _count - 1) % MAX_SAMPLES
-		var fade_frac := clampf(_ages[newest_idx] / _max_life, 0.0, 1.0)
+		var fade_frac := clampf(_ages[newest_idx] / maxf(_max_life, 0.001), 0.0, 1.0)
 		_mat.set_shader_parameter("progress", fade_frac * 0.85)
 	else:
 		_mat.set_shader_parameter("progress", 0.0)
@@ -201,7 +210,9 @@ func _step_trail(dt: float) -> void:
 	_rebuild_mesh()
 
 func _ring_idx(offset: int) -> int:
-	return (_head + clampi(offset, 0, _count - 1)) % MAX_SAMPLES
+	if _count <= 0:
+		return 0
+	return (posmod(_head, MAX_SAMPLES) + clampi(offset, 0, _count - 1)) % MAX_SAMPLES
 
 static func _catmull_rom(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) -> Vector3:
 	var t2 := t * t
@@ -214,7 +225,10 @@ static func _catmull_rom(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: 
 	)
 
 func _rebuild_mesh() -> void:
+	if _imm == null or _mat == null:
+		return
 	_imm.clear_surfaces()
+	_count = clampi(_count, 0, MAX_SAMPLES)
 	if _count < 2:
 		visible = false
 		return
@@ -224,7 +238,9 @@ func _rebuild_mesh() -> void:
 
 	_imm.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, _mat)
 	var seg_count := _count - 1
-	var inv_segs := 1.0 / float(seg_count)
+	var inv_segs := 1.0 / float(maxi(seg_count, 1))
+	var safe_max_life := maxf(_max_life, 0.001)
+	var emitted_verts := 0
 
 	for i in seg_count:
 		var i1 := _ring_idx(i)
@@ -233,6 +249,8 @@ func _rebuild_mesh() -> void:
 		var b2 := _bases[i2]
 		var t1 := _tips[i1]
 		var t2 := _tips[i2]
+		if not (b1.is_finite() and b2.is_finite() and t1.is_finite() and t2.is_finite()):
+			continue
 		var a1 := _ages[i1]
 		var a2 := _ages[i2]
 
@@ -240,6 +258,11 @@ func _rebuild_mesh() -> void:
 		var t0 := (t1 * 2.0 - t2) if i == 0 else _tips[_ring_idx(i - 1)]
 		var b3 := (b2 * 2.0 - b1) if i == seg_count - 1 else _bases[_ring_idx(i + 2)]
 		var t3 := (t2 * 2.0 - t1) if i == seg_count - 1 else _tips[_ring_idx(i + 2)]
+		if not (b0.is_finite() and t0.is_finite() and b3.is_finite() and t3.is_finite()):
+			b0 = b1
+			t0 = t1
+			b3 = b2
+			t3 = t2
 
 		var large_jump := t1.distance_squared_to(t2) > 25.0 or b1.distance_squared_to(b2) > 25.0
 		var end_step := SUBDIV_PER_SEG if i == seg_count - 1 else SUBDIV_PER_SEG - 1
@@ -258,7 +281,7 @@ func _rebuild_mesh() -> void:
 				t_pt = _catmull_rom(t0, t1, t2, t3, sub_t)
 
 			var age_here := lerpf(a1, a2, sub_t)
-			var life_ratio := clampf(age_here / _max_life, 0.0, 1.0)
+			var life_ratio := clampf(age_here / safe_max_life, 0.0, 1.0)
 			var u_taper := pow(u, 0.90)
 			var life_taper := 1.0 - pow(life_ratio, 2.0) * 0.65
 			var eff_width := clampf(u_taper * life_taper, 0.04, 1.0) * _width_scale
@@ -268,11 +291,18 @@ func _rebuild_mesh() -> void:
 				span = Vector3(0.0, 0.14, 0.0)
 			var final_tip := t_pt
 			var final_base := t_pt - span * eff_width
+			if not (final_base.is_finite() and final_tip.is_finite()):
+				continue
 
 			_imm.surface_set_uv(Vector2(u, 0.0))
 			_imm.surface_add_vertex(final_base)
 			_imm.surface_set_uv(Vector2(u, 1.0))
 			_imm.surface_add_vertex(final_tip)
+			emitted_verts += 2
 
 	_imm.surface_end()
-	visible = true
+	if emitted_verts < 4:
+		_imm.clear_surfaces()
+		visible = false
+	else:
+		visible = true

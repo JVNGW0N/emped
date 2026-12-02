@@ -5,6 +5,7 @@ const SLASH_SHADER := preload("res://shaders/vfx_slash.gdshader")
 const ELEMENT_SHADER := preload("res://shaders/vfx_element.gdshader")
 const HAKI_SHADER := preload("res://shaders/vfx_haki_lightning.gdshader")
 const GROUND_DECAL_SHADER := preload("res://shaders/vfx_ground_decal.gdshader")
+const PVE_TELEGRAPH_SHADER := preload("res://shaders/vfx_pve_telegraph.gdshader")
 const CEL_SMOKE_SHADER := preload("res://shaders/vfx_cel_smoke.gdshader")
 const STARBURST_SHADER := preload("res://shaders/vfx_starburst.gdshader")
 const IMPACT_FRAME_SHADER := preload("res://shaders/vfx_impact_frame.gdshader")
@@ -47,6 +48,8 @@ static var _pool_dust: Array[Dictionary] = []
 static var _pool_afterimage: Array[Dictionary] = []
 static var _pool_dash_ghost: Array[Dictionary] = []
 static var _pool_telegraph: Array[Dictionary] = []
+static var _pool_pve_telegraph: Array[Dictionary] = []
+static var _pool_enrage_windup: Array[Dictionary] = []
 static var _pool_decal: Array[Dictionary] = []
 static var _pool_haki: Array[Dictionary] = []
 static var _pool_flame_pillar: Array[Dictionary] = []
@@ -86,6 +89,8 @@ static func cleanup_pools(from_tree_exit: bool = false) -> void:
 	_free_pool_list(_pool_afterimage, "mi")
 	_free_pool_list(_pool_dash_ghost, "root")
 	_free_pool_list(_pool_telegraph, "mi")
+	_free_pool_list(_pool_pve_telegraph, "root")
+	_free_pool_list(_pool_enrage_windup, "root")
 	_free_pool_list(_pool_decal, "mi")
 	_free_pool_list(_pool_haki, "root")
 	_free_pool_list(_pool_flame_pillar, "root")
@@ -190,6 +195,8 @@ static func prewarm(parent: Node) -> void:
 	for _k in 4:
 		if _pool_telegraph.size() < 4:
 			_pool_telegraph.append(_create_telegraph_entry())
+		if _pool_pve_telegraph.size() < 4:
+			_pool_pve_telegraph.append(_create_pve_telegraph_entry())
 		if _pool_decal.size() < 4:
 			_pool_decal.append(_create_decal_entry())
 		if _pool_haki.size() < 4:
@@ -199,6 +206,9 @@ static func prewarm(parent: Node) -> void:
 	for _k in 3:
 		if _pool_flame_pillar.size() < 3:
 			_pool_flame_pillar.append(_create_flame_pillar_entry())
+	for _k in 2:
+		if _pool_enrage_windup.size() < 2:
+			_pool_enrage_windup.append(_create_enrage_windup_entry())
 
 static func _get_cached_sphere(rad: float, height: float, radial_segs: int = 12, rings: int = 6) -> SphereMesh:
 	var key := "s:%.3f:%.3f:%d:%d" % [rad, height, radial_segs, rings]
@@ -1847,6 +1857,256 @@ static func spawn_ground_telegraph(parent: Node, world_pos: Vector3, radius: flo
 	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("progress", v), 0.0, 1.0, fill_dur)
 	tw.chain().tween_method(func(v: float) -> void: mat.set_shader_parameter("fade", v), 1.0, 0.0, 0.08)
 	tw.tween_callback(Callable(VfxHelper, "_recycle_entry").bind(mesh_inst, _pool_telegraph, entry, 14))
+
+static func _make_pve_telegraph_mat(shape_mode: int, primary: Color, secondary: Color, intensity: float = 1.95) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = PVE_TELEGRAPH_SHADER
+	m.set_shader_parameter("shape_mode", shape_mode)
+	m.set_shader_parameter("primary_color", primary)
+	m.set_shader_parameter("secondary_color", secondary)
+	m.set_shader_parameter("progress", 0.0)
+	m.set_shader_parameter("counter_flash", 0.0)
+	m.set_shader_parameter("fade", 1.0)
+	m.set_shader_parameter("intensity", intensity)
+	return m
+
+static func _create_pve_telegraph_entry() -> Dictionary:
+	var root := Node3D.new()
+	root.name = "BossTelegraph"
+	var mat := _make_pve_telegraph_mat(0, Color(1.0, 0.25, 0.12), Color(1.0, 0.80, 0.18), 1.95)
+	mat.render_priority = 4
+	var plane := _make_vfx_mesh(_get_unit_plane(), mat)
+	root.add_child(plane)
+	return { "root": root, "plane": plane, "mat": mat, "shape": "circle", "flash": 0.0 }
+
+## Spawns or recycles a pooled multi-shape 3D Boss Telegraph (circle / ring / cone / line).
+static func create_pve_telegraph_visual(parent: Node, tel: Dictionary) -> Dictionary:
+	if parent == null or not is_instance_valid(parent):
+		return {}
+	_ensure_pool_janitor(parent)
+	var entry: Dictionary = _pool_pve_telegraph.pop_back() if not _pool_pve_telegraph.is_empty() else _create_pve_telegraph_entry()
+	var root: Node3D = entry["root"]
+	var plane: MeshInstance3D = entry["plane"]
+	var mat: ShaderMaterial = entry["mat"]
+
+	var shape := str(tel.get("shape", "circle"))
+	var origin: Vector3 = tel.get("origin", Vector3.ZERO)
+	var col: Color = tel.get("color", Color(1.0, 0.25, 0.12))
+	var dir: Vector3 = tel.get("dir", Vector3.LEFT)
+	dir.y = 0.0
+	if dir.length_squared() < 0.0001:
+		dir = Vector3.LEFT
+	else:
+		dir = dir.normalized()
+
+	var shape_mode := 0
+	if shape == "ring":
+		shape_mode = 1
+	elif shape == "cone":
+		shape_mode = 2
+	elif shape == "line":
+		shape_mode = 3
+
+	mat.set_shader_parameter("shape_mode", shape_mode)
+	mat.set_shader_parameter("primary_color", col)
+	mat.set_shader_parameter("secondary_color", Color(1.0, 0.84, 0.22))
+	mat.set_shader_parameter("progress", clampf(float(tel.get("progress", 0.0)), 0.0, 1.0))
+	mat.set_shader_parameter("counter_flash", 0.0)
+	mat.set_shader_parameter("fade", 1.0)
+	mat.set_shader_parameter("intensity", 2.0)
+
+	entry["shape"] = shape
+	entry["flash"] = 0.0
+
+	if root.get_parent() != parent:
+		if root.get_parent() != null:
+			root.get_parent().remove_child(root)
+		parent.add_child(root)
+
+	root.global_position = Vector3(origin.x, maxf(origin.y, 0.0) + 0.075, origin.z)
+	root.scale = Vector3.ONE
+
+	if shape == "line":
+		var len_m := maxf(1.0, float(tel.get("length", 10.0)))
+		var wid_m := maxf(0.8, float(tel.get("width", 2.2)))
+		root.rotation = Vector3(0.0, atan2(dir.x, dir.z), 0.0)
+		plane.position = Vector3(0.0, 0.0, len_m * 0.5)
+		plane.scale = Vector3(wid_m, 1.0, len_m)
+	elif shape == "cone":
+		var rad := maxf(1.0, float(tel.get("radius", 6.5)))
+		root.rotation = Vector3(0.0, atan2(dir.x, dir.z), 0.0)
+		plane.position = Vector3.ZERO
+		plane.scale = Vector3(rad * 2.0, 1.0, rad * 2.0)
+	else:
+		var rad := maxf(1.0, float(tel.get("radius", 3.5)))
+		root.rotation = Vector3.ZERO
+		plane.position = Vector3.ZERO
+		plane.scale = Vector3(rad * 2.0, 1.0, rad * 2.0)
+
+	return entry
+
+static func update_pve_telegraph_visual(entry: Dictionary, progress: float, counter_flash: float = -1.0) -> void:
+	if entry.is_empty():
+		return
+	var mat: ShaderMaterial = entry.get("mat", null)
+	if mat == null or not is_instance_valid(mat):
+		return
+	var prog := clampf(progress, 0.02, 1.0)
+	mat.set_shader_parameter("progress", prog)
+	if counter_flash >= 0.0:
+		entry["flash"] = clampf(counter_flash, 0.0, 1.0)
+	var base_pulse := 0.18 + 0.16 * sin(float(Time.get_ticks_msec()) * 0.015)
+	var eff_flash := maxf(base_pulse, float(entry.get("flash", 0.0)))
+	mat.set_shader_parameter("counter_flash", eff_flash)
+
+static func recycle_pve_telegraph_visual(entry: Dictionary) -> void:
+	if entry.is_empty():
+		return
+	var root: Node3D = entry.get("root", null)
+	if root == null or not is_instance_valid(root):
+		return
+	_recycle_entry(root, _pool_pve_telegraph, entry, 12)
+
+static func _create_enrage_windup_entry() -> Dictionary:
+	var root := Node3D.new()
+	root.name = "BossEnrageTelegraph"
+
+	var floor_mat := _make_pve_telegraph_mat(4, Color(0.96, 0.14, 0.16), Color(1.0, 0.80, 0.18), 2.15)
+	floor_mat.render_priority = 5
+	var floor_plane := _make_vfx_mesh(_get_unit_plane(), floor_mat)
+	floor_plane.position = Vector3(0.0, 0.08, 0.0)
+	root.add_child(floor_plane)
+
+	# Vertical ascending warning energy pillar (zero OmniLight3D!)
+	var col_mat := _make_element_mat(Color(1.0, 0.24, 0.14), Color(0.24, 0.02, 0.04), 1.85, 0.04, 5.8, 0.56)
+	col_mat.set_shader_parameter("ribbon_fade", 0.92)
+	col_mat.set_shader_parameter("fresnel_power", 1.7)
+	var pillar_cyl := _make_vfx_mesh(_get_unit_cyl_open(), col_mat)
+	pillar_cyl.position = Vector3(0.0, 2.5, 0.0)
+	root.add_child(pillar_cyl)
+
+	var helix_mesh := _get_helix_ribbon_mesh()
+	var hmat := _make_element_mat(Color(1.0, 0.80, 0.20), Color(0.96, 0.16, 0.18), 1.95, 0.03, 7.2, 0.78)
+	hmat.set_shader_parameter("ribbon_fade", 1.0)
+	hmat.set_shader_parameter("fresnel_power", 1.5)
+	var spiral_piv := Node3D.new()
+	root.add_child(spiral_piv)
+	for i in 3:
+		var hr := _make_vfx_mesh(helix_mesh, hmat)
+		hr.rotation_degrees = Vector3(0.0, float(i) * 120.0, 0.0)
+		spiral_piv.add_child(hr)
+
+	var halo_mat := _make_mix_glow_mat(Color(1.0, 0.76, 0.18), 0.86, 1.85)
+	var halo_ring := _make_vfx_mesh(_get_unit_torus_thin(), halo_mat)
+	halo_ring.position = Vector3(0.0, 0.22, 0.0)
+	root.add_child(halo_ring)
+
+	return {
+		"root": root,
+		"floor_plane": floor_plane,
+		"floor_mat": floor_mat,
+		"pillar_cyl": pillar_cyl,
+		"col_mat": col_mat,
+		"spiral_piv": spiral_piv,
+		"hmat": hmat,
+		"halo_ring": halo_ring,
+		"halo_mat": halo_mat,
+		"radius": 5.4,
+	}
+
+## Spawns or recycles the Boss Phase 2 Enrage Windup 3D floor ring + ascending warning pillar.
+static func spawn_boss_enrage_windup(parent: Node, origin: Vector3, radius: float = 5.4, accent_col: Color = Color(1.0, 0.20, 0.14)) -> Dictionary:
+	if parent == null or not is_instance_valid(parent):
+		return {}
+	_ensure_pool_janitor(parent)
+	var entry: Dictionary = _pool_enrage_windup.pop_back() if not _pool_enrage_windup.is_empty() else _create_enrage_windup_entry()
+	var root: Node3D = entry["root"]
+	var floor_plane: MeshInstance3D = entry["floor_plane"]
+	var floor_mat: ShaderMaterial = entry["floor_mat"]
+	var col_mat: ShaderMaterial = entry["col_mat"]
+	var hmat: ShaderMaterial = entry["hmat"]
+	var halo_mat: StandardMaterial3D = entry["halo_mat"]
+
+	var rad := maxf(2.0, radius)
+	entry["radius"] = rad
+	var gold := Color(1.0, 0.80, 0.18)
+
+	floor_mat.set_shader_parameter("shape_mode", 4)
+	floor_mat.set_shader_parameter("primary_color", accent_col)
+	floor_mat.set_shader_parameter("secondary_color", gold)
+	floor_mat.set_shader_parameter("progress", 0.04)
+	floor_mat.set_shader_parameter("counter_flash", 0.35)
+	floor_mat.set_shader_parameter("fade", 1.0)
+	floor_plane.scale = Vector3(rad * 2.0, 1.0, rad * 2.0)
+
+	col_mat.set_shader_parameter("primary_color", accent_col)
+	col_mat.set_shader_parameter("secondary_color", accent_col.darkened(0.65))
+	col_mat.set_shader_parameter("dissolve", 0.0)
+	hmat.set_shader_parameter("primary_color", gold)
+	hmat.set_shader_parameter("secondary_color", accent_col)
+	hmat.set_shader_parameter("dissolve", 0.0)
+	halo_mat.albedo_color = Color(gold.r, gold.g, gold.b, 0.86)
+	halo_mat.emission = gold
+
+	if root.get_parent() != parent:
+		if root.get_parent() != null:
+			root.get_parent().remove_child(root)
+		parent.add_child(root)
+	root.global_position = Vector3(origin.x, maxf(origin.y, 0.0), origin.z)
+	root.rotation = Vector3.ZERO
+	root.scale = Vector3.ONE
+	update_boss_enrage_windup(entry, origin, 0.04, 0.0)
+	return entry
+
+static func update_boss_enrage_windup(entry: Dictionary, origin: Vector3, ratio: float, dt: float) -> void:
+	if entry.is_empty():
+		return
+	var root: Node3D = entry.get("root", null)
+	if root == null or not is_instance_valid(root):
+		return
+	var r_clamped := clampf(ratio, 0.02, 1.0)
+	root.global_position = Vector3(origin.x, maxf(origin.y, 0.0), origin.z)
+	var rad := float(entry.get("radius", 5.4))
+
+	var floor_mat: ShaderMaterial = entry["floor_mat"]
+	floor_mat.set_shader_parameter("progress", r_clamped)
+	floor_mat.set_shader_parameter("counter_flash", 0.25 + 0.55 * r_clamped)
+
+	var pillar_cyl: MeshInstance3D = entry["pillar_cyl"]
+	var p_h := lerpf(2.8, 7.6, r_clamped)
+	var p_r := lerpf(1.35, 1.85, r_clamped) * (1.0 + 0.08 * sin(r_clamped * 24.0))
+	pillar_cyl.scale = Vector3(p_r, p_h, p_r)
+	pillar_cyl.position.y = p_h * 0.5
+
+	var spiral_piv: Node3D = entry["spiral_piv"]
+	spiral_piv.scale = Vector3(lerpf(1.1, 1.95, r_clamped), lerpf(2.4, 7.2, r_clamped), lerpf(1.1, 1.95, r_clamped))
+	spiral_piv.rotation.y += dt * (4.2 + 5.5 * r_clamped)
+
+	var halo_ring: MeshInstance3D = entry["halo_ring"]
+	var ring_cyc := fmod(r_clamped * 3.0, 1.0)
+	var hr_s := lerpf(rad * 0.92, rad * 0.26, ring_cyc)
+	halo_ring.position.y = 0.16 + ring_cyc * 5.2
+	halo_ring.scale = Vector3(hr_s, 0.45, hr_s)
+	var halo_mat: StandardMaterial3D = entry["halo_mat"]
+	halo_mat.albedo_color.a = (1.0 - ring_cyc * 0.72) * 0.88
+
+static func recycle_boss_enrage_windup(entry: Dictionary) -> void:
+	if entry.is_empty():
+		return
+	var root: Node3D = entry.get("root", null)
+	if root == null or not is_instance_valid(root):
+		return
+	_recycle_entry(root, _pool_enrage_windup, entry, 6)
+
+## Spawns golden counter-break explosion & callout when interrupting a boss telegraph.
+static func spawn_counter_break_burst(parent: Node, pos: Vector3) -> void:
+	if parent == null or not is_instance_valid(parent):
+		return
+	var gold := Color(1.0, 0.88, 0.20)
+	spawn_burst(parent, pos + Vector3(0.0, 1.0, 0.0), gold, 0.45, 4.4, 0.32)
+	spawn_hit_sparks(parent, pos + Vector3(0.0, 1.1, 0.0), gold, 18, 3.6, 0.28)
+	spawn_shockwave_ring(parent, pos + Vector3(0.0, 0.18, 0.0), gold, 0.45, 5.8, 0.34)
+	spawn_floating_text(parent, pos + Vector3(0.0, 2.85, 0.0), "COUNTER BREAK!!", Color(1.0, 0.92, 0.24), 1.55)
 
 static func spawn_floor_decal(parent: Node, world_pos: Vector3, radius: float = 3.5, kind: String = "magma", duration: float = 2.4, custom_color: Color = Color(-1.0, 0.0, 0.0)) -> void:
 	if parent == null:

@@ -17,12 +17,13 @@ enum ProjKind {
 
 var kind: ProjKind = ProjKind.ESPER_WAVE
 var owner_fighter: Node3D
+var locked_target: Node3D = null
 var velocity: Vector3 = Vector3.ZERO
 var gravity: float = 0.0
-var damage: float = 12.0
-var kb_horiz: float = 12.0
+var damage: float = 5.0
+var kb_horiz: float = 10.5
 var kb_vert: float = 3.0
-var hitstun: float = 0.5
+var hitstun: float = 0.48
 var hit_radius: float = 0.9
 var explode_radius: float = 0.0
 var is_strong_mp: bool = false
@@ -37,30 +38,37 @@ var fx_color: Color = Color.WHITE
 var lifetime: float = 2.5
 var spin_speed: float = 0.0
 var _spin_axis: String = "x"
+var _done: bool = false
 
 var _mesh_inst: MeshInstance3D
 
 func setup(params: Dictionary) -> void:
 	kind = params.get("kind", ProjKind.ESPER_WAVE)
 	owner_fighter = params.get("owner", null)
+	locked_target = params.get("locked_target", null)
 	velocity = params.get("velocity", Vector3.ZERO)
-	gravity = params.get("gravity", 0.0)
-	damage = params.get("damage", 12.0)
-	kb_horiz = params.get("kb_horiz", 12.0)
-	kb_vert = params.get("kb_vert", 3.0)
-	hitstun = params.get("hitstun", 0.5)
-	hit_radius = params.get("hit_radius", 0.9)
-	explode_radius = params.get("explode_radius", 0.0)
-	is_strong_mp = params.get("is_strong_mp", false)
+	if not velocity.is_finite():
+		velocity = Vector3.ZERO
+	gravity = float(params.get("gravity", 0.0))
+	if not is_finite(gravity):
+		gravity = 0.0
+	damage = float(params.get("damage", 5.0))
+	kb_horiz = float(params.get("kb_horiz", 10.5))
+	kb_vert = float(params.get("kb_vert", 3.0))
+	hitstun = float(params.get("hitstun", 0.48))
+	hit_radius = maxf(0.15, float(params.get("hit_radius", 0.9)))
+	explode_radius = maxf(0.0, float(params.get("explode_radius", 0.0)))
+	is_strong_mp = bool(params.get("is_strong_mp", false))
 	gains_mp = bool(params.get("gains_mp", false))
-	breaks_guard = params.get("breaks_guard", false)
+	breaks_guard = bool(params.get("breaks_guard", false))
 	causes_knockdown = bool(params.get("causes_knockdown", false))
 	opens_chase = bool(params.get("opens_chase", false))
-	sonic_mark_duration = float(params.get("sonic_mark_duration", 0.0))
+	sonic_mark_duration = maxf(0.0, float(params.get("sonic_mark_duration", 0.0)))
 	hit_reaction_kind = str(params.get("hit_reaction_kind", ""))
-	homing_strength = params.get("homing", 0.0)
+	homing_strength = maxf(0.0, float(params.get("homing", 0.0)))
 	fx_color = params.get("color", Color(0.85, 0.35, 1.0))
-	lifetime = params.get("lifetime", 2.5)
+	lifetime = clampf(float(params.get("lifetime", 2.5)), 0.05, 10.0)
+	_done = false
 	_build_visual()
 
 func _build_visual() -> void:
@@ -243,11 +251,16 @@ func _segment_point_distance(a: Vector3, b: Vector3, p: Vector3) -> float:
 	return (a + ab * t).distance_to(p)
 
 func _physics_process(delta: float) -> void:
+	if _done or not is_inside_tree():
+		return
+	if not is_finite(delta) or delta <= 0.0:
+		return
 	lifetime -= delta
 	if lifetime <= 0.0:
 		if explode_radius > 0.0:
 			_trigger_explosion(global_position)
 		else:
+			_done = true
 			queue_free()
 		return
 
@@ -259,20 +272,31 @@ func _physics_process(delta: float) -> void:
 		else:
 			_mesh_inst.rotate_x(spin_speed * delta)
 
+	if not velocity.is_finite() or not global_position.is_finite():
+		_done = true
+		queue_free()
+		return
+
 	var prev_pos := global_position
-	if homing_strength > 0.0 and is_instance_valid(owner_fighter) and owner_fighter.has_method("_find_nearest_enemy"):
-		var tgt: Node3D = owner_fighter._find_nearest_enemy(16.0)
-		if is_instance_valid(tgt):
-			var desired_dir := ((tgt.global_position + Vector3(0.0, 0.9, 0.0)) - global_position).normalized()
+	# Only home toward an explicitly Z-locked target (never auto-seek nearest enemy!)
+	if homing_strength > 0.0 and is_instance_valid(locked_target) and not locked_target.get("is_dead_or_respawning"):
+		var delta_vec := (locked_target.global_position + Vector3(0.0, 0.9, 0.0)) - global_position
+		if delta_vec.length_squared() > 0.0025:
+			var desired_dir := delta_vec.normalized()
 			var spd := velocity.length()
 			if spd > 0.1:
 				velocity = velocity.normalized().lerp(desired_dir, clampf(homing_strength * delta, 0.0, 1.0)).normalized() * spd
 	velocity.y -= gravity * delta
 	var next_pos := prev_pos + velocity * delta
+	if not next_pos.is_finite():
+		_done = true
+		queue_free()
+		return
 
 	# Check world environment collision (floor, platforms, railings)
-	var space_state := get_world_3d().direct_space_state
-	if space_state != null:
+	var world_ref := get_world_3d()
+	var space_state := world_ref.direct_space_state if world_ref != null else null
+	if space_state != null and prev_pos.distance_squared_to(next_pos) > 0.00001:
 		var query := PhysicsRayQueryParameters3D.create(prev_pos, next_pos)
 		query.collision_mask = 1
 		if is_instance_valid(owner_fighter):
@@ -284,6 +308,7 @@ func _physics_process(delta: float) -> void:
 				if explode_radius > 0.0:
 					_trigger_explosion(result.get("position", next_pos))
 				else:
+					_done = true
 					VfxHelper.spawn_burst(get_parent(), result.get("position", next_pos), fx_color, 0.2, 1.8, 0.18)
 					queue_free()
 				return
@@ -291,11 +316,16 @@ func _physics_process(delta: float) -> void:
 	global_position = next_pos
 
 	if global_position.y < -12.0:
+		_done = true
 		queue_free()
 		return
 
 	# Check direct fighter impact (swept segment prev_pos -> next_pos prevents high-speed tunneling)
-	for node in get_tree().get_nodes_in_group("fighters"):
+	var tree := get_tree()
+	if tree == null:
+		return
+	var fighter_nodes := tree.get_nodes_in_group("fighters").duplicate()
+	for node in fighter_nodes:
 		if node == owner_fighter or not is_instance_valid(node):
 			continue
 		if is_instance_valid(owner_fighter) and owner_fighter.has_method("is_allied_with") and owner_fighter.is_allied_with(node):
@@ -308,9 +338,12 @@ func _physics_process(delta: float) -> void:
 			if explode_radius > 0.0:
 				_trigger_explosion(global_position)
 			else:
-				var dir := Vector3(velocity.x, 0.0, velocity.z).normalized()
-				if dir.length_squared() < 0.001:
-					dir = (node.global_position - prev_pos).normalized()
+				_done = true
+				var target_node := node as Node3D
+				var flat_vel := Vector3(velocity.x, 0.0, velocity.z)
+				var dir: Vector3 = flat_vel.normalized() if flat_vel.length_squared() > 0.001 else ((target_node.global_position - prev_pos) if target_node != null else Vector3.FORWARD)
+				dir.y = 0.0
+				dir = dir.normalized() if dir.length_squared() > 0.001 else Vector3.FORWARD
 				var landed: bool = node.receive_hit(owner_fighter, damage, dir, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, causes_knockdown, opens_chase, false, 8.0, true, hit_reaction_kind)
 				if landed and is_instance_valid(owner_fighter):
 					if sonic_mark_duration > 0.0 and owner_fighter.has_method("apply_sonic_mark"):
@@ -322,12 +355,19 @@ func _physics_process(delta: float) -> void:
 			return
 
 func _trigger_explosion(center: Vector3) -> void:
+	if _done:
+		return
+	_done = true
 	var fx_parent := get_parent()
 	VfxHelper.spawn_burst(fx_parent, center, Color(1.0, 0.45, 0.1), 0.55, explode_radius * 1.9, 0.32)
 	VfxHelper.spawn_burst(fx_parent, center, Color(1.0, 0.85, 0.25), 0.35, explode_radius * 1.3, 0.22)
 	var granted_mp := false
-
-	for node in get_tree().get_nodes_in_group("fighters"):
+	var tree := get_tree()
+	if tree == null:
+		queue_free()
+		return
+	var fighter_nodes := tree.get_nodes_in_group("fighters").duplicate()
+	for node in fighter_nodes:
 		if not is_instance_valid(node) or not node.has_method("receive_hit"):
 			continue
 		if node == owner_fighter:
