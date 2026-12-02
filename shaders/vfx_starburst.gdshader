@@ -4,10 +4,13 @@ render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 // AAA Anime Asymmetric Cross-Lens Flare & Needle Spark Shader (Guilty Gear / Demon Slayer style)
 // Zero blobby petals, zero thick black borders — crisp razor light rays + directional spark needles.
 uniform vec4 primary_color : source_color = vec4(1.0, 0.78, 0.16, 1.0);
+uniform vec4 secondary_color : source_color = vec4(1.0, 0.42, 0.08, 1.0);
 uniform vec4 ink_color : source_color = vec4(0.04, 0.03, 0.06, 1.0);
 uniform float intensity : hint_range(0.5, 6.0) = 1.85;
 uniform float progress : hint_range(0.0, 1.0) = 0.0;
 uniform float spin_angle : hint_range(-6.283185, 6.283185) = 0.0;
+uniform float use_secondary : hint_range(0.0, 1.0) = 0.0;
+uniform float style_mode : hint_range(0.0, 5.0) = 0.0;
 uniform float use_vfx_tex : hint_range(0.0, 1.0) = 0.0;
 uniform sampler2D vfx_tex : source_color, filter_linear_mipmap, repeat_disable;
 
@@ -87,15 +90,40 @@ void fragment() {
 	float flare_mask = clamp(max(max(ray_h, ray_v), max(ray_d, max(spark_needles * 0.88, max(core_flash, shock_ring)))), 0.0, 1.0);
 	float hot_center = clamp(max(core_flash, max(ray_h, ray_v) * (1.0 - smoothstep(0.08, 0.48, r))), 0.0, 1.0);
 
+	// Attribute style_mode silhouette differentiation (0=classic, 1=flame, 2=lightning_haki, 3=wind, 4=ice_prism, 5=shadow_cyber)
+	if (style_mode > 0.5 && style_mode < 1.5) {
+		// Flame lotus petals around center
+		float petals = (0.5 + 0.5 * cos(ang * 5.0 + progress * 4.0)) * (1.0 - smoothstep(0.18, 0.86, r));
+		flare_mask = clamp(max(flare_mask * 0.82, smoothstep(0.36, 0.72, petals) * (1.0 - progress * 0.6)), 0.0, 1.0);
+	} else if (style_mode >= 1.5 && style_mode < 2.5) {
+		// Jagged lightning/haki bolts
+		float bolts = pow(clamp(0.5 + 0.5 * sin(ang * 14.0 + r * 12.0), 0.0, 1.0), 4.0) * (1.0 - smoothstep(0.45, 0.96, r));
+		flare_mask = clamp(max(flare_mask, bolts), 0.0, 1.0);
+	} else if (style_mode >= 2.5 && style_mode < 3.5) {
+		// Twin spiral wind crescent arms
+		float swirl = smoothstep(0.68, 0.92, sin(ang * 2.0 + r * 6.5 - progress * 5.0) * 0.5 + 0.5) * (1.0 - smoothstep(0.25, 0.92, r));
+		flare_mask = clamp(max(flare_mask * 0.75, swirl), 0.0, 1.0);
+	} else if (style_mode >= 3.5 && style_mode < 4.5) {
+		// 6-pointed geometric ice crystal prism star
+		float hex_star = pow(clamp(0.5 + 0.5 * cos(ang * 6.0), 0.0, 1.0), 3.2) * (1.0 - smoothstep(0.35, 0.92, r));
+		flare_mask = clamp(max(flare_mask * 0.72, hex_star), 0.0, 1.0);
+	} else if (style_mode >= 4.5) {
+		// Shadow cyber X-cross + sharp diamond reticle
+		float x_arms = (1.0 - smoothstep(0.05, 0.14, abs(ax - ay))) * (1.0 - smoothstep(0.50, 0.90, r));
+		float dia_ring = 1.0 - smoothstep(0.03, 0.08, abs((ax + ay) - mix(0.30, 0.88, progress)));
+		flare_mask = clamp(max(flare_mask * 0.55, max(x_arms, dia_ring * 0.85)), 0.0, 1.0);
+	}
+
 	if (use_vfx_tex > 0.5) {
 		vec4 tex_s = texture(vfx_tex, UV);
 		float tex_mask = clamp(tex_s.a, 0.0, 1.0);
 		flare_mask = clamp(mix(flare_mask, max(flare_mask * 0.72, tex_mask), 0.62), 0.0, 1.0);
 	}
 
-	float safe_i = clamp(intensity, 0.6, 2.2);
-	vec3 wing_col = primary_color.rgb * safe_i;
-	vec3 hot_white = mix(primary_color.rgb, vec3(1.0, 0.99, 0.95), 0.78) * (safe_i * 1.15);
+	float safe_i = clamp(intensity, 0.6, 1.82);
+	vec3 sec_wing = mix(primary_color.rgb, secondary_color.rgb, use_secondary);
+	vec3 wing_col = mix(sec_wing, primary_color.rgb, 1.0 - smoothstep(0.12, 0.72, r)) * safe_i;
+	vec3 hot_white = mix(primary_color.rgb, vec3(1.0, 0.98, 0.92), 0.58) * (safe_i * 1.08);
 
 	// Subtle ink grounding only at very low-intensity fringes for readability against bright sky
 	vec3 col = mix(wing_col, hot_white, hot_center);

@@ -1302,17 +1302,17 @@ static func _get_accessory_palette_override(acc_id: int) -> Dictionary:
 			}
 		CharacterStyleData.AccessoryId.LOL_LEESIN:
 			return {
-				"skin": Color(0.87, 0.62, 0.44),
-				"hair": Color(0.09, 0.08, 0.10),
-				"primary": Color(0.85, 0.60, 0.42),
-				"secondary": Color(0.76, 0.16, 0.18),
-				"rim": Color(1.0, 0.55, 0.24),
-				"pants": Color(0.68, 0.13, 0.16),
-				"glove": Color(0.87, 0.62, 0.44),
-				"shoe": Color(0.16, 0.13, 0.14),
+				"skin": Color(0.88, 0.63, 0.45),
+				"hair": Color(0.07, 0.07, 0.10),
+				"primary": Color(0.88, 0.63, 0.45),
+				"secondary": Color(0.68, 0.11, 0.14),
+				"rim": Color(1.0, 0.56, 0.22),
+				"pants": Color(0.56, 0.10, 0.14),
+				"glove": Color(0.88, 0.63, 0.45),
+				"shoe": Color(0.14, 0.12, 0.14),
 				"forearm_skin": 1.0,
 				"collar_skin": 1.0,
-				"trim": Color(0.88, 0.68, 0.22),
+				"trim": Color(0.58, 0.10, 0.14),
 			}
 		CharacterStyleData.AccessoryId.RASENGAN_SCROLL:
 			return {
@@ -1499,40 +1499,41 @@ static func _get_accessory_palette_override(acc_id: int) -> Dictionary:
 			}
 		CharacterStyleData.AccessoryId.LOL_YASUO:
 			return {
-				"skin": Color(0.88, 0.66, 0.50),
-				"hair": Color(0.08, 0.09, 0.13),
-				"primary": Color(0.14, 0.24, 0.48),
-				"secondary": Color(0.10, 0.15, 0.28),
-				"rim": Color(0.45, 0.88, 1.0),
-				"pants": Color(0.12, 0.18, 0.34),
-				"glove": Color(0.20, 0.16, 0.14),
-				"shoe": Color(0.14, 0.12, 0.11),
-				"forearm_skin": 0.7,
-				"trim": Color(0.74, 0.16, 0.18),
+				"skin": Color(0.89, 0.67, 0.52),
+				"hair": Color(0.08, 0.09, 0.14),
+				"primary": Color(0.11, 0.19, 0.38),
+				"secondary": Color(0.08, 0.12, 0.22),
+				"rim": Color(0.38, 0.88, 1.0),
+				"pants": Color(0.09, 0.12, 0.22),
+				"glove": Color(0.16, 0.13, 0.12),
+				"shoe": Color(0.12, 0.10, 0.10),
+				"forearm_skin": 0.72,
+				"collar_skin": 0.90,
+				"trim": Color(0.12, 0.22, 0.36),
 			}
 		CharacterStyleData.AccessoryId.LOL_ZED:
 			return {
-				"skin": Color(0.24, 0.25, 0.30),
-				"hair": Color(0.12, 0.13, 0.18),
-				"primary": Color(0.18, 0.19, 0.25),
-				"secondary": Color(0.58, 0.09, 0.19),
-				"rim": Color(0.92, 0.16, 0.28),
-				"pants": Color(0.12, 0.13, 0.18),
-				"glove": Color(0.16, 0.17, 0.23),
-				"shoe": Color(0.12, 0.12, 0.16),
+				"skin": Color(0.14, 0.15, 0.20),
+				"hair": Color(0.10, 0.11, 0.16),
+				"primary": Color(0.11, 0.12, 0.17),
+				"secondary": Color(0.24, 0.27, 0.36),
+				"rim": Color(0.96, 0.18, 0.36),
+				"pants": Color(0.08, 0.09, 0.14),
+				"glove": Color(0.15, 0.17, 0.24),
+				"shoe": Color(0.10, 0.11, 0.16),
 				"forearm_skin": 0.0,
-				"trim": Color(0.68, 0.10, 0.22),
+				"trim": Color(0.18, 0.20, 0.28),
 			}
 		CharacterStyleData.AccessoryId.LOL_LUX:
 			return {
-				"skin": Color(0.97, 0.83, 0.75),
-				"hair": Color(0.98, 0.84, 0.34),
-				"primary": Color(0.94, 0.93, 0.88),
-				"secondary": Color(0.16, 0.26, 0.56),
-				"rim": Color(1.0, 0.94, 0.55),
-				"pants": Color(0.14, 0.22, 0.48),
-				"glove": Color(0.94, 0.92, 0.86),
-				"shoe": Color(0.88, 0.76, 0.32),
+				"skin": Color(0.91, 0.73, 0.63),
+				"hair": Color(0.98, 0.83, 0.32),
+				"primary": Color(0.83, 0.86, 0.91),
+				"secondary": Color(0.14, 0.28, 0.68),
+				"rim": Color(1.0, 0.92, 0.54),
+				"pants": Color(0.11, 0.19, 0.44),
+				"glove": Color(0.84, 0.86, 0.91),
+				"shoe": Color(0.88, 0.78, 0.36),
 				"forearm_skin": 0.35,
 				"trim": Color(0.92, 0.74, 0.24),
 			}
@@ -2132,6 +2133,7 @@ func _update_glb_pose(
 	var body_blend: float = clampf(delta * 18.0, 0.0, 1.0)
 
 	if _choreographer != null:
+		_choreographer.stance_profile = "" if (_awakening_hide_human or _awakening_replace_human) else _get_lol_stance_profile(_active_acc_id)
 		_choreographer.limb_weight_mult = 0.44 if (state == 4 and _current_anim.begins_with("ual2/")) else 1.0
 		_choreographer.evaluate(
 			delta,
@@ -2777,6 +2779,18 @@ func _make_emissive_awakening_mat(col: Color, alpha: float = 0.88, energy: float
 func get_awakening_rig_scale() -> float:
 	return _awakening_rig_scale
 
+static func _get_lol_stance_profile(acc_id: int) -> String:
+	match acc_id:
+		CharacterStyleData.AccessoryId.LOL_ZED:
+			return "lol_zed"
+		CharacterStyleData.AccessoryId.LOL_LEESIN:
+			return "lol_leesin"
+		CharacterStyleData.AccessoryId.LOL_YASUO:
+			return "lol_yasuo"
+		CharacterStyleData.AccessoryId.LOL_LUX:
+			return "lol_lux"
+	return ""
+
 static func _acc_provides_own_full_hair(acc_id: int) -> bool:
 	return acc_id in [
 		CharacterStyleData.AccessoryId.CYBER_BLADE,
@@ -2788,6 +2802,7 @@ static func _acc_provides_own_full_hair(acc_id: int) -> bool:
 		CharacterStyleData.AccessoryId.OP_SHANKS,
 		CharacterStyleData.AccessoryId.NARUTO_PAIN,
 		CharacterStyleData.AccessoryId.LOL_YASUO,
+		CharacterStyleData.AccessoryId.LOL_LEESIN,
 		CharacterStyleData.AccessoryId.LOL_ZED,
 		CharacterStyleData.AccessoryId.LOL_LUX,
 	]
@@ -2831,6 +2846,8 @@ func _set_human_body_visible(vis: bool) -> void:
 func apply_accessory_visuals(acc_id: int, acc_col: Color, held_item_visual: Node3D = null) -> bool:
 	build()
 	_active_acc_id = acc_id
+	if _choreographer != null:
+		_choreographer.stance_profile = _get_lol_stance_profile(acc_id)
 	if style_ornament_root != null and (_glb_root == null or _glb_root.visible):
 		style_ornament_root.visible = (not _is_vroid_or_external_mesh and not _acc_provides_own_full_hair(_active_acc_id))
 	if _face_patch_mesh_inst != null:

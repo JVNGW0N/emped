@@ -83,29 +83,52 @@ func _bind_optional_trail_texture() -> void:
 	else:
 		_mat.set_shader_parameter("use_vfx_tex", 0.0)
 
-## Starts a new sword/limb ribbon trail with the given attribute color and sumi-e ink edge.
+const ELEMENT_TRAIL_STYLE := {
+	"flame": {"pat": 1.0, "sec": Color(1.0, 0.24, 0.04), "core": Color(1.0, 0.92, 0.55), "speed": 9.5, "intensity": 1.56, "width_mul": 1.12},
+	"lightning_haki": {"pat": 2.0, "sec": Color(0.95, 0.14, 0.24), "core": Color(1.0, 0.96, 0.68), "speed": 11.5, "intensity": 1.60, "width_mul": 1.10},
+	"wind_blade": {"pat": 3.0, "sec": Color(0.12, 0.55, 0.44), "core": Color(0.88, 1.0, 0.96), "speed": 10.5, "intensity": 1.52, "width_mul": 1.14},
+	"ice_prism": {"pat": 4.0, "sec": Color(0.55, 0.35, 1.0), "core": Color(0.90, 0.98, 1.0), "speed": 7.2, "intensity": 1.54, "width_mul": 1.06},
+	"shadow_cyber": {"pat": 5.0, "sec": Color(0.76, 0.12, 0.46), "core": Color(0.82, 0.96, 1.0), "speed": 8.8, "intensity": 1.55, "width_mul": 1.08},
+	"martial_impact": {"pat": 0.0, "sec": Color(1.0, 0.72, 0.28), "core": Color(1.0, 0.97, 0.88), "speed": 6.8, "intensity": 1.56, "width_mul": 1.00},
+}
+
+## Starts a new sword/limb ribbon trail with attribute-synced pattern, secondary rim gradient, and sumi-e ink edge.
 func begin_trail(
 	primary_color: Color,
 	edge_color: Color = Color(0.06, 0.04, 0.08),
 	width_scale: float = 1.0,
-	max_life: float = 0.22
+	max_life: float = 0.22,
+	element_id: String = "martial_impact"
 ) -> void:
+	if _mat == null or _imm == null:
+		return
+	var style: Dictionary = ELEMENT_TRAIL_STYLE.get(element_id, ELEMENT_TRAIL_STYLE["martial_impact"])
+	var w_mul: float = float(style.get("width_mul", 1.0))
 	_head = 0
 	_count = 0
 	_emitting = true
 	_manual_tick_grace = 0.0
 	_primary_color = primary_color
 	_edge_color = edge_color
-	_width_scale = maxf(0.10, width_scale)
+	_width_scale = maxf(0.10, width_scale * w_mul)
 	_max_life = maxf(0.04, max_life)
 
-	var core_tint := primary_color.lerp(Color(1.0, 0.99, 0.95), 0.72)
+	var pat := float(style.get("pat", 0.0))
+	var sec_col: Color = style.get("sec", primary_color)
+	if element_id == "lightning_haki" and primary_color.b > primary_color.r + 0.15:
+		sec_col = Color(0.24, 0.62, 1.0)
+	var core_ref: Color = style.get("core", Color(1.0, 0.98, 0.92))
+	var core_tint := primary_color.lerp(core_ref, 0.42 if pat > 0.5 else 0.54)
 	_mat.set_shader_parameter("core_color", core_tint)
 	_mat.set_shader_parameter("edge_color", primary_color)
+	_mat.set_shader_parameter("secondary_color", sec_col)
+	_mat.set_shader_parameter("use_secondary", 1.0 if pat > 0.5 else 0.0)
+	_mat.set_shader_parameter("pattern_mode", pat)
+	_mat.set_shader_parameter("scroll_speed", float(style.get("speed", 6.5)))
 	_mat.set_shader_parameter("ink_color", edge_color)
 	_mat.set_shader_parameter("trail_mode", 1.0)
 	_mat.set_shader_parameter("progress", 0.0)
-	_mat.set_shader_parameter("intensity", 1.62)
+	_mat.set_shader_parameter("intensity", float(style.get("intensity", 1.56)) * 0.92)
 
 	_imm.clear_surfaces()
 	visible = false

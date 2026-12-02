@@ -11,7 +11,9 @@ uniform float dissolve : hint_range(0.0, 1.0) = 0.0;
 uniform float fresnel_power : hint_range(0.5, 6.0) = 2.2;
 uniform float base_alpha : hint_range(0.0, 1.0) = 0.78;
 uniform vec2 scroll_dir = vec2(0.18, -1.0);
+uniform float scroll_speed_pad = 0.0;
 uniform float ribbon_fade : hint_range(0.0, 1.0) = 0.0;
+uniform float pattern_mode : hint_range(0.0, 5.0) = 0.0;
 uniform float use_vfx_tex : hint_range(0.0, 1.0) = 0.0;
 uniform sampler2D vfx_tex : source_color, filter_linear_mipmap, repeat_enable;
 
@@ -44,6 +46,29 @@ void fragment() {
 	float n2 = vnoise(uv * 2.2 + vec2(n1 * 0.85, -TIME * speed * 0.35));
 	float n = n1 * 0.58 + n2 * 0.42;
 
+	if (pattern_mode > 0.5 && pattern_mode < 1.5) {
+		// 1: FLAME roaring cel tongues
+		float flame_n = vnoise(UV * vec2(5.2, 2.2) + flow * 1.4);
+		n = mix(n, smoothstep(0.25, 0.78, flame_n + (1.0 - UV.y) * 0.28), 0.58);
+	} else if (pattern_mode >= 1.5 && pattern_mode < 2.5) {
+		// 2: LIGHTNING / HAKI sharp crack veins
+		float arc = 1.0 - abs(vnoise(UV * vec2(8.0, 8.0) + flow * 1.6) - 0.5) * 2.0;
+		n = mix(n, pow(clamp(arc, 0.0, 1.0), 2.4), 0.62);
+	} else if (pattern_mode >= 2.5 && pattern_mode < 3.5) {
+		// 3: WIND BLADE helical shear streaks
+		float shear = sin((UV.x * 10.0 + UV.y * 6.0) * 3.14159265 + TIME * speed * 2.4) * 0.5 + 0.5;
+		n = mix(n, shear, 0.48);
+	} else if (pattern_mode >= 3.5 && pattern_mode < 4.5) {
+		// 4: ICE PRISM sharp crystal facets
+		float fac1 = abs(fract(UV.x * 6.0 + UV.y * 4.0) - 0.5) * 2.0;
+		float fac2 = abs(fract(UV.x * 3.0 - UV.y * 5.0) - 0.5) * 2.0;
+		n = mix(n, step(0.46, max(fac1, fac2)), 0.52);
+	} else if (pattern_mode >= 4.5) {
+		// 5: SHADOW CYBER geometric scanline grid
+		float scan = step(0.45, fract(UV.y * 14.0 - TIME * 3.5));
+		n = mix(n * 0.72, scan, 0.45);
+	}
+
 	if (use_vfx_tex > 0.5) {
 		float tex_v = texture(vfx_tex, UV * vec2(2.0, 2.0) + flow * 0.6).r;
 		n = mix(n, tex_v, 0.55);
@@ -53,12 +78,12 @@ void fragment() {
 	float fres = pow(1.0 - ndotv, fresnel_power);
 
 	// 3-tier painterly elemental contrast (deep smoky core -> vivid primary -> crisp Fresnel rim)
-	float safe_i = clamp(intensity, 0.5, 2.20);
+	float safe_i = clamp(intensity, 0.5, 1.85);
 	float vein = smoothstep(0.28, 0.72, n + fres * 0.42);
 	float cel_step = mix(vein, smoothstep(0.38, 0.52, n + fres * 0.35), 0.45);
 	vec3 col = mix(secondary_color.rgb, primary_color.rgb * safe_i, cel_step);
-	vec3 rim_hi = mix(primary_color.rgb, vec3(1.0, 0.98, 0.92), 0.32) * (safe_i * 1.12);
-	col = mix(col, rim_hi, clamp(fres * 0.68, 0.0, 0.75));
+	vec3 rim_hi = mix(primary_color.rgb, vec3(1.0, 0.98, 0.92), 0.24) * (safe_i * 1.06);
+	col = mix(col, rim_hi, clamp(fres * 0.64, 0.0, 0.70));
 
 	// Ribbon mode softly feathers top/bottom UV edges & keeps inner faces semi-clear so fighters remain visible!
 	float v_ribbon = 1.0;

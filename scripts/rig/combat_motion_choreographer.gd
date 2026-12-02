@@ -165,6 +165,7 @@ var _tw_leg_r: float = 0.0
 var _was_active_spin: bool = false
 var _last_attack_id: String = ""
 var limb_weight_mult: float = 1.0
+var stance_profile: String = ""
 var _last_attack_style: String = ""
 var _last_phase: String = ""
 var _hit_snap_pending: bool = false
@@ -430,6 +431,8 @@ func evaluate(
 		_eval_locomotion_and_status(anim_time, state, is_on_floor, move_speed_ratio, weapon_archetype)
 
 	# Smoothly advance internal procedural bone states (instant snap on first frame of active strike or hit!)
+	if stance_profile == "lol_lux":
+		out_body_scale *= Vector3(0.92, 0.97, 0.94)
 	var bone_blend: float = 0.90 if out_instant_snap else clampf(delta * out_blend_speed, 0.0, 1.0)
 	_step_bone_state(bone_blend)
 	_apply_bones_to_skeleton()
@@ -470,13 +473,11 @@ func _eval_locomotion_and_status(
 ) -> void:
 	out_blend_speed = 16.0
 	match state:
-		0: # IDLE
+		0: # IDLE — Naruto Storm / One Piece PW4 low-CoG asymmetric S-curve combat stances
 			if not is_on_floor:
 				out_body_rot.x = 0.12
 			else:
-				var sway: float = sin(t * 2.8) * 0.03
-				_tgt_spine = Vector3(0.05, 0.08 + sway, 0.0)
-				_tw_spine = 0.25
+				_eval_combat_idle_stance(t, weapon_archetype)
 		1: # MOVE
 			if not is_on_floor:
 				out_body_rot.x = 0.14
@@ -570,6 +571,174 @@ func _eval_locomotion_and_status(
 			_tw_head = 0.75
 			_tw_arm_r = 0.88
 			_tw_arm_l = 0.72
+
+func _eval_combat_idle_stance(t: float, weapon_archetype: String) -> void:
+	var br: float = sin(t * 3.1)
+	var br_sub: float = sin(t * 3.1 + 0.7)
+	out_blend_speed = 12.0
+
+	match stance_profile:
+		"lol_zed":
+			# Naruto Storm Shinobi Assassin Crouch: low CoG, sharp S-curve twist, claws tucked in silhouette
+			out_body_pos = Vector3(0.0, -0.004 + br * 0.006, 0.0)
+			out_body_rot = Vector3(0.08, 0.0, 0.0)
+			_tgt_hips = Vector3(0.06, -0.22, 0.0)
+			_tgt_spine = Vector3(0.22 + br * 0.025, -0.34, 0.0)
+			_tgt_head = Vector3(-0.22, 0.50, 0.0)
+			# Lead left arm (+X) raised across chest guard; rear right arm (-X) coiled low & back
+			_tgt_sh_l = Vector3(0.0, -0.08, 0.06)
+			_tgt_ua_l = Vector3(0.15, -0.96, -0.82 + br_sub * 0.03)
+			_tgt_fa_l = Vector3(0.0, -1.62, 0.0)
+			_tgt_hand_l = Vector3(0.12, -0.22, -0.15)
+			_tgt_sh_r = Vector3(0.0, -0.10, -0.05)
+			_tgt_ua_r = Vector3(0.28, -0.52, 0.98 - br_sub * 0.03)
+			_tgt_fa_r = Vector3(0.0, 0.72, 0.0)
+			_tgt_hand_r = Vector3(-0.14, 0.14, 0.12)
+			# Staggered shinobi wide stance with boots grounded at y=0
+			_tgt_th_l = Vector3(-0.32, 0.14, 0.12)
+			_tgt_sn_l = Vector3(0.52, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.18, 0.0, 0.0)
+			_tgt_th_r = Vector3(0.20, -0.28, -0.14)
+			_tgt_sn_r = Vector3(0.34, 0.0, 0.0)
+			_tgt_ft_r = Vector3(-0.16, 0.0, 0.0)
+			_tw_hips = 0.88
+			_tw_spine = 0.92
+			_tw_head = 0.92
+			_tw_arm_l = 0.96
+			_tw_arm_r = 0.96
+			_tw_leg_l = 0.90
+			_tw_leg_r = 0.90
+
+		"lol_leesin":
+			# Naruto Might Guy / Rock Lee Dragon Fist Kung-Fu Stance: lead crane/tiger check, rear fist chambered
+			out_body_pos = Vector3(0.0, -0.005 + br * 0.006, 0.0)
+			_tgt_hips = Vector3(0.03, 0.24, 0.0)
+			_tgt_spine = Vector3(0.09 + br * 0.02, 0.34, 0.0)
+			_tgt_head = Vector3(-0.08, -0.52, 0.0)
+			# Lead left arm (+X) extended forward in poised martial guard
+			_tgt_sh_l = Vector3(0.0, -0.12, 0.04)
+			_tgt_ua_l = Vector3(0.0, -1.04, -0.62 + br_sub * 0.03)
+			_tgt_fa_l = Vector3(0.0, -0.92, 0.0)
+			# Rear right fist (-X) cocked firmly near ribs/chest
+			_tgt_sh_r = Vector3(0.0, -0.12, -0.05)
+			_tgt_ua_r = Vector3(0.0, 0.36, 0.96 - br_sub * 0.03)
+			_tgt_fa_r = Vector3(0.0, 1.88, 0.0)
+			# Wide athletic kung-fu bow-horse stance with boots grounded at y=0
+			_tgt_th_l = Vector3(-0.30, 0.16, 0.12)
+			_tgt_sn_l = Vector3(0.48, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.16, 0.0, 0.0)
+			_tgt_th_r = Vector3(0.20, -0.30, -0.14)
+			_tgt_sn_r = Vector3(0.32, 0.0, 0.0)
+			_tgt_ft_r = Vector3(-0.16, 0.0, 0.0)
+			_tw_hips = 0.88
+			_tw_spine = 0.90
+			_tw_head = 0.90
+			_tw_arm_l = 0.95
+			_tw_arm_r = 0.95
+			_tw_leg_l = 0.90
+			_tw_leg_r = 0.90
+
+		"lol_yasuo":
+			# One Piece Zoro / Iaido Ronin Wind Stance: left-lead coil so katana sweeps behind right hip cleanly inside own silhouette!
+			out_body_pos = Vector3(0.0, 0.0 + br * 0.005, 0.0)
+			_tgt_hips = Vector3(0.03, 0.24, 0.0)
+			_tgt_spine = Vector3(0.11 + br * 0.02, 0.30, 0.0)
+			_tgt_head = Vector3(-0.09, -0.46, 0.0)
+			# Right sword arm (-X) drawn back-low at hip (-Z) pointing blade back-down cleanly behind own stance
+			_tgt_sh_r = Vector3(0.0, -0.14, -0.06)
+			_tgt_ua_r = Vector3(0.24, -0.58, 0.96 + br_sub * 0.025)
+			_tgt_fa_r = Vector3(0.0, 0.72, 0.0)
+			_tgt_hand_r = Vector3(0.28, -0.18, 0.10)
+			# Left forearm (+X) raised diagonally in front as wind-guard poise
+			_tgt_sh_l = Vector3(0.0, -0.08, 0.05)
+			_tgt_ua_l = Vector3(0.0, -0.98, -0.72 - br_sub * 0.025)
+			_tgt_fa_l = Vector3(0.0, -1.35, 0.0)
+			# Poised staggered ronin stance with boots grounded at y=0
+			_tgt_th_l = Vector3(-0.28, 0.14, 0.10)
+			_tgt_sn_l = Vector3(0.44, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.15, 0.0, 0.0)
+			_tgt_th_r = Vector3(0.18, -0.26, -0.12)
+			_tgt_sn_r = Vector3(0.30, 0.0, 0.0)
+			_tgt_ft_r = Vector3(-0.15, 0.0, 0.0)
+			_tw_hips = 0.88
+			_tw_spine = 0.90
+			_tw_head = 0.90
+			_tw_arm_l = 0.94
+			_tw_arm_r = 0.96
+			_tw_leg_l = 0.90
+			_tw_leg_r = 0.90
+
+		"lol_lux":
+			# Demacian Light-Mage Heroine Stance: upright poise, staff held at graceful ~28-deg forward diagonal
+			out_body_pos = Vector3(0.0, 0.0 + br * 0.005, 0.0)
+			_tgt_hips = Vector3(0.0, 0.18, 0.0)
+			_tgt_spine = Vector3(0.02 + br * 0.015, 0.18, 0.0)
+			_tgt_head = Vector3(-0.02, -0.32, 0.0)
+			# Right arm (-X) holds Demacian Staff tilted forward-outward so crystal glows neatly beside shoulder
+			_tgt_sh_r = Vector3(0.0, 0.08, -0.04)
+			_tgt_ua_r = Vector3(-0.14, 0.68, 0.72 + br_sub * 0.02)
+			_tgt_fa_r = Vector3(0.0, 1.18, 0.0)
+			_tgt_hand_r = Vector3(-0.42, 0.08, -0.18)
+			# Left hand poised gracefully near chest/waist
+			_tgt_sh_l = Vector3(0.0, -0.04, 0.04)
+			_tgt_ua_l = Vector3(0.0, -0.62, -0.96 - br_sub * 0.02)
+			_tgt_fa_l = Vector3(0.0, -1.42, 0.0)
+			# Graceful staggered mage stance (zero wide frog squat, soles grounded!)
+			_tgt_th_l = Vector3(-0.14, 0.08, 0.06)
+			_tgt_sn_l = Vector3(0.22, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.08, 0.0, 0.0)
+			_tgt_th_r = Vector3(0.10, -0.18, -0.08)
+			_tgt_sn_r = Vector3(0.16, 0.0, 0.0)
+			_tgt_ft_r = Vector3(-0.08, 0.0, 0.0)
+			_tw_hips = 0.86
+			_tw_spine = 0.88
+			_tw_head = 0.90
+			_tw_arm_l = 0.92
+			_tw_arm_r = 0.96
+			_tw_leg_l = 0.90
+			_tw_leg_r = 0.90
+
+		_:
+			# Upgraded Naruto/One Piece base combat stances for all other archetypes
+			out_body_pos = Vector3(0.0, -0.012 + br * 0.006, 0.0)
+			_tgt_hips = Vector3(0.02, 0.16, 0.0)
+			_tgt_spine = Vector3(0.07 + br * 0.02, 0.22, 0.0)
+			_tgt_head = Vector3(-0.06, -0.34, 0.0)
+			_tgt_th_l = Vector3(-0.24, 0.12, 0.09)
+			_tgt_sn_l = Vector3(0.40, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.14, 0.0, 0.0)
+			_tgt_th_r = Vector3(0.16, -0.22, -0.10)
+			_tgt_sn_r = Vector3(0.28, 0.0, 0.0)
+			_tgt_ft_r = Vector3(-0.14, 0.0, 0.0)
+			if weapon_archetype == "dual_sword":
+				_tgt_ua_l = Vector3(0.0, -0.82, -0.86 + br_sub * 0.025)
+				_tgt_fa_l = Vector3(0.0, -1.35, 0.0)
+				_tgt_ua_r = Vector3(0.18, -0.25, 0.96 - br_sub * 0.025)
+				_tgt_fa_r = Vector3(0.0, 0.95, 0.0)
+			elif weapon_archetype == "sword":
+				_tgt_ua_r = Vector3(0.18, 0.28, 1.02 + br_sub * 0.025)
+				_tgt_fa_r = Vector3(0.0, 0.85, 0.0)
+				_tgt_hand_r = Vector3(-0.15, -0.22, 0.10)
+				_tgt_ua_l = Vector3(0.0, -0.78, -0.88 - br_sub * 0.025)
+				_tgt_fa_l = Vector3(0.0, -1.42, 0.0)
+			elif weapon_archetype == "heavy":
+				_tgt_ua_r = Vector3(-0.18, 0.65, 0.78 + br_sub * 0.02)
+				_tgt_fa_r = Vector3(0.0, 1.38, 0.0)
+				_tgt_hand_r = Vector3(-0.65, 0.10, -0.10)
+				_tgt_ua_l = Vector3(0.0, -0.68, -0.92 - br_sub * 0.02)
+				_tgt_fa_l = Vector3(0.0, -1.38, 0.0)
+			else:
+				_tgt_ua_l = Vector3(0.0, -0.96, -0.66 + br_sub * 0.025)
+				_tgt_fa_l = Vector3(0.0, -1.12, 0.0)
+				_tgt_ua_r = Vector3(0.0, 0.42, 0.92 - br_sub * 0.025)
+				_tgt_fa_r = Vector3(0.0, 1.78, 0.0)
+			_tw_hips = 0.80
+			_tw_spine = 0.84
+			_tw_head = 0.86
+			_tw_arm_l = 0.88
+			_tw_arm_r = 0.88
+			_tw_leg_l = 0.82
+			_tw_leg_r = 0.82
 
 func _eval_hit_reaction(
 	kind: String,

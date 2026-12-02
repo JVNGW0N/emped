@@ -5,11 +5,14 @@ render_mode blend_mix, cull_disabled, unshaded, depth_draw_never;
 // Features: ink brush erosion, crisp non-blinding hot core, attribute midtone, razor ink edge, and dry-brush split tail.
 uniform vec4 core_color : source_color = vec4(1.0, 0.98, 0.92, 1.0);
 uniform vec4 edge_color : source_color = vec4(0.25, 0.85, 1.0, 1.0);
+uniform vec4 secondary_color : source_color = vec4(1.0, 0.52, 0.12, 1.0);
 uniform vec4 ink_color : source_color = vec4(0.06, 0.04, 0.08, 1.0);
 uniform float progress : hint_range(0.0, 1.0) = 0.0;
 uniform float intensity : hint_range(0.5, 4.0) = 1.62;
 uniform float scroll_speed : hint_range(0.0, 16.0) = 6.5;
 uniform float trail_mode : hint_range(0.0, 1.0) = 0.0;
+uniform float use_secondary : hint_range(0.0, 1.0) = 0.0;
+uniform float pattern_mode : hint_range(0.0, 5.0) = 0.0;
 uniform float use_vfx_tex : hint_range(0.0, 1.0) = 0.0;
 uniform sampler2D vfx_tex : source_color, filter_linear_mipmap, repeat_enable;
 
@@ -33,14 +36,47 @@ float vnoise(vec2 p) {
 void fragment() {
 	vec2 uv = UV;
 
-	// Anisotropic sumi-e brush bristle streaks running along UV.x
+	// Pattern-specific UV distortion & texture modulation (0=classic, 1=flame, 2=lightning_haki, 3=wind, 4=ice_prism, 5=shadow_cyber)
 	float flow = uv.x * 4.2 - TIME * scroll_speed * 0.35;
 	float b1 = vnoise(vec2(flow, uv.y * 22.0));
 	float b2 = vnoise(vec2(uv.x * 8.5 - TIME * scroll_speed * 0.65, uv.y * 54.0 + 4.7));
 	float brush = b1 * 0.60 + b2 * 0.40;
+	float u_y = uv.y;
+	float pat_accent = 0.0;
+	float dark_vein = 0.0;
+
+	if (pattern_mode > 0.5 && pattern_mode < 1.5) {
+		// 1: FLAME tongues licking outward + swirling ember flecks
+		float tongue = sin(uv.x * 26.0 - TIME * 12.0 + b1 * 5.0) * 0.075 * (1.0 - uv.y * 0.4);
+		u_y = clamp(uv.y + tongue, 0.0, 1.0);
+		float ember = smoothstep(0.74, 0.90, vnoise(vec2(uv.x * 20.0 - TIME * 7.0, uv.y * 14.0)));
+		pat_accent = clamp((1.0 - smoothstep(0.32, 0.85, uv.y)) * 0.65 + ember * 0.7, 0.0, 1.0);
+	} else if (pattern_mode >= 1.5 && pattern_mode < 2.5) {
+		// 2: LIGHTNING / HAKI crackle zigzags + black haki veins
+		float zig = abs(fract(uv.x * 9.0 + b2 * 0.65) - 0.5) * 2.0;
+		float crack = 1.0 - smoothstep(0.06, 0.22, abs(uv.y - (0.35 + zig * 0.48)));
+		pat_accent = crack;
+		dark_vein = smoothstep(0.62, 0.82, vnoise(vec2(uv.x * 16.0 - TIME * 9.0, uv.y * 10.0))) * 0.72;
+	} else if (pattern_mode >= 2.5 && pattern_mode < 3.5) {
+		// 3: WIND BLADE aerodynamic supersonic striations
+		float s_rib = sin(uv.y * 36.0 + uv.x * 8.0 - TIME * 14.0) * 0.5 + 0.5;
+		brush = mix(brush, s_rib, 0.52);
+		pat_accent = smoothstep(0.62, 0.88, s_rib) * (1.0 - uv.y * 0.3);
+	} else if (pattern_mode >= 3.5 && pattern_mode < 4.5) {
+		// 4: ICE PRISM angular crystal facets
+		float fac = abs(fract(uv.x * 11.0 - uv.y * 2.5) - 0.5) * 2.0;
+		pat_accent = smoothstep(0.54, 0.86, fac);
+		brush = mix(brush, fac, 0.45);
+	} else if (pattern_mode >= 4.5) {
+		// 5: SHADOW CYBER stepped digital chevron + dark ink shadow core
+		float step_x = floor(uv.x * 18.0) / 18.0;
+		float chevr = abs(fract(step_x * 6.0 + uv.y * 2.2) - 0.5) * 2.0;
+		pat_accent = smoothstep(0.68, 0.90, chevr);
+		dark_vein = smoothstep(0.18, 0.56, 1.0 - uv.y) * 0.78;
+	}
 
 	if (use_vfx_tex > 0.5) {
-		vec2 tex_uv = vec2(mix(abs(uv.x - 0.5) * 1.85, (1.0 - uv.x) * 0.92, trail_mode), mix(0.84, 0.16, uv.y));
+		vec2 tex_uv = vec2(mix(abs(uv.x - 0.5) * 1.85, (1.0 - uv.x) * 0.92, trail_mode), mix(0.84, 0.16, u_y));
 		vec4 tex_s = texture(vfx_tex, clamp(tex_uv, vec2(0.0), vec2(1.0)));
 		brush = mix(brush, tex_s.a, mix(0.60, 0.28, trail_mode));
 	}
@@ -56,20 +92,22 @@ void fragment() {
 	float bristle_cut = smoothstep(erode_lvl - 0.18, erode_lvl + 0.18, brush + 0.28 * (1.0 - tail_frac));
 
 	// Cross-blade profile (UV.y = 0 inner wake -> UV.y = 1 outer razor cutting edge)
-	float outer_clip = 1.0 - smoothstep(0.92, 0.99, uv.y + (brush - 0.5) * 0.04);
-	float inner_fade = smoothstep(0.04 + tail_frac * 0.22, 0.44 + tail_frac * 0.16, uv.y + (b1 - 0.5) * 0.12);
+	float outer_clip = 1.0 - smoothstep(0.92, 0.99, u_y + (brush - 0.5) * 0.04);
+	float inner_fade = smoothstep(0.04 + tail_frac * 0.22, 0.44 + tail_frac * 0.16, u_y + (b1 - 0.5) * 0.12);
 	float blade_shape = outer_clip * inner_fade * u_mask;
 
 	// Crisp white core just inside outer cutting edge + vivid attribute midtone + thin sumi-e ink outline
-	float core_band = smoothstep(0.58, 0.82, uv.y + (brush - 0.5) * 0.10) * (1.0 - smoothstep(0.90, 0.96, uv.y));
-	float outer_ink = smoothstep(0.90, 0.96, uv.y) * outer_clip * 0.78;
-	float inner_ink = smoothstep(0.06, 0.14, uv.y) * (1.0 - smoothstep(0.16, 0.26, uv.y)) * 0.22 * u_mask;
-	float ink_mask = clamp(max(outer_ink, inner_ink), 0.0, 1.0);
+	float core_band = smoothstep(0.58, 0.82, u_y + (brush - 0.5) * 0.10) * (1.0 - smoothstep(0.90, 0.96, u_y));
+	float outer_ink = smoothstep(0.90, 0.96, u_y) * outer_clip * 0.78;
+	float inner_ink = smoothstep(0.06, 0.14, u_y) * (1.0 - smoothstep(0.16, 0.26, u_y)) * 0.22 * u_mask;
+	float ink_mask = clamp(max(outer_ink, max(inner_ink, dark_vein * 0.68)), 0.0, 1.0);
 
-	float safe_i = clamp(intensity, 0.5, 1.88);
-	vec3 mid_col = mix(edge_color.rgb * 0.86, edge_color.rgb * safe_i, smoothstep(0.22, 0.78, uv.y + brush * 0.22));
-	vec3 hot_core = mix(edge_color.rgb, core_color.rgb, 0.76) * (safe_i * 1.12);
-	vec3 col = mix(mid_col, hot_core, clamp(core_band * (1.0 - tail_frac * 0.38), 0.0, 1.0));
+	float safe_i = clamp(intensity, 0.5, 1.68);
+	vec3 sec_rgb = mix(edge_color.rgb, secondary_color.rgb, use_secondary);
+	vec3 grad_edge = mix(sec_rgb, edge_color.rgb, smoothstep(0.20, 0.72, u_y + pat_accent * 0.28));
+	vec3 mid_col = mix(grad_edge * 0.86, grad_edge * safe_i, smoothstep(0.22, 0.78, u_y + brush * 0.22));
+	vec3 hot_core = mix(edge_color.rgb, core_color.rgb, mix(0.72, 0.52, use_secondary)) * (safe_i * 1.06);
+	vec3 col = mix(mid_col, hot_core, clamp(max(core_band, pat_accent * 0.45) * (1.0 - tail_frac * 0.35), 0.0, 1.0));
 	col = mix(col, ink_color.rgb, ink_mask * 0.88);
 
 	float life_fade = 1.0 - smoothstep(0.32, 1.0, progress);
