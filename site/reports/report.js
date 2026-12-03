@@ -12,6 +12,24 @@
 
     let currentIdx = 0;
 
+    const syncSlideVideos = (activeIdx) => {
+      slides.forEach((slide, i) => {
+        slide.querySelectorAll('video').forEach((v) => {
+          v.muted = true;
+          if (i === activeIdx) {
+            const p = v.play();
+            if (p && typeof p.catch === 'function') {
+              p.catch(() => {});
+            }
+          } else {
+            try {
+              v.pause();
+            } catch (_) {}
+          }
+        });
+      });
+    };
+
     const setActive = (idx) => {
       currentIdx = Math.max(0, Math.min(slides.length - 1, idx));
       if (counter) {
@@ -23,6 +41,7 @@
       });
       if (prevBtn) prevBtn.disabled = currentIdx === 0;
       if (nextBtn) nextBtn.disabled = currentIdx === slides.length - 1;
+      syncSlideVideos(currentIdx);
     };
 
     const goTo = (idx) => {

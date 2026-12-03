@@ -65,7 +65,7 @@ def render_video_pane(media_stem: str, label: str, is_after: bool = False) -> st
     return (
         f'<div class="video-pane">'
         f'<span class="{cls}">{esc(label)}</span>'
-        f'<video autoplay muted loop playsinline preload="metadata" poster="{poster}">'
+        f'<video muted loop playsinline preload="metadata" poster="{poster}">'
         f'<source src="{mp4}" type="video/mp4" />'
         f"</video>"
         f'<div class="video-placeholder mono" hidden>'
