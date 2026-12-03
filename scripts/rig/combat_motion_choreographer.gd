@@ -264,6 +264,7 @@ var _acc_head_attach: Node3D = null
 var _last_attack_style: String = ""
 var _last_phase: String = ""
 var _hit_snap_pending: bool = false
+var _snap_idle_next: bool = false
 var _hit_alt_sign: float = 1.0
 var _anim_player: AnimationPlayer = null
 
@@ -349,6 +350,58 @@ func bind_skeleton(skel: Skeleton3D) -> void:
 func notify_hit_reaction() -> void:
 	_hit_snap_pending = true
 	_hit_alt_sign = -_hit_alt_sign
+
+func reset_pose() -> void:
+	_reset_targets()
+	_cur_hips_y_offset = 0.0
+	_w_hips = 0.0
+	_w_spine = 0.0
+	_w_head = 0.0
+	_w_arm_l = 0.0
+	_w_arm_r = 0.0
+	_w_leg_l = 0.0
+	_w_leg_r = 0.0
+	_cur_hips = Vector3.ZERO
+	_cur_spine = Vector3.ZERO
+	_cur_head = Vector3.ZERO
+	_cur_sh_l = Vector3.ZERO
+	_cur_ua_l = Vector3.ZERO
+	_cur_fa_l = Vector3.ZERO
+	_cur_hand_l = Vector3.ZERO
+	_cur_sh_r = Vector3.ZERO
+	_cur_ua_r = Vector3.ZERO
+	_cur_fa_r = Vector3.ZERO
+	_cur_hand_r = Vector3.ZERO
+	_cur_th_l = Vector3.ZERO
+	_cur_sn_l = Vector3.ZERO
+	_cur_ft_l = Vector3.ZERO
+	_cur_th_r = Vector3.ZERO
+	_cur_sn_r = Vector3.ZERO
+	_cur_ft_r = Vector3.ZERO
+	out_body_pos = Vector3.ZERO
+	out_body_rot = Vector3.ZERO
+	out_body_scale = Vector3.ONE
+	out_leg_ik_l = LEG_NONE
+	out_leg_ik_r = LEG_NONE
+	out_leg_ik_h_l = 0.0
+	out_leg_ik_h_r = 0.0
+	out_leg_ik_w = 0.0
+	out_contact_fit = 0.0
+	_was_active_spin = false
+	_hit_snap_pending = false
+	_snap_idle_next = true
+	_last_attack_id = ""
+	_last_attack_style = ""
+	_last_phase = ""
+	if _skeleton != null:
+		var hips_i: int = _bone_idx[BoneSlot.HIPS]
+		if hips_i >= 0:
+			_skeleton.set_bone_pose_position(hips_i, _local_rest_pos[BoneSlot.HIPS])
+		_hips_pos_dirty = false
+		for slot in BoneSlot.COUNT:
+			var bi: int = _bone_idx[slot]
+			if bi >= 0:
+				_skeleton.set_bone_pose_rotation(bi, _local_rest_rot[slot])
 
 static func normalize_hit_kind(kind: String) -> String:
 	if kind == "":
@@ -727,7 +780,8 @@ func evaluate(
 	out_body_rot = Vector3.ZERO
 	out_body_scale = Vector3.ONE
 	out_blend_speed = 18.0
-	out_instant_snap = false
+	out_instant_snap = _snap_idle_next
+	_snap_idle_next = false
 	out_wrap_yaw_on_entry = false
 	out_leg_ik_l = LEG_NONE
 	out_leg_ik_r = LEG_NONE
@@ -2795,16 +2849,16 @@ func _eval_attack(
 				_tw_hips = 0.65 * (1.0 - p * 0.7)
 
 		"knee_strike":
-			# Contract MOT-03: True Abdominal Muay-Thai Clinch Knee Strike!
-			# Steps deep into clinch range; thigh drives horizontally forward into abdomen (~0.88m gut height, NOT 1.1m head!) while shin stays tightly folded!
+			# Contract MOT-03 / P1-3: True Abdominal Muay-Thai Spear Knee Strike!
+			# Upper torso leans back slightly as counterbalance while pelvis & bent thigh spear forward into abdomen (~0.84m gut height) — zero torso/head overlap!
 			var use_left_knee: bool = (active_contact_limb == "left_knee" or active_contact_limb == "left_foot")
 			var k_sgn: float = -1.0 if use_left_knee else 1.0
 			if ph == "windup":
-				out_body_pos = Vector3(0.0, -0.08, 0.02)
-				out_body_rot = Vector3(0.08, -0.18 * k_sgn, 0.0)
-				_tgt_hips = Vector3(0.06, -0.16 * k_sgn, 0.0)
-				_tgt_spine = Vector3(0.14, -0.18 * k_sgn, 0.0)
-				_tgt_head = Vector3(-0.08, 0.22 * k_sgn, 0.0)
+				out_body_pos = Vector3(0.0, -0.06, -0.08)
+				out_body_rot = Vector3(-0.04, -0.18 * k_sgn, 0.0)
+				_tgt_hips = Vector3(0.04, -0.16 * k_sgn, 0.0)
+				_tgt_spine = Vector3(0.06, -0.18 * k_sgn, 0.0)
+				_tgt_head = Vector3(-0.04, 0.22 * k_sgn, 0.0)
 				if use_left_knee:
 					_tgt_th_l = Vector3(0.22, 0.0, 0.14)
 					_tgt_sn_l = Vector3(1.92, 0.0, 0.0)
@@ -2818,11 +2872,11 @@ func _eval_attack(
 					_tgt_sn_l = Vector3(0.66, 0.0, 0.0)
 					out_leg_ik_l = LEG_PLANT
 				out_leg_ik_w = 0.90
-				# Muay Thai clinch hands reaching forward to pull opponent into the knee
-				_tgt_ua_l = Vector3(0.0, -1.02, -0.22)
-				_tgt_fa_l = Vector3(0.0, -0.95, 0.0)
-				_tgt_ua_r = Vector3(0.0, 1.02, 0.22)
-				_tgt_fa_r = Vector3(0.0, 0.95, 0.0)
+				# Muay Thai guard hands poised at chest height before pulling into knee drive
+				_tgt_ua_l = Vector3(0.0, -0.86, -0.34)
+				_tgt_fa_l = Vector3(0.0, -1.18, 0.0)
+				_tgt_ua_r = Vector3(0.0, 0.86, 0.34)
+				_tgt_fa_r = Vector3(0.0, 1.18, 0.0)
 				_tw_hips = 0.88
 				_tw_spine = 0.90
 				_tw_head = 0.86
@@ -2832,46 +2886,48 @@ func _eval_attack(
 				_tw_arm_r = 0.88
 			elif ph == "active":
 				out_blend_speed = 66.0
-				out_body_pos = Vector3(0.0, -0.08, 0.36)
-				out_body_rot = Vector3(-0.05, 0.16 * k_sgn, 0.04 * k_sgn)
-				out_body_scale = Vector3(0.98, 1.02, 1.08)
-				_tgt_hips_y_offset = -0.06
-				_tgt_hips = Vector3(-0.08, 0.22 * k_sgn, 0.0)
-				_tgt_spine = Vector3(0.06, 0.16 * k_sgn, 0.0)
-				_tgt_head = Vector3(0.04, -0.20 * k_sgn, 0.0)
+				out_body_pos = Vector3(0.0, -0.06, 0.32)
+				out_body_rot = Vector3(-0.20, 0.16 * k_sgn, 0.04 * k_sgn)
+				out_body_scale = Vector3(0.98, 1.02, 1.06)
+				_tgt_hips_y_offset = -0.05
+				_tgt_hips = Vector3(-0.10, 0.24 * k_sgn, 0.0)
+				_tgt_spine = Vector3(-0.22, 0.16 * k_sgn, 0.0)
+				_tgt_head = Vector3(0.14, -0.20 * k_sgn, 0.0)
 				if use_left_knee:
-					_tgt_th_l = Vector3(-1.46, 0.05, 0.08)
+					_tgt_th_l = Vector3(-1.28, 0.05, 0.08)
 					_tgt_sn_l = Vector3(1.98, 0.0, 0.0)
 					_tgt_ft_l = Vector3(0.42, 0.0, 0.0)
-					_tgt_th_r = Vector3(-0.22, 0.0, -0.14)
-					_tgt_sn_r = Vector3(0.42, 0.0, 0.0)
+					_tgt_th_r = Vector3(-0.20, 0.0, -0.14)
+					_tgt_sn_r = Vector3(0.38, 0.0, 0.0)
 					out_leg_ik_r = LEG_PLANT
 				else:
-					_tgt_th_r = Vector3(-1.46, -0.05, -0.08)
+					_tgt_th_r = Vector3(-1.28, -0.05, -0.08)
 					_tgt_sn_r = Vector3(1.98, 0.0, 0.0)
 					_tgt_ft_r = Vector3(0.42, 0.0, 0.0)
-					_tgt_th_l = Vector3(-0.22, 0.0, 0.14)
-					_tgt_sn_l = Vector3(0.42, 0.0, 0.0)
+					_tgt_th_l = Vector3(-0.20, 0.0, 0.14)
+					_tgt_sn_l = Vector3(0.38, 0.0, 0.0)
 					out_leg_ik_l = LEG_PLANT
 				out_leg_ik_w = 1.0
 				out_contact_fit = 0.96
-				out_contact_fit_max = 0.58
-				# Hands pull sharply downward-back in Muay Thai knee clinch!
-				_tgt_ua_l = Vector3(0.0, -0.62, -0.82)
-				_tgt_fa_l = Vector3(0.0, -1.68, 0.0)
-				_tgt_ua_r = Vector3(0.0, 0.62, 0.82)
-				_tgt_fa_r = Vector3(0.0, 1.68, 0.0)
+				out_contact_fit_max = 0.56
+				# Hands pull sharply downward-back beside hips in Muay Thai spear-knee counterbalance!
+				_tgt_ua_l = Vector3(0.0, -0.52, -0.88)
+				_tgt_fa_l = Vector3(0.0, -1.62, 0.0)
+				_tgt_ua_r = Vector3(0.0, 0.52, 0.88)
+				_tgt_fa_r = Vector3(0.0, 1.62, 0.0)
 				_tw_hips = 0.96
-				_tw_spine = 0.94
-				_tw_head = 0.90
+				_tw_spine = 0.96
+				_tw_head = 0.92
 				_tw_leg_r = 1.0
 				_tw_leg_l = 1.0
 				_tw_arm_l = 0.92
 				_tw_arm_r = 0.92
 			else:
-				out_body_pos = Vector3(0.0, lerpf(-0.06, 0.0, p), lerpf(0.24, 0.0, p))
-				out_body_rot = Vector3(lerpf(-0.04, 0.0, p), lerpf(0.12 * k_sgn, 0.0, p), 0.0)
-				_tgt_hips_y_offset = lerpf(-0.05, 0.0, p)
+				out_body_pos = Vector3(0.0, lerpf(-0.04, 0.0, p), lerpf(0.08, 0.0, p))
+				out_body_rot = Vector3(lerpf(-0.12, 0.0, p), lerpf(0.12 * k_sgn, 0.0, p), 0.0)
+				_tgt_hips_y_offset = lerpf(-0.04, 0.0, p)
+				_tgt_spine = Vector3(lerpf(-0.10, 0.0, p), lerpf(0.10 * k_sgn, 0.0, p), 0.0)
+				_tw_spine = 0.72 * (1.0 - p * 0.65)
 				if use_left_knee:
 					_tgt_th_l = Vector3(lerpf(-1.20, -0.14, p), 0.0, lerpf(0.08, 0.0, p))
 					_tgt_sn_l = Vector3(lerpf(1.75, 0.24, p), 0.0, 0.0)

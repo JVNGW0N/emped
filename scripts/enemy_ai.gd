@@ -1682,6 +1682,14 @@ func _sync_challenge_character_visuals(is_phase2: bool) -> void:
 	if sd_rig == null:
 		return
 	if challenge_character_id == "op_whitebeard":
+		if not VfxQualityFlags.is_enabled("ENABLE_UNAUDITED_PROTOTYPE_BOSS_RIG", VfxQualityFlags.ENABLE_UNAUDITED_PROTOTYPE_BOSS_RIG):
+			_clear_challenge_character_visuals()
+			var wb_pal_safe := HERO_COLOR_SCRIPT.get_challenge_character_palette("op_whitebeard").duplicate()
+			if is_phase2:
+				wb_pal_safe["rim"] = Color(0.76, 0.94, 1.0)
+			if not wb_pal_safe.is_empty():
+				sd_rig._apply_palette_to_rig_mats(wb_pal_safe)
+			return
 		var sockets := _get_rig_accessory_sockets()
 		var need_rebuild := (
 			_applied_challenge_visual_id != "op_whitebeard"

@@ -155,6 +155,10 @@ const JUNGWON_PROFILE := preload("res://scripts/jungwon_combo_profile.gd")
 const SKILL_REGISTRY := preload("res://scripts/skill_registry.gd")
 const EMOTE_CATALOG := preload("res://scripts/emote_gacha_catalog.gd")
 const EMOTE_ANIMATOR := preload("res://scripts/rig/emote_animator.gd")
+const EMOTE_TAGLINE_FONT := preload("res://assets/fonts/NanumGothic-Regular.ttf")
+const EMOTE_TAGLINE_Y_OFFSET := 2.465
+const ENABLE_WAKEUP_CAPSULE_SHELL := false
+const CLIFF_MELEE_MAX_DY := 0.65
 const GLOBAL_KB_HORIZ_SCALE := 0.78
 const GLOBAL_KB_VERT_SCALE := 0.86
 
@@ -455,6 +459,54 @@ var _local_emote_net_grace: float = 0.0
 func _is_emote_grounded_now() -> bool:
 	return is_on_floor() or (global_position.y <= 0.32 and absf(velocity.y) < 1.2) or _has_ground_below(0.45)
 
+func _clear_emote_tagline_label() -> void:
+	if is_instance_valid(_active_emote_tagline_lbl):
+		var lbl_node := _active_emote_tagline_lbl
+		_active_emote_tagline_lbl = null
+		if lbl_node is Node3D:
+			(lbl_node as Node3D).visible = false
+		var par := lbl_node.get_parent()
+		if par != null:
+			par.remove_child(lbl_node)
+		lbl_node.free()
+	else:
+		_active_emote_tagline_lbl = null
+
+func _spawn_emote_tagline_label(tagline: String, acc_col: Color, vfx_style: String, duration: float) -> void:
+	if tagline == "" or not VfxQualityFlags.is_enabled("ENABLE_COMBAT_TEXT_POPUPS", VfxQualityFlags.ENABLE_COMBAT_TEXT_POPUPS):
+		return
+	var host_parent: Node = vfx_parent if is_instance_valid(vfx_parent) else self
+	var lbl := Label3D.new()
+	lbl.name = "EmoteTaglineLabel"
+	lbl.font = EMOTE_TAGLINE_FONT
+	lbl.text = tagline
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.no_depth_test = true
+	lbl.font_size = 56
+	lbl.outline_size = 14
+	lbl.pixel_size = 0.0034
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.modulate = acc_col.lightened(0.16)
+	lbl.modulate.a = 1.0
+	lbl.outline_modulate = Color(0.04, 0.05, 0.11, 0.98)
+	var tag_y := 2.48 if vfx_style == "golden_crown" else EMOTE_TAGLINE_Y_OFFSET
+	var tag_x := 0.0
+	if vfx_style == "neon_l_hologram":
+		# Offset horizontally beside the 3D Neon "L" hologram (head_y + 0.44) so zero overlap while staying inside 38-deg closeup!
+		tag_x = 0.46
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	lbl.set_meta("_emote_tag_offset", Vector3(tag_x, tag_y, 0.0))
+	host_parent.add_child(lbl)
+	lbl.global_position = global_position + Vector3(tag_x, tag_y, 0.0)
+	_active_emote_tagline_lbl = lbl
+
+	var eff_dur := maxf(1.6, duration)
+	var tween := lbl.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(lbl, "global_position:y", global_position.y + minf(2.50, tag_y + 0.02), eff_dur * 0.72).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(lbl, "modulate:a", 0.0, eff_dur * 0.25).set_delay(eff_dur * 0.75)
+	tween.chain().tween_callback(lbl.queue_free)
+
 func start_emote(emote_id: String, is_victory: bool = false, emit_net_signal: bool = true) -> bool:
 	var clean_id := emote_id.strip_edges()
 	if clean_id == "" and is_victory:
@@ -481,9 +533,7 @@ func start_emote(emote_id: String, is_victory: bool = false, emit_net_signal: bo
 			state = State.IDLE
 		facing_dir = Vector3(0.0, 0.0, 1.0)
 
-	if is_instance_valid(_active_emote_tagline_lbl):
-		_active_emote_tagline_lbl.queue_free()
-	_active_emote_tagline_lbl = null
+	_clear_emote_tagline_label()
 	EMOTE_ANIMATOR.clear_emote_vfx(self)
 	if sd_rig != null:
 		EMOTE_ANIMATOR.clear_emote_vfx(sd_rig)
@@ -502,20 +552,16 @@ func start_emote(emote_id: String, is_victory: bool = false, emit_net_signal: bo
 	SfxHelper.play(self, sfx_key, -4.2)
 	var tagline := str(info.get("tagline", ""))
 	var acc_col: Color = info.get("accent_color", Color(1.0, 0.84, 0.28)) as Color
-	if tagline != "" and is_instance_valid(vfx_parent):
-		var prev_cnt := vfx_parent.get_child_count()
-		VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.92, 0.0), tagline, acc_col, 1.35)
-		if vfx_parent.get_child_count() > prev_cnt:
-			_active_emote_tagline_lbl = vfx_parent.get_child(vfx_parent.get_child_count() - 1)
+	var vfx_style := str(info.get("vfx_style", "none"))
+	var dur_em := float(info.get("duration", 2.6))
+	_spawn_emote_tagline_label(tagline, acc_col, vfx_style, dur_em)
 	if emit_net_signal:
 		emote_started.emit(clean_id, is_victory)
 	return true
 
 func cancel_emote(emit_net_signal: bool = true) -> void:
 	var had_emote := (active_emote_id != "")
-	if is_instance_valid(_active_emote_tagline_lbl):
-		_active_emote_tagline_lbl.queue_free()
-	_active_emote_tagline_lbl = null
+	_clear_emote_tagline_label()
 	if not had_emote and _active_emote_vfx == null and get_node_or_null(EMOTE_ANIMATOR.EMOTE_VFX_NODE_NAME) == null:
 		return
 	active_emote_id = ""
@@ -833,6 +879,7 @@ func _ensure_hierarchy() -> void:
 	_rig_pose_arg_count = -1
 	sd_rig.build()
 	visual_root.add_child(sd_rig)
+	_suppress_c_grade_wakeup_capsule()
 
 	_blade_trail_primary = BLADE_TRAIL_SCRIPT.new()
 	_blade_trail_primary.name = "BladeTrailPrimary"
@@ -852,21 +899,19 @@ func _ensure_hierarchy() -> void:
 	guard_shield = MeshInstance3D.new()
 	guard_shield.name = "GuardShield"
 	guard_shield.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var shield_sphere := SphereMesh.new()
-	shield_sphere.radius = 1.05
-	shield_sphere.height = 2.1
-	guard_shield.mesh = shield_sphere
-	guard_shield.position = Vector3(0.0, 0.9, 0.0)
+	guard_shield.mesh = _get_anime_guard_crest_mesh()
+	guard_shield.position = Vector3(0.0, 1.02, 0.52)
+	guard_shield.rotation_degrees = Vector3(-8.0, 18.0, 0.0)
 	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(0.25, 0.78, 1.0, 0.30)
-	smat.emission_enabled = true
-	smat.emission = Color(0.2, 0.7, 1.0)
-	smat.emission_energy_multiplier = 1.3
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.vertex_color_use_as_albedo = true
+	smat.albedo_color = Color(0.28, 0.88, 1.0, 0.88)
 	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	smat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	guard_shield_material = smat
-	guard_shield.material_override = smat
-	guard_shield.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	guard_shield.set_surface_override_material(0, smat)
+	if guard_shield.mesh.get_surface_count() > 1:
+		guard_shield.set_surface_override_material(1, _get_anime_guard_ink_mat())
 	guard_shield.visible = false
 	visual_root.add_child(guard_shield)
 
@@ -2209,6 +2254,7 @@ func reset_for_match(spawn_pos: Vector3, face_dir: Vector3) -> void:
 	_update_visual_facing()
 	reset_physics_interpolation()
 	state = State.IDLE
+	_reset_rig_neutral_pose()
 	_set_invincible_visual(false)
 	guard_shield.visible = false
 	_update_guard_shield_visual()
@@ -2237,6 +2283,7 @@ func respawn_at_center(spawn_pos: Vector3) -> void:
 	velocity = Vector3.ZERO
 	knockback_vel = Vector3.ZERO
 	state = State.IDLE
+	_reset_rig_neutral_pose()
 	_set_invincible_visual(true)
 	guard_shield.visible = false
 	_update_guard_shield_visual()
@@ -2658,6 +2705,7 @@ func _force_recover_to_idle(reason: String = "") -> void:
 	velocity = Vector3.ZERO
 	knockback_vel = Vector3.ZERO
 	state = State.IDLE
+	_reset_rig_neutral_pose()
 	_state_stuck_timer = 0.0
 	_last_watched_state = int(State.IDLE)
 
@@ -3038,6 +3086,9 @@ func _physics_process(delta: float) -> void:
 	else:
 		_total_stun_elapsed = 0.0
 
+	var live_ftr_cnt := get_tree().get_nodes_in_group("fighters").size() if is_inside_tree() and get_tree() != null else 2
+	var is_multi_ffa_dogpile := (live_ftr_cnt >= 3 and not boss_hit_hook.is_valid())
+	var max_stun_watch := 2.18 if is_multi_ffa_dogpile else 5.20
 	if state == State.ATTACK and (_active_move.is_empty() or _state_stuck_timer > 2.4):
 		_force_recover_to_idle("watchdog_attack")
 	elif state == State.CHARGING and _state_stuck_timer > 3.0:
@@ -3046,7 +3097,7 @@ func _physics_process(delta: float) -> void:
 		_force_recover_to_idle("watchdog_chase")
 	elif state == State.GRAB_HOLD and _state_stuck_timer > 2.2:
 		_force_recover_to_idle("watchdog_grab")
-	elif state == State.STUNNED and ((_hitstun_timer <= 0.0 and _state_stuck_timer > 0.45 and not _pending_knockdown and _screw_slide_timer <= 0.0 and _wall_splat_stick_timer <= 0.0) or _state_stuck_timer > 5.40 or _total_stun_elapsed > 5.20):
+	elif state == State.STUNNED and ((_hitstun_timer <= 0.0 and _state_stuck_timer > 0.45 and not _pending_knockdown and _screw_slide_timer <= 0.0 and _wall_splat_stick_timer <= 0.0) or _state_stuck_timer > (max_stun_watch + 0.08) or _total_stun_elapsed > max_stun_watch):
 		_total_stun_elapsed = 0.0
 		if _pending_knockdown or _victim_ips_kd_forced:
 			_pending_knockdown = false
@@ -3414,6 +3465,7 @@ func _resolve_rig_combo_step() -> int:
 func _rig_update_pose(delta: float, st: int, grounded: bool, spd_ratio: float, atk_phase: String, move_id: String, atk_prog: float, arch: String, phase_prog: float) -> void:
 	if sd_rig == null:
 		return
+	_suppress_c_grade_wakeup_capsule()
 	if net_client_puppet and _local_emote_net_grace > 0.0:
 		_local_emote_net_grace = maxf(0.0, _local_emote_net_grace - delta)
 	if active_emote_id != "":
@@ -3428,6 +3480,12 @@ func _rig_update_pose(delta: float, st: int, grounded: bool, spd_ratio: float, a
 			if not bool(info_em.get("loop", true)) and not active_emote_is_victory and active_emote_elapsed >= dur_em:
 				cancel_emote()
 			else:
+				if is_instance_valid(_active_emote_tagline_lbl) and _active_emote_tagline_lbl is Node3D:
+					var tag_lbl := _active_emote_tagline_lbl as Node3D
+					var tag_off: Vector3 = tag_lbl.get_meta("_emote_tag_offset", Vector3(0.0, EMOTE_TAGLINE_Y_OFFSET, 0.0)) as Vector3
+					tag_lbl.global_position.x = global_position.x + tag_off.x
+					tag_lbl.global_position.z = global_position.z + tag_off.z
+					tag_lbl.global_position.y = clampf(tag_lbl.global_position.y, global_position.y + 2.46, global_position.y + 2.52)
 				if sd_rig.has_method("set_contact_fit_target"):
 					sd_rig.call("set_contact_fit_target", false)
 				if sd_rig.has_method("apply_active_emote"):
@@ -3457,7 +3515,7 @@ func _rig_update_pose(delta: float, st: int, grounded: bool, spd_ratio: float, a
 		var has_fit := false
 		if st == int(State.ATTACK) and atk_phase in ["active", "recovery"] and not _active_move.is_empty():
 			var fit_t: FighterBase = _find_nearest_enemy(2.85)
-			if is_instance_valid(fit_t) and not fit_t.is_dead_or_respawning and absf(fit_t.global_position.y - global_position.y) <= 1.55:
+			if is_instance_valid(fit_t) and not fit_t.is_dead_or_respawning and _can_hit_target_vertically(global_position, fit_t, false, float(_active_move.get("kb_vert", 0.0)), bool(_active_move.get("opens_chase", false))):
 				var flat_to_fit := Vector3(fit_t.global_position.x - global_position.x, 0.0, fit_t.global_position.z - global_position.z)
 				if flat_to_fit.length_squared() > 0.001 and facing_dir.dot(flat_to_fit.normalized()) >= 0.25:
 					var wp: Vector3 = fit_t.sd_rig.get_hit_zone_world_point(hit_zone) if (fit_t.sd_rig != null and fit_t.sd_rig.has_method("get_hit_zone_world_point")) else (fit_t.global_position + Vector3(0.0, 1.0, 0.0))
@@ -3468,7 +3526,7 @@ func _rig_update_pose(delta: float, st: int, grounded: bool, spd_ratio: float, a
 					elif hit_zone == "low":
 						min_t_sep = maxf(min_t_sep, 0.58)
 					elif motion_style == "knee_strike":
-						min_t_sep = minf(min_t_sep, 0.22)
+						min_t_sep = maxf(min_t_sep, 0.44)
 					sd_rig.call("set_contact_fit_target", atk_phase == "active", wp, surf, contact_limb, fit_t.global_position, min_t_sep)
 					has_fit = true
 		if not has_fit:
@@ -4127,6 +4185,7 @@ func _process_state(delta: float) -> void:
 				return
 
 			if _hitstun_timer <= 0.0 and (is_on_floor() or not _pending_knockdown):
+				var was_down_rec := _down_hit_recovery
 				_pending_knockdown = false
 				_pending_ground_bounce = false
 				_ground_bounce_done = false
@@ -4141,7 +4200,10 @@ func _process_state(delta: float) -> void:
 				if _victim_ips_kd_forced:
 					_victim_ips_kd_forced = false
 					wakeup_invincible_timer = maxf(wakeup_invincible_timer, 0.75)
+				hit_reaction_kind = ""
 				state = State.IDLE
+				if was_down_rec or (sd_rig != null and sd_rig.body_pivot != null and (absf(sd_rig.body_pivot.rotation.x) > 0.18 or absf(sd_rig.body_pivot.rotation.z) > 0.14)):
+					_reset_rig_neutral_pose()
 
 		State.DOWNED:
 			_hitstun_timer -= delta
@@ -4171,6 +4233,7 @@ func _process_state(delta: float) -> void:
 					guard_shield.visible = true
 				else:
 					state = State.IDLE
+					_reset_rig_neutral_pose()
 
 		State.THROW_WINDUP:
 			_state_timer -= delta
@@ -6917,7 +6980,7 @@ func _process_attack(delta: float) -> void:
 				var base_sep := _get_body_personal_radius() + close_t._get_body_personal_radius()
 				var stop_d := base_sep + 0.06
 				if m_style == "knee_strike":
-					stop_d = maxf(0.80, base_sep - 0.06)
+					stop_d = maxf(0.86, base_sep + 0.12)
 				elif m_style == "low_sweep_kick":
 					stop_d = base_sep + 0.24
 				elif m_style in ["jab_left", "cross_right", "body_hook_left"]:
@@ -9108,6 +9171,86 @@ func _perform_melee_check(
 		allow_360
 	)
 
+func _can_hit_target_vertically(
+	origin_pos: Vector3,
+	target: FighterBase,
+	is_aoe_or_line: bool = false,
+	kb_vert: float = 0.0,
+	opens_chase: bool = false
+) -> bool:
+	if target == null:
+		return false
+	var dy_signed := target.global_position.y - origin_pos.y
+	var dy_abs := absf(dy_signed)
+	var scale_pad := 0.0
+	if scale.y > 1.35 or boss_hit_hook.is_valid() or (is_awakened and sd_rig != null and sd_rig.get_awakening_rig_scale() > 1.35):
+		scale_pad += 0.85
+	if target.scale.y > 1.35 or target.boss_hit_hook.is_valid() or (target.is_awakened and target.awakening_stage == 1 and target.accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO):
+		scale_pad += 0.85
+
+	var m_style := str(_active_move.get("motion_style", ""))
+	var h_zone := str(_active_move.get("hit_zone", ""))
+	var move_id := str(_active_move.get("id", ""))
+	var self_lift := float(_active_move.get("self_lift_vy", 0.0))
+	var is_true_air_atk := (
+		(not _started_attack_on_floor)
+		or self_lift > 0.5
+		or move_id.begins_with("air_")
+		or move_id.begins_with("j_")
+		or move_id.ends_with("_chase")
+		or _special_mode in [
+			"brawler_air_c", "agile_air_chain", "air_dive", "esper_air_c", "cyber_rain",
+			"morph_agile_air_fin", "jw_agile_air_upper", "morph_bal_air_fin", "morph_heavy_air_fin"
+		]
+	)
+	var is_plunge_dive := (not is_on_floor()) and (
+		_special_mode in [
+			"air_dive", "flame_meteor", "sasuke_chidori_dive", "zoro_tiger_hunt", "luffy_gigant_axe",
+			"naruto_oodama_drop", "kaido_dragon_twister", "magma_crimson_drop", "ice_glacier_drop",
+			"law_takt_air", "shanks_divine_dive", "itachi_crow_storm", "pain_almighty_drop",
+			"yasuo_airblade", "leesin_resonating_drop", "zed_shadow_drop", "lux_prismatic_drop",
+			"gravity_meteor_slam", "custom_air_slam", "morph_bal_air_fin", "morph_heavy_air_fin",
+			"awk_gravity_nebula_drop", "awk_yasuo_sky_rend", "awk_leesin_thunder_drop",
+			"awk_zed_cosmic_drop", "awk_lux_starlight_drop"
+		]
+		or m_style in ["air_dive_kick", "overhead_slam"]
+		or velocity.y < -3.5
+	)
+	var is_anti_air_launcher := (
+		h_zone == "launcher"
+		or m_style in ["uppercut_launch", "sky_upper_launch", "sky_kick_launch", "aqua_rising_launch"]
+		or kb_vert >= 8.0
+		or (opens_chase and kb_vert >= 4.0)
+	)
+	var is_tall_pillar_or_beam := (
+		(is_aoe_or_line and _special_mode in [
+			"flame_eruption", "naruto_bijuu_beam", "itachi_susanoo", "lux_final_spark",
+			"awk_lux_super_spark", "awk_cyber_orbital", "awk_yasuo_crimson_tornado"
+		])
+		or _special_mode in ["yasuo_last_breath", "awk_yasuo_nightbringer_r"]
+	)
+
+	# 1) P1-1 Strict OTG Elevation Gate: victim DOWNED on floor/platform NEVER gets hit across >0.65m vertical cliff!
+	var target_is_downed := (target.state == State.DOWNED or target._down_hit_recovery)
+	if target_is_downed:
+		if is_plunge_dive and dy_signed <= CLIFF_MELEE_MAX_DY + scale_pad and dy_signed >= -1.65 - scale_pad:
+			return true
+		return dy_abs <= CLIFF_MELEE_MAX_DY + scale_pad
+
+	# 2) Victim grounded on a floor/ledge/platform (e.g. Colosseum 1.40m dais vs 0.0m main floor):
+	var target_on_surface := (target.is_on_floor() or target.is_grounded_for_hit_reaction())
+	if target_on_surface:
+		if is_tall_pillar_or_beam:
+			return dy_signed >= -CLIFF_MELEE_MAX_DY - scale_pad and dy_signed <= 2.40 + scale_pad
+		if (not is_on_floor()) or is_true_air_atk or is_plunge_dive or origin_pos.y > global_position.y + 0.35:
+			return dy_signed >= -2.65 - scale_pad and dy_signed <= CLIFF_MELEE_MAX_DY + scale_pad
+		return dy_abs <= CLIFF_MELEE_MAX_DY + scale_pad
+
+	# 3) Victim is genuinely AIRBORNE (mid-air jump / launch / ground-bounce juggle — NOT on a cliff surface):
+	if (h_zone == "low" or m_style == "low_sweep_kick") and is_on_floor() and kb_vert < 2.0 and not is_aoe_or_line:
+		return dy_abs <= 0.95 + scale_pad
+	return dy_signed >= -2.85 - scale_pad and dy_signed <= 3.25 + scale_pad
+
 func _perform_melee_check_origin(
 	origin_pos: Vector3,
 	fwd_dir: Vector3,
@@ -9141,6 +9284,8 @@ func _perform_melee_check_origin(
 			continue
 		var target := node as FighterBase
 		if target == null or target.is_dead_or_respawning:
+			continue
+		if not _can_hit_target_vertically(origin_pos, target, false, kb_vert, opens_chase):
 			continue
 		var target_dragon_bonus := 0.65 if (target.is_awakened and target.awakening_stage == 1 and target.accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO) else 0.0
 		var flat_to_t := Vector3(target.global_position.x - origin_pos.x, 0.0, target.global_position.z - origin_pos.z)
@@ -9201,7 +9346,7 @@ func _perform_line_pierce(
 		var target := node as FighterBase
 		if target == null or target.is_dead_or_respawning:
 			continue
-		if absf(target.global_position.y - global_position.y) > 3.6:
+		if not _can_hit_target_vertically(global_position, target, true, kb_vert, opens_chase):
 			continue
 		var rel := target.global_position - global_position
 		rel.y = 0.0
@@ -9239,6 +9384,8 @@ func _perform_aoe_at(
 			continue
 		var target := node as FighterBase
 		if target == null or target.is_dead_or_respawning:
+			continue
+		if not _can_hit_target_vertically(center, target, true, kb_vert, opens_chase):
 			continue
 		if center.distance_to(target.global_position + Vector3(0.0, 0.8, 0.0)) <= radius:
 			var kb_dir := target.global_position - center
@@ -10331,6 +10478,7 @@ func _begin_wakeup() -> void:
 		VfxHelper.spawn_foot_dust(vfx_parent, global_position + Vector3(0.0, 0.14, 0.0), Color(0.75, 0.90, 1.0))
 	else:
 		state = State.IDLE
+		_reset_rig_neutral_pose()
 		VfxHelper.spawn_dust(vfx_parent, global_position, 2)
 
 func _trigger_guard_crush(kb_dir: Vector3, kb_horiz: float, attacker: FighterBase = null) -> void:
@@ -10366,19 +10514,158 @@ func _trigger_guard_crush(kb_dir: Vector3, kb_horiz: float, attacker: FighterBas
 	guard_crushed.emit(self)
 	stats_changed.emit()
 
+static var _cached_guard_crest_mesh: ArrayMesh = null
+static var _cached_guard_ink_mat: StandardMaterial3D = null
+
+static func _get_anime_guard_ink_mat() -> StandardMaterial3D:
+	if _cached_guard_ink_mat == null:
+		var imat := StandardMaterial3D.new()
+		imat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		imat.albedo_color = Color(0.04, 0.07, 0.14, 0.94)
+		imat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		imat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_cached_guard_ink_mat = imat
+	return _cached_guard_ink_mat
+
+static func _get_anime_guard_crest_mesh() -> ArrayMesh:
+	if _cached_guard_crest_mesh != null:
+		return _cached_guard_crest_mesh
+	var am := ArrayMesh.new()
+	# Surface 0: Flat 6-sided Anime Hexagonal Front Barrier Crest (outer bright cel rim + subtle inner energy pane + twin diagonal facets; ZERO SphereMesh!)
+	var st_fill := SurfaceTool.new()
+	st_fill.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r_inner := 0.42
+	var r_outer := 0.50
+	var z_pane := 0.0
+	var z_rim := 0.004
+	var col_pane := Color(1.0, 1.0, 1.0, 0.20)
+	var col_rim := Color(1.0, 1.0, 1.0, 0.94)
+	var col_glint := Color(1.0, 1.0, 1.0, 0.52)
+	for i in 6:
+		var a0 := float(i) * (TAU / 6.0) + PI / 6.0
+		var a1 := float(i + 1) * (TAU / 6.0) + PI / 6.0
+		var p_in0 := Vector3(cos(a0) * r_inner, sin(a0) * r_inner, z_pane)
+		var p_in1 := Vector3(cos(a1) * r_inner, sin(a1) * r_inner, z_pane)
+		var p_out0 := Vector3(cos(a0) * r_outer, sin(a0) * r_outer, z_rim)
+		var p_out1 := Vector3(cos(a1) * r_outer, sin(a1) * r_outer, z_rim)
+		# Inner hex pane triangle
+		st_fill.set_color(col_pane)
+		st_fill.add_vertex(Vector3(0.0, 0.0, z_pane))
+		st_fill.set_color(col_pane)
+		st_fill.add_vertex(p_in0)
+		st_fill.set_color(col_pane)
+		st_fill.add_vertex(p_in1)
+		# Crisp anime cel hex rim quad
+		st_fill.set_color(col_rim)
+		st_fill.add_vertex(p_in0)
+		st_fill.set_color(col_rim)
+		st_fill.add_vertex(p_out0)
+		st_fill.set_color(col_rim)
+		st_fill.add_vertex(p_out1)
+		st_fill.set_color(col_rim)
+		st_fill.add_vertex(p_in0)
+		st_fill.set_color(col_rim)
+		st_fill.add_vertex(p_out1)
+		st_fill.set_color(col_rim)
+		st_fill.add_vertex(p_in1)
+	# Crisp diagonal anime specular slash across hex face
+	var g0 := Vector3(-0.22, -0.26, 0.006)
+	var g1 := Vector3(-0.15, -0.26, 0.006)
+	var g2 := Vector3(0.22, 0.26, 0.006)
+	var g3 := Vector3(0.15, 0.26, 0.006)
+	st_fill.set_color(col_glint)
+	st_fill.add_vertex(g0)
+	st_fill.set_color(col_glint)
+	st_fill.add_vertex(g1)
+	st_fill.set_color(col_glint)
+	st_fill.add_vertex(g2)
+	st_fill.set_color(col_glint)
+	st_fill.add_vertex(g0)
+	st_fill.set_color(col_glint)
+	st_fill.add_vertex(g2)
+	st_fill.set_color(col_glint)
+	st_fill.add_vertex(g3)
+	st_fill.commit(am)
+
+	# Surface 1: Hand-drawn dark anime ink contour around outer & inner hex edges
+	var st_ink := SurfaceTool.new()
+	st_ink.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r_ink_out0 := 0.50
+	var r_ink_out1 := 0.532
+	var r_ink_in0 := 0.398
+	var r_ink_in1 := 0.42
+	for i in 6:
+		var a0 := float(i) * (TAU / 6.0) + PI / 6.0
+		var a1 := float(i + 1) * (TAU / 6.0) + PI / 6.0
+		var c0 := cos(a0)
+		var s0 := sin(a0)
+		var c1 := cos(a1)
+		var s1 := sin(a1)
+		st_ink.add_vertex(Vector3(c0 * r_ink_out0, s0 * r_ink_out0, 0.005))
+		st_ink.add_vertex(Vector3(c0 * r_ink_out1, s0 * r_ink_out1, 0.005))
+		st_ink.add_vertex(Vector3(c1 * r_ink_out1, s1 * r_ink_out1, 0.005))
+		st_ink.add_vertex(Vector3(c0 * r_ink_out0, s0 * r_ink_out0, 0.005))
+		st_ink.add_vertex(Vector3(c1 * r_ink_out1, s1 * r_ink_out1, 0.005))
+		st_ink.add_vertex(Vector3(c1 * r_ink_out0, s1 * r_ink_out0, 0.005))
+
+		st_ink.add_vertex(Vector3(c0 * r_ink_in0, s0 * r_ink_in0, 0.005))
+		st_ink.add_vertex(Vector3(c0 * r_ink_in1, s0 * r_ink_in1, 0.005))
+		st_ink.add_vertex(Vector3(c1 * r_ink_in1, s1 * r_ink_in1, 0.005))
+		st_ink.add_vertex(Vector3(c0 * r_ink_in0, s0 * r_ink_in0, 0.005))
+		st_ink.add_vertex(Vector3(c1 * r_ink_in1, s1 * r_ink_in1, 0.005))
+		st_ink.add_vertex(Vector3(c1 * r_ink_in0, s1 * r_ink_in0, 0.005))
+	st_ink.commit(am)
+	_cached_guard_crest_mesh = am
+	return am
+
+func _suppress_c_grade_wakeup_capsule() -> void:
+	if VfxQualityFlags.is_enabled("ENABLE_WAKEUP_CAPSULE_SHELL", ENABLE_WAKEUP_CAPSULE_SHELL):
+		return
+	if sd_rig == null:
+		return
+	var gr := sd_rig.get_hero_gimmick_rig() if sd_rig.has_method("get_hero_gimmick_rig") else sd_rig._hero_gimmick_rig
+	if gr != null and gr._wakeup_shell != null:
+		var old_shell := gr._wakeup_shell
+		gr._wakeup_shell = null
+		old_shell.visible = false
+		var sp := old_shell.get_parent()
+		if sp != null:
+			sp.remove_child(old_shell)
+		old_shell.free()
+
+func _reset_rig_neutral_pose() -> void:
+	hit_reaction_kind = ""
+	if sd_rig == null:
+		return
+	_suppress_c_grade_wakeup_capsule()
+	sd_rig.set_hit_reaction("", Vector3(0.0, 0.0, -1.0), 1.0)
+	sd_rig._last_synced_fighter_hit_kind = ""
+	sd_rig._applied_fit_z = 0.0
+	sd_rig._applied_kneel_dy = 0.0
+	sd_rig._fit_hold_z = 0.0
+	if sd_rig.body_pivot != null:
+		sd_rig.body_pivot.position = Vector3.ZERO
+		sd_rig.body_pivot.rotation = Vector3.ZERO
+		sd_rig.body_pivot.scale = Vector3.ONE
+	if sd_rig._choreographer != null and sd_rig._choreographer.has_method("reset_pose"):
+		sd_rig._choreographer.reset_pose()
+	_rig_update_pose(0.20, int(State.IDLE), true, 0.0, "", "", 0.0, get_weapon_archetype(), 0.0)
+
 func _update_guard_shield_visual() -> void:
+	if guard_shield != null:
+		var crest_on := VfxQualityFlags.is_enabled("ENABLE_ANIME_GUARD_CREST", true) and not VfxQualityFlags.is_enabled("ENABLE_BUBBLE_GUARD_SHIELD", false)
+		guard_shield.scale = Vector3.ONE if crest_on else Vector3.ZERO
 	if guard_shield_material == null:
 		return
 	var ratio := clampf(guard_hp / maxf(max_guard_hp, 1.0), 0.0, 1.0)
 	var col: Color
 	if ratio >= 0.70:
-		col = Color(0.25, 0.78, 1.0, 0.36)
+		col = Color(0.26, 0.90, 1.0, 0.90)
 	elif ratio >= 0.30:
-		col = Color(1.0, 0.85, 0.15, 0.42)
+		col = Color(1.0, 0.86, 0.18, 0.92)
 	else:
-		col = Color(1.0, 0.22, 0.18, 0.48)
+		col = Color(1.0, 0.24, 0.20, 0.95)
 	guard_shield_material.albedo_color = col
-	guard_shield_material.emission = Color(col.r, col.g, col.b)
 
 func _update_visual_facing() -> void:
 	if visual_root:
@@ -10392,14 +10679,20 @@ func _update_visual_facing() -> void:
 			visual_root.rotation.y = atan2(facing_dir.x, facing_dir.z)
 
 func _set_invincible_visual(active: bool) -> void:
+	_suppress_c_grade_wakeup_capsule()
 	if not active and not _was_invincible_vis:
 		return
 	_was_invincible_vis = active
 	if visual_root:
+		visual_root.visible = true
+	if sd_rig != null and sd_rig._hit_flash_timer <= 0.0:
+		var pulse_amt := 0.0
 		if active:
-			visual_root.visible = (int(Time.get_ticks_msec() / 55) % 2 == 0)
-		else:
-			visual_root.visible = true
+			var wave := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.030)
+			pulse_amt = 0.14 * wave
+		for m in sd_rig._toon_mats:
+			if is_instance_valid(m):
+				m.set_shader_parameter("flash_amount", pulse_amt)
 
 func _handle_body_morph_active_frames(windup: float, active: float, active_progress: float) -> void:
 	var dmg: float = float(_active_move.get("damage", 5.0))
@@ -10596,7 +10889,7 @@ func _handle_body_morph_active_frames(windup: float, active: float, active_progr
 				if tf == null or tf.is_dead_or_respawning:
 					continue
 				var flat_d := Vector2(tf.global_position.x - hr_c.x, tf.global_position.z - hr_c.z).length()
-				if flat_d <= rad * 0.90 and absf(tf.global_position.y - global_position.y) <= 3.15:
+				if flat_d <= rad * 0.90 and _can_hit_target_vertically(global_position, tf, true, kbv, false):
 					var was_g := (tf.state == State.GUARD)
 					if tf.receive_hit(self, dmg, facing_dir, kbh, kbv, stun, col, true, true, false, false, b_vy, false):
 						on_attack_landed(true, tf, false, true, false, was_g and not tf._is_guard_crushed, false)

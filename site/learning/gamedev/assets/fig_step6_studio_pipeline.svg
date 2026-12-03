@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" role="img" aria-label="EMPED AI 게임 스튜디오 5단계 출하 관문 컨베이어 벨트">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" role="img" aria-label="BioForge AI 게임 스튜디오 5단계 출하 관문 컨베이어 벨트">
   <defs>
     <marker id="arr-k" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M1,1 L9,5 L1,9 z" fill="#14151A"/>
@@ -88,5 +88,5 @@
 
   <!-- Footer -->
   <line x1="38" y1="472" x2="922" y2="472" stroke="#DDD8CE" stroke-width="1.5"/>
-  <text x="38" y="500" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#4C505B">검증 안 된 코드는 절대 배포 불가! 실패하면 솔직히 "보류(Hold)"를 보고하는 것이 EMPED 스튜디오의 자존심이에요.</text>
+  <text x="38" y="500" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#4C505B">검증 안 된 코드는 절대 배포 불가! 실패하면 솔직히 "보류(Hold)"를 보고하는 것이 BioForge 스튜디오의 자존심이에요.</text>
 </svg>

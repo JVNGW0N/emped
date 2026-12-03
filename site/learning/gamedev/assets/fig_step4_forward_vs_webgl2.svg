@@ -20,7 +20,7 @@
   <!-- Good: Bundled & Pooled -->
   <rect x="516" y="132" width="380" height="84" rx="8" fill="#F0FDF4" stroke="#16A34A" stroke-width="2"/>
   <text x="536" y="158" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="13.5" font-weight="800" fill="#15803D">✅ 트럭에 묶어서 배송 + 재활용(풀링)!</text>
-  <text x="536" y="182" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#14151A">EMPED는 자주 쓰는 이펙트·조명을 미리 만들어</text>
+  <text x="536" y="182" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#14151A">HeroCraft는 자주 쓰는 이펙트·조명을 미리 만들어</text>
   <text x="536" y="202" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#14151A">재활용(풀링)해 4인 난투에서도 60fps 유지!</text>
 
   <!-- Bottom Left: PC Forward+ -->
@@ -43,5 +43,5 @@
 
   <!-- Footer -->
   <line x1="38" y1="472" x2="922" y2="472" stroke="#DDD8CE" stroke-width="1.5"/>
-  <text x="38" y="500" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#4C505B">EMPED 듀얼 엔진 철칙: 모든 셰이더는 PC Forward+에서 예쁘면서 동시에 웹 WebGL2 오류 0건 통과 필수!</text>
+  <text x="38" y="500" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#4C505B">HeroCraft 듀얼 엔진 철칙: 모든 셰이더는 PC Forward+에서 예쁘면서 동시에 웹 WebGL2 오류 0건 통과 필수!</text>
 </svg>

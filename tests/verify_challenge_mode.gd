@@ -520,29 +520,31 @@ func _run_all() -> void:
 	)
 	_assert(quake_flag_ok, "vfx_quality_flag_whitebeard_quake_crack_enabled")
 
-	var naginata_exists := ResourceLoader.exists(AccWhitebeardRef.MURAKUMOGIRI_GLB_PATH)
-	var wb_rig := wb_boss.sd_rig
-	var wb_parts_p1_ok := (
-		wb_rig != null
-		and wb_rig.accessory_head_attach.get_node_or_null("WhitebeardBandana") != null
-		and wb_rig.accessory_head_attach.get_node_or_null("WhitebeardCrescentMustache") != null
-		and wb_rig.accessory_torso_attach.get_node_or_null("WhitebeardMuscularTorso") != null
-		and wb_rig.accessory_back_attach.get_node_or_null("WhitebeardCaptainCoat") != null
-		and wb_rig.right_hand_attach.get_node_or_null("WhitebeardMurakumogiri") != null
-		and wb_rig.right_hand_attach.get_node_or_null("WhitebeardMurakumogiri/MurakumogiriGLB") != null
-		and (wb_rig.style_ornament_root == null or not wb_rig.style_ornament_root.visible)
+	var naginata_quarantined := not ResourceLoader.exists(AccWhitebeardRef.MURAKUMOGIRI_GLB_PATH)
+	var boss_rig_gated_off := (
+		not VfxQualityFlagsRef.ENABLE_UNAUDITED_PROTOTYPE_BOSS_RIG
+		and not bool(vfx_flags.get("ENABLE_UNAUDITED_PROTOTYPE_BOSS_RIG", true))
 	)
-	# Verify Phase 2 awakening + rescale keeps all Whitebeard parts intact
+	var wb_rig := wb_boss.sd_rig
+	var wb_parts_p1_quarantined := (
+		wb_rig != null
+		and wb_rig.accessory_head_attach.get_node_or_null("WhitebeardBandana") == null
+		and wb_rig.accessory_head_attach.get_node_or_null("WhitebeardCrescentMustache") == null
+		and wb_rig.accessory_torso_attach.get_node_or_null("WhitebeardMuscularTorso") == null
+		and wb_rig.accessory_back_attach.get_node_or_null("WhitebeardCaptainCoat") == null
+		and wb_rig.right_hand_attach.get_node_or_null("WhitebeardMurakumogiri") == null
+	)
+	# Verify Phase 2 awakening + rescale stays <= BOSS_SCALE_CAP with 0 unapproved procedural boss meshes
 	wb_boss.awakening_gauge = wb_boss.max_awakening_gauge
 	wb_boss.try_activate_awakening()
 	wb_boss.set_boss_giant_scale(2.70, true, Color(0.76, 0.94, 1.0))
 	await _tick_physics(2)
-	var wb_parts_p2_ok := (
+	var wb_parts_p2_quarantined := (
 		wb_rig != null
 		and wb_boss.boss_scale_mult <= PveMgrScript.BOSS_SCALE_CAP + 0.001
-		and wb_rig.accessory_head_attach.get_node_or_null("WhitebeardCrescentMustache") != null
-		and wb_rig.right_hand_attach.get_node_or_null("WhitebeardMurakumogiri") != null
-		and wb_rig.accessory_back_attach.get_node_or_null("WhitebeardCaptainCoat") != null
+		and wb_rig.accessory_head_attach.get_node_or_null("WhitebeardCrescentMustache") == null
+		and wb_rig.right_hand_attach.get_node_or_null("WhitebeardMurakumogiri") == null
+		and wb_rig.accessory_back_attach.get_node_or_null("WhitebeardCaptainCoat") == null
 	)
 	# Verify A-grade Quake VFX + theme-coded telegraphs execute cleanly without error
 	VfxHelper.spawn_whitebeard_quake_windup(main.effects_node, wb_boss.global_position + Vector3(0.0, 2.2, 0.0), Vector3.LEFT, 1.8, 0.35)
@@ -564,7 +566,7 @@ func _run_all() -> void:
 	VfxHelper.recycle_pve_telegraph_visual(tel_entry)
 	await _tick_physics(2)
 
-	# Verify resetting away from Whitebeard strips all Whitebeard custom nodes cleanly (no leak onto other enemies!)
+	# Verify resetting away from Whitebeard leaves 0 leaked nodes
 	wb_boss.reset_for_match(Vector3(4.0, 0.25, 0.0), Vector3.LEFT)
 	await process_frame
 	var wb_cleanup_ok := (
@@ -573,9 +575,9 @@ func _run_all() -> void:
 		and wb_rig.right_hand_attach.get_node_or_null("WhitebeardMurakumogiri") == null
 	)
 	_assert(
-		naginata_exists and wb_parts_p1_ok and wb_parts_p2_ok and tel_theme_ok and wb_cleanup_ok,
-		"whitebeard_naginata_parts_p1_p2_quake_vfx_and_cleanup_verified",
-		"glb=%s p1=%s p2=%s tel_theme=%s clean=%s" % [str(naginata_exists), str(wb_parts_p1_ok), str(wb_parts_p2_ok), str(tel_theme_ok), str(wb_cleanup_ok)]
+		naginata_quarantined and boss_rig_gated_off and wb_parts_p1_quarantined and wb_parts_p2_quarantined and tel_theme_ok and wb_cleanup_ok,
+		"whitebeard_unapproved_mesh_quarantined_and_quake_vfx_verified",
+		"glb_gone=%s flag_off=%s p1_clean=%s p2_clean=%s tel_theme=%s clean=%s" % [str(naginata_quarantined), str(boss_rig_gated_off), str(wb_parts_p1_quarantined), str(wb_parts_p2_quarantined), str(tel_theme_ok), str(wb_cleanup_ok)]
 	)
 
 	LabGate.clear_test_override()

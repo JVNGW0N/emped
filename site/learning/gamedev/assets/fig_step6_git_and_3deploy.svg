@@ -64,5 +64,5 @@
 
   <!-- Footer -->
   <line x1="38" y1="472" x2="922" y2="472" stroke="#DDD8CE" stroke-width="1.5"/>
-  <text x="38" y="500" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#4C505B">EMPED 게임개발 6단계 교과서 완결! 이제 개발팀과 프로 디렉터처럼 척척 소통하실 수 있어요.</text>
+  <text x="38" y="500" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#4C505B">BioForge 게임개발 6단계 교과서 완결! 이제 개발팀과 프로 디렉터처럼 척척 소통하실 수 있어요.</text>
 </svg>

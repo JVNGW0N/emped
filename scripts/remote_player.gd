@@ -11,9 +11,9 @@ const REMOTE_DASH_BUFFER_SEC := 0.18
 const REMOTE_AWAKEN_BUFFER_SEC := 0.90
 
 const PUPPET_TARGET_BUFFER_MS := 58.0
-const PUPPET_MAX_EXTRAP_MS := 55.0
+const PUPPET_MAX_EXTRAP_MS := 40.0
 const PUPPET_MAX_EST_SPEED := 24.0
-const PUPPET_SNAP_TELEPORT_DIST := 8.0
+const PUPPET_SNAP_TELEPORT_DIST := 4.5
 
 const HOST_LAG_COMP_MAX_REWIND_MS := 460
 const HOST_LAG_COMP_MAX_DIST := 1.95
@@ -103,11 +103,15 @@ func apply_net_snapshot(d: Dictionary) -> void:
 
 	super.apply_net_snapshot(d)
 
+	var prev_buf_pos := keep_pos
+	if not _puppet_snap_buf.is_empty():
+		prev_buf_pos = _puppet_snap_buf[_puppet_snap_buf.size() - 1].get("pos", keep_pos) as Vector3
 	var is_hard_teleport := (
 		(not had_prev)
 		or (was_dead and not is_dead_or_respawning)
 		or is_dead_or_respawning
 		or keep_pos.distance_to(_net_target_pos) > PUPPET_SNAP_TELEPORT_DIST
+		or (had_prev and prev_buf_pos.distance_to(_net_target_pos) > 2.4)
 	)
 	if net_client_puppet and not is_hard_teleport:
 		# Prevent FighterBase's 4.5m snap from causing mid-dash teleports; let buffered timeline glide smoothly!
@@ -542,7 +546,7 @@ func _sample_puppet_timeline(render_ts: float) -> Dictionary:
 		var out_pos: Vector3 = last_e["pos"]
 		if not stationary and _puppet_est_vel.length_squared() > 0.04:
 			var over_sec := minf((render_ts - last_ts) / 1000.0, PUPPET_MAX_EXTRAP_MS / 1000.0)
-			out_pos += _puppet_est_vel * (over_sec * 0.88)
+			out_pos += _puppet_est_vel * (over_sec * 0.65)
 		return {"pos": out_pos, "facing": last_e["facing"]}
 
 	for i in range(n - 2, -1, -1):
@@ -580,9 +584,19 @@ func _process_client_puppet(delta: float) -> void:
 		if dist > PUPPET_SNAP_TELEPORT_DIST:
 			global_position = target_pos
 		else:
-			var smooth_rate := clampf(24.0 + dist * 6.0, 22.0, 42.0)
-			var alpha := 1.0 - exp(-smooth_rate * delta)
-			global_position = global_position.lerp(target_pos, alpha)
+			var smooth_rate := clampf(24.0 + dist * 5.5, 22.0, 38.0)
+			var alpha := 1.0 - exp(-smooth_rate * clampf(delta, 0.001, 0.0175))
+			var step_vec := (target_pos - global_position) * alpha
+			var max_step := 20.4 * clampf(delta, 0.001, 0.0172)
+			if step_vec.length() > max_step and max_step > 0.0001:
+				step_vec = step_vec.normalized() * max_step
+			if _puppet_est_vel.length_squared() > 1.0:
+				var vel_dir := _puppet_est_vel.normalized()
+				var fwd_step := step_vec.dot(vel_dir)
+				var fwd_err := (target_pos - global_position).dot(vel_dir)
+				if fwd_step < 0.0 and fwd_err > -0.45:
+					step_vec -= vel_dir * fwd_step
+			global_position += step_vec
 
 		var target_f: Vector3 = sampled["facing"]
 		if target_f.length_squared() > 0.001:

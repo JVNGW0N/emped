@@ -32,6 +32,7 @@ const ENABLE_BLURRY_ENERGY_ORBS: bool = false        # spawn_double_shell_orb / 
 const ENABLE_BOSS_ENRAGE_GLASS_CYLINDER: bool = false # spawn_boss_enrage_windup translucent cylinder & halo torus (floor ring kept!)
 const ENABLE_CLUTTER_SUBLAYERS: bool = false         # C-grade sub-meshes inside A/B effects (hula-hoop rings, 2D sprite cards, BoxMesh rocks, glints)
 const ENABLE_PROJECTILE_SPARKLE_TRAIL: bool = false  # CombatProjectile._emit_flight_trail 0.085s sparkle spam
+const ENABLE_UNAUDITED_PROTOTYPE_BOSS_RIG: bool = false # Procedural Whitebeard boss meshes & naginata_murakumogiri.glb gated OFF until [ART-AUDITOR] approval
 
 # ==============================================================================
 # A / B->A POLISHED ANIME-GRADE FLAGS (DEFAULT = true)
@@ -88,6 +89,7 @@ static func get_all_flags() -> Dictionary:
 		"ENABLE_BOSS_ENRAGE_GLASS_CYLINDER": is_enabled("ENABLE_BOSS_ENRAGE_GLASS_CYLINDER", ENABLE_BOSS_ENRAGE_GLASS_CYLINDER),
 		"ENABLE_CLUTTER_SUBLAYERS": is_enabled("ENABLE_CLUTTER_SUBLAYERS", ENABLE_CLUTTER_SUBLAYERS),
 		"ENABLE_PROJECTILE_SPARKLE_TRAIL": is_enabled("ENABLE_PROJECTILE_SPARKLE_TRAIL", ENABLE_PROJECTILE_SPARKLE_TRAIL),
+		"ENABLE_UNAUDITED_PROTOTYPE_BOSS_RIG": is_enabled("ENABLE_UNAUDITED_PROTOTYPE_BOSS_RIG", ENABLE_UNAUDITED_PROTOTYPE_BOSS_RIG),
 		# A / B->A (ON by default)
 		"ENABLE_IMPACT_FRAME_AND_SPEEDLINES": is_enabled("ENABLE_IMPACT_FRAME_AND_SPEEDLINES", ENABLE_IMPACT_FRAME_AND_SPEEDLINES),
 		"ENABLE_ANIME_SLASH_ARCS": is_enabled("ENABLE_ANIME_SLASH_ARCS", ENABLE_ANIME_SLASH_ARCS),

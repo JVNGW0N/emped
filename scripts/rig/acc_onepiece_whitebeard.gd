@@ -48,6 +48,8 @@ static func has_whitebeard_parts(sockets: Dictionary) -> bool:
 
 static func build(sockets: Dictionary, is_phase2: bool = false, held_item_visual: Node = null) -> bool:
 	clear_from_sockets(sockets, held_item_visual)
+	if not VfxQualityFlags.is_enabled("ENABLE_UNAUDITED_PROTOTYPE_BOSS_RIG", VfxQualityFlags.ENABLE_UNAUDITED_PROTOTYPE_BOSS_RIG):
+		return false
 
 	# Hide any pre-existing base accessory nodes (e.g., GRAVITY_HAMMER) without freeing pooled rig nodes!
 	for sname in sockets.keys():

@@ -6,6 +6,7 @@ extends SceneTree
 
 const ASSEMBLER_SCRIPT := preload("res://scripts/rig/modular_avatar_assembler.gd")
 const PILOT_PARTS_DIR := "C:/dev/emped_videos/modular_avatar_pilot/parts"
+const PILOT_PARTS_V2_DIR := "C:/dev/emped_videos/modular_avatar_pilot/parts_v2"
 
 var _passed: int = 0
 var _failed: int = 0
@@ -369,9 +370,92 @@ func _run_real_cc0_pilot_suite_if_present() -> void:
 	await _step(2)
 
 
+func _run_real_cc0_pilot_v2_suite_if_present() -> void:
+	var male_glb := "%s/mannequin_male_base.glb" % PILOT_PARTS_V2_DIR
+	var female_glb := "%s/mannequin_female_base.glb" % PILOT_PARTS_V2_DIR
+	if not FileAccess.file_exists(male_glb):
+		print("[INFO] External pilot parts_v2 folder not present on this machine; skipping optional v2 pilot check.")
+		return
+
+	print("=== [3/3] Phase 2 Dual Mannequin (Male & Female <=4,900 tris) & Parts_v2 Verification ===")
+	var assembler: Node3D = ASSEMBLER_SCRIPT.new()
+	root.add_child(assembler)
+	await _step(2)
+
+	# 1. Male Mannequin <= 4,900 tris + 6 regions
+	_assert(bool(assembler.load_mannequin_from_glb(male_glb)), "v2_male_mannequin_loaded")
+	_assert(int(assembler.get_registered_body_region_count()) == 6, "v2_male_mannequin_has_6_regions")
+	var male_base_tris: int = assembler.get_visible_triangle_count()
+	_assert(male_base_tris >= 3000 and male_base_tris <= 4900, "v2_male_mannequin_within_3000_4900_tris", "tris=%d" % male_base_tris)
+
+	var head_01 := "%s/head_01_anime_human.glb" % PILOT_PARTS_V2_DIR
+	var head_02 := "%s/head_02_visor_helmet.glb" % PILOT_PARTS_V2_DIR
+	var head_f01 := "%s/head_female_01_anime.glb" % PILOT_PARTS_V2_DIR
+	var wig_01 := "%s/wig_01_layered_short.glb" % PILOT_PARTS_V2_DIR
+	var wig_02 := "%s/wig_02_twist_bob.glb" % PILOT_PARTS_V2_DIR
+	var outfit_01 := "%s/outfit_01_hoodie_set.glb" % PILOT_PARTS_V2_DIR
+	var outfit_02 := "%s/outfit_02_short_training_set.glb" % PILOT_PARTS_V2_DIR
+
+	_assert(bool(assembler.swap_head(head_01, "skinned")), "v2_swap_head_01")
+	_assert(bool(assembler.swap_wig(wig_01)), "v2_swap_wig_01")
+
+	var hoodie_mask: int = (
+		ASSEMBLER_SCRIPT.BodyRegionMask.UPPER_ARMS
+		| ASSEMBLER_SCRIPT.BodyRegionMask.FOREARMS
+		| ASSEMBLER_SCRIPT.BodyRegionMask.TORSO_INNER
+		| ASSEMBLER_SCRIPT.BodyRegionMask.THIGHS
+		| ASSEMBLER_SCRIPT.BodyRegionMask.CALVES
+		| ASSEMBLER_SCRIPT.BodyRegionMask.FEET
+	)
+	var eq1: Dictionary = assembler.equip_garment(ASSEMBLER_SCRIPT.GarmentSlot.COAT, outfit_01, hoodie_mask)
+	_assert(bool(eq1.get("ok", false)), "v2_equip_outfit_01", str(eq1))
+	var val1: Dictionary = assembler.validate_assembly()
+	var c1_tris := int(val1.get("visible_triangles", 0))
+	_assert(bool(val1.get("ok", false)), "v2_combo1_validate_ok", str(val1))
+	_assert(c1_tris >= ASSEMBLER_SCRIPT.TARGET_MIN_TRIS and c1_tris <= ASSEMBLER_SCRIPT.MAX_ASSEMBLED_TRIS, "v2_combo1_budget_ok", "tris=%d" % c1_tris)
+
+	# Forward 115-deg elbow bend + relaxed A-pose smoke check
+	assembler.apply_relaxed_apose()
+	await _step(1)
+	assembler.apply_test_bend_pose(115.0, 95.0)
+	await _step(2)
+	_assert(not bool(assembler.is_body_region_visible(ASSEMBLER_SCRIPT.BodyRegionMask.FOREARMS)), "v2_hoodie_hides_forearms_at_115_deg")
+
+	# Short training set + Wig 2 bob + Visor helmet swap
+	assembler.unequip_garment(ASSEMBLER_SCRIPT.GarmentSlot.COAT)
+	var short_mask: int = (
+		ASSEMBLER_SCRIPT.BodyRegionMask.UPPER_ARMS
+		| ASSEMBLER_SCRIPT.BodyRegionMask.TORSO_INNER
+		| ASSEMBLER_SCRIPT.BodyRegionMask.THIGHS
+		| ASSEMBLER_SCRIPT.BodyRegionMask.FEET
+	)
+	var eq2: Dictionary = assembler.equip_garment(ASSEMBLER_SCRIPT.GarmentSlot.TOP, outfit_02, short_mask)
+	_assert(bool(eq2.get("ok", false)), "v2_equip_outfit_02", str(eq2))
+	_assert(bool(assembler.is_body_region_visible(ASSEMBLER_SCRIPT.BodyRegionMask.FOREARMS)), "v2_short_training_exposes_forearms")
+	_assert(bool(assembler.is_body_region_visible(ASSEMBLER_SCRIPT.BodyRegionMask.CALVES)), "v2_short_training_exposes_calves")
+	_assert(bool(assembler.swap_wig(wig_02)), "v2_swap_wig_02_bob")
+	_assert(bool(assembler.swap_head(head_02, "skinned")), "v2_swap_head_02_visor_helmet")
+	_assert(bool(assembler.validate_assembly().get("ok", false)), "v2_visor_combo_validate_ok")
+
+	# 2. Female Mannequin <= 4,900 tris + 6 regions + Female Head & Wig2
+	_assert(FileAccess.file_exists(female_glb), "v2_female_mannequin_file_exists")
+	_assert(bool(assembler.load_mannequin_from_glb(female_glb)), "v2_female_mannequin_loaded")
+	_assert(int(assembler.get_registered_body_region_count()) == 6, "v2_female_mannequin_has_6_regions")
+	var fem_base_tris: int = assembler.get_visible_triangle_count()
+	_assert(fem_base_tris >= 3000 and fem_base_tris <= 4900, "v2_female_mannequin_within_3000_4900_tris", "tris=%d" % fem_base_tris)
+	_assert(bool(assembler.swap_head(head_f01, "skinned")), "v2_swap_head_female_01")
+	_assert(bool(assembler.swap_wig(wig_02)), "v2_female_swap_wig_02")
+	var val_f: Dictionary = assembler.validate_assembly()
+	_assert(bool(val_f.get("ok", false)), "v2_female_assembly_validate_ok", str(val_f))
+
+	assembler.queue_free()
+	await _step(2)
+
+
 func _run_all() -> void:
 	await _run_synthetic_suite()
 	await _run_real_cc0_pilot_suite_if_present()
+	await _run_real_cc0_pilot_v2_suite_if_present()
 
 	print("--------------------------------------------------")
 	print("Modular Avatar QA Summary: passed=%d failed=%d" % [_passed, _failed])

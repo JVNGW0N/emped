@@ -2474,5 +2474,37 @@ func _run_all() -> void:
 		]
 	)
 
+	# 65) P1-1 Cliff OTG/Melee Elevation Gate (|dy| <= 0.65m) & P2-1 Anime Hex Guard Crest (0 SphereMesh / 0 Wakeup CapsuleMesh)
+	var no_sphere_guard: bool = (
+		player.guard_shield != null
+		and player.guard_shield.mesh is ArrayMesh
+		and not (player.guard_shield.mesh is SphereMesh)
+	)
+	var gr_p := player.sd_rig.get_hero_gimmick_rig() if player.sd_rig != null else null
+	var gr_e := enemy.sd_rig.get_hero_gimmick_rig() if enemy.sd_rig != null else null
+	var no_wakeup_capsule: bool = (gr_p != null and gr_p._wakeup_shell == null and gr_e != null and gr_e._wakeup_shell == null)
+
+	player.equip_body_morph(BodyMorphData.BODY_HEAVY, true)
+	enemy.equip_body_morph(BodyMorphData.BODY_BALANCED, true)
+	player.reset_for_match(Vector3(6.35, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(8.52, 1.44, 0.0), Vector3.LEFT)
+	await _step(6)
+	enemy.state = FighterBase.State.DOWNED
+	enemy.hit_reaction_kind = "downed"
+	enemy._hitstun_timer = 3.0
+	enemy._down_otg_used = false
+	enemy.invincible_timer = 0.0
+	enemy.wakeup_invincible_timer = 0.0
+	enemy.hp = 200.0
+	player.state = FighterBase.State.DASH
+	player.try_strong_attack() # d_x across 1.40m cliff
+	await _step(22)
+	var cliff_otg_blocked_c: bool = is_equal_approx(enemy.hp, 200.0) and not enemy._down_otg_used
+	_assert(
+		no_sphere_guard and no_wakeup_capsule and cliff_otg_blocked_c,
+		"p1_cliff_otg_gate_and_p2_anime_hex_guard_crest",
+		"guard_hex=%s no_wakeup_cap=%s cliff_blk=%s" % [str(no_sphere_guard), str(no_wakeup_capsule), str(cliff_otg_blocked_c)]
+	)
+
 	print("=== VERIFY SUMMARY: %d passed, %d failed ===" % [_passed, _failures.size()])
 	quit(0 if _failures.is_empty() else 1)

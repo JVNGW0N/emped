@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" role="img" aria-label="자가 채점의 맹점과 생성기-평가기 분리(EMPED Carbon 감사관)를 비교한 도식">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" role="img" aria-label="자가 채점의 맹점과 생성기-평가기 분리(BioForge Carbon 감사관)를 비교한 도식">
   <defs>
     <marker id="arr-k" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M1,1 L9,5 L1,9 z" fill="#14151A"/>
@@ -57,7 +57,7 @@
   <!-- Right: Generator vs Independent Evaluator -->
   <rect x="492" y="86" width="424" height="372" rx="10" fill="#FFFFFF" stroke="#16A34A" stroke-width="2.5"/>
   <rect x="492" y="86" width="424" height="38" rx="8" fill="#F0FDF4"/>
-  <text x="704" y="111" text-anchor="middle" font-family="'Pretendard', 'Malgun Gothic', sans-serif" font-size="14.5" font-weight="800" fill="#166534">✅ 생성기-평가기 분리 (EMPED 독립 Carbon 감사관)</text>
+  <text x="704" y="111" text-anchor="middle" font-family="'Pretendard', 'Malgun Gothic', sans-serif" font-size="14.5" font-weight="800" fill="#166534">✅ 생성기-평가기 분리 (BioForge 독립 Carbon 감사관)</text>
 
   <!-- Generator Robot -->
   <rect x="508" y="156" width="144" height="134" rx="8" fill="#F0F9FF" stroke="#0369A1" stroke-width="2"/>
@@ -87,6 +87,6 @@
 
   <!-- Footer -->
   <line x1="36" y1="476" x2="924" y2="476" stroke="#DDD8CE" stroke-width="1.5"/>
-  <text x="36" y="503" font-family="'Pretendard', 'Malgun Gothic', sans-serif" font-size="12.5" font-weight="600" fill="#4C505B">업계 검증 패턴(Generator-Evaluator): EMPED는 별도 Carbon High 감사관으로 거짓 PASS 차단!</text>
-  <text x="924" y="503" text-anchor="end" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="11.5" font-weight="700" fill="#4C505B">EMPED EDU-2 · AI HARNESS</text>
+  <text x="36" y="503" font-family="'Pretendard', 'Malgun Gothic', sans-serif" font-size="12.5" font-weight="600" fill="#4C505B">업계 검증 패턴(Generator-Evaluator): BioForge는 별도 Carbon High 감사관으로 거짓 PASS 차단!</text>
+  <text x="924" y="503" text-anchor="end" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="11.5" font-weight="700" fill="#4C505B">BIOFORGE EDU-2 · AI HARNESS</text>
 </svg>

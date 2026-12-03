@@ -41,6 +41,7 @@ func _key(code: Key, pressed: bool) -> void:
 	else:
 		_held_keys.erase(code)
 	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
 
 func _tap(code: Key, hold_frames: int = 2) -> void:
 	_key(code, true)

@@ -628,8 +628,8 @@ static func _build_agile() -> Dictionary:
 				"motion_style": "roundhouse_kick", "emit_socket": "left_foot", "step_in_impulse": 5.0, "melee_reach": 1.98,
 				"hit_zone": "body", "ground_reaction": "body_crumple", "air_reaction": "air_hit",
 			}),
-			_make_move("c3", "복부 회전 니킥", 2.0, 0.066, 0.12, 0.19, 0.28, 0.0, 0.48, 2.02, col_s, {
-				"motion_style": "knee_strike", "emit_socket": "right_knee", "step_in_impulse": 6.4, "melee_reach": 2.02,
+			_make_move("c3", "복부 회전 니킥", 2.0, 0.066, 0.12, 0.19, 0.30, 0.0, 0.48, 2.02, col_s, {
+				"motion_style": "knee_strike", "emit_socket": "right_knee", "step_in_impulse": 5.6, "melee_reach": 2.02,
 				"hit_zone": "body", "ground_reaction": "body_crumple", "air_reaction": "air_hit",
 			}),
 			_make_move("c4", "백스핀 하이킥 (지상 연타 피니시)", 2.8, 0.072, 0.14, 0.21, 3.2, 0.0, 0.58, 2.12, col_c, {

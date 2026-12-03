@@ -10,7 +10,7 @@
   <rect width="960" height="540" fill="#F5F3EE"/>
   <rect x="18" y="18" width="924" height="504" rx="8" fill="#FAF8F4" stroke="#14151A" stroke-width="2.5"/>
   <rect x="18" y="18" width="924" height="48" rx="6" fill="#14151A"/>
-  <text x="38" y="48" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="16" font-weight="800" fill="#F5F3EE">EMPED 뼈대 규격 통일 — 53개 본(관절) + 손·발 소켓(USB-C 구멍) + 89개 모션 클립</text>
+  <text x="38" y="48" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="16" font-weight="800" fill="#F5F3EE">HeroCraft 뼈대 규격 통일 — 53개 본(관절) + 손·발 소켓(USB-C 구멍) + 89개 모션 클립</text>
 
   <!-- Left: 53-bone Skeleton -->
   <rect x="42" y="88" width="276" height="362" rx="10" fill="#FFFFFF" stroke="#14151A" stroke-width="2.5"/>
@@ -106,5 +106,5 @@
 
   <!-- Footer -->
   <line x1="38" y1="472" x2="922" y2="472" stroke="#DDD8CE" stroke-width="1.5"/>
-  <text x="38" y="500" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#4C505B">EMPED 실제 규격: base_fighter.glb (53 DEF-* 본) · weapons/*.glb (18종) · combat_ual2.glb (89 공용 모션 클립)</text>
+  <text x="38" y="500" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#4C505B">HeroCraft 실제 규격: base_fighter.glb (53 DEF-* 본) · weapons/*.glb (18종) · combat_ual2.glb (89 공용 모션 클립)</text>
 </svg>

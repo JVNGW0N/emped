@@ -47,7 +47,7 @@
   <rect x="526" y="281" width="52" height="26" rx="4" fill="#DCFCE7"/>
   <text x="552" y="299" text-anchor="middle" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="11.5" font-weight="800" fill="#15803D">검수</text>
   <text x="588" y="292" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="13.5" font-weight="800" fill="#14151A">QA 통과 결과물만 대표님 최종 승인</text>
-  <text x="588" y="310" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12" fill="#4C505B">EMPED 17개 부서 + 감사관 체계의 학술 근거</text>
+  <text x="588" y="310" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12" fill="#4C505B">BioForge 17개 부서 + 감사관 체계의 학술 근거</text>
   <rect x="34" y="362" width="288" height="104" rx="8" fill="#14151A"/>
   <text x="50" y="388" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" font-weight="700" fill="#9CA3AF">실제 GitHub 버그 해결 (SWE-bench)</text>
   <text x="50" y="422" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="14" font-weight="700" fill="#FCA5A5">기존 3.8%</text>

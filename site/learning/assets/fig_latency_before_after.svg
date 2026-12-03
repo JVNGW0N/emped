@@ -54,5 +54,5 @@
   <text x="654" y="426" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12" fill="#4C505B">(verify_netcode_latency.gd)</text>
 
   <line x1="36" y1="472" x2="924" y2="472" stroke="#DDD8CE" stroke-width="1.5"/>
-  <text x="36" y="500" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#4C505B">출처 기반 비교 도식: Liu, Xu &amp; Claypool (2022) Latency Compensation Taxonomy (DOI:10.1145/3519023) &amp; EMPED 100~150ms 실측 기준</text>
+  <text x="36" y="500" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#4C505B">출처 기반 비교 도식: Liu, Xu &amp; Claypool (2022) Latency Compensation Taxonomy (DOI:10.1145/3519023) &amp; HeroCraft 100~150ms 실측 기준</text>
 </svg>

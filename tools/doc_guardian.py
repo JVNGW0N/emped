@@ -26,6 +26,7 @@ import subprocess
 import sys
 import tempfile
 from typing import Iterable
+import xml.etree.ElementTree as ET
 
 
 VALID_STATUSES = {
@@ -86,6 +87,23 @@ MD_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 INLINE_CODE_RE = re.compile(r"`[^`]*`")
 FENCE_RE = re.compile(r"^\s*(```+|~~~+)")
 
+# Explicitly documented exemption: historical hold-delivery archive snapshots
+# that preserve verbatim Carbon Auditor findings / pre-rebranding records for
+# audit trail integrity. All newer reports (e.g. 2026-12-04+) are strictly scanned.
+HISTORICAL_HOLD_ARCHIVE_PREFIXES = (
+    "site/reports/2026-12-03-1230/",
+    "site/reports/2026-12-03-1930/",
+)
+
+# Public studio/blog/learning JSON feeds checked for retired brand residue.
+# (site/data/deliveries.json intentionally mirrors historical auditor verdicts.)
+PUBLIC_DATA_JSON_PATHS = (
+    "site/data/blog.json",
+    "site/data/learning.json",
+    "site/data/glossary.json",
+    "site/data/studio_status.json",
+)
+
 
 def _configure_stdio() -> None:
     for stream in (sys.stdout, sys.stderr):
@@ -125,6 +143,7 @@ class AuditReport:
     warnings: list[Issue] = field(default_factory=list)
     git_docs_changes: list[str] = field(default_factory=list)
     checked_public_files: int = 0
+    skipped_archive_files: list[str] = field(default_factory=list)
     checked_link_docs: int = 0
 
 
@@ -304,6 +323,10 @@ def _find_retired_brand_hits(text: str) -> list[str]:
     return [m.group(0) for m in RETIRED_BRAND_RE.finditer(cleaned)]
 
 
+def _is_historical_hold_archive(rel_path: str) -> bool:
+    return any(rel_path.startswith(prefix) for prefix in HISTORICAL_HOLD_ARCHIVE_PREFIXES)
+
+
 def _check_public_html_file(file_path: Path, rel_path: str) -> list[Issue]:
     issues: list[Issue] = []
     parser = VisibleTextHTMLParser()
@@ -323,6 +346,144 @@ def _check_public_html_file(file_path: Path, rel_path: str) -> list[Issue]:
                     message=f"Retired brand 'EMPED' found in public visible HTML text: \"{preview}\"",
                 )
             )
+    return issues
+
+
+def _check_public_svg_file(file_path: Path, rel_path: str) -> list[Issue]:
+    issues: list[Issue] = []
+    raw = file_path.read_text(encoding="utf-8", errors="replace")
+
+    # 1. Verify well-formed SVG XML and inspect decoded element text / aria-label / title
+    parsed_hits: list[str] = []
+    try:
+        root = ET.fromstring(raw)
+        for elem in root.iter():
+            for attr_key in ("aria-label", "title"):
+                attr_val = elem.attrib.get(attr_key, "")
+                if attr_val and _find_retired_brand_hits(attr_val):
+                    parsed_hits.append(" ".join(attr_val.split())[:100])
+            if elem.text and _find_retired_brand_hits(elem.text):
+                parsed_hits.append(" ".join(elem.text.split())[:100])
+            if elem.tail and _find_retired_brand_hits(elem.tail):
+                parsed_hits.append(" ".join(elem.tail.split())[:100])
+    except ET.ParseError as exc:
+        issues.append(
+            Issue(
+                severity="ERROR",
+                code="INVALID_SVG_XML",
+                path=rel_path,
+                line=exc.position[0] if getattr(exc, "position", None) else 1,
+                message=f"Malformed SVG XML: {exc}",
+            )
+        )
+
+    # 2. Line-by-line scan (catches <text>, aria-label, title, desc, and XML comments with line numbers)
+    line_hit_found = False
+    for line_no, raw_line in enumerate(raw.splitlines(), 1):
+        if _find_retired_brand_hits(raw_line):
+            line_hit_found = True
+            preview = " ".join(raw_line.strip().split())[:100]
+            issues.append(
+                Issue(
+                    severity="ERROR",
+                    code="RETIRED_BRAND_EMPED",
+                    path=rel_path,
+                    line=line_no,
+                    message=f"Retired brand 'EMPED' found in public SVG: \"{preview}\"",
+                )
+            )
+
+    # Fallback if XML-entity-encoded text was decoded only by ElementTree
+    if not line_hit_found and parsed_hits:
+        issues.append(
+            Issue(
+                severity="ERROR",
+                code="RETIRED_BRAND_EMPED",
+                path=rel_path,
+                line=1,
+                message=f"Retired brand 'EMPED' found in decoded public SVG text: \"{parsed_hits[0]}\"",
+            )
+        )
+    return issues
+
+
+def _check_public_css_file(file_path: Path, rel_path: str) -> list[Issue]:
+    issues: list[Issue] = []
+    lines = file_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    for line_no, raw_line in enumerate(lines, 1):
+        if _find_retired_brand_hits(raw_line):
+            preview = " ".join(raw_line.strip().split())[:100]
+            issues.append(
+                Issue(
+                    severity="ERROR",
+                    code="RETIRED_BRAND_EMPED",
+                    path=rel_path,
+                    line=line_no,
+                    message=f"Retired brand 'EMPED' found in public CSS: \"{preview}\"",
+                )
+            )
+    return issues
+
+
+def _iter_json_strings(obj: object) -> Iterable[str]:
+    if isinstance(obj, str):
+        yield obj
+    elif isinstance(obj, list):
+        for item in obj:
+            yield from _iter_json_strings(item)
+    elif isinstance(obj, dict):
+        for val in obj.values():
+            yield from _iter_json_strings(val)
+
+
+def _check_public_json_file(file_path: Path, rel_path: str) -> list[Issue]:
+    issues: list[Issue] = []
+    raw = file_path.read_text(encoding="utf-8", errors="replace")
+
+    parsed_hits: list[str] = []
+    try:
+        data = json.loads(raw)
+        for text_val in _iter_json_strings(data):
+            if _find_retired_brand_hits(text_val):
+                parsed_hits.append(" ".join(text_val.split())[:100])
+    except json.JSONDecodeError as exc:
+        issues.append(
+            Issue(
+                severity="ERROR",
+                code="INVALID_JSON",
+                path=rel_path,
+                line=exc.lineno,
+                message=f"Malformed public JSON file: {exc.msg}",
+            )
+        )
+        return issues
+
+    line_hit_found = False
+    for line_no, raw_line in enumerate(raw.splitlines(), 1):
+        if _find_retired_brand_hits(raw_line):
+            line_hit_found = True
+            preview = " ".join(raw_line.strip().split())[:100]
+            issues.append(
+                Issue(
+                    severity="ERROR",
+                    code="RETIRED_BRAND_EMPED",
+                    path=rel_path,
+                    line=line_no,
+                    message=f"Retired brand 'EMPED' found in public JSON data: \"{preview}\"",
+                )
+            )
+
+    # Catch \u-escaped JSON string occurrences if raw line scan missed them
+    if not line_hit_found and parsed_hits:
+        issues.append(
+            Issue(
+                severity="ERROR",
+                code="RETIRED_BRAND_EMPED",
+                path=rel_path,
+                line=1,
+                message=f"Retired brand 'EMPED' found in decoded public JSON string: \"{parsed_hits[0]}\"",
+            )
+        )
     return issues
 
 
@@ -541,19 +702,39 @@ def audit_repository(repo_root: Path) -> AuditReport:
                 )
             )
 
-    # 3A. Retired brand (`EMPED`) check on public web HTML surfaces
-    public_html_files: list[Path] = []
-    for pattern in ("site/index.html", "site/blog/*.html", "site/learning/*.html"):
-        public_html_files.extend(sorted(repo_root.glob(pattern)))
+    # 3A. Retired brand (`EMPED`) check on ALL public web surfaces:
+    #     site/**/*.html, site/**/*.svg, site/**/*.css, and
+    #     site/data/{blog,learning,glossary,studio_status}.json
+    #     (excluding explicitly documented historical hold-delivery archive snapshots)
+    site_dir = repo_root / "site"
     seen_public: set[Path] = set()
     checked_public_files = 0
-    for html_file in public_html_files:
-        if html_file in seen_public or not html_file.is_file():
+    skipped_archive_files: list[str] = []
+
+    if site_dir.exists():
+        for ext, checker in (
+            ("*.html", _check_public_html_file),
+            ("*.svg", _check_public_svg_file),
+            ("*.css", _check_public_css_file),
+        ):
+            for web_file in sorted(site_dir.rglob(ext)):
+                if web_file in seen_public or not web_file.is_file():
+                    continue
+                seen_public.add(web_file)
+                rel_path = web_file.relative_to(repo_root).as_posix()
+                if _is_historical_hold_archive(rel_path):
+                    skipped_archive_files.append(rel_path)
+                    continue
+                checked_public_files += 1
+                errors.extend(checker(web_file, rel_path))
+
+    for rel_json in PUBLIC_DATA_JSON_PATHS:
+        json_file = repo_root / rel_json
+        if json_file in seen_public or not json_file.is_file():
             continue
-        seen_public.add(html_file)
+        seen_public.add(json_file)
         checked_public_files += 1
-        rel_path = html_file.relative_to(repo_root).as_posix()
-        errors.extend(_check_public_html_file(html_file, rel_path))
+        errors.extend(_check_public_json_file(json_file, rel_json))
 
     # 3B. Public marketing draft banks (`BLOG_*.md`, `INSTA_*.md`) brand/policy residue check
     for pattern in ("docs/marketing/BLOG_*.md", "docs/marketing/INSTA_*.md"):
@@ -611,6 +792,7 @@ def audit_repository(repo_root: Path) -> AuditReport:
         warnings=warnings,
         git_docs_changes=git_docs_changes,
         checked_public_files=checked_public_files,
+        skipped_archive_files=skipped_archive_files,
         checked_link_docs=len(link_check_targets),
     )
 
@@ -657,6 +839,15 @@ def _base_clean_fixture() -> dict[str, str]:
             "</nav></body></html>"
         ),
         "site/learning/deck.html": "<!doctype html><html><body><h1>HeroCraft Deck</h1></body></html>",
+        "site/learning/assets/sample.svg": (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40" aria-label="BioForge HeroCraft diagram">'
+            '<text x="10" y="20">BioForge · emped-team.github.io/emped/</text></svg>\n'
+        ),
+        "site/reports/report.css": "/* BioForge x HeroCraft Report Deck */\n#emped-loader { display: block; }\n",
+        "site/data/learning.json": '{"brand": "BioForge", "src": "./assets/h1_05_emped_compact.svg"}\n',
+        "site/reports/2026-12-03-1930/index.html": (
+            "<!doctype html><html><body><p>감사관 원문 인용: SVG EMPED 잔존 적발</p></body></html>"
+        ),
     }
 
 
@@ -667,14 +858,16 @@ def _codes(issues: Iterable[Issue]) -> set[str]:
 def run_self_test() -> int:
     scenarios_passed = 0
 
-    # Scenario 1: Clean repository -> PASS
+    # Scenario 1: Clean repository (including SVG, CSS, JSON, and exempted historical hold archive) -> PASS
     with tempfile.TemporaryDirectory(prefix="doc_guardian_s1_") as tmp:
         root = Path(tmp)
         _write_fixture(root, _base_clean_fixture())
         rep = audit_repository(root)
         assert rep.ok and not rep.errors, f"Scenario 1 failed: {rep.errors}"
+        assert rep.checked_public_files >= 6, f"Expected >=6 checked public files, got {rep.checked_public_files}"
+        assert "site/reports/2026-12-03-1930/index.html" in rep.skipped_archive_files
         scenarios_passed += 1
-        print("[SELF-TEST 1/5] Clean repo (allowed URLs/IDs + /studio/ link): PASS")
+        print("[SELF-TEST 1/6] Clean repo (HTML/SVG/CSS/JSON + historical archive exemption): PASS")
 
     # Scenario 2: Orphan .md & duplicate fragmentation -> FAIL
     with tempfile.TemporaryDirectory(prefix="doc_guardian_s2_") as tmp:
@@ -689,7 +882,7 @@ def run_self_test() -> int:
         assert "UNREGISTERED_DOC" in err_codes, f"Expected UNREGISTERED_DOC, got {err_codes}"
         assert "DUPLICATE_FRAGMENT" in err_codes, f"Expected DUPLICATE_FRAGMENT, got {err_codes}"
         scenarios_passed += 1
-        print("[SELF-TEST 2/5] Orphan .md & duplicate fragmentation detection: PASS")
+        print("[SELF-TEST 2/6] Orphan .md & duplicate fragmentation detection: PASS")
 
     # Scenario 3: Banned file resurrection -> FAIL
     with tempfile.TemporaryDirectory(prefix="doc_guardian_s3_") as tmp:
@@ -702,7 +895,7 @@ def run_self_test() -> int:
         assert not rep.ok, "Scenario 3 should fail"
         assert "BANNED_FILE_EXISTS" in err_codes, f"Expected BANNED_FILE_EXISTS, got {err_codes}"
         scenarios_passed += 1
-        print("[SELF-TEST 3/5] Banned file resurrection detection: PASS")
+        print("[SELF-TEST 3/6] Banned file resurrection detection: PASS")
 
     # Scenario 4: Retired brand EMPED + deprecated policy residue + missing DEPRECATED banner -> FAIL
     with tempfile.TemporaryDirectory(prefix="doc_guardian_s4_") as tmp:
@@ -727,7 +920,7 @@ def run_self_test() -> int:
             f"Expected MISSING_DEPRECATED_BANNER, got {err_codes}"
         )
         scenarios_passed += 1
-        print("[SELF-TEST 4/5] Retired brand EMPED / policy residue / DEPRECATED banner: PASS")
+        print("[SELF-TEST 4/6] Retired brand EMPED / policy residue / DEPRECATED banner: PASS")
 
     # Scenario 5: Broken relative link outside code fences (while ignoring fenced examples) -> FAIL
     with tempfile.TemporaryDirectory(prefix="doc_guardian_s5_") as tmp:
@@ -746,9 +939,36 @@ def run_self_test() -> int:
         assert not rep.ok and len(broken) == 1, f"Expected exactly 1 broken link, got {broken}"
         assert "does_not_exist_target.md" in broken[0].message
         scenarios_passed += 1
-        print("[SELF-TEST 5/5] Broken relative link detection (fence-aware): PASS")
+        print("[SELF-TEST 5/6] Broken relative link detection (fence-aware): PASS")
 
-    assert scenarios_passed == 5
+    # Scenario 6: Deep public brand audit catches EMPED in SVG, CSS, site/data JSON & non-archive report HTML -> FAIL
+    with tempfile.TemporaryDirectory(prefix="doc_guardian_s6_") as tmp:
+        root = Path(tmp)
+        files = _base_clean_fixture()
+        files["site/learning/assets/leak.svg"] = (
+            '<svg xmlns="http://www.w3.org/2000/svg" aria-label="EMPED 스튜디오 도식">'
+            '<text x="10" y="20">EMPED 17부서</text></svg>\n'
+        )
+        files["site/reports/report.css"] = "/* EMPED STUDIO — Deck */\n"
+        files["site/data/learning.json"] = '{"title": "EMPED 교과서"}\n'
+        files["site/reports/2026-12-04-0730/index.html"] = (
+            "<!doctype html><html><body><h1>EMPED 신작 보고서</h1></body></html>"
+        )
+        _write_fixture(root, files)
+        rep = audit_repository(root)
+        brand_paths = {e.path for e in rep.errors if e.code == "RETIRED_BRAND_EMPED"}
+        assert not rep.ok, "Scenario 6 should fail"
+        for expected_path in (
+            "site/learning/assets/leak.svg",
+            "site/reports/report.css",
+            "site/data/learning.json",
+            "site/reports/2026-12-04-0730/index.html",
+        ):
+            assert expected_path in brand_paths, f"Expected {expected_path} in {brand_paths}"
+        scenarios_passed += 1
+        print("[SELF-TEST 6/6] Deep public brand scan (SVG/CSS/JSON/new report HTML): PASS")
+
+    assert scenarios_passed == 6
     print("DOC_GUARDIAN_SELF_TEST_PASS")
     return 0
 
@@ -766,6 +986,7 @@ def _print_human_report(report: AuditReport) -> None:
     )
     print(
         f"Checked Scope   : public_files={report.checked_public_files}, "
+        f"historical_archives_exempt={len(report.skipped_archive_files)}, "
         f"link_checked_masters={report.checked_link_docs}"
     )
 
@@ -813,7 +1034,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--self-test",
         action="store_true",
-        help="Run 5-scenario isolated self-test suite.",
+        help="Run 6-scenario isolated self-test suite.",
     )
     parser.add_argument(
         "--strict-warnings",
@@ -837,6 +1058,7 @@ def main(argv: list[str] | None = None) -> int:
             "registry_path": report.registry_path,
             "counts": report.counts,
             "checked_public_files": report.checked_public_files,
+            "skipped_archive_files": report.skipped_archive_files,
             "checked_link_docs": report.checked_link_docs,
             "error_count": len(report.errors),
             "warning_count": len(report.warnings),

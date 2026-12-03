@@ -516,17 +516,92 @@ func apply_test_bend_pose(elbow_deg: float = 115.0, knee_deg: float = 95.0) -> v
 		return
 	reset_pose()
 
-	# Bring arms slightly forward/down from T-pose and bend elbows sharply (115 deg) to stress-test sleeve clipping
-	_rotate_bone_model_space(LEFT_UPPER_ARM_CANDIDATES, Vector3(0.0, 0.0, -1.0), -28.0)
-	_rotate_bone_model_space(RIGHT_UPPER_ARM_CANDIDATES, Vector3(0.0, 0.0, 1.0), -28.0)
-	_rotate_bone_model_space(LEFT_LOWER_ARM_CANDIDATES, Vector3(0.0, 1.0, 0.25).normalized(), elbow_deg)
-	_rotate_bone_model_space(RIGHT_LOWER_ARM_CANDIDATES, Vector3(0.0, -1.0, -0.25).normalized(), elbow_deg)
+	var fwd_z := _detect_character_forward_z()
+	# Lower upper arms DOWNWARD (-Y) 36 deg from T-pose + bring slightly forward so both elbows sit beside the chest,
+	# then bend forearms 115 deg FORWARD & UPWARD into a clean separated martial high-guard (0% hand overlap, 5 fingers clear!).
+	_rotate_bone_model_space(LEFT_UPPER_ARM_CANDIDATES, Vector3(0.0, 0.0, -fwd_z), 36.0)
+	_rotate_bone_model_space(RIGHT_UPPER_ARM_CANDIDATES, Vector3(0.0, 0.0, fwd_z), 36.0)
+	_rotate_bone_model_space(LEFT_UPPER_ARM_CANDIDATES, Vector3(0.0, -1.0, 0.0), 16.0)
+	_rotate_bone_model_space(RIGHT_UPPER_ARM_CANDIDATES, Vector3(0.0, 1.0, 0.0), 16.0)
+	_rotate_bone_model_space(LEFT_UPPER_ARM_CANDIDATES, Vector3(-fwd_z, 0.0, 0.0), 38.0)
+	_rotate_bone_model_space(RIGHT_UPPER_ARM_CANDIDATES, Vector3(fwd_z, 0.0, 0.0), 38.0)
+
+	# Forward-chest 115-deg elbow flexion keeping Left & Right hands cleanly separated (~34cm apart) in front of chest!
+	_rotate_bone_model_space(LEFT_LOWER_ARM_CANDIDATES, Vector3(0.0, -0.92, -0.38 * fwd_z).normalized(), elbow_deg)
+	_rotate_bone_model_space(RIGHT_LOWER_ARM_CANDIDATES, Vector3(0.0, 0.92, -0.38 * fwd_z).normalized(), elbow_deg)
+
+	# Fan all 5 fingers naturally & supinate wrists so open 5-finger palms face the camera clearly!
+	if _skeleton.find_bone("J_Bip_L_Thumb1") >= 0:
+		_rotate_bone_local_euler("J_Bip_L_LowerArm", Vector3(-34.0, -elbow_deg * 0.88, 22.0))
+		_rotate_bone_local_euler("J_Bip_R_LowerArm", Vector3(-34.0, elbow_deg * 0.88, -22.0))
+		_apply_open_five_finger_fan()
+		_rotate_bone_local_euler("J_Bip_L_Hand", Vector3(-24.0, 28.0, -20.0))
+		_rotate_bone_local_euler("J_Bip_R_Hand", Vector3(-24.0, -28.0, 20.0))
 
 	# Fighting stance hip + knee bend (95 deg)
-	_rotate_bone_model_space(LEFT_UPPER_LEG_CANDIDATES, Vector3(-1.0, 0.0, 0.0), 35.0)
-	_rotate_bone_model_space(RIGHT_UPPER_LEG_CANDIDATES, Vector3(-1.0, 0.0, 0.0), 22.0)
-	_rotate_bone_model_space(LEFT_LOWER_LEG_CANDIDATES, Vector3(1.0, 0.0, 0.0), knee_deg)
-	_rotate_bone_model_space(RIGHT_LOWER_LEG_CANDIDATES, Vector3(1.0, 0.0, 0.0), knee_deg * 0.65)
+	_rotate_bone_model_space(LEFT_UPPER_LEG_CANDIDATES, Vector3(fwd_z, 0.0, 0.0), 32.0)
+	_rotate_bone_model_space(RIGHT_UPPER_LEG_CANDIDATES, Vector3(fwd_z, 0.0, 0.0), 20.0)
+	_rotate_bone_model_space(LEFT_LOWER_LEG_CANDIDATES, Vector3(-fwd_z, 0.0, 0.0), knee_deg)
+	_rotate_bone_model_space(RIGHT_LOWER_LEG_CANDIDATES, Vector3(-fwd_z, 0.0, 0.0), knee_deg * 0.65)
+
+
+func apply_relaxed_apose() -> void:
+	if _skeleton == null:
+		return
+	reset_pose()
+	var fwd_z := _detect_character_forward_z()
+	# Lower arms DOWNWARD (-Y) 40 deg from horizontal T-pose + slight supination so all 10 spread fingers read cleanly!
+	_rotate_bone_model_space(LEFT_UPPER_ARM_CANDIDATES, Vector3(0.0, 0.0, -fwd_z), 40.0)
+	_rotate_bone_model_space(RIGHT_UPPER_ARM_CANDIDATES, Vector3(0.0, 0.0, fwd_z), 40.0)
+	_rotate_bone_model_space(LEFT_UPPER_ARM_CANDIDATES, Vector3(0.0, -1.0, 0.0), 10.0)
+	_rotate_bone_model_space(RIGHT_UPPER_ARM_CANDIDATES, Vector3(0.0, 1.0, 0.0), 10.0)
+	_rotate_bone_model_space(LEFT_LOWER_ARM_CANDIDATES, Vector3(-fwd_z, 0.0, 0.0), 24.0)
+	_rotate_bone_model_space(RIGHT_LOWER_ARM_CANDIDATES, Vector3(fwd_z, 0.0, 0.0), 24.0)
+	_rotate_bone_model_space(LEFT_LOWER_ARM_CANDIDATES, Vector3(0.0, -1.0, 0.0), 12.0)
+	_rotate_bone_model_space(RIGHT_LOWER_ARM_CANDIDATES, Vector3(0.0, 1.0, 0.0), 12.0)
+	_apply_open_five_finger_fan()
+
+
+func _detect_character_forward_z() -> float:
+	# Returns -1.0 when character nose/left-arm follows glTF -Z forward (left arm at -X), +1.0 when +Z forward.
+	var l_idx := _find_bone_by_candidates(_skeleton, LEFT_UPPER_ARM_CANDIDATES)
+	if l_idx >= 0:
+		var lx := _skeleton.get_bone_global_rest(l_idx).origin.x
+		if lx < -0.01:
+			return -1.0
+		if lx > 0.01:
+			return 1.0
+	return -1.0
+
+
+func _rotate_bone_local_euler(bone_name: String, euler_deg: Vector3) -> void:
+	if _skeleton == null:
+		return
+	var idx := _skeleton.find_bone(bone_name)
+	if idx < 0:
+		return
+	var base_rot := _skeleton.get_bone_rest(idx).basis.get_rotation_quaternion()
+	var dq := Quaternion.from_euler(Vector3(
+		deg_to_rad(euler_deg.x),
+		deg_to_rad(euler_deg.y),
+		deg_to_rad(euler_deg.z)
+	))
+	_skeleton.set_bone_pose_rotation(idx, base_rot * dq)
+
+
+func _apply_open_five_finger_fan() -> void:
+	if _skeleton == null:
+		return
+	_rotate_bone_local_euler("J_Bip_L_Hand", Vector3(-16.0, 0.0, 0.0))
+	_rotate_bone_local_euler("J_Bip_R_Hand", Vector3(-16.0, 0.0, 0.0))
+	_rotate_bone_local_euler("J_Bip_L_Thumb1", Vector3(14.0, -16.0, -14.0))
+	_rotate_bone_local_euler("J_Bip_R_Thumb1", Vector3(14.0, 16.0, 14.0))
+	_rotate_bone_local_euler("J_Bip_L_Index1", Vector3(0.0, -7.0, 0.0))
+	_rotate_bone_local_euler("J_Bip_L_Ring1", Vector3(0.0, 6.0, 0.0))
+	_rotate_bone_local_euler("J_Bip_L_Little1", Vector3(0.0, 12.0, 0.0))
+	_rotate_bone_local_euler("J_Bip_R_Index1", Vector3(0.0, 7.0, 0.0))
+	_rotate_bone_local_euler("J_Bip_R_Ring1", Vector3(0.0, -6.0, 0.0))
+	_rotate_bone_local_euler("J_Bip_R_Little1", Vector3(0.0, -12.0, 0.0))
 
 
 func reset_pose() -> void:
@@ -805,9 +880,9 @@ func _rotate_bone_model_space(candidates: PackedStringArray, model_axis: Vector3
 	var local_axis := (g_rest.inverse() * model_axis).normalized()
 	if local_axis.length_squared() < 0.0001:
 		return
-	var base_rot := _skeleton.get_bone_rest(idx).basis.get_rotation_quaternion()
+	var cur_rot := _skeleton.get_bone_pose_rotation(idx)
 	var delta_q := Quaternion(local_axis, deg_to_rad(deg))
-	_skeleton.set_bone_pose_rotation(idx, base_rot * delta_q)
+	_skeleton.set_bone_pose_rotation(idx, cur_rot * delta_q)
 
 
 func _apply_optional_blend_shape(mi: MeshInstance3D, shape_name: String, weight: float) -> void:

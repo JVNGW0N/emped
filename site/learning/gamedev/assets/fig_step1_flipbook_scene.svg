@@ -113,10 +113,10 @@
   </g>
   <rect x="658" y="348" width="244" height="82" rx="6" fill="#FFFBEB"/>
   <text x="780" y="372" text-anchor="middle" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="13" font-weight="800" fill="#B45309">폴리곤(삼각형 조각) 껍데기</text>
-  <text x="780" y="394" text-anchor="middle" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#4C505B">EMPED 기본 영웅 껍데기 1명은</text>
+  <text x="780" y="394" text-anchor="middle" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#4C505B">HeroCraft 기본 영웅 껍데기 1명은</text>
   <text x="780" y="414" text-anchor="middle" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#4C505B">가벼운 삼각형 7,480장 조합!</text>
 
   <!-- Footer -->
   <line x1="38" y1="472" x2="922" y2="472" stroke="#DDD8CE" stroke-width="1.5"/>
-  <text x="38" y="500" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#4C505B">EMPED 게임개발 커리큘럼 Step 1 — 껍데기만 있으면 돌상! 다음 슬라이드에서 뼈대(리깅)를 심어 움직여 봐요.</text>
+  <text x="38" y="500" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#4C505B">BioForge 게임개발 커리큘럼 Step 1 — 껍데기만 있으면 돌상! 다음 슬라이드에서 뼈대(리깅)를 심어 움직여 봐요.</text>
 </svg>

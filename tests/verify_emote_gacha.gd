@@ -559,20 +559,53 @@ func _test_ingame_taunt_cancel_victory_and_multiplayer_sync() -> void:
 	player.velocity = Vector3.ZERO
 	player.state = FighterBase.State.IDLE
 
-	# 1) G taunt starts emote_take_the_l + spawns EmoteVfxRoot + cancels in 1 frame on movement/cancel!
+	# 1) G taunt starts emote_take_the_l + spawns EmoteVfxRoot + Tagline at Y=2.46..2.52 (X-offset beside Neon L) + instant replacement/cancel cleanup!
 	var started_g := player.trigger_taunt_slot(0)
+	var tag_lbl_1: Label3D = player._active_emote_tagline_lbl as Label3D
+	var tag_1_dy := (tag_lbl_1.global_position.y - player.global_position.y) if is_instance_valid(tag_lbl_1) else -1.0
+	var tag_1_dx := (tag_lbl_1.global_position.x - player.global_position.x) if is_instance_valid(tag_lbl_1) else 0.0
 	_assert(
 		started_g
 		and player.active_emote_id == "emote_take_the_l"
 		and not player.active_emote_is_victory
-		and player.get_node_or_null(EmoteAnimator.EMOTE_VFX_NODE_NAME) != null,
-		"ingame_g_taunt_starts_take_the_l_with_3d_vfx"
+		and player.get_node_or_null(EmoteAnimator.EMOTE_VFX_NODE_NAME) != null
+		and is_instance_valid(tag_lbl_1)
+		and tag_lbl_1.text == "L 챙겨가세요~"
+		and tag_lbl_1.font != null
+		and tag_1_dy >= 2.46 and tag_1_dy <= 2.52
+		and tag_1_dx >= 0.45,
+		"ingame_g_taunt_starts_take_the_l_with_3d_vfx_and_aligned_tagline",
+		"dy=%.3f dx=%.3f" % [tag_1_dy, tag_1_dx]
 	)
+
+	# 1b) Direct emote switch WITHOUT cancel_emote() immediately frees previous tagline label on the same frame!
+	var switched_t := player.trigger_taunt_slot(1)
+	var prev_lbl_freed_immediately := not is_instance_valid(tag_lbl_1)
+	var tag_lbl_2: Label3D = player._active_emote_tagline_lbl as Label3D
+	var tag_2_dy := (tag_lbl_2.global_position.y - player.global_position.y) if is_instance_valid(tag_lbl_2) else -1.0
+	var active_tag_cnt := 0
+	var tag_host: Node = player.vfx_parent if is_instance_valid(player.vfx_parent) else player
+	for ch in tag_host.get_children():
+		if ch is Label3D and ch.name.begins_with("EmoteTaglineLabel"):
+			active_tag_cnt += 1
+	_assert(
+		switched_t
+		and prev_lbl_freed_immediately
+		and active_tag_cnt == 1
+		and is_instance_valid(tag_lbl_2)
+		and tag_lbl_2.text == "달달하게 발렸죠?~"
+		and tag_2_dy >= 2.46 and tag_2_dy <= 2.52,
+		"emote_switch_immediately_frees_previous_tagline_label_and_spawns_new",
+		"prev_freed=%s cnt=%d dy=%.3f" % [str(prev_lbl_freed_immediately), active_tag_cnt, tag_2_dy]
+	)
+
 	player.cancel_emote()
 	_assert(
 		player.active_emote_id == ""
-		and player.get_node_or_null(EmoteAnimator.EMOTE_VFX_NODE_NAME) == null,
-		"ingame_g_taunt_1frame_instant_cancel_clears_vfx"
+		and player.get_node_or_null(EmoteAnimator.EMOTE_VFX_NODE_NAME) == null
+		and not is_instance_valid(player._active_emote_tagline_lbl)
+		and not is_instance_valid(tag_lbl_2),
+		"ingame_g_taunt_1frame_instant_cancel_clears_vfx_and_tagline"
 	)
 
 	# 2) T taunt starts emote_cream_cheese_honey + cancels immediately on incoming damage/hit!

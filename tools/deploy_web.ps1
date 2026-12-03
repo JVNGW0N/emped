@@ -1,26 +1,107 @@
-param(
-  [string]$Message = "Deploy EMPED WebGL2 + Studio",
+﻿param(
+  [string]$Message = "Deploy BioForge HeroCraft WebGL2 + Studio",
   [int]$MediaDays = 7,
   [switch]$AllowHold,
   [string]$GodotPath = "$env:LOCALAPPDATA\Programs\Godot\Godot_v4.7.2-stable_win64_console.exe",
   [string]$ProjectPath = "C:\dev\emped",
-  [string]$VideosRoot = "C:\dev\emped_videos\deliveries"
+  [string]$VideosRoot = "C:\dev\emped_videos\deliveries",
+  [string]$AuditRoot = "C:\dev\emped_ceo_relay\audit",
+  [string]$ArtAuditRoot = "C:\dev\emped_ceo_relay\art_audit",
+  [switch]$GateOnly,
+  [switch]$PreviewOnly
 )
 
 $ErrorActionPreference = "Stop"
 
-# 0. Auditor / Delivery status gate: refuse unapproved hold deploys unless -AllowHold is explicitly passed
+function Fail-DeployGate {
+  param([string]$Reason)
+  [Console]::Error.WriteLine($Reason)
+  exit 1
+}
+
+# 0. Auditor / Delivery status gate:
+#    - Refuse hold/non-pass deliveries unless -AllowHold is explicitly passed.
+#    - When latest delivery is status='pass', directly cross-check external Carbon
+#      auditor JSON (<AuditRoot>\<id>.json verdict == 'APPROVE') and, if present,
+#      external [ART-AUDITOR] JSON (<ArtAuditRoot>\<id>-art.json verdict == 'APPROVE').
 $deliveriesPath = Join-Path $ProjectPath "site\data\deliveries.json"
-if (Test-Path $deliveriesPath) {
-  $delivJson = Get-Content -Path $deliveriesPath -Raw -Encoding UTF8 | ConvertFrom-Json
-  if ($delivJson.deliveries -and $delivJson.deliveries.Count -gt 0) {
-    $latest = $delivJson.deliveries | Sort-Object -Property id -Descending | Select-Object -First 1
-    if ($latest.status -ne "pass" -and -not $AllowHold) {
-      Write-Error ("DEPLOY_BLOCKED: latest delivery '{0}' has status='{1}' (auditor='{2}'). Pass -AllowHold only for intentional hold deliveries." -f $latest.id, $latest.status, $latest.auditor)
-      exit 1
-    }
-    Write-Host ("DEPLOY_GATE_OK id={0} status={1} allow_hold={2}" -f $latest.id, $latest.status, $AllowHold.IsPresent)
+if (-not (Test-Path $deliveriesPath)) {
+  if (-not $AllowHold) {
+    Fail-DeployGate ("DEPLOY_BLOCKED: deliveries.json not found at '{0}'. Pass -AllowHold to override." -f $deliveriesPath)
   }
+  Write-Host ("DEPLOY_GATE_OK id=none status=missing audit_verdict=NONE art_verdict=NONE allow_hold={0}" -f $AllowHold.IsPresent)
+} else {
+  $delivJson = Get-Content -Path $deliveriesPath -Raw -Encoding UTF8 | ConvertFrom-Json
+  if (-not $delivJson.deliveries -or $delivJson.deliveries.Count -eq 0) {
+    if (-not $AllowHold) {
+      Fail-DeployGate ("DEPLOY_BLOCKED: deliveries.json at '{0}' contains no delivery entries. Pass -AllowHold to override." -f $deliveriesPath)
+    }
+    Write-Host ("DEPLOY_GATE_OK id=none status=empty audit_verdict=NONE art_verdict=NONE allow_hold={0}" -f $AllowHold.IsPresent)
+  } else {
+    $latest = $delivJson.deliveries | Sort-Object -Property id -Descending | Select-Object -First 1
+    $auditVerdict = "SKIPPED"
+    $artVerdict = "NONE"
+
+    if ($latest.status -ne "pass") {
+      if (-not $AllowHold) {
+        Fail-DeployGate ("DEPLOY_BLOCKED: latest delivery '{0}' has status='{1}' (auditor='{2}'). Pass -AllowHold only for intentional hold deliveries." -f $latest.id, $latest.status, $latest.auditor)
+      }
+      $auditVerdict = "HOLD_OVERRIDE"
+    } else {
+      # 0A. Mandatory external Carbon Auditor source JSON cross-check
+      $auditPath = Join-Path $AuditRoot ("{0}.json" -f $latest.id)
+      if (-not (Test-Path $auditPath)) {
+        $auditVerdict = "MISSING"
+        if (-not $AllowHold) {
+          Fail-DeployGate ("DEPLOY_BLOCKED: delivery '{0}' is marked status='pass' in deliveries.json, but external Carbon auditor JSON is missing: {1}. Refusing unverified deploy without -AllowHold." -f $latest.id, $auditPath)
+        }
+      } else {
+        try {
+          $auditObj = Get-Content -Path $auditPath -Raw -Encoding UTF8 | ConvertFrom-Json
+          $auditVerdict = [string]$auditObj.verdict
+        } catch {
+          $auditVerdict = "PARSE_ERROR"
+          if (-not $AllowHold) {
+            Fail-DeployGate ("DEPLOY_BLOCKED: failed to parse external Carbon auditor JSON '{0}': {1}" -f $auditPath, $_.Exception.Message)
+          }
+        }
+        if ($auditVerdict -cne "APPROVE" -and -not $AllowHold) {
+          Fail-DeployGate ("DEPLOY_BLOCKED: delivery '{0}' is marked status='pass' in deliveries.json, but external Carbon auditor JSON '{1}' has verdict='{2}' (expected 'APPROVE'). Refusing deploy without -AllowHold." -f $latest.id, $auditPath, $auditVerdict)
+        }
+      }
+
+      # 0B. External [ART-AUDITOR] delivery verdict cross-check (enforced whenever <id>-art.json exists)
+      $artCandidates = @(
+        (Join-Path $ArtAuditRoot ("{0}-art.json" -f $latest.id)),
+        (Join-Path $AuditRoot ("{0}-art.json" -f $latest.id))
+      )
+      $artAuditPath = $artCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+      if ($artAuditPath) {
+        try {
+          $artObj = Get-Content -Path $artAuditPath -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($null -ne $artObj.overall_verdict -and [string]$artObj.overall_verdict -ne "") {
+            $artVerdict = [string]$artObj.overall_verdict
+          } else {
+            $artVerdict = [string]$artObj.verdict
+          }
+        } catch {
+          $artVerdict = "PARSE_ERROR"
+          if (-not $AllowHold) {
+            Fail-DeployGate ("DEPLOY_BLOCKED: failed to parse external [ART-AUDITOR] JSON '{0}': {1}" -f $artAuditPath, $_.Exception.Message)
+          }
+        }
+        if ($artVerdict -cne "APPROVE" -and -not $AllowHold) {
+          Fail-DeployGate ("DEPLOY_BLOCKED: delivery '{0}' has external [ART-AUDITOR] JSON '{1}' with verdict='{2}' (expected 'APPROVE'). Refusing deploy without -AllowHold." -f $latest.id, $artAuditPath, $artVerdict)
+        }
+      }
+    }
+
+    Write-Host ("DEPLOY_GATE_OK id={0} status={1} audit_verdict={2} art_verdict={3} allow_hold={4}" -f $latest.id, $latest.status, $auditVerdict, $artVerdict, $AllowHold.IsPresent)
+  }
+}
+
+if ($GateOnly) {
+  exit 0
 }
 
 if (-not (Test-Path $GodotPath)) {
@@ -37,6 +118,27 @@ New-Item -ItemType Directory -Force -Path $buildWeb | Out-Null
 $exp = $LASTEXITCODE
 Write-Host "EXPORT_EXIT=$exp"
 if ($exp -ne 0) { exit $exp }
+
+# 1B. Stamp visible build timestamp + short source commit SHA into exported index.html
+$srcSha = (git -C $ProjectPath rev-parse --short HEAD).Trim()
+$buildStamp = Get-Date -Format "MM/dd HH:mm"
+$indexHtmlPath = Join-Path $buildWeb "index.html"
+if (Test-Path $indexHtmlPath) {
+  $rawHtml = Get-Content -Path $indexHtmlPath -Raw -Encoding UTF8
+  $placeholderBadge = '<div id="herocraft-build-badge" aria-hidden="true">HeroCraft · DEV</div>'
+  if ($PreviewOnly) {
+    $stampedBadge = ('<div id="herocraft-build-badge" class="is-preview-badge" aria-hidden="true">[FOUNDERS PREVIEW · {0} · {1}]</div>' -f $buildStamp, $srcSha)
+  } else {
+    $stampedBadge = ('<div id="herocraft-build-badge" aria-hidden="true">HeroCraft · {0} · {1}</div>' -f $buildStamp, $srcSha)
+  }
+  if ($rawHtml.Contains($placeholderBadge)) {
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($indexHtmlPath, $rawHtml.Replace($placeholderBadge, $stampedBadge), $utf8NoBom)
+    Write-Host ("BUILD_BADGE_STAMPED preview={0} stamp='{1}' sha={2}" -f $PreviewOnly.IsPresent, $buildStamp, $srcSha)
+  } else {
+    Write-Warning "BUILD_BADGE_PLACEHOLDER_NOT_FOUND in $indexHtmlPath"
+  }
+}
 
 New-Item -ItemType File -Force -Path (Join-Path $buildWeb ".nojekyll") | Out-Null
 
@@ -80,27 +182,65 @@ if (Test-Path $VideosRoot) {
 $ts = Get-Date -Format "yyyyMMdd_HHmmss"
 $tmp = Join-Path $env:TEMP ("emped_deploy_" + $ts)
 if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
-New-Item -ItemType Directory -Force -Path $tmp | Out-Null
-Copy-Item -Path (Join-Path $buildWeb "*") -Destination $tmp -Recurse -Force
-Copy-Item -Path (Join-Path $buildWeb ".nojekyll") -Destination $tmp -Force
 
-Push-Location $tmp
-git init -b main | Out-Null
-git config user.name "EMPED Studio Bot"
-git config user.email "emped-team@users.noreply.github.com"
-git add -A
-git commit -m $Message | Out-Null
-$sha = (git rev-parse --short HEAD)
+if ($PreviewOnly) {
+  # Scenario B (-PreviewOnly): Preserve existing official root (index.html/.wasm/.pck) untouched under HOLD,
+  # and update ONLY /preview/ (Founders Playtest WebGL2 build) + /studio/ (latest honest report & docs).
+  git -c http.version=HTTP/1.1 clone --depth 1 --branch gh-pages "https://github.com/emped-team/emped.git" $tmp
+  if ($LASTEXITCODE -ne 0) {
+    Fail-DeployGate "DEPLOY_BLOCKED: failed to clone existing gh-pages branch for -PreviewOnly staging."
+  }
+  $previewDst = Join-Path $tmp "preview"
+  if (Test-Path $previewDst) { Remove-Item -Recurse -Force $previewDst }
+  New-Item -ItemType Directory -Force -Path $previewDst | Out-Null
+  Get-ChildItem -Path $buildWeb -Force | Where-Object { $_.Name -ne "studio" -and $_.Name -ne ".gdignore" } | ForEach-Object {
+    Copy-Item -Path $_.FullName -Destination $previewDst -Recurse -Force
+  }
+  $tmpStudio = Join-Path $tmp "studio"
+  if (Test-Path $tmpStudio) { Remove-Item -Recurse -Force $tmpStudio }
+  New-Item -ItemType Directory -Force -Path $tmpStudio | Out-Null
+  Copy-Item -Path (Join-Path $studioDst "*") -Destination $tmpStudio -Recurse -Force
+  New-Item -ItemType File -Force -Path (Join-Path $tmp ".nojekyll") | Out-Null
 
-git -c http.version=HTTP/1.1 -c http.postBuffer=524288000 push -4 --force "https://github.com/emped-team/emped.git" "main:gh-pages"
-$e1 = $LASTEXITCODE
-git -c http.version=HTTP/1.1 -c http.postBuffer=524288000 push -4 --force "https://github.com/ljh-9809/emped-play.git" "main:main"
-$e2 = $LASTEXITCODE
-git -c http.version=HTTP/1.1 -c http.postBuffer=524288000 push -4 --force "https://github.com/JVNGW0N/emped.git" "main:gh-pages"
-$e3 = $LASTEXITCODE
-Pop-Location
+  Push-Location $tmp
+  git config user.name "EMPED Studio Bot"
+  git config user.email "emped-team@users.noreply.github.com"
+  git add -A
+  if (git status --porcelain) {
+    git commit -m $Message | Out-Null
+  }
+  $sha = (git rev-parse --short HEAD)
+
+  git -c http.version=HTTP/1.1 -c http.postBuffer=524288000 push -4 --force "https://github.com/emped-team/emped.git" "HEAD:gh-pages"
+  $e1 = $LASTEXITCODE
+  git -c http.version=HTTP/1.1 -c http.postBuffer=524288000 push -4 --force "https://github.com/ljh-9809/emped-play.git" "HEAD:main"
+  $e2 = $LASTEXITCODE
+  git -c http.version=HTTP/1.1 -c http.postBuffer=524288000 push -4 --force "https://github.com/JVNGW0N/emped.git" "HEAD:gh-pages"
+  $e3 = $LASTEXITCODE
+  Pop-Location
+} else {
+  New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+  Copy-Item -Path (Join-Path $buildWeb "*") -Destination $tmp -Recurse -Force
+  Copy-Item -Path (Join-Path $buildWeb ".nojekyll") -Destination $tmp -Force
+
+  Push-Location $tmp
+  git init -b main | Out-Null
+  git config user.name "EMPED Studio Bot"
+  git config user.email "emped-team@users.noreply.github.com"
+  git add -A
+  git commit -m $Message | Out-Null
+  $sha = (git rev-parse --short HEAD)
+
+  git -c http.version=HTTP/1.1 -c http.postBuffer=524288000 push -4 --force "https://github.com/emped-team/emped.git" "main:gh-pages"
+  $e1 = $LASTEXITCODE
+  git -c http.version=HTTP/1.1 -c http.postBuffer=524288000 push -4 --force "https://github.com/ljh-9809/emped-play.git" "main:main"
+  $e2 = $LASTEXITCODE
+  git -c http.version=HTTP/1.1 -c http.postBuffer=524288000 push -4 --force "https://github.com/JVNGW0N/emped.git" "main:gh-pages"
+  $e3 = $LASTEXITCODE
+  Pop-Location
+}
 
 Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
-Write-Host "DEPLOY_SHA=$sha DEPLOY_EXITS=$e1,$e2,$e3 MEDIA_FILES=$injectedCount"
+Write-Host "DEPLOY_SHA=$sha DEPLOY_MODE=$(if ($PreviewOnly) {'PREVIEW_ONLY'} else {'OFFICIAL_ROOT'}) DEPLOY_EXITS=$e1,$e2,$e3 MEDIA_FILES=$injectedCount"
 if ($e1 -ne 0 -or $e2 -ne 0 -or $e3 -ne 0) { exit 1 }
 exit 0

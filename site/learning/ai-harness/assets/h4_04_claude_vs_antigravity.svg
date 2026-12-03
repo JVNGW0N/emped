@@ -56,7 +56,7 @@
   <text x="516" y="294" font-family="'Pretendard', 'Malgun Gothic', sans-serif" font-size="13" fill="#14151A">🎛️ 2단 전환: <tspan font-family="'JetBrains Mono', 'Consolas', monospace" font-weight="700">Orchestrator (Plan ↔ Execute)</tspan></text>
   <text x="516" y="322" font-family="'Pretendard', 'Malgun Gothic', sans-serif" font-size="13" fill="#14151A">🔌 확장 포트: 멀티세션 · 자동 압축 · MCP · 크론</text>
   <rect x="516" y="338" width="376" height="26" rx="5" fill="#F0F9FF"/>
-  <text x="704" y="355" text-anchor="middle" font-family="'Pretendard', 'Malgun Gothic', sans-serif" font-size="12" font-weight="800" fill="#0369A1">강점: EMPED 17개 부서 다중 세션 지휘에 최적화!</text>
+  <text x="704" y="355" text-anchor="middle" font-family="'Pretendard', 'Malgun Gothic', sans-serif" font-size="12" font-weight="800" fill="#0369A1">강점: BioForge 17개 부서 다중 세션 지휘에 최적화!</text>
 
   <!-- Convergence Bottom Banner -->
   <rect x="44" y="394" width="872" height="64" rx="10" fill="#14151A" stroke="#E5392D" stroke-width="2.5"/>
@@ -66,5 +66,5 @@
   <!-- Footer -->
   <line x1="36" y1="476" x2="924" y2="476" stroke="#DDD8CE" stroke-width="1.5"/>
   <text x="36" y="503" font-family="'Pretendard', 'Malgun Gothic', sans-serif" font-size="12.5" font-weight="600" fill="#4C505B">핵심 통찰: 어떤 도구를 쓰든 하네스 설계 원칙을 알면 팀 역량을 100% 그대로 옮길 수 있어요!</text>
-  <text x="924" y="503" text-anchor="end" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="11.5" font-weight="700" fill="#4C505B">EMPED EDU-2 · AI HARNESS</text>
+  <text x="924" y="503" text-anchor="end" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="11.5" font-weight="700" fill="#4C505B">BIOFORGE EDU-2 · AI HARNESS</text>
 </svg>

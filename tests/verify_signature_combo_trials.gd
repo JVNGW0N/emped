@@ -118,6 +118,18 @@ func _torso_clearance_x(atk: FighterBase, vic: FighterBase) -> float:
 	var vic_front := minf(_bone_w(vic, "DEF-spine.002").x, _bone_w(vic, "DEF-head").x)
 	return vic_front - atk_front
 
+func _has_capsule_mesh_in_subtree(n: Node) -> bool:
+	if n == null or not is_instance_valid(n):
+		return false
+	if n is MeshInstance3D:
+		var mi := n as MeshInstance3D
+		if mi.mesh is CapsuleMesh and mi.is_visible_in_tree():
+			return true
+	for ch in n.get_children():
+		if _has_capsule_mesh_in_subtree(ch):
+			return true
+	return false
+
 func _verify_pad_layout(pad: Control, vp_sz: Vector2, tag: String) -> void:
 	root.size = Vector2i(int(vp_sz.x), int(vp_sz.y))
 	await _step(3)
@@ -531,29 +543,33 @@ func _run() -> void:
 		]
 	)
 
-	# 6B-2) Agile C3 Abdominal Knee Strike (MOT-03): gut-height bent right knee + close clinch contact + body_crumple!
+	# 6B-2) Agile C3 Abdominal Knee Strike (MOT-03 + P1-3): gut-height bent right knee + 0.36..0.62m non-overlapping clinch clearance + body_crumple!
 	await _reset_trial(p, e, BODY_MORPH.BODY_AGILE, BODY_MORPH.WEAPON_BARE, 1.40)
 	var knee_react := ""
 	var knee_shin_bend := 0.0
 	var knee_sock := ""
 	var knee_contact_y := 0.0
 	var knee_min_gut_gap := 99.0
+	var knee_min_clear := 99.0
 	var knee_vic_bend := 0.0
 	var knee_seq := e.hit_reaction_seq
 	for step_k in 3:
 		await _tap(KEY_C, 2)
-		for _f in 11:
+		for _f in 12:
 			await _step(1)
-			if step_k == 2 and p.state == FighterBase.State.ATTACK and p._attack_phase == "active":
-				knee_sock = str(p._active_move.get("emit_socket", ""))
-				if p.sd_rig != null and p.sd_rig._choreographer != null:
-					knee_shin_bend = maxf(knee_shin_bend, p.sd_rig._choreographer._tgt_sn_r.x)
-				var rk_w := _bone_w(p, "DEF-shin.R")
-				var gut_w := _bone_w(e, "DEF-spine.001")
-				var gap_x := absf(gut_w.x - rk_w.x)
-				if gap_x < knee_min_gut_gap:
-					knee_min_gut_gap = gap_x
-					knee_contact_y = rk_w.y - p.global_position.y
+			if step_k == 2 and p.state == FighterBase.State.ATTACK:
+				if p._attack_phase in ["active", "recovery"]:
+					knee_min_clear = minf(knee_min_clear, _torso_clearance_x(p, e))
+				if p._attack_phase == "active":
+					knee_sock = str(p._active_move.get("emit_socket", ""))
+					if p.sd_rig != null and p.sd_rig._choreographer != null:
+						knee_shin_bend = maxf(knee_shin_bend, p.sd_rig._choreographer._tgt_sn_r.x)
+					var rk_w := _bone_w(p, "DEF-shin.R")
+					var gut_w := _bone_w(e, "DEF-spine.001")
+					var gap_x := absf(gut_w.x - rk_w.x)
+					if gap_x < knee_min_gut_gap:
+						knee_min_gut_gap = gap_x
+						knee_contact_y = rk_w.y - p.global_position.y
 			if e.hit_reaction_seq != knee_seq:
 				knee_seq = e.hit_reaction_seq
 				if step_k == 2:
@@ -561,10 +577,10 @@ func _run() -> void:
 			if step_k == 2 and knee_react == "body_crumple":
 				knee_vic_bend = maxf(knee_vic_bend, maxf(_knee_bend_rad(e, "L"), _knee_bend_rad(e, "R")))
 	_assert(
-		knee_sock == "right_knee" and knee_shin_bend >= 1.45 and knee_react == "body_crumple" and knee_contact_y >= 0.70 and knee_contact_y <= 1.02 and knee_min_gut_gap <= 0.28 and knee_vic_bend >= 0.55,
-		"Trial 6B-2 (MOT-03): Agile C3 Abdominal Knee Strike -> gut-height tight contact + body_crumple knee buckle",
-		"sock=%s shin_bend=%.2f react=%s rk_y=%.2f gut_dx=%.2f vic_bend=%.2f" % [
-			knee_sock, knee_shin_bend, knee_react, knee_contact_y, knee_min_gut_gap, knee_vic_bend
+		knee_sock == "right_knee" and knee_shin_bend >= 1.45 and knee_react == "body_crumple" and knee_contact_y >= 0.70 and knee_contact_y <= 1.02 and knee_min_gut_gap <= 0.28 and knee_min_clear >= 0.34 and knee_min_clear <= 0.64 and knee_vic_bend >= 0.55,
+		"Trial 6B-2 (MOT-03/P1-3): Agile C3 Abdominal Knee Strike -> gut contact + torso_clearance>=0.34m + body_crumple",
+		"sock=%s shin_bend=%.2f react=%s rk_y=%.2f gut_dx=%.2f clr=%.3f vic_bend=%.2f" % [
+			knee_sock, knee_shin_bend, knee_react, knee_contact_y, knee_min_gut_gap, knee_min_clear, knee_vic_bend
 		]
 	)
 
@@ -870,6 +886,88 @@ func _run() -> void:
 		sw_f1_captured and sw_f1_ua_y >= 1.25 and sw_f1_spine_y >= 0.55 and sw_f1_hand_travel >= 0.35,
 		"Trial 6G (Restored Regression): Bound Sword Slash frame-1 >=65% snap-through across body",
 		"ua_y=%.2f spine_y=%.2f hand_travel=%.2f windup_z=%.2f" % [sw_f1_ua_y, sw_f1_spine_y, sw_f1_hand_travel, sw_windup_hand_z]
+	)
+
+	# 6H) P1-1 & P2-1 Regression:
+	#   1) Downed victim on Colosseum 1.40m stone platform NEVER gets hit by grounded D+X / X1 / D-Hold across vertical cliff (|dy| > 0.65m)!
+	#   2) Same-floor flat OTG DOES connect cleanly, spawns ZERO C-grade CapsuleMesh pills, & wakes up upright on frame 1 of IDLE!
+	#   3) GuardShield uses crisp anime hex ArrayMesh (ZERO C-grade SphereMesh soap bubble)!
+	await _reset_trial(p, e, BODY_MORPH.BODY_HEAVY, BODY_MORPH.WEAPON_BARE, 1.55)
+	p.global_position = Vector3(5.95, 0.05, 0.0)
+	e.global_position = Vector3(8.52, 1.44, 0.0)
+	p.facing_dir = Vector3.RIGHT
+	e.facing_dir = Vector3.LEFT
+	p.velocity = Vector3.ZERO
+	e.velocity = Vector3.ZERO
+	await _step(6)
+	e.state = FighterBase.State.DOWNED
+	e.hit_reaction_kind = "downed"
+	e._hitstun_timer = 5.0
+	e._down_otg_used = false
+	e._down_hit_recovery = false
+	e.invincible_timer = 0.0
+	e.wakeup_invincible_timer = 0.0
+	var cliff_hp0 := e.hp
+	var cliff_dy := absf(e.global_position.y - p.global_position.y)
+	# Attempt 1: Dash + X (d_x shoulder ram against the vertical stone wall)
+	await _tap(KEY_RIGHT, 2)
+	await _step(2)
+	_key(KEY_RIGHT, true)
+	await _step(6)
+	await _tap(KEY_X, 2)
+	_key(KEY_RIGHT, false)
+	await _step(22)
+	# Attempt 2: Standing X1 (savage_ground_slam) + D-Hold Charge Slam (morph_heavy_charge_slam AoE)
+	p.global_position = Vector3(6.42, 0.05, 0.0)
+	await _step(3)
+	await _tap(KEY_X, 2)
+	await _step(26)
+	p.global_position = Vector3(6.42, 0.05, 0.0)
+	await _step(3)
+	_key(KEY_X, true)
+	await _step(34)
+	_key(KEY_X, false)
+	await _step(28)
+	var cliff_otg_blocked := is_equal_approx(e.hp, cliff_hp0) and (not e._down_otg_used) and e.state == FighterBase.State.DOWNED and cliff_dy > 1.25
+
+	# Same-floor flat ground OTG + zero CapsuleMesh + upright frame-1 IDLE wakeup:
+	await _reset_trial(p, e, BODY_MORPH.BODY_HEAVY, BODY_MORPH.WEAPON_BARE, 1.50)
+	e.state = FighterBase.State.DOWNED
+	e.hit_reaction_kind = "downed"
+	e._hitstun_timer = 2.0
+	e._down_otg_used = false
+	e._down_hit_recovery = false
+	e.invincible_timer = 0.0
+	e.wakeup_invincible_timer = 0.0
+	await _step(3)
+	var flat_otg_hp0 := e.hp
+	await _tap(KEY_X, 2)
+	var flat_otg_hit := false
+	var saw_any_capsule := false
+	var f1_idle_checked := false
+	var f1_idle_rot_x := 99.0
+	var f1_idle_rot_z := 99.0
+	var f1_idle_hips_y := 0.0
+	for _fo in 120:
+		await _step(1)
+		if _has_capsule_mesh_in_subtree(e) or _has_capsule_mesh_in_subtree(p):
+			saw_any_capsule = true
+		if e._down_otg_used and e.hp < flat_otg_hp0 - 0.5:
+			flat_otg_hit = true
+		if flat_otg_hit and not f1_idle_checked and e.state == FighterBase.State.IDLE and e.hit_reaction_kind == "":
+			f1_idle_checked = true
+			f1_idle_rot_x = absf(e.sd_rig.body_pivot.rotation.x)
+			f1_idle_rot_z = absf(e.sd_rig.body_pivot.rotation.z)
+			f1_idle_hips_y = _bone_w(e, "DEF-hips").y - e.global_position.y
+			break
+	var guard_crest_clean := (p.guard_shield != null and (p.guard_shield.mesh is ArrayMesh) and not (p.guard_shield.mesh is SphereMesh))
+	_assert(
+		cliff_otg_blocked and flat_otg_hit and not saw_any_capsule and f1_idle_checked and f1_idle_rot_x <= 0.14 and f1_idle_rot_z <= 0.10 and f1_idle_hips_y >= 0.86 and guard_crest_clean,
+		"Trial 6H (P1-1/P2-1): Cliff OTG blocked (dy>0.65m), flat OTG hits, 0 CapsuleMesh/SphereMesh, upright frame-1 IDLE",
+		"cliff_blk=%s(dy=%.2f) flat_hit=%s cap=%s f1_idle=%s(rx=%.3f rz=%.3f hips_y=%.2f) crest=%s" % [
+			str(cliff_otg_blocked), cliff_dy, str(flat_otg_hit), str(saw_any_capsule),
+			str(f1_idle_checked), f1_idle_rot_x, f1_idle_rot_z, f1_idle_hips_y, str(guard_crest_clean)
+		]
 	)
 
 	# ==========================================================================

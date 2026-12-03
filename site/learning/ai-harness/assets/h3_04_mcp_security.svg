@@ -28,7 +28,7 @@
   <text x="128" y="47" font-family="'Pretendard', 'Malgun Gothic', sans-serif" font-size="16" font-weight="800" fill="#F5F3EE">USB-C도 아무 거나 꽂으면 위험해요 — 권한 경계 3단계</text>
   <!-- Main Body -->
   
-  <text x="48" y="106" font-family="'Pretendard', 'Malgun Gothic', sans-serif" font-size="15.5" font-weight="800" fill="#14151A">손발이 강해질수록 필수! EMPED 안전 권한 경계 3단계</text>
+  <text x="48" y="106" font-family="'Pretendard', 'Malgun Gothic', sans-serif" font-size="15.5" font-weight="800" fill="#14151A">손발이 강해질수록 필수! BioForge 안전 권한 경계 3단계</text>
 
   <!-- Lane 1: Green -->
   <rect x="44" y="128" width="872" height="96" rx="10" fill="#F0FDF4" stroke="#16A34A" stroke-width="2.4"/>
@@ -60,5 +60,5 @@
   <!-- Footer -->
   <line x1="36" y1="476" x2="924" y2="476" stroke="#DDD8CE" stroke-width="1.5"/>
   <text x="36" y="503" font-family="'Pretendard', 'Malgun Gothic', sans-serif" font-size="12.5" font-weight="600" fill="#4C505B">보안 원칙: 비밀 키는 저장소 밖 로컬 환경변수에만 보관하고, 결제·로그인은 늘 사람이 직접!</text>
-  <text x="924" y="503" text-anchor="end" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="11.5" font-weight="700" fill="#4C505B">EMPED EDU-2 · AI HARNESS</text>
+  <text x="924" y="503" text-anchor="end" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="11.5" font-weight="700" fill="#4C505B">BIOFORGE EDU-2 · AI HARNESS</text>
 </svg>
