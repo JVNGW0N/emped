@@ -1429,7 +1429,7 @@ func _spawn_current_pve_wave() -> void:
 		else:
 			ai_f = _spawn_bot(e_name, st_id, ac_id, 1)
 			_all_fighters.append(ai_f)
-		if ai_f.sd_rig != null and ai_f.sd_rig.has_method("apply_body_morph"):
+		if ai_f.sd_rig != null and ai_f.sd_rig.has_method("apply_body_morph_visuals"):
 			var vis_bm: String = BodyMorphData.BODY_BALANCED
 			var vis_bw: String = BodyMorphData.WEAPON_GLOVES
 			if is_boss or sc_mult >= 1.4:
@@ -1444,7 +1444,7 @@ func _spawn_current_pve_wave() -> void:
 			elif st_id == CharacterStyleData.StyleId.ESPER:
 				vis_bm = BodyMorphData.BODY_AGILE
 				vis_bw = BodyMorphData.WEAPON_BARE
-			ai_f.sd_rig.apply_body_morph(vis_bm, vis_bw)
+			ai_f.sd_rig.apply_body_morph_visuals(vis_bm, ai_f.held_item_visual, vis_bw)
 
 		ai_f.team_id = 1
 		ai_f.custom_display_name = e_name

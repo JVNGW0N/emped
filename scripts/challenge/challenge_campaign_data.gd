@@ -180,7 +180,7 @@ static func _build_grand_line_campaign() -> Dictionary:
 	var stages: Array[Dictionary] = [
 		_make_stage(
 			1,
-			"알라바스타 사막 항구",
+			"사막 요새 사막 항구",
 			"화권과 천공 수호단 선봉",
 			"기본 콤보 워밍업 · 예고 후 회피/가드 리듬 학습",
 			"SKY_ARENA",
@@ -192,19 +192,19 @@ static func _build_grand_line_campaign() -> Dictionary:
 		),
 		_make_stage(
 			2,
-			"샤본디 제도 광장",
-			"최악의 세대와 파시피스타",
+			"부유 군도 제도 광장",
+			"초신성 도전단와 기갑 병기",
 			"공간 전술가 견제 + 광선병 2연사(비유도) 회피 공방",
 			"ROOFTOP_RING",
 			95.0,
 			[
-				_make_enemy("트라팔가 공간 전술가", CSD.StyleId.ESPER, CSD.AccessoryId.OP_LAW, 64.0, "NORMAL", Vector3(5.4, 0.35, -3.2), 0.80, false, false, 1.0, false, "op_law"),
-				_make_enemy("파시피스타 경비병", CSD.StyleId.SPY, CSD.AccessoryId.CYBER_BLADE, 56.0, "NORMAL", Vector3(5.4, 0.35, 3.2), 0.78, false, false, 1.08, false, "op_pacifista"),
+				_make_enemy("공간 공간 전술가", CSD.StyleId.ESPER, CSD.AccessoryId.OP_LAW, 64.0, "NORMAL", Vector3(5.4, 0.35, -3.2), 0.80, false, false, 1.0, false, "op_law"),
+				_make_enemy("기갑 병기 경비병", CSD.StyleId.SPY, CSD.AccessoryId.CYBER_BLADE, 56.0, "NORMAL", Vector3(5.4, 0.35, 3.2), 0.78, false, false, 1.08, false, "op_pacifista"),
 			]
 		),
 		_make_stage(
 			3,
-			"펑크 하자드 빙염섬",
+			"빙화 연구소 빙염섬",
 			"삼도류 검호와 거인 중갑병",
 			"근접 검격 가드 반격 + 중력 해머 후딜 역습",
 			"SKY_ARENA",
@@ -230,14 +230,14 @@ static func _build_grand_line_campaign() -> Dictionary:
 		),
 		_make_stage(
 			5,
-			"와노쿠니 꽃의 도읍",
+			"적월 성채 꽃의 도읍",
 			"[구간 보스] 진홍의 천공 패왕",
-			"패왕색 검기 가드/회피 후 후딜 집중 공략",
+			"투기 파동 검기 가드/회피 후 후딜 집중 공략",
 			"SKY_ARENA",
 			125.0,
 			[
 				_make_enemy("[중보스] 천공 패왕", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.OP_SHANKS, 118.0, "HARD", Vector3(5.8, 0.35, -2.6), 0.88, false, false, 1.35, true, "op_shanks"),
-				_make_enemy("와노쿠니 낭인 검객", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.LOL_YASUO, 74.0, "HARD", Vector3(5.8, 0.35, 3.6), 0.82, false, false, 1.0, false, "op_wano_samurai"),
+				_make_enemy("적월 성채 낭인 검객", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.LOL_YASUO, 74.0, "HARD", Vector3(5.8, 0.35, 3.6), 0.82, false, false, 1.0, false, "op_wano_samurai"),
 			],
 			{},
 			true
@@ -275,8 +275,8 @@ static func _build_grand_line_campaign() -> Dictionary:
 				"enrage_radius": 7.2,
 				"enrage_damage": 15.0,
 				"telegraphs": [
-					_make_fair_telegraph("chal_kaido_bagua", "팔재계 · 뇌명팔괘", "cone", 9.6, 1.44, 14.0, Color(0.68, 0.22, 0.98), 1, "self", 10.0, 3.0, 15.0, 0.34, 0.92),
-					_make_fair_telegraph("chal_kaido_bolo", "열식 · 보로 브레스", "line", 2.8, 1.40, 14.0, Color(1.0, 0.36, 0.08), 1, "self", 14.0, 3.0, 14.0, 0.34, 0.95),
+					_make_fair_telegraph("chal_kaido_bagua", "팔재계 · 뇌격 강타", "cone", 9.6, 1.44, 14.0, Color(0.68, 0.22, 0.98), 1, "self", 10.0, 3.0, 15.0, 0.34, 0.92),
+					_make_fair_telegraph("chal_kaido_bolo", "열식 · 화염 포효", "line", 2.8, 1.40, 14.0, Color(1.0, 0.36, 0.08), 1, "self", 14.0, 3.0, 14.0, 0.34, 0.95),
 					_make_fair_telegraph("chal_kaido_ring", "화룡 폭염 · 안전지대 링", "ring", 13.0, 1.85, 16.0, Color(1.0, 0.28, 0.12), 2, "self", 13.0, 3.0, 16.0, 0.34, 1.05),
 				],
 			}
@@ -286,7 +286,7 @@ static func _build_grand_line_campaign() -> Dictionary:
 	return {
 		"id": CAMPAIGN_GRAND_LINE,
 		"code": "GL",
-		"universe": "원피스",
+		"universe": "오리지널 · 천공 항로",
 		"title": "천공 항로",
 		"subtitle": "섬 단위 6스테이지 항해 · 최종 거대 보스 청룡 투신",
 		"accent": Color(1.0, 0.44, 0.14),
@@ -306,12 +306,12 @@ static func _build_marineford_campaign() -> Dictionary:
 		_make_stage(
 			1,
 			"철벽 요새 외곽 만",
-			"파시피스타 포위선 돌파",
+			"기갑 병기 포위선 돌파",
 			"요새 수비대 광선 병기 직선 빔(비유도) 회피 후 근접 돌파",
 			"SKY_ARENA",
 			85.0,
 			[
-				_make_enemy("요새 수비대 파시피스타 PX-1", CSD.StyleId.SPY, CSD.AccessoryId.CYBER_BLADE, 50.0, "EASY", Vector3(5.2, 0.35, -3.0), 0.74, false, false, 1.12, false, "op_pacifista"),
+				_make_enemy("요새 수비대 기갑 병기 PX-1", CSD.StyleId.SPY, CSD.AccessoryId.CYBER_BLADE, 50.0, "EASY", Vector3(5.2, 0.35, -3.0), 0.74, false, false, 1.12, false, "op_pacifista"),
 				_make_enemy("요새 수비대 광선 포격병", CSD.StyleId.ESPER, CSD.AccessoryId.LOL_LUX, 48.0, "EASY", Vector3(5.2, 0.35, 3.0), 0.74, false, false, 1.05, false, "op_marine_beam"),
 			]
 		),
@@ -362,7 +362,7 @@ static func _build_marineford_campaign() -> Dictionary:
 			125.0,
 			[
 				_make_enemy("[중보스] 천공 패왕", CSD.StyleId.WIND_SAMURAI, CSD.AccessoryId.OP_SHANKS, 122.0, "HARD", Vector3(5.8, 0.35, -2.8), 0.88, false, false, 1.40, true, "op_shanks"),
-				_make_enemy("트라팔가 공간 전술가", CSD.StyleId.ESPER, CSD.AccessoryId.OP_LAW, 74.0, "HARD", Vector3(5.8, 0.35, 3.6), 0.84, false, false, 1.0, false, "op_law"),
+				_make_enemy("공간 공간 전술가", CSD.StyleId.ESPER, CSD.AccessoryId.OP_LAW, 74.0, "HARD", Vector3(5.8, 0.35, 3.6), 0.84, false, false, 1.0, false, "op_law"),
 			],
 			{},
 			true
@@ -371,7 +371,7 @@ static func _build_marineford_campaign() -> Dictionary:
 			6,
 			"철벽 요새 중앙 광장",
 			"[FINAL BOSS] 세계 최강의 사나이 · 거대 대지 거신",
-			"2.45x -> 2.70x 신규 거대 보스 · 흔들흔들 지진 예고(1.3~1.9초) -> 회피/가드 -> 1.0초 반격 틈!",
+			"2.45x -> 2.70x 신규 거대 보스 · 대지 진동 지진 예고(1.3~1.9초) -> 회피/가드 -> 1.0초 반격 틈!",
 			"SKY_ARENA",
 			155.0,
 			[
@@ -393,15 +393,15 @@ static func _build_marineford_campaign() -> Dictionary:
 				"boss_scale": 2.45,
 				"phase2_scale_mult": 1.10, # 2.45 * 1.10 = 2.70 <= 2.75 BOSS_SCALE_CAP
 				"awakening_form": "haki_emperor",
-				"awakening_title": "흔들흔들 극의 · 대기를 가르는 진동!!",
+				"awakening_title": "대지 진동 극의 · 대기를 가르는 진동!!",
 				"phase2_callout": "대지 거신 진동 해방! 대기 균열·해진 링 예고 시 보스 발밑 안전지대 진입 후 1.0초 반격 틈을 찔러라!",
 				"archetype_tip": "모든 지진·진동 공격은 예고 장판 후 발동하며 가드/회피 가능! 강타 카운터 브레이크 시 1.7배 폭딜!",
 				"phase2_atk_mult": 1.14,
 				"enrage_radius": 7.2,
 				"enrage_damage": 15.0,
 				"telegraphs": [
-					_make_fair_telegraph("wb_quake_punch_crack", "흔들흔들 · 대기 균열 강타", "cone", 9.2, 1.48, 14.0, Color(0.76, 0.94, 1.0), 1, "self", 10.0, 3.0, 14.5, 0.34, 0.95, true),
-					_make_fair_telegraph("wb_naginata_quake_slam", "무라쿠모기리 · 진동 분쇄", "circle", 6.0, 1.56, 15.0, Color(0.32, 0.74, 1.0), 1, "target", 10.0, 3.0, 15.5, 0.36, 1.00, true),
+					_make_fair_telegraph("wb_quake_punch_crack", "대지 진동 · 대기 균열 강타", "cone", 9.2, 1.48, 14.0, Color(0.76, 0.94, 1.0), 1, "self", 10.0, 3.0, 14.5, 0.34, 0.95, true),
+					_make_fair_telegraph("wb_naginata_quake_slam", "거신 창극 · 진동 분쇄", "circle", 6.0, 1.56, 15.0, Color(0.32, 0.74, 1.0), 1, "target", 10.0, 3.0, 15.5, 0.36, 1.00, true),
 					_make_fair_telegraph("wb_seaquake_tsunami_ring", "해진 · 철벽 요새 대지진 링", "ring", 13.0, 1.90, 16.0, Color(0.32, 0.74, 1.0), 2, "self", 13.0, 3.0, 16.0, 0.34, 1.10, true),
 				],
 			}
@@ -411,7 +411,7 @@ static func _build_marineford_campaign() -> Dictionary:
 	return {
 		"id": CAMPAIGN_MARINEFORD,
 		"code": "MF",
-		"universe": "원피스",
+		"universe": "오리지널 · 천공 항로",
 		"title": "정상전쟁",
 		"subtitle": "철벽 요새 6스테이지 총력전 · 신규 거대 보스 대지 거신 (지진·진동)",
 		"accent": Color(0.32, 0.78, 1.0),
@@ -430,25 +430,25 @@ static func _build_ninja_war_campaign() -> Dictionary:
 	var stages: Array[Dictionary] = [
 		_make_stage(
 			1,
-			"나뭇잎 전초 기지",
+			"은빛 숲 전초 기지",
 			"나선과 뇌전의 시험",
-			"나선 투사 분신 & 뇌전 자객 치도리(비뢰신 즉시 텔레포트 제거) 정면 승부",
+			"나선 투사 분신 & 뇌전 자객 뇌전 찌르기(섬광 도약 즉시 텔레포트 제거) 정면 승부",
 			"SKY_ARENA",
 			85.0,
 			[
 				_make_enemy("나선 격투가", CSD.StyleId.BRAWLER, CSD.AccessoryId.RASENGAN_SCROLL, 52.0, "EASY", Vector3(5.2, 0.35, -3.0), 0.74, false, false, 1.0, false, "nr_naruto"),
-				_make_enemy("치도리 뇌전 자객", CSD.StyleId.SPY, CSD.AccessoryId.LIGHTNING_CLAW, 50.0, "EASY", Vector3(5.2, 0.35, 3.0), 0.74, false, false, 1.0, false, "nr_sasuke"),
+				_make_enemy("뇌전 찌르기 뇌전 자객", CSD.StyleId.SPY, CSD.AccessoryId.LIGHTNING_CLAW, 50.0, "EASY", Vector3(5.2, 0.35, 3.0), 0.74, false, false, 1.0, false, "nr_sasuke"),
 			]
 		),
 		_make_stage(
 			2,
 			"안개 숲 그림자 매복",
-			"암부 그림자 & 체술 닌자",
+			"은밀 경비대 그림자 & 체술 닌자",
 			"그림자 표창 비유도 회피 · 근접 체술 가드 반격 연습",
 			"ROOFTOP_RING",
 			100.0,
 			[
-				_make_enemy("암부 그림자 암살자", CSD.StyleId.SPY, CSD.AccessoryId.LOL_ZED, 66.0, "NORMAL", Vector3(5.4, 0.35, -3.2), 0.80, false, false, 1.0, false, "nr_anbu_shadow"),
+				_make_enemy("은밀 경비대 그림자 암살자", CSD.StyleId.SPY, CSD.AccessoryId.LOL_ZED, 66.0, "NORMAL", Vector3(5.4, 0.35, -3.2), 0.80, false, false, 1.0, false, "nr_anbu_shadow"),
 				_make_enemy("체술 마스터 폭풍 무투가", CSD.StyleId.BRAWLER, CSD.AccessoryId.LOL_LEESIN, 68.0, "NORMAL", Vector3(5.4, 0.35, 3.2), 0.80, false, false, 1.0, false, "nr_taijutsu_master"),
 			]
 		),
@@ -482,7 +482,7 @@ static func _build_ninja_war_campaign() -> Dictionary:
 			5,
 			"비 마을 신의 심판",
 			"[구간 보스] 중력 심판관 천도",
-			"만상천인 인력 후 신라천정 가드/낙법 무적 탈출 -> 후딜 반격",
+			"중력 흡인 인력 후 중력 폭풍 가드/낙법 무적 탈출 -> 후딜 반격",
 			"ROOFTOP_RING",
 			130.0,
 			[
@@ -494,9 +494,9 @@ static func _build_ninja_war_campaign() -> Dictionary:
 		),
 		_make_stage(
 			6,
-			"종말의 계곡",
+			"결전의 협곡",
 			"[FINAL BOSS] 거신 완성체 거신 아바타 환영 대사제",
-			"2.38x -> 2.68x 거신 아바타 · 토츠카/흑염 장판 예고 -> 회피/가드 -> 0.9초 반격 틈!",
+			"2.38x -> 2.68x 거신 아바타 · 봉인검/흑염 장판 예고 -> 회피/가드 -> 0.9초 반격 틈!",
 			"SKY_ARENA",
 			150.0,
 			[
@@ -518,16 +518,16 @@ static func _build_ninja_war_campaign() -> Dictionary:
 				"boss_scale": 2.38,
 				"phase2_scale_mult": 1.13, # 2.38 * 1.13 = 2.69 <= 2.75 BOSS_SCALE_CAP
 				"awakening_form": "susanoo",
-				"awakening_title": "만화경 · 완성체 거신 아바타 강림!!",
-				"phase2_callout": "완성체 거신 아바타 강림! 토츠카의 검·흑염 3연쇄 예고 시 강타 카운터 또는 발밑 안전지대로 반격하라!",
+				"awakening_title": "심안 · 완성체 거신 아바타 강림!!",
+				"phase2_callout": "완성체 거신 아바타 강림! 봉인의 대검·흑염 3연쇄 예고 시 강타 카운터 또는 발밑 안전지대로 반격하라!",
 				"archetype_tip": "호위 중력 심판관 먼저 정리 후 거신 아바타 장판 충전 중 강타 카운터 브레이크로 1.7배 폭딜!",
 				"phase2_atk_mult": 1.15,
 				"enrage_radius": 7.0,
 				"enrage_damage": 15.0,
 				"telegraphs": [
-					_make_fair_telegraph("chal_itachi_totsuka", "거신 아바타 · 토츠카의 검", "cone", 9.2, 1.44, 14.0, Color(1.0, 0.38, 0.08), 1, "self", 9.5, 3.2, 14.5, 0.34, 0.92),
-					_make_fair_telegraph("chal_itachi_amaterasu", "아마테라스 흑염 지대", "circle", 5.0, 1.32, 13.0, Color(0.76, 0.14, 0.32), 1, "target", 10.0, 2.8, 12.5, 0.34, 0.95),
-					_make_fair_telegraph("chal_itachi_ring", "야사카의 곡옥 대결계", "ring", 12.8, 1.85, 16.0, Color(1.0, 0.42, 0.10), 2, "self", 12.8, 3.0, 16.0, 0.34, 1.05),
+					_make_fair_telegraph("chal_itachi_totsuka", "거신 아바타 · 봉인의 대검", "cone", 9.2, 1.44, 14.0, Color(1.0, 0.38, 0.08), 1, "self", 9.5, 3.2, 14.5, 0.34, 0.92),
+					_make_fair_telegraph("chal_itachi_amaterasu", "흑염 흑염 지대", "circle", 5.0, 1.32, 13.0, Color(0.76, 0.14, 0.32), 1, "target", 10.0, 2.8, 12.5, 0.34, 0.95),
+					_make_fair_telegraph("chal_itachi_ring", "광옥의 곡옥 대결계", "ring", 12.8, 1.85, 16.0, Color(1.0, 0.42, 0.10), 2, "self", 12.8, 3.0, 16.0, 0.34, 1.05),
 				],
 			}
 		),

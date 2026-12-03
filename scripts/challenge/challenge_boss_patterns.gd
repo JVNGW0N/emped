@@ -137,7 +137,7 @@ static func _build_whitebeard_pattern(
 			var imm: Array[Dictionary] = [_make_fair_tel({
 				"id": "wb_quake_punch_crack",
 				"pattern": "QUAKE_PUNCH_CRACK",
-				"label": "흔들흔들 · 대기 균열 강타! (%s)" % boss_name,
+				"label": "대지 진동 · 대기 균열 강타! (%s)" % boss_name,
 				"shape": "cone",
 				"origin": flat_orig,
 				"dir": dir,
@@ -199,7 +199,7 @@ static func _build_whitebeard_pattern(
 			var imm: Array[Dictionary] = [_make_fair_tel({
 				"id": "wb_naginata_quake_slam",
 				"pattern": "NAGINATA_QUAKE_CLEAVE",
-				"label": "무라쿠모기리 · 진동 대지 분쇄!",
+				"label": "거신 창극 · 진동 대지 분쇄!",
 				"shape": "circle",
 				"origin": slam_pos,
 				"dir": dir,
@@ -422,7 +422,7 @@ static func _build_kaido_pattern(
 			var imm: Array[Dictionary] = [_make_fair_tel({
 				"id": "kaido_thunder_bagua_cone",
 				"pattern": "THUNDER_BAGUA_SWEEP",
-				"label": "팔재계 · 뇌명팔괘 횡강타! (%s)" % boss_name,
+				"label": "팔재계 · 뇌격 강타 횡강타! (%s)" % boss_name,
 				"shape": "cone",
 				"origin": flat_orig,
 				"dir": dir,
@@ -443,7 +443,7 @@ static func _build_kaido_pattern(
 				"leap_duration": 0.0,
 				"safezone_center": Vector3.ZERO,
 				"safezone_radius": 0.0,
-				"pattern_tip": "%s뇌명팔괘 부채꼴 측면 회피 또는 가드 반격 -> 0.9초 반격 틈!" % p2_tag,
+				"pattern_tip": "%s뇌격 강타 부채꼴 측면 회피 또는 가드 반격 -> 0.9초 반격 틈!" % p2_tag,
 				"immediate_telegraphs": imm,
 				"pending_telegraphs": [],
 			}
@@ -454,7 +454,7 @@ static func _build_kaido_pattern(
 			var imm: Array[Dictionary] = [_make_fair_tel({
 				"id": "kaido_ragnaraku_slam",
 				"pattern": "DRAGON_LEAP_SLAM",
-				"label": "고우세이 라그나라쿠 · 도약 분쇄!",
+				"label": "고우세이 천둥 내려찍기 · 도약 분쇄!",
 				"shape": "circle",
 				"origin": slam_pos,
 				"dir": dir,
@@ -487,7 +487,7 @@ static func _build_kaido_pattern(
 			var imm: Array[Dictionary] = [_make_fair_tel({
 				"id": "kaido_bolo_1",
 				"pattern": "BOLO_BREATH_VOLLEY",
-				"label": "열식 보로 브레스 · 1탄!",
+				"label": "열식 화염 포효 · 1탄!",
 				"shape": "circle",
 				"origin": p1_pos,
 				"dir": dir,
@@ -509,7 +509,7 @@ static func _build_kaido_pattern(
 					"spec": _make_fair_tel({
 						"id": "kaido_bolo_2",
 						"pattern": "BOLO_BREATH_VOLLEY",
-						"label": "열식 보로 브레스 · 2탄!",
+						"label": "열식 화염 포효 · 2탄!",
 						"shape": "circle",
 						"dir": dir,
 						"radius": 4.2,
@@ -530,7 +530,7 @@ static func _build_kaido_pattern(
 					"spec": _make_fair_tel({
 						"id": "kaido_bolo_3",
 						"pattern": "BOLO_BREATH_VOLLEY",
-						"label": "열식 보로 브레스 · 3탄!",
+						"label": "열식 화염 포효 · 3탄!",
 						"shape": "circle",
 						"dir": dir,
 						"radius": 4.6,
@@ -619,7 +619,7 @@ static func _build_itachi_pattern(
 			var imm: Array[Dictionary] = [_make_fair_tel({
 				"id": "itachi_totsuka_cleave",
 				"pattern": "TOTSUKA_CLEAVE",
-				"label": "토츠카의 검 · 거신 아바타 대참격! (%s)" % boss_name,
+				"label": "봉인의 대검 · 거신 아바타 대참격! (%s)" % boss_name,
 				"shape": "cone",
 				"origin": flat_orig,
 				"dir": dir,
@@ -640,7 +640,7 @@ static func _build_itachi_pattern(
 				"leap_duration": 0.0,
 				"safezone_center": Vector3.ZERO,
 				"safezone_radius": 0.0,
-				"pattern_tip": "%s토츠카 부채꼴 예고 시 측면 회피 또는 가드 후 0.9초 반격!" % p2_tag,
+				"pattern_tip": "%s봉인검 부채꼴 예고 시 측면 회피 또는 가드 후 0.9초 반격!" % p2_tag,
 				"immediate_telegraphs": imm,
 				"pending_telegraphs": [],
 			}
@@ -684,7 +684,7 @@ static func _build_itachi_pattern(
 			var imm: Array[Dictionary] = [_make_fair_tel({
 				"id": "itachi_amaterasu_1",
 				"pattern": "AMATERASU_TRIO",
-				"label": "아마테라스 흑염 · 1식!",
+				"label": "흑염 흑염 · 1식!",
 				"shape": "circle",
 				"origin": p1_pos,
 				"dir": dir,
@@ -706,7 +706,7 @@ static func _build_itachi_pattern(
 					"spec": _make_fair_tel({
 						"id": "itachi_amaterasu_2",
 						"pattern": "AMATERASU_TRIO",
-						"label": "아마테라스 흑염 · 2식!",
+						"label": "흑염 흑염 · 2식!",
 						"shape": "circle",
 						"dir": dir,
 						"radius": 4.0,
@@ -727,7 +727,7 @@ static func _build_itachi_pattern(
 					"spec": _make_fair_tel({
 						"id": "itachi_amaterasu_3",
 						"pattern": "AMATERASU_TRIO",
-						"label": "아마테라스 흑염 · 3식!",
+						"label": "흑염 흑염 · 3식!",
 						"shape": "circle",
 						"dir": dir,
 						"radius": 4.4,
@@ -762,7 +762,7 @@ static func _build_itachi_pattern(
 			var imm: Array[Dictionary] = [_make_fair_tel({
 				"id": "itachi_yata_ring",
 				"pattern": "YATA_CATACLYSM_RING",
-				"label": "야사카의 곡옥 대결계! (보스 발밑 안전지대)",
+				"label": "광옥의 곡옥 대결계! (보스 발밑 안전지대)",
 				"shape": "ring",
 				"origin": center,
 				"dir": dir,
