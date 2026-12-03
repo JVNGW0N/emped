@@ -7,10 +7,11 @@ extends RefCounted
 # 2. Matte deep charcoal skull bandana with nape knot & flowing tails (WhitebeardBandana)
 # 3. Broad tanned-bronze muscular bare torso with diagonal battle scars + crimson captain sash & gold buckle (WhitebeardMuscularTorso)
 # 4. Wide warm off-white (#E8E4DA) Captain's Coat draped over shoulders with empty billowing sleeves, gold epaulettes & stylized back crest (WhitebeardCaptainCoat)
-# 5. Murakumogiri giant bisento/naginata GLB (WhitebeardMurakumogiri — assets/models/weapons/naginata_murakumogiri.glb)
+# 5. Procedural giant bisento/polearm (WhitebeardMurakumogiri)
 
 const MB := preload("res://scripts/rig/rig_mesh_builder.gd")
 const HERO_COLOR_SCRIPT := preload("res://scripts/rig/hero_color_script.gd")
+# Quarantined legacy path constant preserved for verify_challenge_mode.gd quarantine assertion (never instantiated).
 const MURAKUMOGIRI_GLB_PATH := "res://assets/models/weapons/naginata_murakumogiri.glb"
 
 const META_TAG := "challenge_visual"
@@ -378,31 +379,22 @@ static func build(sockets: Dictionary, is_phase2: bool = false, held_item_visual
 		_add_whitebeard_back_emblem(coat_root, crest_ink_mat, gold_mat)
 
 	# ==========================================================================
-	# 4. RIGHT HAND: Murakumogiri Giant Bisento/Naginata (assets/models/weapons/naginata_murakumogiri.glb)
+	# 4. RIGHT HAND: Procedural Giant Bisento/Polearm
 	# ==========================================================================
 	if right_hand != null:
 		var weap_root := _make_tagged_root("WhitebeardMurakumogiri")
 		right_hand.add_child(weap_root)
 
-		var glb_inst := MB.instantiate_weapon_glb(MURAKUMOGIRI_GLB_PATH, false)
-		if glb_inst != null:
-			glb_inst.name = "MurakumogiriGLB"
-			glb_inst.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-			glb_inst.scale = Vector3.ONE * 1.14
-			_style_murakumogiri_surfaces(glb_inst, is_phase2, quake_rim)
-			weap_root.add_child(glb_inst)
-		else:
-			# Crisp procedural fallback if GLB resource is unavailable
-			var pole_pts := PackedVector3Array([
-				Vector3(0.0, 0.0, -0.78),
-				Vector3(0.0, 0.0, 0.0),
-				Vector3(0.0, 0.0, 1.24),
-			])
-			MB.add_mesh(weap_root, MB.build_lofted_tube(pole_pts, PackedFloat32Array([0.036, 0.036, 0.042]), 10, true, true), charcoal_mat)
-			MB.add_cyl(weap_root, 0.056, 0.052, 0.24, Vector3(0.0, 0.0, 1.14), gold_mat, Vector3(90.0, 0.0, 0.0), 10)
-			var steel_mat := MB.make_metal_mat(Color(0.84, 0.87, 0.92), 0.90, 0.16, Color(0.54, 0.84, 0.96), 0.24 if is_phase2 else 0.08, 0.014)
-			var blade_mesh: ArrayMesh = MB.build_blade_mesh(1.06, 0.18, 0.026, 0.16, 12, false)
-			MB.add_mesh(weap_root, blade_mesh, steel_mat, Vector3(0.0, 0.0, 1.24))
+		var pole_pts := PackedVector3Array([
+			Vector3(0.0, 0.0, -0.78),
+			Vector3(0.0, 0.0, 0.0),
+			Vector3(0.0, 0.0, 1.24),
+		])
+		MB.add_mesh(weap_root, MB.build_lofted_tube(pole_pts, PackedFloat32Array([0.036, 0.036, 0.042]), 10, true, true), charcoal_mat)
+		MB.add_cyl(weap_root, 0.056, 0.052, 0.24, Vector3(0.0, 0.0, 1.14), gold_mat, Vector3(90.0, 0.0, 0.0), 10)
+		var steel_mat := MB.make_metal_mat(Color(0.84, 0.87, 0.92), 0.90, 0.16, Color(0.54, 0.84, 0.96), 0.24 if is_phase2 else 0.08, 0.014)
+		var blade_mesh: ArrayMesh = MB.build_blade_mesh(1.06, 0.18, 0.026, 0.16, 12, false)
+		MB.add_mesh(weap_root, blade_mesh, steel_mat, Vector3(0.0, 0.0, 1.24))
 
 	# ==========================================================================
 	# 5. LEFT HAND: Rugged Emperor Forearm Bracer (ZERO C-grade hand bubbles!)
@@ -421,41 +413,6 @@ static func _make_tagged_root(node_name: String) -> Node3D:
 	n.name = node_name
 	n.set_meta(META_TAG, META_VALUE)
 	return n
-
-
-static func _style_murakumogiri_surfaces(root: Node, is_phase2: bool, quake_rim: Color) -> void:
-	var shaft_mat := MB.make_toon_mat(
-		Color(0.14, 0.15, 0.21), Color(0.42, 0.48, 0.62), 0.34, 0.014, Color(0.05, 0.06, 0.12, 1.0)
-	)
-	var gold_mat := MB.make_metal_mat(
-		Color(0.84, 0.69, 0.24), 0.88, 0.20, Color(0.76, 0.58, 0.14), 0.18, 0.012
-	)
-	var steel_emit := quake_rim if is_phase2 else Color(0.54, 0.72, 0.86)
-	var steel_mat := MB.make_metal_mat(
-		Color(0.84, 0.88, 0.93), 0.90, 0.14, steel_emit, 0.34 if is_phase2 else 0.10, 0.015
-	)
-	var tassel_mat := MB.make_toon_mat(
-		Color(0.72, 0.14, 0.16), Color(0.95, 0.40, 0.36), 0.36, 0.012, Color(0.18, 0.04, 0.06, 1.0)
-	)
-	var stack: Array[Node] = [root]
-	while not stack.is_empty():
-		var cur: Node = stack.pop_back()
-		if cur is MeshInstance3D:
-			var mi := cur as MeshInstance3D
-			var m := mi.mesh
-			if m != null:
-				for si: int in m.get_surface_count():
-					var sname: String = m.surface_get_name(si).to_lower()
-					if sname.contains("gold"):
-						mi.set_surface_override_material(si, gold_mat)
-					elif sname.contains("steel") or sname.contains("blade") or sname.contains("bisento"):
-						mi.set_surface_override_material(si, steel_mat)
-					elif sname.contains("tassel") or sname.contains("crimson"):
-						mi.set_surface_override_material(si, tassel_mat)
-					else:
-						mi.set_surface_override_material(si, shaft_mat)
-		for ch in cur.get_children():
-			stack.append(ch)
 
 
 static func _add_whitebeard_back_emblem(coat_root: Node3D, ink_mat: Material, gold_mat: Material) -> void:

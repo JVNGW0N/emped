@@ -3,7 +3,7 @@
 - **원장 상태:** `CANONICAL_MASTER` ([DOCS_REGISTRY.md](../DOCS_REGISTRY.md) §7 등재 · `py tools/doc_guardian.py` 자동 검증 대상)
 - **관리 주체:** **`[AX-SCOUT]`** (`[AX Team]` 산하 상설 전담팀 · `gemini-4-neon-xhigh`) · `#0 총괄디렉터`
 - **설립 근거:** `2026-12-03 21:36 KST` 공동대표(임정혁) 지시 — *"GitHub 관련 스킬 탐방팀 신설 + 블라인드 A/B 실측 검증 스킬 보안검수 후 적합 부서 핀포인트 배치"*
-- **연계 정본:** [DOCS_REGISTRY.md](../DOCS_REGISTRY.md) · [AX_TO_CEO_BRIEFING_BRIDGE.md](AX_TO_CEO_BRIEFING_BRIDGE.md) · [ULTRA_SYNC_CHARACTER_PIPELINE.md](../art/ULTRA_SYNC_CHARACTER_PIPELINE.md) · [ART_AUDITOR_PROTOCOL.md](../art/ART_AUDITOR_PROTOCOL.md) · [ANTI_AI_SLOP_DESIGN_SYSTEM.md](../design/ANTI_AI_SLOP_DESIGN_SYSTEM.md)
+- **연계 정본:** [DOCS_REGISTRY.md](../DOCS_REGISTRY.md) · [AX_PREFLIGHT_HOOK.md](AX_PREFLIGHT_HOOK.md) · [AX_TO_CEO_BRIEFING_BRIDGE.md](AX_TO_CEO_BRIEFING_BRIDGE.md) · [ULTRA_SYNC_CHARACTER_PIPELINE.md](../art/ULTRA_SYNC_CHARACTER_PIPELINE.md) · [ART_AUDITOR_PROTOCOL.md](../art/ART_AUDITOR_PROTOCOL.md) · [ANTI_AI_SLOP_DESIGN_SYSTEM.md](../design/ANTI_AI_SLOP_DESIGN_SYSTEM.md) · [MOTION_LIBRARY_CATALOG.md](../MOTION_LIBRARY_CATALOG.md)
 
 ---
 
@@ -138,7 +138,80 @@ flowchart LR
 
 ---
 
-## 6. 정례 탐방 주기 및 변경 이력 (Changelog)
+## 6. 2차 탐방 누적 (`2026-12-04`) — 무료 상업 허용 실모캡 자산 공급 리스트 & Mixamo → Godot 4.7 리타게팅·실증 검증 가이드
 
-- **정례 탐방 리듬:** 주 1회(또는 대형 아키텍처 Wave 착수 직전) `[AX-SCOUT]`가 `Godot 4.7` · `Blender 5.3` · `3D/VFX` · `웹/UI` · `에이전트 하네스` 신규 GitHub 스킬을 읽기 전용으로 재탐방하고, 변경 사항을 본 정본에 날짜별 누적 후 [AX_TO_CEO_BRIEFING_BRIDGE.md](AX_TO_CEO_BRIEFING_BRIDGE.md)로 요약 연계한다.
+`2026-12-03 23:46 KST` 공동대표 P0 총지시서(§1·§3)의 **"가짜 코드 뼈 비틀기 폐기 → Mixamo + 외부 CC0 실모캡 우선 리타게팅"** 원칙에 따라, `[AX-SCOUT]`가 상업 법무·라이선스·스켈레톤 호환성을 교차 검증한 모캡 공급원 목록과 `#4/#7` 변환 가이드, 그리고 `#1/#2/#6`용 적대적 퍼징·2클라 실렌더 검증 체크리스트를 누적합니다.
+
+### 6.1 상업 법무 라이선스 3등급 분류 (비상업·타사 IP `0%` 차단)
+- **`Tier A (CC0-1.0 / Public Domain)`:** 상업 이용·변형·재배포 전면 자유, 크레딧 의무 없음 (`Quaternius UAL`, `Cinevva CC0`, `KayKit`, `Monogon`).
+- **`Tier B (MIT / CMU Public Free / CC BY 3.0)`:** 상업 이용 허용. `MIT`/`CC BY 3.0`은 크레딧·라이선스 고지 필수 (`CMU BVH`, `Mesh2Motion` 코드, `ACCAD` `CC BY 3.0`).
+- **`Tier C (Royalty-Free Commercial Asset)`:** 완제품 상업 게임 탑재 허용, **단 원본 `.fbx`/스켈레톤 파일의 단독 재배포·재판매·오픈소스 공개 리포 업로드 금지** (`Adobe Mixamo`, `Rokoko Free Packs` → 원본은 리포 밖 `C:\dev\emped_mixamo_raw\`에 격리 보관).
+- **`BANNED (영구 금지)`:** 비상업(`NC`)·연구 전용(`Bandai Namco`, `SFU`, `LAFAN1` 등)·라이선스 불명·타사 게임 립 에셋은 단 1클립도 반입 금지.
+
+### 6.2 무료 상업 허용 모캡 자산 공급 매트릭스 (`#4/#7` 즉시 공급용)
+
+| # | 공급원 / 라이브러리 | 공식 접근 경로 | 규모 · 격투 핵심 콘텐츠 | 포맷 · 스켈레톤 | 라이선스 등급 | 판정 · `#4/#7` 투입 가이드 |
+| :-: | :--- | :--- | :--- | :--- | :---: | :--- |
+| **0** | **Adobe Mixamo** *(기확보 기준선)* | `C:\dev\emped_mixamo_raw\` (`READY.flag` 배치 완료) | **6개 대형 팩 + 15개 개별 핵심 클립 (`230+` 실모캡)** — `Lead Jab`, `Cross Punch`, `Hook Punch`, `Uppercut`, `Roundhouse Kick`, `Mma Kick`, `Flying Kick`, `Chapa Giratoria 2`, `Center Block`, `Hit To Body`, `Head Hit`, `Stomach Hit`, `Knocked Down`, `Getting Up`, `Capoeira Pack` 등 | `.fbx` (30fps · `mixamorig:*` T-Pose) | **Tier C**<br>*(Royalty-Free Commercial · 원본 재배포 금지)* | **`PRIMARY` (P0 즉시 투입)**<br>`평범이` `C-C-C` / `X-X` / `C-C-X`·가드·피격·다운 1순위 기준선 |
+| **1** | **`Cinevva Free CC0 Animation Library`** | [app.cinevva.com](https://app.cinevva.com/) · [cinevva.itch.io](https://cinevva.itch.io/) | **260+ CC0 모션 + 99 포즈** (근접 격투·검술·점프/회피·도발/이모션·이동 전 범위) | `.glb` / `.bvh` (브라우저 로컬 리타겟·베이크 내보내기) | **Tier A**<br>**(`CC0-1.0`)** | **`ADOPTED` (즉시 보강)**<br>계정/키 없이 브라우저 로컬로 `.glb`만 추출해 내부 Blender 5.3 파이프라인 투입 *(외부 `cinevva_rig` 애드온 자동설치 금지 — 순수 모션 데이터만 반입!)* |
+| **2** | **`Rokoko Free Martial Arts / Fighting`** | [rokoko.com/resources](https://www.rokoko.com/resources) *(6 Free Martial Arts · 13 Free Fight Packs)* | Smartsuit Pro II + Smartgloves **풀바디+손가락 실모캡** (무술 타격 6종 · 근접 격투 13종) | `.fbx` (30fps · **Mixamo 스켈레톤 100% 호환!**) | **Tier C**<br>*(Rokoko Free Commercial · 원본 재배포 금지)* | **`ADOPTED` (Mixamo 직결)**<br>Mixamo 스켈레톤 프리셋과 100% 동일하므로 `tools/import_mixamo_mocap.py`에 추가 매핑 없이 그대로 투입 *(원본 `.fbx`는 `C:\dev\emped_mixamo_raw\` 외부 격리)* |
+| **3** | **`Quaternius Universal Animation Library (UAL1 + UAL2)`** | [quaternius.itch.io](https://quaternius.itch.io/) · [quaternius.com/animviewer.html](https://quaternius.com/animviewer.html) | 기보유 무료 표준팩 **`46 + 43 = 89`클립** (`base_fighter.glb` + `combat_ual2.glb`, 아래 §6.3 누락 정밀 진단 참조) | `.glb` / `.fbx` (Universal Humanoid Rig) | **Tier A**<br>**(`CC0-1.0`)** | **`INTEGRATED` (공백 보강 확정)**<br>무료 CC0 표준팩 전량 이미 보유 중. 누락된 맨손 발차기·어퍼컷·복부피격·8방향 이동은 Mixamo + KayKit + Cinevva로 보강 |
+| **4** | **`KayKit Character Animations`** *(GitHub / Itch.io)* | `sketchpunklabs/kaykit_char` *(기보유 `emped_kaykit_cc0.tres`)* | **90클립** — 4방향 회피(`Dodge_*`), 좌우 스트레이프(`Running_Strafe_L/R`), 후퇴(`Walking_Backwards`), 가드히트(`Melee_Block_Hit`), 맨손 킥/펀치, 도발 이모션 | `.glb` → `.tres` (`Rig_Medium`) | **Tier A**<br>**(`CC0-1.0`)** | **`INTEGRATED` (기탑재)**<br>UAL1+UAL2의 8방향 이동·회피·가드히트 공백을 즉시 보완 |
+| **5** | **`Shriinivas/cmubvh`** *(GitHub · CMU Mocap)* | [github.com/Shriinivas/cmubvh](https://github.com/Shriinivas/cmubvh) *(기보유 `emped_cmu_martial.tres`)* | 기추출 **30클립**(가라테 앞/돌려/옆차기·복싱 잽/크로스/훅/어퍼·검술) + **미추출 추가 후보:** Subject `135`(가라테 형 잔여), `143/144`(난투·킥), `088/089`(태권도/무술 킥 시퀀스) | `.bvh` (MotionBuilder Frame 0 T-Pose) | **Tier B**<br>*(CMU Public Free — 상업 무제한 허용)* | **`INTEGRATED` (추가 추출 가능)**<br>기존 `tools/retarget_cc0_motions.py` 파이프라인으로 태권도/킥복싱 누락분 선택 증설 |
+| **6** | **`Monogon — Free Essential Animation Pack`** *(Itch.io)* | `itch.io` *(Monogon CC0 Essential)* | Mixamo 호환 기본 이동·피격·사망·단타 검격 보조 클립 | `.fbx` / `.glb` (Mixamo 호환) | **Tier A**<br>**(`CC0-1.0`)** | **`ADOPTED` (보조용)**<br>격투 주력보다는 PVE 모브·기본 대기/피격 변주 보조 |
+| **7** | **`Mesh2Motion`** *(GitHub)* | [github.com/mesh2motion-app](https://github.com/mesh2motion-app) | 오픈소스 리깅/모션 웹앱 + 번들 기본 CC0 데모 애니메이션 | `.glb` / `.fbx` | **Tier A/B**<br>*(코드 `MIT` · 데모 `CC0`)* | **`ADOPTED` (선별 참고)**<br>저장소 클론 금지; CC0 번들 클립 필요 시에만 개별 `.glb` 추출 |
+| **8** | **`ACCAD Open Motion Project`** *(OSU · `devanshutak25/3d-resources` 경유)* | Ohio State Univ. ACCAD Open Motion (`BVH`) | Vicon 실모캡 무술·펀치·킥·스탠스·회피 BVH 데이터셋 | `.bvh` | **Tier B**<br>*(`CC BY 3.0` — 크레딧 필수)* | **`CONDITIONAL-OK` (2순위)**<br>크레딧(`Open Motion Project by ACCAD/OSU, CC BY 3.0`) 표기 관리 시에만 상업 편입 |
+| **9** | **Itch.io `Motifect` / `KinemIQ` 혼합팩 · `AnimationGPT/CombatMotion`** | Itch.io / GitHub | 펀치·킥·그래플링 팩이나 파일별 `CC0`/`CC BY`/유료/파생 원천 라이선스가 혼재됨 | `.fbx` / `.bvh` / `.glb` | **혼재 미검증** | **`CONDITIONAL-HOLD` (일괄 반입 금지)**<br>클립 단위 `CC0`/`MIT` 원천 출처 증빙 완료 전까지 저장소 반입 차단 |
+
+### 6.3 `Quaternius UAL1 + UAL2` 현재 저장소 보유분 vs 격투 핵심 누락 클립 정밀 감사 (`2026-12-04` 실측)
+
+실제 저장소 바이너리 GLB 헤더를 직접 파싱해 대조한 결과입니다([MOTION_LIBRARY_CATALOG.md](../MOTION_LIBRARY_CATALOG.md) 연계):
+- **보유 실측:** `assets/models/base_fighter.glb` (**UAL1 Free `46`클립** — `A_TPose` 제외 45실용: `Punch_Jab`, `Punch_Cross`, `Punch_Enter`, `Hit_Chest`, `Hit_Head`, `Death01`, `Sword_Attack`, `Roll`, `Jog_Fwd_Loop`, `Sprint_Loop`, `Jump_Start/Loop/Land` 등) + `assets/models/animations/combat_ual2.glb` (**UAL2 Free `43`클립** — `A_TPose` 제외 42실용: `Melee_Hook`, `Melee_Hook_Rec`, `Hit_Knockback`, `LayToIdle`, `Sword_Block`, `Idle_Shield_Break`, `Shield_Dash`, `Sword_Regular_A/B/C`, `Sword_Heavy_Combo`, `NinjaJump_*`, `Slide_*` 등) = **무료 CC0 표준 `89`클립 전량 기보유 확인**.
+- **격투 게임 핵심 누락 4대 영역 & 즉시 대체 매핑:**
+  1. **맨손 발차기 `0건` 누락** (로우킥·미들킥·하이킥·돌려차기·날라차기·내려찍기 바운드 킥 부재) → **Mixamo (`Roundhouse Kick`, `Mma Kick`, `Flying Kick`, `Chapa Giratoria 2`, `Capoeira Pack`) + Rokoko Martial Arts + CMU (`cmu/karate_*`)** 로 전면 대체.
+  2. **어퍼컷/런처 & 부위별 피격·다운/기상 쌍 누락** (`Uppercut`, `Stomach Hit`, `Knocked Down` 부재 · 기상만 `LayToIdle` 단편 존재) → **Mixamo 개별 클립 (`Uppercut`, `Stomach Hit`, `Hit To Body`, `Head Hit`, `Knocked Down`, `Getting Up`)** 으로 1:1 충원.
+  3. **8방향 스트레이프·후퇴 이동 및 가드 피격 반동 누락** (전진 `Walk`/`Jog`/`Sprint`만 존재; 8방향 이동은 유료 소스팩 `250+`에 수록) → 기보유 **KayKit CC0 (`kk/Running_Strafe_Left/Right`, `kk/Walking_Backwards`, `kk/Dodge_*`, `kk/Melee_Block_Hit`)** 및 **Cinevva CC0** 로 비용 `0원` 대체.
+  4. **공중 콤보·오버헤드 슬램·낙법(Ukemi) 누락** → **Mixamo `Action Adventure Pack` / `Capoeira Pack` + Cinevva CC0 + CMU `acro_dive_roll`** 조합 적용.
+
+### 6.4 `#4/#7` 변환 가이드 — `Mixamo → Blender 5.3 → Godot 4.7 SkeletonProfileHumanoid` 체크리스트
+
+`blender-skills`([SKILL.md](../../.agents/skills/blender-skills/SKILL.md))와 `tools/import_mixamo_mocap.py` 구축 시 아래 10개 항목을 빠짐없이 점검합니다:
+
+- **Stage A — Blender 5.3 일괄 정규화 (`C:\dev\emped_mixamo_raw\` → `.glb`):**
+  - [ ] `.zip` 6종 자동 압축해제 + 개별 `.fbx` 전수 스캔(한글/공백 파일명 → `snake_case` 클립 ID 정규화, 예: `Chapa Giratoria 2.fbx` → `mixamo_chapa_giratoria_2`).
+  - [ ] FBX 임포트 시 본 방향 뒤틀림 방지 및 스케일 `1.0` 적용(`Apply Transform` 금지 주의 — 애니메이션 채널 스케일 붕괴 차단, 대신 루트 스케일 일관화).
+  - [ ] 프레임레이트 **`30 fps` 단일 표준** 리샘플링 + 0프레임 T-Pose Rest 정합 검증.
+  - [ ] **In-Place 루트 정규화:** `mixamorig:Hips` (또는 `Hips`) 수평 `(X, Z)` 이동 드리프트를 제거(물리 캡슐 이탈 방지, `±0.12m` 이내 클램프)하고, 수직 `Y` 점프·착지·바운드 궤적만 보존.
+  - [ ] glTF 2.0 `.glb` 내보내기 필수 옵션: `+Y Up`, **`Add Leaf Bones = OFF`**, `Always Sample Animations = ON`, `Optimize Animation Size = ON`, 불필요 메시/카메라/라이트 제외(애니메이션 전용 라이브러리 경량화).
+- **Stage B — Godot 4.7 `SkeletonProfileHumanoid` 리타게팅 & 런타임 정합:**
+  - [ ] 캐릭터 GLB(`base_fighter.glb` + 모듈형 CC0 남/여 마네킹 `ModularAvatarAssembler`)와 애니메이션 GLB 양쪽의 Advanced Import `Skeleton3D`에 **동일한 `BoneMap` (`SkeletonProfileHumanoid`)** 적용 — 마젠타/미매핑 본 `0건`.
+  - [ ] `retarget/rest_fixer/apply_node_transforms = true` 및 `normalize_position_tracks = true` 활성화 + T-Pose vs A-Pose 어깨 꺾임 발생 시 `fix_silhouette` / `overwrite_axis` 보정.
+  - [ ] `Skeleton Name` 통일 및 `AnimationLibrary (.res/.tres)` 분리 저장으로 `base_fighter.glb`와 모듈형 아바타 양쪽에서 **동일 클립명 `100%` 공유 재생** 확인.
+  - [ ] **가짜 코드 뼈 비틀기 전면 OFF:** Mixamo/CC0 실모캡이 매핑된 기술(`C1/C2/C3`, `X1/X2`, `C-C-X`, 가드, 피격, 다운/기상)은 `combat_motion_choreographer.gd`의 절차적 관절 강제 오버라이드를 전면 비활성화해 원형 모캡 포즈 그대로 재생.
+  - [ ] **모션 프레임 ↔ 히트박스 1:1 정렬:** 각 클립의 실제 손/발 최대 신전 프레임(Contact Peak Frame)을 실측해 `windup / active / recovery` 타이밍과 일치시키고, 인간 평균 반응 여유(`~300ms`) 끊어치기 심리전 성립 확인.
+
+### 6.5 적대적 입력 퍼징 & 호스트/게스트 2클라 실렌더 비교 검증 체크리스트 (`#1` · `#2` · `#6` 공동 관문)
+
+[AX_PREFLIGHT_HOOK.md](AX_PREFLIGHT_HOOK.md) §2의 4대 대참사 재발을 영구 봉쇄하기 위한 실증 검수 체크리스트입니다. **단순 상태 변수 숫자만으로 `PASS` 선언 절대 금지!**
+
+#### A. 적대적 입력 퍼징 체크리스트 (`tests/verify_combat_fuzzing.gd` + `tests/verify_combat_command_strictness.gd`)
+- [ ] **`C` 20연타 테스트:** 3체형(날렵이·평범이·뚱이) 모두 **`<= 3타 + 다운 피니시`** 로 완전 종료(4타/11타/13타 무한루프 `0건`, 막타 후 입력 버퍼 완전 폐기).
+- [ ] **`X` 20연타 및 `X` 단타 vs 홀드 분리 테스트:** `60~120ms` 짧은 `X` 단타 시 `"x_charge"` 오인 프리징 `0건`(일반 `X1`→`X2` 정상 발동), `>= 150ms` 홀드 시에만 차지 발동(호스트·게스트 양쪽 동일 검증).
+- [ ] **엄격 커맨드 매칭 (`창작 콤보 0%`):** 평범이 `C→C→X`만 바운드 분기 발동(`C→X`, `C→C→C→X`, `CCCCCCCC→X` 전부 미발동); 날렵이 `C→X`만 발동.
+- [ ] **뉴트럴 리셋 타임아웃 테스트:** `C` 입력 후 **`1.3초` 대기 → `C`/`X` 입력** 시 이전 체인 잔존 없이 100% 뉴트럴 `C1`/`X1`으로 리셋.
+- [ ] **비인가 잡기 & 무작위 키 퍼징:** 날렵이·평범이 `F` 잡기 연타 시 `GRAB_HOLD` 진입 `0건`(뚱이 전용 `XC` 커맨드 잡기만 허용); 10초 무작위 동시입력(`C/X/V/Z/F/방향키`) 중 프리즈·히트스톱 락·IPS `> 12타` 위반 `0건`.
+
+#### B. 호스트 vs 게스트 2클라 실렌더 비교 검증 체크리스트 (`tests/verify_guest_motion_and_net_sync.gd` + `tests/verify_host_guest_visual_motion.gd`)
+- [ ] **2-월드 실 RTT 릴레이 기동:** `SubViewport(own_world_3d=true)` 2개 + 로컬 릴레이 + 실지연(`>= 60ms` RTT) 환경에서 호스트와 게스트 양쪽 공격·피격 동시 검증.
+- [ ] **`AnimationPlayer` & `Skeleton3D` 실측 assert:** 양쪽 클라이언트 모두 `AnimationPlayer.current_animation` 활성 + **공격 팔/다리 본 회전 델타 `> 15°`** + **누적 3D 본 이동량 `>= 0.38m`** 실측 통과.
+- [ ] **무기·VFX·히트 반응 동기화:** 게스트 화면에서 무기(`wep`) 장착 상태, 공격 궤적 VFX(`vfxPeak > 0`), 피격 리액션 포즈가 호스트와 동일한 시점에 표시됨.
+- [ ] **Forward+ 실GPU 나란히 PNG 육안 검수:** 호스트 화면과 게스트 화면의 공격 전/접촉/회복 연속 프레임을 나란히(Side-by-Side) 필름스트립 PNG로 세션 `scratch/`에 캡처해 **`read_file`로 직접 육안 검수** 후 통과 판정.
+- [ ] **웹 배포 캐시 무결성 교차 확인:** `/preview/` 또는 `/` 접속 시 `index.js`/`index.wasm`/`index.pck`가 `?v=<short_sha>_<HHmmss>`로 로드되고, `#herocraft-build-badge`의 HTML SHA와 엔진 내부 `PCK:<sha>`가 100% 일치함.
+
+---
+
+## 7. 정례 탐방 주기 및 변경 이력 (Changelog)
+
+- **정례 탐방 리듬:** 매일 `05:30 / 18:00 KST` [AX_PREFLIGHT_HOOK.md](AX_PREFLIGHT_HOOK.md) 선행 Hook 연동 + 주 1회(또는 대형 아키텍처 Wave 착수 직전) `[AX-SCOUT]`가 `Godot 4.7` · `Blender 5.3` · `3D/VFX/모캡` · `웹/UI` · `에이전트 하네스` 신규 오픈소스 자산을 읽기 전용으로 재탐방하고, 변경 사항을 본 정본에 날짜별 누적 후 [AX_TO_CEO_BRIEFING_BRIDGE.md](AX_TO_CEO_BRIEFING_BRIDGE.md)로 요약 연계한다.
+- **`2026-12-04` (`v1.1` 누적 갱신):** 공동대표 P0 총지시서 §1에 따라 §6 신설 — 무료 상업 허용 모캡 자산 공급 리스트(`Mixamo` 기준선 · `Cinevva CC0` 260+ · `Rokoko` Mixamo 호환 · `Quaternius UAL1+UAL2` 89클립 보유 실측 및 4대 격투 공백 진단 · `KayKit`/`CMU`/`Monogon`/`Mesh2Motion`/`ACCAD` 라이선스 3등급 분류), `#4/#7`용 `Mixamo → Blender 5.3 → Godot 4.7 SkeletonProfileHumanoid` 변환 가이드, `#1/#2/#6`용 적대적 입력 퍼징 및 2클라 실렌더 비교 검증 체크리스트 누적 완료.
 - **`2026-12-03` (`v1.0` 정본 신설):** CEO `2136` 지시에 따라 `[AX-SCOUT]` 상설 체제 출범. 1차 전수 검수(외부 17종 + 내부 2종) 완료 — 신규 순수 Markdown `4종` 탑재(`blender-skills`, `frontend-design`, `logo-design-skill`, `ponytail`), 기탑재 `7종` 통합(`hallmark`, `taste-skill`, `humanizer`, `archify-diagrams`, `frontend-slides`, `jakub-ui-craft`, `ui-ux-pro-max`), 보류 `3종`(`godot-ai`, `sprite-gen`, `superpowers`), 영구 불채택 `3종`(`mcp-for-blender`, `img2threejs`, `threejs-game-skills`). 17개 부서 핀포인트 배치표 및 Wave 30 `07:30` `#4/#7` 모듈형 아바타 v3 교정 체크리스트 확정.

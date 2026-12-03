@@ -26,6 +26,7 @@
         "컴팩트"
       ],
       "department": "[EDU-2] AI 실무·에이전트 하네스팀",
+      "prev_id": "gamedev-step6b-overnight-ops",
       "next_id": "harness-h2-rules-skills-hooks",
       "director_prompt": "긴 작업으로 컨텍스트(작업 책상)가 무거워지면 핵심 상태만 파일에 기록하고 /compact하거나 새 워커 세션으로 깔끔하게 이어서 진행해 줘.",
       "source_paper": {

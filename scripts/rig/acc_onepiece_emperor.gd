@@ -221,14 +221,24 @@ static func _build_admiral_magma(
 	if head_root != null:
 		var hat_root := Node3D.new()
 		hat_root.name = "AkainuMarineCap"
-		hat_root.position = Vector3(0.0, 0.388, -0.008)
+		hat_root.position = Vector3(0.0, 0.415, -0.008)
 		hat_root.rotation_degrees = Vector3(1.5, 0.0, 0.0)
-		hat_root.scale = Vector3.ONE * 1.96
 		head_root.add_child(hat_root)
 
-		var hat_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/hat_marine_admiral.glb", false)
-		if hat_glb != null:
-			hat_root.add_child(hat_glb)
+		var cap_white_mat: ShaderMaterial = MB.make_toon_mat(
+			Color(0.94, 0.95, 0.97), Color(1.0, 0.98, 0.92), 0.30, 0.014
+		)
+		var cap_navy_mat: ShaderMaterial = MB.make_toon_mat(
+			Color(0.08, 0.10, 0.16), Color(0.26, 0.32, 0.46), 0.32, 0.013
+		)
+		var cap_gold_mat: StandardMaterial3D = MB.make_metal_mat(
+			Color(0.92, 0.74, 0.22), 0.85, 0.22, Color(-1.0, 0.0, 0.0), 0.0, 0.010
+		)
+		MB.add_cyl(hat_root, 0.225, 0.205, 0.125, Vector3(0.0, 0.055, -0.006), cap_white_mat, Vector3.ZERO, 20)
+		MB.add_sphere(hat_root, 0.228, Vector3(0.0, 0.105, -0.006), cap_white_mat, Vector3(1.04, 0.26, 1.12))
+		MB.add_mesh(hat_root, MB.build_band_ring(0.212, 0.206, 0.036, 0.012, 20), cap_navy_mat, Vector3(0.0, 0.006, -0.006))
+		MB.add_sphere(hat_root, 0.175, Vector3(0.0, -0.004, 0.175), cap_navy_mat, Vector3(1.05, 0.10, 0.88))
+		MB.add_sphere(hat_root, 0.034, Vector3(0.0, 0.062, 0.212), cap_gold_mat, Vector3(1.15, 0.90, 0.38))
 
 		# Sleek dark cropped hair trim at temples & nape underneath the Marine cap brim
 		var hair_mat: ShaderMaterial = MB.make_toon_mat(
@@ -976,20 +986,18 @@ static func _build_kaido_base(
 		Color(0.62, 0.24, 0.22), Color(0.84, 0.46, 0.40), 0.22, 0.008, Color(0.20, 0.07, 0.08, 1.0)
 	)
 
-	# Right Hand: Sculpted GLB Spiked Iron Kanabo — Hassaikai (팔재계) + Black-Crimson Conqueror's Haki Arcs
+	# Right Hand: Procedural Spiked Heavy Iron War Club + Black-Crimson Lightning Arcs
 	if right_hand != null:
-		var kanabo_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/kanabo_hassaikai.glb", false)
-		if kanabo_glb != null:
-			kanabo_glb.name = "KaidoHassaikai"
-			kanabo_glb.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-			kanabo_glb.scale = Vector3.ONE * 1.12
-			right_hand.add_child(kanabo_glb)
-		else:
-			var fallback_pts: PackedVector3Array = PackedVector3Array([
-				Vector3(0.0, 0.0, -0.25), Vector3(0.0, 0.0, 0.50), Vector3(0.0, 0.0, 1.48), Vector3(0.0, 0.0, 1.75),
-			])
-			var fallback_rads: PackedFloat32Array = PackedFloat32Array([0.044, 0.075, 0.148, 0.072])
-			MB.add_mesh(right_hand, MB.build_lofted_tube(fallback_pts, fallback_rads, 8, true, true), iron_mat)
+		var club_root := Node3D.new()
+		club_root.name = "HeavyWarClub"
+		right_hand.add_child(club_root)
+		var club_pts: PackedVector3Array = PackedVector3Array([
+			Vector3(0.0, 0.0, -0.25), Vector3(0.0, 0.0, 0.50), Vector3(0.0, 0.0, 1.48), Vector3(0.0, 0.0, 1.75),
+		])
+		var club_rads: PackedFloat32Array = PackedFloat32Array([0.044, 0.075, 0.148, 0.072])
+		MB.add_mesh(club_root, MB.build_lofted_tube(club_pts, club_rads, 8, true, true), iron_mat)
+		MB.add_torus(club_root, 0.044, 0.064, Vector3(0.0, 0.0, -0.26), spike_mat, Vector3(0.0, 90.0, 0.0))
+		MB.add_sphere(club_root, 0.088, Vector3(0.0, 0.0, 1.74), iron_mat, Vector3(1.0, 1.0, 0.72))
 
 		# Heavy iron reinforcement collars & bold protruding spiked studs amplifying kanabo silhouette
 		MB.add_mesh(right_hand, MB.build_band_ring(0.082, 0.086, 0.042, 0.016, 12), spike_mat, Vector3(0.0, 0.0, 0.48), Vector3(90.0, 0.0, 0.0))

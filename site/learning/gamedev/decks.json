@@ -742,8 +742,8 @@
       "step_num": 6,
       "order": 7,
       "category": "hanjum",
-      "category_label": "게임개발 Step 6",
-      "badge": "Step 6 · 완결편",
+      "category_label": "게임개발 Step 6-A",
+      "badge": "Step 6-A · 스튜디오 관문",
       "episode_num": 7,
       "date": "2026-12-03",
       "read_minutes": 3,
@@ -753,14 +753,14 @@
       "cover_image": "./gamedev/assets/fig_step6_studio_pipeline.svg",
       "cover_alt": "BioForge AI 게임 스튜디오 5단계 출하 관문 컨베이어 벨트 도식",
       "tags": [
-        "Step 6",
+        "Step 6-A",
         "20종 자동 QA",
         "Carbon 독립 감사관",
         "Git 체크포인트",
         "하루 3회 납품"
       ],
       "department": "[EDU-1] 게임개발 커리큘럼팀 · #0 총괄 · #9 QA/배포 · 감사관",
-      "next_id": "harness-h1-llm-context",
+      "next_id": "gamedev-step6b-overnight-ops",
       "director_prompt": "이번 납품도 20종 병렬 QA 전원 통과, 연속 프레임 육안 검수, 독립 Carbon 감사관 승인, Git 안전 체크포인트 커밋까지 끝낸 뒤 3곳 동시 배포해 줘.",
       "source_paper": null,
       "glossary": [
@@ -846,16 +846,142 @@
           "speech": "파일 소유권 분리 + 5단계 관문 + 하루 3회 정시 납품 = 2인 대표의 초고속 AI 게임 스튜디오!"
         },
         {
-          "kicker": "06 / Step 1~6 완주 축하! 다음 트랙 안내",
-          "title": "게임개발 6단계 졸업! 이제 「AI 실무·하네스 H-1」로!",
+          "kicker": "06 / Step 6-A 마무리 · 다음은 실전 대공사 3대 원리!",
+          "title": "출하 관문 이해 완료! 이제 Step 6-B '캐시 · 리타게팅 · 훅'으로",
           "visual": {
             "type": "image",
             "src": "./gamedev/assets/fig_step6_git_and_3deploy.svg",
-            "alt": "게임개발 6단계 완주 및 AI 실무 트랙 H-1 연결 안내 도식",
-            "caption": "게임개발 6단계 마스터 완료! 이제 17개 AI 부서를 더 똑똑하게 부리는 AI 하네스(H-1)로 이어서 읽어요 →"
+            "alt": "Git 세이브 슬롯 및 3곳 동시 배포 요약 도식",
+            "caption": "5단계 출하 관문을 마쳤어요! 다음 Step 6-B에서 56분 회의가 찾아낸 실전 3대 원리를 이어서 읽어요 →"
           },
-          "body": "대단해요! 씬·뼈대(Step 1)부터 손맛·안정성(Step 2), 콤보·VV 탈출(Step 3), 애니 그래픽(Step 4), 서울 8.9ms 멀티(Step 5), 스튜디오 운영(Step 6)까지 책 한 권을 완독하셨어요! 다음 트랙 H-1에서는 이 17개 AI 부서의 뇌인 LLM(거대 언어 모델)·토큰(글자 조각)·컨텍스트(AI 기억 창)가 어떻게 작동하는지 쉽고 재밌게 이어서 배워 봐요!",
-          "speech": "게임개발 6단계 정복 완료! 이제 다음 버튼으로 「AI 실무 H-1 · LLM·토큰·컨텍스트」로 출발해요!",
+          "body": "여기까지 5단계 자동 출하 관문을 마스터하셨어요! 그런데 실제 플레이테스트에서 '고쳤는데 어제 빌드가 남는 현상', '코드 관절 비틀기 13연타', '버그 재발'을 어떻게 공학적으로 뿌리 뽑았을까요? 다음 Step 6-B에서 바로 열어 봐요!",
+          "speech": "5단계 관문 완료! 다음 Step 6-B에서 캐시 버스팅·리타게팅·Pre-Flight Hook 3대 방패를 만나요!",
+          "is_summary": true
+        }
+      ]
+    },
+    {
+      "id": "gamedev-step6b-overnight-ops",
+      "track": "gamedev",
+      "subtrack": "step6",
+      "step_num": 6,
+      "order": 8,
+      "category": "hanjum",
+      "category_label": "게임개발 Step 6-B",
+      "badge": "Step 6-B · 한줌 #07",
+      "episode_num": 8,
+      "date": "2026-12-04",
+      "read_minutes": 3,
+      "title": "실전 대공사 3대 방패 — .pck 캐시 버스팅 · 리타게팅 · Pre-Flight Hook",
+      "subtitle": "브라우저 .pck 캐시 버스팅(?v=해시) · Mixamo 실모캡 리타게팅 · AX Pre-Flight Hook",
+      "why_know": "56분 실플레이 회의에서 터진 '옛날 빌드 남음 · C 13연타 뻣뻣 모션 · 같은 버그 재발' 3대 참사를 공학적으로 영구 봉쇄한 원리를 3분 만에 꿰뚫어요!",
+      "cover_image": "./gamedev/assets/fig_step6b_overnight_trio.svg",
+      "cover_alt": "56분 실플레이 회의가 도출한 3대 원리(브라우저 pck 캐시 버스팅, 모션 리타게팅, AX Pre-Flight Hook) 요약 지도",
+      "tags": [
+        "Step 6-B",
+        "캐시 버스팅",
+        "리타게팅",
+        "Pre-Flight Hook",
+        "Mixamo 실모캡"
+      ],
+      "department": "[EDU-1~4] 교육개발 본부 · #1 전투 · #2 넷코드 · #4/#7 리깅 · [AX Team]",
+      "prev_id": "gamedev-step6-studio-qa",
+      "next_id": "harness-h1-llm-context",
+      "director_prompt": "웹 배포마다 커밋 해시 캐시 버스팅(?v=해시)을 붙이고, 공격 모션은 Mixamo 실모캡 리타게팅으로 꽂으며, 개발 전 AX Pre-Flight Hook 재발방지 가드레일과 3대 실증 관문을 통과시켜 줘.",
+      "source_paper": null,
+      "glossary": [
+        {
+          "term": "브라우저 .pck 캐시 버스팅",
+          "icon": "🔄",
+          "desc": "브라우저가 어제 낡은 게임 파일(.pck)을 재사용하지 못하게 주소 뒤에 버전 꼬리표(?v=해시)를 붙여 최신 패치를 강제로 받게 하는 기법이에요"
+        },
+        {
+          "term": "리타게팅(Retargeting)",
+          "icon": "🔁",
+          "desc": "키와 뼈대가 다른 프로 무술가 실모캡(Mixamo)을 표준 관절 번역기로 내 SD 캐릭터 뼈대에 그대로 옮겨 꽂는 기술이에요"
+        },
+        {
+          "term": "Pre-Flight Hook (사전 안전 훅)",
+          "icon": "🛫",
+          "desc": "비행기 이륙 전 체크리스트처럼, 개발 전에 AX 팀이 먼저 돌아 직전 버그 재발 방지 가드레일을 브리프 맨 위에 자동 주입하는 훅이에요"
+        }
+      ],
+      "slides": [
+        {
+          "kicker": "01 / 56분 실플레이 회의가 찾아낸 3가지 진짜 원인",
+          "title": "증상 3가지를 공학 방패 3개로 1:1 봉쇄했어요!",
+          "visual": {
+            "type": "image",
+            "src": "./gamedev/assets/fig_step6b_overnight_trio.svg",
+            "alt": "브라우저 pck 캐시 버스팅, 모션 리타게팅, AX Pre-Flight Hook 3대 방패 요약 도식",
+            "caption": "2026-12-03 밤 56분 실플레이 회의에서 도출한 3대 근본 해결책: 캐시 버스팅 · 실모캡 리타게팅 · Pre-Flight Hook"
+          },
+          "body": "실플레이 테스트에서 ①고쳤는데 옛날 버그가 남는 착시, ②코드로 뼈를 비틀다 터진 C 13연타, ③AI 자기 채점으로 인한 버그 재발이 한꺼번에 드러났어요. BioForge는 임시 땜질 대신 3가지 정석 공학 기술로 뿌리를 뽑았답니다!",
+          "speech": "어제 밤 대표님 두 분이 직접 잡아낸 3가지 참사가 오늘 HeroCraft를 프로 수준으로 끌어올렸어요!"
+        },
+        {
+          "kicker": "02 / 첫 번째 방패 · 웹 배포의 숨은 함정",
+          "title": "브라우저 .pck 캐시 버스팅 — 오늘 날짜표(?v=해시) 딱 붙이기!",
+          "visual": {
+            "type": "image",
+            "src": "./gamedev/assets/fig_step6b_cache_busting.svg",
+            "alt": "꼬리표 없이 어제 메뉴 사진을 재사용하는 브라우저 캐시 vs 커밋 해시 쿼리(?v=해시) 부착 후 즉시 최신 패치를 받는 비교 도식",
+            "caption": "식당이 신메뉴로 바꿨는데 손님이 어제 메뉴 사진만 보는 상황 → 오늘 날짜표(?v=bd991ac)로 즉시 해결!"
+          },
+          "body": "브라우저 캐시(웹사이트를 빨리 열려고 어제 받은 파일을 내 컴퓨터에 임시 보관하는 창고)는 편리하지만, 게임 파일(index.pck — 모든 코드와 3D 에셋을 묶은 꾸러미) 이름이 똑같으면 새 패치를 안 받아 와요. 그래서 주소 뒤에 커밋 해시 꼬리표(?v=<short_hash>)를 붙여 강제로 최신 빌드를 받게 하는 게 바로 브라우저 .pck 캐시 버스팅(Cache Busting)이에요!",
+          "speech": "이제 '수정했다는데 왜 똑같지?' 걱정 끝! 파일 주소 뒤에 고유 버전 꼬리표(?v=해시)를 달아 100% 최신 패치를 받아요."
+        },
+        {
+          "kicker": "03 / 두 번째 방패 · 가짜 코드 모션 폐기",
+          "title": "리타게팅(Retargeting) — 다른 뼈대 실모캡을 내 캐릭터 뼈대에 옮겨 꽂기!",
+          "visual": {
+            "type": "image",
+            "src": "./gamedev/assets/fig_step6b_retargeting.svg",
+            "alt": "키 180cm Mixamo 무술가 실모캡을 Godot SkeletonProfileHumanoid 번역기로 HeroCraft SD 캐릭터 뼈대에 옮겨 꽂는 3단계 도식",
+            "caption": "키 180cm 실제 무술가 동작(Mixamo 230+ 클립) → 표준 관절 번역기 → HeroCraft 3체형 SD 뼈대에 찰칵!"
+          },
+          "body": "코드로 팔다리 각도를 억지로 계산하던 가짜 모션을 폐기하고, 실제 무술가가 찍은 Mixamo 실모캡 6개 팩 + 개별 15클립(230+ 동작)을 확보했어요! 리타게팅(Retargeting — 서로 키와 뼈대 이름이 다른 캐릭터의 움직임을 표준 관절 지도인 SkeletonProfileHumanoid로 자동 번역해 내 캐릭터 뼈대에 옮겨 꽂는 기술) 덕분에 Blender 5.3 + Godot 4.7에서 사람 같은 무게 중심이 살아난답니다.",
+          "speech": "어른 무술가의 펀치 동작을 SD 캐릭터 비율에 맞게 자동 통역해 꽂아 주는 마법이 바로 리타게팅이에요!"
+        },
+        {
+          "kicker": "04 / 우리 HeroCraft 실전 적용",
+          "title": "평범이 기본기 근간: 실모캡 C-C-C(3타 종결) & X-X 바운드!",
+          "visual": {
+            "type": "compare",
+            "left_src": "./gamedev/assets/fig_step6b_retargeting.svg",
+            "left_label": "Mixamo 실모캡 리타게팅 구조",
+            "left_alt": "Mixamo 실모캡이 HeroCraft 뼈대에 리타게팅되는 도식",
+            "right_src": "../assets/hero_duel_compare.jpg",
+            "right_label": "HeroCraft 평범이 실전 구도",
+            "right_alt": "HeroCraft 캐릭터 근접 대전 실전 화면",
+            "caption": "가짜 코드 관절 오버라이드 OFF → 약공격 C-C-C(Lead Jab→Cross→Hook 3타 끝!) · 강공격 X-X(강발차기→회전 바운드!)"
+          },
+          "body": "욕심내서 기술 100개를 한 번에 덧칠하지 않고, 평범이 기본기 근간부터 실모캡으로 완벽히 다졌어요. C-C-C는 잽(Lead Jab)→크로스(Cross Punch)→훅(Hook Punch) 3타로 깔끔하게 끝나 13연타 무한루프가 원천 금지되고, X-X는 강발차기→회전 내려찍기 바닥 바운드(BOUNCE!)로 손맛을 세웠답니다!",
+          "speech": "가짜 코드 뼈 비틀기 OFF! 잽→크로스→훅 딱 3타가 사람처럼 묵직하게 꽂히는 게 먼저예요."
+        },
+        {
+          "kicker": "05 / 세 번째 방패 · 같은 실수 재발 0%",
+          "title": "AX Pre-Flight Hook — 개발 전 먼저 도는 '이륙 전 체크리스트'",
+          "visual": {
+            "type": "image",
+            "src": "./gamedev/assets/fig_step6b_preflight_hook.svg",
+            "alt": "매일 05:30과 18:00에 AX 팀이 선행 실행되어 직전 버그 스캔, 재발방지 가드레일 주입, 3대 실증 관문으로 이어지는 Pre-Flight Hook 흐름도",
+            "caption": "비행기 조종사의 이륙 전(Pre-Flight) 점검처럼, 매일 05:30 · 18:00 개발팀보다 1시간 먼저 돌아 금지선을 깔아요!"
+          },
+          "body": "Pre-Flight Hook(개발 시작 직전에 자동 실행되어 직전 버그와 반려 기록을 훑고 재발 방지 체크리스트를 브리프 맨 위에 강제 주입하는 사전 안전 훅)을 영구 제도화했어요! 여기에 C·X 20연타 적대적 퍼징(일부러 망가뜨리려 마구 입력하는 시험)과 호스트·게스트 2클라 뼈대 회전 15° 실증 비교까지 통과해야만 납품할 수 있어요.",
+          "speech": "개발 끝나고 뒤늦게 발견하는 대신, 이륙 전에 금지선과 3대 실증 시험을 먼저 박아 재발을 0%로 막아요!"
+        },
+        {
+          "kicker": "06 / Step 1~6 완전 졸업! 다음은 「AI 실무·하네스 H-1」로",
+          "title": "게임개발 교과서 완주 축하! 이제 AI 부서 조종법(H-1)으로!",
+          "visual": {
+            "type": "image",
+            "src": "./gamedev/assets/fig_step6b_overnight_trio.svg",
+            "alt": "캐시 버스팅, 리타게팅, Pre-Flight Hook 3대 핵심 원리 요약 카드",
+            "caption": "게임개발 6단계(Step 1 → Step 6-B) 완전 정복! 아래 지시어를 챙기고 트랙 2 [H-1 LLM·컨텍스트]로 넘어가세요 →"
+          },
+          "body": "축하드려요! 씬·뼈대(Step 1)부터 손맛·안정성(Step 2), 콤보·VV 탈출(Step 3), 애니 그래픽(Step 4), 서울 8.9ms 멀티(Step 5), 스튜디오 5단계 관문(Step 6-A), 그리고 실전 대공사 3대 방패(Step 6-B)까지 게임개발 6단계를 완벽히 졸업하셨어요! 이제 다음 트랙 H-1에서 이 17개 AI 부서의 뇌(LLM·토큰·컨텍스트)를 더 똑똑하게 조종하는 법을 이어서 만나 봐요!",
+          "speech": "캐시 버스팅(?v=해시) + 실모캡 리타게팅 + Pre-Flight Hook — 오늘 밤 배운 3대 방패 정복 완료!",
           "is_summary": true
         }
       ]

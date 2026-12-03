@@ -61,16 +61,19 @@ static func _build_yasuo(color: Color, sockets: Dictionary) -> void:
 		wind_col, Color(0.88, 0.99, 1.0), 0.42, 1.45, 2.4, 4.2
 	)
 
-	# --- RIGHT HAND: Ionian Wind-Forged Katana (.glb) + Sleek Gossamer Wind Ribbon ---
+	# --- RIGHT HAND: Procedural Curved Wind Blade + Sleek Gossamer Wind Ribbon ---
 	if right_hand != null:
 		var katana_root := Node3D.new()
 		katana_root.name = "YasuoKatana"
 		right_hand.add_child(katana_root)
 
-		var yasuo_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/katana_yasuo_wind.glb", true, Color(1.0, 1.0, 1.0))
-		if yasuo_glb != null:
-			yasuo_glb.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-			katana_root.add_child(yasuo_glb)
+		var blade_mat: StandardMaterial3D = MB.make_metal_mat(
+			Color(0.86, 0.92, 0.98), 0.90, 0.16, wind_col, 0.22, 0.012
+		)
+		MB.add_cyl(katana_root, 0.020, 0.018, 0.34, Vector3(0.0, 0.0, -0.10), leather_mat, Vector3(90.0, 0.0, 0.0), 10)
+		MB.add_sphere(katana_root, 0.024, Vector3(0.0, 0.0, -0.27), brass_mat)
+		MB.add_cyl(katana_root, 0.062, 0.062, 0.018, Vector3(0.0, 0.0, 0.070), brass_mat, Vector3(90.0, 0.0, 0.0), 14)
+		MB.add_mesh(katana_root, MB.build_blade_mesh(1.42, 0.068, 0.020, 0.075, 10, false), blade_mat, Vector3(0.0, 0.0, 0.080))
 
 		var wind_pts := PackedVector3Array()
 		var wind_rads := PackedFloat32Array()
@@ -149,12 +152,13 @@ static func _build_yasuo(color: Color, sockets: Dictionary) -> void:
 		var pauldron_root := Node3D.new()
 		pauldron_root.name = "YasuoPauldron"
 		pauldron_root.position = Vector3(0.184, 0.420, -0.015)
+		pauldron_root.rotation_degrees = Vector3(-4.0, 92.0, 0.0)
 		pauldron_root.scale = Vector3.ONE * 1.02
 		torso_root.add_child(pauldron_root)
 
-		var pauldron_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/pauldron_yasuo.glb", false)
-		if pauldron_glb != null:
-			pauldron_root.add_child(pauldron_glb)
+		MB.add_mesh(pauldron_root, _build_curved_plate(0.128, 0.118, 128.0, 0.112, 0.016, 8, 3, 0.022), dark_navy_mat, Vector3(0.0, 0.018, 0.0), Vector3(-22.0, 0.0, 0.0))
+		MB.add_mesh(pauldron_root, _build_curved_plate(0.136, 0.124, 122.0, 0.088, 0.015, 8, 2, 0.016), cobalt_mat, Vector3(0.0, -0.056, 0.018), Vector3(-16.0, 0.0, 0.0))
+		MB.add_mesh(pauldron_root, _build_curved_plate(0.140, 0.128, 118.0, 0.026, 0.017, 8, 2, 0.010), brass_mat, Vector3(0.0, -0.104, 0.028), Vector3(-12.0, 0.0, 0.0))
 
 		# Diagonal Ionian leather chest harness hugging chest cleanly
 		var strap_pts := PackedVector3Array([
@@ -458,17 +462,19 @@ static func _build_zed(color: Color, sockets: Dictionary) -> void:
 		shadow_crimson, Color(1.0, 0.32, 0.38), 0.65, 2.0, 2.6, 4.8
 	)
 
-	# --- HEAD: Razor-Sharp Faceted Shinobi Helmet (.glb) + Flowing Crimson-Trimmed Hood Tails ---
+	# --- HEAD: Procedural Faceted Stealth Helmet + Flowing Crimson-Trimmed Hood Tails ---
 	if head_root != null:
 		var helm_root := Node3D.new()
 		helm_root.name = "ZedHelmet"
-		helm_root.position = Vector3(0.0, 0.250, 0.002)
-		helm_root.scale = Vector3.ONE * 1.95
+		helm_root.position = Vector3(0.0, 0.345, -0.012)
 		head_root.add_child(helm_root)
 
-		var mask_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/mask_zed_shadow.glb", false)
-		if mask_glb != null:
-			helm_root.add_child(mask_glb)
+		MB.add_sphere(helm_root, 0.208, Vector3(0.0, 0.025, 0.0), dark_steel_mat, Vector3(1.02, 0.96, 1.12))
+		MB.add_mesh(helm_root, _build_curved_plate(0.195, 0.190, 140.0, 0.095, 0.018, 10, 2, 0.014), gunmetal_mat, Vector3(0.0, 0.045, 0.028))
+		MB.add_mesh(helm_root, _build_curved_plate(0.175, 0.160, 130.0, 0.115, 0.016, 10, 2, 0.012), gunmetal_mat, Vector3(0.0, -0.075, 0.036))
+		MB.add_mesh(helm_root, MB.build_faceted_shard(0.12, 0.022, 4, 0.4), crimson_trim_mat, Vector3(0.0, 0.135, 0.085), Vector3(-28.0, 0.0, 0.0))
+		for side_eye: float in [-1.0, 1.0]:
+			MB.add_sphere(helm_root, 0.024, Vector3(side_eye * 0.068, -0.005, 0.195), eye_glow_mat, Vector3(1.5, 0.45, 0.5))
 
 		# Dynamic flowing shadow-crimson shinobi headband tails behind helmet
 		for side: float in [-1.0, 1.0]:
@@ -484,7 +490,7 @@ static func _build_zed(color: Color, sockets: Dictionary) -> void:
 				crimson_trim_mat if side > 0.0 else scarf_dark_mat
 			)
 
-	# --- HANDS: Dual Shadow Assassin Wrist Gauntlet Claws (.glb) ---
+	# --- HANDS: Dual Procedural Wrist Gauntlet Claws ---
 	var hands: Array = [left_hand, right_hand]
 	for hi: int in hands.size():
 		var hand_node: Node3D = hands[hi] as Node3D
@@ -494,10 +500,11 @@ static func _build_zed(color: Color, sockets: Dictionary) -> void:
 		gaunt_root.name = "ZedGauntlet"
 		hand_node.add_child(gaunt_root)
 
-		var claw_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/claw_zed_shadow.glb", false)
-		if claw_glb != null:
-			claw_glb.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-			gaunt_root.add_child(claw_glb)
+		MB.add_cyl(gaunt_root, 0.056, 0.050, 0.14, Vector3(0.0, -0.04, -0.01), dark_steel_mat, Vector3(90.0, 0.0, 0.0), 12)
+		MB.add_mesh(gaunt_root, MB.build_faceted_shard(0.08, 0.034, 4, 0.4), crimson_trim_mat, Vector3(0.0, -0.035, 0.055), Vector3(90.0, 0.0, 0.0))
+		var claw_blade_mesh: ArrayMesh = MB.build_blade_mesh(0.48, 0.038, 0.012, -0.02, 7, false)
+		for cx: float in [-0.026, 0.026]:
+			MB.add_mesh(gaunt_root, claw_blade_mesh, gunmetal_mat, Vector3(cx, -0.048, 0.06))
 
 		# Subtle thin crimson shadow-blade edge trail aligned cleanly over main central claw
 		var blade_aura: ArrayMesh = MB.build_blade_mesh(0.46, 0.024, 0.006, -0.015, 6, false)
@@ -592,16 +599,18 @@ static func _build_lux(color: Color, sockets: Dictionary) -> void:
 		Color(0.32, 0.84, 1.0), 2.2, 1.0, 0.0
 	)
 
-	# --- RIGHT HAND: Regal Ivory-Gold Demacian Light Staff (.glb) ---
+	# --- RIGHT HAND: Procedural Ivory-Gold Radiant Light Staff ---
 	if right_hand != null:
 		var staff_root := Node3D.new()
 		staff_root.name = "LuxLightStaff"
 		right_hand.add_child(staff_root)
 
-		var staff_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/staff_lux_demacia.glb", false)
-		if staff_glb != null:
-			staff_glb.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-			staff_root.add_child(staff_glb)
+		MB.add_cyl(staff_root, 0.022, 0.020, 1.56, Vector3(0.0, 0.0, 0.42), ivory_mat, Vector3(90.0, 0.0, 0.0), 12)
+		MB.add_cyl(staff_root, 0.032, 0.030, 0.06, Vector3(0.0, 0.0, -0.34), gold_mat, Vector3(90.0, 0.0, 0.0), 12)
+		MB.add_cyl(staff_root, 0.034, 0.030, 0.07, Vector3(0.0, 0.0, 1.16), gold_mat, Vector3(90.0, 0.0, 0.0), 12)
+		MB.add_torus(staff_root, 0.088, 0.112, Vector3(0.0, 0.0, 1.30), gold_mat, Vector3(0.0, 90.0, 0.0))
+		MB.add_mesh(staff_root, MB.build_faceted_shard(0.16, 0.046, 6, 0.5), crystal_glow_mat, Vector3(0.0, 0.0, 1.30), Vector3(90.0, 0.0, 0.0))
+		MB.add_sphere(staff_root, 0.032, Vector3(0.0, 0.0, 1.44), sapphire_glow_mat)
 
 	# --- HEAD: Full Blonde Skull Crown + Cheek-Framing Anime Bangs + Fitted Demacian Tiara ---
 	if head_root != null:

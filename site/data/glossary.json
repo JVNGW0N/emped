@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-03 16:30 KST",
+  "updated_at": "2026-12-04 01:40 KST",
   "title": "BioForge · HeroCraft 실전 그림 용어사전",
   "subtitle": "비전공 대표님도 10초 만에 이해하는 게임개발 · 전투 · 그래픽 · 네트워크 · AI 하네싱 필수 사전",
   "categories": [
@@ -194,13 +194,17 @@
       "category": "rig",
       "category_label": "뼈대·모션",
       "icon": "🔁",
-      "analogy": "키 큰 어른의 춤 동작을 꼬마 인형 체형에 맞게 팔다리 비율을 자동 번역해 입히는 기술이에요.",
-      "meaning": "서로 키나 팔 길이가 다른 3D 캐릭터에게 같은 애니메이션을 어색함 없이 옮겨 심는 자동 변환 기술이에요.",
-      "herocraft_usage": "날렵이·평범이·뚱이 3체형 모두 동일한 전투 애니메이션을 자연스럽게 공유할 때 쓰여요.",
-      "related_deck_id": "gamedev-step1-skeleton",
+      "diagram_svg": "./gamedev/assets/fig_step6b_retargeting.svg",
+      "analogy": "키 180cm 프로 무술가의 펀치 동작을 키 작은 SD 캐릭터 체형에 맞게 어깨·팔꿈치 각도만 자동 번역해 옮겨 꽂는 기술이에요.",
+      "meaning": "서로 키와 뼈대 이름표가 다른 3D 캐릭터의 모션(다른 뼈대 모션)을 표준 인간 관절 지도(SkeletonProfileHumanoid)를 거쳐 내 캐릭터 뼈대에 그대로 옮겨 꽂는 자동 변환 기술이에요.",
+      "herocraft_usage": "HeroCraft는 가짜 코드 뼈 비틀기를 폐기하고 Mixamo 230+ 실모캡을 Blender 5.3과 Godot 4.7 리타게팅으로 3체형(평범이 C-C-C·X-X 포함)과 모듈형 마네킹에 그대로 이식해요.",
+      "related_deck_id": "gamedev-step6b-overnight-ops",
       "keywords": [
+        "리타게팅(Retargeting)",
         "리타게팅",
-        "Retargeting"
+        "Retargeting",
+        "SkeletonProfileHumanoid",
+        "Mixamo 리타게팅"
       ]
     },
     {
@@ -885,6 +889,26 @@
       ]
     },
     {
+      "id": "pck-cache-busting",
+      "term": "브라우저 .pck 캐시 버스팅",
+      "en": "Browser .pck Cache Busting",
+      "category": "net",
+      "category_label": "네트워크·서버",
+      "icon": "🔄",
+      "diagram_svg": "./gamedev/assets/fig_step6b_cache_busting.svg",
+      "analogy": "식당 메뉴판이 바뀌었는데 어제 찍어 둔 메뉴 사진만 보던 손님에게, 오늘 날짜표(?v=해시)를 딱 붙여 새 메뉴를 강제로 받아 오게 하는 기술이에요.",
+      "meaning": "웹 브라우저가 어제 저장한 낡은 게임 데이터(.pck·.wasm)를 재사용하지 못하도록 파일 주소 뒤에 고유 버전 꼬리표(?v=커밋해시)를 붙여 항상 최신 패치를 다운로드하게 만드는 기법이에요.",
+      "herocraft_usage": "HeroCraft 웹 배포 시 index.pck?v=<short_hash> 꼬리표를 자동 부착해, 패치 직후 Ctrl+F5 없이도 대표님·친구 브라우저에 최신 모션과 넷코드가 100% 즉시 반영되게 해요.",
+      "related_deck_id": "gamedev-step6b-overnight-ops",
+      "keywords": [
+        "브라우저 .pck 캐시 버스팅",
+        "캐시 버스팅",
+        "Cache Busting",
+        ".pck 캐시",
+        "index.pck"
+      ]
+    },
+    {
       "id": "headless-qa",
       "term": "헤드리스 QA",
       "en": "Headless Automated QA",
@@ -1144,6 +1168,26 @@
         "훅(Hooks)",
         "Hooks",
         "라이프사이클 훅"
+      ]
+    },
+    {
+      "id": "preflight-hook",
+      "term": "Pre-Flight Hook (사전 안전 훅)",
+      "en": "AX Pre-Flight Hook",
+      "category": "ai",
+      "category_label": "AI·MCP·하네싱",
+      "icon": "🛫",
+      "diagram_svg": "./gamedev/assets/fig_step6b_preflight_hook.svg",
+      "analogy": "베테랑 비행기 조종사라도 이륙 전(Pre-Flight) 체크리스트를 끝내야 활주로 문이 열리듯, 개발 AI가 코드를 만지기 전에 먼저 돌아 실수 금지선을 올려 두는 자동 점검 장치예요.",
+      "meaning": "개발 사이클 시작 직전에 전담 감사 팀(AX)이 자동 실행되어 직전 버그·반려 로그를 훑고 재발 방지 가드레일과 필수 스킬을 개발팀 브리프 최상단에 강제 주입하는 선행 안전 훅이에요.",
+      "herocraft_usage": "BioForge는 매일 05:30·18:00에 AX Pre-Flight Hook을 선행 가동해 C 13연타·게스트 모션 누락·문서 파편화 같은 직전 결함이 두 번 다시 재발하지 않게 차단해요.",
+      "related_deck_id": "gamedev-step6b-overnight-ops",
+      "keywords": [
+        "Pre-Flight Hook",
+        "AX Pre-Flight Hook",
+        "사전 안전 훅",
+        "Pre-Flight",
+        "이륙 전 체크"
       ]
     },
     {

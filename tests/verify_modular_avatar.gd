@@ -452,10 +452,175 @@ func _run_real_cc0_pilot_v2_suite_if_present() -> void:
 	await _step(2)
 
 
+func _run_production_female_v3_and_mixamo_suite() -> void:
+	print("=== [4/4] Production Female Mannequin v3 (res://assets/models/modular/) & Mixamo Mocap Gate ===")
+	var assembler: Node3D = ASSEMBLER_SCRIPT.new()
+	root.add_child(assembler)
+	await _step(2)
+
+	# 1. Load Female Mannequin v3 and assert density, limb floors, bone counts & silhouette
+	_assert(
+		FileAccess.file_exists(ASSEMBLER_SCRIPT.MODULAR_FEMALE_MANNEQUIN_GLB),
+		"v3_female_mannequin_asset_exists",
+		ASSEMBLER_SCRIPT.MODULAR_FEMALE_MANNEQUIN_GLB
+	)
+	_assert(
+		bool(assembler.load_mannequin_from_glb(ASSEMBLER_SCRIPT.MODULAR_FEMALE_MANNEQUIN_GLB)),
+		"v3_female_mannequin_loaded"
+	)
+	_assert(
+		int(assembler.get_registered_body_region_count()) == 6,
+		"v3_female_mannequin_has_all_6_body_regions",
+		"count=%d" % int(assembler.get_registered_body_region_count())
+	)
+
+	var fem_tris: int = assembler.get_visible_triangle_count()
+	var fem_verts: int = assembler.get_mannequin_vertex_count()
+	_assert(
+		fem_tris >= ASSEMBLER_SCRIPT.MANNEQUIN_MIN_TRIS and fem_tris <= ASSEMBLER_SCRIPT.MANNEQUIN_MAX_TRIS,
+		"v3_female_mannequin_tris_within_4000_to_4900",
+		"tris=%d" % fem_tris
+	)
+	_assert(
+		fem_verts >= 3500,
+		"v3_female_mannequin_vertices_clear_3500_gate",
+		"verts=%d" % fem_verts
+	)
+
+	var sub_tris: Dictionary = assembler.get_mannequin_submesh_triangle_counts()
+	var upper_arm_tris := int(sub_tris.get("mannequin_upper_arms", 0))
+	var forearm_tris := int(sub_tris.get("mannequin_forearms", 0))
+	var hand_tris := int(sub_tris.get("mannequin_hands", 0))
+	_assert(
+		upper_arm_tris >= ASSEMBLER_SCRIPT.UPPER_ARMS_MIN_TRIS,
+		"v3_female_upper_arms_above_450_tris_floor",
+		"upper_arms_tris=%d" % upper_arm_tris
+	)
+	_assert(
+		forearm_tris >= ASSEMBLER_SCRIPT.FOREARMS_MIN_TRIS,
+		"v3_female_forearms_above_350_tris_floor",
+		"forearms_tris=%d" % forearm_tris
+	)
+	_assert(
+		hand_tris >= 950,
+		"v3_female_5finger_hands_above_950_tris_floor",
+		"hands_tris=%d" % hand_tris
+	)
+
+	var finger_info: Dictionary = assembler.get_finger_bone_counts()
+	_assert(
+		int(finger_info.get("total_bones", 0)) >= 52 and int(finger_info.get("total_bones", 0)) <= 64,
+		"v3_female_skeleton_clean_humanoid_bone_count",
+		str(finger_info)
+	)
+	_assert(
+		int(finger_info.get("left", 0)) >= 15 and int(finger_info.get("right", 0)) >= 15,
+		"v3_female_skeleton_has_30_five_finger_joints",
+		str(finger_info)
+	)
+
+	# 2. Silhouette & alignment checks (+Z forward, grounded feet, zero boxy shoulder overhang)
+	var sil_rest: Dictionary = assembler.compute_posed_silhouette_metrics()
+	_assert(
+		float(sil_rest.get("forward_z_sign", 0.0)) > 0.0,
+		"v3_female_mannequin_faces_plus_z_forward",
+		str(sil_rest)
+	)
+	_assert(
+		absf(float(sil_rest.get("rest_min_y", 1.0))) <= 0.035,
+		"v3_female_feet_grounded_at_y_zero",
+		"min_y=%.4f" % float(sil_rest.get("rest_min_y", 1.0))
+	)
+	_assert(
+		float(sil_rest.get("shoulder_overhang_m", 1.0)) <= 0.025,
+		"v3_female_fitted_top_zero_boxy_shoulder_overhang",
+		"overhang=%.4fm" % float(sil_rest.get("shoulder_overhang_m", 1.0))
+	)
+
+	# 3. Assemble Female Head + Tapered Bob Wig -> verify 8,500..14,500 budget
+	_assert(bool(assembler.swap_head(ASSEMBLER_SCRIPT.MODULAR_FEMALE_HEAD_01_GLB, "skinned")), "v3_female_swap_head_01")
+	_assert(bool(assembler.swap_wig(ASSEMBLER_SCRIPT.MODULAR_WIG_02_BOB_GLB)), "v3_female_swap_tapered_bob_wig")
+	var val_bare: Dictionary = assembler.validate_assembly()
+	var bare_tris := int(val_bare.get("visible_triangles", 0))
+	_assert(bool(val_bare.get("ok", false)), "v3_female_bare_validate_ok", str(val_bare))
+	_assert(
+		bare_tris >= ASSEMBLER_SCRIPT.TARGET_MIN_TRIS and bare_tris <= ASSEMBLER_SCRIPT.MAX_ASSEMBLED_TRIS,
+		"v3_female_bare_within_8500_14500_webgl2_budget",
+		"tris=%d" % bare_tris
+	)
+
+	# 4. Equip Female Athletic Outfit + BodyRegionMask clipping occlusion + 115-deg bend check
+	var athletic_mask: int = (
+		ASSEMBLER_SCRIPT.BodyRegionMask.UPPER_ARMS
+		| ASSEMBLER_SCRIPT.BodyRegionMask.TORSO_INNER
+		| ASSEMBLER_SCRIPT.BodyRegionMask.THIGHS
+		| ASSEMBLER_SCRIPT.BodyRegionMask.FEET
+	)
+	var eq_out: Dictionary = assembler.equip_garment(
+		ASSEMBLER_SCRIPT.GarmentSlot.TOP,
+		ASSEMBLER_SCRIPT.MODULAR_FEMALE_OUTFIT_01_GLB,
+		athletic_mask
+	)
+	_assert(bool(eq_out.get("ok", false)), "v3_female_equip_athletic_outfit", str(eq_out))
+	_assert(not bool(assembler.is_body_region_visible(ASSEMBLER_SCRIPT.BodyRegionMask.UPPER_ARMS)), "v3_outfit_occludes_inner_upper_arms")
+	_assert(not bool(assembler.is_body_region_visible(ASSEMBLER_SCRIPT.BodyRegionMask.TORSO_INNER)), "v3_outfit_occludes_inner_torso")
+	_assert(bool(assembler.is_body_region_visible(ASSEMBLER_SCRIPT.BodyRegionMask.FOREARMS)), "v3_short_sleeve_exposes_forearms")
+	_assert(bool(assembler.is_body_region_visible(ASSEMBLER_SCRIPT.BodyRegionMask.CALVES)), "v3_shorts_expose_calves")
+
+	var val_out: Dictionary = assembler.validate_assembly()
+	var out_tris := int(val_out.get("visible_triangles", 0))
+	_assert(bool(val_out.get("ok", false)), "v3_female_outfitted_validate_ok", str(val_out))
+	_assert(
+		out_tris >= ASSEMBLER_SCRIPT.TARGET_MIN_TRIS and out_tris <= ASSEMBLER_SCRIPT.MAX_ASSEMBLED_TRIS,
+		"v3_female_outfitted_within_8500_14500_webgl2_budget",
+		"tris=%d" % out_tris
+	)
+
+	assembler.apply_test_bend_pose(115.0, 95.0)
+	await _step(2)
+	_assert(
+		not bool(assembler.is_body_region_visible(ASSEMBLER_SCRIPT.BodyRegionMask.UPPER_ARMS))
+		and not bool(assembler.is_body_region_visible(ASSEMBLER_SCRIPT.BodyRegionMask.THIGHS)),
+		"v3_occluded_regions_stay_hidden_at_115_elbow_95_knee_bend"
+	)
+
+	# 5. Mount Mixamo Core Combat GLB & verify Lead_Jab + Roundhouse_Kick playback on Female Mannequin v3
+	if FileAccess.file_exists(ASSEMBLER_SCRIPT.MIXAMO_CORE_COMBAT_GLB):
+		var mounted_clips: int = assembler.mount_mixamo_animation_library(ASSEMBLER_SCRIPT.MIXAMO_CORE_COMBAT_GLB, "mixamo")
+		_assert(mounted_clips >= 15, "v3_female_mounted_15_mixamo_core_clips", "mounted=%d" % mounted_clips)
+
+		_assert(bool(assembler.play_animation("mixamo/Lead_Jab", 0.50)), "v3_female_play_mixamo_lead_jab")
+		var jab_sil: Dictionary = assembler.compute_posed_silhouette_metrics()
+		var jab_hand_l: Vector3 = jab_sil.get("left_hand_pose", Vector3.ZERO)
+		var jab_hips: Vector3 = jab_sil.get("hips_pose", Vector3.ZERO)
+		_assert(
+			(jab_hand_l.z - jab_hips.z) >= 0.45,
+			"v3_female_lead_jab_extends_left_fist_forward_plus_z",
+			"reach_z=%.3fm" % (jab_hand_l.z - jab_hips.z)
+		)
+
+		_assert(bool(assembler.play_animation("mixamo/Roundhouse_Kick", 1.07)), "v3_female_play_mixamo_roundhouse_kick")
+		var kick_sil: Dictionary = assembler.compute_posed_silhouette_metrics()
+		var kick_foot_r: Vector3 = kick_sil.get("right_foot_pose", Vector3.ZERO)
+		var kick_hips: Vector3 = kick_sil.get("hips_pose", Vector3.ZERO)
+		_assert(
+			(kick_foot_r.z - kick_hips.z) >= 0.45 and kick_foot_r.y >= 0.85,
+			"v3_female_roundhouse_kick_extends_right_foot_high_plus_z",
+			"foot_r=%s hips=%s" % [str(kick_foot_r), str(kick_hips)]
+		)
+
+	var toon_applied: int = assembler.apply_toon_lookdev_materials()
+	_assert(toon_applied >= 4, "v3_female_toon_lookdev_materials_applied", "applied=%d" % toon_applied)
+
+	assembler.queue_free()
+	await _step(2)
+
+
 func _run_all() -> void:
 	await _run_synthetic_suite()
 	await _run_real_cc0_pilot_suite_if_present()
 	await _run_real_cc0_pilot_v2_suite_if_present()
+	await _run_production_female_v3_and_mixamo_suite()
 
 	print("--------------------------------------------------")
 	print("Modular Avatar QA Summary: passed=%d failed=%d" % [_passed, _failed])

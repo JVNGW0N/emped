@@ -1354,6 +1354,27 @@ button {
   color: var(--ink);
 }
 
+.gloss-diagram-wrap {
+  margin: 0;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+}
+
+.gloss-diagram-wrap a {
+  display: block;
+}
+
+.gloss-diagram-wrap img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background: #F5F3EE;
+}
+
 .gloss-meaning-text {
   margin: 0;
   font-size: 13.5px;

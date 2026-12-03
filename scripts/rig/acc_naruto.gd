@@ -592,10 +592,13 @@ static func _build_sasuke(
 
 	if r_hand != null:
 		MB.add_mesh(r_hand, MB.build_band_ring(0.048, 0.048, 0.092, 0.010, 14), wrist_tape_mat, Vector3(0.0, -0.095, -0.018))
-		var kusanagi_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/sword_kusanagi.glb", true, Color(1.0, 1.0, 1.0))
-		if kusanagi_glb != null:
-			kusanagi_glb.rotation_degrees = Vector3(90.0, -8.0, 0.0)
-			r_hand.add_child(kusanagi_glb)
+		var blade_root := Node3D.new()
+		blade_root.name = "LightningBlade"
+		blade_root.rotation_degrees = Vector3(0.0, -8.0, 0.0)
+		r_hand.add_child(blade_root)
+		var steel_m: StandardMaterial3D = MB.make_metal_mat(Color(0.88, 0.93, 0.99), 0.92, 0.14, Color(0.40, 0.80, 1.0), 0.25, 0.011)
+		MB.add_cyl(blade_root, 0.020, 0.019, 0.30, Vector3(0.0, 0.0, -0.09), wrist_tape_mat, Vector3(90.0, 0.0, 0.0), 10)
+		MB.add_mesh(blade_root, MB.build_blade_mesh(1.18, 0.058, 0.018, 0.0, 10, true), steel_m, Vector3(0.0, 0.0, 0.06))
 		var blade_arc_pts := PackedVector3Array()
 		var blade_arc_rads := PackedFloat32Array()
 		for k in 11:
@@ -1229,7 +1232,7 @@ static func _build_pain(
 			var ear_rod: MeshInstance3D = MB.add_cyl(head_root, 0.005, 0.005, 0.042, Vector3(s_f * 0.192, 0.245, -0.010), pierce_metal, Vector3(0.0, 0.0, s_f * 78.0), 8)
 			ear_rod.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# --- HANDS: Twin GLB Black Chakra Receiver Rods + Delicate Violet Chakra Filament ---
+	# --- HANDS: Twin Procedural Dark Energy Receiver Rods + Delicate Violet Filament ---
 	var violet_aura_mat: ShaderMaterial = MB.make_aura_mat(
 		Color(0.60, 0.34, 1.0),
 		Color(0.92, 0.80, 1.0),
@@ -1237,6 +1240,9 @@ static func _build_pain(
 		2.1,
 		3.2,
 		5.2
+	)
+	var rod_mat: StandardMaterial3D = MB.make_metal_mat(
+		Color(0.09, 0.09, 0.13), 0.88, 0.22, Color(0.55, 0.28, 0.95), 0.18, 0.011
 	)
 
 	var pain_hands: Array[Node3D] = [l_hand, r_hand]
@@ -1246,10 +1252,9 @@ static func _build_pain(
 			continue
 		var flip: float = -1.0 if h_idx == 0 else 1.0
 
-		var rod_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/rod_pain_chakra.glb", false)
-		if rod_glb != null:
-			rod_glb.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-			hand_node.add_child(rod_glb)
+		MB.add_cyl(hand_node, 0.010, 0.022, 1.32, Vector3(0.0, 0.0, 0.44), rod_mat, Vector3(90.0, 0.0, 0.0), 10)
+		MB.add_mesh(hand_node, MB.build_faceted_shard(0.16, 0.014, 6, 0.15), rod_mat, Vector3(0.0, 0.0, 1.12), Vector3(90.0, 0.0, 0.0))
+		MB.add_cyl(hand_node, 0.026, 0.026, 0.024, Vector3(0.0, 0.0, 0.06), pierce_metal, Vector3(90.0, 0.0, 0.0), 10)
 
 		# Delicate violet energy filament coiling lightly along the rod shaft
 		var coil_pts := PackedVector3Array()

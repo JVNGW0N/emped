@@ -51,7 +51,7 @@ static func _build_ace(color: Color, left_hand: Node3D, right_hand: Node3D, head
 	var coral_mat: ShaderMaterial = MB.make_toon_mat(Color(0.82, 0.18, 0.12), Color(0.96, 0.52, 0.36), 0.40, 0.013)
 	var ace_sash_mat: ShaderMaterial = MB.make_toon_mat(Color(0.84, 0.38, 0.09), Color(0.98, 0.66, 0.30), 0.34, 0.013)
 
-	# --- HEAD: Sculpted GLB Ace Cowboy Hat + Wavy Black Hair + Chin-Bead Cord ---
+	# --- HEAD: Procedural Sculpted Cowboy Hat + Wavy Black Hair + Chin-Bead Cord ---
 	if head != null:
 		var hat_root := Node3D.new()
 		hat_root.name = "AceCowboyHat"
@@ -60,9 +60,13 @@ static func _build_ace(color: Color, left_hand: Node3D, right_hand: Node3D, head
 		hat_root.scale = Vector3.ONE * 1.76
 		head.add_child(hat_root)
 
-		var hat_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/hat_ace_cowboy.glb", false)
-		if hat_glb != null:
-			hat_root.add_child(hat_glb)
+		var brim_mesh: ArrayMesh = _build_sculpted_brim_mesh(0.125, 0.285, 0.015, 0.052, -0.022, 26)
+		MB.add_mesh(hat_root, brim_mesh, ace_sash_mat)
+		var crown_mesh: ArrayMesh = _build_cowboy_crown_mesh(0.138, 0.118, 0.132, 0.028, 22, 8)
+		MB.add_mesh(hat_root, crown_mesh, ace_sash_mat, Vector3(0.0, 0.004, 0.0))
+		MB.add_mesh(hat_root, MB.build_band_ring(0.140, 0.136, 0.032, 0.010, 22), coral_mat, Vector3(0.0, 0.020, 0.0))
+		for b_side: float in [-1.0, 1.0]:
+			MB.add_sphere(hat_root, 0.018, Vector3(b_side * 0.048, 0.024, 0.144), coral_mat, Vector3(1.0, 1.0, 0.45))
 		# Red bead cord clasp & twin hanging tassels trailing cleanly behind hat
 		MB.add_sphere(hat_root, 0.016, Vector3(0.0, 0.016, -0.145), coral_mat)
 		for side in [-1.0, 1.0]:
@@ -167,7 +171,7 @@ static func _build_luffy(color: Color, left_hand: Node3D, right_hand: Node3D, he
 	var sash_gold_mat: ShaderMaterial = MB.make_toon_mat(Color(0.88, 0.68, 0.16), Color(0.98, 0.88, 0.48), 0.38, 0.014)
 	var gold_mat: StandardMaterial3D = MB.make_metal_mat(Color(0.88, 0.70, 0.22), 0.82, 0.24, Color(-1.0, 0.0, 0.0), 0.0, 0.012)
 
-	# --- HEAD: Sculpted GLB Straw Hat + Jagged Black Anime Hair Spikes ---
+	# --- HEAD: Procedural Sculpted Straw Hat + Jagged Black Anime Hair Spikes ---
 	if head != null:
 		var hat_root := Node3D.new()
 		hat_root.name = "LuffyStrawHat"
@@ -175,18 +179,12 @@ static func _build_luffy(color: Color, left_hand: Node3D, right_hand: Node3D, he
 		hat_root.rotation_degrees = Vector3(-11.0, 0.0, 0.0)
 		head.add_child(hat_root)
 
-		var hat_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/straw_hat_hero.glb", false)
-		if hat_glb != null:
-			hat_glb.name = "StrawHatGLB"
-			hat_glb.scale = Vector3.ONE * 1.72
-			hat_root.add_child(hat_glb)
-		else:
-			var brim_mesh: ArrayMesh = _build_sculpted_brim_mesh(0.24, 0.54, 0.024, -0.062, -0.062, 28)
-			MB.add_mesh(hat_root, brim_mesh, straw_mat)
-			var dome_mesh: ArrayMesh = _build_hat_dome_mesh(0.28, 0.29, 0.22, 22, 9, 0.03)
-			MB.add_mesh(hat_root, dome_mesh, straw_mat, Vector3(0.0, 0.005, 0.0))
-			var ribbon_mesh: ArrayMesh = MB.build_band_ring(0.27, 0.28, 0.078, 0.018, 24)
-			MB.add_mesh(hat_root, ribbon_mesh, red_cloth_mat, Vector3(0.0, 0.042, 0.0))
+		var brim_mesh: ArrayMesh = _build_sculpted_brim_mesh(0.24, 0.54, 0.024, -0.062, -0.062, 28)
+		MB.add_mesh(hat_root, brim_mesh, straw_mat)
+		var dome_mesh: ArrayMesh = _build_hat_dome_mesh(0.28, 0.29, 0.22, 22, 9, 0.03)
+		MB.add_mesh(hat_root, dome_mesh, straw_mat, Vector3(0.0, 0.005, 0.0))
+		var ribbon_mesh: ArrayMesh = MB.build_band_ring(0.27, 0.28, 0.078, 0.018, 24)
+		MB.add_mesh(hat_root, ribbon_mesh, red_cloth_mat, Vector3(0.0, 0.042, 0.0))
 
 		var luffy_hair_mat: ShaderMaterial = MB.make_toon_mat(Color(0.06, 0.06, 0.09), Color(0.22, 0.26, 0.38), 0.32, 0.013)
 		var luffy_hair_specs: Array = [
@@ -326,32 +324,26 @@ static func _build_zoro(color: Color, left_hand: Node3D, right_hand: Node3D, hea
 		Color(0.92, 0.94, 0.98), 0.92, 0.14, Color(0.68, 0.84, 0.96), 0.14, 0.011
 	)
 
-	# --- RIGHT HAND: Sculpted GLB Enma + Aligned Haki Blade Ribbon ---
+	# --- RIGHT HAND: Procedural Curved Katana + Aligned Aura Blade Ribbon ---
 	if right_hand != null:
 		var enma := Node3D.new()
 		enma.name = "ZoroEnma"
 		right_hand.add_child(enma)
 
-		var enma_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/katana_enma.glb", true, Color(0.94, 0.88, 1.0))
-		if enma_glb != null:
-			enma_glb.rotation_degrees = Vector3(90.0, -6.0, 0.0)
-			enma.add_child(enma_glb)
-		else:
-			MB.add_mesh(enma, MB.build_blade_mesh(1.56, 0.082, 0.022, 0.08, 12, false), enma_blade_mat, Vector3(0.0, 0.0, 0.065), Vector3(0.0, -6.0, 0.0))
+		MB.add_cyl(enma, 0.020, 0.019, 0.32, Vector3(0.0, 0.0, -0.10), lilac_mat, Vector3(90.0, -6.0, 0.0), 10)
+		MB.add_cyl(enma, 0.062, 0.062, 0.018, Vector3(0.0, 0.0, 0.058), gold_mat, Vector3(90.0, -6.0, 0.0), 14)
+		MB.add_mesh(enma, MB.build_blade_mesh(1.56, 0.082, 0.022, 0.08, 12, false), enma_blade_mat, Vector3(0.0, 0.0, 0.065), Vector3(0.0, -6.0, 0.0))
 		MB.add_mesh(enma, MB.build_blade_mesh(1.04, 0.036, 0.008, 0.04, 8, false), enma_aura_mat, Vector3(0.0, 0.0, 0.18), Vector3(0.0, -6.0, 0.0))
 
-	# --- LEFT HAND: Sculpted GLB Sandai Kitetsu ---
+	# --- LEFT HAND: Procedural Curved Katana ---
 	if left_hand != null:
 		var kitetsu := Node3D.new()
 		kitetsu.name = "ZoroSandaiKitetsu"
 		left_hand.add_child(kitetsu)
 
-		var kitetsu_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/katana_kitetsu.glb", true, Color(1.0, 0.90, 0.88))
-		if kitetsu_glb != null:
-			kitetsu_glb.rotation_degrees = Vector3(90.0, 10.0, 0.0)
-			kitetsu.add_child(kitetsu_glb)
-		else:
-			MB.add_mesh(kitetsu, MB.build_blade_mesh(1.56, 0.082, 0.022, 0.08, 12, false), kitetsu_blade_mat, Vector3(0.0, 0.0, 0.065))
+		MB.add_cyl(kitetsu, 0.020, 0.019, 0.32, Vector3(0.0, 0.0, -0.10), kitetsu_red_mat, Vector3(90.0, 10.0, 0.0), 10)
+		MB.add_cyl(kitetsu, 0.062, 0.062, 0.018, Vector3(0.0, 0.0, 0.058), gold_mat, Vector3(90.0, 10.0, 0.0), 14)
+		MB.add_mesh(kitetsu, MB.build_blade_mesh(1.56, 0.082, 0.022, 0.08, 12, false), kitetsu_blade_mat, Vector3(0.0, 0.0, 0.065), Vector3(0.0, 10.0, 0.0))
 
 	# --- HEAD: Full Skull-Covering Emerald Moss Hair (ZERO Bald Back/Top!) + Bandana + Wado ---
 	if head != null:
@@ -417,11 +409,9 @@ static func _build_zoro(color: Color, left_hand: Node3D, right_hand: Node3D, hea
 		wado.scale = Vector3.ONE * 0.96
 		head.add_child(wado)
 
-		var wado_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/katana_wado.glb", true, Color(1.0, 1.0, 1.0))
-		if wado_glb != null:
-			wado.add_child(wado_glb)
-		else:
-			MB.add_mesh(wado, MB.build_blade_mesh(1.65, 0.082, 0.022, 0.09, 12, false), wado_blade_mat, Vector3(0.0, 0.0, 0.148))
+		MB.add_cyl(wado, 0.020, 0.019, 0.30, Vector3(0.0, 0.0, -0.02), white_wrap_mat, Vector3(90.0, 0.0, 0.0), 10)
+		MB.add_cyl(wado, 0.060, 0.060, 0.018, Vector3(0.0, 0.0, 0.140), gold_mat, Vector3(90.0, 0.0, 0.0), 14)
+		MB.add_mesh(wado, MB.build_blade_mesh(1.65, 0.082, 0.022, 0.09, 12, false), wado_blade_mat, Vector3(0.0, 0.0, 0.148))
 
 	# --- TORSO: Snug Ribbed Haramaki Waist Sash + Wano Yukata Collar + 3 Scabbards at Left Hip (+X) ---
 	if torso != null:
@@ -489,7 +479,7 @@ static func _build_shanks(color: Color, right_hand: Node3D, head: Node3D, back: 
 	var cloak_black_mat: ShaderMaterial = MB.make_toon_mat(Color(0.09, 0.09, 0.12), Color(0.36, 0.32, 0.44), 0.32, 0.017)
 	var lining_red_mat: ShaderMaterial = MB.make_toon_mat(Color(0.72, 0.09, 0.14), Color(0.98, 0.38, 0.36), 0.34, 0.012)
 
-	# --- RIGHT HAND: Sculpted GLB pirate sabre Gryphon + subtle Conqueror's Haki coil ---
+	# --- RIGHT HAND: Procedural Curved Sabre + subtle Crimson Energy Coil ---
 	if right_hand != null:
 		var gryphon := Node3D.new()
 		gryphon.name = "ShanksGryphon"
@@ -498,10 +488,13 @@ static func _build_shanks(color: Color, right_hand: Node3D, head: Node3D, back: 
 		var haki_edge_mat: ShaderMaterial = MB.make_aura_mat(
 			haki_crimson, Color(1.0, 0.46, 0.40), 0.34, 1.60, 2.2, 4.0
 		)
-		var gryphon_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/sword_gryphon_saber.glb", true, Color(1.0, 0.96, 0.96))
-		if gryphon_glb != null:
-			gryphon_glb.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-			gryphon.add_child(gryphon_glb)
+		var saber_blade_mat: StandardMaterial3D = MB.make_metal_mat(
+			Color(0.90, 0.92, 0.96), 0.92, 0.15, haki_crimson, 0.20, 0.011
+		)
+		MB.add_cyl(gryphon, 0.020, 0.018, 0.30, Vector3(0.0, 0.0, -0.09), cloak_black_mat, Vector3(90.0, 0.0, 0.0), 10)
+		MB.add_cyl(gryphon, 0.068, 0.064, 0.020, Vector3(0.0, 0.0, 0.062), gold_mat, Vector3(90.0, 0.0, 0.0), 14)
+		MB.add_torus(gryphon, 0.052, 0.064, Vector3(0.0, -0.042, -0.045), gold_mat, Vector3(0.0, 90.0, 0.0))
+		MB.add_mesh(gryphon, MB.build_blade_mesh(1.42, 0.082, 0.022, 0.065, 10, false), saber_blade_mat, Vector3(0.0, 0.0, 0.072))
 
 		# Subtle crimson Conqueror's Haki tendril coiling near the blade root
 		var coil_pts := PackedVector3Array()
@@ -589,16 +582,18 @@ static func _build_law(color: Color, left_hand: Node3D, right_hand: Node3D, head
 	var black_coat_mat: ShaderMaterial = MB.make_toon_mat(Color(0.08, 0.09, 0.12), Color(0.26, 0.28, 0.34), 0.32, 0.016)
 	var gold_heart_mat: ShaderMaterial = MB.make_toon_mat(Color(0.94, 0.74, 0.14), Color(1.0, 0.92, 0.50), 0.42, 0.013)
 
-	# --- RIGHT HAND: Extra-long 1.68m curved nodachi Kikoku (.glb) + fluttering crimson tassels ---
+	# --- RIGHT HAND: Procedural Extra-long 1.68m Curved Odachi + fluttering crimson tassels ---
 	if right_hand != null:
 		var kikoku := Node3D.new()
 		kikoku.name = "LawKikoku"
 		right_hand.add_child(kikoku)
 
-		var kikoku_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/sword_kikoku_nodachi.glb", true, Color(1.0, 1.0, 1.0))
-		if kikoku_glb != null:
-			kikoku_glb.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-			kikoku.add_child(kikoku_glb)
+		var nodachi_mat: StandardMaterial3D = MB.make_metal_mat(
+			Color(0.88, 0.91, 0.96), 0.92, 0.15, room_cyan, 0.16, 0.011
+		)
+		MB.add_cyl(kikoku, 0.022, 0.020, 0.56, Vector3(0.0, 0.0, -0.21), black_coat_mat, Vector3(90.0, 0.0, 0.0), 10)
+		MB.add_cyl(kikoku, 0.076, 0.076, 0.032, Vector3(0.0, 0.0, 0.072), fur_white_mat, Vector3(90.0, 0.0, 0.0), 14)
+		MB.add_mesh(kikoku, MB.build_blade_mesh(1.68, 0.074, 0.022, 0.095, 12, false), nodachi_mat, Vector3(0.0, 0.0, 0.088))
 
 		# Flowing crimson tassels hanging cleanly from long pommel end (z = -0.49)
 		for side in [-1.0, 1.0]:

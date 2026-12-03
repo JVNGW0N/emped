@@ -34,7 +34,7 @@
         { stage: 3, code: 'Step 3', title: '콤보 · VV 탈출', desc: '런처 · 바운드 · 스크류 · OTG · 낙법 · IPS' },
         { stage: 4, code: 'Step 4', title: '그래픽 · WebGL2', desc: '셀셰이딩 · 잉크 외곽선 · SSS · Forward+ vs 웹' },
         { stage: 5, code: 'Step 5', title: '네트워크 · 서울 8.9ms', desc: '핑 · 서울 릴레이 · 예측 · 보간 · 롤백' },
-        { stage: 6, code: 'Step 6', title: 'QA · 스튜디오', desc: '병렬 헤드리스 QA · 회귀 방지 · 하루 3회 납품' },
+        { stage: 6, code: 'Step 6', title: 'QA · 리타게팅 · 훅', desc: '병렬 QA · 캐시 버스팅 · 리타게팅 · Pre-Flight 훅' },
       ],
     },
     'ai-harness': {
@@ -459,6 +459,7 @@
     const supersedePairs = [
       ['hanjum-01', 'gamedev-step1-skeleton'],
       ['hanjum-02', 'gamedev-step2-fsm'],
+      ['hanjum-07', 'gamedev-step6b-overnight-ops'],
       ['ax-entry-01', 'harness-h5-multi-agent-ops'],
       ['paper-2026-contact-physics', 'paper-b1-contact-motion'],
       ['paper-2022-latency-rollback', 'paper-b2-rollback-seoul'],
@@ -1166,6 +1167,15 @@
                   <div class="gloss-analogy-box">
                     <strong>일상 비유:</strong> ${esc(t.analogy)}
                   </div>
+                  ${
+                    t.diagram_svg
+                      ? `<figure class="gloss-diagram-wrap">
+                          <a href="${relatedDeck ? `./deck.html?id=${encodeURIComponent(relatedDeck.id)}` : '#'}" aria-label="${esc(t.term)} 비유 도식 크게 보기">
+                            <img src="${esc(t.diagram_svg)}" alt="${esc(t.term)} 일상 비유 도식" loading="lazy" width="960" height="540" />
+                          </a>
+                        </figure>`
+                      : ''
+                  }
                   <p class="gloss-meaning-text"><strong>쉬운 뜻:</strong> ${esc(t.meaning)}</p>
                   <div class="gloss-usage-box">
                     <strong>HeroCraft 실제 사용처:</strong> ${esc(t.herocraft_usage)}

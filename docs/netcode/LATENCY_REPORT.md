@@ -121,3 +121,61 @@ node relay_server/server.mjs
 # 별도 터미널: 100ms RTT, +-30ms jitter, 2% packet loss 프록시 (ws://127.0.0.1:18766)
 node tools/latency_proxy.mjs --listen 18766 --target 8765 --rtt 100 --jitter 30 --loss 2 --seed 20261203
 ```
+
+---
+
+## 6. Phase 2 전환 설계 요약 (`2026-12-04` 누적) — 호스트 `0ms` 유리 해소용 AWS 서울 Dedicated / Server-Authoritative 아키텍처
+
+작성: BioForge `[AX Team]` · `#2/#11 멀티·넷코드` 연계 (근거: `2026-12-03 23:46 KST` P0 총지시서 §5.3 · [AX_PREFLIGHT_HOOK.md](../ax/AX_PREFLIGHT_HOOK.md))
+
+### 6.1 현행 Phase 1 (릴레이 + 호스트 권위) 구조의 근본 한계
+현재 AWS Lightsail 서울(`ap-northeast-2a`, `emped-relay-seoul`, `wss://13-124-111-218.sslip.io`) 실측은 한국 기준 **WS RTT 중앙값 `8.90 ms` (P95 `13.54 ms`), 2클라 중계 왕복 E2E `16.99 ms`** 로 물리 네트워크 병목은 이미 해소되었습니다. 그러나 방장(Host) 브라우저가 매치 판정 권위를 갖는 **Listen-Host 구조**인 이상 아래 3가지 구조적 불공정이 남습니다:
+1. **비대칭 판정 지연 (`0ms` vs `~17~25ms`):** 호스트는 로컬 입력이 `0ms`로 즉시 판정되는 반면, 게스트는 `게스트 → 서울 릴레이 → 호스트` 편도 네트워크 + 지터 + `30Hz`/`33Hz` 틱 정렬 지연이 필연적으로 발생해 동시 타격·가드 쟁탈전에서 호스트가 구조적으로 유리합니다.
+2. **호스트 브라우저 성능 의존성:** 호스트 탭이 백그라운드로 내려가거나 WebGL2 프레임 드랍이 발생하면 방 전체의 스냅샷 송신과 물리 틱이 함께 끊깁니다.
+3. **공정전·랭크 치트 방어 불가:** 판정 연산이 호스트 브라우저 메모리에서 수행되므로 향후 랭크 매치·토너먼트 도입 시 클라이언트 변조 방지가 불가능합니다.
+
+### 6.2 권위 서버 엔진 대안 비교 (Godot 4.7 Headless vs Go vs Rust)
+
+HeroCraft는 **브라우저(WebGL2) 1차 배포**이므로 전송 계층은 방화벽 통과와 무설치 접속을 위해 **`WSS (WebSocket)`** 를 기본으로 유지하되, 향후 고빈도 액션 확장 시 `WebRTC DataChannel`을 선택 추가하는 전제로 3대 권위 서버 옵션을 비교했습니다.
+
+| 평가 항목 | **Option A: Godot 4.7 `--headless` Dedicated** *(단기 Phase 2A 추천)* | **Option B: Go 권위 틱 서버** (`gobwas/ws` · Goroutine) | **Option C: Rust 권위 틱 서버** (`tokio` · `tungstenite`) |
+| :--- | :--- | :--- | :--- |
+| **전투·물리 코드 재사용** | **100% 단일 코드베이스 공유** (`fighter_base.gd` · `body_morph_data.gd` · `jungwon_combo_profile.gd` · Mixamo 프레임 타이밍 그대로 실행, 드리프트 `0%`) | **0% (이중 구현 필요)** — 히트박스·넉백·경직·IPS·벽 충돌을 Go로 재작성, 밸런스 패치마다 불일치 위험 | **0% (이중 구현 필요)** — 전투 규칙·물리 전량 Rust 재작성 및 동기화 부담 최대 |
+| **매치/룸당 RAM 점유** | 높음 (`~60~140 MB` / 워커 프로세스; 1워커 내 `SubViewport(own_world_3d=true)` 2~4룸 격리 시 **룸당 `~35~55 MB`** 로 절감) | 매우 낮음 (**`~10~25 MB`** 로 수십 룸 수용, Goroutine 스택 `~2 KB`) | 최저 (**`~3~10 MB`** 로 수십 룸 수용, 제로 코스트 메모리 레이아웃) |
+| **60Hz 틱 CPU 효율 & P99** | 중 (`GDScript` + 3D 물리, 렌더링/VFX/오디오 노드 스킵 시 `2 vCPU`당 `12~24` 동시 매치 가능) | 높음 (경량 수학 히트박스 기준 `2 vCPU`당 `100+` 룸, 간헐적 GC 스파이크 주의) | 최상 (`GC Pause 0ms`, `60Hz` P99 꼬리지연 최강, `2 vCPU`당 `200+` 룸) |
+| **개발 속도 (2인 초기 스튜디오 ROI)** | **최상 (`1~2주` 내 파일럿 가동)** — 이미 `verify_netcode_latency.gd`에서 헤드리스 멀티월드 시뮬레이션 검증 완료 | 중 (`4~8주` — 전투 스펙 안정화 전까지 재작업 비용 과다) | 낮음 (`8~12주+` — 초기 전투·모캡 고속 이터레이션 단계에 부적합) |
+| **최적 투입 시점** | **Phase 2A (즉시~동시접속 `~100명` 구간, 공정 랭크전 개시)** | **Phase 2B (동시접속 `300~1,000+` 상용 스케일업 시 로비+틱 서버 통합)** | **Phase 2B+ (초대규모 `1,000+` 동접 · 60Hz 초저비용 밀도 극대화 시)** |
+
+> **아키텍처 결론 (하이브리드 2단계 권장):** 현재 HeroCraft는 Mixamo 실모캡·3체형 콤보·기술서(Skill Tome) 등 전투 로직이 매주 고속 진화하는 단계이므로, **Phase 2A는 `기존 Node 릴레이 게이트웨이 + Godot 4.7 --headless Match Worker Pool`** 로 0% 코드 중복·2주 내 공정 판정을 달성하고, 전투 데이터(`SkillRegistry` JSON 프레임표)가 완전 동결되고 동접이 `300+`를 돌파하는 **Phase 2B에서 Go(또는 Rust) 경량 틱 엔진 + WebRTC DataChannel** 로 전환하는 것이 ROI와 안정성 모두 압도적입니다.
+
+### 6.3 Phase 2A 목표 토폴로지 (대칭 `~4.5ms` 편도 공정 판정)
+
+```mermaid
+flowchart LR
+    P1["플레이어 A (WebGL2)<br/>로컬 1프레임 예측<br/>입력 alog 송신"] <-->|"WSS ~8.9ms RTT"| GW["AWS 서울 게이트웨이<br/>Caddy WSS + Room Manager<br/>(emped-relay-seoul 진화)"]
+    P2["플레이어 B (WebGL2)<br/>로컬 1프레임 예측<br/>입력 alog 송신"] <-->|"WSS ~8.9ms RTT"| GW
+    GW <-->|"로컬 IPC / WS"| W1["Godot 4.7 --headless 워커<br/>60Hz 권위 물리·히트박스 판정<br/>30Hz 델타 스냅샷 브로드캐스트"]
+```
+
+- **호스트 `0ms` 특권 완전 소멸:** 플레이어 A·B 모두 서울 권위 워커와 동일한 대칭 RTT(`중앙값 8.90ms`, 편도 `~4.5ms`) 위에서 입력만 송신하고, 양쪽 모두 로컬 1프레임 예측(`~17ms`) + 서버 권위 리와인드 보정(상한 `150ms`)을 동등하게 적용받습니다.
+- **무중단 하이브리드 라우팅:** 친선방·연습·서버 부하 초과 시 기존 Phase 1 릴레이(`relay_server/server.mjs`)로 자동 폴백하고, **공정 1:1 듀얼 / 랭크전**은 Phase 2A 서울 헤드리스 권위 워커로 배정합니다.
+
+### 6.4 단계별 마이그레이션 로드맵 & 검증 관문
+
+| 단계 | 목표 및 핵심 구현 범위 | 선행 조건 / 완료 Gate |
+| :--- | :--- | :--- |
+| **Step 0 (현행 유지)** | AWS 서울 `emped-relay-seoul` (`$5/mo`) + `30Hz` 스냅샷 코얼레싱 + 게스트 예측/2클라 3D 본 QA 안정화 | `verify_guest_motion_and_net_sync.gd` + `verify_host_guest_visual_motion.gd` 전수 `PASS` |
+| **Step 1 (Phase 2A-1 · 서버 모드 분리, 1~2주)** | 1) `scripts/net_manager.gd`에 `AUTHORITY_MODE := DEDICATED_SERVER` 추가<br>2) 서버 전용 진입점(`server_match_host.gd`): 3D 메시/셰이더/VFX/오디오 노드 인스턴싱 스킵(순수 충돌·히트박스·타이머만 실행해 RAM ~40% 절감)<br>3) `relay_server/server.mjs`에 워커 풀 헬스체크·룸 배정 API 추가 | 신규 `tests/verify_dedicated_fairness.gd`: 양측 동일 `10ms` RTT 환경에서 **P1 vs P2 입력→판정 지연 편차 `<= 5ms`** · 동시 타격 상쇄(Trade) 대칭성 `PASS` |
+| **Step 2 (Phase 2A-2 · AWS 서울 파일럿 배포)** | Lightsail 서울 `2GB`→`4GB` Linux 인스턴스에 `Caddy WSS` + `Room Manager` + `Godot 4.7.2 Linux --headless` systemd 워커 풀 배포 (워커당 `2~4`룸 `SubViewport` 격리 + 메모리 상한 초과 시 룸 종료 후 자동 리사이클) | 서울 실서버 2클라 E2E 실측 RTT `<= 15ms`, 양측 프레임 드랍 0건, 4인 매치 30분 연속 무누수(`RSS` 안정) 확인 |
+| **Step 3 (Phase 2B · 상용 스케일업)** | 동시 매치 `50+` (동접 `200+`) 도달 시 ① ECS Fargate / EC2 Graviton(`c7g.large` 서울) 오토스케일링 또는 ② 프레임 데이터 JSON 기반 Go/Rust 60Hz 순수 수학 권위 틱 엔진 이식 + WebRTC DataChannel(비신뢰 UDP) 병행 도입 | 100 동시 매치 부하 테스트 `P99 Tick <= 8ms`, TCP Head-of-Line 지연 50% 이상 추가 단축 |
+
+### 6.5 AWS 서울 (`ap-northeast-2`) 월간 인프라 비용 추정표
+
+Phase 1 실측 4인 델타 스냅샷 대역폭은 **클라당 `~8.5 KB/s`** (4인 매치 양방향 합산 `~40 KB/s` ≈ **`144 MB/시간`**)이므로, 서울 Lightsail 기본 포함 트래픽(`1~4 TB/월`)만으로 **월 `7,000~27,000` 매치-시간**을 추가 과금 없이 소화합니다 *(초과 시 서울 `$0.13/GB`)*.
+
+| 단계 / 구성 | AWS 서울 (`ap-northeast-2`) 스펙 | 예상 수용량 (동시 매치 / 동접) | 월간 추정 비용 (USD) | 비고 |
+| :--- | :--- | :---: | :---: | :--- |
+| **Phase 1 (현행 릴레이)** | Lightsail Linux `512 MB` · `2 vCPU` · `1 TB` | 릴레이 `100+`방 *(판정: 호스트)* | **`$5 / mo`** | 현재 가동 중 (AWS Free 크레딧 + 월 `$10` Budgets 알람) |
+| **Phase 2A 파일럿 (최소 비용)** | Lightsail Linux `2 GB` · `2 vCPU` · `3 TB` | Godot 헤드리스 **`4~8` 매치 (`16~32` 동접)** | **`$12 / mo`** | 공동대표·초기 커뮤니티 공정 랭크전 즉시 실증 최적 |
+| **Phase 2A 소프트런칭** | Lightsail Linux `4 GB` · `2 vCPU` · `4 TB` | Godot 헤드리스 **`12~24` 매치 (`48~96` 동접)** | **`$24 / mo`** | 워커 풀 자동 리사이클 + 일반방 Phase 1 폴백 병행 |
+| **Phase 2B 상용 확장 (Go/Rust 전환)** | Lightsail `8 GB` (`$44`) 또는 EC2 `c7g.large/xlarge` 서울 Spot | Go/Rust 권위 **`100~300+` 매치 (`400~1,200+` 동접)** | **`$44 ~ $80 / mo`** | 매치당 서버 단가 `10×` 절감 + WebRTC DataChannel 확장 가능 |

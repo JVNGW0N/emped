@@ -17,6 +17,7 @@ signal peer_state_updated(peer_id: int, change: String, peers: Array)
 signal room_info_updated(room_info: Dictionary)
 signal host_migrated(new_host_id: int, new_host_name: String, am_i_host: bool)
 signal connection_state_changed(state: String)
+signal match_start_received(start_data: Dictionary)
 
 const LOCAL_RELAY_URL := "ws://127.0.0.1:8765"
 const PUBLIC_RELAY_URL := "wss://13-124-111-218.sslip.io"
@@ -145,6 +146,10 @@ var _rx_last_kf_req_ms: int = 0
 var _coalescing_batch: bool = false
 var _coalesced_snap_pkt: Dictionary = {}
 var _coalesced_snap_from: int = 0
+var _last_start_pkt: Dictionary = {}
+var _rx_match_started: bool = false
+var _rx_last_sync_req_ms: int = 0
+var _rx_sync_req_count: int = 0
 
 func _ready() -> void:
 	# Silently pre-warm Render public container on boot in interactive builds (skipped in headless QA)
@@ -390,6 +395,10 @@ func disconnect_room(emit_signal: bool = true) -> void:
 	ping_jitter_ms = 0.0
 	_last_room_rev = 0
 	_tx_snap_seq = 0
+	_last_start_pkt.clear()
+	_rx_match_started = false
+	_rx_last_sync_req_ms = 0
+	_rx_sync_req_count = 0
 	reset_snapshot_compression()
 	var had_room := (room_code != "")
 	room_code = ""
@@ -465,7 +474,61 @@ func update_room_settings(
 		payload["stage"] = stage
 	if in_game_val >= 0:
 		payload["in_game"] = (in_game_val != 0)
+		if in_game_val == 0:
+			_last_start_pkt.clear()
 	_send_raw(payload)
+
+func get_ready_summary() -> Dictionary:
+	var total := peers.size()
+	var guests := 0
+	var ready_guests := 0
+	var unready_names: Array[String] = []
+	for entry in peers:
+		if not (entry is Dictionary):
+			continue
+		var d: Dictionary = entry
+		if bool(d.get("is_host", false)):
+			continue
+		guests += 1
+		if bool(d.get("ready", false)):
+			ready_guests += 1
+		else:
+			var pname := str(d.get("name", "P%d" % int(d.get("peer_id", 0)))).strip_edges()
+			unready_names.append(pname if pname != "" else "게스트")
+	var unready_guests := guests - ready_guests
+	return {
+		"total": total,
+		"guests": guests,
+		"ready_guests": ready_guests,
+		"unready_guests": unready_guests,
+		"unready_names": unready_names,
+		"all_guests_ready": (unready_guests == 0),
+	}
+
+func _is_peer_in_start_roster(start_pkt: Dictionary, peer_id: int) -> bool:
+	if peer_id <= 0:
+		return false
+	var roster: Variant = start_pkt.get("roster", [])
+	if not (roster is Array):
+		return false
+	for entry in (roster as Array):
+		if entry is Dictionary and int((entry as Dictionary).get("peer_id", 0)) == peer_id:
+			return true
+	return false
+
+func _maybe_request_start_sync() -> void:
+	if not is_online() or is_host() or _rx_match_started:
+		return
+	if not bool(current_room_info.get("in_game", false)):
+		return
+	if _rx_sync_req_count >= 6:
+		return
+	var now_ms := Time.get_ticks_msec()
+	if now_ms - _rx_last_sync_req_ms < 450:
+		return
+	_rx_last_sync_req_ms = now_ms
+	_rx_sync_req_count += 1
+	send_to_host({"k": "_sync_start_req"})
 
 func send_ping() -> void:
 	if not is_socket_open():
@@ -616,6 +679,11 @@ func send_to_all(data: Dictionary) -> void:
 		return
 	if str(data.get("k", "")) == "start":
 		reset_snapshot_compression()
+		var start_out := data.duplicate(true)
+		start_out["force_sync"] = true
+		_last_start_pkt = start_out.duplicate(true)
+		_send_raw({"t": "relay", "to": 0, "data": start_out})
+		return
 	_send_raw({"t": "relay", "to": 0, "data": data})
 
 func send_to_host(data: Dictionary) -> void:
@@ -787,6 +855,10 @@ func _handle_socket_closed() -> void:
 	current_room_info = {}
 	my_ready = false
 	my_team = "NONE"
+	_last_start_pkt.clear()
+	_rx_match_started = false
+	_rx_last_sync_req_ms = 0
+	_rx_sync_req_count = 0
 	_set_connection_state("error")
 
 	var msg: String
@@ -866,6 +938,10 @@ func _handle_packet(raw: String) -> void:
 		"created":
 			reset_snapshot_compression()
 			_last_room_rev = 0
+			_last_start_pkt.clear()
+			_rx_match_started = false
+			_rx_last_sync_req_ms = 0
+			_rx_sync_req_count = 0
 			room_code = str(d.get("code", ""))
 			my_peer_id = int(d.get("peer_id", 1))
 			host_peer_id = int(d.get("host_id", my_peer_id))
@@ -881,6 +957,10 @@ func _handle_packet(raw: String) -> void:
 		"joined":
 			reset_snapshot_compression()
 			_last_room_rev = 0
+			_last_start_pkt.clear()
+			_rx_match_started = false
+			_rx_last_sync_req_ms = 0
+			_rx_sync_req_count = 0
 			room_code = str(d.get("code", ""))
 			my_peer_id = int(d.get("peer_id", 2))
 			host_peer_id = int(d.get("host_id", 1))
@@ -889,10 +969,12 @@ func _handle_packet(raw: String) -> void:
 			_accept_room_revision(info)
 			current_room_info = info if info is Dictionary else {}
 			_sync_my_peer_fields_from_peers()
-			status_changed.emit("방 '%s' 참가 완료! 방장 시작 대기 중..." % room_code)
+			status_changed.emit("방 '%s' 참가 완료! [준비 READY] 또는 방장 시작 시 자동 입장" % room_code)
 			room_joined.emit(room_code, my_peer_id, peers)
 			if not current_room_info.is_empty():
 				room_info_updated.emit(current_room_info)
+			if bool(current_room_info.get("in_game", false)) and not is_host():
+				_maybe_request_start_sync()
 		"peer_joined":
 			var info = d.get("room", {})
 			if not _accept_room_revision(info):
@@ -977,6 +1059,13 @@ func _handle_packet(raw: String) -> void:
 				return
 			if info is Dictionary and not info.is_empty():
 				current_room_info = info
+				if bool(current_room_info.get("in_game", false)):
+					if not is_host() and not _rx_match_started:
+						_maybe_request_start_sync()
+				else:
+					_rx_match_started = false
+					_rx_sync_req_count = 0
+					_last_start_pkt.clear()
 				room_info_updated.emit(current_room_info)
 			var p_list = d.get("peers", [])
 			if p_list is Array and not p_list.is_empty():
@@ -994,10 +1083,31 @@ func _handle_packet(raw: String) -> void:
 				if k_str == "_kf_req":
 					_tx_force_keyframe = true
 					return
+				if k_str == "_sync_start_req":
+					if is_host() and not _last_start_pkt.is_empty() and from_id > 0:
+						if _is_peer_in_start_roster(_last_start_pkt, from_id):
+							_tx_force_keyframe = true
+							send_to_peer(from_id, _last_start_pkt)
+						else:
+							send_to_peer(from_id, {"k": "_match_busy"})
+					return
+				if k_str == "_match_busy":
+					_rx_sync_req_count = 99
+					status_changed.emit("현재 대전이 진행 중입니다. 이번 판이 끝나면 방장 시작과 함께 자동 입장합니다!")
+					return
 				if k_str == "start":
 					_flush_coalesced_snap()
 					reset_snapshot_compression()
+					_rx_match_started = true
+					_rx_sync_req_count = 0
+					my_ready = true
+					status_changed.emit("방장이 대전을 시작했습니다! 전원 자동 동기화 입장 중...")
+					game_packet.emit(from_id, pkt_d)
+					match_start_received.emit(pkt_d)
+					return
 				elif k_str == "snap":
+					if not is_host() and not _rx_match_started and bool(current_room_info.get("in_game", false)):
+						_maybe_request_start_sync()
 					var unpacked = _decompress_inbound_snapshot(from_id, pkt_d)
 					if unpacked == null:
 						return
