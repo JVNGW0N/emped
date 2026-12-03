@@ -1,8 +1,23 @@
 {
   "version": 1,
-  "updated": "2026-12-03T21:59:00+09:00",
-  "slots": ["07:30", "12:30", "19:30"],
+  "updated": "2026-12-04T04:26:00+09:00",
+  "slots": [
+    "07:30",
+    "12:30",
+    "19:30"
+  ],
   "deliveries": [
+    {
+      "id": "2026-12-04-0730",
+      "date": "2026-12-04",
+      "slot": "07:30",
+      "status": "hold",
+      "title": "Mixamo 274클립 실모캡 · 평범이 C-C-C/X-X 완성 · 2클라 >15° 동기화 · IP 대청소 · 31/31 QA (/preview/ 반영)",
+      "summary": "Mixamo 274클립 실모캡 리타게팅(가짜 오버라이드 0%), 66ms RTT 2클라 본 회전(75.9°~117.1°), .pck 캐시버스팅, 외부 IP GLB 16종·JUST!·PVE 정화(Wave 3.2 4993c68), AX Pre-Flight Hook 영구 크론, 31/31 QA(P0=0·P2=0) 완료. 본선(/)은 Phase 3 바디 교체까지 HOLD 보호, /preview/ 안전 배포.",
+      "report": "./reports/2026-12-04-0730/",
+      "commit": "4993c68",
+      "auditor": "Mixamo 실모캡·2클라 동기화·캐시버스팅·IP/JUST 정화·31/31 QA(P0=0·P2=0) 전 항목 통과 및 /preview/ 안전(preview_safe=true). Phase 3 모듈형 아바타 본선 바디 교체 및 여성 v3 룩뎁 마감 전까지 공식 루트(/)는 REJECT(HOLD) 유지."
+    },
     {
       "id": "2026-12-03-2100",
       "date": "2026-12-03",

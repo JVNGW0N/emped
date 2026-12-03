@@ -1,9 +1,9 @@
 {
   "studio_name": "BioForge",
-  "sprint": "Sprint 44",
-  "version": "v0.44.0-w28",
-  "qa_status": "27/27 QA",
-  "perf_ms": "6.8ms (60fps)",
+  "sprint": "Sprint 45",
+  "version": "v0.45.0-mixamo",
+  "qa_status": "31/31 QA",
+  "perf_ms": "7.4ms (60fps)",
   "live_play_url": "../",
   "fallback_play_url": "https://emped-team.github.io/emped/",
   "repo_url": "https://github.com/emped-team/emped",
@@ -24,8 +24,30 @@
       "note": "Co-Founder Mirror"
     }
   ],
-  "updated_at": "2026-12-03 19:30 KST",
+  "updated_at": "2026-12-04 07:30 KST",
   "command_logs": [
+    {
+      "id": "S45-2346-0730",
+      "time": "07:30",
+      "sender": "임정혁 · 우정원 (CEO)",
+      "prompt": "스파게티 덧칠 중단! Mixamo 230+ 실모캡 리타게팅, 평범이 C-C-C/X-X 완성, 게스트 2클라 실렌더(>15°), .pck 캐시버스팅, 외부 IP·JUST! 대청소, AX Pre-Flight Hook 영구 크론까지 밤샘 풀가동!",
+      "director_reply": "archive/legacy-v1-full 백업 → Mixamo 274클립 실모캡(가짜 오버라이드 0%) → 66ms RTT 2클라 75.9°~117.1°·30fps MP4·.pck ?v=<sha> 버스팅 → 외부 IP GLB 16종·JUST!·PVE 정화(4993c68) → AX 05:30/18:00 크론 → 31/31 QA PASS & /preview/·/studio/ 반영 완료!",
+      "action": "work",
+      "target_desks": [
+        "0",
+        "1",
+        "4",
+        "6",
+        "7",
+        "9",
+        "12",
+        "13",
+        "15",
+        "17",
+        "ax"
+      ],
+      "source": "2346-overnight"
+    },
     {
       "id": "S42-W12B-06",
       "time": "18:10",
@@ -33,7 +55,14 @@
       "prompt": "지금 캐릭터들 색칠·색감이 약간 기계/플라스틱 같잖아. 디자인 팀 중에 색감팀 하나 붙여서 애니메이션 셀화 색감으로 살려주고, 외부 자문 AX Team 브릿지도 정식 등재하자!",
       "director_reply": "제16부서 [색감·룩뎁팀] 데뷔작 완료! 4대 재질 분리(천/피부 코랄 SSS/머리카락 엔젤링/금속)·손채색 원단 AO·색상 연동 잉크 외곽선·60-30-10 컬러 스크립트 적용 및 외부 자문 [AX Team] 오피스 합류!",
       "action": "work",
-      "target_desks": ["0", "5", "13", "14", "16", "ax"],
+      "target_desks": [
+        "0",
+        "5",
+        "13",
+        "14",
+        "16",
+        "ax"
+      ],
       "source": "wave12b-archive"
     },
     {
@@ -43,7 +72,13 @@
       "prompt": "홈페이지에서 타사 게임명 다 빼고 '당신이 원하는 영웅으로' 톤으로 리브랜딩! Wave 10 전투 깊이(SkillRegistry·MP=0·저스트 캔슬) 성과까지 반영하자.",
       "director_reply": "Wave 11C 브랜드 오리지널 리브랜딩 & Wave 10(15/15 QA) 성과 반영 완료! 금지 키워드 0건 검증 및 오피스 카드 전수 정화.",
       "action": "work",
-      "target_desks": ["0", "1", "10", "11", "14"],
+      "target_desks": [
+        "0",
+        "1",
+        "10",
+        "11",
+        "14"
+      ],
       "source": "wave11-archive"
     },
     {
@@ -53,7 +88,13 @@
       "prompt": "캐릭터 바디랑 기술 100% 분해하고, MP 0 시작·비전투 6초 감소·정면 100도 락온·저스트 캔슬 콤보 천장까지 QA로 못 박자!",
       "director_reply": "SkillRegistry 100% 분해 · MP=0 평타 수급/6초 차감 · 정면 100° 근접 락온 · 저스트(0.085s)/대시/점프 캔슬 & 연습장 콤보 HUD 완료!",
       "action": "work",
-      "target_desks": ["1", "7", "9", "10", "11"],
+      "target_desks": [
+        "1",
+        "7",
+        "9",
+        "10",
+        "11"
+      ],
       "source": "wave10-archive"
     },
     {
@@ -63,7 +104,13 @@
       "prompt": "웹 첫 실행 28초 멈춤 없애고 한글 ETA 로딩 띄우고, 11종 투사체 3D 리메이크에 60fps 영상·공유 아이디어함까지 올리자.",
       "director_reply": "Wave 9 무프리즈 WebGL2 부팅(화질 0% 저하) · 한글 3단계 ETA 셸 · 11종 3D/CC0 투사체 · 60fps 트레일러 & 공유 아이디어함 완비!",
       "action": "work",
-      "target_desks": ["4", "6", "8", "14", "15"],
+      "target_desks": [
+        "4",
+        "6",
+        "8",
+        "14",
+        "15"
+      ],
       "source": "wave9-archive"
     }
   ],
