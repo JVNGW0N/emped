@@ -8,6 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+const HOST = process.env.HOST || "0.0.0.0";
 const PORT = Number(process.env.PORT || 8765);
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I ambiguity
 const MAX_ROOM_SIZE = Math.max(2, Math.min(8, Number(process.env.MAX_ROOM_SIZE || 4)));
@@ -285,6 +286,7 @@ function roomSummary(room) {
     is_public: room.isPublic,
     in_game: room.inGame,
     stage: room.stage,
+    rev: room.rev || 1,
     created_at: room.createdAt,
   };
 }
@@ -315,6 +317,7 @@ function leaveRoom(peer) {
   if (!room) return;
 
   room.peers.delete(peer.id);
+  room.rev = (room.rev || 1) + 1;
 
   if (room.peers.size === 0) {
     rooms.delete(code);
@@ -437,6 +440,7 @@ function handleMessage(peer, rawText) {
       stage,
       hostId: 1,
       nextPeerId: 2,
+      rev: 1,
       createdAt: Date.now(),
       peers: new Map(),
     };
@@ -495,6 +499,7 @@ function handleMessage(peer, rawText) {
     peer.acc = clampNonNegInt(msg.acc, 0);
 
     room.peers.set(assignedId, peer);
+    room.rev = (room.rev || 1) + 1;
     const peers = peerListForRoom(room);
     const summary = roomSummary(room);
 
@@ -550,6 +555,7 @@ function handleMessage(peer, rawText) {
   // 6) READY toggle / set
   if (t === "ready") {
     peer.ready = msg.ready === undefined ? !peer.ready : Boolean(msg.ready);
+    room.rev = (room.rev || 1) + 1;
     const peers = peerListForRoom(room);
     broadcastRoom(room, {
       t: "peer_state",
@@ -567,6 +573,7 @@ function handleMessage(peer, rawText) {
     const teamInfo = normalizeTeam(msg.team);
     peer.team = teamInfo.team;
     peer.teamId = teamInfo.teamId;
+    room.rev = (room.rev || 1) + 1;
     const peers = peerListForRoom(room);
     broadcastRoom(room, {
       t: "peer_state",
@@ -584,6 +591,7 @@ function handleMessage(peer, rawText) {
   if (t === "loadout") {
     if (msg.style !== undefined) peer.style = clampNonNegInt(msg.style, peer.style);
     if (msg.acc !== undefined) peer.acc = clampNonNegInt(msg.acc, peer.acc);
+    room.rev = (room.rev || 1) + 1;
     const peers = peerListForRoom(room);
     broadcastRoom(room, {
       t: "peer_state",
@@ -644,6 +652,7 @@ function handleMessage(peer, rawText) {
     if (msg.is_public !== undefined) room.isPublic = Boolean(msg.is_public);
     if (msg.in_game !== undefined) room.inGame = Boolean(msg.in_game);
     if (msg.stage !== undefined) room.stage = clampNonNegInt(msg.stage, room.stage, 99);
+    room.rev = (room.rev || 1) + 1;
 
     broadcastRoom(room, {
       t: "room_updated",
@@ -974,6 +983,6 @@ server.on("upgrade", (req, socket) => {
   });
 });
 
-server.listen(PORT, "0.0.0.0", () => {
-  console.log(`EMPED Room-Code Relay listening on ws://0.0.0.0:${PORT}`);
+server.listen(PORT, HOST, () => {
+  console.log(`EMPED Room-Code Relay listening on ws://${HOST}:${PORT}`);
 });

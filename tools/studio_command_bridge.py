@@ -64,23 +64,19 @@ DEPT_LABELS: Dict[str, str] = {
     "17": "#17 예시콤보·실전검수",
 }
 
-# 2026-12-03 CEO Unlimited-Token Department-by-Model Routing (Hydrogen & 'pro' alias BANNED!)
-MODEL_OPUS_HIGH = "claude-opus-5-5-high"
-MODEL_NEON_XHIGH = "gemini-4-neon-xhigh"
+# 2026-12-03 CEO Gemini-4-Unlimited Routing (Carbon High + Neon XHigh; Opus auto-routing & Hydrogen/'pro' BANNED!)
 MODEL_CARBON_HIGH = "gemini-4-carbon-high"
+MODEL_NEON_XHIGH = "gemini-4-neon-xhigh"
 
-OPUS_CRITICAL_DESKS = {"1", "7", "11", "17"}
-CARBON_ARCH_DESKS = {"4"}
-CARBON_ARCH_KEYWORDS = ("아키텍처", "구조 대개편", "대수술", "리팩토링", "architecture", "3d 구조")
+CARBON_CRITICAL_DESKS = {"1", "4", "7", "11", "17"}
+CARBON_ARCH_KEYWORDS = ("아키텍처", "구조 대개편", "대수술", "리팩토링", "architecture", "3d 구조", "감사관", "audit")
 
 
 def resolve_worker_model(target_desks: List[str], prompt: str = "") -> str:
-    """Selects exact server-verified Antigravity model ID (NEVER 'pro' alias or Hydrogen!)."""
+    """Selects exact server-verified Gemini 4 model ID (NEVER Opus auto, Hydrogen, or 'pro' alias!)."""
     desk_set = {str(d) for d in target_desks}
-    if desk_set & OPUS_CRITICAL_DESKS:
-        return MODEL_OPUS_HIGH
     low_p = (prompt or "").lower()
-    if (desk_set & CARBON_ARCH_DESKS) or any(kw in low_p for kw in CARBON_ARCH_KEYWORDS):
+    if (desk_set & CARBON_CRITICAL_DESKS) or any(kw in low_p for kw in CARBON_ARCH_KEYWORDS):
         return MODEL_CARBON_HIGH
     return MODEL_NEON_XHIGH
 
@@ -761,15 +757,16 @@ def run_self_test(repo_root: Path) -> int:
                 assert "10" in disp_json.get("target_desks", [])
             print(f"[PASS] 5. /api/dispatch dry_run OK (target_desks={disp_json['target_desks']})")
 
-            # 6) 경로 탈출 차단 검증 + 무제한 토큰 부서별 모델 라우팅 검증 (Hydrogen/pro 금지!)
-            assert resolve_worker_model(["1"], "전투 콤보 수정") == MODEL_OPUS_HIGH
-            assert resolve_worker_model(["7"], "리깅 모션 수정") == MODEL_OPUS_HIGH
-            assert resolve_worker_model(["11"], "키난타 버그 수정") == MODEL_OPUS_HIGH
-            assert resolve_worker_model(["17"], "실전검수 피격 확인") == MODEL_OPUS_HIGH
+            # 6) 경로 탈출 차단 검증 + Gemini 4 무제한 투톱 부서별 모델 라우팅 검증 (Opus 자동배정/Hydrogen/pro 금지!)
+            assert resolve_worker_model(["1"], "전투 콤보 수정") == MODEL_CARBON_HIGH
+            assert resolve_worker_model(["7"], "리깅 모션 수정") == MODEL_CARBON_HIGH
+            assert resolve_worker_model(["11"], "키난타 버그 수정") == MODEL_CARBON_HIGH
+            assert resolve_worker_model(["17"], "실전검수 피격 확인") == MODEL_CARBON_HIGH
             assert resolve_worker_model(["4"], "3D 모델 구조 대개편") == MODEL_CARBON_HIGH
+            assert resolve_worker_model(["9"], "납품 감사관 검수") == MODEL_CARBON_HIGH
             assert resolve_worker_model(["9"], "로비 UI 배포") == MODEL_NEON_XHIGH
             assert resolve_worker_model(["6"], "VFX 개선") == MODEL_NEON_XHIGH
-            print(f"[PASS] 6A. Unlimited-token model routing verified (Opus={MODEL_OPUS_HIGH}, Neon={MODEL_NEON_XHIGH}, Carbon={MODEL_CARBON_HIGH})")
+            print(f"[PASS] 6A. Gemini-4-unlimited routing verified (Carbon={MODEL_CARBON_HIGH}, Neon={MODEL_NEON_XHIGH}, Opus=OFF)")
             try:
                 urllib.request.urlopen(f"{base_url}/../tools/studio_command_bridge.py", timeout=2.0)
                 print("[FAIL] Path traversal was not blocked!", file=sys.stderr)

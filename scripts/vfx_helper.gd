@@ -1168,6 +1168,8 @@ static func spawn_burst(
 	end_scale: float = 2.4,
 	duration: float = 0.24
 ) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_GENERIC_BURST_ORB", VfxQualityFlags.ENABLE_GENERIC_BURST_ORB):
+		return
 	if not _can_spawn_vfx(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -1284,6 +1286,8 @@ static func spawn_web_sparks(
 	lifetime: float = 0.30,
 	particle_size: float = 0.075
 ) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_WEB_SPARK_STICKS", VfxQualityFlags.ENABLE_WEB_SPARK_STICKS):
+		return
 	if not _can_spawn_vfx(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -1336,6 +1340,8 @@ static func spawn_gpu_particles(
 	lifetime: float = 0.30,
 	particle_size: float = 0.075
 ) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_GPU_CUBE_PARTICLES", VfxQualityFlags.ENABLE_GPU_CUBE_PARTICLES):
+		return
 	if _is_headless() or not _can_spawn_vfx(parent):
 		return
 	if OS.has_feature("web"):
@@ -1454,6 +1460,8 @@ static func spawn_hit_sparks(
 	duration: float = 0.22,
 	hit_dir: Vector3 = Vector3.ZERO
 ) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_ANIME_HIT_STARBURST", VfxQualityFlags.ENABLE_ANIME_HIT_STARBURST):
+		return
 	if parent == null or not is_instance_valid(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -1468,19 +1476,26 @@ static func spawn_hit_sparks(
 	var sparks: Array = entry["sparks"]
 	var spark_meshes: Array = entry["spark_meshes"]
 
-	# Compact razor cross-lens flare (no giant 8-petal daisy!)
-	var flare_size := clampf(spread * 0.34, 0.56, 1.18)
+	var show_clutter := VfxQualityFlags.is_enabled("ENABLE_CLUTTER_SUBLAYERS", VfxQualityFlags.ENABLE_CLUTTER_SUBLAYERS)
+
+	# Bold ink-outlined anime impact starburst (procedural hard-cel when clutter OFF!)
+	var flare_size := clampf(spread * (0.34 if show_clutter else 0.44), 0.62, 1.38)
 	var has_dir := hit_dir.length_squared() > 0.0001
 	var spin0 := atan2(hit_dir.y, hit_dir.x) if has_dir else randf_range(-PI, PI)
 	entry["spin0"] = spin0
-	entry["star1_start"] = 0.28 * flare_size
-	entry["star1_end"] = 0.96 * flare_size
+	entry["star1_start"] = 0.34 * flare_size
+	entry["star1_end"] = 1.04 * flare_size
 	star.scale = Vector3.ONE * float(entry["star1_start"])
+	smat.set_shader_parameter("use_vfx_tex", 1.0 if show_clutter else 0.0)
+	smat.set_shader_parameter("tex_only", 0.0)
 	smat.set_shader_parameter("primary_color", color)
+	smat.set_shader_parameter("secondary_color", color.darkened(0.35))
+	smat.set_shader_parameter("use_secondary", 1.0)
+	smat.set_shader_parameter("ink_color", Color(0.04, 0.02, 0.06, 1.0))
 	smat.set_shader_parameter("progress", 0.0)
 	smat.set_shader_parameter("spin_angle", spin0)
 
-	var use_star2 := (count >= 9)
+	var use_star2 := show_clutter and (count >= 9)
 	entry["has_star2"] = use_star2
 	star2.visible = use_star2
 	if use_star2:
@@ -1497,7 +1512,7 @@ static func spawn_hit_sparks(
 	mat_odd.albedo_color = Color(color.r, color.g, color.b, 0.86)
 	mat_odd.emission = color
 
-	var spark_count := mini(count, 7)
+	var spark_count := mini(count, 7 if show_clutter else 4)
 	if _count_active_vfx(parent) >= MAX_ACTIVE_VFX:
 		spark_count = mini(spark_count, 3)
 	entry["spark_count"] = spark_count
@@ -1568,6 +1583,8 @@ static func spawn_shockwave_ring(
 	duration: float = 0.26,
 	hit_dir: Vector3 = Vector3.UP
 ) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_SHOCKWAVE_WHEEL_RING", VfxQualityFlags.ENABLE_SHOCKWAVE_WHEEL_RING):
+		return
 	if not _can_spawn_vfx(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -1627,6 +1644,8 @@ static func spawn_slash_arc_exact(
 	element_id: String = "martial_impact"
 ) -> void:
 	# _get_slash_ribbon_mesh outer_r == 1.34; target_end_scale = target_radius / 1.34
+	if not VfxQualityFlags.is_enabled("ENABLE_ANIME_SLASH_ARCS", VfxQualityFlags.ENABLE_ANIME_SLASH_ARCS):
+		return
 	if not _can_spawn_vfx(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -1680,6 +1699,8 @@ static func spawn_slash_arc_exact(
 	arc2.scale = Vector3(end_s * 0.42, 1.0, end_s * 0.42)
 	arc2.rotation_degrees = Vector3(0.0, -70.0, 5.0)
 
+	var show_glint := VfxQualityFlags.is_enabled("ENABLE_CLUTTER_SUBLAYERS", VfxQualityFlags.ENABLE_CLUTTER_SUBLAYERS)
+	glint.visible = show_glint
 	gmat.set_shader_parameter("primary_color", core)
 	gmat.set_shader_parameter("secondary_color", pri)
 	gmat.set_shader_parameter("progress", 0.0)
@@ -1728,6 +1749,8 @@ static func _create_dust_entry() -> Dictionary:
 	return { "puff": puff, "mat": mat }
 
 static func spawn_dust(parent: Node, world_pos: Vector3, count: int = 3) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_ANIME_CEL_DUST", VfxQualityFlags.ENABLE_ANIME_CEL_DUST):
+		return
 	if parent == null or not is_instance_valid(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -1758,6 +1781,8 @@ static func spawn_dust(parent: Node, world_pos: Vector3, count: int = 3) -> void
 		tw.chain().tween_callback(Callable(VfxHelper, "_recycle_parked_entry").bind(puff, _pool_dust, entry, 24))
 
 static func spawn_damage_popup(parent: Node, world_pos: Vector3, text: String, color: Color = Color(1.0, 0.92, 0.25)) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_COMBAT_TEXT_POPUPS", VfxQualityFlags.ENABLE_COMBAT_TEXT_POPUPS):
+		return
 	if parent == null:
 		return
 	var lbl := Label3D.new()
@@ -1810,6 +1835,8 @@ static func spawn_slash_arc(
 	duration: float = 0.20,
 	tilt_deg: float = 14.0
 ) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_ANIME_SLASH_ARCS", VfxQualityFlags.ENABLE_ANIME_SLASH_ARCS):
+		return
 	if parent == null or not is_instance_valid(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -1853,6 +1880,7 @@ static func spawn_slash_arc(
 	arc2.scale = Vector3(base_rad * 0.48, 1.0, base_rad * 0.48)
 	arc2.rotation_degrees = Vector3(0.0, -68.0, 4.0)
 
+	glint.visible = VfxQualityFlags.is_enabled("ENABLE_CLUTTER_SUBLAYERS", VfxQualityFlags.ENABLE_CLUTTER_SUBLAYERS)
 	gmat.set_shader_parameter("primary_color", hot_core)
 	gmat.set_shader_parameter("secondary_color", color)
 	gmat.set_shader_parameter("progress", 0.0)
@@ -1883,6 +1911,8 @@ static func _create_afterimage_entry() -> Dictionary:
 	return { "mi": mi, "mat": mat }
 
 static func spawn_afterimage(parent: Node, world_pos: Vector3, radius: float, height: float, color: Color, yaw: float = 0.0, tilt_x: float = 0.35) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_CAPSULE_AFTERIMAGE", VfxQualityFlags.ENABLE_CAPSULE_AFTERIMAGE):
+		return
 	if parent == null:
 		return
 	_ensure_pool_janitor(parent)
@@ -1933,6 +1963,8 @@ static func spawn_dash_ghost(
 	scale_vec: Vector3 = Vector3.ONE,
 	duration: float = 0.20
 ) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_PRIMITIVE_DASH_GHOST", VfxQualityFlags.ENABLE_PRIMITIVE_DASH_GHOST):
+		return
 	if not _can_spawn_vfx(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -1963,8 +1995,10 @@ static func spawn_dash_ghost(
 static func spawn_anime_impact_frame(
 	parent: Node,
 	accent_color: Color = Color(1.0, 0.92, 0.35),
-	duration: float = 0.065
+	duration: float = 0.042
 ) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_IMPACT_FRAME_AND_SPEEDLINES", VfxQualityFlags.ENABLE_IMPACT_FRAME_AND_SPEEDLINES):
+		return
 	if _is_headless() or parent == null or not is_instance_valid(parent):
 		return
 	var tree := parent.get_tree()
@@ -2001,7 +2035,7 @@ static func spawn_anime_impact_frame(
 	if _impact_overlay_tween != null and _impact_overlay_tween.is_valid():
 		_impact_overlay_tween.kill()
 
-	var dur := maxf(0.03, duration)
+	var dur := clampf(duration, 0.025, 0.055)
 	_impact_overlay_mat.set_shader_parameter("accent_color", accent_color)
 	_impact_overlay_mat.set_shader_parameter("impact_mode", 1)
 	_impact_overlay_mat.set_shader_parameter("flash_alpha", 0.92)
@@ -2037,6 +2071,8 @@ static func spawn_anime_impact_frame(
 	)
 
 static func spawn_foot_dust(parent: Node, world_pos: Vector3, color: Color = Color(0.84, 0.82, 0.78)) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_ANIME_CEL_DUST", VfxQualityFlags.ENABLE_ANIME_CEL_DUST):
+		return
 	if parent == null or not is_instance_valid(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -2069,6 +2105,8 @@ static func spawn_foot_dust(parent: Node, world_pos: Vector3, color: Color = Col
 		tween.chain().tween_callback(Callable(VfxHelper, "_recycle_parked_entry").bind(mesh_inst, _pool_dust, entry, 24))
 
 static func spawn_floating_text(parent: Node, world_pos: Vector3, text: String, color: Color = Color(1.0, 0.3, 0.2), duration: float = 1.35) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_COMBAT_TEXT_POPUPS", VfxQualityFlags.ENABLE_COMBAT_TEXT_POPUPS):
+		return
 	if parent == null:
 		return
 	var lbl := Label3D.new()
@@ -2091,6 +2129,8 @@ static func spawn_floating_text(parent: Node, world_pos: Vector3, text: String, 
 # --- Dedicated One Piece & Naruto 3D Signature VFX ---
 
 static func spawn_rubber_arm(parent: Node, origin: Vector3, dir: Vector3, max_len: float = 8.0, fist_radius: float = 0.42, duration: float = 0.28) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_PRIMITIVE_RUBBER_ARM", VfxQualityFlags.ENABLE_PRIMITIVE_RUBBER_ARM):
+		return
 	if parent == null:
 		return
 	var flat_d := Vector3(dir.x, 0.0, dir.z)
@@ -2151,6 +2191,8 @@ static func _create_gatling_fist_entry() -> Dictionary:
 	return { "mi": mi, "mat": mat }
 
 static func spawn_gatling_fists(parent: Node, origin: Vector3, dir: Vector3, count: int = 8, reach: float = 4.6) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_GATLING_BUBBLE_FISTS", VfxQualityFlags.ENABLE_GATLING_BUBBLE_FISTS):
+		return
 	if parent == null or not is_instance_valid(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -2207,6 +2249,8 @@ static func _create_lightning_bolt_entry() -> Dictionary:
 	}
 
 static func spawn_lightning_bolt(parent: Node, start_pos: Vector3, end_pos: Vector3, color: Color = Color(0.35, 0.88, 1.0), segments: int = 7, duration: float = 0.28) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_ANIME_HAKI_AND_LIGHTNING", VfxQualityFlags.ENABLE_ANIME_HAKI_AND_LIGHTNING):
+		return
 	if parent == null or not is_instance_valid(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -2252,6 +2296,9 @@ static func spawn_lightning_bolt(parent: Node, start_pos: Vector3, end_pos: Vect
 	]
 	fork_mi.mesh = _build_crossed_ribbon_mesh(fork_pts, bolt_w * 0.62)
 
+	var show_sparks := VfxQualityFlags.is_enabled("ENABLE_CLUTTER_SUBLAYERS", VfxQualityFlags.ENABLE_CLUTTER_SUBLAYERS)
+	end_spark.visible = show_sparks
+	start_spark.visible = show_sparks
 	end_smat.set_shader_parameter("primary_color", color.lightened(0.28))
 	end_smat.set_shader_parameter("secondary_color", color.darkened(0.35))
 	end_smat.set_shader_parameter("progress", 0.0)
@@ -2263,6 +2310,8 @@ static func spawn_lightning_bolt(parent: Node, start_pos: Vector3, end_pos: Vect
 	start_smat.set_shader_parameter("progress", 0.0)
 	start_spark.position = start_pos
 	start_spark.scale = Vector3.ONE * clampf(span_len * 0.16, 0.60, 1.25)
+	if not show_sparks:
+		spawn_hit_sparks(parent, end_pos, color, 6, 1.8, minf(duration, 0.20), Vector3.UP)
 
 	var dur := maxf(0.12, duration)
 	var tw := root.create_tween()
@@ -2292,6 +2341,8 @@ static func _create_shadow_clone_entry() -> Dictionary:
 	return { "root": clone, "bmat": bmat }
 
 static func spawn_shadow_clone_rush(parent: Node, start_pos: Vector3, target_pos: Vector3, body_color: Color = Color(0.28, 0.80, 1.0)) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_SNOWMAN_SHADOW_CLONE", VfxQualityFlags.ENABLE_SNOWMAN_SHADOW_CLONE):
+		return
 	if parent == null or not is_instance_valid(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -2389,6 +2440,8 @@ static func _create_flame_pillar_entry() -> Dictionary:
 	}
 
 static func spawn_flame_pillar(parent: Node, base_pos: Vector3, height: float = 5.5, radius: float = 1.6, color: Color = Color(1.0, 0.36, 0.08), duration: float = 0.45) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_BLURRY_FLAME_PILLAR", VfxQualityFlags.ENABLE_BLURRY_FLAME_PILLAR):
+		return
 	if not _can_spawn_vfx(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -2497,6 +2550,8 @@ static func _create_energy_dome_entry() -> Dictionary:
 	return { "root": root, "dmat": dmat, "rmat1": rmat1, "rmat2": rmat2 }
 
 static func spawn_energy_dome(parent: Node, center_pos: Vector3, max_radius: float = 3.8, color: Color = Color(0.40, 0.90, 1.0), duration: float = 0.55) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_NOISY_ENERGY_DOME", VfxQualityFlags.ENABLE_NOISY_ENERGY_DOME):
+		return
 	if parent == null or not is_instance_valid(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -2574,6 +2629,8 @@ static func _create_magma_fist_entry() -> Dictionary:
 	return { "root": root, "mat": mat, "jet_mat": jet_mat, "fist_piv": fist_piv, "trail_piv": trail_piv, "trail": trail }
 
 static func spawn_magma_fist(parent: Node, origin: Vector3, dir: Vector3, length: float = 7.5, radius: float = 0.72, duration: float = 0.44) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_BLOCKY_MAGMA_FIST", VfxQualityFlags.ENABLE_BLOCKY_MAGMA_FIST):
+		return
 	if parent == null or not is_instance_valid(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -2628,6 +2685,8 @@ static func _create_magma_meteor_entry() -> Dictionary:
 	return { "root": root, "mat": mat, "sheath_mat": sheath_mat }
 
 static func spawn_magma_meteor(parent: Node, target_pos: Vector3) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_PRIMITIVE_MAGMA_METEOR", VfxQualityFlags.ENABLE_PRIMITIVE_MAGMA_METEOR):
+		return
 	if parent == null or not is_instance_valid(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -2679,9 +2738,11 @@ static func _create_ice_prison_entry() -> Dictionary:
 	glint.position = Vector3(0.0, 1.85, 0.0)
 	glint.scale = Vector3.ONE * 1.15
 	root.add_child(glint)
-	return { "root": root, "mat": mat, "shards": shards, "glint_mat": glint_mat }
+	return { "root": root, "mat": mat, "shards": shards, "glint_mat": glint_mat, "glint": glint }
 
 static func spawn_ice_prison(parent: Node, target_pos: Vector3, duration: float = 1.8) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_ANIME_ICE_CRYSTALS", VfxQualityFlags.ENABLE_ANIME_ICE_CRYSTALS):
+		return
 	if parent == null or not is_instance_valid(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -2690,6 +2751,8 @@ static func spawn_ice_prison(parent: Node, target_pos: Vector3, duration: float 
 	var mat: ShaderMaterial = entry["mat"]
 	var shards: Array = entry["shards"]
 	var glint_mat: ShaderMaterial = entry["glint_mat"]
+	var glint: MeshInstance3D = entry["glint"]
+	glint.visible = VfxQualityFlags.is_enabled("ENABLE_CLUTTER_SUBLAYERS", VfxQualityFlags.ENABLE_CLUTTER_SUBLAYERS)
 
 	mat.set_shader_parameter("dissolve", 0.0)
 	glint_mat.set_shader_parameter("progress", 0.0)
@@ -2758,6 +2821,8 @@ static func _create_ice_spikes_entry() -> Dictionary:
 	}
 
 static func spawn_ice_spikes(parent: Node, center: Vector3, count: int = 12, radius: float = 4.2, duration: float = 0.65) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_ANIME_ICE_CRYSTALS", VfxQualityFlags.ENABLE_ANIME_ICE_CRYSTALS):
+		return
 	if not _can_spawn_vfx(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -2805,17 +2870,21 @@ static func spawn_ice_spikes(parent: Node, center: Vector3, count: int = 12, rad
 			sp.rotation_degrees = Vector3(sin(ang) * tilt, rad_to_deg(ang) + randf_range(-20, 20), -cos(ang) * tilt)
 			sp.scale = Vector3(w, h, w)
 
+	var show_clutter := VfxQualityFlags.is_enabled("ENABLE_CLUTTER_SUBLAYERS", VfxQualityFlags.ENABLE_CLUTTER_SUBLAYERS)
+	card.visible = show_clutter
 	card.position = Vector3(0.0, 0.95, 0.0)
 	card.scale = Vector3(radius * 0.84, 1.78, radius * 0.84)
 
 	for j in glints.size():
 		var gl: MeshInstance3D = glints[j]
+		gl.visible = show_clutter
 		var ga := float(j) * (TAU / 3.0) + randf_range(-0.3, 0.3)
 		gl.position = Vector3(cos(ga) * radius * 0.48, randf_range(1.4, 2.8), sin(ga) * radius * 0.48)
 		gl.scale = Vector3.ONE * randf_range(0.85, 1.35)
 
 	for m in mists.size():
 		var pm: MeshInstance3D = mists[m]
+		pm.visible = show_clutter
 		var side := -1.0 if m == 0 else 1.0
 		pm.position = Vector3(side * radius * 0.42, 0.25, randf_range(-0.4, 0.4))
 		pm.scale = Vector3(radius * 0.42, 0.32, radius * 0.42)
@@ -2855,6 +2924,8 @@ static func _create_light_beam_entry() -> Dictionary:
 	return { "root": root, "mat": mat, "core_mat": core_mat, "outer": outer, "core": core, "star_mat": star_mat, "muz_glint": muz_glint }
 
 static func spawn_light_beam(parent: Node, start_pos: Vector3, end_pos: Vector3, radius: float = 0.24, duration: float = 0.28) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_CYLINDER_BEAMS", VfxQualityFlags.ENABLE_CYLINDER_BEAMS):
+		return
 	if parent == null or not is_instance_valid(parent):
 		return
 	var d := start_pos.distance_to(end_pos)
@@ -2935,6 +3006,8 @@ static func _create_haki_entry() -> Dictionary:
 	}
 
 static func spawn_haki_lightning(parent: Node, origin: Vector3, radius: float = 3.2, bolts: int = 6, duration: float = 0.34, tint_color: Color = Color(-1.0, 0.0, 0.0)) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_ANIME_HAKI_AND_LIGHTNING", VfxQualityFlags.ENABLE_ANIME_HAKI_AND_LIGHTNING):
+		return
 	if not _can_spawn_vfx(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -2987,10 +3060,13 @@ static func spawn_haki_lightning(parent: Node, origin: Vector3, radius: float = 
 		bolt.rotation = Vector3(randf_range(-0.28, 0.28), -ang, randf_range(-0.22, 0.22))
 		bolt.scale = Vector3(reach, peak_y, reach)
 
+	var show_haki_clutter := VfxQualityFlags.is_enabled("ENABLE_CLUTTER_SUBLAYERS", VfxQualityFlags.ENABLE_CLUTTER_SUBLAYERS)
+	spark_card.visible = show_haki_clutter
 	spark_card.scale = Vector3(radius * 1.45, maxf(1.2, radius * 0.92), radius * 1.45)
 	spark_card.rotation_degrees = Vector3(0.0, randf_range(-35.0, 35.0), 0.0)
 
 	var star_sz := clampf(radius * 0.36, 0.65, 1.35)
+	core_star.visible = show_haki_clutter
 	core_star.scale = Vector3.ONE * star_sz
 
 	spawn_shockwave_ring_exact(parent, origin + Vector3(0.0, 0.15, 0.0), ring_col, radius, duration * 0.85)
@@ -3021,6 +3097,8 @@ static func _create_decal_entry() -> Dictionary:
 	return { "mi": mi, "mat": mat }
 
 static func spawn_ground_telegraph(parent: Node, world_pos: Vector3, radius: float = 3.5, color: Color = Color(0.90, 0.30, 0.20), duration: float = 0.25) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_PVE_TELEGRAPHS", VfxQualityFlags.ENABLE_PVE_TELEGRAPHS):
+		return
 	if parent == null:
 		return
 	_ensure_pool_janitor(parent)
@@ -3237,6 +3315,10 @@ static func spawn_boss_enrage_windup(parent: Node, origin: Vector3, radius: floa
 	hmat.set_shader_parameter("dissolve", 0.0)
 	halo_mat.albedo_color = Color(gold.r, gold.g, gold.b, 0.86)
 	halo_mat.emission = gold
+	var show_enrage_cyl := VfxQualityFlags.is_enabled("ENABLE_BOSS_ENRAGE_GLASS_CYLINDER", VfxQualityFlags.ENABLE_BOSS_ENRAGE_GLASS_CYLINDER)
+	(entry["pillar_cyl"] as MeshInstance3D).visible = show_enrage_cyl
+	(entry["spiral_piv"] as Node3D).visible = show_enrage_cyl
+	(entry["halo_ring"] as MeshInstance3D).visible = show_enrage_cyl
 
 	if root.get_parent() != parent:
 		if root.get_parent() != null:
@@ -3294,11 +3376,15 @@ static func spawn_counter_break_burst(parent: Node, pos: Vector3) -> void:
 		return
 	var gold := Color(1.0, 0.88, 0.20)
 	spawn_burst(parent, pos + Vector3(0.0, 1.0, 0.0), gold, 0.45, 4.4, 0.32)
-	spawn_hit_sparks(parent, pos + Vector3(0.0, 1.1, 0.0), gold, 18, 3.6, 0.28)
+	spawn_hit_sparks(parent, pos + Vector3(0.0, 1.1, 0.0), gold, 18, 3.4, 0.26)
+	spawn_slash_arc_exact(parent, pos + Vector3(0.0, 1.05, 0.0), Vector3.RIGHT, gold, 2.6, 0.24, 34.0, "lightning_haki")
+	spawn_slash_arc_exact(parent, pos + Vector3(0.0, 1.05, 0.0), Vector3.LEFT, gold, 2.6, 0.24, -34.0, "lightning_haki")
 	spawn_shockwave_ring(parent, pos + Vector3(0.0, 0.18, 0.0), gold, 0.45, 5.8, 0.34)
 	spawn_floating_text(parent, pos + Vector3(0.0, 2.85, 0.0), "COUNTER BREAK!!", Color(1.0, 0.92, 0.24), 1.55)
 
 static func spawn_floor_decal(parent: Node, world_pos: Vector3, radius: float = 3.5, kind: String = "magma", duration: float = 2.4, custom_color: Color = Color(-1.0, 0.0, 0.0)) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_ANIME_GROUND_DECALS", VfxQualityFlags.ENABLE_ANIME_GROUND_DECALS):
+		return
 	if parent == null:
 		return
 	var k := kind.to_lower()
@@ -3452,6 +3538,8 @@ static func spawn_double_shell_orb(
 	shell_col: Color = Color(0.28, 0.86, 1.0),
 	duration: float = 0.55
 ) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_BLURRY_ENERGY_ORBS", VfxQualityFlags.ENABLE_BLURRY_ENERGY_ORBS):
+		return
 	if not _can_spawn_vfx(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -3607,6 +3695,8 @@ static func spawn_final_spark_beam(
 	color: Color = Color(1.0, 0.92, 0.35),
 	duration: float = 0.42
 ) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_CYLINDER_BEAMS", VfxQualityFlags.ENABLE_CYLINDER_BEAMS):
+		return
 	if not _can_spawn_vfx(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -3709,9 +3799,11 @@ static func _create_room_dome_entry() -> Dictionary:
 	var mer_ring := _make_vfx_mesh(_get_unit_torus_thin(), ring_mat)
 	mer_ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	root.add_child(mer_ring)
-	return { "root": root, "dmat": dmat, "seal_mat": seal_mat, "ring_mat": ring_mat, "mer_ring": mer_ring }
+	return { "root": root, "dmat": dmat, "seal_mat": seal_mat, "ring_mat": ring_mat, "eq_seal": eq_seal, "eq_ring": eq_ring, "mer_ring": mer_ring }
 
 static func spawn_room_dome(parent: Node, center_pos: Vector3, max_radius: float = 5.4, duration: float = 0.72) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_ANIME_ROOM_DOME", VfxQualityFlags.ENABLE_ANIME_ROOM_DOME):
+		return
 	if not _can_spawn_vfx(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -3723,7 +3815,13 @@ static func spawn_room_dome(parent: Node, center_pos: Vector3, max_radius: float
 	var dmat: ShaderMaterial = entry["dmat"]
 	var seal_mat: ShaderMaterial = entry["seal_mat"]
 	var ring_mat: StandardMaterial3D = entry["ring_mat"]
+	var eq_seal: MeshInstance3D = entry["eq_seal"]
+	var eq_ring: MeshInstance3D = entry["eq_ring"]
 	var mer_ring: MeshInstance3D = entry["mer_ring"]
+	var show_clutter := VfxQualityFlags.is_enabled("ENABLE_CLUTTER_SUBLAYERS", VfxQualityFlags.ENABLE_CLUTTER_SUBLAYERS)
+	eq_seal.visible = show_clutter
+	eq_ring.visible = show_clutter
+	mer_ring.visible = show_clutter
 
 	dmat.set_shader_parameter("dissolve", 0.0)
 	seal_mat.set_shader_parameter("progress", 0.0)
@@ -3780,6 +3878,8 @@ static func _create_black_flames_entry() -> Dictionary:
 	}
 
 static func spawn_black_flames(parent: Node, center_pos: Vector3, radius: float = 3.0, duration: float = 1.6) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_ANIME_BLACK_FLAMES", VfxQualityFlags.ENABLE_ANIME_BLACK_FLAMES):
+		return
 	if not _can_spawn_vfx(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -3885,20 +3985,24 @@ static func _create_tornado_entry() -> Dictionary:
 
 	var cmat := _make_cel_smoke_mat(Color(0.80, 0.84, 0.80), Color(0.46, 0.50, 0.52), Color(0.92, 0.92, 0.88), 0.06)
 	var puff_mesh := _get_unit_sphere()
+	var puffs: Array[MeshInstance3D] = []
 	for j in 3:
 		var ang := (TAU / 3.0) * float(j)
 		var puff := _make_vfx_mesh(puff_mesh, cmat)
 		puff.position = Vector3(cos(ang) * 0.88, 0.12, sin(ang) * 0.88)
 		puff.scale = Vector3(0.72, 0.24, 0.72)
 		spin_pivot.add_child(puff)
+		puffs.append(puff)
 
 	return {
 		"root": root,
 		"spin_pivot": spin_pivot,
+		"funnel": funnel,
 		"fmat": fmat,
 		"swirl_mat": swirl_mat,
 		"swirls": swirls,
 		"smat": smat,
+		"puffs": puffs,
 		"cmat": cmat,
 	}
 
@@ -3910,6 +4014,8 @@ static func spawn_tornado_vortex(
 	color: Color = Color(0.35, 0.94, 1.0),
 	duration: float = 0.55
 ) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_ANIME_WIND_BLADES", VfxQualityFlags.ENABLE_ANIME_WIND_BLADES):
+		return
 	if not _can_spawn_vfx(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -3922,10 +4028,19 @@ static func spawn_tornado_vortex(
 	var entry: Dictionary = _pop_pool_entry(_pool_tornado, "root", Callable(VfxHelper, "_create_tornado_entry"))
 	var root: Node3D = entry["root"]
 	var spin_pivot: Node3D = entry["spin_pivot"]
+	var funnel: MeshInstance3D = entry["funnel"]
 	var fmat: ShaderMaterial = entry["fmat"]
 	var swirl_mat: ShaderMaterial = entry["swirl_mat"]
+	var swirls: Array = entry["swirls"]
 	var smat: ShaderMaterial = entry["smat"]
+	var puffs: Array = entry["puffs"]
 	var cmat: ShaderMaterial = entry["cmat"]
+	var show_clutter := VfxQualityFlags.is_enabled("ENABLE_CLUTTER_SUBLAYERS", VfxQualityFlags.ENABLE_CLUTTER_SUBLAYERS)
+	funnel.visible = show_clutter
+	for sw in swirls:
+		(sw as MeshInstance3D).visible = show_clutter
+	for pf in puffs:
+		(pf as MeshInstance3D).visible = show_clutter
 
 	var is_fire := color.r > color.b + 0.25
 	var dur := maxf(0.20, duration)
@@ -4014,6 +4129,8 @@ static func spawn_punch_thrust(
 	scale_mult: float = 1.0,
 	duration: float = 0.16
 ) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_PUNCH_THRUST_CONE", VfxQualityFlags.ENABLE_PUNCH_THRUST_CONE):
+		return
 	if parent == null or not is_instance_valid(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -4129,6 +4246,8 @@ static func spawn_energy_beam(
 	outer_col: Color = Color(1.0, 0.32, 0.06),
 	duration: float = 0.42
 ) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_CYLINDER_BEAMS", VfxQualityFlags.ENABLE_CYLINDER_BEAMS):
+		return
 	if not _can_spawn_vfx(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -4268,6 +4387,8 @@ static func spawn_rasengan_vortex(
 	outer_col: Color = Color(0.24, 0.80, 1.0),
 	duration: float = 0.46
 ) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_BLURRY_ENERGY_ORBS", VfxQualityFlags.ENABLE_BLURRY_ENERGY_ORBS):
+		return
 	if not _can_spawn_vfx(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -4335,6 +4456,8 @@ static func spawn_crow_swarm(
 	count: int = 12,
 	duration: float = 0.55
 ) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_BOX_CROW_SWARM", VfxQualityFlags.ENABLE_BOX_CROW_SWARM):
+		return
 	if parent == null:
 		return
 	var d_n := dir.normalized() if dir.length_squared() > 0.001 else Vector3.RIGHT
@@ -4402,6 +4525,8 @@ static func spawn_dragon_twister(
 	color: Color = Color(0.18, 0.88, 0.96),
 	duration: float = 0.65
 ) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_ANIME_WIND_BLADES", VfxQualityFlags.ENABLE_ANIME_WIND_BLADES):
+		return
 	if parent == null or not is_instance_valid(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -4438,6 +4563,7 @@ static func spawn_dragon_twister(
 		rm.scale = Vector3(r_here, 1.0, r_here)
 		rm.position = Vector3(0.0, 0.40 + frac * height * 0.88, 0.0)
 		rm.rotation_degrees = Vector3(randf_range(-16.0, 16.0), float(ti) * 90.0, randf_range(-16.0, 16.0))
+	sw_base.visible = VfxQualityFlags.is_enabled("ENABLE_CLUTTER_SUBLAYERS", VfxQualityFlags.ENABLE_CLUTTER_SUBLAYERS)
 	sw_base.scale = Vector3(radius * 2.2, 1.0, radius * 2.2)
 
 	var dur := maxf(0.24, duration)
@@ -4462,6 +4588,8 @@ static func spawn_shadow_clone_strike(
 	color: Color = Color(0.28, 0.82, 1.0),
 	duration: float = 0.36
 ) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_SNOWMAN_SHADOW_CLONE", VfxQualityFlags.ENABLE_SNOWMAN_SHADOW_CLONE):
+		return
 	if parent == null:
 		return
 	var d_n := dir.normalized() if dir.length_squared() > 0.001 else Vector3.RIGHT
@@ -4479,6 +4607,8 @@ static func spawn_glacier_spikes(
 	count: int = 5,
 	duration: float = 0.72
 ) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_ANIME_ICE_CRYSTALS", VfxQualityFlags.ENABLE_ANIME_ICE_CRYSTALS):
+		return
 	if parent == null:
 		return
 	var d_n := dir.normalized() if dir.length_squared() > 0.001 else Vector3.RIGHT
@@ -4825,6 +4955,8 @@ static func spawn_elemental_attack_vfx(
 	tilt_deg: float = 14.0,
 	duration: float = 0.22
 ) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_ANIME_SLASH_ARCS", VfxQualityFlags.ENABLE_ANIME_SLASH_ARCS):
+		return
 	if not _can_spawn_vfx(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -4949,18 +5081,20 @@ static func spawn_elemental_attack_vfx(
 			card_tex = TEX_MUZZLE_LANCE
 			plane_tex = TEX_SHOCK_RING
 
+	var show_clutter := VfxQualityFlags.is_enabled("ENABLE_CLUTTER_SUBLAYERS", VfxQualityFlags.ENABLE_CLUTTER_SUBLAYERS)
+
 	emat_core.set_shader_parameter("primary_color", pri)
 	emat_core.set_shader_parameter("secondary_color", sec)
 	emat_core.set_shader_parameter("pattern_mode", pat)
 	emat_core.set_shader_parameter("dissolve", 0.0)
 	emat_core.set_shader_parameter("base_alpha", 0.36 if is_heavy else 0.28)
 	_bind_tex_path(emat_core, cone_tex)
-	core_cone.visible = true
+	core_cone.visible = show_clutter
 	core_cone.position = Vector3(0.0, 0.0, c_off - cone_span * 0.35)
 	core_cone.scale = Vector3(cone_w * 0.65, cone_span * 0.35, cone_w * 0.65)
 
-	# 3D bespoke silhouette sprite card inside hit volume (flames / ice spikes / forked bolts / gale / claw)
-	elem_card.visible = true
+	# 3D bespoke silhouette sprite card inside hit volume (gated behind clutter flag)
+	elem_card.visible = show_clutter
 	elem_card.position = Vector3(0.0, 0.14 if element_id == "ice_prism" else 0.05, -eff_radius * 0.12)
 	elem_card.rotation_degrees = Vector3(0.0, 0.0, tilt_deg * 0.5)
 	var card_s := eff_radius * (1.58 if is_heavy else 1.28)
@@ -4972,8 +5106,8 @@ static func spawn_elemental_attack_vfx(
 	cmat.set_shader_parameter("spin_speed", card_spin)
 	cmat.set_shader_parameter("progress", 0.0)
 
-	# Ground attribute aura sprite card locked to exact hitbox width
-	circle_plane.visible = true
+	# Ground attribute aura sprite card (gated behind clutter flag)
+	circle_plane.visible = show_clutter
 	circle_plane.position = Vector3(0.0, floor_y - hit_center.y + 0.02, 0.0)
 	circle_plane.rotation = Vector3.ZERO
 	circle_plane.scale = Vector3(eff_radius * 1.15, 1.0, eff_radius * 1.15)
@@ -4983,21 +5117,21 @@ static func spawn_elemental_attack_vfx(
 	p_cmat.set_shader_parameter("spin_speed", plane_spin)
 	p_cmat.set_shader_parameter("progress", 0.0)
 
-	# Horizontal razor perimeter ring showing exact melee AoE hitbox radius!
-	ring.visible = true
+	# Horizontal perimeter ring torus (gated behind clutter flag)
+	ring.visible = show_clutter
 	ring.position = Vector3(0.0, floor_y - hit_center.y, 0.0)
 	ring.rotation = Vector3.ZERO
 	ring.scale = Vector3(eff_radius * 0.28, eff_radius * 0.16, eff_radius * 0.28)
 	rmat.albedo_color = Color(pri.r, pri.g, pri.b, 0.56)
 	rmat.emission = pri
 
-	# 4 attribute debris pieces kept strictly inside eff_radius * 0.90
+	# 4 attribute debris pieces (gated behind clutter flag)
 	dmat.albedo_color = Color(core_c.r, core_c.g, core_c.b, 0.90)
 	dmat.emission = pri
 	var shard_mesh: Mesh = _get_ice_crystal_shard_mesh(0) if element_id == "ice_prism" else (_get_cached_cyl(0.01, 0.25, 1.0, 6) if element_id == "flame" else _get_spark_streak_mesh())
 	var deb_start_pos: Array[Vector3] = []
 	var deb_end_pos: Array[Vector3] = []
-	var deb_cnt := 4 if is_heavy else 3
+	var deb_cnt := (4 if is_heavy else 3) if show_clutter else 0
 	for i in 4:
 		var dm: MeshInstance3D = debris[i]
 		if i >= deb_cnt:
@@ -5098,6 +5232,8 @@ static func spawn_elemental_hit_burst(
 	is_heavy: bool = false,
 	is_guard_broken: bool = false
 ) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_ANIME_HIT_STARBURST", VfxQualityFlags.ENABLE_ANIME_HIT_STARBURST):
+		return
 	if not _can_spawn_vfx(parent):
 		return
 	_ensure_pool_janitor(parent)
@@ -5158,9 +5294,13 @@ static func spawn_elemental_hit_burst(
 		use_tex_only = 1.0
 		b_dark = 1.0
 
-	var star_s := 1.48 if is_guard_broken else (1.18 if is_heavy else 0.84)
+	var show_clutter := VfxQualityFlags.is_enabled("ENABLE_CLUTTER_SUBLAYERS", VfxQualityFlags.ENABLE_CLUTTER_SUBLAYERS)
+	var star_s := (1.48 if is_guard_broken else (1.18 if is_heavy else 0.84)) * (1.0 if show_clutter else 1.16)
 	var spin0 := atan2(hd.y, hd.x)
-	_bind_tex_path(smat_a, hit_tex_a)
+	if show_clutter:
+		_bind_tex_path(smat_a, hit_tex_a)
+	else:
+		smat_a.set_shader_parameter("use_vfx_tex", 0.0)
 	smat_a.set_shader_parameter("primary_color", Color(0.28, 0.74, 0.98) if element_id == "ice_prism" else pri)
 	smat_a.set_shader_parameter("secondary_color", sec)
 	smat_a.set_shader_parameter("use_secondary", 1.0)
@@ -5168,14 +5308,14 @@ static func spawn_elemental_hit_burst(
 	smat_a.set_shader_parameter("ink_color", ink_c)
 	smat_a.set_shader_parameter("intensity", 1.24 if (is_heavy or is_guard_broken) else 1.16)
 	smat_a.set_shader_parameter("billboard_mode", 1.0)
-	smat_a.set_shader_parameter("tex_only", use_tex_only)
+	smat_a.set_shader_parameter("tex_only", use_tex_only if show_clutter else 0.0)
 	smat_a.set_shader_parameter("alpha_boost", 1.24)
 	smat_a.set_shader_parameter("dark_core", 0.0)
 	smat_a.set_shader_parameter("progress", 0.0)
 	smat_a.set_shader_parameter("spin_angle", spin0)
-	star_a.scale = Vector3.ONE * (star_s * 0.34)
+	star_a.scale = Vector3.ONE * (star_s * 0.38)
 
-	star_b.visible = (is_heavy or is_guard_broken or use_tex_only > 0.5)
+	star_b.visible = show_clutter and (is_heavy or is_guard_broken or use_tex_only > 0.5)
 	_bind_tex_path(smat_b, hit_tex_b)
 	smat_b.set_shader_parameter("primary_color", Color(0.02, 0.01, 0.03) if b_dark > 0.5 else sec)
 	smat_b.set_shader_parameter("secondary_color", sec if b_dark > 0.5 else core_c)
@@ -5190,6 +5330,7 @@ static func spawn_elemental_hit_burst(
 	smat_b.set_shader_parameter("spin_angle", spin0 + 0.78)
 	star_b.scale = Vector3.ONE * (star_s * 0.26)
 
+	ring.visible = show_clutter
 	var ring_end := 1.55 if is_guard_broken else (1.20 if is_heavy else 0.85)
 	if absf(hd.dot(Vector3.UP)) > 0.96:
 		ring.basis = Basis.IDENTITY
@@ -5205,7 +5346,7 @@ static func spawn_elemental_hit_burst(
 	var basis_up := Vector3.UP if absf(hd.y) < 0.92 else Vector3.RIGHT
 	var tangent := hd.cross(basis_up).normalized()
 	var bitangent := hd.cross(tangent).normalized()
-	var sh_cnt := 5 if (is_heavy or is_guard_broken) else 3
+	var sh_cnt := (5 if (is_heavy or is_guard_broken) else 3) if show_clutter else 0
 	var sh_ends: Array[Vector3] = []
 	for i in 5:
 		var sh: MeshInstance3D = shards[i]
@@ -5268,6 +5409,8 @@ static func spawn_elemental_hit_burst(
 # ==============================================================================
 
 static func spawn_rising_launch_vortex(parent: Node, world_pos: Vector3, color: Color = Color(0.24, 0.94, 1.0), scale_mult: float = 1.0) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_RISING_LAUNCH_BEAM", VfxQualityFlags.ENABLE_RISING_LAUNCH_BEAM):
+		return
 	if not is_instance_valid(parent):
 		return
 	var floor_p := Vector3(world_pos.x, maxf(world_pos.y, 0.06), world_pos.z)
@@ -5357,7 +5500,10 @@ static func spawn_ground_slam_impact(
 	spawn_shockwave_ring_exact(parent, floor_p + Vector3(0.0, 0.14, 0.0), Color(1.0, 0.92, 0.48), rad * 0.72, 0.24)
 	spawn_burst(parent, floor_p + Vector3(0.0, 0.48, 0.0), color, 0.68 if is_heavy else 0.46, rad * 0.92, 0.30)
 
-	# 3) Chunky basalt rock debris bursting up & outward from the smashed floor!
+	# 3) Chunky basalt rock debris (BoxMesh bricks gated behind clutter flag -> clean cel dust instead!)
+	if not VfxQualityFlags.is_enabled("ENABLE_CLUTTER_SUBLAYERS", VfxQualityFlags.ENABLE_CLUTTER_SUBLAYERS):
+		spawn_dust(parent, floor_p + Vector3(0.0, 0.16, 0.0), 5 if is_heavy else 3)
+		return
 	var root := Node3D.new()
 	root.name = "GroundSlamDebris"
 	parent.add_child(root)
@@ -5399,6 +5545,8 @@ static func spawn_ground_slam_impact(
 
 
 static func spawn_bounce_ring(parent: Node, world_pos: Vector3, color: Color = Color(1.0, 0.52, 0.18), radius: float = 2.6) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_SHOCKWAVE_WHEEL_RING", VfxQualityFlags.ENABLE_SHOCKWAVE_WHEEL_RING):
+		return
 	if not is_instance_valid(parent):
 		return
 	var floor_p := Vector3(world_pos.x, 0.12, world_pos.z)

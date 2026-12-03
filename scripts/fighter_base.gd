@@ -204,6 +204,8 @@ var _charge_telegraph_spawned: bool = false
 var _attack_self_lift_done: bool = false
 var _started_attack_on_floor: bool = true
 var _was_on_floor_prev: bool = true
+var _airborne_time: float = 0.0
+var _prev_frame_vy: float = 0.0
 var _total_stun_elapsed: float = 0.0
 var _ground_shadow: MeshInstance3D = null
 var _ground_shadow_mat: StandardMaterial3D = null
@@ -2090,6 +2092,8 @@ func _clear_combat_timers() -> void:
 	_dash_turn_timer = 0.0
 	_charge_elapsed = 0.0
 	_charge_ready_pinged = false
+	_airborne_time = 0.0
+	_prev_frame_vy = 0.0
 	_grabbed_target = null
 	_pending_knockdown = false
 	_pending_ground_bounce = false
@@ -2490,7 +2494,8 @@ func _physics_process(delta: float) -> void:
 		guard_shield.visible = (state == State.GUARD)
 		_set_invincible_visual(invincible_timer > 0.0)
 		_update_visual_facing()
-		var puppet_grounded := (global_position.y <= 0.28 and absf(velocity.y) < 1.2)
+		var has_space_p := is_inside_tree() and PhysicsServer3D.body_get_space(get_rid()).is_valid()
+		var puppet_grounded := (absf(velocity.y) < 1.2 and (is_on_floor() or (has_space_p and test_move(global_transform, Vector3(0.0, -0.22, 0.0)))))
 		var puppet_spd := 1.0 if (is_moving_pred or state == State.MOVE or state == State.DASH) else 0.0
 		var puppet_st := int(State.DASH if (is_moving_pred and _is_dash_held()) else (State.MOVE if is_moving_pred else state))
 		_rig_update_pose(delta, puppet_st, puppet_grounded, puppet_spd, _attack_phase, str(_active_move.get("id", "")), 0.5, get_weapon_archetype(), 0.35)
@@ -2749,6 +2754,7 @@ func _physics_process(delta: float) -> void:
 	var kb_fric: float = CharacterStyleData.KNOCKBACK_FRICTION if is_on_floor() else 3.6
 	knockback_vel.x = move_toward(knockback_vel.x, 0.0, kb_fric * delta)
 	knockback_vel.z = move_toward(knockback_vel.z, 0.0, kb_fric * delta)
+	_prev_frame_vy = velocity.y
 
 	# Gravity (suspended during chase dash or hover; softened during airborne chase grace)
 	if state == State.CHASE_DASH:
@@ -2814,6 +2820,10 @@ func _physics_process(delta: float) -> void:
 		_begin_wakeup()
 
 	_process_state(delta)
+	if is_on_floor() and velocity.y <= 0.85:
+		_airborne_time = 0.0
+	else:
+		_airborne_time += delta
 	_apply_soft_body_separation(delta)
 
 	if not global_position.is_finite():
@@ -2841,7 +2851,7 @@ func _physics_process(delta: float) -> void:
 	if sd_rig:
 		var flat_spd := Vector2(velocity.x, velocity.z).length()
 		var spd_ratio := flat_spd / maxf(BASE_SPEED, 0.01)
-		_rig_update_pose(delta, int(state), is_on_floor(), spd_ratio, _attack_phase, str(_active_move.get("id", "")), float(phase_res.x), get_weapon_archetype(), float(phase_res.y))
+		_rig_update_pose(delta, int(state), is_on_floor() and velocity.y <= 1.15, spd_ratio, _attack_phase, str(_active_move.get("id", "")), float(phase_res.x), get_weapon_archetype(), float(phase_res.y))
 		_update_blade_trails(delta)
 
 func _update_ground_shadow() -> void:
@@ -3178,6 +3188,26 @@ func _rig_update_pose(delta: float, st: int, grounded: bool, spd_ratio: float, a
 
 	if sd_rig.has_method("set_active_attack_context"):
 		sd_rig.call("set_active_attack_context", contact_limb, hit_zone)
+	if sd_rig.has_method("set_contact_fit_target"):
+		var has_fit := false
+		if st == int(State.ATTACK) and atk_phase in ["active", "recovery"] and not _active_move.is_empty():
+			var fit_t: FighterBase = _find_nearest_enemy(2.85)
+			if is_instance_valid(fit_t) and not fit_t.is_dead_or_respawning and absf(fit_t.global_position.y - global_position.y) <= 1.55:
+				var flat_to_fit := Vector3(fit_t.global_position.x - global_position.x, 0.0, fit_t.global_position.z - global_position.z)
+				if flat_to_fit.length_squared() > 0.001 and facing_dir.dot(flat_to_fit.normalized()) >= 0.25:
+					var wp: Vector3 = fit_t.sd_rig.get_hit_zone_world_point(hit_zone) if (fit_t.sd_rig != null and fit_t.sd_rig.has_method("get_hit_zone_world_point")) else (fit_t.global_position + Vector3(0.0, 1.0, 0.0))
+					var surf: float = 0.16 if body_weapon_id == BODY_MORPH.WEAPON_GLOVES else 0.12
+					var min_t_sep: float = 0.56 if body_morph_id == BODY_MORPH.BODY_HEAVY else (0.34 if body_morph_id == BODY_MORPH.BODY_AGILE else 0.40)
+					if hit_zone == "launcher":
+						min_t_sep = minf(min_t_sep, 0.22)
+					elif hit_zone == "low":
+						min_t_sep = maxf(min_t_sep, 0.58)
+					elif motion_style == "knee_strike":
+						min_t_sep = minf(min_t_sep, 0.22)
+					sd_rig.call("set_contact_fit_target", atk_phase == "active", wp, surf, contact_limb, fit_t.global_position, min_t_sep)
+					has_fit = true
+		if not has_fit:
+			sd_rig.call("set_contact_fit_target", false)
 
 	if _rig_pose_arg_count < 0:
 		_rig_pose_arg_count = 9
@@ -3421,7 +3451,7 @@ func _apply_rig_hit_reaction(kind: String, world_hit_dir: Vector3, intensity: fl
 	# Contract #3 (<= 1-tick hit-reaction sync): Snap victim rig into the new impact reaction IMMEDIATELY
 	# so hitstop freezes on the exact contact pose (body_crumple/kneel/light/launch) instead of pre-hit pose!
 	if advance_seq and is_inside_tree():
-		_rig_update_pose(0.016, int(state), is_on_floor(), 0.0, "", "", 0.0, get_weapon_archetype(), 0.0)
+		_rig_update_pose(0.016, int(state), is_grounded_for_hit_reaction(), 0.0, "", "", 0.0, get_weapon_archetype(), 0.0)
 
 func try_activate_awakening() -> bool:
 	# Wave 22: Disable Awakening completely in 3-Body mode until basic combat & weapon morphs are finalized
@@ -3527,27 +3557,56 @@ func _end_awakening() -> void:
 		sd_rig.set_awakening_form("")
 	stats_changed.emit()
 
+func _get_body_personal_radius() -> float:
+	if body_morph_id == BODY_MORPH.BODY_HEAVY:
+		return 0.65
+	if body_morph_id == BODY_MORPH.BODY_AGILE:
+		return 0.40
+	return 0.47
+
+func is_grounded_for_hit_reaction() -> bool:
+	if absf(velocity.y) > 1.15:
+		return false
+	var has_phys_space := is_inside_tree() and PhysicsServer3D.body_get_space(get_rid()).is_valid()
+	if not is_on_floor():
+		if _airborne_time > 0.025 or absf(_prev_frame_vy) > 1.35:
+			return false
+		if has_phys_space:
+			return test_move(global_transform, Vector3(0.0, -0.18, 0.0))
+		return false
+	# Verify real floor/platform/stair collider contact directly beneath the capsule at ANY world elevation
+	# (0m main arena, 0.36m/0.72m stairs, 1.40m/1.44m dais platforms — ZERO world-Y hardcoding!).
+	if has_phys_space and not test_move(global_transform, Vector3(0.0, -0.18, 0.0)):
+		return false
+	return true
+
 func _apply_soft_body_separation(delta: float) -> void:
-	# Tactile solid fighter spacing (skipped during chase/grab/dash-through specials)
-	if state in [State.CHASE_DASH, State.GRAB_HOLD, State.DOWNED, State.DEAD]:
+	# Tactile solid fighter spacing (skipped during chase/grab/dash-through specials or active vertical launches)
+	if state in [State.CHASE_DASH, State.GRAB_HOLD, State.DOWNED, State.DEAD] or velocity.y > 1.8:
 		return
-	if state == State.ATTACK and _special_mode in ["flame_rush", "cyber_phantom", "shanks_kamusari", "aim_law_radio", "aim_yasuo_e", "aim_leesin_q2", "yasuo_last_breath"]:
+	if state == State.ATTACK and _special_mode in ["flame_rush", "cyber_phantom", "shanks_kamusari", "aim_law_radio", "aim_yasuo_e", "aim_leesin_q2", "yasuo_last_breath", "dash_attack"]:
 		return
+	var self_rad := _get_body_personal_radius()
 	for node in get_tree().get_nodes_in_group("fighters"):
 		if node == self or not is_instance_valid(node):
 			continue
 		var other := node as FighterBase
-		if other == null or other.is_dead_or_respawning or other.state in [State.GRAB_HOLD, State.DOWNED, State.DEAD]:
+		if other == null or other.is_dead_or_respawning or other.state in [State.GRAB_HOLD, State.DEAD] or other.velocity.y > 1.8:
+			continue
+		if not is_on_floor() and not other.is_on_floor():
 			continue
 		if absf(global_position.y - other.global_position.y) > 1.2:
 			continue
 		var diff := global_position - other.global_position
 		diff.y = 0.0
 		var dist := diff.length()
-		var min_dist := 0.86
+		var min_dist := self_rad + other._get_body_personal_radius()
+		if other.state == State.DOWNED:
+			min_dist *= 0.88
 		if dist < min_dist and dist > 0.001:
 			var push_dir := diff / dist
-			var push_amt := (min_dist - dist) * 6.5 * delta
+			var overlap := min_dist - dist
+			var push_amt := minf(overlap, overlap * 13.5 * delta + 0.012)
 			global_position.x += push_dir.x * push_amt
 			global_position.z += push_dir.z * push_amt
 
@@ -6081,13 +6140,24 @@ func _process_attack(delta: float) -> void:
 				lunge_spd = float(_active_move.get("step_in_impulse", -1.0))
 			if lunge_spd < 0.0:
 				lunge_spd = def_lunge
-			var close_t: FighterBase = _find_nearest_enemy(2.2)
+			var close_t: FighterBase = _find_nearest_enemy(2.4)
 			if is_instance_valid(close_t) and not close_t.is_dead_or_respawning:
 				var to_t := close_t.global_position - global_position
 				to_t.y = 0.0
 				var dist := to_t.length()
-				if dist < 1.40 and dist > 0.01 and facing_dir.dot(to_t / dist) > 0.25:
-					var max_step := maxf(0.0, dist - 0.95)
+				var m_style := str(_active_move.get("motion_style", ""))
+				var base_sep := _get_body_personal_radius() + close_t._get_body_personal_radius()
+				var stop_d := base_sep + 0.06
+				if m_style == "knee_strike":
+					stop_d = maxf(0.80, base_sep - 0.06)
+				elif m_style == "low_sweep_kick":
+					stop_d = base_sep + 0.24
+				elif m_style in ["jab_left", "cross_right", "body_hook_left"]:
+					stop_d = base_sep + 0.12
+				elif m_style == "savage_ground_slam":
+					stop_d = base_sep + 0.16
+				if dist < stop_d + 0.45 and dist > 0.01 and facing_dir.dot(to_t / dist) > 0.25:
+					var max_step := maxf(0.0, dist - stop_d)
 					lunge_spd = minf(lunge_spd, minf(1.8, max_step / maxf(active * 0.68, 0.04)))
 			velocity.x = facing_dir.x * lunge_spd + knockback_vel.x
 			velocity.z = facing_dir.z * lunge_spd + knockback_vel.z
@@ -8743,8 +8813,8 @@ func receive_hit(
 	elif not is_guarding and jf_bonus_dmg > 0.0:
 		final_dmg += jf_bonus_dmg
 
-	# HIT-01 Contract: Grounded 1-knee-down kneel ONLY when victim is ACTUALLY ON THE FLOOR (NEVER mid-air!)
-	var victim_grounded_now := is_on_floor() and global_position.y <= 0.26
+	# HIT-01 Contract: Grounded 1-knee-down kneel ONLY when victim is ACTUALLY ON A FLOOR/PLATFORM/STAIR (NEVER mid-air, ZERO world-Y hardcoding!)
+	var victim_grounded_now := is_grounded_for_hit_reaction()
 	var is_kneel_hit := (
 		victim_grounded_now
 		and not is_guarding

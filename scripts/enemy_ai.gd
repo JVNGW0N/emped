@@ -32,6 +32,7 @@ const AMBUSH_MIN_DIST := 3.8
 const AMBUSH_MAX_DIST := 11.0
 const ZONER_PREF_MIN := 4.6
 const ZONER_PREF_MAX := 7.8
+const CHALLENGE_SANITIZER := preload("res://scripts/challenge/challenge_skill_sanitizer.gd")
 
 @export var difficulty: Difficulty = Difficulty.NORMAL
 @export_range(0.4, 2.0, 0.05) var reaction_speed_scale: float = 1.0
@@ -101,9 +102,18 @@ var _boss_pattern_duration: float = 0.0
 var _boss_leap_start: Vector3 = Vector3.ZERO
 var _boss_leap_target: Vector3 = Vector3.ZERO
 var _boss_leap_slammed: bool = false
+var _boss_pattern_is_leap: bool = false
 var _boss_pattern_recovery: float = 0.0
+var _boss_pattern_next_recovery: float = 0.85
 var _boss_heavy_cd: float = 0.0
 var _boss_aura_pulse_t: float = 0.0
+
+# Challenge Campaign Fair-Play Kit Enforcement (Zero BS Skills)
+var challenge_fair_kit_enabled: bool = false
+var challenge_character_id: String = ""
+var challenge_is_elite: bool = false
+var _challenge_ranged_burst_cd: float = 0.0
+var _challenge_attack_proj_count: int = 0
 
 
 func _ready() -> void:
@@ -165,8 +175,12 @@ func _reset_ai_runtime_state(reset_awakening_flags: bool) -> void:
 	_boss_pattern_elapsed = 0.0
 	_boss_pattern_duration = 0.0
 	_boss_leap_slammed = false
+	_boss_pattern_is_leap = false
 	_boss_pattern_recovery = 0.0
+	_boss_pattern_next_recovery = 0.85
 	_boss_heavy_cd = 0.8
+	_challenge_ranged_burst_cd = 0.0
+	_challenge_attack_proj_count = 0
 	if reset_awakening_flags:
 		_ai_stage1_awakened_this_stock = false
 		_ai_stage2_awakened_this_stock = false
@@ -174,6 +188,9 @@ func _reset_ai_runtime_state(reset_awakening_flags: bool) -> void:
 		pve_boss_is_staggered = false
 		pve_boss_is_phase2 = false
 		boss_scale_mult = 1.0
+		challenge_fair_kit_enabled = false
+		challenge_character_id = ""
+		challenge_is_elite = false
 		if visual_root:
 			visual_root.scale = Vector3.ONE
 			visual_root.position = Vector3.ZERO
@@ -416,21 +433,26 @@ func _physics_process(delta: float) -> void:
 	if net_client_puppet:
 		super._physics_process(delta)
 		return
+	if state != State.ATTACK:
+		_challenge_attack_proj_count = 0
+	if _challenge_ranged_burst_cd > 0.0:
+		_challenge_ranged_burst_cd = maxf(0.0, _challenge_ranged_burst_cd - delta)
 	if pve_managed_boss:
 		_sync_boss_rig_and_collider_scale()
 		_animate_boss_aura(delta)
 	_update_ai_brain(delta)
-	if pve_managed_boss and _boss_active_pattern == "LEAP_SLAM" and not _boss_leap_slammed and not pve_boss_is_staggered and not is_dead_or_respawning:
+	if pve_managed_boss and _boss_pattern_is_leap and not _boss_leap_slammed and not pve_boss_is_staggered and not is_dead_or_respawning:
 		_step_boss_leap_physics(delta)
 		return
 	super._physics_process(delta)
 	if pve_managed_boss:
 		_sync_boss_rig_and_collider_scale()
-		if _boss_active_pattern != "" and _boss_active_pattern != "LEAP_SLAM" and not pve_boss_is_staggered and sd_rig != null and state == State.IDLE:
+		if _boss_active_pattern != "" and not _boss_pattern_is_leap and not pve_boss_is_staggered and sd_rig != null and state == State.IDLE:
 			var pat_t := clampf(_boss_pattern_elapsed / maxf(_boss_pattern_duration, 0.2), 0.0, 1.0)
 			var ph := "windup" if pat_t < 0.78 else "active"
-			var mv_id := "x1" if _boss_active_pattern == "COLOSSAL_CLEAVE" else "z_special"
-			var m_style := "iaido_draw_slash" if _boss_active_pattern == "COLOSSAL_CLEAVE" else "beam_cast"
+			var is_cleave := _boss_active_pattern in ["COLOSSAL_CLEAVE", "THUNDER_BAGUA_SWEEP", "TOTSUKA_CLEAVE", "QUAKE_PUNCH_CRACK"]
+			var mv_id := "x1" if is_cleave else "z_special"
+			var m_style := "overhead_slam" if _boss_active_pattern == "QUAKE_PUNCH_CRACK" else ("iaido_draw_slash" if is_cleave else "beam_cast")
 			sd_rig.call("update_pose", delta, int(State.ATTACK), is_on_floor(), 0.0, ph, mv_id, pat_t, get_weapon_archetype(), pat_t, m_style, 0)
 
 
@@ -1335,6 +1357,8 @@ func _execute_midrange_skill(
 	prof: Dictionary,
 	cd_mult: float
 ) -> bool:
+	if challenge_fair_kit_enabled and _challenge_ranged_burst_cd > 0.0:
+		return false
 	var sp_cost: float = float(accessory_cfg.get("mp_cost", 25.0))
 	var roll := randf()
 
@@ -1419,8 +1443,8 @@ func _execute_close_range_offense(
 		else:
 			if randf() < float(prof["combo_extend_rate"]):
 				extra_hits = 2 if randf() < float(prof["combo_extend_rate"]) else 1
-		_ai_combo_remaining = extra_hits
-		_ai_combo_finish_strong = (not is_easy) and extra_hits >= 1 and randf() < float(prof["combo_extend_rate"]) * 0.65
+		_ai_combo_remaining = mini(extra_hits, CHALLENGE_SANITIZER.MAX_COMBO_CHAIN_HITS - 1) if challenge_fair_kit_enabled else extra_hits
+		_ai_combo_finish_strong = (not is_easy) and _ai_combo_remaining >= 1 and randf() < float(prof["combo_extend_rate"]) * 0.65
 		_ai_combo_step_timer = clampf(0.28 if is_easy else (0.24 * cd_mult), 0.14, 0.34)
 		try_weak_attack()
 		_ai_attack_cooldown = _scale_attack_cooldown(0.95 if (not is_easy and eff_wave != 1) else 1.30, prof)
@@ -1468,6 +1492,8 @@ func _execute_aimed_attack(target: FighterBase, kind: String) -> void:
 	else:
 		try_aim_weak()
 	_ai_aim_hold_active = false
+	if challenge_fair_kit_enabled:
+		_challenge_ranged_burst_cd = CHALLENGE_SANITIZER.ENEMY_RANGED_BURST_COOLDOWN_SEC
 
 
 # --- Spatial / Cliff / Escort Helpers ---
@@ -1573,7 +1599,7 @@ func _start_low_guard_evasion() -> void:
 # --- PVE Giant Raid Boss Scale, Aura, Poise, Reach & Pattern State Machine ---
 
 func set_boss_giant_scale(target_total_scale: float, is_phase2: bool, accent_col: Color = Color(1.0, 0.28, 0.14)) -> void:
-	boss_scale_mult = clampf(target_total_scale, 1.0, 2.80)
+	boss_scale_mult = clampf(target_total_scale, 1.0, CHALLENGE_SANITIZER.BOSS_SCALE_CAP)
 	pve_boss_is_phase2 = is_phase2
 	scale = Vector3.ONE
 	_sync_boss_rig_and_collider_scale()
@@ -1680,10 +1706,13 @@ func begin_pve_raid_pattern(pat_res: Dictionary) -> void:
 	_boss_pattern_elapsed = 0.0
 	_boss_pattern_duration = maxf(0.4, float(pat_res.get("duration", 1.5)))
 	_boss_leap_slammed = false
+	_boss_pattern_is_leap = bool(pat_res.get("leap", false))
 	_boss_pattern_recovery = 0.0
+	var default_rec := 0.75 if pve_boss_is_phase2 else 0.90
+	_boss_pattern_next_recovery = maxf(CHALLENGE_SANITIZER.BOSS_MIN_PUNISH_RECOVERY_SEC, float(pat_res.get("punish_recovery_sec", default_rec)))
 	_ai_combo_remaining = 0
 	try_guard(false)
-	if bool(pat_res.get("leap", false)):
+	if _boss_pattern_is_leap:
 		_boss_leap_start = global_position
 		_boss_leap_target = pat_res.get("leap_target", global_position)
 		_boss_leap_target.y = 0.0
@@ -1705,6 +1734,7 @@ func cancel_pve_raid_pattern() -> void:
 	_boss_pattern_elapsed = 0.0
 	_boss_pattern_duration = 0.0
 	_boss_leap_slammed = false
+	_boss_pattern_is_leap = false
 	_boss_pattern_recovery = 0.0
 
 
@@ -1727,9 +1757,10 @@ func _step_boss_leap_physics(delta: float) -> void:
 		_rig_update_pose(delta, int(State.MOVE), false, 0.85, "windup" if t < 0.72 else "active", "x1", t, get_weapon_archetype(), t)
 	if t >= 1.0:
 		_boss_leap_slammed = true
+		_boss_pattern_is_leap = false
 		global_position = Vector3(_boss_leap_target.x, 0.05, _boss_leap_target.z)
 		_boss_active_pattern = ""
-		_boss_pattern_recovery = 0.65 if pve_boss_is_phase2 else 0.88
+		_boss_pattern_recovery = maxf(CHALLENGE_SANITIZER.BOSS_MIN_PUNISH_RECOVERY_SEC, _boss_pattern_next_recovery)
 
 
 func _update_pve_raid_boss_brain(delta: float) -> void:
@@ -1767,20 +1798,21 @@ func _update_pve_raid_boss_brain(delta: float) -> void:
 	var flat_dist := flat_to_t.length()
 	var dir_to_t := flat_to_t / flat_dist if flat_dist > 0.001 else facing_dir
 
-	# 2) Active Raid Pattern Execution (COLOSSAL_CLEAVE, TRIPLE_BARRAGE, CATACLYSM_SAFEZONE)
-	if _boss_active_pattern != "" and _boss_active_pattern != "LEAP_SLAM":
+	# 2) Active Raid Pattern Execution (non-leap telegraphed patterns)
+	if _boss_active_pattern != "" and not _boss_pattern_is_leap:
 		_boss_pattern_elapsed += delta
 		ai_state = AIState.ATTACK
 		_ai_move_dir = Vector3.ZERO
 		try_guard(false)
-		if _boss_active_pattern == "COLOSSAL_CLEAVE":
+		var is_cone_pat := _boss_active_pattern in ["COLOSSAL_CLEAVE", "QUAKE_PUNCH_CRACK", "THUNDER_BAGUA_SWEEP", "TOTSUKA_CLEAVE"]
+		if is_cone_pat:
 			if _boss_pattern_elapsed <= 0.35:
 				facing_dir = facing_dir.lerp(dir_to_t, clampf(delta * 8.0, 0.0, 1.0)).normalized()
 		else:
 			facing_dir = facing_dir.lerp(dir_to_t, clampf(delta * 4.0, 0.0, 1.0)).normalized()
 		if _boss_pattern_elapsed >= _boss_pattern_duration:
 			_boss_active_pattern = ""
-			_boss_pattern_recovery = 0.60 if pve_boss_is_phase2 else 0.85
+			_boss_pattern_recovery = maxf(CHALLENGE_SANITIZER.BOSS_MIN_PUNISH_RECOVERY_SEC, _boss_pattern_next_recovery)
 		return
 
 	# 3) Post-Pattern Punish Recovery Window (boss pauses briefly so player can punish!)
@@ -1845,7 +1877,7 @@ func receive_hit(
 	var pre_state: State = state
 	var pre_move: Dictionary = _active_move
 	var pre_spec: String = _special_mode
-	var in_leap: bool = (_boss_active_pattern == "LEAP_SLAM" and not _boss_leap_slammed)
+	var in_leap: bool = (_boss_pattern_is_leap and not _boss_leap_slammed)
 	var landed := super.receive_hit(attacker, damage, kb_dir, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, causes_knockdown, opens_chase, causes_bounce, bounce_vy, is_ranged_or_aoe, override_hit_react)
 	# Maintain Giant Boss Poise until Stagger Gauge breaks (pve_boss_is_staggered) or Boss is defeated!
 	if landed and pve_managed_boss and not pve_boss_is_staggered and hp > 0.0 and pve_enrage_windup_timer <= 0.0:
@@ -1860,6 +1892,35 @@ func receive_hit(
 			_active_move = pre_move
 			_special_mode = pre_spec
 	return landed
+
+
+func _resolve_special_slot_move(slot_key: String, ctx: Dictionary = {}) -> Dictionary:
+	var mv := super._resolve_special_slot_move(slot_key, ctx)
+	if challenge_fair_kit_enabled and not mv.is_empty():
+		return CHALLENGE_SANITIZER.sanitize_enemy_move(mv, is_boss_unit() or pve_managed_boss, challenge_is_elite, slot_key)
+	return mv
+
+
+func _try_prepare_awakened_move(slot_key: String) -> bool:
+	var ok := super._try_prepare_awakened_move(slot_key)
+	if ok and challenge_fair_kit_enabled and not _active_move.is_empty():
+		_active_move = CHALLENGE_SANITIZER.sanitize_enemy_move(_active_move, is_boss_unit() or pve_managed_boss, challenge_is_elite, slot_key)
+		_special_mode = str(_active_move.get("special_mode", _special_mode))
+	return ok
+
+
+func _clamp_challenge_disable(hitstun: float, inflict_freeze: float) -> Vector2:
+	var s := minf(hitstun, CHALLENGE_SANITIZER.MAX_HITSTUN_SEC)
+	var f := minf(inflict_freeze, CHALLENGE_SANITIZER.MAX_FREEZE_SEC)
+	if s + f > CHALLENGE_SANITIZER.MAX_COMBINED_DISABLE_SEC:
+		var excess := (s + f) - CHALLENGE_SANITIZER.MAX_COMBINED_DISABLE_SEC
+		if f > 0.0:
+			var cut_f := minf(f, excess)
+			f -= cut_f
+			excess -= cut_f
+		if excess > 0.0:
+			s = maxf(0.25, s - excess)
+	return Vector2(s, f)
 
 
 func _perform_melee_check(
@@ -1879,7 +1940,18 @@ func _perform_melee_check(
 	allow_360: bool = false
 ) -> bool:
 	var eff_r := radius * lerpf(1.0, boss_scale_mult, 0.72) if (pve_managed_boss and boss_scale_mult > 1.05) else radius
-	return super._perform_melee_check(eff_r, damage, kb_horiz, kb_vert, hitstun, is_strong_mp, opens_chase, fx_color, breaks_guard, causes_knockdown, inflict_freeze, causes_bounce, bounce_vy, allow_360)
+	var eff_dmg := damage
+	var eff_stun := hitstun
+	var eff_freeze := inflict_freeze
+	var eff_breaks := breaks_guard
+	if challenge_fair_kit_enabled:
+		eff_dmg = minf(eff_dmg, CHALLENGE_SANITIZER.get_max_hit_damage(is_boss_unit() or pve_managed_boss, challenge_is_elite))
+		var cap_df := _clamp_challenge_disable(eff_stun, eff_freeze)
+		eff_stun = cap_df.x
+		eff_freeze = cap_df.y
+		if eff_r > CHALLENGE_SANITIZER.MAX_UNGUARDABLE_RADIUS or allow_360:
+			eff_breaks = false
+	return super._perform_melee_check(eff_r, eff_dmg, kb_horiz, kb_vert, eff_stun, is_strong_mp, opens_chase, fx_color, eff_breaks, causes_knockdown, eff_freeze, causes_bounce, bounce_vy, allow_360)
 
 
 func _perform_line_pierce(
@@ -1899,7 +1971,18 @@ func _perform_line_pierce(
 ) -> void:
 	var eff_l := length * lerpf(1.0, boss_scale_mult, 0.50) if (pve_managed_boss and boss_scale_mult > 1.05) else length
 	var eff_w := width * lerpf(1.0, boss_scale_mult, 0.65) if (pve_managed_boss and boss_scale_mult > 1.05) else width
-	super._perform_line_pierce(eff_l, eff_w, damage, kb_horiz, kb_vert, hitstun, fx_color, breaks_guard, causes_knockdown, opens_chase, inflict_freeze, causes_bounce, bounce_vy)
+	var eff_dmg := damage
+	var eff_stun := hitstun
+	var eff_freeze := inflict_freeze
+	var eff_breaks := breaks_guard
+	if challenge_fair_kit_enabled:
+		eff_l = minf(eff_l, CHALLENGE_SANITIZER.MAX_ENEMY_LINE_LENGTH)
+		eff_dmg = minf(eff_dmg, CHALLENGE_SANITIZER.get_max_hit_damage(is_boss_unit() or pve_managed_boss, challenge_is_elite))
+		var cap_df := _clamp_challenge_disable(eff_stun, eff_freeze)
+		eff_stun = cap_df.x
+		eff_freeze = cap_df.y
+		eff_breaks = false
+	super._perform_line_pierce(eff_l, eff_w, eff_dmg, kb_horiz, kb_vert, eff_stun, fx_color, eff_breaks, causes_knockdown, opens_chase, eff_freeze, causes_bounce, bounce_vy)
 
 
 func _perform_aoe_at(
@@ -1919,7 +2002,49 @@ func _perform_aoe_at(
 	opens_chase: bool = false
 ) -> void:
 	var eff_r := radius * lerpf(1.0, boss_scale_mult, 0.65) if (pve_managed_boss and boss_scale_mult > 1.05) else radius
-	super._perform_aoe_at(center, eff_r, damage, kb_horiz, kb_vert, hitstun, is_strong_mp, fx_color, breaks_guard, causes_knockdown, inflict_freeze, causes_bounce, bounce_vy, opens_chase)
+	var eff_dmg := damage
+	var eff_stun := hitstun
+	var eff_freeze := inflict_freeze
+	var eff_breaks := breaks_guard
+	if challenge_fair_kit_enabled:
+		eff_r = minf(eff_r, CHALLENGE_SANITIZER.MAX_ENEMY_AOE_RADIUS)
+		eff_dmg = minf(eff_dmg, CHALLENGE_SANITIZER.get_max_hit_damage(is_boss_unit() or pve_managed_boss, challenge_is_elite))
+		var cap_df := _clamp_challenge_disable(eff_stun, eff_freeze)
+		eff_stun = cap_df.x
+		eff_freeze = cap_df.y
+		eff_breaks = false
+	super._perform_aoe_at(center, eff_r, eff_dmg, kb_horiz, kb_vert, eff_stun, is_strong_mp, fx_color, eff_breaks, causes_knockdown, eff_freeze, causes_bounce, bounce_vy, opens_chase)
+
+
+func _spawn_custom_projectile(
+	kind: CombatProjectile.ProjKind,
+	dir: Vector3,
+	speed: float,
+	hit_rad: float,
+	dmg: float,
+	kbh: float,
+	kbv: float,
+	stun: float,
+	breaks_g: bool = false,
+	homing: float = 0.0,
+	causes_kd: bool = false,
+	sonic_mark_dur: float = 0.0,
+	explode_rad: float = 0.0,
+	vfx_style: String = "",
+	proj_lifetime: float = 1.4,
+	opens_ch: bool = false
+) -> void:
+	if challenge_fair_kit_enabled:
+		if _challenge_attack_proj_count >= CHALLENGE_SANITIZER.MAX_PROJECTILE_BURST_WITHOUT_TELEGRAPH:
+			return
+		_challenge_attack_proj_count += 1
+		speed = minf(speed, CHALLENGE_SANITIZER.MAX_PROJECTILE_SPEED)
+		dmg = minf(dmg, CHALLENGE_SANITIZER.get_max_hit_damage(is_boss_unit() or pve_managed_boss, challenge_is_elite))
+		stun = minf(stun, CHALLENGE_SANITIZER.MAX_HITSTUN_SEC)
+		breaks_g = false
+		homing = CHALLENGE_SANITIZER.MAX_PROJECTILE_HOMING
+		explode_rad = minf(explode_rad, CHALLENGE_SANITIZER.MAX_UNGUARDABLE_RADIUS)
+	super._spawn_custom_projectile(kind, dir, speed, hit_rad, dmg, kbh, kbv, stun, breaks_g, homing, causes_kd, sonic_mark_dur, explode_rad, vfx_style, proj_lifetime, opens_ch)
 
 
 # --- FighterBase Virtual Overrides ---

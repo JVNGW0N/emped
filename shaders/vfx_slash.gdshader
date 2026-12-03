@@ -88,31 +88,35 @@ void fragment() {
 	float live_u = pow(clamp(uv.x, 0.0, 1.0), 0.68) * smoothstep(1.0, 0.96, uv.x * 0.999);
 	float u_mask = mix(arc_u, live_u, trail_mode);
 
-	// Tail brush split (dry-brush bristle breakup toward trailing tail without slicing ribbon into stripes)
+	// Tail brush split (crisp dry-brush cel breakup toward trailing tail — zero blurry haze)
 	float tail_frac = mix(clamp(1.0 - sin(uv.x * 3.14159265), 0.0, 1.0), clamp(1.0 - uv.x, 0.0, 1.0), trail_mode);
-	float erode_lvl = tail_frac * mix(0.76, 0.44, trail_mode) + progress * 0.85;
-	float bristle_cut = smoothstep(erode_lvl - 0.18, erode_lvl + 0.18, brush + 0.28 * (1.0 - tail_frac));
+	float erode_lvl = tail_frac * mix(0.74, 0.42, trail_mode) + progress * 0.88;
+	float bristle_cut = smoothstep(erode_lvl - 0.06, erode_lvl + 0.06, brush + 0.30 * (1.0 - tail_frac));
 
 	// Cross-blade profile (UV.y = 0 inner wake -> UV.y = 1 outer razor cutting edge)
-	float outer_clip = 1.0 - smoothstep(0.92, 0.99, u_y + (brush - 0.5) * 0.04);
-	float inner_fade = smoothstep(0.04 + tail_frac * 0.22, 0.44 + tail_frac * 0.16, u_y + (b1 - 0.5) * 0.12);
+	float outer_clip = 1.0 - smoothstep(0.955, 0.992, u_y + (brush - 0.5) * 0.03);
+	float inner_cut = 0.08 + tail_frac * 0.24;
+	float inner_fade = smoothstep(inner_cut - 0.03, inner_cut + 0.08, u_y + (b1 - 0.5) * 0.09);
 	float blade_shape = outer_clip * inner_fade * u_mask;
 
-	// Crisp white core just inside outer cutting edge + vivid attribute midtone + thin sumi-e ink outline
-	float core_band = smoothstep(0.58, 0.82, u_y + (brush - 0.5) * 0.10) * (1.0 - smoothstep(0.90, 0.96, u_y));
-	float outer_ink = smoothstep(0.90, 0.96, u_y) * outer_clip * 0.78;
-	float inner_ink = smoothstep(0.06, 0.14, u_y) * (1.0 - smoothstep(0.16, 0.26, u_y)) * 0.22 * u_mask;
-	float ink_mask = clamp(max(outer_ink, max(inner_ink, dark_vein * 0.68)), 0.0, 1.0);
+	// Anime 3-tone cel banding: deep ink outline -> vivid 2-tone cel body -> sharp bright cutting edge
+	float band_t = u_y + (brush - 0.5) * 0.14 + pat_accent * 0.24;
+	float cel_mid = smoothstep(0.38, 0.46, band_t);
+	float core_band = smoothstep(0.68, 0.76, band_t) * (1.0 - smoothstep(0.87, 0.91, u_y));
+	float outer_ink = smoothstep(0.86, 0.91, u_y) * outer_clip;
+	float inner_ink = smoothstep(inner_cut - 0.02, inner_cut + 0.04, u_y + (b1 - 0.5) * 0.09)
+		* (1.0 - smoothstep(inner_cut + 0.06, inner_cut + 0.13, u_y + (b1 - 0.5) * 0.09)) * 0.72 * u_mask;
+	float ink_mask = clamp(max(outer_ink * 0.95, max(inner_ink, dark_vein * 0.82)), 0.0, 1.0);
 
-	float safe_i = clamp(intensity, 0.5, 1.24);
-	vec3 sec_rgb = mix(edge_color.rgb, secondary_color.rgb, use_secondary);
-	vec3 grad_edge = mix(sec_rgb, edge_color.rgb, smoothstep(0.20, 0.72, u_y + pat_accent * 0.28));
-	vec3 mid_col = mix(grad_edge * 0.84, grad_edge * safe_i, smoothstep(0.22, 0.78, u_y + brush * 0.22));
-	vec3 hot_core = mix(edge_color.rgb, core_color.rgb, mix(0.64, 0.46, use_secondary)) * (safe_i * 1.02);
-	vec3 col = mix(mid_col, hot_core, clamp(max(core_band, pat_accent * 0.45) * (1.0 - tail_frac * 0.35), 0.0, 1.0));
-	col = mix(col, ink_color.rgb, ink_mask * 0.88);
+	float safe_i = clamp(intensity, 0.5, 1.18);
+	vec3 sec_rgb = mix(edge_color.rgb * 0.62, secondary_color.rgb, use_secondary);
+	vec3 cel_body = mix(sec_rgb, edge_color.rgb * safe_i, cel_mid);
+	vec3 hot_core = mix(edge_color.rgb, core_color.rgb, mix(0.76, 0.62, use_secondary)) * (safe_i * 1.04);
+	vec3 col = mix(cel_body, hot_core, clamp(max(core_band, pat_accent * 0.52) * (1.0 - tail_frac * 0.30), 0.0, 1.0));
+	col = mix(col, ink_color.rgb, ink_mask * 0.94);
 
-	float life_fade = 1.0 - smoothstep(0.32, 1.0, progress);
+	float life_fade = 1.0 - smoothstep(0.45, 1.0, progress);
+	float alpha_raw = blade_shape * bristle_cut * life_fade;
 	ALBEDO = col;
-	ALPHA = clamp(blade_shape * bristle_cut * life_fade * 1.18, 0.0, 0.88);
+	ALPHA = clamp(smoothstep(0.14, 0.32, alpha_raw) * 0.94 * life_fade, 0.0, 0.95);
 }

@@ -38,6 +38,9 @@ const RIG_DISPATCHER := preload("res://scripts/rig/rig_dispatcher.gd")
 const CUSTOM_LAB := preload("res://scripts/custom_fighter_lab.gd")
 const BODY_MORPH := preload("res://scripts/body_morph_data.gd")
 const TUTORIAL_DIR_SCRIPT := preload("res://scripts/tutorial_director.gd")
+const CHALLENGE_LAB_GATE := preload("res://scripts/challenge/challenge_lab_gate.gd")
+const CHALLENGE_DATA := preload("res://scripts/challenge/challenge_campaign_data.gd")
+const CHALLENGE_SANITIZER := preload("res://scripts/challenge/challenge_skill_sanitizer.gd")
 const SUSANOO_CHAKRA_SHADER := preload("res://shaders/emped_susanoo_chakra.gdshader")
 const PROJECTILE_CORE_SHADER := preload("res://shaders/vfx_projectile_core.gdshader")
 
@@ -52,6 +55,9 @@ var selected_stage: ArenaBuilder.StageId = ArenaBuilder.StageId.SKY_ARENA
 var selected_ai_difficulty: EnemyAIFighter.Difficulty = EnemyAIFighter.Difficulty.NORMAL
 var selected_pve_chapter_id: String = "ch1_pirate_raid"
 var selected_pve_raid_id: String = "raid_ch2_kaido_descent"
+var selected_challenge_campaign_id: String = "grand_line"
+var selected_challenge_stage_num: int = 1
+var _challenge_campaign_active: bool = false
 var match_stocks: int = 3
 var items_enabled: bool = true
 var dummy_mode: EnemyAIFighter.BrainMode = EnemyAIFighter.BrainMode.DUMMY_IDLE
@@ -422,6 +428,9 @@ func _clear_match_entities() -> void:
 	enemy_ai.pve_boss_is_staggered = false
 	enemy_ai.pve_boss_is_phase2 = false
 	enemy_ai.boss_scale_mult = 1.0
+	enemy_ai.challenge_fair_kit_enabled = false
+	enemy_ai.challenge_character_id = ""
+	enemy_ai.challenge_is_elite = false
 	enemy_ai.cancel_pve_raid_pattern()
 	enemy_ai.reset_pve_modifiers(false)
 	enemy_ai.set_physics_process(true)
@@ -520,10 +529,27 @@ func _on_any_fighter_stats_changed() -> void:
 		_sync_bgm(0.35)
 
 func start_story_chapter(chapter_id: String = "", force_stage: int = -1) -> void:
+	_challenge_campaign_active = false
 	if chapter_id != "":
 		selected_pve_chapter_id = chapter_id
 	_pve_stage_override = force_stage
 	start_mode(GameMode.CHALLENGE)
+
+func is_challenge_lab_unlocked() -> bool:
+	return CHALLENGE_LAB_GATE.is_challenge_unlocked()
+
+func start_challenge_campaign(campaign_id: String = "grand_line", start_stage: int = 1, bypass_gate_for_test: bool = false) -> bool:
+	if not bypass_gate_for_test and not CHALLENGE_LAB_GATE.is_challenge_unlocked():
+		return false
+	var camp := CHALLENGE_DATA.get_campaign(campaign_id)
+	if camp.is_empty():
+		return false
+	selected_challenge_campaign_id = campaign_id
+	selected_challenge_stage_num = clampi(start_stage, 1, maxi(1, int(camp.get("stage_count", 6))))
+	_challenge_campaign_active = true
+	_pve_stage_override = -1
+	start_mode(GameMode.CHALLENGE)
+	return true
 
 func start_endless_tower(_start_floor: int = 1) -> void:
 	_pve_stage_override = -1
@@ -1148,6 +1174,8 @@ func _start_pve_mode(mode: GameMode) -> void:
 		pve.start_endless_run(1, 1)
 	elif mode == GameMode.RAID:
 		pve.start_boss_raid(selected_pve_raid_id, 1)
+	elif _challenge_campaign_active:
+		pve.start_challenge_campaign(selected_challenge_campaign_id, selected_challenge_stage_num, 1)
 	else:
 		pve.start_story_chapter(selected_pve_chapter_id, 1)
 
@@ -1218,6 +1246,9 @@ func _spawn_current_pve_wave() -> void:
 	enemy_ai.pve_boss_is_staggered = false
 	enemy_ai.pve_boss_is_phase2 = false
 	enemy_ai.boss_scale_mult = 1.0
+	enemy_ai.challenge_fair_kit_enabled = false
+	enemy_ai.challenge_character_id = ""
+	enemy_ai.challenge_is_elite = false
 	enemy_ai.cancel_pve_raid_pattern()
 	enemy_ai.reset_pve_modifiers(false)
 	enemy_ai.set_brain_mode(EnemyAIFighter.BrainMode.FIGHT)
@@ -1267,6 +1298,9 @@ func _spawn_current_pve_wave() -> void:
 		ai_f.reset_for_match(spawn_pos, Vector3.LEFT)
 		_reset_node_physics_interp(ai_f)
 		ai_f.scale = Vector3.ONE
+		ai_f.challenge_fair_kit_enabled = bool(e.get("challenge_fair_kit", false)) or bool(wave_data.get("challenge_fair_rules", false)) or pve.is_challenge_campaign_mode()
+		ai_f.challenge_character_id = str(e.get("challenge_character_id", ""))
+		ai_f.challenge_is_elite = bool(e.get("is_elite", false))
 		ai_f.pve_atk_mult = e_atk
 		ai_f.max_hp = e_hp
 		ai_f.hp = e_hp
@@ -1289,7 +1323,7 @@ func _spawn_current_pve_wave() -> void:
 				wave_boss_scale = float(bstate.get("effective_boss_scale", sc_mult))
 			else:
 				wave_boss_scale = maxf(2.0, sc_mult)
-			var acc_col: Color = ai_f.accessory_cfg.get("color", Color(1.0, 0.28, 0.14))
+			var acc_col: Color = Color(0.76, 0.94, 1.0) if str(bstate.get("boss_kit_id", "")) == "whitebeard_quake" else ai_f.accessory_cfg.get("color", Color(1.0, 0.28, 0.14))
 			ai_f.set_boss_giant_scale(wave_boss_scale, false, acc_col)
 		elif sc_mult > 1.05:
 			if ai_f.visual_root:
@@ -1323,9 +1357,15 @@ func _spawn_current_pve_wave() -> void:
 	if not mut.is_empty() and str(mut.get("id", "none")) != "none":
 		wave_title += "  [%s]" % str(mut.get("name", ""))
 	elif current_mode == GameMode.CHALLENGE:
-		var ch := PveManager.get_chapter(pve.active_run_id)
-		var tot := (ch.get("waves", []) as Array).size()
-		wave_title = "WAVE %d / %d — %s" % [pve.current_wave, tot, wave_title]
+		if pve.is_challenge_campaign_mode():
+			var camp := PveManager.get_challenge_campaign(pve.active_run_id)
+			var camp_t := str(camp.get("title", "챌린지"))
+			var tot_st := pve.get_active_total_waves()
+			wave_title = "[%s] STAGE %d / %d — %s" % [camp_t, pve.current_wave, tot_st, wave_title]
+		else:
+			var ch := PveManager.get_chapter(pve.active_run_id)
+			var tot := (ch.get("waves", []) as Array).size()
+			wave_title = "WAVE %d / %d — %s" % [pve.current_wave, tot, wave_title]
 	hud.show_event_banner(wave_title, 2.0, Color(1.0, 0.80, 0.22))
 
 func _apply_player_pve_modifiers(is_run_start: bool) -> void:
@@ -1431,8 +1471,7 @@ func _handle_pve_wave_cleared(gen: int) -> void:
 	if current_mode == GameMode.TOWER:
 		has_next = true
 	elif current_mode == GameMode.CHALLENGE:
-		var ch := PveManager.get_chapter(pve.active_run_id)
-		var tot_waves := (ch.get("waves", []) as Array).size()
+		var tot_waves := pve.get_active_total_waves()
 		has_next = pve.current_wave < tot_waves
 
 	if not has_next:
@@ -1468,7 +1507,7 @@ func _handle_pve_wave_cleared(gen: int) -> void:
 	player.stats_changed.emit()
 
 	var choices := pve.roll_buff_choices(3)
-	var clr_label := "%d층 돌파!" % pve.current_floor if current_mode == GameMode.TOWER else "WAVE %d CLEAR!" % pve.current_wave
+	var clr_label := "%d층 돌파!" % pve.current_floor if current_mode == GameMode.TOWER else ("STAGE %d CLEAR!" % pve.current_wave if pve.is_challenge_campaign_mode() else "WAVE %d CLEAR!" % pve.current_wave)
 	hud.show_event_banner("%s  로그라이트 버프 선택!" % clr_label, 0.9, Color(0.35, 0.96, 0.55))
 
 	get_tree().create_timer(0.85).timeout.connect(func() -> void:
@@ -1489,6 +1528,8 @@ func select_pve_buff(buff_id: String) -> void:
 	player.input_blocked = _menu_open
 	if current_mode == GameMode.TOWER:
 		pve.advance_endless_floor()
+	elif pve.is_challenge_campaign_mode():
+		pve.advance_challenge_stage()
 	else:
 		pve.advance_story_wave()
 	_spawn_current_pve_wave()
@@ -1555,7 +1596,7 @@ func _on_pve_boss_enrage_completed(_awakening_form: String, awakening_title: Str
 			_pve_boss_fighter.try_activate_awakening()
 		var bstate := pve.get_boss_state() if pve != null else {}
 		_pve_boss_fighter.pve_atk_mult = _pve_boss_base_atk_mult * float(bstate.get("atk_mult", 1.16))
-		var col := Color(1.0, 0.30, 0.12)
+		var col := Color(0.62, 0.90, 1.0) if str(bstate.get("boss_kit_id", "")) == "whitebeard_quake" else Color(1.0, 0.30, 0.12)
 		var eff_sc := float(bstate.get("effective_boss_scale", 2.65))
 		_pve_boss_fighter.set_boss_giant_scale(eff_sc, true, col)
 		_pve_boss_telegraph_cd = 1.25
@@ -1681,8 +1722,9 @@ func _clear_pve_attack_telegraph_visuals() -> void:
 
 func _clear_pve_enrage_visual() -> void:
 	if not _pve_enrage_visual.is_empty():
-		VfxHelper.recycle_boss_enrage_windup(_pve_enrage_visual)
-		_pve_enrage_visual.clear()
+		var ref := _pve_enrage_visual
+		_pve_enrage_visual = {}
+		VfxHelper.recycle_boss_enrage_windup(ref)
 
 func _clear_pve_telegraph_visuals() -> void:
 	_clear_pve_attack_telegraph_visuals()
@@ -1721,6 +1763,8 @@ func _on_pve_boss_telegraph_detonated(tel: Dictionary) -> void:
 		VfxHelper.spawn_shockwave_ring(effects_node, origin + Vector3(0.0, 0.16, 0.0), col, 0.6, maxf(rad, 4.8) * (1.18 if is_leap else 1.02), 0.36)
 		if is_leap:
 			VfxHelper.spawn_dust(effects_node, origin + Vector3(0.0, 0.25, 0.0), 8)
+	if bool(tel.get("quake_fx", false)):
+		VfxHelper.spawn_shockwave_ring(effects_node, origin + Vector3(0.0, 0.35, 0.0), Color(0.86, 0.96, 1.0), 0.7, maxf(rad, 5.2), 0.44)
 	SfxHelper.play(effects_node, "boss_telegraph_boom", -2.5)
 	if camera_rig:
 		camera_rig.add_shake(0.76 if (pat_tag == "LEAP_SLAM" or shape == "ring") else 0.56)
@@ -1729,6 +1773,9 @@ func _on_pve_boss_telegraph_detonated(tel: Dictionary) -> void:
 	if not is_instance_valid(_pve_boss_fighter) or _pve_boss_fighter.is_dead_or_respawning:
 		return
 
+	var safe_ratio := clampf(float(tel.get("safezone_ratio", 0.32)), 0.25, 0.65)
+	var tel_stun := minf(float(tel.get("hitstun", 0.65)), CHALLENGE_SANITIZER.MAX_BOSS_TELEGRAPH_DISABLE_SEC)
+	var tel_breaks_g := bool(tel.get("breaks_guard", false))
 	for f in _all_fighters:
 		if not is_instance_valid(f) or f.is_dead_or_respawning or f.team_id == 1:
 			continue
@@ -1741,7 +1788,7 @@ func _on_pve_boss_telegraph_detonated(tel: Dictionary) -> void:
 		if shape == "circle":
 			hit = dist <= rad
 		elif shape == "ring":
-			hit = dist <= rad and dist >= rad * 0.32
+			hit = dist <= rad and dist >= rad * safe_ratio
 		elif shape == "line":
 			var along := rel.dot(dir)
 			var perp := (rel - dir * along).length()
@@ -1751,7 +1798,7 @@ func _on_pve_boss_telegraph_detonated(tel: Dictionary) -> void:
 		if hit:
 			var kb_d := rel.normalized() if dist > 0.05 else dir
 			var norm_tel_dmg := float(tel.get("damage", 13.0)) / maxf(_pve_boss_fighter.get_str_mult(), 0.75)
-			f.receive_hit(_pve_boss_fighter, norm_tel_dmg, kb_d, float(tel.get("kb_horiz", 13.0)), 4.6, 0.65, col, false, false, false, false, 8.0, true)
+			f.receive_hit(_pve_boss_fighter, norm_tel_dmg, kb_d, float(tel.get("kb_horiz", 13.0)), 4.6, tel_stun, col, tel_breaks_g, false, false, false, 8.0, true)
 
 func _evaluate_match_winner() -> Dictionary:
 	if current_mode == GameMode.TEAM_2V2:

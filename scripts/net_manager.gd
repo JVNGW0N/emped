@@ -19,16 +19,67 @@ signal host_migrated(new_host_id: int, new_host_name: String, am_i_host: bool)
 signal connection_state_changed(state: String)
 
 const LOCAL_RELAY_URL := "ws://127.0.0.1:8765"
-const PUBLIC_RELAY_URL := "wss://emped-relay.onrender.com"
+const PUBLIC_RELAY_URL := "wss://13-124-111-218.sslip.io"
+const BACKUP_RELAY_URL := "wss://emped-relay.onrender.com"
 const DEFAULT_RELAY_URL := PUBLIC_RELAY_URL
 const WEB_GAME_URL := "https://emped-team.github.io/emped/"
 
-const PING_INTERVAL_SEC := 2.0
+const PING_INTERVAL_SEC := 1.25
 const PUBLIC_CONNECT_TIMEOUT_SEC := 16.0
+const PUBLIC_FAST_PROBE_TIMEOUT_SEC := 8.5
 const LOCAL_CONNECT_TIMEOUT_SEC := 5.0
 const PUBLIC_MAX_RETRIES := 8
 const PUBLIC_COLD_START_BUDGET_SEC := 65.0
-const WARMUP_COOLDOWN_MS := 12000
+const WARMUP_COOLDOWN_MS := 8000
+const IDLE_KEEPWARM_INTERVAL_SEC := 240.0
+const SNAP_KEYFRAME_INTERVAL := 10
+const SNAP_STICKY_TTL := 3
+
+const SNAP_DEFAULT_TEMPLATE := {
+	"p": [0.0, 0.0, 0.0],
+	"f": [0.0, 1.0],
+	"st": 0,
+	"hp": 100.0,
+	"mhp": 100.0,
+	"mp": 0.0,
+	"mmp": 100.0,
+	"gd": 100.0,
+	"sk": 3,
+	"sy": 0,
+	"ac": 0,
+	"sq": 0,
+	"it": -1,
+	"id": 0,
+	"ap": "",
+	"am": "",
+	"dd": false,
+	"iv": 0.0,
+	"fr": 0,
+	"aw": 0,
+	"ag": 0,
+	"hk": "",
+	"hs": 0,
+	"vy": 0.0,
+	"bm": "",
+	"bw": "f",
+}
+
+const SNAP_STICKY_KEYS := {
+	"st": true,
+	"hp": true,
+	"sk": true,
+	"sy": true,
+	"ac": true,
+	"sq": true,
+	"ap": true,
+	"am": true,
+	"dd": true,
+	"aw": true,
+	"hk": true,
+	"hs": true,
+	"bm": true,
+	"bw": true,
+}
 
 var ws: WebSocketPeer = null
 var relay_url: String = DEFAULT_RELAY_URL
@@ -41,11 +92,13 @@ var public_rooms: Array = []
 
 var current_ping_ms: int = -1
 var last_ping_ms: int = -1
+var ping_jitter_ms: float = 0.0
 var my_ready: bool = false
 var my_team: String = "NONE"
 var my_style: int = 0
 var my_acc: int = 0
 var connection_state: String = "offline"
+var snapshot_compression_enabled: bool = true
 
 var _pending_action: Dictionary = {}
 var _was_open: bool = false
@@ -58,8 +111,43 @@ var _last_countdown_sec: int = -1
 var _ping_accum: float = 0.0
 var _ping_seq: int = 0
 var _last_warmup_ms: int = -WARMUP_COOLDOWN_MS
+var _idle_keepwarm_accum: float = 0.0
 var _warmup_http: HTTPRequest = null
 var _rooms_http: HTTPRequest = null
+var _last_room_rev: int = 0
+
+# Snapshot delta-compression state (Host outbound & Client inbound)
+var _tx_snap_seq: int = 0
+var _tx_force_keyframe: bool = true
+var _tx_initial_kf_burst: int = 3
+var _tx_last_fighters: Array[Dictionary] = []
+var _tx_sticky_ttl: Array[Dictionary] = []
+var _rx_last_snap_seq: int = 0
+var _rx_fighters_state: Array[Dictionary] = []
+var _rx_has_keyframe: bool = false
+var _rx_last_kf_req_ms: int = 0
+
+func _ready() -> void:
+	# Silently pre-warm Render public container on boot in interactive builds (skipped in headless QA)
+	if DisplayServer.get_name() != "headless":
+		call_deferred("_auto_prewarm_public_relay")
+
+func _auto_prewarm_public_relay() -> void:
+	if not is_inside_tree():
+		return
+	if not _is_local_url(relay_url):
+		wakeup_relay(relay_url)
+
+func reset_snapshot_compression() -> void:
+	# Keep _tx_snap_seq monotonically increasing while connected so round restarts never look like stale seqs!
+	_tx_force_keyframe = true
+	_tx_initial_kf_burst = 3
+	_tx_last_fighters.clear()
+	_tx_sticky_ttl.clear()
+	_rx_last_snap_seq = 0
+	_rx_fighters_state.clear()
+	_rx_has_keyframe = false
+	_rx_last_kf_req_ms = 0
 
 static func get_web_query_param(key: String) -> String:
 	if not OS.has_feature("web"):
@@ -140,12 +228,13 @@ func wakeup_relay(url: String = "") -> void:
 	if now_ms - _last_warmup_ms < WARMUP_COOLDOWN_MS:
 		return
 	_last_warmup_ms = now_ms
+	_idle_keepwarm_accum = 0.0
 	if not is_inside_tree():
 		return
 	if _warmup_http == null:
 		_warmup_http = HTTPRequest.new()
 		_warmup_http.name = "RelayWarmupHTTP"
-		_warmup_http.timeout = 20.0
+		_warmup_http.timeout = 18.0
 		add_child(_warmup_http)
 		_warmup_http.request_completed.connect(_on_warmup_completed)
 	if _warmup_http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
@@ -154,8 +243,16 @@ func wakeup_relay(url: String = "") -> void:
 	_warmup_http.request(health_url)
 
 func _on_warmup_completed(_result: int, response_code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
-	if response_code == 200 and connection_state == "waking":
-		status_changed.emit("중계 서버 준비 완료! 연결 마무리 중...")
+	if response_code != 200:
+		return
+	if connection_state in ["waking", "reconnecting"]:
+		status_changed.emit("중계 서버 준비 완료! 즉시 연결합니다...")
+		if _retry_delay_timer > 0.02:
+			_retry_delay_timer = 0.01
+	elif connection_state == "connecting" and ws != null and ws.get_ready_state() == WebSocketPeer.STATE_CONNECTING and _connect_elapsed > 2.5:
+		# Stalled pre-wakeup SYN socket: replace immediately now that container HTTP /health is live!
+		ws.close()
+		_connect_ws()
 
 # Request live public room list via WebSocket (or HTTP fallback if currently in another room)
 func request_room_list(url: String = "", mode_filter: String = "") -> void:
@@ -269,6 +366,10 @@ func disconnect_room(emit_signal: bool = true) -> void:
 	_ping_accum = 0.0
 	current_ping_ms = -1
 	last_ping_ms = -1
+	ping_jitter_ms = 0.0
+	_last_room_rev = 0
+	_tx_snap_seq = 0
+	reset_snapshot_compression()
 	var had_room := (room_code != "")
 	room_code = ""
 	my_peer_id = 0
@@ -352,9 +453,148 @@ func send_ping() -> void:
 	_ping_accum = 0.0
 	_send_raw({"t": "ping", "ts": Time.get_ticks_msec(), "seq": _ping_seq})
 
+func _snap_values_equal(a: Variant, b: Variant) -> bool:
+	if typeof(a) != typeof(b):
+		if (typeof(a) == TYPE_INT or typeof(a) == TYPE_FLOAT) and (typeof(b) == TYPE_INT or typeof(b) == TYPE_FLOAT):
+			return absf(float(a) - float(b)) <= 0.0005
+		return false
+	if a is Array:
+		var aa: Array = a
+		var bb: Array = b
+		if aa.size() != bb.size():
+			return false
+		for idx in aa.size():
+			if absf(float(aa[idx]) - float(bb[idx])) > 0.0005:
+				return false
+		return true
+	if a is float:
+		return absf(float(a) - float(b)) <= 0.0005
+	return a == b
+
+func _compress_outbound_snapshot(data: Dictionary) -> Dictionary:
+	if not snapshot_compression_enabled:
+		return data
+	var raw_list = data.get("f", null)
+	if not (raw_list is Array):
+		return data
+	var f_arr: Array = raw_list
+	_tx_snap_seq += 1
+	var is_kf := _tx_force_keyframe or (_tx_initial_kf_burst > 0) or (_tx_snap_seq % SNAP_KEYFRAME_INTERVAL == 1) or (_tx_last_fighters.size() != f_arr.size())
+	_tx_force_keyframe = false
+	if _tx_initial_kf_burst > 0:
+		_tx_initial_kf_burst -= 1
+	if is_kf:
+		_tx_last_fighters.resize(f_arr.size())
+		_tx_sticky_ttl.resize(f_arr.size())
+		for i in f_arr.size():
+			if _tx_last_fighters[i] == null:
+				_tx_last_fighters[i] = {}
+			if _tx_sticky_ttl[i] == null:
+				_tx_sticky_ttl[i] = {}
+
+	var out_f: Array = []
+	for i in f_arr.size():
+		var cur_item = f_arr[i]
+		if not (cur_item is Dictionary):
+			out_f.append(cur_item)
+			continue
+		var cur_d: Dictionary = cur_item
+		var prev_d: Dictionary = _tx_last_fighters[i]
+		var ttl_d: Dictionary = _tx_sticky_ttl[i]
+		var packed: Dictionary = {}
+
+		if is_kf:
+			for k in cur_d.keys():
+				var val: Variant = cur_d[k]
+				if k == "p":
+					packed[k] = val
+				elif SNAP_DEFAULT_TEMPLATE.has(k) and _snap_values_equal(val, SNAP_DEFAULT_TEMPLATE[k]):
+					continue
+				else:
+					packed[k] = val
+			ttl_d.clear()
+		else:
+			for k in cur_d.keys():
+				var val: Variant = cur_d[k]
+				var changed := (not prev_d.has(k)) or (not _snap_values_equal(val, prev_d[k]))
+				if changed:
+					packed[k] = val
+					if SNAP_STICKY_KEYS.has(k):
+						ttl_d[k] = SNAP_STICKY_TTL - 1
+				elif int(ttl_d.get(k, 0)) > 0:
+					packed[k] = val
+					ttl_d[k] = int(ttl_d[k]) - 1
+					if int(ttl_d[k]) <= 0:
+						ttl_d.erase(k)
+
+		_tx_last_fighters[i] = cur_d.duplicate(true)
+		out_f.append(packed)
+
+	return {
+		"k": "snap",
+		"s": _tx_snap_seq,
+		"ts": Time.get_ticks_msec(),
+		"kf": 1 if is_kf else 0,
+		"f": out_f,
+	}
+
+func _decompress_inbound_snapshot(from_id: int, payload: Dictionary) -> Variant:
+	if not payload.has("s") or not (payload.get("f", null) is Array):
+		return payload
+	var snap_seq := int(payload.get("s", 0))
+	if snap_seq > 0 and _rx_last_snap_seq > 0 and snap_seq <= _rx_last_snap_seq:
+		# Drop duplicate or out-of-order stale snapshot
+		return null
+
+	var in_arr: Array = payload["f"]
+	var is_kf := int(payload.get("kf", 1)) != 0
+	var snap_ts := int(payload.get("ts", 0))
+
+	if not is_kf and (not _rx_has_keyframe or _rx_fighters_state.size() != in_arr.size()):
+		var now_ms := Time.get_ticks_msec()
+		if now_ms - _rx_last_kf_req_ms >= 220:
+			_rx_last_kf_req_ms = now_ms
+			send_to_peer(from_id, {"k": "_kf_req"})
+		return null
+
+	_rx_last_snap_seq = snap_seq
+	if is_kf:
+		_rx_has_keyframe = true
+		_rx_fighters_state.resize(in_arr.size())
+		for i in in_arr.size():
+			var base_d: Dictionary = SNAP_DEFAULT_TEMPLATE.duplicate(true)
+			var delta_item = in_arr[i]
+			if delta_item is Dictionary:
+				for k in (delta_item as Dictionary).keys():
+					base_d[k] = (delta_item as Dictionary)[k]
+			_rx_fighters_state[i] = base_d
+	else:
+		for i in in_arr.size():
+			var state_d: Dictionary = _rx_fighters_state[i]
+			var delta_item = in_arr[i]
+			if delta_item is Dictionary:
+				for k in (delta_item as Dictionary).keys():
+					state_d[k] = (delta_item as Dictionary)[k]
+
+	var out_arr: Array = []
+	for i in _rx_fighters_state.size():
+		var merged: Dictionary = _rx_fighters_state[i].duplicate(true)
+		merged["_snap_seq"] = snap_seq
+		merged["_snap_ts"] = snap_ts
+		out_arr.append(merged)
+
+	var out_pkt := payload.duplicate()
+	out_pkt["f"] = out_arr
+	return out_pkt
+
 func send_to_all(data: Dictionary) -> void:
 	if not is_online():
 		return
+	if str(data.get("k", "")) == "snap":
+		_send_raw({"t": "relay", "to": 0, "data": _compress_outbound_snapshot(data)})
+		return
+	if str(data.get("k", "")) == "start":
+		reset_snapshot_compression()
 	_send_raw({"t": "relay", "to": 0, "data": data})
 
 func send_to_host(data: Dictionary) -> void:
@@ -428,6 +668,14 @@ func _send_raw(obj: Dictionary) -> void:
 	ws.send_text(JSON.stringify(obj))
 
 func _process(delta: float) -> void:
+	if ws == null and _retry_delay_timer <= 0.0:
+		if DisplayServer.get_name() != "headless" and not _is_local_url(relay_url):
+			_idle_keepwarm_accum += delta
+			if _idle_keepwarm_accum >= IDLE_KEEPWARM_INTERVAL_SEC:
+				_idle_keepwarm_accum = 0.0
+				wakeup_relay(relay_url)
+		return
+
 	if _retry_delay_timer > 0.0:
 		_retry_delay_timer -= delta
 		_emit_public_waking_countdown()
@@ -446,7 +694,8 @@ func _process(delta: float) -> void:
 		var is_local := _is_local_url(relay_url)
 		if not is_local:
 			_emit_public_waking_countdown()
-		var timeout := LOCAL_CONNECT_TIMEOUT_SEC if is_local else PUBLIC_CONNECT_TIMEOUT_SEC
+		var pub_timeout := PUBLIC_FAST_PROBE_TIMEOUT_SEC if _retry_count < 2 else PUBLIC_CONNECT_TIMEOUT_SEC
+		var timeout := LOCAL_CONNECT_TIMEOUT_SEC if is_local else pub_timeout
 		if _connect_elapsed >= timeout:
 			ws.close()
 			_handle_socket_closed()
@@ -485,6 +734,8 @@ func _handle_socket_closed() -> void:
 	_ping_accum = 0.0
 	current_ping_ms = -1
 	last_ping_ms = -1
+	ping_jitter_ms = 0.0
+	reset_snapshot_compression()
 
 	# Auto-retry cold-starting Render public relay up to ~65s before reporting failure
 	var total_elapsed := _get_public_attempt_elapsed_sec()
@@ -496,7 +747,7 @@ func _handle_socket_closed() -> void:
 	)
 	if can_retry:
 		_retry_count += 1
-		_retry_delay_timer = clampf(2.0 + 0.5 * float(_retry_count), 2.0, 4.5)
+		_retry_delay_timer = clampf(1.4 + 0.45 * float(_retry_count), 1.4, 3.8)
 		_set_connection_state("reconnecting")
 		var sec_disp := maxi(1, int(floor(total_elapsed)))
 		status_changed.emit("무료 멀티 서버 깨우는 중... (최대 40초 소요, 잠시만 기다려주세요! · %d초)" % sec_disp)
@@ -538,6 +789,17 @@ func _sync_my_peer_fields_from_peers() -> void:
 				host_peer_id = my_peer_id
 			break
 
+func _accept_room_revision(info_variant: Variant) -> bool:
+	if not (info_variant is Dictionary):
+		return true
+	var rev := int((info_variant as Dictionary).get("rev", 0))
+	if rev <= 0:
+		return true
+	if _last_room_rev > 0 and rev < _last_room_rev:
+		return false
+	_last_room_rev = rev
+	return true
+
 func _max_players_display() -> int:
 	return maxi(2, int(current_room_info.get("max_players", 4)))
 
@@ -552,6 +814,9 @@ func _handle_packet(raw: String) -> void:
 			var sent_ts := int(d.get("ts", 0))
 			if sent_ts > 0:
 				var rtt := maxi(0, Time.get_ticks_msec() - sent_ts)
+				if last_ping_ms >= 0:
+					var diff := absf(float(rtt - last_ping_ms))
+					ping_jitter_ms = lerpf(ping_jitter_ms, diff, 0.35)
 				last_ping_ms = rtt
 				current_ping_ms = rtt if current_ping_ms < 0 else int(round(float(current_ping_ms) * 0.35 + float(rtt) * 0.65))
 				ping_updated.emit(current_ping_ms)
@@ -560,11 +825,14 @@ func _handle_packet(raw: String) -> void:
 			public_rooms = list if list is Array else []
 			room_list_updated.emit(public_rooms)
 		"created":
+			reset_snapshot_compression()
+			_last_room_rev = 0
 			room_code = str(d.get("code", ""))
 			my_peer_id = int(d.get("peer_id", 1))
 			host_peer_id = int(d.get("host_id", my_peer_id))
 			peers = d.get("peers", [])
 			var info = d.get("room", {})
+			_accept_room_revision(info)
 			current_room_info = info if info is Dictionary else {}
 			_sync_my_peer_fields_from_peers()
 			status_changed.emit("방 생성 완료! 코드: %s (참가자 %d/%d)" % [room_code, peers.size(), _max_players_display()])
@@ -572,11 +840,14 @@ func _handle_packet(raw: String) -> void:
 			if not current_room_info.is_empty():
 				room_info_updated.emit(current_room_info)
 		"joined":
+			reset_snapshot_compression()
+			_last_room_rev = 0
 			room_code = str(d.get("code", ""))
 			my_peer_id = int(d.get("peer_id", 2))
 			host_peer_id = int(d.get("host_id", 1))
 			peers = d.get("peers", [])
 			var info = d.get("room", {})
+			_accept_room_revision(info)
 			current_room_info = info if info is Dictionary else {}
 			_sync_my_peer_fields_from_peers()
 			status_changed.emit("방 '%s' 참가 완료! 방장 시작 대기 중..." % room_code)
@@ -584,18 +855,24 @@ func _handle_packet(raw: String) -> void:
 			if not current_room_info.is_empty():
 				room_info_updated.emit(current_room_info)
 		"peer_joined":
+			var info = d.get("room", {})
+			if not _accept_room_revision(info):
+				return
+			_tx_force_keyframe = true
 			peers = d.get("peers", [])
 			if d.has("host_id"):
 				host_peer_id = int(d.get("host_id", host_peer_id))
-			var info = d.get("room", {})
 			if info is Dictionary and not info.is_empty():
 				current_room_info = info
 				room_info_updated.emit(current_room_info)
 			status_changed.emit("방 '%s' — %s 님 입장! (%d/%d)" % [room_code, str(d.get("name", "")), peers.size(), _max_players_display()])
 			peers_updated.emit(peers)
 		"peer_left":
-			peers = d.get("peers", [])
 			var info = d.get("room", {})
+			if not bool(d.get("host_closed", false)) and not _accept_room_revision(info):
+				return
+			_tx_force_keyframe = true
+			peers = d.get("peers", [])
 			if info is Dictionary and not info.is_empty():
 				current_room_info = info
 				room_info_updated.emit(current_room_info)
@@ -604,12 +881,14 @@ func _handle_packet(raw: String) -> void:
 				my_peer_id = 0
 				host_peer_id = 0
 				current_room_info = {}
+				reset_snapshot_compression()
 				status_changed.emit("방장이 방을 종료했습니다.")
 				room_closed.emit("방장이 방을 종료했습니다.")
 			else:
 				if d.has("host_id"):
 					host_peer_id = int(d.get("host_id", host_peer_id))
 				if bool(d.get("host_migrated", false)):
+					reset_snapshot_compression()
 					host_peer_id = int(d.get("new_host_id", host_peer_id))
 					_sync_my_peer_fields_from_peers()
 					var new_name := str(d.get("new_host_name", ""))
@@ -621,11 +900,13 @@ func _handle_packet(raw: String) -> void:
 					status_changed.emit("방 '%s' — 참가자 퇴장 (%d/%d)" % [room_code, peers.size(), _max_players_display()])
 				peers_updated.emit(peers)
 		"host_migrated":
+			reset_snapshot_compression()
 			host_peer_id = int(d.get("new_host_id", host_peer_id))
 			var p_list = d.get("peers", [])
 			if p_list is Array and not p_list.is_empty():
 				peers = p_list
 			var info = d.get("room", {})
+			_accept_room_revision(info)
 			if info is Dictionary and not info.is_empty():
 				current_room_info = info
 				room_info_updated.emit(current_room_info)
@@ -639,10 +920,12 @@ func _handle_packet(raw: String) -> void:
 				int(d.get("ts", 0))
 			)
 		"peer_state":
+			var info = d.get("room", {})
+			if not _accept_room_revision(info):
+				return
 			var p_list = d.get("peers", [])
 			if p_list is Array:
 				peers = p_list
-			var info = d.get("room", {})
 			if info is Dictionary and not info.is_empty():
 				current_room_info = info
 				room_info_updated.emit(current_room_info)
@@ -651,6 +934,8 @@ func _handle_packet(raw: String) -> void:
 			peers_updated.emit(peers)
 		"room_updated":
 			var info = d.get("room", {})
+			if not _accept_room_revision(info):
+				return
 			if info is Dictionary and not info.is_empty():
 				current_room_info = info
 				room_info_updated.emit(current_room_info)
@@ -665,4 +950,16 @@ func _handle_packet(raw: String) -> void:
 			var from_id := int(d.get("from", 0))
 			var payload = d.get("data", {})
 			if payload is Dictionary:
-				game_packet.emit(from_id, payload)
+				var pkt_d: Dictionary = payload
+				var k_str := str(pkt_d.get("k", ""))
+				if k_str == "_kf_req":
+					_tx_force_keyframe = true
+					return
+				if k_str == "start":
+					reset_snapshot_compression()
+				elif k_str == "snap":
+					var unpacked = _decompress_inbound_snapshot(from_id, pkt_d)
+					if unpacked == null:
+						return
+					pkt_d = unpacked
+				game_packet.emit(from_id, pkt_d)

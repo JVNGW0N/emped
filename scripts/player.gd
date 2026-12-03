@@ -6,7 +6,11 @@ signal net_input_packet(pkt: Dictionary)
 const DOUBLE_TAP_WINDOW := 0.28
 const XC_CHORD_DEBOUNCE := 0.032
 const XC_GUARD_GRACE := 0.08
-const NET_INPUT_INTERVAL := 0.033
+const NET_INPUT_INTERVAL := 0.020
+const NET_IDLE_INPUT_INTERVAL := 0.050
+const NET_ALOG_KEEP_MS := 340
+const NET_ALOG_MAX_LEN := 6
+const PRED_HISTORY_MAX := 72
 
 var input_blocked: bool = false
 var _was_input_blocked: bool = false
@@ -27,11 +31,61 @@ var _touch_strong_held: bool = false
 var _net_queued_acts: Array[String] = []
 var _net_send_accum: float = 0.0
 
+# Online Joiner client-side prediction, reconciliation & packet-loss-resilient action log
+var _bound_net: NetManager = null
+var _net_in_seq: int = 0
+var _net_act_seq: int = 0
+var _net_recent_acts: Array[Dictionary] = []
+var _pred_history: Array[Dictionary] = []
+var _pred_recon_offset: Vector3 = Vector3.ZERO
+var _pred_vel_y: float = 0.0
+var _pred_state_lock_timer: float = 0.0
+var _pred_air_lock_timer: float = 0.0
+var _pred_attack_elapsed: float = 0.0
+var _pred_attack_dur: float = 0.32
+var _pred_combo_step: int = 0
+var _pred_last_snap_seq: int = -1
+var _last_rx_host_snap_ts: int = 0
+
 func _ready() -> void:
 	mercenary_squad = CharacterStyleData.get_default_mercenary_squad()
 	accessory_id = CharacterStyleData.AccessoryId.FLAME_GAUNTLET
 	style_id = CharacterStyleData.get_mercenary_native_style(int(accessory_id)) as CharacterStyleData.StyleId
 	super._ready()
+
+func bind_net_manager(nm: NetManager) -> void:
+	_bound_net = nm
+
+func _resolve_net_manager() -> NetManager:
+	if is_instance_valid(_bound_net):
+		return _bound_net
+	var p := get_parent()
+	if p != null:
+		var cand = p.get("net")
+		if cand is NetManager and is_instance_valid(cand):
+			_bound_net = cand
+			return _bound_net
+	return null
+
+func _get_current_rtt_ms() -> int:
+	var nm := _resolve_net_manager()
+	if nm != null and nm.current_ping_ms >= 0:
+		return nm.current_ping_ms
+	return 100
+
+func _get_viewed_enemy_host_ts() -> int:
+	if is_instance_valid(opponent) and opponent.has_method("get_rendered_host_ts"):
+		var rts := int(opponent.call("get_rendered_host_ts"))
+		if rts > 0:
+			return rts
+	var p := get_parent()
+	if p != null:
+		for ch in p.get_children():
+			if ch != self and ch is FighterBase and ch.has_method("get_rendered_host_ts"):
+				var cts := int(ch.call("get_rendered_host_ts"))
+				if cts > 0:
+					return cts
+	return _last_rx_host_snap_ts
 
 func request_remote_tag_switch(slot_idx: int) -> void:
 	if is_dead_or_respawning or slot_idx < 0 or slot_idx >= 4:
@@ -57,6 +111,15 @@ func _clear_combat_timers() -> void:
 	_charge_started_via_input = false
 	_touch_strong_held = false
 	_net_queued_acts.clear()
+	_net_recent_acts.clear()
+	_pred_history.clear()
+	_pred_recon_offset = Vector3.ZERO
+	_pred_vel_y = 0.0
+	_pred_state_lock_timer = 0.0
+	_pred_air_lock_timer = 0.0
+	_pred_attack_elapsed = 0.0
+	_pred_combo_step = 0
+	_pred_last_snap_seq = -1
 
 func touch_release_all() -> void:
 	touch_move_vec = Vector2.ZERO
@@ -67,7 +130,12 @@ func touch_release_all() -> void:
 		if state == State.CHARGING:
 			release_charge_strong()
 	if state == State.GUARD and not _is_xc_chord_held():
-		try_guard(false)
+		if net_client_puppet:
+			_queue_net_act("guard_off")
+			state = State.IDLE
+			_pred_state_lock_timer = 0.0
+		else:
+			try_guard(false)
 
 func touch_set_joystick(vec: Vector2, dash_active: bool) -> void:
 	touch_move_vec = vec
@@ -76,6 +144,7 @@ func touch_set_joystick(vec: Vector2, dash_active: bool) -> void:
 	if touch_dash_held and not prev_d and not is_dead_or_respawning and not input_blocked:
 		_dash_grace_timer = DASH_RELEASE_GRACE
 		if net_client_puppet:
+			_start_client_predicted_dash()
 			_queue_net_act("dash")
 		else:
 			start_dash()
@@ -86,6 +155,7 @@ func touch_set_dash(held: bool) -> void:
 	if held and not prev_d and not is_dead_or_respawning and not input_blocked:
 		_dash_grace_timer = DASH_RELEASE_GRACE
 		if net_client_puppet:
+			_start_client_predicted_dash()
 			_queue_net_act("dash")
 		else:
 			start_dash()
@@ -94,6 +164,7 @@ func touch_press_weak() -> void:
 	if is_dead_or_respawning or input_blocked:
 		return
 	if net_client_puppet:
+		_start_client_predicted_attack("c")
 		_queue_net_act("c")
 	else:
 		try_weak_attack()
@@ -105,6 +176,7 @@ func touch_set_strong(held: bool) -> void:
 	if held:
 		_touch_strong_held = true
 		if net_client_puppet:
+			_start_client_predicted_attack("x")
 			_queue_net_act("x_charge")
 			return
 		if _guard_counter_timer > 0.0 and _has_enough_mp(_get_guard_counter_cost()) and state in [State.GUARD, State.IDLE, State.MOVE]:
@@ -126,6 +198,7 @@ func touch_press_jump() -> void:
 	if is_dead_or_respawning or input_blocked:
 		return
 	if net_client_puppet:
+		_start_client_predicted_jump()
 		_queue_net_act("jump")
 	else:
 		try_jump()
@@ -136,7 +209,13 @@ func touch_set_guard(held: bool) -> void:
 		return
 	if net_client_puppet:
 		if held:
+			_start_client_predicted_guard()
 			_queue_net_act("guard_on")
+		else:
+			if state == State.GUARD:
+				state = State.IDLE
+				_pred_state_lock_timer = 0.0
+			_queue_net_act("guard_off")
 		return
 	if held:
 		if state == State.GUARD and _guard_counter_timer > 0.0:
@@ -150,6 +229,7 @@ func touch_press_grab() -> void:
 	if is_dead_or_respawning or input_blocked:
 		return
 	if net_client_puppet:
+		_start_client_predicted_attack("grab")
 		_queue_net_act("grab")
 	else:
 		try_grab()
@@ -159,10 +239,13 @@ func touch_press_skill(slot: String) -> void:
 		return
 	if net_client_puppet:
 		if slot == "zc":
+			_start_client_predicted_attack("aim_c")
 			_queue_net_act("aim_c")
 		elif slot == "zx":
+			_start_client_predicted_attack("aim_x")
 			_queue_net_act("aim_x")
 		else:
+			_start_client_predicted_attack("special")
 			_queue_net_act("special")
 		return
 	# Mobile 1-tap skills: gently orient toward nearest enemy (same as tapping Z+C / Z+X / Z+XC on keyboard!)
@@ -190,28 +273,246 @@ func _is_xc_chord_held() -> bool:
 func _is_aim_held() -> bool:
 	return not input_blocked and Input.is_action_pressed("skill_special")
 
+func _pred_lock_window_sec() -> float:
+	var rtt_s := float(_get_current_rtt_ms()) / 1000.0
+	return clampf(rtt_s * 2.0 + 0.12, 0.22, 0.52)
+
+func _start_client_predicted_dash() -> void:
+	if is_dead_or_respawning or state in [State.STUNNED, State.DOWNED, State.DEAD, State.WAKEUP_ROLL]:
+		return
+	if not _is_client_grounded() or _is_aim_held():
+		return
+	var mv := _get_desired_move_vector()
+	if mv.length_squared() > 0.01:
+		facing_dir = mv.normalized()
+		_update_visual_facing()
+	state = State.DASH
+	_pred_state_lock_timer = _pred_lock_window_sec()
+
+func _start_client_predicted_jump() -> void:
+	if is_dead_or_respawning or state in [State.STUNNED, State.DOWNED, State.DEAD, State.WAKEUP_ROLL, State.ATTACK]:
+		return
+	if not _is_client_grounded():
+		return
+	_pred_vel_y = BASE_JUMP * get_jump_mult()
+	velocity.y = _pred_vel_y
+	if state in [State.IDLE, State.GUARD, State.BRAKE]:
+		state = State.MOVE
+	_pred_air_lock_timer = maxf(0.55, _pred_lock_window_sec())
+	_pred_state_lock_timer = maxf(_pred_state_lock_timer, 0.28)
+
+func _start_client_predicted_guard() -> void:
+	if is_dead_or_respawning or state in [State.STUNNED, State.DOWNED, State.DEAD, State.WAKEUP_ROLL]:
+		return
+	if not _is_client_grounded():
+		return
+	_active_move = {}
+	_attack_phase = ""
+	state = State.GUARD
+	_pred_state_lock_timer = _pred_lock_window_sec()
+
+func _start_client_predicted_attack(kind: String) -> void:
+	if is_dead_or_respawning or state in [State.STUNNED, State.DOWNED, State.DEAD, State.WAKEUP_ROLL]:
+		return
+	var mv := _get_desired_move_vector()
+	if mv.length_squared() > 0.01 and not _is_aim_held():
+		facing_dir = mv.normalized()
+		_update_visual_facing()
+
+	var preview_move := {"id": "pred_" + kind}
+	if kind == "c":
+		var c_chain := _get_c_combo_chain()
+		if not c_chain.is_empty():
+			var idx := _pred_combo_step % c_chain.size()
+			if c_chain[idx] is Dictionary:
+				preview_move = (c_chain[idx] as Dictionary).duplicate()
+			_pred_combo_step = (_pred_combo_step + 1) % c_chain.size()
+	elif kind == "x" or kind == "x_charge":
+		var x_chain := _get_x_combo_chain()
+		if not x_chain.is_empty():
+			var idx_x := _pred_combo_step % x_chain.size()
+			if x_chain[idx_x] is Dictionary:
+				preview_move = (x_chain[idx_x] as Dictionary).duplicate()
+			_pred_combo_step = (_pred_combo_step + 1) % x_chain.size()
+
+	_active_move = preview_move
+	_attack_phase = "windup"
+	_pred_attack_elapsed = 0.0
+	var wu := float(preview_move.get("windup", 0.08))
+	var ac := float(preview_move.get("active", 0.08))
+	var rc := float(preview_move.get("recovery", 0.18))
+	_pred_attack_dur = clampf((wu + ac + rc) * 1.15, 0.20, 0.62)
+	state = State.ATTACK
+	_pred_state_lock_timer = maxf(_pred_attack_dur, _pred_lock_window_sec())
+
+func _prune_recent_acts(now_ms: int) -> void:
+	while not _net_recent_acts.is_empty():
+		var oldest: Dictionary = _net_recent_acts[0]
+		if now_ms - int(oldest.get("cts", now_ms)) > NET_ALOG_KEEP_MS:
+			_net_recent_acts.pop_front()
+		else:
+			break
+
 func _queue_net_act(act_name: String) -> void:
+	var now_ms := Time.get_ticks_msec()
+	_prune_recent_acts(now_ms)
+	_net_act_seq += 1
+	var mv := _get_desired_move_vector()
+	var act_facing := mv.normalized() if (mv.length_squared() > 0.01 and not _is_aim_held()) else facing_dir
+	_net_recent_acts.append({
+		"i": _net_act_seq,
+		"a": act_name,
+		"fx": snappedf(act_facing.x, 0.01),
+		"fz": snappedf(act_facing.z, 0.01),
+		"px": snappedf(global_position.x, 0.01),
+		"pz": snappedf(global_position.z, 0.01),
+		"vts": _get_viewed_enemy_host_ts(),
+		"cts": now_ms,
+	})
+	while _net_recent_acts.size() > NET_ALOG_MAX_LEN:
+		_net_recent_acts.pop_front()
 	if _net_queued_acts.size() < 16:
 		_net_queued_acts.append(act_name)
 	_flush_net_input()
 
 func _flush_net_input() -> void:
+	var now_ms := Time.get_ticks_msec()
+	_prune_recent_acts(now_ms)
+	_net_in_seq += 1
 	var mv := _get_desired_move_vector()
 	var pkt := {
 		"k": "in",
-		"mx": snappedf(mv.x, 0.05),
-		"mz": snappedf(mv.z, 0.05),
+		"seq": _net_in_seq,
+		"cts": now_ms,
+		"rtt": _get_current_rtt_ms(),
+		"mx": snappedf(mv.x, 0.02),
+		"mz": snappedf(mv.z, 0.02),
+		"fx": snappedf(facing_dir.x, 0.01),
+		"fz": snappedf(facing_dir.z, 0.01),
 		"dash": _is_dash_held(),
 		"guard": _is_guard_held(),
 		"aim": _is_aim_held(),
 		"acts": _net_queued_acts.duplicate(),
+		"alog": _net_recent_acts.duplicate(true),
 	}
 	_net_queued_acts.clear()
 	_net_send_accum = 0.0
 	net_input_packet.emit(pkt)
 
 func _is_client_grounded() -> bool:
-	return _has_ground_below(0.45)
+	return (is_on_floor() or global_position.y <= 0.30 or _has_ground_below(0.45)) and _pred_vel_y <= 0.5
+
+func _sample_pred_history(target_ms: int) -> Vector3:
+	var n := _pred_history.size()
+	if n == 0:
+		return global_position
+	var first_e: Dictionary = _pred_history[0]
+	if target_ms <= int(first_e["ms"]):
+		return first_e["pos"] as Vector3
+	var last_e: Dictionary = _pred_history[n - 1]
+	if target_ms >= int(last_e["ms"]):
+		return last_e["pos"] as Vector3
+	for i in range(n - 2, -1, -1):
+		var e0: Dictionary = _pred_history[i]
+		var e1: Dictionary = _pred_history[i + 1]
+		var t0 := int(e0["ms"])
+		var t1 := int(e1["ms"])
+		if target_ms >= t0 and target_ms <= t1:
+			var span := maxf(1.0, float(t1 - t0))
+			var alpha := clampf(float(target_ms - t0) / span, 0.0, 1.0)
+			return (e0["pos"] as Vector3).lerp(e1["pos"] as Vector3, alpha)
+	return last_e["pos"] as Vector3
+
+func _shift_pred_history(delta_vec: Vector3) -> void:
+	for i in _pred_history.size():
+		var e: Dictionary = _pred_history[i]
+		e["pos"] = (e["pos"] as Vector3) + delta_vec
+
+func apply_net_snapshot(d: Dictionary) -> void:
+	if not net_client_puppet:
+		super.apply_net_snapshot(d)
+		return
+
+	var snap_seq := int(d.get("_snap_seq", 0))
+	if snap_seq > 0 and _pred_last_snap_seq > 0 and snap_seq <= _pred_last_snap_seq:
+		return
+	if snap_seq > 0:
+		_pred_last_snap_seq = snap_seq
+
+	var host_ts := int(d.get("_snap_ts", 0))
+	if host_ts > _last_rx_host_snap_ts:
+		_last_rx_host_snap_ts = host_ts
+
+	var had_prev := _net_has_snap
+	var was_dead := is_dead_or_respawning
+	var keep_pos := global_position
+	var keep_vy := velocity.y
+	var keep_facing := facing_dir
+	var keep_state := state
+	var keep_phase := _attack_phase
+	var keep_move := _active_move.duplicate()
+
+	super.apply_net_snapshot(d)
+
+	var host_state := state
+	var need_spawn_snap := (not had_prev) and keep_pos.distance_to(_net_target_pos) > 2.5
+	var auth_forced := (
+		need_spawn_snap
+		or (was_dead and not is_dead_or_respawning)
+		or is_dead_or_respawning
+		or (host_state in [State.STUNNED, State.DOWNED, State.DEAD, State.WAKEUP_ROLL])
+	)
+	if auth_forced:
+		_pred_state_lock_timer = 0.0
+		_pred_air_lock_timer = 0.0
+		_pred_vel_y = velocity.y
+		_pred_recon_offset = Vector3.ZERO
+		_pred_history.clear()
+		if not had_prev or (was_dead and not is_dead_or_respawning) or keep_pos.distance_to(_net_target_pos) > 4.2:
+			global_position = _net_target_pos
+		else:
+			global_position = keep_pos.lerp(_net_target_pos, 0.55)
+		return
+
+	# Keep local predicted position & orientation instead of snapping backward toward RTT-old Host snapshot!
+	global_position = keep_pos
+	velocity.y = keep_vy
+	facing_dir = keep_facing
+
+	if _pred_state_lock_timer > 0.0:
+		if host_state == keep_state and host_state == State.ATTACK:
+			# Host has caught up to our predicted attack: adopt Host's exact move phase!
+			pass
+		else:
+			state = keep_state
+			_attack_phase = keep_phase
+			_active_move = keep_move
+
+	# Compare Host's authoritative position against our own predicted position AT THE ACKED CLIENT TIMESTAMP!
+	var ack_ms := int(d.get("ack", 0))
+	var check_pos := keep_pos
+	if ack_ms > 0 and not _pred_history.is_empty():
+		check_pos = _sample_pred_history(ack_ms)
+	elif not _pred_history.is_empty():
+		var est_echo_ms := clampi(_get_current_rtt_ms() * 2, 50, 440)
+		check_pos = _sample_pred_history(Time.get_ticks_msec() - est_echo_ms)
+
+	var err := _net_target_pos - check_pos
+	if _pred_air_lock_timer > 0.0:
+		err.y = 0.0
+
+	var err_len := err.length()
+	var actively_moving := _get_desired_move_vector().length_squared() > 0.01
+	var jitter_deadband := 0.68 if actively_moving else 0.06
+	if err_len > 6.0:
+		global_position = _net_target_pos
+		_pred_recon_offset = Vector3.ZERO
+		_pred_history.clear()
+	elif err_len > jitter_deadband:
+		var excess := err.normalized() * (err_len - jitter_deadband)
+		_pred_recon_offset = _pred_recon_offset.lerp(excess, 0.45)
+	else:
+		_pred_recon_offset = _pred_recon_offset.move_toward(Vector3.ZERO, 0.04)
 
 func _flush_xc_pending(was_released: bool = false) -> void:
 	if _xc_pending_key == "":
@@ -259,8 +560,10 @@ func _trigger_xc_chord() -> void:
 	_xc_pending_strong_released = false
 	if net_client_puppet:
 		if _is_aim_held() or not _is_client_grounded() or state in [State.DASH, State.BRAKE]:
+			_start_client_predicted_attack("special")
 			_queue_net_act("special")
 		else:
+			_start_client_predicted_guard()
 			_queue_net_act("guard_on")
 		return
 	if _is_aim_held():
@@ -334,6 +637,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					_dash_grace_timer = DASH_RELEASE_GRACE
 					_last_tap_timer = 0.0
 					if net_client_puppet:
+						_start_client_predicted_dash()
 						_queue_net_act("dash")
 					else:
 						start_dash()
@@ -345,6 +649,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("dash", false):
 		_dash_grace_timer = DASH_RELEASE_GRACE
 		if net_client_puppet:
+			_start_client_predicted_dash()
 			_queue_net_act("dash")
 		else:
 			start_dash()
@@ -383,14 +688,25 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif training_infinite_mp and body_morph_id == "" and event.is_action_pressed("equip_magma"): _queue_net_act("acc_7")
 		elif training_infinite_mp and body_morph_id == "" and event.is_action_pressed("equip_ice"): _queue_net_act("acc_8")
 		elif training_infinite_mp and body_morph_id == "" and event.is_action_pressed("equip_light"): _queue_net_act("acc_9")
-		elif event.is_action_pressed("jump"): _queue_net_act("aim_jump" if _is_aim_held() else "jump")
-		elif event.is_action_pressed("grab"): _queue_net_act("grab")
+		elif event.is_action_pressed("jump"):
+			_start_client_predicted_jump()
+			_queue_net_act("aim_jump" if _is_aim_held() else "jump")
+		elif event.is_action_pressed("grab"):
+			_start_client_predicted_attack("grab")
+			_queue_net_act("grab")
 		elif event.is_action_pressed("attack_weak"):
 			if _xc_pending_key == "x":
 				_trigger_xc_chord()
+			elif state == State.ATTACK and _is_client_grounded() and not _is_aim_held() and _pred_attack_elapsed > XC_GUARD_GRACE:
+				_xc_pending_key = ""
+				_xc_pending_timer = 0.0
+				_start_client_predicted_attack("c")
+				_queue_net_act("c")
 			else:
 				if _xc_pending_key == "c":
 					_flush_xc_pending(false)
+				# Start visual windup immediately on Frame 1 for 0ms local feel; X within 32ms cancels cleanly into Guard/Special!
+				_start_client_predicted_attack("aim_c" if _is_aim_held() else "c")
 				_xc_pending_key = "c"
 				_xc_pending_timer = XC_CHORD_DEBOUNCE
 				_xc_pending_aim = _is_aim_held()
@@ -398,12 +714,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.is_action_released("attack_weak"):
 			if _xc_pending_key == "c":
 				_flush_xc_pending(true)
+			elif state == State.GUARD and not _is_xc_chord_held() and not touch_guard_held:
+				state = State.IDLE
+				_pred_state_lock_timer = 0.0
+				_queue_net_act("guard_off")
 		elif event.is_action_pressed("attack_strong"):
 			if _xc_pending_key == "c":
 				_trigger_xc_chord()
+			elif state == State.ATTACK and _is_client_grounded() and not _is_aim_held() and _pred_attack_elapsed > XC_GUARD_GRACE:
+				_xc_pending_key = ""
+				_xc_pending_timer = 0.0
+				_start_client_predicted_attack("x")
+				_queue_net_act("x")
 			else:
 				if _xc_pending_key == "x":
 					_flush_xc_pending(false)
+				_start_client_predicted_attack("aim_x" if _is_aim_held() else "x")
 				_xc_pending_key = "x"
 				_xc_pending_timer = XC_CHORD_DEBOUNCE
 				_xc_pending_aim = _is_aim_held()
@@ -413,6 +739,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_xc_pending_strong_released = true
 				_flush_xc_pending(true)
 			else:
+				if state == State.GUARD and not _is_xc_chord_held() and not touch_guard_held:
+					state = State.IDLE
+					_pred_state_lock_timer = 0.0
+					_queue_net_act("guard_off")
 				_queue_net_act("x_rel")
 		elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_Q:
 			_queue_net_act("awaken")
@@ -468,7 +798,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		try_grab()
 	elif event.is_action_pressed("attack_weak"):
 		if state == State.ATTACK and not _is_airborne_now() and not _is_aim_held() and _attack_elapsed > XC_GUARD_GRACE:
-			# Mid-combo ground C tap: fire/buffer immediately with 0ms debounce for snappy Lost Saga rapid combo feel!
 			_xc_pending_key = ""
 			_xc_pending_timer = 0.0
 			try_weak_attack()
@@ -488,7 +817,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			_flush_xc_pending(true)
 	elif event.is_action_pressed("attack_strong"):
 		if state == State.ATTACK and not _is_airborne_now() and not _is_aim_held() and _attack_elapsed > XC_GUARD_GRACE:
-			# Mid-combo ground X tap (e.g. fast C->X branch): fire/buffer immediately with 0ms debounce!
 			_xc_pending_key = ""
 			_xc_pending_timer = 0.0
 			try_strong_attack()
@@ -509,6 +837,96 @@ func _unhandled_input(event: InputEvent) -> void:
 			_charge_started_via_input = false
 			release_charge_strong()
 
+func _process_online_joiner_prediction(delta: float) -> void:
+	if _pred_state_lock_timer > 0.0:
+		_pred_state_lock_timer = maxf(0.0, _pred_state_lock_timer - delta)
+	if _pred_air_lock_timer > 0.0:
+		_pred_air_lock_timer = maxf(0.0, _pred_air_lock_timer - delta)
+
+	var in_hit_lock := is_dead_or_respawning or (state in [State.STUNNED, State.DOWNED, State.DEAD, State.WAKEUP_ROLL])
+	var pred_mv := Vector3.ZERO if in_hit_lock else _get_desired_move_vector()
+	var is_moving := pred_mv.length_squared() > 0.01
+
+	if not in_hit_lock:
+		if state == State.ATTACK:
+			_pred_attack_elapsed += delta
+			if _pred_attack_elapsed < 0.08:
+				_attack_phase = "windup"
+			elif _pred_attack_elapsed < 0.17:
+				_attack_phase = "active"
+			else:
+				_attack_phase = "recovery"
+			if _pred_attack_elapsed >= _pred_attack_dur:
+				state = State.MOVE if is_moving else State.IDLE
+				_attack_phase = ""
+				_active_move = {}
+			velocity.x = move_toward(velocity.x, 0.0, GROUND_STOP_DECEL * delta)
+			velocity.z = move_toward(velocity.z, 0.0, GROUND_STOP_DECEL * delta)
+		elif _is_guard_held() and _is_client_grounded():
+			state = State.GUARD
+			velocity.x = 0.0
+			velocity.z = 0.0
+		elif is_moving:
+			var dash_now := _is_dash_held()
+			state = State.DASH if dash_now else State.MOVE
+			var dir := pred_mv.normalized()
+			var spd := BASE_SPEED * get_speed_mult() * (DASH_SPEED_MULT if dash_now else 1.0)
+			velocity.x = dir.x * spd
+			velocity.z = dir.z * spd
+			if not _is_aim_held():
+				facing_dir = _turn_dir_toward(facing_dir, dir, TAU * 10.0 * delta)
+		else:
+			if state in [State.MOVE, State.DASH, State.GUARD] and not _is_guard_held():
+				state = State.IDLE
+			velocity.x = move_toward(velocity.x, 0.0, GROUND_STOP_DECEL * delta)
+			velocity.z = move_toward(velocity.z, 0.0, GROUND_STOP_DECEL * delta)
+
+		# Local vertical jump & gravity simulation for instant 0ms jump feel
+		if not is_on_floor() or _pred_vel_y > 0.05:
+			_pred_vel_y -= GRAVITY * pve_gravity_mult * delta
+			velocity.y = _pred_vel_y
+		else:
+			_pred_vel_y = 0.0
+			velocity.y = -0.5
+
+		move_and_slide()
+		if is_on_floor() and _pred_vel_y < 0.0:
+			_pred_vel_y = 0.0
+			_pred_air_lock_timer = 0.0
+
+		# Apply gentle critically-damped drift reconciliation (shifting history in lockstep so zero oscillation!)
+		if _pred_recon_offset.length_squared() > 0.0001:
+			var max_step := 3.2 * delta
+			var step := _pred_recon_offset.limit_length(max_step)
+			global_position += step
+			_pred_recon_offset -= step
+			_shift_pred_history(step)
+	else:
+		if _net_has_snap and _net_target_pos.is_finite():
+			var d_snap := global_position.distance_to(_net_target_pos)
+			if d_snap > 4.2:
+				global_position = _net_target_pos
+			else:
+				global_position = global_position.lerp(_net_target_pos, 1.0 - exp(-20.0 * delta))
+
+	var now_ms := Time.get_ticks_msec()
+	_pred_history.append({"ms": now_ms, "pos": global_position})
+	while _pred_history.size() > PRED_HISTORY_MAX:
+		_pred_history.pop_front()
+
+	if is_instance_valid(_ground_shadow):
+		_ground_shadow.visible = not is_dead_or_respawning
+		_ground_shadow.global_position = Vector3(global_position.x, 0.02, global_position.z)
+
+	visible = not is_dead_or_respawning
+	guard_shield.visible = (state == State.GUARD)
+	_set_invincible_visual(invincible_timer > 0.0)
+	_update_visual_facing()
+	var grounded := is_on_floor() or (global_position.y <= 0.30 and absf(velocity.y) < 1.2)
+	var spd_ratio := 1.0 if (is_moving or state in [State.MOVE, State.DASH]) else 0.0
+	_rig_update_pose(delta, int(state), grounded, spd_ratio, _attack_phase, str(_active_move.get("id", "")), 0.5, get_weapon_archetype(), 0.35)
+	_update_blade_trails(delta)
+
 func _physics_process(delta: float) -> void:
 	if _last_tap_timer > 0.0:
 		_last_tap_timer -= delta
@@ -524,7 +942,7 @@ func _physics_process(delta: float) -> void:
 				if _xc_pending_timer <= 0.0:
 					_flush_xc_pending(false)
 		if _is_aim_held():
-			if not net_client_puppet and state in [State.IDLE, State.MOVE, State.AIMING]:
+			if state in [State.IDLE, State.MOVE, State.AIMING]:
 				update_aim_lock_on(delta)
 		else:
 			set_aim_visual(false)
@@ -544,7 +962,8 @@ func _physics_process(delta: float) -> void:
 
 		if net_client_puppet:
 			_net_send_accum += delta
-			if _net_send_accum >= NET_INPUT_INTERVAL:
+			var send_iv := NET_INPUT_INTERVAL if (mv_len_sq > 0.01 or not _net_recent_acts.is_empty()) else NET_IDLE_INPUT_INTERVAL
+			if _net_send_accum >= send_iv:
 				_flush_net_input()
 		else:
 			if state != State.CHARGING:
@@ -569,6 +988,10 @@ func _physics_process(delta: float) -> void:
 			state = State.IDLE
 		set_aim_visual(false)
 	_was_input_blocked = input_blocked
+
+	if net_client_puppet:
+		_process_online_joiner_prediction(delta)
+		return
 	super._physics_process(delta)
 
 func _get_desired_move_vector() -> Vector3:

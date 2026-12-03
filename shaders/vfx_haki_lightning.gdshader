@@ -70,34 +70,28 @@ void fragment() {
 		float pulse_w = 0.76 + 0.34 * vnoise(vec2(u * 16.0, step_t * 0.59));
 		float shrink = 1.0 - smoothstep(0.35, 1.0, progress) * 0.82;
 
-		float outer_w = 0.42 * tip_taper * pulse_w * shrink;
-		float core_w = outer_w * 0.44;
-		float fork_w = outer_w * 0.46;
+		float outer_w = 0.46 * tip_taper * pulse_w * shrink;
+		float core_w = outer_w * 0.48;
+		float fork_w = outer_w * 0.50;
 
-		float outer_main = 1.0 - smoothstep(outer_w - 0.035, outer_w + 0.02, dist_main);
-		float core_main = 1.0 - smoothstep(core_w - 0.025, core_w + 0.015, dist_main);
-		float fork_seg = smoothstep(0.28, 0.62, vnoise(vec2(u * 9.0, step_t * 1.41)));
-		float outer_fork = (1.0 - smoothstep(fork_w - 0.025, fork_w + 0.018, dist_fork)) * fork_seg;
+		float outer_main = 1.0 - smoothstep(outer_w - 0.015, outer_w + 0.010, dist_main);
+		float core_main = 1.0 - smoothstep(core_w - 0.012, core_w + 0.008, dist_main);
+		float fork_seg = smoothstep(0.30, 0.56, vnoise(vec2(u * 9.0, step_t * 1.41)));
+		float outer_fork = (1.0 - smoothstep(fork_w - 0.014, fork_w + 0.010, dist_fork)) * fork_seg;
 
-		float outer_mask = clamp(max(outer_main, outer_fork * 0.85), 0.0, 1.0);
-		float core_mask = clamp(max(core_main, outer_fork * 0.35), 0.0, 1.0);
-
-		if (use_vfx_tex > 0.5) {
-			vec2 bolt_uv = vec2(u, mix(0.22, 0.78, UV.y));
-			float ca_b = texture(vfx_tex, vec2(0.01, 0.01)).a;
-			vec4 ts = texture(vfx_tex, clamp(bolt_uv, vec2(0.0), vec2(1.0)));
-			float tex_a = (ca_b < 0.15) ? ts.a : ts.r;
-			outer_mask = clamp(mix(outer_mask, max(outer_mask, tex_a * tip_taper * 1.15), 0.52), 0.0, 1.0);
-		}
+		float outer_mask = clamp(max(outer_main, outer_fork * 0.92), 0.0, 1.0);
+		float core_mask = clamp(max(core_main, outer_fork * 0.42), 0.0, 1.0);
 
 		float break_noise = vnoise(vec2(u * 14.0 + seed * 1.7, 2.5));
-		float break_mask = 1.0 - smoothstep(0.50, 1.0, progress * 1.18 - break_noise * 0.48);
+		float break_mask = 1.0 - smoothstep(0.54, 0.96, progress * 1.16 - break_noise * 0.42);
 
-		float inner_glint = smoothstep(core_w * 0.85, core_w * 1.25, dist_main) * (1.0 - smoothstep(core_w * 1.25, outer_w * 0.82, dist_main));
-		vec3 col = mix(blazing_rim, mix(rim_color.rgb, vec3(1.0, 0.96, 0.98), 0.55) * (safe_ri * 1.08), inner_glint * 0.42);
+		// Crisp anime 2-tone electric contrast + thin outer ink edge on bright bolts
+		float outer_ink_hair = smoothstep(outer_w * 0.80, outer_w * 0.95, dist_main) * outer_main;
+		float is_dark_core = 1.0 - step(0.18, dot(core_color.rgb, vec3(0.33, 0.34, 0.33)));
+		vec3 col = mix(blazing_rim, vec3(0.03, 0.02, 0.06), outer_ink_hair * (1.0 - is_dark_core) * 0.78);
 		col = mix(col, core_color.rgb, core_mask);
 
-		float alpha = clamp(outer_mask * break_mask * (1.0 - smoothstep(0.84, 1.0, progress)), 0.0, 1.0);
+		float alpha = clamp(smoothstep(0.18, 0.36, outer_mask * break_mask) * (1.0 - smoothstep(0.84, 1.0, progress)), 0.0, 0.98);
 		ALBEDO = col;
 		ALPHA = alpha;
 	}

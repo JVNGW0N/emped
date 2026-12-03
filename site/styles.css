@@ -3439,3 +3439,150 @@ a.delivery-chip:hover {
     min-height: 44px;
   }
 }
+
+/* ---------- 01C. CEO Learning Hub Entry Section ---------- */
+#learning {
+  scroll-margin-top: 76px;
+}
+
+.learning-entry-section {
+  background: var(--paper);
+  padding: 0 0 56px;
+  border-bottom: 1.5px solid var(--ink);
+}
+
+.learning-entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px 24px;
+  margin-bottom: 24px;
+}
+
+.learning-entry-title-block {
+  max-width: 720px;
+}
+
+.learning-entry-sub {
+  margin: 10px 0 0;
+  font-size: 14.5px;
+  line-height: 1.62;
+  color: var(--ink-muted);
+}
+
+.learning-entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.learning-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.learning-preview-card {
+  background: var(--paper-card);
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-xs);
+  box-shadow: 4px 4px 0 var(--ink);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.learning-preview-card:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+.learning-preview-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--obsidian);
+  color: var(--obsidian-text);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.learning-preview-badge {
+  padding: 2px 7px;
+  border-radius: var(--radius-xs);
+  background: var(--vermilion);
+  color: #FFFFFF;
+}
+
+.learning-preview-card.is-paper .learning-preview-badge {
+  background: var(--cobalt);
+}
+
+.learning-preview-thumb {
+  display: block;
+  aspect-ratio: 16 / 9;
+  background: var(--paper-deep);
+  border-bottom: 1.5px solid var(--ink);
+  overflow: hidden;
+}
+
+.learning-preview-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.learning-preview-body {
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.learning-preview-body h3 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 800;
+  line-height: 1.32;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.learning-preview-body p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.learning-preview-link {
+  margin-top: auto;
+  padding-top: 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--vermilion);
+}
+
+.learning-preview-card.is-paper .learning-preview-link {
+  color: var(--cobalt);
+}
+
+@media (max-width: 960px) {
+  .learning-preview-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .learning-entry-actions {
+    width: 100%;
+  }
+
+  .learning-entry-actions .btn {
+    flex: 1 1 180px;
+  }
+}

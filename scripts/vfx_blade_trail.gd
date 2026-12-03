@@ -95,11 +95,14 @@ const ELEMENT_TRAIL_STYLE := {
 ## Starts a new sword/limb ribbon trail with attribute-synced pattern, secondary rim gradient, and sumi-e ink edge.
 func begin_trail(
 	primary_color: Color,
-	edge_color: Color = Color(0.06, 0.04, 0.08),
+	edge_color: Color = Color(0.04, 0.02, 0.07),
 	width_scale: float = 1.0,
 	max_life: float = 0.22,
 	element_id: String = "martial_impact"
 ) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_ANIME_SLASH_ARCS", VfxQualityFlags.ENABLE_ANIME_SLASH_ARCS):
+		clear_trail()
+		return
 	if _mat == null or _imm == null:
 		return
 	var style: Dictionary = ELEMENT_TRAIL_STYLE.get(element_id, ELEMENT_TRAIL_STYLE["martial_impact"])

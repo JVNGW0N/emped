@@ -150,11 +150,12 @@ def render_gates_slide(gates: List[Dict[str, Any]], auditor: Dict[str, Any]) -> 
             f"</div>"
         )
     verdict = str(auditor.get("verdict", "HOLD")).upper()
+    aud_model = str(auditor.get("model_label") or "CARBON HIGH AUDITOR").upper()
     aud_cls = "is-pass" if verdict == "APPROVE" else "is-hold"
     aud_line = auditor.get("one_line", "감사관 판정 기록 없음")
     aud_html = (
         f'<div class="auditor-box {aud_cls}">'
-        f'<div class="auditor-label mono">OPUS 5.5 AUDITOR VERDICT // {esc(verdict)}</div>'
+        f'<div class="auditor-label mono">{esc(aud_model)} VERDICT // {esc(verdict)}</div>'
         f'<p class="auditor-line">{esc(aud_line)}</p>'
         f"</div>"
     )

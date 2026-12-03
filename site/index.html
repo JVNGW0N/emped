@@ -54,10 +54,10 @@
         <nav class="site-nav" aria-label="주요 섹션">
           <a href="#overview" data-section="overview" class="is-current"><span class="nav-idx mono">01</span>게임 소개</a>
           <a href="#deliveries" data-section="deliveries"><span class="nav-idx mono">02</span>납품</a>
-          <a href="#office" data-section="office"><span class="nav-idx mono">03</span>오피스 &amp; 아이디어함</a>
-          <a href="#gallery" data-section="gallery"><span class="nav-idx mono">04</span>플레이 영상 &amp; 갤러리</a>
-          <a href="#changelog" data-section="changelog"><span class="nav-idx mono">05</span>개발 일지</a>
-          <a href="#controls" data-section="controls"><span class="nav-idx mono">06</span>조작법</a>
+          <a href="#learning" data-section="learning"><span class="nav-idx mono">03</span>교육 자료실</a>
+          <a href="#office" data-section="office"><span class="nav-idx mono">04</span>오피스 &amp; 아이디어함</a>
+          <a href="#gallery" data-section="gallery"><span class="nav-idx mono">05</span>영상 &amp; 갤러리</a>
+          <a href="#changelog" data-section="changelog"><span class="nav-idx mono">06</span>일지 · 조작</a>
         </nav>
 
         <div class="header-actions">
@@ -89,11 +89,11 @@
         <nav class="mobile-nav-list" aria-label="모바일 내비게이션">
           <a href="#overview">01 · 게임 소개</a>
           <a href="#deliveries">02 · 납품 캘린더</a>
-          <a href="#office">03 · 스튜디오 오피스</a>
+          <a href="#learning">03 · 📚 교육 자료실 (한줌 · AX 논문)</a>
+          <a href="#office">04 · 스튜디오 오피스</a>
           <a href="#ceo-command-console">💡 공동창업자 아이디어 제출함</a>
-          <a href="#gallery">04 · 60fps 플레이 영상 &amp; 갤러리</a>
-          <a href="#changelog">05 · 개발 일지</a>
-          <a href="#controls">06 · 조작법</a>
+          <a href="#gallery">05 · 60fps 플레이 영상 &amp; 갤러리</a>
+          <a href="#changelog">06 · 개발 일지 &amp; 조작법</a>
           <a class="btn btn-vermilion play-cta mobile-play-btn" href="../">
             브라우저에서 바로 플레이 ↗
           </a>
@@ -272,6 +272,69 @@
               <button type="button" class="delivery-nav-btn mono" id="delivery-next-week" aria-label="다음 주">다음 주 ▶</button>
             </div>
             <div class="delivery-week-list" id="delivery-week-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 01C. CEO Learning Hub Entry Section (오늘의 한줌 & AX 논문 브리핑) -->
+      <section class="learning-entry-section" id="learning" aria-labelledby="learning-hub-heading">
+        <div class="section-band-bar section-band-light mono">
+          <div class="container band-bar-inner">
+            <span class="band-chip band-chip-cobalt">LEARNING HUB</span>
+            <span>05:30 AX PAPER · 06:30 CEO 한줌 · 3-MIN VISUAL SLIDES</span>
+            <span class="band-end">NOINDEX · MOBILE DECK</span>
+          </div>
+        </div>
+        <div class="container">
+          <div class="learning-entry-head">
+            <div class="learning-entry-title-block">
+              <p class="eyebrow mono">CEO KNOWLEDGE &amp; AX PAPERS // VISUAL-FIRST 3-MIN DECK</p>
+              <h2 class="section-title" id="learning-hub-heading">교육 자료실 — 오늘의 한줌 &amp; AX 논문 브리핑</h2>
+              <p class="learning-entry-sub">
+                어려운 개발 용어와 최신 논문을 <strong>일상 비유 그림 + 우리 EMPED 실제 화면</strong>으로 3분 만에 이해해요.
+                매일 아침 <code>05:30 AX 논문</code> · <code>06:30 오늘의 한줌</code>이 자동 발행됩니다.
+              </p>
+            </div>
+            <div class="learning-entry-actions">
+              <a class="btn btn-ink-outline" href="./learning/?tab=paper">🧪 AX 논문 브리핑 ↗</a>
+              <a class="btn btn-vermilion" href="./learning/">📚 교육 자료실 전체 열기 ↗</a>
+            </div>
+          </div>
+
+          <div class="learning-preview-grid" id="learning-preview-grid" aria-live="polite">
+            <article class="learning-preview-card">
+              <div class="learning-preview-top mono">
+                <span class="learning-preview-badge">한줌 #02</span>
+                <span>2026-12-03 · 3분 컷</span>
+              </div>
+              <div class="learning-preview-body">
+                <h3>키보드를 막 두들겨도 캐릭터가 안 굳는 비결</h3>
+                <p>신호등(상태머신) · 주방 주문표(입력 버퍼) · 시바견 경비원(워치독) 그림 슬라이드</p>
+                <a class="learning-preview-link mono" href="./learning/deck.html?id=hanjum-02">3분 슬라이드 보기 →</a>
+              </div>
+            </article>
+            <article class="learning-preview-card is-paper">
+              <div class="learning-preview-top mono">
+                <span class="learning-preview-badge">AX 논문 #01</span>
+                <span>2026-12-03 · Eurographics 2026</span>
+              </div>
+              <div class="learning-preview-body">
+                <h3>몸이 부딪히는 격투 동작, 왜 안 뚫리고 자연스럽게 맞을까?</h3>
+                <p>물리 기반 접촉 모션 추적 (Zhang et al., arXiv:2604.07984) · 빨간 화살표 Figure 해설</p>
+                <a class="learning-preview-link mono" href="./learning/deck.html?id=paper-2026-contact-physics">논문 슬라이드 보기 →</a>
+              </div>
+            </article>
+            <article class="learning-preview-card is-paper">
+              <div class="learning-preview-top mono">
+                <span class="learning-preview-badge">AX 논문 #02</span>
+                <span>2026-12-03 · ACM CSUR / arXiv</span>
+              </div>
+              <div class="learning-preview-body">
+                <h3>바다 건너 멀티플레이 랙, 시간 되감기(롤백)로 잡는 법</h3>
+                <p>클라이언트 예측 · 보간 · 롤백 타임라인 + EMPED 오사카/서울 서버 이전 비교</p>
+                <a class="learning-preview-link mono" href="./learning/deck.html?id=paper-2022-latency-rollback">논문 슬라이드 보기 →</a>
+              </div>
+            </article>
           </div>
         </div>
       </section>
@@ -1022,6 +1085,7 @@
                   GitHub Source (emped-team/emped) ↗
                 </a>
               </li>
+              <li><a href="./learning/">📚 교육 자료실 (오늘의 한줌 · AX 논문 브리핑) ↗</a></li>
               <li><a href="#office">16-부서 + AX Team 실시간 오피스 배치도 ↑</a></li>
               <li><a href="#ceo-command-console">💡 공동창업자 아이디어 제출함 ↑</a></li>
               <li><a href="#gameplay-trailer">▶ 60fps 게임 플레이 영상 ↑</a></li>

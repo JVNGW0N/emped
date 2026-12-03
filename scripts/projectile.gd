@@ -2053,6 +2053,7 @@ func _build_visual() -> void:
 					ProjKind.BOMB_THROWN:
 						_build_bomb_thrown(core_c, pri_c, sec_c, ink_c)
 
+	_visual_root.visible = VfxQualityFlags.is_enabled("ENABLE_ANIME_PROJECTILES", VfxQualityFlags.ENABLE_ANIME_PROJECTILES)
 	_visual_root.scale = Vector3.ONE * (_target_visual_scale * 0.65)
 	_sync_orientation()
 
@@ -3594,6 +3595,8 @@ func _get_fx_parent() -> Node:
 
 
 func _emit_flight_trail(delta: float) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_PROJECTILE_SPARKLE_TRAIL", VfxQualityFlags.ENABLE_PROJECTILE_SPARKLE_TRAIL):
+		return
 	_trail_timer += delta
 	var interval := 0.085
 	if _trail_timer < interval:

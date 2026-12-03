@@ -189,6 +189,26 @@ var _invincible_alpha_last: float = 1.0
 var _last_synced_fighter_hit_kind: String = ""
 var _last_synced_fighter_hit_seq: int = -1
 var _floor_foot_bone_ids: PackedInt32Array = PackedInt32Array()
+# Wave 27 (#7 Rig/Motion): ground-contact leg solver (planted feet / kneel knee contact / low sweep height)
+# and contact-fit lunge (strike limb reaches the victim's actual hit-zone surface, never penetrates or air-whiffs).
+const LEG_IK_NONE := 0
+const LEG_IK_PLANT := 1
+const LEG_IK_KNEEL := 2
+const LEG_IK_HEIGHT := 3
+var _leg_ik_bones: PackedInt32Array = PackedInt32Array()
+var _leg_ik_bound_skel: Skeleton3D = null
+var _plant_ankle_dy_sk: float = 0.10
+var _applied_fit_z: float = 0.0
+var _applied_kneel_dy: float = 0.0
+var _fit_hold_z: float = 0.0
+var _contact_fit_active: bool = false
+var _contact_fit_point: Vector3 = Vector3.ZERO
+var _contact_fit_surface: float = 0.12
+var _contact_fit_limb: String = ""
+var _contact_victim_origin: Vector3 = Vector3.ZERO
+var _contact_min_torso_sep: float = 0.0
+var last_contact_fit_shift: float = 0.0
+var last_contact_gap: float = -1.0
 var _gimmick_bone_arm_r: int = -1
 var _gimmick_bone_arm_l: int = -1
 var _gimmick_bone_hip_r: int = -1
@@ -1884,6 +1904,264 @@ func _safe_node_global_transform(node: Node3D) -> Transform3D:
 		cur = cur.get_parent()
 	return xform
 
+func set_contact_fit_target(
+	active: bool,
+	world_point: Vector3 = Vector3.ZERO,
+	surface: float = 0.13,
+	contact_limb: String = "",
+	victim_origin: Vector3 = Vector3.ZERO,
+	min_torso_sep: float = 0.0
+) -> void:
+	_contact_fit_active = active
+	_contact_fit_point = world_point
+	_contact_fit_surface = surface
+	_contact_fit_limb = contact_limb
+	_contact_victim_origin = victim_origin
+	_contact_min_torso_sep = min_torso_sep
+
+# World-space anatomical aim point for a hit zone on THIS fighter (used by attackers for contact-fit).
+func get_hit_zone_world_point(zone: String) -> Vector3:
+	var base := global_position + Vector3(0.0, 1.0, 0.0)
+	if _skeleton == null or not _skeleton.is_inside_tree():
+		return base
+	var names: PackedStringArray
+	match zone:
+		"head":
+			names = PackedStringArray(["DEF-head", "DEF-neck"])
+		"low":
+			names = PackedStringArray(["DEF-foot.L", "DEF-foot.R", "DEF-shin.L", "DEF-shin.R"])
+		"launcher":
+			names = PackedStringArray(["DEF-spine.002", "DEF-spine.003"])
+		"slam":
+			names = PackedStringArray(["DEF-spine.002", "DEF-spine.003"])
+		_:
+			names = PackedStringArray(["DEF-spine.001", "DEF-spine.002"])
+	var acc := Vector3.ZERO
+	var cnt := 0
+	for n in names:
+		var bi := _skeleton.find_bone(n)
+		if bi >= 0:
+			acc += (_skeleton.global_transform * _skeleton.get_bone_global_pose(bi)).origin
+			cnt += 1
+	return acc / float(cnt) if cnt > 0 else base
+
+func _contact_limb_bone(limb: String) -> int:
+	if _skeleton == null:
+		return -1
+	var use_toe_tip: bool = (_choreographer != null and _choreographer.active_hit_zone == "launcher")
+	match limb:
+		"left_hand":
+			return _skeleton.find_bone("DEF-hand.L")
+		"right_hand":
+			return _skeleton.find_bone("DEF-hand.R")
+		"left_foot":
+			if use_toe_tip:
+				var tl := _skeleton.find_bone("DEF-toe.L")
+				if tl >= 0:
+					return tl
+			return _skeleton.find_bone("DEF-foot.L")
+		"right_foot":
+			if use_toe_tip:
+				var tr := _skeleton.find_bone("DEF-toe.R")
+				if tr >= 0:
+					return tr
+			return _skeleton.find_bone("DEF-foot.R")
+		"left_knee":
+			return _skeleton.find_bone("DEF-shin.L")
+		"right_knee":
+			return _skeleton.find_bone("DEF-shin.R")
+	return -1
+
+func _ensure_leg_ik_bones() -> bool:
+	if _skeleton == null:
+		return false
+	if _leg_ik_bound_skel == _skeleton and _leg_ik_bones.size() == 8:
+		return _leg_ik_bones[0] >= 0 and _leg_ik_bones[4] >= 0
+	_leg_ik_bound_skel = _skeleton
+	_leg_ik_bones = PackedInt32Array()
+	for n in ["DEF-thigh.L", "DEF-shin.L", "DEF-foot.L", "DEF-toe.L", "DEF-thigh.R", "DEF-shin.R", "DEF-foot.R", "DEF-toe.R"]:
+		_leg_ik_bones.append(_skeleton.find_bone(n))
+	if _leg_ik_bones[2] >= 0 and _leg_ik_bones[3] >= 0:
+		var fr: Vector3 = _skeleton.get_bone_global_rest(_leg_ik_bones[2]).origin
+		var tr: Vector3 = _skeleton.get_bone_global_rest(_leg_ik_bones[3]).origin
+		_plant_ankle_dy_sk = clampf(fr.y - tr.y, 0.05, 0.16)
+	return _leg_ik_bones[0] >= 0 and _leg_ik_bones[4] >= 0
+
+func _bone_world(bi: int) -> Vector3:
+	return (_skeleton.global_transform * _skeleton.get_bone_global_pose(bi)).origin
+
+# Pre-multiply a bone's skeleton-space rotation by r (about its own origin) while keeping its parent intact.
+func _rotate_bone_global(bi: int, r: Quaternion) -> void:
+	var pi := _skeleton.get_bone_parent(bi)
+	var pq := Quaternion.IDENTITY
+	if pi >= 0:
+		pq = _skeleton.get_bone_global_pose(pi).basis.orthonormalized().get_rotation_quaternion()
+	var lq: Quaternion = _skeleton.get_bone_pose_rotation(bi)
+	_skeleton.set_bone_pose_rotation(bi, (pq.inverse() * r * pq * lq).normalized())
+
+static func _arc_quat(from_v: Vector3, to_v: Vector3) -> Quaternion:
+	if from_v.length_squared() < 1e-8 or to_v.length_squared() < 1e-8:
+		return Quaternion.IDENTITY
+	var a := from_v.normalized()
+	var b := to_v.normalized()
+	if a.dot(b) > 0.99999:
+		return Quaternion.IDENTITY
+	if a.dot(b) < -0.9999:
+		var ax := a.cross(Vector3.UP)
+		if ax.length_squared() < 1e-6:
+			ax = a.cross(Vector3.RIGHT)
+		return Quaternion(ax.normalized(), PI)
+	return Quaternion(a, b)
+
+# Rotate bone `bi` about its origin so its child `ci` reaches world height `target_y` (keeps horizontal heading & length).
+func _aim_segment_to_world_height(bi: int, ci: int, target_y: float, blend: float = 1.0, fallback_dir: Vector3 = Vector3.ZERO) -> void:
+	if bi < 0 or ci < 0 or blend <= 0.001:
+		return
+	var sk_xf: Transform3D = _skeleton.global_transform
+	var p_sk: Vector3 = _skeleton.get_bone_global_pose(bi).origin
+	var c_sk: Vector3 = _skeleton.get_bone_global_pose(ci).origin
+	var p_w: Vector3 = sk_xf * p_sk
+	var c_w: Vector3 = sk_xf * c_sk
+	var seg: Vector3 = c_w - p_w
+	var seg_len: float = seg.length()
+	if seg_len < 0.01:
+		return
+	var dy: float = clampf(lerpf(c_w.y, target_y, blend) - p_w.y, -seg_len * 0.995, seg_len * 0.995)
+	var hz := Vector3(seg.x, 0.0, seg.z)
+	if hz.length_squared() < 1e-5:
+		hz = fallback_dir if fallback_dir.length_squared() > 1e-5 else global_transform.basis.z
+		hz.y = 0.0
+	var dest_w: Vector3 = p_w + hz.normalized() * sqrt(maxf(0.0, seg_len * seg_len - dy * dy)) + Vector3(0.0, dy, 0.0)
+	var dest_sk: Vector3 = sk_xf.affine_inverse() * dest_w
+	_rotate_bone_global(bi, _arc_quat(c_sk - p_sk, dest_sk - p_sk))
+
+# Analytic two-bone (thigh/shin) IK in skeleton space toward a world-space ankle target; knee bends in its current plane.
+func _solve_leg_two_bone(th: int, sh: int, ft: int, target_w: Vector3, blend: float) -> void:
+	if th < 0 or sh < 0 or ft < 0 or blend <= 0.001:
+		return
+	var sk_xf: Transform3D = _skeleton.global_transform
+	var foot_gq: Quaternion = _skeleton.get_bone_global_pose(ft).basis.orthonormalized().get_rotation_quaternion()
+	var h: Vector3 = _skeleton.get_bone_global_pose(th).origin
+	var k: Vector3 = _skeleton.get_bone_global_pose(sh).origin
+	var a: Vector3 = _skeleton.get_bone_global_pose(ft).origin
+	var t_sk: Vector3 = sk_xf.affine_inverse() * target_w
+	t_sk = a.lerp(t_sk, clampf(blend, 0.0, 1.0))
+	var l1: float = h.distance_to(k)
+	var l2: float = k.distance_to(a)
+	var to_t: Vector3 = t_sk - h
+	if to_t.length_squared() < 1e-6 or l1 < 0.01 or l2 < 0.01:
+		return
+	var d: float = clampf(to_t.length(), absf(l1 - l2) + 0.004, l1 + l2 - 0.004)
+	var u: Vector3 = to_t.normalized()
+	var pole: Vector3 = (k - h) - u * (k - h).dot(u)
+	if pole.length_squared() < 0.0004:
+		var fwd_sk := Vector3(0.0, 0.25, 1.0)
+		pole = fwd_sk - u * fwd_sk.dot(u)
+		if pole.length_squared() < 1e-6:
+			return
+	pole = pole.normalized()
+	var ca: float = (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
+	var hgt: float = sqrt(maxf(0.0, l1 * l1 - ca * ca))
+	var k2: Vector3 = h + u * ca + pole * hgt
+	_rotate_bone_global(th, _arc_quat(k - h, k2 - h))
+	var kn: Vector3 = _skeleton.get_bone_global_pose(sh).origin
+	var an: Vector3 = _skeleton.get_bone_global_pose(ft).origin
+	_rotate_bone_global(sh, _arc_quat(an - kn, (h + u * d) - kn))
+	# Keep the foot's prior world orientation (no ankle snapping from the knee correction).
+	var shq: Quaternion = _skeleton.get_bone_global_pose(sh).basis.orthonormalized().get_rotation_quaternion()
+	_skeleton.set_bone_pose_rotation(ft, (shq.inverse() * foot_gq).normalized())
+
+func _plant_ankle_height_w() -> float:
+	var sy: float = _skeleton.global_transform.basis.get_scale().y
+	return 0.042 + _plant_ankle_dy_sk * sy
+
+# Contact-fit: slide the body along its facing so the strike limb meets the victim's hit-zone surface
+# while guaranteeing attacker head/chest NEVER penetrates into the victim's torso.
+func _apply_contact_fit(fit_w: float, max_fwd: float, attack_phase: String, phase_prog: float) -> void:
+	last_contact_gap = -1.0
+	var desired_z: float = 0.0
+	var fwd: Vector3 = global_transform.basis.z
+	fwd.y = 0.0
+	var has_fwd: bool = fwd.length_squared() > 1e-6
+	if has_fwd:
+		fwd = fwd.normalized()
+	if _contact_fit_active and fit_w > 0.001 and _skeleton != null and has_fwd:
+		var bi := _contact_limb_bone(_contact_fit_limb)
+		if bi >= 0:
+			var c_w: Vector3 = _bone_world(bi)
+			var gap: float = (_contact_fit_point - c_w).dot(fwd) - _contact_fit_surface
+			last_contact_gap = gap
+			desired_z = clampf(gap, -0.34, max_fwd) * clampf(fit_w, 0.0, 1.0)
+			if attack_phase == "active":
+				_fit_hold_z = desired_z
+	if desired_z == 0.0 and attack_phase == "recovery" and absf(_fit_hold_z) > 0.001:
+		desired_z = _fit_hold_z * clampf(1.0 - phase_prog * 1.35, 0.0, 1.0)
+	elif desired_z == 0.0 and attack_phase != "active":
+		_fit_hold_z = 0.0
+	# Torso/head non-penetration cap during active & recovery frames:
+	if _contact_min_torso_sep > 0.01 and _skeleton != null and has_fwd and attack_phase in ["active", "recovery"]:
+		var max_front_proj: float = _contact_victim_origin.dot(fwd) - _contact_min_torso_sep
+		var cur_front_proj: float = -1e9
+		for t_bn in ["DEF-spine.003", "DEF-head", "DEF-spine.002"]:
+			var t_bi := _skeleton.find_bone(t_bn)
+			if t_bi >= 0:
+				cur_front_proj = maxf(cur_front_proj, _bone_world(t_bi).dot(fwd))
+		if cur_front_proj > -1e8 and (cur_front_proj + desired_z) > max_front_proj:
+			desired_z -= (cur_front_proj + desired_z) - max_front_proj
+			desired_z = maxf(desired_z, -0.45)
+	if absf(desired_z) > 0.0005:
+		body_pivot.position.z += desired_z
+		_applied_fit_z = desired_z
+	last_contact_fit_shift = desired_z
+
+# Ground-contact leg pass (runs BEFORE safety floor clamp so crouched sweeps & kneels keep exact pelvis height).
+func _apply_ground_contact_legs(mode_l: int, mode_r: int, h_l: float, h_r: float, w: float) -> void:
+	if w <= 0.001 or (mode_l == LEG_IK_NONE and mode_r == LEG_IK_NONE):
+		return
+	if not _ensure_leg_ik_bones():
+		return
+	var floor_y: float = global_position.y
+	var w_c: float = clampf(w, 0.0, 1.0)
+	var fwd_w: Vector3 = global_transform.basis.z
+	fwd_w.y = 0.0
+	if fwd_w.length_squared() < 1e-6:
+		fwd_w = Vector3.BACK
+	else:
+		fwd_w = fwd_w.normalized()
+	# 1) Kneel: drop/raise the whole body so the kneeling knee joint rests cleanly on the floor.
+	var kneel_side: int = 0 if mode_l == LEG_IK_KNEEL else (4 if mode_r == LEG_IK_KNEEL else -1)
+	if kneel_side >= 0:
+		var knee_w: Vector3 = _bone_world(_leg_ik_bones[kneel_side + 1])
+		var knee_floor_h: float = 0.068 * _skeleton.global_transform.basis.get_scale().y
+		var dy: float = clampf((floor_y + knee_floor_h) - knee_w.y, -0.62, 0.30) * w_c
+		body_pivot.position.y += dy
+		_applied_kneel_dy = dy
+	var plant_h: float = _plant_ankle_height_w()
+	for side in [0, 4]:
+		var mode: int = mode_l if side == 0 else mode_r
+		var h_extra: float = h_l if side == 0 else h_r
+		var th: int = _leg_ik_bones[side]
+		var sh: int = _leg_ik_bones[side + 1]
+		var ft: int = _leg_ik_bones[side + 2]
+		var toe: int = _leg_ik_bones[side + 3]
+		match mode:
+			LEG_IK_PLANT:
+				var a_w: Vector3 = _bone_world(ft)
+				var tgt_y: float = floor_y + plant_h + maxf(0.0, h_extra)
+				_solve_leg_two_bone(th, sh, ft, Vector3(a_w.x, tgt_y, a_w.z), w_c)
+				if toe >= 0:
+					_aim_segment_to_world_height(ft, toe, floor_y + 0.042, w_c, fwd_w)
+			LEG_IK_HEIGHT:
+				var tgt_y2: float = floor_y + maxf(0.06, h_extra)
+				_aim_segment_to_world_height(th, ft, tgt_y2, w_c, fwd_w)
+				if toe >= 0:
+					_aim_segment_to_world_height(ft, toe, floor_y + maxf(0.044, h_extra - 0.038), w_c, fwd_w)
+			LEG_IK_KNEEL:
+				# Shin lies horizontally back along the floor (NO floating runner foot!) with toes resting on floor.
+				_aim_segment_to_world_height(sh, ft, floor_y + maxf(0.088, h_extra), w_c, -fwd_w)
+				if toe >= 0:
+					_aim_segment_to_world_height(ft, toe, floor_y + 0.042, w_c, -fwd_w)
+
 func _sync_bone_attachments() -> void:
 	if _head_bone_attach != null:
 		_head_bone_attach.on_skeleton_update()
@@ -2279,15 +2557,19 @@ func _update_glb_pose(
 	elif allow_hover:
 		target_body_pos.y += maxf(0.0, _awakening_hover_y + sin(_anim_time * 3.4) * 0.05)
 
+	# Wave 27: undo last frame's transient contact-fit / kneel-contact offsets before blending (no accumulation drift).
+	if absf(_applied_fit_z) > 0.0:
+		body_pivot.position.z -= _applied_fit_z
+		_applied_fit_z = 0.0
+	if absf(_applied_kneel_dy) > 0.0:
+		body_pivot.position.y -= _applied_kneel_dy
+		_applied_kneel_dy = 0.0
 	body_pivot.position = body_pivot.position.lerp(target_body_pos, body_blend)
 	body_pivot.rotation = body_pivot.rotation.lerp(target_body_rot, body_blend)
 	body_pivot.scale = body_pivot.scale.lerp(target_body_scale, body_blend)
-	# MOT-05 Single-Authority Yaw Safety Guard:
-	# Mocap clips are already yaw-stabilized inside CombatMotionChoreographer (pelvis root yaw).
-	# Never overwrite intentional procedural hip/shoulder torque (body_morph / procedural attacks);
-	# apply only a wide emergency guard (>72 deg backward flip) on non-spin mocap clips.
-	var used_mocap_atk: bool = (_choreographer != null and _choreographer.last_used_mocap_clip)
-	if used_mocap_atk and state == 4 and _skeleton != null and resolved_style != "spin_slash_360" and resolved_style != "aqua_rising_launch" and not _awakening_replace_human and not _awakening_hide_human:
+	# Universal ALL-HERO Attack HIPS Yaw Stabilizer (restored pre-dd1a3d0 MOT-05 baseline):
+	# Guarantees NO attack clip or procedural strike ever leaves the character twisted sideways/backward!
+	if state == 4 and _skeleton != null and resolved_style != "spin_slash_360" and resolved_style != "aqua_rising_launch" and not _awakening_replace_human and not _awakening_hide_human:
 		var sh_l_i: int = _gimmick_bone_arm_l
 		var sh_r_i: int = _gimmick_bone_arm_r
 		if sh_l_i >= 0 and sh_r_i >= 0:
@@ -2298,28 +2580,41 @@ func _update_glb_pose(
 			if sh_vec.length_squared() > 0.002:
 				var chest_fwd: Vector3 = sh_vec.cross(Vector3.UP).normalized()
 				var net_yaw: float = atan2(chest_fwd.x, chest_fwd.z)
-				var max_net_yaw: float = 1.25
+				var max_net_yaw: float = 0.45
 				if absf(net_yaw) > max_net_yaw:
 					var fix_yaw: float = net_yaw - clampf(net_yaw, -max_net_yaw, max_net_yaw)
 					body_pivot.rotation.y = wrapf(body_pivot.rotation.y - fix_yaw, -PI, PI)
 	if _custom_modular_active or _body_morph_id != "":
 		_apply_custom_proportions_to_skeleton()
-	# Universal Zero-GC Real-Time Foot-Bone Floor Grounding Clamp:
-	# Prevents ANY mocap clip (e.g., ual2/Sword_Regular_C -0.23m), attack crouch, guard, or hitstun from sinking into the arena floor!
-	if _skeleton != null and not _awakening_replace_human and not _awakening_hide_human:
+	# Wave 27: contact-fit lunge (strike limb meets victim surface, torso non-penetrating) + ground-contact leg solver.
+	var ik_mode_l: int = LEG_IK_NONE
+	var ik_mode_r: int = LEG_IK_NONE
+	var human_ok: bool = _skeleton != null and not _awakening_replace_human and not _awakening_hide_human
+	if _choreographer != null and human_ok:
+		_apply_contact_fit(_choreographer.out_contact_fit, _choreographer.out_contact_fit_max, attack_phase, phase_progress)
+		if is_on_floor and not allow_hover and state != 10 and _hit_reaction_kind != "downed":
+			ik_mode_l = _choreographer.out_leg_ik_l
+			ik_mode_r = _choreographer.out_leg_ik_r
+	if human_ok:
 		if state == 10 or _hit_reaction_kind == "downed":
 			body_pivot.position.y = maxf(body_pivot.position.y, 0.16)
-		elif is_on_floor and not allow_hover and not _floor_foot_bone_ids.is_empty():
-			var b_xf_g: Transform3D = body_pivot.transform
-			var min_foot_y: float = 999.0
-			for fbi in _floor_foot_bone_ids:
-				var fp_y: float = (b_xf_g * _skeleton.get_bone_global_pose(fbi).origin).y
-				if fp_y < min_foot_y:
-					min_foot_y = fp_y
-			# Boot mesh sole extends ~0.032m below DEF-toe bone center + arena center medallion top sits at y=+0.010m.
-			# Keeping min_foot_y >= 0.040m plants boot soles 100% cleanly ON TOP of floor with zero sink & zero float!
-			if min_foot_y < 0.040:
-				body_pivot.position.y += clampf(0.040 - min_foot_y, 0.0, 0.55)
+		elif is_on_floor and not allow_hover:
+			if ik_mode_l != LEG_IK_NONE or ik_mode_r != LEG_IK_NONE:
+				_apply_ground_contact_legs(ik_mode_l, ik_mode_r, _choreographer.out_leg_ik_h_l, _choreographer.out_leg_ik_h_r, _choreographer.out_leg_ik_w)
+			# Universal Zero-GC Real-Time Foot-Bone Floor Grounding Safety Clamp:
+			if not _floor_foot_bone_ids.is_empty():
+				var floor_y_w: float = global_position.y
+				var sk_xf_c: Transform3D = _skeleton.global_transform
+				var min_foot_y: float = 999.0
+				for fbi in _floor_foot_bone_ids:
+					var fp_y: float = (sk_xf_c * _skeleton.get_bone_global_pose(fbi).origin).y - floor_y_w
+					if fp_y < min_foot_y:
+						min_foot_y = fp_y
+				if min_foot_y < 0.040:
+					var lift_dy: float = clampf(0.040 - min_foot_y, 0.0, 0.55)
+					body_pivot.position.y += lift_dy
+					if ik_mode_l == LEG_IK_KNEEL or ik_mode_r == LEG_IK_KNEEL:
+						_applied_kneel_dy += lift_dy
 	_sync_bone_attachments()
 
 func _update_primitive_pose(

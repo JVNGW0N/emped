@@ -301,7 +301,28 @@ func _run() -> void:
 	var hg_test := p.sd_rig.get_hero_gimmick_rig()
 	assert(hg_test != null and not hg_test._kneel_halo_root.visible, "Wave 17: floating yellow head stun halo must stay hidden")
 	assert(p.sd_rig._cur_face_expr == "stun", "Kneel hitstun must display GetAmped @ @ stun expression")
-	assert(p.sd_rig.body_pivot.position.y >= -0.05, "Kneel hitstun must not sink body_pivot below floor")
+	if p.sd_rig.is_using_glb() and p.sd_rig._skeleton != null:
+		var floor_y_k: float = p.global_position.y
+		var sk_k: Skeleton3D = p.sd_rig._skeleton
+		var sk_xf_k: Transform3D = sk_k.global_transform
+		var rk_h: float = p.sd_rig._get_knee_bone_global_transform(true).origin.y - floor_y_k
+		assert(rk_h >= 0.02 and rk_h <= 0.15, "GLB kneel must place right knee cleanly on floor (0.02..0.15), got %.3f" % rk_h)
+		for fb_name in ["DEF-foot.L", "DEF-foot.R", "DEF-toe.L", "DEF-toe.R"]:
+			var fbi: int = sk_k.find_bone(fb_name)
+			if fbi >= 0:
+				var fb_h: float = (sk_xf_k * sk_k.get_bone_global_pose(fbi).origin).y - floor_y_k
+				assert(fb_h >= 0.02, "GLB kneel foot/toe %s penetrated floor (h=%.3f)" % [fb_name, fb_h])
+		var sp_idx_k: int = sk_k.find_bone("DEF-spine")
+		if sp_idx_k >= 0:
+			var hips_h: float = (sk_xf_k * sk_k.get_bone_global_pose(sp_idx_k).origin).y - floor_y_k
+			assert(hips_h >= 0.35 and hips_h <= 0.80, "GLB kneel hips height out of crouched range (0.35..0.80), got %.3f" % hips_h)
+		# Verify clearing kneel restores body_pivot.position.y smoothly with zero residual offset
+		p.sd_rig.set_hit_reaction("")
+		for _krec in 12:
+			p.sd_rig.update_pose(0.02, FighterBase.State.IDLE, true, 0.0, "", "", 0.0, "fist")
+		assert(p.sd_rig.body_pivot.position.y >= -0.02, "Clearing kneel must restore body_pivot.y (>= -0.02), got %.3f" % p.sd_rig.body_pivot.position.y)
+	else:
+		assert(p.sd_rig.body_pivot.position.y >= -0.05, "Kneel hitstun must not sink body_pivot below floor")
 	p.sd_rig.set_hit_reaction("downed", Vector3.BACK, 1.0)
 	for _df in 6:
 		p.sd_rig.update_pose(0.02, FighterBase.State.DOWNED, true, 0.0, "", "", 0.0, "fist")

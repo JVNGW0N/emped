@@ -5,12 +5,16 @@ extends RefCounted
 ## Read-only references CharacterStyleData StyleId / AccessoryId; zero scene dependencies.
 
 const CSD := preload("res://scripts/character_style_data.gd")
+const CHALLENGE_DATA := preload("res://scripts/challenge/challenge_campaign_data.gd")
+const CHALLENGE_PATTERNS := preload("res://scripts/challenge/challenge_boss_patterns.gd")
+const CHALLENGE_SANITIZER := preload("res://scripts/challenge/challenge_skill_sanitizer.gd")
 
 enum PveMode {
 	STORY_CHALLENGE,
 	BOSS_RAID,
 	ENDLESS_TOWER,
 	TIME_ATTACK,
+	CHALLENGE_CAMPAIGN,
 }
 
 enum BossState {
@@ -140,6 +144,9 @@ var _boss_scale: float = 2.25
 var _boss_phase2_scale_mult: float = 1.13
 var _boss_pattern_cursor: int = 0
 var _boss_active_pattern: String = ""
+var _boss_kit_id: String = ""
+var _boss_challenge_character_id: String = ""
+var _boss_last_punish_recovery_sec: float = 0.85
 var _boss_last_target_pos: Vector3 = Vector3.ZERO
 var _boss_last_target_dir: Vector3 = Vector3.LEFT
 var _boss_telegraph_defs: Array[Dictionary] = []
@@ -257,7 +264,11 @@ func start_story_chapter(chapter_id: String, party_size: int = 1) -> Dictionary:
 
 ## Advances to the next wave in an active Story Challenge run, initializing Boss if present.
 func advance_story_wave() -> Dictionary:
-	if not run_active or active_mode != PveMode.STORY_CHALLENGE:
+	if not run_active:
+		return {}
+	if active_mode == PveMode.CHALLENGE_CAMPAIGN:
+		return advance_challenge_stage()
+	if active_mode != PveMode.STORY_CHALLENGE:
 		return {}
 	var ch := get_chapter(active_run_id)
 	var total_waves := (ch.get("waves", []) as Array).size()
@@ -267,6 +278,75 @@ func advance_story_wave() -> Dictionary:
 	var wave_data := get_current_wave_config()
 	wave_changed.emit(current_wave, wave_data)
 	return wave_data
+
+
+# ==============================================================================
+# 1B. THEME CHALLENGE CAMPAIGNS (3 CAMPAIGNS x 6 STAGES — ?lab=1 PROTOTYPE)
+# ==============================================================================
+
+static func get_challenge_campaigns() -> Array[Dictionary]:
+	return CHALLENGE_DATA.get_all_campaigns()
+
+
+static func get_challenge_campaign_ids() -> Array[String]:
+	return CHALLENGE_DATA.get_campaign_ids()
+
+
+static func get_challenge_campaign(campaign_id: String) -> Dictionary:
+	return CHALLENGE_DATA.get_campaign(campaign_id)
+
+
+static func get_challenge_stage(campaign_id: String, stage_num: int) -> Dictionary:
+	return CHALLENGE_DATA.get_stage(campaign_id, stage_num)
+
+
+func is_challenge_campaign_mode() -> bool:
+	return active_mode == PveMode.CHALLENGE_CAMPAIGN
+
+
+func get_active_total_waves() -> int:
+	if active_mode == PveMode.CHALLENGE_CAMPAIGN:
+		var camp := get_challenge_campaign(active_run_id)
+		return (camp.get("stages", []) as Array).size()
+	if active_mode == PveMode.STORY_CHALLENGE or active_mode == PveMode.TIME_ATTACK:
+		var ch := get_chapter(active_run_id)
+		return (ch.get("waves", []) as Array).size()
+	if active_mode == PveMode.BOSS_RAID:
+		return 1
+	return 999
+
+
+## Starts one of the 3 Theme Challenge Campaigns (grand_line / marineford / ninja_war).
+func start_challenge_campaign(campaign_id: String, start_stage: int = 1, party_size: int = 1) -> Dictionary:
+	var camp := get_challenge_campaign(campaign_id)
+	if camp.is_empty():
+		return {}
+	var stages: Array = camp.get("stages", [])
+	if stages.is_empty():
+		return {}
+	reset_run()
+	active_mode = PveMode.CHALLENGE_CAMPAIGN
+	active_run_id = campaign_id
+	active_party_size = clampi(party_size, 1, 4)
+	current_wave = clampi(start_stage, 1, stages.size())
+	run_active = true
+	var stage_data := get_current_wave_config()
+	run_started.emit(int(active_mode), active_run_id)
+	wave_changed.emit(current_wave, stage_data)
+	return stage_data
+
+
+## Advances to the next stage in an active Theme Challenge Campaign run.
+func advance_challenge_stage() -> Dictionary:
+	if not run_active or active_mode != PveMode.CHALLENGE_CAMPAIGN:
+		return {}
+	var total_stages := get_active_total_waves()
+	if current_wave >= total_stages:
+		return {}
+	current_wave += 1
+	var stage_data := get_current_wave_config()
+	wave_changed.emit(current_wave, stage_data)
+	return stage_data
 
 
 # ==============================================================================
@@ -331,6 +411,11 @@ func get_current_wave_config() -> Dictionary:
 		if preset.is_empty():
 			return {}
 		scaled_wave = _scale_wave_for_party(preset, active_party_size)
+	elif active_mode == PveMode.CHALLENGE_CAMPAIGN:
+		var raw_stage := get_challenge_stage(active_run_id, current_wave)
+		if raw_stage.is_empty():
+			return {}
+		scaled_wave = _scale_wave_for_party(raw_stage, active_party_size)
 	else:
 		var raw_wave := get_chapter_wave(active_run_id, current_wave)
 		if raw_wave.is_empty():
@@ -693,6 +778,9 @@ func _reset_boss_state() -> void:
 	_boss_phase2_scale_mult = 1.13
 	_boss_pattern_cursor = 0
 	_boss_active_pattern = ""
+	_boss_kit_id = ""
+	_boss_challenge_character_id = ""
+	_boss_last_punish_recovery_sec = 0.85
 	_boss_last_target_pos = Vector3.ZERO
 	_boss_last_target_dir = Vector3.LEFT
 	_boss_telegraph_defs.clear()
@@ -758,6 +846,9 @@ func init_boss(boss_config: Dictionary, party_size: int = 1) -> Dictionary:
 
 	_boss_id = str(boss_config.get("id", "raid_boss"))
 	_boss_name = str(boss_config.get("name", "레이드 보스"))
+	_boss_kit_id = str(boss_config.get("boss_kit_id", ""))
+	_boss_challenge_character_id = str(boss_config.get("challenge_character_id", ""))
+	_boss_last_punish_recovery_sec = 0.90
 	_boss_max_hp = roundf(maxf(50.0, float(boss_config.get("max_hp", 175.0)) * hp_party_mult))
 	_boss_hp = _boss_max_hp
 	_boss_base_max_stagger = roundf(maxf(35.0, float(boss_config.get("max_stagger", 60.0)) * stagger_party_mult))
@@ -1076,8 +1167,14 @@ func _activate_telegraph_entry(spec: Dictionary) -> Dictionary:
 		"elapsed": 0.0,
 		"progress": 0.0,
 		"damage": roundf(float(spec.get("damage", 13.0))),
+		"hitstun": snappedf(minf(float(spec.get("hitstun", 0.65)), CHALLENGE_SANITIZER.MAX_BOSS_TELEGRAPH_DISABLE_SEC), 0.01),
+		"breaks_guard": bool(spec.get("breaks_guard", false)),
+		"homing": 0.0,
 		"kb_horiz": float(spec.get("kb_horiz", 12.0)),
 		"color": spec.get("color", Color(1.0, 0.25, 0.12)),
+		"safezone_ratio": snappedf(float(spec.get("safezone_ratio", 0.32)), 0.01),
+		"punish_recovery_sec": snappedf(maxf(CHALLENGE_SANITIZER.BOSS_MIN_PUNISH_RECOVERY_SEC, float(spec.get("punish_recovery_sec", 0.85))), 0.01),
+		"quake_fx": bool(spec.get("quake_fx", false)),
 		"counter_window": true,
 		"interrupt_mult": TELEGRAPH_INTERRUPT_STAGGER_MULT,
 		"triggered": false,
@@ -1118,16 +1215,68 @@ func start_boss_raid_pattern(
 	var spd_mult := 0.84 if p2 else 1.0
 	var dmg_mult := _boss_phase2_atk_mult if p2 else 1.0
 	var eff_scale := get_effective_boss_scale()
+
+	# Challenge Campaign Specialized Giant Boss Kits (Whitebeard Quake, Kaido Emperor, Susanoo Itachi)
+	if CHALLENGE_PATTERNS.has_kit(_boss_kit_id):
+		var kit_spec := CHALLENGE_PATTERNS.build_pattern_spec(
+			_boss_kit_id,
+			pat_idx,
+			_boss_name,
+			origin,
+			target_pos,
+			p2,
+			eff_scale,
+			_boss_phase2_atk_mult,
+			arena_half_x,
+			arena_half_z
+		)
+		if not kit_spec.is_empty():
+			var kit_pat_name := str(kit_spec.get("pattern", pat_name))
+			_boss_active_pattern = kit_pat_name
+			var kit_punish := maxf(CHALLENGE_SANITIZER.BOSS_MIN_PUNISH_RECOVERY_SEC, float(kit_spec.get("punish_recovery_sec", 0.90)))
+			_boss_last_punish_recovery_sec = kit_punish
+			var kit_spawned: Array[Dictionary] = []
+			for imm_raw in kit_spec.get("immediate_telegraphs", []):
+				if imm_raw is Dictionary:
+					kit_spawned.append(_activate_telegraph_entry(imm_raw as Dictionary))
+			for pend_raw in kit_spec.get("pending_telegraphs", []):
+				if pend_raw is Dictionary:
+					_boss_pending_telegraphs.append((pend_raw as Dictionary).duplicate(true))
+			var kit_result := {
+				"pattern": kit_pat_name,
+				"pattern_enum": pat_idx,
+				"boss_kit_id": _boss_kit_id,
+				"duration": float(kit_spec.get("duration", 1.5)),
+				"punish_recovery_sec": snappedf(kit_punish, 0.01),
+				"leap": bool(kit_spec.get("leap", false)),
+				"leap_target": kit_spec.get("leap_target", Vector3.ZERO),
+				"leap_duration": float(kit_spec.get("leap_duration", 0.0)),
+				"safezone_center": kit_spec.get("safezone_center", Vector3.ZERO),
+				"safezone_radius": float(kit_spec.get("safezone_radius", 0.0)),
+				"phase2_callout": _boss_phase2_callout if p2 else "",
+				"counter_bonus_mp": snappedf(_boss_counter_bonus_mp, 0.1),
+				"counter_cdr_sec": snappedf(_boss_counter_cdr_sec, 0.01),
+				"stagger_reward_mult": snappedf(_boss_stagger_reward_mult, 0.01),
+				"archetype_tip": _boss_archetype_tip,
+				"pattern_tip": str(kit_spec.get("pattern_tip", "")),
+				"telegraphs": kit_spawned,
+			}
+			boss_pattern_started.emit(kit_pat_name, kit_result.duplicate(true))
+			return kit_result
+
 	var base_col: Color = Color(1.0, 0.25, 0.12)
 	if not _boss_telegraph_defs.is_empty():
 		base_col = _boss_telegraph_defs[0].get("color", base_col)
 
 	var spawned_now: Array[Dictionary] = []
 	var pattern_tip := _get_pattern_tactical_tip(pat_idx, p2)
+	var default_punish := 0.85 if not p2 else 0.75
+	_boss_last_punish_recovery_sec = default_punish
 	var result := {
 		"pattern": pat_name,
 		"pattern_enum": pat_idx,
 		"duration": 1.5,
+		"punish_recovery_sec": default_punish,
 		"leap": false,
 		"leap_target": Vector3.ZERO,
 		"leap_duration": 0.0,
@@ -1376,6 +1525,9 @@ func get_boss_state() -> Dictionary:
 	return {
 		"id": _boss_id,
 		"name": _boss_name,
+		"boss_kit_id": _boss_kit_id,
+		"challenge_character_id": _boss_challenge_character_id,
+		"punish_recovery_sec": snappedf(_boss_last_punish_recovery_sec, 0.01),
 		"state": _boss_state,
 		"state_name": _boss_state_to_str(_boss_state),
 		"phase": _boss_phase,
@@ -1601,6 +1753,9 @@ func finish_run(cleared: bool, override_elapsed_sec: float = -1.0) -> Dictionary
 	elif active_mode == PveMode.BOSS_RAID:
 		var raid := get_boss_raid_preset(active_run_id)
 		par = float(raid.get("par_time_sec", 110.0))
+	elif active_mode == PveMode.CHALLENGE_CAMPAIGN:
+		var camp := get_challenge_campaign(active_run_id)
+		par = float(camp.get("par_time_sec", 620.0))
 	elif active_mode == PveMode.ENDLESS_TOWER:
 		par = 65.0 + float(current_floor) * 20.0
 

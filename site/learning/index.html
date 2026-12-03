@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>EMPED 교육 자료실 — 오늘의 한줌 &amp; AX 논문 브리핑</title>
+    <meta name="theme-color" content="#F5F3EE" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23FAF8F4' stroke='%2314151A' stroke-width='3'/%3E%3Crect x='6' y='6' width='20' height='5' fill='%2314151A'/%3E%3Crect x='17' y='17' width='9' height='9' fill='%23E5392D'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+    />
+    <link rel="stylesheet" href="./learning.css" />
+  </head>
+  <body data-page="hub">
+    <header class="hub-header">
+      <div class="container hub-header-inner">
+        <a class="hub-brand" href="./" aria-label="EMPED 교육 자료실 홈">
+          <span class="brand-mark" aria-hidden="true">
+            <span class="brand-mark-bar"></span>
+            <span class="brand-mark-dot"></span>
+          </span>
+          <span class="brand-text">
+            <span class="brand-name">EMPED LEARNING HUB</span>
+            <span class="brand-sub mono">CEO 지식 도우미 · AX 논문 브리핑</span>
+          </span>
+        </a>
+
+        <div class="hub-nav-actions">
+          <a class="btn-chip mono" href="../#deliveries">납품 캘린더</a>
+          <a class="btn-chip btn-chip-vermilion" href="../">← 스튜디오 홈</a>
+        </div>
+      </div>
+    </header>
+
+    <section class="hub-hero">
+      <div class="container hub-hero-grid">
+        <div>
+          <div class="hub-kicker mono">
+            <span class="hub-kicker-dot" aria-hidden="true"></span>
+            <span>PRIVATE STUDY DECK // NOINDEX · 3-MIN VISUAL BRIEFING</span>
+          </div>
+          <h1 class="hub-title">그림으로 3분 컷, EMPED 교육 자료실</h1>
+          <p class="hub-subtitle">
+            어려운 개발 용어와 최신 게임·AI 논문을 일상 비유 그림과 우리 게임 실제 장면으로 풀어드려요.
+            카드를 누르면 모바일에서도 회의 자료처럼 넘겨보는 슬라이드 뷰어가 열립니다.
+          </p>
+          <div class="hub-rules-pills mono">
+            <span class="rule-pill">🖼️ 슬라이드마다 그림 필수</span>
+            <span class="rule-pill">💬 매 장 한 줄 요약 말풍선</span>
+            <span class="rule-pill">📖 끝 슬라이드 미니 사전 3개</span>
+            <span class="rule-pill">📋 총괄 지시어 1클릭 복사</span>
+          </div>
+        </div>
+
+        <div class="hub-stats-box mono" aria-label="자료실 현황">
+          <div class="hub-stat">
+            <span class="hub-stat-num" id="stat-total-count">-</span>
+            <span class="hub-stat-label">전체 슬라이드 덱</span>
+          </div>
+          <div class="hub-stat">
+            <span class="hub-stat-num" id="stat-hanjum-count">-</span>
+            <span class="hub-stat-label">오늘의 한줌 · PPT</span>
+          </div>
+          <div class="hub-stat">
+            <span class="hub-stat-num" id="stat-paper-count">-</span>
+            <span class="hub-stat-label">AX 논문 브리핑</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="hub-controls-section" aria-label="자료 필터 및 탭">
+      <div class="container hub-controls-row">
+        <div class="hub-tabs" role="tablist" aria-label="교육 자료 분류">
+          <button type="button" class="hub-tab-btn is-active" data-tab="all" role="tab" aria-selected="true">
+            전체 <span class="hub-tab-count mono" id="tab-count-all">0</span>
+          </button>
+          <button type="button" class="hub-tab-btn" data-tab="hanjum" role="tab" aria-selected="false">
+            📚 오늘의 한줌 &amp; AX PPT <span class="hub-tab-count mono" id="tab-count-hanjum">0</span>
+          </button>
+          <button type="button" class="hub-tab-btn" data-tab="paper" role="tab" aria-selected="false">
+            🧪 AX 논문 브리핑 <span class="hub-tab-count mono" id="tab-count-paper">0</span>
+          </button>
+        </div>
+
+        <div class="hub-filters">
+          <select id="filter-date" class="hub-select mono" aria-label="날짜 필터">
+            <option value="all">전체 날짜</option>
+          </select>
+          <select id="filter-sort" class="hub-select" aria-label="정렬 순서">
+            <option value="latest">최신순</option>
+            <option value="episode_desc">회차 높은 순</option>
+            <option value="episode_asc">1화부터 보기</option>
+          </select>
+          <input
+            type="search"
+            id="filter-search"
+            class="hub-search"
+            placeholder="주제·용어 검색 (예: 롤백, 워치독)"
+            aria-label="주제 또는 용어 검색"
+          />
+        </div>
+      </div>
+    </section>
+
+    <main class="hub-main">
+      <div class="container">
+        <div class="hub-section-meta mono">
+          <span id="hub-result-summary">자료 불러오는 중...</span>
+          <span id="hub-updated-at">UPDATED: -</span>
+        </div>
+
+        <div class="hub-grid" id="learning-grid" aria-live="polite"></div>
+      </div>
+    </main>
+
+    <footer class="hub-footer">
+      <div class="container hub-footer-inner mono">
+        <span>EMPED STUDIO · DEPT #13 CEO 지식 도우미 × 외부 자문 [AX Team]</span>
+        <span>05:30 AX 논문 · 06:30 오늘의 한줌 · 07:30 납품 연동</span>
+      </div>
+    </footer>
+
+    <script src="./learning.js"></script>
+  </body>
+</html>

@@ -53,30 +53,27 @@ void fragment() {
 		n = mix(n, tex_n, 0.58);
 	}
 
-	// 3-Tier Cel Shading aligned with overhead sun
+	// Crisp 2-Tier Anime Cel Shading aligned with overhead sun (fewer colors + bold ink contour!)
 	vec3 sun_dir = normalize(vec3(0.42, 0.86, 0.30));
 	float ndl = dot(normalize(v_world_normal), sun_dir);
-	float light_v = ndl + (n - 0.5) * 0.28;
+	float light_v = ndl + (n - 0.5) * 0.22;
 
-	vec3 mid_tone = mix(shadow_color.rgb, lit_color.rgb, 0.46);
-	float band1 = smoothstep(-0.22, -0.10, light_v);
-	float band2 = smoothstep(0.16, 0.28, light_v);
-	vec3 col = mix(shadow_color.rgb, mid_tone, band1);
-	col = mix(col, lit_color.rgb, band2);
+	float cel_lit = smoothstep(-0.04, 0.04, light_v);
+	vec3 col = mix(shadow_color.rgb, lit_color.rgb, cel_lit);
 
-	// Sunlit rim highlight + crisp cel contour at grazing edge
+	// Crisp anime ink outline contour around grazing silhouette (zero muddy fog)
 	float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-	float fres = pow(1.0 - ndotv, 2.4);
-	float rim_lit = smoothstep(0.42, 0.60, fres) * smoothstep(-0.10, 0.20, ndl);
-	col = mix(col, rim_color.rgb * 0.96, rim_lit * 0.36);
-	float ink_edge = smoothstep(0.72, 0.88, fres);
-	col = mix(col, ink_color.rgb, ink_edge * 0.40);
+	float fres = pow(1.0 - ndotv, 2.0);
+	float rim_lit = smoothstep(0.48, 0.60, fres) * smoothstep(0.08, 0.24, ndl);
+	col = mix(col, rim_color.rgb * 0.98, rim_lit * 0.28);
+	float ink_edge = smoothstep(0.58, 0.72, fres);
+	col = mix(col, ink_color.rgb, ink_edge * 0.82);
 
-	// Smooth billowing alpha dissolve (erodes soft cloud pockets without harsh pop)
-	float cut = dissolve * 1.15;
-	float mask = smoothstep(cut - 0.14, cut + 0.12, n + 0.12);
-	float end_fade = 1.0 - smoothstep(0.64, 1.0, dissolve);
+	// Crisp cel-pocket dissolve (hand-drawn smoke breakup)
+	float cut = dissolve * 1.12;
+	float mask = smoothstep(cut - 0.05, cut + 0.05, n + 0.14);
+	float end_fade = 1.0 - smoothstep(0.68, 1.0, dissolve);
 
 	ALBEDO = col;
-	ALPHA = clamp(mask * end_fade * 0.68, 0.0, 1.0);
+	ALPHA = clamp(mask * end_fade * 0.88, 0.0, 0.92);
 }

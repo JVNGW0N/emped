@@ -3,7 +3,7 @@
 
 외부 패키지 의존성 0개 (Python 표준 라이브러리만 사용).
 토큰/Chat ID는 환경변수(TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID) 또는
-리포지토리 외부 로컬 파일(C:\\Users\\wjdgu\\.emped_telegram.env)에서 로드합니다.
+리포지토리 외부 로컬 파일(~/.emped_telegram.env)에서 로드합니다.
 
 사용 예:
   py tools/send_telegram_hanjum.py --episode 1 --dry-run
@@ -27,7 +27,6 @@ from typing import Dict, List, Optional, Tuple
 
 DEFAULT_SERIES_REL = Path("docs") / "knowledge" / "CEO_GAMEDEV_HANJUM_SERIES.md"
 DEFAULT_EXTERNAL_ENV_PATHS = [
-    Path(r"C:\Users\wjdgu\.emped_telegram.env"),
     Path.home() / ".emped_telegram.env",
 ]
 TELEGRAM_MAX_CHARS = 4000
@@ -304,7 +303,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--env-file",
         type=Path,
         default=None,
-        help="추가로 읽을 외부 .env 파일 경로 (기본: C:\\Users\\wjdgu\\.emped_telegram.env)",
+        help="추가로 읽을 외부 .env 파일 경로 (기본: ~/.emped_telegram.env)",
     )
     parser.add_argument(
         "--parse-mode",

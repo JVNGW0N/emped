@@ -269,6 +269,7 @@ func _run() -> void:
 		"share_url_contains_room_query",
 		"url=%s" % NetManager.build_share_url("W7UX", NetManager.DEFAULT_RELAY_URL)
 	)
+	_assert(_passed == 26, "all_26_multiplayer_gates_executed", "passed=%d" % _passed)
 
 	for nm in [p1, p2, p3, p4, browser, extra]:
 		nm.disconnect_room(false)

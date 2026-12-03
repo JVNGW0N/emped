@@ -161,13 +161,15 @@ func trigger_boss_dramatic_beat(
 		trigger_slowmo(slow_scale, slow_dur)
 
 func trigger_impact_frame(frames: int = 2, accent: Color = Color.WHITE, speedline_dur: float = 0.22) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_IMPACT_FRAME_AND_SPEEDLINES", VfxQualityFlags.ENABLE_IMPACT_FRAME_AND_SPEEDLINES):
+		return
 	if DisplayServer.get_name() == "headless" or _impact_mat == null or _impact_rect == null:
 		return
-	var clamped_frames := maxi(0, frames)
+	var clamped_frames := clampi(frames, 0, 2)
 	_impact_accent = accent
 	if clamped_frames > 0:
 		_impact_frames_left = maxi(_impact_frames_left, clamped_frames)
-		var target_dur := float(clamped_frames) * 0.020
+		var target_dur := float(clamped_frames) * 0.017
 		_impact_timer = maxf(_impact_timer, target_dur)
 		_impact_total_dur = maxf(_impact_total_dur, target_dur)
 	if speedline_dur > 0.0:

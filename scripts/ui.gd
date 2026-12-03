@@ -5,6 +5,8 @@ const UIShonenTheme := preload("res://scripts/ui_shonen_theme.gd")
 const CUSTOM_LAB := preload("res://scripts/custom_fighter_lab.gd")
 const BODY_MORPH := preload("res://scripts/body_morph_data.gd")
 const MOBILE_TOUCH_PAD := preload("res://scripts/mobile_touch_pad.gd")
+const CHALLENGE_LAB_GATE := preload("res://scripts/challenge/challenge_lab_gate.gd")
+const CHALLENGE_DATA := preload("res://scripts/challenge/challenge_campaign_data.gd")
 
 # EMPED Shonen Fighting Arcade Lobby -> 3D Podium Waiting Room -> 3D My Room
 # + Naruto Storm Angled Shonen In-Match HUD (Godot 4.7 responsive Control layout)
@@ -529,6 +531,18 @@ var _pve_res_train_btn: Button
 var _pve_res_anim_tween: Tween = null
 var _last_pve_summary: Dictionary = {}
 
+# Screen 6: Theme Challenge Campaigns Modal (?lab=1 prototype gate)
+var _challenge_campaign_overlay: ColorRect
+var _challenge_campaign_margin: MarginContainer
+var _challenge_campaign_tab_btns: Dictionary = {}
+var _challenge_campaign_stage_grid: GridContainer
+var _challenge_campaign_selected_id: String = "grand_line"
+var _challenge_campaign_title_lbl: Label
+var _challenge_campaign_sub_lbl: Label
+var _challenge_campaign_boss_lbl: Label
+var _challenge_campaign_start_btn: Button
+var _challenge_campaign_boss_btn: Button
+
 # --- CUSTOM FIGHTER LAB (DEV MODULAR PROTOTYPE STUDIO) ---
 var _custom_lab_overlay: ColorRect
 var _custom_lab_margin: MarginContainer
@@ -669,7 +683,8 @@ func bind_fighters_list(player: FighterBase, all_fighters: Array) -> void:
 	if _boss_panel:
 		_boss_panel.visible = is_instance_valid(_boss_fighter)
 		if is_instance_valid(_boss_fighter):
-			_boss_name_lbl.text = "BOSS // %s" % _boss_fighter.fighter_name
+			var clean_bn := _boss_fighter.fighter_name.trim_prefix("[BOSS]").strip_edges()
+			_boss_name_lbl.text = "BOSS // %s" % clean_bn
 			_boss_hp_trail.max_value = _boss_fighter.max_hp
 			_boss_hp_trail.value = _boss_fighter.hp
 	if _boss_enrage_strip:
@@ -765,12 +780,17 @@ func refresh_mode_ui() -> void:
 				MainGame.GameMode.TEAM_2V2:
 					_mode_pill_lbl.text = "2:2 팀전  |  %s  |  %d스톡" % [_short_stage_name(_main.selected_stage), _main.match_stocks]
 				MainGame.GameMode.CHALLENGE:
-					var ch_tag := "스토리 W%d/%d" % [_main.challenge_wave, MainGame.MAX_CHALLENGE_WAVES]
+					var tot_w := _main.pve.get_active_total_waves() if (_main.pve and _main.pve.run_active) else MainGame.MAX_CHALLENGE_WAVES
+					var ch_tag := "스토리 W%d/%d" % [_main.challenge_wave, tot_w]
 					if _main.pve and _main.pve.run_active:
 						var wcfg := _main.pve.get_current_wave_config()
-						var wt := str(wcfg.get("title", ""))
-						if wt != "":
-							ch_tag = "W%d/%d %s" % [_main.challenge_wave, MainGame.MAX_CHALLENGE_WAVES, wt]
+						var wt := str(wcfg.get("short_title", wcfg.get("title", "")))
+						if _main.pve.is_challenge_campaign_mode():
+							var c_info := PveManager.get_challenge_campaign(_main.pve.active_run_id)
+							var c_name := str(c_info.get("title", "챌린지"))
+							ch_tag = "%s S%d/%d %s" % [c_name, _main.challenge_wave, tot_w, wt]
+						elif wt != "":
+							ch_tag = "W%d/%d %s" % [_main.challenge_wave, tot_w, wt]
 					_mode_pill_lbl.text = "%s  |  %d점  |  %s" % [ch_tag, _main.challenge_score, _short_stage_name(_main.selected_stage)]
 				MainGame.GameMode.TOWER:
 					var fl := _main.pve.current_floor if (_main.pve and _main.pve.current_floor > 0) else maxi(1, _main.challenge_wave)
@@ -986,6 +1006,8 @@ func show_lobby() -> void:
 	_myroom_overlay.visible = false
 	if _custom_lab_overlay:
 		_custom_lab_overlay.visible = false
+	if _challenge_campaign_overlay:
+		_challenge_campaign_overlay.visible = false
 	if _pve_buff_overlay:
 		_pve_buff_overlay.visible = false
 	if _pve_result_overlay:
@@ -997,6 +1019,7 @@ func show_lobby() -> void:
 		_boss_enrage_strip.visible = false
 	_hud_cache_boss_enrage_vis = 0
 	_lobby_overlay.visible = true
+	refresh_challenge_lab_gate()
 	if _hud_layer:
 		_hud_layer.visible = false
 	if _main:
@@ -1023,6 +1046,8 @@ func toggle_waiting_room() -> void:
 		_tutorial_complete_overlay.visible = false
 	if _custom_lab_overlay:
 		_custom_lab_overlay.visible = false
+	if _challenge_campaign_overlay:
+		_challenge_campaign_overlay.visible = false
 	if _pve_buff_overlay:
 		_pve_buff_overlay.visible = false
 	if _pve_result_overlay:
@@ -1062,6 +1087,8 @@ func toggle_myroom() -> void:
 		_tutorial_complete_overlay.visible = false
 	if _custom_lab_overlay:
 		_custom_lab_overlay.visible = false
+	if _challenge_campaign_overlay:
+		_challenge_campaign_overlay.visible = false
 	if _pve_buff_overlay:
 		_pve_buff_overlay.visible = false
 	if _pve_result_overlay:
@@ -1096,6 +1123,8 @@ func toggle_custom_lab() -> void:
 		_welcome_overlay.visible = false
 	if _tutorial_complete_overlay:
 		_tutorial_complete_overlay.visible = false
+	if _challenge_campaign_overlay:
+		_challenge_campaign_overlay.visible = false
 	if _pve_buff_overlay:
 		_pve_buff_overlay.visible = false
 	if _pve_result_overlay:
@@ -1132,6 +1161,8 @@ func close_all_modals() -> void:
 		_myroom_overlay.visible = false
 	if _custom_lab_overlay:
 		_custom_lab_overlay.visible = false
+	if _challenge_campaign_overlay:
+		_challenge_campaign_overlay.visible = false
 	if _pve_buff_overlay:
 		_pve_buff_overlay.visible = false
 	if _pve_result_overlay:
@@ -1173,6 +1204,9 @@ func handle_escape() -> bool:
 		show_lobby()
 		return true
 	if _custom_lab_overlay != null and _custom_lab_overlay.visible:
+		show_lobby()
+		return true
+	if _challenge_campaign_overlay != null and _challenge_campaign_overlay.visible:
 		show_lobby()
 		return true
 	if _lobby_overlay != null and _lobby_overlay.visible:
@@ -1223,7 +1257,7 @@ func _apply_responsive_layout() -> void:
 	var pad_x := 12 if compact_w else 16
 	var pad_y := 8 if short_h else 12
 
-	for mg in [_lobby_margin, _room_margin, _myroom_margin, _custom_lab_margin]:
+	for mg in [_lobby_margin, _room_margin, _myroom_margin, _custom_lab_margin, _challenge_campaign_margin]:
 		if mg != null:
 			mg.add_theme_constant_override("margin_left", pad_x)
 			mg.add_theme_constant_override("margin_right", pad_x)
@@ -2452,6 +2486,7 @@ func _build_ui() -> void:
 	_build_waiting_room_screen(_root)
 	_build_myroom_screen(_root)
 	_build_custom_lab_screen(_root)
+	_build_challenge_campaign_modal(_root)
 	_build_pve_buff_modal(_root)
 	_build_pve_result_modal(_root)
 	_build_welcome_modal(_root)
@@ -3350,6 +3385,7 @@ func _has_any_modal_open() -> bool:
 		_room_overlay,
 		_myroom_overlay,
 		_custom_lab_overlay,
+		_challenge_campaign_overlay,
 		_welcome_overlay,
 		_tutorial_complete_overlay,
 		_pve_buff_overlay,
@@ -4564,6 +4600,16 @@ func _build_lobby_screen(parent: Control) -> void:
 	_lobby_tab_normal_btn.pressed.connect(func() -> void: set_lobby_main_tab("normal"))
 	nav_row.add_child(_lobby_tab_normal_btn)
 
+	_lobby_tab_challenge_btn = Button.new()
+	_lobby_tab_challenge_btn.text = "챌린지 캠페인"
+	_lobby_tab_challenge_btn.focus_mode = Control.FOCUS_ALL
+	_lobby_tab_challenge_btn.custom_minimum_size = Vector2(118, 32)
+	UIShonenTheme.style_button_font(_lobby_tab_challenge_btn, 13, false, 0)
+	_style_clean_slate_pill(_lobby_tab_challenge_btn, false, COL_ORANGE)
+	_lobby_tab_challenge_btn.pressed.connect(toggle_challenge_campaigns)
+	_lobby_tab_challenge_btn.visible = CHALLENGE_LAB_GATE.is_challenge_unlocked()
+	nav_row.add_child(_lobby_tab_challenge_btn)
+
 	_lobby_tab_room_btn = Button.new()
 	_lobby_tab_room_btn.text = "멀티 대기방"
 	_lobby_tab_room_btn.focus_mode = Control.FOCUS_ALL
@@ -5458,12 +5504,320 @@ func _refresh_lobby_loadout_display() -> void:
 func _refresh_lobby_overlay() -> void:
 	if _lobby_overlay == null:
 		return
+	refresh_challenge_lab_gate()
 	if not _lobby_overlay.visible:
 		_lobby_dirty = true
 		return
 	ensure_lobby_preview_ready()
 	_lobby_dirty = false
 	_refresh_lobby_loadout_display()
+
+
+func refresh_challenge_lab_gate() -> void:
+	var unlocked := CHALLENGE_LAB_GATE.is_challenge_unlocked()
+	if _lobby_tab_challenge_btn != null:
+		_lobby_tab_challenge_btn.visible = unlocked
+	if not unlocked and _challenge_campaign_overlay != null and _challenge_campaign_overlay.visible:
+		_challenge_campaign_overlay.visible = false
+
+
+func toggle_challenge_campaigns() -> void:
+	if _challenge_campaign_overlay == null:
+		return
+	if not CHALLENGE_LAB_GATE.is_challenge_unlocked():
+		refresh_challenge_lab_gate()
+		return
+	if _challenge_campaign_overlay.visible:
+		show_lobby()
+		return
+	open_challenge_campaigns(_challenge_campaign_selected_id)
+
+
+func open_challenge_campaigns(campaign_id: String = "") -> bool:
+	if _challenge_campaign_overlay == null or not CHALLENGE_LAB_GATE.is_challenge_unlocked():
+		refresh_challenge_lab_gate()
+		return false
+	if campaign_id != "" and not CHALLENGE_DATA.get_campaign(campaign_id).is_empty():
+		_challenge_campaign_selected_id = campaign_id
+	if _lobby_overlay:
+		_lobby_overlay.visible = false
+	if _room_overlay:
+		_room_overlay.visible = false
+	if _myroom_overlay:
+		_myroom_overlay.visible = false
+	if _custom_lab_overlay:
+		_custom_lab_overlay.visible = false
+	if _welcome_overlay:
+		_welcome_overlay.visible = false
+	if _tutorial_complete_overlay:
+		_tutorial_complete_overlay.visible = false
+	if _pve_buff_overlay:
+		_pve_buff_overlay.visible = false
+	if _pve_result_overlay:
+		_pve_result_overlay.visible = false
+	_challenge_campaign_overlay.visible = true
+	if _hud_layer:
+		_hud_layer.visible = false
+	if _main:
+		_main.set_menu_open(true)
+	_select_challenge_campaign(_challenge_campaign_selected_id)
+	_sync_preview_viewports()
+	call_deferred("_apply_responsive_layout")
+	_focus_control(_challenge_campaign_start_btn)
+	return true
+
+
+func _build_challenge_campaign_modal(parent: Control) -> void:
+	_challenge_campaign_overlay = ColorRect.new()
+	_challenge_campaign_overlay.name = "ChallengeCampaignScreen"
+	_challenge_campaign_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_challenge_campaign_overlay.color = COL_SLATE_BG
+	_challenge_campaign_overlay.visible = false
+	parent.add_child(_challenge_campaign_overlay)
+
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	_challenge_campaign_margin = margin
+	_challenge_campaign_overlay.add_child(margin)
+
+	var root_v := VBoxContainer.new()
+	root_v.add_theme_constant_override("separation", 10)
+	margin.add_child(root_v)
+
+	# Top Bar
+	var top_bar := _make_clean_slate_panel(Color(0.95, 0.52, 0.16, 0.80), Color(0.048, 0.068, 0.122, 0.96), 14, 6, 10)
+	top_bar.custom_minimum_size = Vector2(0, 46)
+	root_v.add_child(top_bar)
+
+	var top_h := HBoxContainer.new()
+	top_h.add_theme_constant_override("separation", 10)
+	top_bar.add_child(top_h)
+
+	var hdr_lbl := Label.new()
+	hdr_lbl.text = "챌린지 캠페인 — 19종 원작 적 · 거대 보스 레이드 (LAB)"
+	hdr_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	UIShonenTheme.style_title_label(hdr_lbl, 17, Color(0.98, 0.88, 0.58), 0)
+	top_h.add_child(hdr_lbl)
+
+	var rule_lbl := Label.new()
+	rule_lbl.text = "사기 스킬 0개 · 예고 -> 회피/가드 -> 반격 틈"
+	rule_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	UIShonenTheme.style_bold_label(rule_lbl, 12, COL_CYAN, 0)
+	top_h.add_child(rule_lbl)
+
+	var back_btn := Button.new()
+	back_btn.text = "로비로 (Esc)"
+	back_btn.focus_mode = Control.FOCUS_ALL
+	back_btn.custom_minimum_size = Vector2(104, 30)
+	UIShonenTheme.style_button_font(back_btn, 12, false, 0)
+	_style_clean_slate_pill(back_btn, false, COL_BLUE)
+	back_btn.pressed.connect(show_lobby)
+	top_h.add_child(back_btn)
+
+	# 3 Theme Campaign Selector Tabs
+	var tab_row := HBoxContainer.new()
+	tab_row.add_theme_constant_override("separation", 10)
+	root_v.add_child(tab_row)
+	_challenge_campaign_tab_btns.clear()
+
+	for camp in CHALLENGE_DATA.get_all_campaigns():
+		var cid := str(camp["id"])
+		var accent: Color = camp.get("accent", COL_ORANGE) as Color
+		var btn := Button.new()
+		btn.text = "[%s] %s (%d스테이지)" % [str(camp.get("universe", "")), str(camp.get("title", cid)), int(camp.get("stage_count", 6))]
+		btn.focus_mode = Control.FOCUS_ALL
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(0, 40)
+		UIShonenTheme.style_button_font(btn, 14, true, 0)
+		_style_clean_hero_card(btn, cid == _challenge_campaign_selected_id, accent)
+		var cap_id := cid
+		btn.pressed.connect(func() -> void: _select_challenge_campaign(cap_id))
+		tab_row.add_child(btn)
+		_challenge_campaign_tab_btns[cid] = btn
+
+	# Selected Campaign Summary Strip
+	var info_panel := _make_clean_slate_panel(COL_SLATE_RIM, COL_SLATE_PANEL, 14, 10, 10)
+	root_v.add_child(info_panel)
+	var info_v := VBoxContainer.new()
+	info_v.add_theme_constant_override("separation", 4)
+	info_panel.add_child(info_v)
+
+	var info_r1 := HBoxContainer.new()
+	info_r1.add_theme_constant_override("separation", 10)
+	info_v.add_child(info_r1)
+
+	_challenge_campaign_title_lbl = Label.new()
+	_challenge_campaign_title_lbl.text = "위대한 항로"
+	_challenge_campaign_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIShonenTheme.style_title_label(_challenge_campaign_title_lbl, 20, Color.WHITE, 0)
+	info_r1.add_child(_challenge_campaign_title_lbl)
+
+	_challenge_campaign_boss_lbl = Label.new()
+	_challenge_campaign_boss_lbl.text = "최종 거대 보스"
+	UIShonenTheme.style_bold_label(_challenge_campaign_boss_lbl, 13, COL_GOLD_SOFT, 0)
+	info_r1.add_child(_challenge_campaign_boss_lbl)
+
+	_challenge_campaign_sub_lbl = Label.new()
+	_challenge_campaign_sub_lbl.text = ""
+	UIShonenTheme.style_regular_label(_challenge_campaign_sub_lbl, 12, Color(0.76, 0.84, 0.94))
+	info_v.add_child(_challenge_campaign_sub_lbl)
+
+	# 6-Stage Grid (2x3)
+	var grid_panel := _make_clean_slate_panel(Color(0.20, 0.28, 0.42, 0.80), Color(0.032, 0.046, 0.088, 0.96), 12, 10, 10)
+	grid_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_v.add_child(grid_panel)
+
+	_challenge_campaign_stage_grid = GridContainer.new()
+	_challenge_campaign_stage_grid.columns = 3
+	_challenge_campaign_stage_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_challenge_campaign_stage_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_challenge_campaign_stage_grid.add_theme_constant_override("h_separation", 10)
+	_challenge_campaign_stage_grid.add_theme_constant_override("v_separation", 10)
+	grid_panel.add_child(_challenge_campaign_stage_grid)
+
+	# Bottom Launch Row
+	var bot_row := HBoxContainer.new()
+	bot_row.add_theme_constant_override("separation", 10)
+	root_v.add_child(bot_row)
+
+	_challenge_campaign_start_btn = Button.new()
+	_challenge_campaign_start_btn.text = "▶ 1스테이지부터 캠페인 출격"
+	_challenge_campaign_start_btn.focus_mode = Control.FOCUS_ALL
+	_challenge_campaign_start_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_challenge_campaign_start_btn.custom_minimum_size = Vector2(0, 44)
+	UIShonenTheme.style_button_font(_challenge_campaign_start_btn, 15, true, 0)
+	_style_clean_action_btn(_challenge_campaign_start_btn, Color(0.90, 0.34, 0.14), true)
+	_challenge_campaign_start_btn.pressed.connect(func() -> void:
+		if _main:
+			_main.clear_custom_lab_mode()
+			close_all_modals()
+			_main.start_challenge_campaign(_challenge_campaign_selected_id, 1)
+	)
+	bot_row.add_child(_challenge_campaign_start_btn)
+
+	_challenge_campaign_boss_btn = Button.new()
+	_challenge_campaign_boss_btn.text = "▶ 최종 거대 보스전 바로 도전 (Stage 6)"
+	_challenge_campaign_boss_btn.focus_mode = Control.FOCUS_ALL
+	_challenge_campaign_boss_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_challenge_campaign_boss_btn.custom_minimum_size = Vector2(0, 44)
+	UIShonenTheme.style_button_font(_challenge_campaign_boss_btn, 14, true, 0)
+	_style_clean_action_btn(_challenge_campaign_boss_btn, COL_BLUE, false)
+	_challenge_campaign_boss_btn.pressed.connect(func() -> void:
+		if _main:
+			var camp := CHALLENGE_DATA.get_campaign(_challenge_campaign_selected_id)
+			var last_s := maxi(1, int(camp.get("stage_count", 6)))
+			_main.clear_custom_lab_mode()
+			close_all_modals()
+			_main.start_challenge_campaign(_challenge_campaign_selected_id, last_s)
+	)
+	bot_row.add_child(_challenge_campaign_boss_btn)
+
+	_select_challenge_campaign(_challenge_campaign_selected_id)
+
+
+func _select_challenge_campaign(campaign_id: String) -> void:
+	var camp := CHALLENGE_DATA.get_campaign(campaign_id)
+	if camp.is_empty():
+		return
+	_challenge_campaign_selected_id = campaign_id
+	for cid in _challenge_campaign_tab_btns.keys():
+		var c_d := CHALLENGE_DATA.get_campaign(str(cid))
+		var accent: Color = c_d.get("accent", COL_ORANGE) as Color
+		_style_clean_hero_card(_challenge_campaign_tab_btns[cid] as Button, str(cid) == campaign_id, accent)
+	if _challenge_campaign_title_lbl:
+		_challenge_campaign_title_lbl.text = "[%s] %s" % [str(camp.get("universe", "")), str(camp.get("title", ""))]
+	if _challenge_campaign_boss_lbl:
+		_challenge_campaign_boss_lbl.text = str(camp.get("boss_preview_name", ""))
+	if _challenge_campaign_sub_lbl:
+		_challenge_campaign_sub_lbl.text = "%s  |  스테이지당 1~3분 페이싱  |  현재 선택한 파이터로 출전" % str(camp.get("subtitle", ""))
+	_rebuild_challenge_campaign_stages(camp)
+
+
+func _rebuild_challenge_campaign_stages(camp: Dictionary) -> void:
+	if _challenge_campaign_stage_grid == null:
+		return
+	for ch in _challenge_campaign_stage_grid.get_children():
+		ch.queue_free()
+	var camp_id := str(camp.get("id", "grand_line"))
+	var camp_accent: Color = camp.get("accent", COL_ORANGE) as Color
+	var stages: Array = camp.get("stages", [])
+	for st_raw in stages:
+		var st: Dictionary = st_raw
+		var st_num := int(st.get("stage_num", 1))
+		var is_final := bool(st.get("is_final_boss", false))
+		var is_mid := bool(st.get("is_mid_boss", false))
+		var border_col := COL_GOLD_SOFT if is_final else (camp_accent if is_mid else Color(0.28, 0.38, 0.54, 0.85))
+		var card := _make_clean_slate_panel(border_col, Color(0.055, 0.078, 0.138, 0.96), 10, 8, 8)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_challenge_campaign_stage_grid.add_child(card)
+
+		var cv := VBoxContainer.new()
+		cv.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		cv.add_theme_constant_override("separation", 4)
+		card.add_child(cv)
+
+		var hdr_r := HBoxContainer.new()
+		hdr_r.add_theme_constant_override("separation", 6)
+		cv.add_child(hdr_r)
+
+		var tag_lbl := Label.new()
+		tag_lbl.text = "STAGE %d %s" % [st_num, "[FINAL BOSS]" if is_final else ("[구간 보스]" if is_mid else "")]
+		tag_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tag_lbl.clip_text = true
+		UIShonenTheme.style_bold_label(tag_lbl, 12, COL_GOLD_SOFT if is_final else camp_accent, 0)
+		hdr_r.add_child(tag_lbl)
+
+		var par_lbl := Label.new()
+		par_lbl.text = "목표 %.0f초" % float(st.get("par_time_sec", 90.0))
+		UIShonenTheme.style_regular_label(par_lbl, 10, Color(0.68, 0.76, 0.88))
+		hdr_r.add_child(par_lbl)
+
+		var isl_lbl := Label.new()
+		isl_lbl.text = str(st.get("island", "스테이지"))
+		isl_lbl.clip_text = true
+		UIShonenTheme.style_bold_label(isl_lbl, 14, Color.WHITE, 0)
+		cv.add_child(isl_lbl)
+
+		var e_names: Array[String] = []
+		for e in st.get("enemies", []):
+			e_names.append(str((e as Dictionary).get("name", "")))
+		var enemy_lbl := Label.new()
+		enemy_lbl.text = "출현: %s" % ", ".join(e_names)
+		enemy_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		enemy_lbl.max_lines_visible = 2
+		enemy_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		UIShonenTheme.style_regular_label(enemy_lbl, 11, Color(0.84, 0.90, 0.96))
+		cv.add_child(enemy_lbl)
+
+		var gim_lbl := Label.new()
+		gim_lbl.text = str(st.get("gimmick", ""))
+		gim_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		gim_lbl.max_lines_visible = 2
+		gim_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		UIShonenTheme.style_regular_label(gim_lbl, 10, Color(0.64, 0.74, 0.86))
+		cv.add_child(gim_lbl)
+
+		var go_btn := Button.new()
+		go_btn.text = "Stage %d 출격" % st_num
+		go_btn.focus_mode = Control.FOCUS_ALL
+		go_btn.custom_minimum_size = Vector2(0, 28)
+		UIShonenTheme.style_button_font(go_btn, 12, false, 0)
+		_style_clean_action_btn(go_btn, COL_ORANGE if is_final else COL_BLUE, is_final)
+		var cap_cid := camp_id
+		var cap_st := st_num
+		go_btn.pressed.connect(func() -> void:
+			if _main:
+				_main.clear_custom_lab_mode()
+				close_all_modals()
+				_main.start_challenge_campaign(cap_cid, cap_st)
+		)
+		cv.add_child(go_btn)
 
 # ==============================================================================
 # SCREEN 2: FULL-SCREEN GETAMPED RED/BLUE WAITING ROOM (_room_overlay)
@@ -6057,7 +6411,7 @@ func _build_waiting_room_screen(parent: Control) -> void:
 	_net_url_edit = LineEdit.new()
 	var q_relay := NetManager.get_web_query_param("relay")
 	_net_url_edit.text = q_relay if q_relay != "" else NetManager.DEFAULT_RELAY_URL
-	_net_url_edit.placeholder_text = "wss://emped-relay.onrender.com"
+	_net_url_edit.placeholder_text = NetManager.PUBLIC_RELAY_URL
 	_net_url_edit.custom_minimum_size = Vector2(54, 28)
 	_net_url_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	adv_row.add_child(_net_url_edit)
@@ -8123,6 +8477,8 @@ func _build_pve_result_modal(parent: Control) -> void:
 				_main.start_endless_tower(1)
 			elif md == PveManager.PveMode.BOSS_RAID:
 				_main.start_boss_raid(rid)
+			elif md == PveManager.PveMode.CHALLENGE_CAMPAIGN:
+				_main.start_challenge_campaign(rid, 1)
 			else:
 				_main.start_story_chapter(rid)
 	)
@@ -8148,7 +8504,12 @@ func _on_pve_next_challenge_pressed() -> void:
 		return
 	var md := int(_last_pve_summary.get("mode", PveManager.PveMode.STORY_CHALLENGE))
 	var rid := str(_last_pve_summary.get("run_id", "ch1_pirate_raid"))
-	if md == PveManager.PveMode.STORY_CHALLENGE:
+	if md == PveManager.PveMode.CHALLENGE_CAMPAIGN:
+		var c_ids := PveManager.get_challenge_campaign_ids()
+		var c_idx := c_ids.find(rid)
+		var next_cid := c_ids[(c_idx + 1) % c_ids.size()] if (c_idx >= 0 and not c_ids.is_empty()) else "grand_line"
+		_main.start_challenge_campaign(next_cid, 1)
+	elif md == PveManager.PveMode.STORY_CHALLENGE:
 		var ids := PveManager.get_chapter_ids()
 		var idx := ids.find(rid)
 		if idx >= 0 and idx + 1 < ids.size():
@@ -8189,6 +8550,8 @@ func show_pve_result_modal(summary: Dictionary, reward_res: Dictionary) -> void:
 		_pve_buff_overlay.visible = false
 	if _custom_lab_overlay:
 		_custom_lab_overlay.visible = false
+	if _challenge_campaign_overlay:
+		_challenge_campaign_overlay.visible = false
 	if _banner_panel:
 		_banner_panel.visible = false
 	if _boss_enrage_strip:
@@ -8225,7 +8588,10 @@ func show_pve_result_modal(summary: Dictionary, reward_res: Dictionary) -> void:
 
 	var ch_cfg := PveManager.get_chapter(rid)
 	var mode_title := str(ch_cfg.get("title", "스토리 챌린지"))
-	if md == PveManager.PveMode.ENDLESS_TOWER:
+	if md == PveManager.PveMode.CHALLENGE_CAMPAIGN:
+		var camp_cfg := PveManager.get_challenge_campaign(rid)
+		mode_title = "챌린지 캠페인 · %s" % str(camp_cfg.get("title", rid))
+	elif md == PveManager.PveMode.ENDLESS_TOWER:
 		mode_title = "무한의 탑 (%d층 도달)" % floor_num
 	elif md == PveManager.PveMode.BOSS_RAID:
 		var bname := str(summary.get("boss_name", ""))
@@ -8286,6 +8652,9 @@ func show_pve_result_modal(summary: Dictionary, reward_res: Dictionary) -> void:
 	var rec_txt := "도달: 무한의 탑 %d층" % floor_num
 	if md == PveManager.PveMode.BOSS_RAID:
 		rec_txt = "도달: 보스 레이드 토벌" if cleared else "도달: 보스 레이드 도전 종료"
+	elif md == PveManager.PveMode.CHALLENGE_CAMPAIGN:
+		var c_tot := maxi(1, int(PveManager.get_challenge_campaign(rid).get("stage_count", 6)))
+		rec_txt = "도달: STAGE %d / %d" % [wave, c_tot]
 	elif md != PveManager.PveMode.ENDLESS_TOWER:
 		rec_txt = "도달: WAVE %d / %d" % [wave, MainGame.MAX_CHALLENGE_WAVES]
 	if bool(reward_res.get("new_record", false)):
@@ -8358,7 +8727,9 @@ func show_pve_result_modal(summary: Dictionary, reward_res: Dictionary) -> void:
 
 	if _pve_res_next_btn:
 		_pve_res_next_btn.visible = cleared and (md != PveManager.PveMode.ENDLESS_TOWER)
-		if md == PveManager.PveMode.STORY_CHALLENGE:
+		if md == PveManager.PveMode.CHALLENGE_CAMPAIGN:
+			_pve_res_next_btn.text = "다음 캠페인 [Enter]"
+		elif md == PveManager.PveMode.STORY_CHALLENGE:
 			var ids := PveManager.get_chapter_ids()
 			var idx := ids.find(rid)
 			_pve_res_next_btn.text = "다음 챕터 [Enter]" if (idx >= 0 and idx + 1 < ids.size()) else "보스 레이드 [Enter]"

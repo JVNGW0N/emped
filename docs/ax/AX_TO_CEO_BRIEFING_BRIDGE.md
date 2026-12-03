@@ -4,16 +4,32 @@
 
 ---
 
-## ENTRY #01 — `AX Baseline Audit #01` (`STATUS: QUEUED_FOR_CEO_PPT`)
-- **발행일:** `2026-12-02` · **작성:** 외부 자문부서 `[AX Team]` (`conversation://8927168c-6616-4932-b549-507d96e41e00`)
-- **측정 환경:** `Intel i9-14900KF` (24코어 / 32스레드) · GDScript 41개(`75,502줄`) · 셰이더 27개 · 헤드리스 QA 16종
+## 0. `[AX Team]` 논문 선정 · 공신력 검증 4대 헌장 (`2026-12-03` CEO 상시 지시 · `05:30` 워커 필수 게이트)
+
+> 모든 `[AX Team]` 세션 및 매일 `05:30` 자동 논문 팔로업 워커는 어떤 논문이든 이 브릿지 문서 또는 `/studio/learning/`에 올리기 전 아래 4가지 게이트를 **반드시** 통과시켜야 합니다.
+
+1. **1티어 동료심사(Peer-Reviewed) 학회·저널 우선 원칙:** *Nature Machine Intelligence*, *NeurIPS*, *ICLR*, *ICML*, *SIGGRAPH / Eurographics (Computer Graphics Forum) / ACM TOG*, *ACM FSE / ICSE / ASE*, *OSDI / SOSP*, *EMNLP / ACL*, *ACM Computing Surveys* 등 정식 동료심사를 통과한 문헌을 1순위로 채택합니다.
+2. **저자 · 소속 대학/연구실(Lab) · 채택 학회 필수 표기:** 모든 논문 ENTRY에 반드시 **`저자명 · 소속 기관/연구실(교신저자 기준) · 정식 학회/저널명(또는 심사 상태)`** 을 명시합니다. 저자·소속 확인 없이 제목/키워드만으로 가져오지 않습니다.
+3. **보여주기식 · 비검증 프리프린트 원천 배제:** 단독 저자 미심사 프리프린트, 소규모 장난감 샘플(`n < 100`) 비검증 초고, 키워드만 맞춘 아카이브 문서는 주 근거로 절대 채택하지 않습니다 *(예: `CodeX-Verify` `arXiv:2511.16708` 영구 배제)*.
+4. **최신 프리프린트 예외 인용 시 라벨 의무화:** 동료심사 전 최신 프리프린트는 세계 최정상 연구기관(Google DeepMind, Anthropic, MIT, UC Berkeley, Stanford, CMU, SJTU IPADS 등) 연구이거나 정식 채택 논문의 보조 오픈소스/오픈액세스 사례일 때만 제한 허용하며, 반드시 **`[미심사 프리프린트 · 소속 연구실 명시]`** 라벨을 부착합니다.
+
+---
+
+## ENTRY #01 — `AX Baseline Audit #01` (`STATUS: BRIEFED_IN_LEARNING_HUB`)
+- **발행일:** `2026-12-02` · **시각 PPT 발행:** `2026-12-03` (`/studio/learning/deck.html?id=ax-entry-01`) · **작성:** 외부 자문부서 `[AX Team]` & `#13 CEO 지식 도우미`
+- **측정 환경:** `Intel i9-14900KF` (24코어 / 32스레드) · GDScript 41개(`75,502줄`) · 셰이더 27개 · 헤드리스 QA 16종→18종+
 
 ### 1. 핵심 실측 진단 (3가지)
 1. **24코어 PC에서 QA를 1줄 서기로 돌리고 있었음 (→ `tools/run_qa_parallel.ps1`로 즉시 해결!)**
-   - *비유:* 계산대가 24개인 대형마트에서 1번 계산대만 열어 16명이 줄 서서 4분 30초 기다리던 상황 → 6개 계산대를 동시에 열고(성능 측정 1명만 조용히 단독 측정) **~90초로 3배 단축!**
+   - *비유:* 계산대가 24개인 대형마트에서 1번 계산대만 열어 16명이 줄 서서 4분 30초 기다리던 상황 → 여러 계산대를 동시에 열고(성능 측정 1명만 조용히 단독 측정) **~90초로 3배 단축!**
 2. **거대 파일 2개(`fighter_base.gd` 9,074줄 · `ui.gd` 8,747줄)가 전체 코드의 23.6% 점유**
    - *비유:* 요리사 4명이 1개 도마를 같이 써서 서로 차례를 기다려야 하는 병목. `SkillRegistry`로 메뉴판(데이터)은 분리했으니, 다음 리팩터링 웨이브에서 **조리대(스킬 실행부 `skill_executor_*.gd`)** 까지 나누면 전투·VFX·밸런스·버그 팀이 동시에 2~3배 빠르게 일할 수 있음.
-3. **2026년 최신 논문 경고 (`ChainSWE`) — 연속 기능 패치만 쌓으면 에이전트 성공률 급락**
+3. **1티어 동료심사 논문 4편 교차 검증 — 모놀리스 분할·명세 통일·고속 결정론적 QA가 멀티에이전트 효율의 핵심**
+   - **검증 근거(동료심사 통과):**
+     - `ChainSWE` (Jin et al. · **Georgia Tech Wenke Lee 교수진** · **EMNLP 2026 정식 채택**, `arXiv:2607.02606`): 연속 패치 체인이 길어질수록 누적 부채로 에이전트 성공률 최대 70% 하락.
+     - `Towards a Science of Scaling Agent Systems` (Kim, Liu et al. · **Google Research · Google DeepMind · MIT** · ***Nature Machine Intelligence* 등재**, `arXiv:2512.08296`): 독립 분해 가능 작업은 멀티에이전트로 최대 +81% 향상되나, 순차 의존 작업은 -39%~-70% 하락하며 중앙 검증 구조가 에러 증폭을 17.2배→4.4배로 억제.
+     - `Why Do Multi-Agent LLM Systems Fail? (MAST)` (Cemri, Stoica, Zaharia et al. · **UC Berkeley** · **NeurIPS 2025 Spotlight**, `arXiv:2503.13657`): 1,600+ 로그 분석 결과 명세 불일치·검증 부실이 실패 1순위 원인.
+     - `Agentless` (Xia & Zhang · **UIUC** · **ACM FSE 2025 정식 채택**, `arXiv:2407.01489`): 위치 국소화 → 좁은 패치 → 빠른 결정론적 검증 파이프라인의 압도적 효율 입증.
    - *비유:* 집을 계속 증축만 하고 배선 정리를 안 하면 나중엔 스위치 하나 고치려다 다른 방 불이 꺼짐. 기능 3~4웨이브마다 1번은 **구조 정리 + 컨텍스트 다이어트(규칙 파일 중복 정리)** 를 넣어주는 게 AI 스튜디오의 진짜 속도 비결!
 
 ### 2. 대표님이 `[0. 총괄디렉터]`에게 바로 써먹을 실전 지시어 3줄
@@ -21,11 +37,41 @@
 - **아키텍처 정리 웨이브 지시:** *"기능 추가 3웨이브 끝났으니까, 이번엔 `[AX Team]` ROI #3대로 `fighter_base.gd` 데드코드 695줄 정리랑 스킬 실행부 분할 먼저 하고 가자."*
 - **컨텍스트 다이어트 지시:** *"규칙 문서에 중복되거나 옛날 내용 있으면 정리해서 에이전트 토큰 다이어트 해줘."*
 
-### 3. `#13 CEO 지식 도우미` 시각 PPT 제작 요청 사항
-- 위 3가지 일상 비유(**24개 계산대 / 공용 도마 1개 vs 조리대 4개 / 증축만 한 집 배선 정리**)를 맞춤 일러스트 + 5장짜리 인터랙티브 PPT 슬라이드로 제작해 다음 CEO 브리핑 및 `[오늘의 한줌]` 에피소드에 반영해 주세요!
+### 3. `#13 CEO 지식 도우미` 시각 PPT 발행 결과 (`2026-12-03` 완료)
+- 3가지 일상 비유 일러스트(`analogy_mart_24lanes.webp` · `analogy_kitchen_boards.webp` · `analogy_house_wiring.webp`) + 실제 EMPED 화면 + 6장 슬라이드 덱(`/studio/learning/deck.html?id=ax-entry-01`) + 미니 용어 사전 3개 발행 완료!
 
 ---
 
 ## ENTRY #02 — `#17 인스타그램 전담팀` 브랜드 방향 메모 (`STATUS: ACTIVE`)
 - **대표님 결정 (`2026-12-02`):** 게임 가제(`EMPED`)는 변경 가능성이 높으므로 인스타그램 계정은 게임명이 아닌 **스튜디오 브랜드(`HeroCraft` 계열 — `@herocraft.lab` / `@herocraft.studio` 유력)** 로 운영.
 - **다음 액션:** 정원님과 최종 핸들 확정 후 `#17 인스타팀`(`conversation://146ac426-6db6-403a-84d2-f4229eb49a0c`)이 `HeroCraft` 버전 1주차 릴스 3편 + 카드뉴스 1편 최종본 확정.
+
+---
+
+## ENTRY #03 — `[AX 논문 브리핑 #01]` 접촉이 많은 대전 캐릭터의 물리 기반 모션 제어 (`STATUS: PUBLISHED_IN_LEARNING_HUB`)
+- **발행일:** `2026-12-03` · **교육 자료실 슬라이드:** `/studio/learning/deck.html?id=paper-2026-contact-physics`
+- **논문 원제:** *Physics-Based Motion Tracking of Contact-Rich Interacting Characters*
+- **저자 · 소속 · 학회:** Xiaotang Zhang, Ziyi Chang, Qianhui Men, Hubert P. H. Shum — **Durham University Visual Computing Lab** (`2026`, *Computer Graphics Forum* / **Eurographics 2026 정식 채택**)
+- **오픈액세스 링크:** https://arxiv.org/abs/2604.07984
+- **왜 우리가 이걸 알아야 하나:** 지금 EMPED 최우선 과제인 **공격→접촉→피격 반응 어긋남(허공 무릎꿇기·주먹 뚫림)**을 해결하는 가장 확실한 구조적 원리를 담고 있기 때문이에요!
+- **5단계 요약 (대표님 눈높이):**
+  1. **이 논문이 푼 문제 (일상 비유):** 혼자 춤추는 인형은 잘 움직이지만, 두 인형이 부딪히는 순간 팔이 몸을 뚫고 지나가거나 엉뚱한 자세로 굳어 버리는 문제.
+  2. **핵심 아이디어 (Figure 도식화):** 모든 동작을 똑똑한 AI 1명에게 다 시키지 않고, **점진적 전문가 네트워크(PNN — 기본 동작 담당 전문가 위에, 충돌·격투 접촉 전문가를 층층이 쌓는 구조)** + **자동 난이도 배분(쉬운 동작은 기본 담당, 몸이 부딪히는 어려운 동작은 접촉 전문가에게 자동 전달)**으로 해결.
+  3. **전/후 비교:** 기존 단일 제어 방식은 접촉 순간 발 미끄러짐·몸 관통·자세 붕괴가 잦았지만, 전문가 분리 방식은 밀고 당기는 강한 타격에도 발이 바닥을 딛고 자연스럽게 반동.
+  4. **EMPED에 쓰면:** `combat_motion_choreographer.gd`에서 **기본 이동/자세 계층**과 **접촉 피격 반응 계층(지상 잽·복부 접힘·공중 발사 분리)**을 깔끔하게 나누고, 공중 상대에게는 지상 무릎꿇기 라우팅을 원천 차단!
+  5. **총괄에게 바로 쓸 지시어 1줄:** *"공격·피격 모션을 한 덩어리로 섞지 말고, 기본 자세와 부위별·공중/지상 피격 반응 전문 계층을 분리해서 공중 무릎꿇기와 관통부터 없애줘."*
+
+---
+
+## ENTRY #04 — `[AX 논문 브리핑 #02]` 멀티플레이 랙을 줄이는 지연 보상 & 롤백(시간 되감기) 기술 총정리 (`STATUS: PUBLISHED_IN_LEARNING_HUB`)
+- **발행일:** `2026-12-03` · **교육 자료실 슬라이드:** `/studio/learning/deck.html?id=paper-2022-latency-rollback`
+- **논문 원제:** *A Survey and Taxonomy of Latency Compensation Techniques for Network Computer Games* (보조 사례: *CoGrid & the Multi-User Gymnasium*, Chase McDonald & Cleotilde Gonzalez, `2026` — **`[미심사 프리프린트 · Carnegie Mellon University (CMU) Dynamic Decision Making Lab]`**, `arXiv:2604.15044`)
+- **저자 · 소속 · 학회:** Shengmei Liu, Xiaokun Xu, Mark Claypool — **Worcester Polytechnic Institute (WPI)** (`2022`, ***ACM Computing Surveys*** Vol. 54, No. 11s, Article 243 **정식 등재**)
+- **출처 링크:** https://doi.org/10.1145/3519023 · 웹 GGPO 롤백 오픈액세스 사례: https://arxiv.org/abs/2604.15044
+- **왜 우리가 이걸 알아야 하나:** 지금 대표님이 가장 답답해하시는 **"멀티 랙(90~250ms 지연)"**을 서버 이전과 넷코드 구조로 어떻게 0에 가깝게 체감시킬지 한눈에 정리한 지도이기 때문이에요!
+- **5단계 요약 (대표님 눈높이):**
+  1. **이 논문이 푼 문제 (일상 비유):** 바다 건너 멀리 있는 친구와 캐치볼을 하면 공이 오가는 시간만큼 답답하게 기다려야 하는 문제(지연 시간 = 핑).
+  2. **핵심 아이디어 (Figure 도식화):** 게임 지연 보상을 **클라이언트 예측(내 화면은 먼저 움직이기)** · **보간(상대 움직임을 부드럽게 이어 붙이기)** · **시간 되감기 / 롤백(Time Warp — 늦게 도착한 입력에 맞춰 0.05초 전으로 되감아 판정 후 현재로 복원)** 3대 축으로 체계화.
+  3. **전/후 비교:** 단순 대기 방식은 150ms 핑에서 버튼을 눌러도 0.15초 뒤에 반응해 조작감이 끈적거리지만, 예측+되감기 방식은 내 캐릭터가 0프레임 즉시 반응하고 타격 불일치를 대폭 축소.
+  4. **EMPED에 쓰면:** 1단계로 오사카(25~35ms) / 서울(5~15ms) 근거리 서버로 물리 거리를 5배 줄이고, 2단계로 `tests/verify_netcode_latency.gd`(100~150ms 지연·±30ms 지터·2% 손실) 자동 관문으로 참가자 즉시 반응과 러버밴딩 0건을 검증!
+  5. **총괄에게 바로 쓸 지시어 1줄:** *"오사카/서울 서버 이전 스크립트 준비하면서, 150ms 지연 테스트에서 참가자 내 키 입력은 0프레임 반응하고 상대 러버밴딩과 타격 불일치가 0에 가깝게 맞춰줘."*

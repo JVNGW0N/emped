@@ -118,61 +118,63 @@ void fragment() {
 				tex_soot = tex_m;
 			}
 
-			// Dark shattered rock core + soft feathered soot boundary (zero hard disc edge!)
-			float rock_slab = 1.0 - smoothstep(0.45, 0.82, r_soot);
-			float soot_halo = max((1.0 - smoothstep(0.42, 0.96, r_soot)) * (0.52 + 0.48 * n_fine), tex_soot * 0.78);
-			float crack_mask = smoothstep(0.24, 0.72, cracks) * (1.0 - smoothstep(0.70, 0.96, r));
+			// Dark shattered rock core + crisp cel fracture lips (cracked basalt center, zero yellow puddle!)
+			float rock_slab = 1.0 - smoothstep(0.46, 0.68, r_soot);
+			float soot_halo = max((1.0 - smoothstep(0.50, 0.88, r_soot)) * (0.55 + 0.45 * n_fine), tex_soot * 0.72);
+			float center_slab = smoothstep(0.32, 0.58, n_fine) * (1.0 - smoothstep(0.18, 0.42, r));
+			float crack_mask = clamp(smoothstep(0.34, 0.62, cracks) - center_slab * 0.72, 0.0, 1.0) * (1.0 - smoothstep(0.72, 0.95, r));
+			float crack_ink = smoothstep(0.16, 0.34, cracks) * (1.0 - crack_mask) * (1.0 - smoothstep(0.76, 0.96, r));
 
-			float pulse = 0.88 + 0.12 * sin(TIME * 5.2 + n_soot * 6.0);
+			float pulse = 0.90 + 0.10 * sin(TIME * 5.2 + n_soot * 6.0);
 			float cool = progress * 0.85;
-			float lava_glow = smoothstep(0.25 + cool * 0.45, 0.75 + cool * 0.25, crack_mask * (1.15 - r * 0.35));
-			float white_hot = smoothstep(0.62 + cool * 0.35, 0.92 + cool * 0.15, crack_mask * (1.20 - r * 0.45));
+			float lava_glow = smoothstep(0.34 + cool * 0.42, 0.54 + cool * 0.25, crack_mask * (1.04 - r * 0.20));
+			float core_gold = smoothstep(0.78 + cool * 0.30, 0.92 + cool * 0.12, crack_mask * (1.02 - r * 0.35));
 
-			vec3 soot_col = mix(secondary_color.rgb, vec3(0.05, 0.04, 0.04), 0.55);
-			vec3 crack_lip = vec3(0.18, 0.14, 0.13) * (1.0 - r * 0.5);
-			vec3 molten = primary_color.rgb * safe_i * pulse;
-			vec3 core_hot = mix(primary_color.rgb, vec3(1.0, 0.84, 0.32), 0.58) * (safe_i * 1.15);
+			vec3 soot_col = vec3(0.05, 0.04, 0.05);
+			vec3 crack_lip = vec3(0.14, 0.10, 0.10);
+			vec3 molten = primary_color.rgb * min(safe_i, 1.18) * pulse;
+			vec3 core_hot = mix(primary_color.rgb, vec3(1.0, 0.80, 0.26), 0.52) * min(safe_i, 1.18);
 
-			out_col = mix(soot_col, crack_lip, rock_slab * 0.65);
+			out_col = mix(soot_col, crack_lip, rock_slab * 0.70);
+			out_col = mix(out_col, vec3(0.03, 0.02, 0.03), crack_ink * 0.90);
 			out_col = mix(out_col, molten, lava_glow);
-			out_col = mix(out_col, core_hot, white_hot);
+			out_col = mix(out_col, core_hot, core_gold);
 
-			float erode = smoothstep(progress * 1.15 - 0.18, progress * 1.15 + 0.08, n_soot * 0.55 + (1.0 - r) * 0.65);
-			float shape_a = max(max(soot_halo * 0.68, rock_slab * 0.55), crack_mask * 0.96);
+			float erode = smoothstep(progress * 1.15 - 0.10, progress * 1.15 + 0.06, n_soot * 0.55 + (1.0 - r) * 0.65);
+			float shape_a = max(max(soot_halo * 0.58, rock_slab * 0.72), max(crack_mask * 0.96, crack_ink * 0.88));
 			out_alpha = clamp(shape_a * erode * (1.0 - smoothstep(0.90, 1.0, r)), 0.0, 0.94);
 		} else if (decal_mode == 2) {
 			// === MODE 2: Frost Crystal Lattice & Radial Ice Shatter ===
 			float n_frost = vnoise(p * 5.2 + vec2(4.2, 1.1));
 			float r_ice = r + (n_frost - 0.5) * 0.24;
-			float ice_mask = (1.0 - smoothstep(0.46, 0.92, r_ice)) * (1.0 - smoothstep(0.76, 0.98, r));
+			float ice_mask = (1.0 - smoothstep(0.52, 0.84, r_ice)) * (1.0 - smoothstep(0.78, 0.98, r));
 			float ice_cracks = radial_shatter_cracks(p, r, ang, 8.0);
 
 			float hx = hex_border(p * 4.4);
-			float hex_lines = smoothstep(0.41, 0.485, hx);
+			float hex_lines = smoothstep(0.42, 0.47, hx);
 			float sc = cos(ang * 3.0);
 			float sc2 = sc * sc;
 			float star6 = (sc2 * sc2 * sc2) * (1.0 - smoothstep(0.10, 0.88, r));
-			float frost_rim = smoothstep(0.55, 0.84, r_ice) * ice_mask;
-			float shimmer = smoothstep(0.76, 0.94, vnoise(p * 11.0 + vec2(TIME * 0.35, -TIME * 0.25)));
+			float frost_rim = smoothstep(0.62, 0.82, r_ice) * ice_mask;
 
-			vec3 deep_ice = secondary_color.rgb;
-			vec3 cyan_ice = primary_color.rgb * (safe_i * 0.80);
-			vec3 crystal_white = vec3(0.84, 0.95, 1.0) * (safe_i * 0.90);
+			vec3 deep_ice = secondary_color.rgb * 0.55;
+			vec3 cyan_ice = primary_color.rgb * min(safe_i, 1.15) * 0.82;
+			vec3 crystal_white = vec3(0.88, 0.96, 1.0) * min(safe_i, 1.15) * 0.92;
 
-			float facets = clamp(hex_lines * 0.78 + star6 * 0.68 + ice_cracks * 0.82 + frost_rim * 0.45, 0.0, 1.0);
+			float facets = clamp(hex_lines * 0.82 + star6 * 0.62 + ice_cracks * 0.88 + frost_rim * 0.42, 0.0, 1.0);
 			if (use_vfx_tex > 0.5) {
 				float ca_i = texture(vfx_tex, vec2(0.01, 0.01)).a;
 				vec4 tex_i = texture(vfx_tex, UV * 1.4);
 				float tx_i = (ca_i < 0.15) ? tex_i.a : tex_i.r;
-				facets = clamp(max(facets * 0.78, tx_i * 0.86), 0.0, 1.0);
+				facets = clamp(max(facets * 0.78, tx_i * 0.82), 0.0, 1.0);
 			}
-			out_col = mix(deep_ice, cyan_ice, clamp(0.28 + facets * 0.62, 0.0, 1.0));
-			out_col = mix(out_col, crystal_white, clamp(ice_cracks * 0.50 + hex_lines * 0.42 + shimmer * 0.45, 0.0, 1.0));
+			out_col = mix(deep_ice, cyan_ice, smoothstep(0.28, 0.48, facets));
+			out_col = mix(out_col, crystal_white, smoothstep(0.58, 0.74, ice_cracks * 0.62 + hex_lines * 0.52));
 
-			float melt = smoothstep(progress * 1.15 - 0.15, progress * 1.15 + 0.10, n_frost * 0.55 + (1.0 - r) * 0.65);
-			out_alpha = clamp(ice_mask * melt * (0.28 + facets * 0.52), 0.0, 0.84);
+			float melt = smoothstep(progress * 1.15 - 0.10, progress * 1.15 + 0.08, n_frost * 0.55 + (1.0 - r) * 0.65);
+			out_alpha = clamp(ice_mask * melt * (0.38 + facets * 0.54), 0.0, 0.88);
 		} else if (decal_mode == 3) {
-			// === MODE 3: Amaterasu Black Flames (feathered obsidian flames & crimson rim) ===
+			// === MODE 3: Amaterasu Black Flames (crisp cel obsidian flames + sharp crimson rim) ===
 			float t_step = floor(TIME * 18.0) * 0.35;
 			float polar_n1 = vnoise(vec2(ang * 4.5, r * 5.0 - TIME * 3.8));
 			float polar_n2 = vnoise(vec2(ang * 9.0 + 3.2, r * 8.5 - TIME * 6.2 + t_step));
@@ -184,17 +186,17 @@ void fragment() {
 				flames = mix(flames, tx_a, 0.48);
 			}
 
-			float jagged_r = r + (flames - 0.5) * 0.36;
-			float outer_flame = (1.0 - smoothstep(0.56, 0.90, jagged_r)) * (1.0 - smoothstep(0.74, 0.96, r));
-			float core_black = 1.0 - smoothstep(0.46, 0.72, jagged_r);
-			float rim_band = clamp(outer_flame - core_black * 0.85, 0.0, 1.0);
+			float jagged_r = r + (flames - 0.5) * 0.38;
+			float outer_flame = (1.0 - smoothstep(0.74, 0.82, jagged_r)) * (1.0 - smoothstep(0.84, 0.94, r));
+			float core_black = 1.0 - smoothstep(0.60, 0.68, jagged_r);
+			float rim_band = clamp(outer_flame - core_black, 0.0, 1.0);
 
-			vec3 pitch_black = vec3(0.018, 0.008, 0.028);
-			vec3 violet_crimson = mix(vec3(0.54, 0.06, 0.34), primary_color.rgb * 0.76, polar_n2) * safe_i;
-			out_col = mix(pitch_black, violet_crimson, smoothstep(0.18, 0.62, rim_band));
+			vec3 pitch_black = vec3(0.015, 0.008, 0.024);
+			vec3 violet_crimson = mix(vec3(0.58, 0.06, 0.28), primary_color.rgb * 0.85, step(0.45, polar_n2)) * min(safe_i, 1.18);
+			out_col = mix(pitch_black, violet_crimson, smoothstep(0.22, 0.42, rim_band));
 
-			float burn_out = smoothstep(progress * 1.15 - 0.15, progress * 1.15 + 0.08, flames * 0.65 + (1.0 - r) * 0.55);
-			out_alpha = clamp(outer_flame * burn_out * 0.82, 0.0, 0.86);
+			float burn_out = smoothstep(progress * 1.15 - 0.10, progress * 1.15 + 0.06, flames * 0.65 + (1.0 - r) * 0.55);
+			out_alpha = clamp(outer_flame * burn_out * 0.92, 0.0, 0.92);
 		} else if (decal_mode == 4) {
 			// === MODE 4: Trafalgar Law ROOM Grid ===
 			float outer_bound = 1.0 - smoothstep(0.975, 1.0, r);

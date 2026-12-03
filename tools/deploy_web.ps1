@@ -1,12 +1,27 @@
 param(
   [string]$Message = "Deploy EMPED WebGL2 + Studio",
   [int]$MediaDays = 7,
+  [switch]$AllowHold,
   [string]$GodotPath = "$env:LOCALAPPDATA\Programs\Godot\Godot_v4.7.2-stable_win64_console.exe",
   [string]$ProjectPath = "C:\dev\emped",
   [string]$VideosRoot = "C:\dev\emped_videos\deliveries"
 )
 
 $ErrorActionPreference = "Stop"
+
+# 0. Auditor / Delivery status gate: refuse unapproved hold deploys unless -AllowHold is explicitly passed
+$deliveriesPath = Join-Path $ProjectPath "site\data\deliveries.json"
+if (Test-Path $deliveriesPath) {
+  $delivJson = Get-Content -Path $deliveriesPath -Raw -Encoding UTF8 | ConvertFrom-Json
+  if ($delivJson.deliveries -and $delivJson.deliveries.Count -gt 0) {
+    $latest = $delivJson.deliveries | Sort-Object -Property id -Descending | Select-Object -First 1
+    if ($latest.status -ne "pass" -and -not $AllowHold) {
+      Write-Error ("DEPLOY_BLOCKED: latest delivery '{0}' has status='{1}' (auditor='{2}'). Pass -AllowHold only for intentional hold deliveries." -f $latest.id, $latest.status, $latest.auditor)
+      exit 1
+    }
+    Write-Host ("DEPLOY_GATE_OK id={0} status={1} allow_hold={2}" -f $latest.id, $latest.status, $AllowHold.IsPresent)
+  }
+}
 
 if (-not (Test-Path $GodotPath)) {
   Write-Error "Godot console executable not found: $GodotPath"

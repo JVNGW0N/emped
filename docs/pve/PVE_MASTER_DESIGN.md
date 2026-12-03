@@ -202,3 +202,32 @@ EMPED는 대전 문법(14슬롯 기술표, `C/X` 콤보, `Z` 록온, `X+C` 가�
 * **주간 챌린지 4종 (`get_weekly_missions()`, 매주 자동 리셋) + 영구 업적 3종 추가:**
   * `weekly_counter_break_master` (카운터 브레이크 6회), `weekly_triple_stagger_3x` (3스태거 런 3회), `weekly_raid_conqueror` (레이드/보스 5회), `weekly_allround_fighter` (PVE/PVP 8승).
   * 신규 영구 업적: `ach_boss_counter_break` (5회), `ach_triple_stagger_master` (3회), `ach_custom_parts_collector` (파츠 8종).
+
+---
+
+## 5. 챌린지 모드 3테마 캠페인 (`?lab=1` 프로토타입 · 19종 재활용 · 사기 스킬 0개)
+
+> **구현 모듈:** [`scripts/challenge/challenge_campaign_data.gd`](../../scripts/challenge/challenge_campaign_data.gd) · [`scripts/challenge/challenge_boss_patterns.gd`](../../scripts/challenge/challenge_boss_patterns.gd) · [`scripts/challenge/challenge_skill_sanitizer.gd`](../../scripts/challenge/challenge_skill_sanitizer.gd) · [`scripts/challenge/challenge_lab_gate.gd`](../../scripts/challenge/challenge_lab_gate.gd)  
+> **검증 스위트:** [`tests/verify_challenge_mode.gd`](../../tests/verify_challenge_mode.gd) · **비주얼 핸드오프:** [`CHALLENGE_VISUAL_HANDOFF.md`](CHALLENGE_VISUAL_HANDOFF.md)
+
+### 5.1 3개 테마 캠페인 구성 (각 6스테이지 · 스테이지당 1~3분 페이싱 · 19종 전원 재활용)
+| 캠페인 ID | 캠페인명 | 세계관 | 스테이지 루트 (S1 → S6) | 최종 거대 보스 (`<= BOSS_SCALE_CAP 2.75x`) |
+| :--- | :--- | :---: | :--- | :--- |
+| **`grand_line`** | **위대한 항로** | 원피스 | 알라바스타 → 샤본디 → 펑크 하자드 → 신세계 해군(아오키지·키자루) → 와노쿠니(샹크스) → 오니가시마 | **백수 카이도우** (`2.48x → 2.73x`, `kaido_emperor` 4패턴) |
+| **`marineford`** | **정상전쟁** | 원피스 | 마린포드 외곽 만 → 오리스 광장(에이스·루피) → 빙하 해협(아오키지·키자루) → 붉은 개(아카이누) → 전쟁 종결(샹크스·로우) → 마린포드 중앙 광장 | **신규 거대 보스 흰수염** (`2.45x → 2.70x`, `whitebeard_quake` 지진·진동 4패턴) |
+| **`ninja_war`** | **닌자대전** | 나루토 | 나뭇잎 전초 → 안개 숲 암부 → 풍둔 협곡 → 붉은 구름 선봉(선인 나루토·주인 사스케) → 비 마을(윤회안 페인) → 종말의 계곡 | **완성체 스사노오 이타치** (`2.38x → 2.69x`, `susanoo_itachi` 4패턴) |
+
+### 5.2 사기 스킬 0개 강제 규칙 (`ChallengeSkillSanitizer` + `EnemyAIFighter` 이중 보증)
+공용 PvP 데이터(`character_style_data.gd`, `skill_registry.gd`, `awakening_moves_*.gd`)를 수정하지 않고 챌린지 전용 필터/런타임 클램프로 아래 7대 규칙을 코드로 강제합니다.
+1. **즉사 금지:** 일반 적 `<= 10.5`, 중보스 `<= 13.5`, 보스 직접기 `<= 15.0`, 보스 예고 패턴 `<= 18.0` (플레이어 HP 90~108 기준).
+2. **2초 초과 행동불능 금지:** 경직 `<= 1.15s`, 빙결 `<= 0.90s`, 합산 행동불능 `<= 1.45s` (`< 2.0s` 엄격 상한).
+3. **가드 불가 + 광역/화면 전체 판정 금지:** 반경 `> 3.6m` 또는 광역/직선/투사체 공격은 `breaks_guard = false`, 보스 예고 장판 전원 `breaks_guard = false` + 도넛 링 안전지대(`>= 3.5m`) 확보.
+4. **무한 콤보 금지:** AI 콤보 체인 최대 3타, 다단/고경직 기술은 강제 다운으로 낙법·기상 무적 보장.
+5. **예고 없는 원거리 연사 금지:** 투사체 1시전 최대 2발, 탄속 `<= 24.0`, 선딜 `>= 0.26s`, 원거리 재시전 쿨타임 `1.80s`.
+6. **회피 불가 추적/즉시 배후 텔레포트 금지:** 적 투사체 `homing = 0.0` 강제, 비뢰신·샴블즈·야타의 거울 등 즉시 텔레포트 모드를 정면 예고 기술로 치환.
+7. **보스 예고 → 회피/가드 → 반격 틈 강제:** 모든 보스 강공격 장판 `charge_sec >= 1.10s`, 종료 후 `punish_recovery_sec >= 0.75s` (흰수염 `0.85~1.10s`).
+
+### 5.3 비공개 프로토타입 IP 노출 정책 (`ChallengeLabGate`, `?lab=1`)
+* 공개 웹 빌드(`OS.has_feature("web")`) 기본 로비에서는 `챌린지 캠페인` 진입 버튼이 **자동 숨김** 처리되며, 직접 호출(`open_challenge_campaigns` / `start_challenge_campaign`)도 차단됩니다.
+* URL 쿼리에 `?lab=1`(또는 `lab=true`)이 포함된 경우에만 진입 UI와 캠페인이 활성화됩니다. PC·에디터·헤드리스 QA에서는 기본 허용됩니다.
+

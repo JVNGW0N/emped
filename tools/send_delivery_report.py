@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """EMPED 정기 납품 알림 발송기 (Gmail SMTP SSL + Telegram 자동 대체 · stdlib 전용).
 
-자격증명은 환경변수 또는 리포지토리 외부 로컬 env 파일(C:\\Users\\wjdgu\\.emped_mail.env)에서만 로드합니다.
+자격증명은 환경변수 또는 리포지토리 외부 로컬 env 파일(~/.emped_mail.env)에서만 로드합니다.
 절대 메일 주소·앱 비밀번호·토큰을 리포지토리나 로그에 평문 노출하지 않습니다.
 
 사용 예시:
@@ -37,7 +37,6 @@ from send_telegram_hanjum import (  # noqa: E402
 )
 
 DEFAULT_MAIL_ENV_PATHS = [
-    Path(r"C:\Users\wjdgu\.emped_mail.env"),
     Path.home() / ".emped_mail.env",
 ]
 DEFAULT_BASE_URL = "https://emped-team.github.io/emped/studio/"
@@ -232,7 +231,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--id", default=None, help="납품 ID (미지정 시 최신 항목)")
     parser.add_argument("--dry-run", action="store_true", help="실발송 없이 경로 및 렌더 결과만 확인")
     parser.add_argument("--base-url", default=DEFAULT_BASE_URL, help=f"공개 /studio/ URL (기본: {DEFAULT_BASE_URL})")
-    parser.add_argument("--env-file", type=Path, default=None, help="외부 메일 env 파일 (기본: C:\\Users\\wjdgu\\.emped_mail.env)")
+    parser.add_argument("--env-file", type=Path, default=None, help="외부 메일 env 파일 (기본: ~/.emped_mail.env)")
     args = parser.parse_args(argv)
 
     try:

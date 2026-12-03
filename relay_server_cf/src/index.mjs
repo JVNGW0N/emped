@@ -235,6 +235,7 @@ export class EmpedRelayHub extends DurableObject {
       is_public: room.isPublic,
       in_game: room.inGame,
       stage: room.stage,
+      rev: room.rev || 1,
       created_at: room.createdAt,
     };
   }
@@ -266,6 +267,7 @@ export class EmpedRelayHub extends DurableObject {
     if (!room) return;
 
     room.peers.delete(peer.id);
+    room.rev = (room.rev || 1) + 1;
     if (room.peers.size === 0) {
       this.rooms.delete(code);
       return;
@@ -541,6 +543,7 @@ export class EmpedRelayHub extends DurableObject {
         stage,
         hostId: 1,
         nextPeerId: 2,
+        rev: 1,
         createdAt: Date.now(),
         peers: new Map(),
       };
@@ -594,6 +597,7 @@ export class EmpedRelayHub extends DurableObject {
       peer.acc = clampNonNegInt(msg.acc, 0);
 
       room.peers.set(assignedId, peer);
+      room.rev = (room.rev || 1) + 1;
       this._persistPeer(peer);
 
       const peers = this._peerList(room);
@@ -641,6 +645,7 @@ export class EmpedRelayHub extends DurableObject {
 
     if (t === "ready") {
       peer.ready = msg.ready === undefined ? !peer.ready : Boolean(msg.ready);
+      room.rev = (room.rev || 1) + 1;
       this._persistPeer(peer);
       this._broadcastRoom(room, {
         t: "peer_state",
@@ -657,6 +662,7 @@ export class EmpedRelayHub extends DurableObject {
       const ti = normalizeTeam(msg.team);
       peer.team = ti.team;
       peer.teamId = ti.teamId;
+      room.rev = (room.rev || 1) + 1;
       this._persistPeer(peer);
       this._broadcastRoom(room, {
         t: "peer_state",
@@ -673,6 +679,7 @@ export class EmpedRelayHub extends DurableObject {
     if (t === "loadout") {
       if (msg.style !== undefined) peer.style = clampNonNegInt(msg.style, peer.style);
       if (msg.acc !== undefined) peer.acc = clampNonNegInt(msg.acc, peer.acc);
+      room.rev = (room.rev || 1) + 1;
       this._persistPeer(peer);
       this._broadcastRoom(room, {
         t: "peer_state",

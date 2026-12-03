@@ -19,12 +19,11 @@ This rule preserves the **EMPED Studio Director (`0. 총괄디렉터`)** workflo
 
 ## 2. Autonomous Multi-Session Relay Protocol & Unlimited-Token Model Routing
 - **Spawning worker sessions**: Use `ConversationService/CreateConversation` (`http://$env:ANTIGRAVITY_LS_ADDRESS/product.v1.ConversationService/CreateConversation`, headers `Content-Type: application/json`, `Connect-Protocol-Version: 1`, `x-antigravity-csrf-token: $env:ANTIGRAVITY_CSRF_TOKEN`, `"projectId": $env:ANTIGRAVITY_PROJECT_ID`, and **exact verified `model` ID from the routing table below**). On any new workstation, run a 1-time `ListConversations` check first; if `ConversationService` is unavailable in that environment, fall back to `invoke_subagent`.
-- **CRITICAL MODEL RULE (2026-12-03 CEO 지시 · Hydrogen 영구 미사용)**:
+- **CRITICAL MODEL RULE (2026-12-03 CEO 지시 · Gemini 4 무제한 투톱 · Opus 자동배정 & Hydrogen 영구 미사용)**:
   - **NEVER pass `"model": "pro"`** — `"pro"` silently downgrades workers to `gemini-4-hydrogen-tiered-xhigh` (lightweight tier)!
-  - **NEVER use Hydrogen (`gemini-4-hydrogen-*`)** in unlimited-token mode! Always specify the exact server-verified model ID by department:
-    - **👑 `claude-opus-5-5-high`** (핵심 전투 손맛·리깅/모션 정합·버그 근본 추적·실전 검수 올인): `#1 전투·프레임`, `#7 리깅·모션`, `#11 버그수정·안정성`, `#17 예시콤보·실전검수`
-    - **⚡ `gemini-4-neon-xhigh`** (총괄 지휘·고속 병렬 구현·QA/배포 주력 — Hydrogen 완전 대체): `#0 총괄디렉터`, `#2 PVE`, `#3 보상/BM`, `#5 아레나/셰이더`, `#6 VFX/카메라`, `#8 최적화`, `#9 UI/로비/QA/배포`, `#10 밸런스`, `#12 마케팅`, `#13 CEO 지식 도우미`, `#14 대시보드`, `#15 녹화`, `#16 색감/룩뎁`
-    - **🧠 `gemini-4-carbon-high`** (핀포인트 조커): `#4 3D 모델·모션 구조 대개편` 또는 시스템 전체 아키텍처 대수술 시에만 호출
+  - **NEVER auto-assign `claude-opus-5-5-*` (외부 파트너 쿼터 제한 — 대표님 명시 예외 시에만 수동 사용)** and **NEVER use Hydrogen (`gemini-4-hydrogen-*`)**! Always specify the exact server-verified Gemini 4 model ID by department:
+    - **🧠 `gemini-4-carbon-high`** (핵심 전투 손맛·리깅/모션 정합·버그 근본 추적·실전 검수·최종 감사·3D/아키텍처 대개편 올인): `감사관`, `#1 전투·프레임`, `#4 3D 모델·구조 대개편`, `#7 리깅·모션`, `#11 버그수정·안정성`, `#17 예시콤보·실전검수`
+    - **⚡ `gemini-4-neon-xhigh`** (총괄 지휘·고속 병렬 구현·QA/배포 주력 — Hydrogen 완전 대체): `#0 총괄디렉터`(대화창은 `Orchestrator: Carbon High + Neon Extra High` 권장), `#2 PVE/챌린지`, `#3 보상/BM`, `#5 아레나/셰이더`, `#6 VFX/카메라`, `#8 최적화`, `#9 UI/로비/QA/배포`, `#10 밸런스`, `#12 마케팅`, `#13 CEO 지식 도우미`, `#14 대시보드`, `#15 녹화`, `#16 색감/룩뎁`, `[AX Team]`
   - Also synchronized in `tools/studio_command_bridge.py` (`resolve_worker_model()`, verified by `--self-test`).
 - **Monitoring**: Query `ListConversations` (`pageSize: 10..30`, plus `parentConversationId` for subagents) and schedule one-shot `schedule` timers (120–240s). Never busy-poll or use shell `sleep` loops.
 - **Strict Disjoint File Ownership**:
@@ -59,7 +58,8 @@ When splitting work across parallel waves, assign crisp specialist scopes:
 - **Python on Office PC**: Prefer `py` (Python 3.13 + Pillow/NumPy) on Windows workstations where `python` may point to Microsoft Store alias.
 - **Windows PowerShell 5.1**: NEVER chain commands with `&&`. Always separate commands with `;` and inspect `$LASTEXITCODE`.
 - **Dual Renderer Safety**: Every `.gdshader` MUST compile cleanly under `--rendering-method gl_compatibility` (WebGL2) with 0 errors, while PC runs `Forward+` (D3D12/Vulkan, 4× MSAA, SSAO, selective HDR bloom).
-- **Mandatory 18-Suite Headless QA (`EXIT=0` on all 18 at every Delivery Gate — during rapid fix loops run 1–2 targeted tests or `tools/run_qa_parallel.ps1 -Loop`)**:
+- **Mandatory Headless QA Suite (`EXIT=0` on all active suites at every Delivery Gate — during rapid fix loops run 1–2 targeted tests or `tools/run_qa_parallel.ps1 -Loop`)**:
+  - 신규 관문 테스트(`tests/verify_netcode_latency.gd`, `tests/verify_challenge_mode.gd`, `tests/verify_combo_extension.gd`, `tests/verify_jungwon_combo_profile.gd`)는 **파일이 생성되는 대로 납품 관문 QA 목록에 자동 편입**하여 전부 `EXIT=0`을 검증합니다.
   1. `tests/compile_shaders.gd` (`gl_compatibility`, 25+ shaders)
   2. `tests/verify_rig_and_basics.gd` (`gl_compatibility`)
   3. `tests/verify_combat.gd` (`gl_compatibility`)
@@ -89,47 +89,132 @@ When splitting work across parallel waves, assign crisp specialist scopes:
     1. Official: `https://github.com/emped-team/emped.git` (`main:gh-pages`) → https://emped-team.github.io/emped/ (Studio Page: https://emped-team.github.io/emped/studio/)
     2. Mirror 1: `https://github.com/ljh-9809/emped-play.git` (`main:main`) → https://ljh-9809.github.io/emped-play/
     3. Mirror 2: `https://github.com/JVNGW0N/emped.git` (`main:gh-pages`) → https://jvngw0n.github.io/emped/
-  - Public online relay server: `wss://emped-relay.onrender.com` (`relay_server/server.mjs`).
+  - Public online relay server: `wss://13-124-111-218.sslip.io` (AWS Lightsail Seoul `ap-northeast-2a`, 한국 실측 중앙값 `8.90ms`, backup: `wss://emped-relay.onrender.com`, `relay_server/server.mjs`).
 - **Workspace Root Best Practice**: Clone to a local non-OneDrive path (e.g., `C:\dev\emped`) and open `emped` itself as the Antigravity project root so `.agents/rules/` and `.agents/skills/` auto-load across every conversation and worker session.
 
-## 5. CEO 지식 도우미 (`📚 [CEO 지식 도우미] PPT·이미지 미팅 · 오늘의 한줌`) & `[AX Team]` 4자 협업 프로토콜
-- **목적:** 비전공 공동대표 2인(임정혁·우정원)이 매일 아침 실제 EMPED 코드·패치 사례를 바탕으로 게임개발 원리를 1분 만에 습득하고, 동시에 블로그/인스타 개발기 콘텐츠 자산으로 축적합니다.
+## 5. 교육개발 본부 4파트 상시 편집 체제 (`📚 CEO 지식 도우미` + `[AX Team]` · `/studio/learning/`)
+- **목적:** 비전공 공동대표 2인(임정혁·우정원)이 EMPED 게임개발 전 영역 + AI 실무(MCP·Skill·Rule·Hooks·에이전트 하네싱) + 거물급 기초~최신 논문 계보를 **그림 위주 · 스토리 교과서 흐름 · 3분 컷**으로 이해하고, `/studio/learning/` 교육 자료실과 블로그/인스타 개발기 콘텐츠 자산으로 축적합니다.
+- **상시 가동 원칙 (2026-12-03 CEO 지시 · 릴레이 1458 / 1500 / 1502):**
+  - 교육 자료실 경로는 게임 코드(`scripts/`, `shaders/`)와 **충돌 0%**이므로 새벽 1회만 기다리지 않고 **매 정기 납품 사이클(하루 3회: `07:30 / 12:30 / 19:30` 준비 구간)마다 상시 병렬 가동**합니다.
+  - **매 회차 "구조 재편집(Re-editorial Pass)" 의무:** 새 개념·용어·논문을 단순 추가순으로 쌓지 않고, 매번 전체 커리큘럼 목차·난이도 순서·`"다음 단계 이어서 읽기 →"` 링크·통합 그림 용어사전·인라인 용어 팝업을 재정비합니다.
+- **교육개발 본부 4파트 편성 & 배타적 파일 소유권 (전원 `gemini-4-neon-xhigh`, 대형 구조 개편·어려운 논문만 필요 시 `gemini-4-carbon-high`):**
+  1. **`[EDU-1] 게임개발 6단계 커리큘럼팀`** — 소유: `site/learning/gamedev/**`, `docs/knowledge/gamedev/**`, `docs/knowledge/CEO_GAMEDEV_HANJUM_SERIES.md` (Step 1 뼈대 → Step 2 손맛 → Step 3 콤보·`VV` 탈출 → Step 4 그래픽/WebGL2 → Step 5 네트워크/서울 릴레이 → Step 6 QA/운영 교과서 집필).
+  2. **`[EDU-2] AI 실무·에이전트 하네스팀`** — 소유: `site/learning/ai-harness/**`, `docs/knowledge/ai-harness/**` (H-1 LLM·토큰·컨텍스트 → H-2 프롬프트·룰·스킬·훅 → H-3 MCP → H-4 에이전트 하네싱 → H-5 멀티에이전트 분업·소유권·라우팅 → H-6 최신 하네스 트렌드).
+  3. **`[EDU-3] 거물급 논문·실제 Figure 해설팀 (AX Paper Lab)`** — 소유: `site/learning/papers/**`, `docs/ax/papers/**`, `docs/ax/AX_TO_CEO_BRIEFING_BRIDGE.md` (트랙 A AI 거물급 계보 `Attention(2017) → CoT·ReAct(2022) → SWE-agent(2024) → MetaGPT·ChainSWE(2026)` + 트랙 B 게임공학 계보; **arXiv 원문에서 실제 Figure 이미지를 추출해 번호 동그라미 ①②③·화살표·한글 말풍선 주석 오버레이 필수**).
+  4. **`[EDU-4] 편집국 · 구조·흐름 · 그림 용어사전팀 (총괄 편집장)`** — 소유: `site/data/learning.json`, `site/data/glossary.json`, `site/learning/index.html`, `site/learning/deck.html`, `site/learning/learning.css`, `site/learning/learning.js`, `site/learning/glossary/**` (3대 트랙 통합 재편집 + 50+ 그림 용어사전 + 인라인 용어 팝업 + 모바일/데스크톱 UI 품질 관리).
+- **자동 운영 스케줄 (총괄 daemon cron 매일 워커 세션 생성 · `gemini-4-neon-xhigh`):**
+  - **`05:30` `[AX Team / EDU-3]` 논문 팔로업 워커** / **`06:30` `#13 / EDU-1~4` 오늘의 한줌 & 편집국 워커** / 낮·오후 납품 사이클 상시 병렬 편성.
+  - **`07:30` 정기 납품 연동:** 납품 보고서와 알림에 **"오늘의 한줌"** + **"오늘의 논문"** 교육 자료실 직접 링크를 함께 포함합니다.
 - **4자 협업 브릿지 (`[AX Team] ↔ [CEO 지식 도우미] ↔ [대표님] ↔ [총괄디렉터]`):**
   - **공용 브릿지 문서:** `docs/ax/AX_TO_CEO_BRIEFING_BRIDGE.md` — 외부 자문부서 `[AX Team]`과 내부 `#13 CEO 지식 도우미` 간 공식 핸드오프·브리핑 채널입니다.
-  - **`[AX Team]` (외부 자문):** 실무 AI·게임화·아트/룩뎁·자동화 인사이트, 비유 소재, 시각 자료 아이디어를 `docs/ax/AX_TO_CEO_BRIEFING_BRIDGE.md`에 기입·제안합니다.
-  - **`[CEO 지식 도우미]` (#13 내부):** 브릿지 제안을 실제 `emped` 코드·스크린샷·커밋 성과와 결합해 시각 브리핑(비유 일러스트/실사 + 인터랙티브 PPT 슬라이드) 및 `CEO_GAMEDEV_HANJUM_SERIES.md`(텔레그램·블로그·인스타 3종) 완본으로 가공합니다.
+  - **`[AX Team]` (외부 자문):** 실무 효율 감사·최신 오픈액세스 논문 인사이트·일상 비유·핵심 Figure 도식을 브릿지와 교육 자료실에 공급합니다.
+  - **`[CEO 지식 도우미]` (#13 내부):** 브릿지 제안을 실제 `emped` 코드·스크린샷·커밋 성과와 결합해 교육 자료실 슬라이드 덱과 `CEO_GAMEDEV_HANJUM_SERIES.md`(텔레그램·블로그·인스타 3종) 완본으로 발행합니다.
   - **`[대표님]` (임정혁·우정원 CEO):** 실플레이 피드백과 학습 주제를 지시하고, 결과물 및 후속 방향을 승인합니다.
-  - **`[총괄디렉터]` (#0):** 브릿지 상태(`QUEUED → BRIEFED → ARCHIVED`) 동기화, 부서별 후속 패치 할당, `tools/send_telegram_hanjum.py` 발송 및 `/studio/` 대시보드 반영을 총괄합니다.
-- **시각 브리핑 의무화 (텍스트 단독 설명 금지!):**
-  - CEO 지식 도우미 세션이나 매일 아침 `[오늘의 한줌]` 세션에서 게임개발 개념을 설명할 때는 **항상 시각 자료(맞춤 비유 일러스트/도식 이미지 또는 EMPED 실사 스크린샷) + 진짜 발표 미팅처럼 넘겨보는 인터랙티브 PPT 슬라이드 덱(`generative_ui` 위젯 + 아티팩트 `carousel`)**을 함께 제시합니다.
-  - 일상 비유(자동차·요리·영화 촬영·종이인형 철사 관절 등)를 먼저 그림으로 보여주고, 바로 우리 `emped` 코드/파일의 실제 적용 예시로 연결합니다.
-- **마스터 아카이브:** `docs/knowledge/CEO_GAMEDEV_HANJUM_SERIES.md` — 각 회차마다 ① 텔레그램 1분 브리핑(`<!-- TELEGRAM_START -->`~`<!-- TELEGRAM_END -->`) · ② 블로그 포스팅 초안 · ③ 인스타 카드뉴스 5장·릴스 30초 대본 3종 완본을 수록합니다.
-- **발송 도구 (`tools/send_telegram_hanjum.py`):**
-  - Python 표준 라이브러리(`urllib.request`, `json`, `os`, `pathlib`, `argparse`)만 사용하며 외부 패키지 의존성 `0`개 유지.
-  - 자격증명은 환경변수(`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`) 또는 리포지토리 외부 로컬 파일(`C:\Users\wjdgu\.emped_telegram.env`)에서만 로드하며 **토큰·Chat ID를 코드나 Git에 절대 하드코딩/커밋하지 않습니다** (`.gitignore`의 `.env.telegram`, `*.telegram.env` 유지).
-  - 검증 및 발송: `py tools/send_telegram_hanjum.py --episode latest --dry-run` 으로 미리보기(`EXIT=0`) 검증 후, 실발송 시 `--dry-run` 없이 실행합니다.
+  - **`[총괄디렉터]` (#0):** 브릿지 상태(`QUEUED → BRIEFED → ARCHIVED`) 동기화, 부서별 후속 패치 할당, 검수 후 커밋·배포 및 `tools/send_telegram_hanjum.py` 발송을 총괄합니다.
+- **교육 자료 필수 스타일 가이드 (2026-12-03 CEO 지시 · `#13` 및 `[AX Team]` 워커 프롬프트에 그대로 포함 의무!):**
+  1. **공통 원칙 (오늘의 한줌 + AX 논문 브리핑 공통):**
+     - **그림이 주인공, 글은 조연:** 슬라이드 1장 = 그림 1개 + 핵심 문장 1~2줄. **글만 있는 슬라이드 절대 금지.**
+     - **일상 비유 그림 먼저 → EMPED 실전 연결:** 요리·마트 계산대·영화 촬영·인형극·자동차 등 일상 비유 그림으로 먼저 설명하고, 바로 "우리 EMPED에서는 이거예요" 실제 스크린샷/짧은 영상으로 연결합니다.
+     - **전문 용어 첫 등장 즉시 풀어쓰기:** 반드시 `히트스톱(때리는 순간 화면이 아주 잠깐 멈추는 것)` 형식으로 표기하며, **풀이 없는 영어 약어 금지.**
+     - **슬라이드마다 "한 줄 요약" 말풍선 1개:** 대표님이 다른 사람에게 그대로 설명할 수 있는 쉬운 문장으로 작성합니다.
+     - **친근한 해요체 & 유머 한 스푼:** 짧은 문장 위주. 숫자·수식은 꼭 필요할 때만 쓰고, 쓰면 비유로 다시 설명합니다.
+     - **끝 슬라이드 미니 용어 사전 (≤3개):** `용어 / 한 줄 뜻 / 그림 아이콘` 카드로 정리합니다.
+     - **분량 3분 컷:** 한 편당 **슬라이드 5~7장**으로 모바일에서도 3분 안에 넘겨볼 수 있게 구성합니다.
+  2. **AX 논문 브리핑 전용 5단계 고정 순서 (더 친절하게):**
+     - **첫 장 필수:** `"왜 우리가 이걸 알아야 하나"`를 한 줄로 명시.
+     - **① 이 논문이 푼 문제:** 일상 비유 그림 1장으로 직관 설명.
+     - **② 논문 핵심 Figure 1~3장:** arXiv 등 오픈액세스 출처(논문명·Figure 번호·URL) 필수 표기. 각 그림 위에 **"이 그림에서 볼 곳"을 화살표·동그라미로 직접 표시**하고 한 줄 설명. 라이선스 불명확 시 출처 링크 + 직접 그린 깔끔한 도식(SVG)으로 대체.
+     - **③ 그래서 뭐가 좋아졌나:** 어려운 그래프·표 원문 복붙 금지 — 핵심만 다시 그린 쉬운 **전/후 비교 그림** (출처 표기 유지).
+     - **④ EMPED에 쓰면:** 우리 게임 실제 장면과 나란히 비교.
+     - **⑤ 총괄에게 바로 쓸 지시어 1줄:** 대표님이 그대로 복사해 지시할 수 있는 1줄 문장.
+     - 논문 원문 직역 금지 — **중학생도 이해할 수준**으로 다시 씁니다.
+  3. **발행 전 자체 품질 확인 & 비주얼 톤:**
+     - 발행 전 `"비전공자가 처음 보고 3분 안에 이해되는가?"` 기준으로 자체 점검하고, 용어 풀이 누락이나 글만 있는 슬라이드가 있으면 수정 후 발행합니다.
+     - 비유 일러스트 생성 시 `/studio/` 디자인 톤(`paper #F5F3EE`, `ink #14151A`, `vermilion #E5392D` 포인트)과 일치시킵니다.
+- **파일 소유권 · 보안 · 미디어 정책 (워커 충돌 방지):**
+  - **AX / `#13` 전용 소유 경로:** `docs/ax/**`, `docs/knowledge/**`, `site/learning/**`, `site/data/learning.json`. (원본 대용량 이미지는 저장소 밖 `C:\dev\emped_videos\learning\` 보관, `site/learning/assets/`에는 최적화된 소형 `.webp`/`.jpg` 개당 ≤300KB 또는 SVG만 허용.)
+  - **공개 보안 가드:** `/studio/learning/**` 모든 HTML에 `<meta name="robots" content="noindex" />` 필수. 이메일 주소·토큰·대화 ID·로컬 사용자 경로(`C:\Users\...`) 절대 포함 금지.
+  - **커밋·배포 금지:** AX/`#13` 워커는 직접 `git commit`/`git push`/배포하지 않으며, 총괄이 납품 관문에서 검수 후 일괄 커밋·배포합니다.
+- **마스터 아카이브 & 발송 도구:**
+  - `docs/knowledge/CEO_GAMEDEV_HANJUM_SERIES.md` — 각 회차마다 ① 텔레그램 1분 브리핑(`<!-- TELEGRAM_START -->`~`<!-- TELEGRAM_END -->`) · ② 블로그 포스팅 초안 · ③ 인스타 카드뉴스 5장·릴스 30초 대본 3종 완본 수록.
+  - `tools/send_telegram_hanjum.py` — Python 표준 라이브러리 전용(의존성 0개). 자격증명은 환경변수(`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`) 또는 리포지토리 외부 로컬 파일(`~/.emped_telegram.env`, Windows `%USERPROFILE%\.emped_telegram.env`)에서만 로드. 워커는 `py tools/send_telegram_hanjum.py --episode latest --dry-run` (`EXIT=0`)까지만 검증하고, 실발송은 총괄이 납품 시점에 실행합니다.
 
-## 6. 하루 3회 납품 체제 (2026-12-03 CEO 지시 · 릴레이 1030)
-- **정기 납품 시각 (KST):** `07:30` 메인 납품(대표님 취침 전 지시한 밤샘 대형 작업) / `12:30` 가벼운 수정분 / `19:30` 오후 작업분.
+## 6. 하루 3회 납품 체제 & 무유휴 당겨 넣기 원칙 (2026-12-03 CEO 지시 · 릴레이 1030 / 1453)
+- **정기 납품 시각 (KST):** `07:30` 메인 납품(대표님 취침 전 지시한 밤샘 대형 작업 + `"오늘의 한줌"`·`"오늘의 논문"` 링크 포함) / `12:30` 가벼운 수정분 / `19:30` 오후 작업분.
   - 정해진 납품 시각 외에는 "다 됐다" 보고로 대표님을 부르지 않습니다. 납품 사이에도 계속 수정·검수 루프를 돌립니다.
+  - **무유휴 당겨 넣기 원칙 (`1453`):** 다음 정기 납품 관문까지 **2시간 이상 여유가 있고 워커들이 `IDLE`**이면 다음 납품으로 미루지 말고, ① 현재 검증 완료본을 먼저 **`main` 안전 체크포인트 커밋/브랜치로 보호**한 뒤 ② 다음 우선순위 작업을 **즉시 병렬 착수**해 당일 납품 관문을 통과한 항목까지 최대한 당겨 넣어 출하합니다(미통과분은 안전 체크포인트 기준으로 분리해 다음 회차에 이어서 완성).
 - **납품 관문 5단계 (순서 고정 — 하나라도 실패하면 고치고 1번부터 재실행, 끝내 실패하면 `보류(hold)` 납품 + 솔직한 사유 공개):**
-  1. **18종 헤드리스 QA 전부 `EXIT=0`:** `powershell -File tools\run_qa_parallel.ps1` (기본 = 전체 18종, `MaxParallel=14`).
-  2. **실키 입력 콤보·연타·점프 통과:** `verify_3body_real_input_qa.gd`, `verify_key_mash_stability.gd`, `verify_signature_combo_trials.gd` 전원 PASS.
-  3. **공격→접촉→피격→복귀 Forward+ GPU 연속 프레임 캡처 직접 육안 검수** (`read_file` 확인, 거짓 PASS 금지).
-  4. **Opus 감사관 승인:** 별도 `claude-opus-5-5-high` 감사관 세션(`ConversationService/CreateConversation`, `tags: ["emped-auditor"]`)을 띄워 검증. 감사관은 코드·git·배포 수정 금지, 결함 찾기 전용(거짓 PASS·엉성한 모션·직전 납품 대비 회귀·과장 보고 적발). 결과는 `C:\dev\emped_ceo_relay\audit\<YYYY-MM-DD-HHMM>.json`에 기록.
-  5. **증거 기반 납품 보고서 작성:** `site/reports/<YYYY-MM-DD-HHMM>/report.json` → `py tools/build_delivery_report.py --id <id>`로 슬라이드형 모바일 우선 보고서 HTML 생성, `site/data/deliveries.json` 갱신.
-- **모델 배분 (토큰 무제한 기준 · Hydrogen 및 `"pro"` 별칭 영구 금지):**
-  - `#1 전투`, `#7 리깅/모션`, `#11 버그`, `#17 실전검수`, **감사관** → `claude-opus-5-5-high`
-  - 나머지 부서 · QA · 배포 · 문서 → `gemini-4-neon-xhigh`
-  - `#4 3D 구조 대개편` · 전체 아키텍처 대수술 → `gemini-4-carbon-high`
+  1. **전 헤드리스 QA 전부 `EXIT=0`:** `powershell -File tools\run_qa_parallel.ps1` (기존 18종 + 신규 `verify_netcode_latency.gd` · `verify_challenge_mode.gd` · `verify_combo_extension.gd`는 **생성되는 대로 자동 편입**, `MaxParallel=14`).
+  2. **실키 입력 콤보·연타·점프 통과:** `verify_3body_real_input_qa.gd`, `verify_key_mash_stability.gd`, `verify_signature_combo_trials.gd` (및 생성 시 `verify_combo_extension.gd`) 전원 PASS.
+  3. **공격→접촉→피격→복귀 Forward+ GPU 연속 프레임 캡처 직접 육안 검수** (`read_file` 확인, 거짓 PASS 금지. 챌린지 보스·연장기·신규 VFX에도 동일 적용).
+  4. **Carbon 감사관 승인:** 별도 `gemini-4-carbon-high` 감사관 세션(`ConversationService/CreateConversation`, `tags: ["emped-auditor"]`)을 띄워 검증. 감사관은 코드·git·배포 수정 금지, 결함 찾기 전용(거짓 PASS·엉성한 모션·직전 납품 대비 회귀·과장 보고·C등급 VFX 적발). 결과는 `C:\dev\emped_ceo_relay\audit\<YYYY-MM-DD-HHMM>.json`에 기록.
+  5. **증거 기반 납품 보고서 작성:** `site/reports/<YYYY-MM-DD-HHMM>/report.json` → `py tools/build_delivery_report.py --id <id>`로 슬라이드형 모바일 우선 보고서 HTML 생성, `site/data/deliveries.json` 갱신 (`07:30` 납품에는 교육 자료실 `"오늘의 한줌"` + `"오늘의 논문"` 링크 동봉).
+- **모델 배분 (Gemini 4 무제한 기준 · Opus 자동배정 / Hydrogen / `"pro"` 별칭 금지):**
+  - `#1 전투`, `#4 3D 구조 대개편`, `#7 리깅/모션`, `#11 버그`, `#17 실전검수`, **감사관** → `gemini-4-carbon-high`
+  - 나머지 부서 · QA · 배포 · 문서 · `#13 CEO 지식 도우미` · `[AX Team]` → `gemini-4-neon-xhigh`
+  - `claude-opus-5-5-high` → 자동 배정 금지(대표님 명시 예외 지시 시에만)
 - **납품물·미디어·배포·알림 규칙:**
   - 납품 캘린더 데이터: `site/data/deliveries.json`, 보고서: `site/reports/<YYYY-MM-DD-HHMM>/` (이메일 주소·토큰·대화 ID·로컬 사용자 경로 절대 금지).
   - 짧은 루프 MP4/포스터 원본은 `C:\dev\emped_videos\deliveries\<id>\media\`(리포 외부, 개당 ≤3MB)에만 저장하고 `.gitignore`의 `site/reports/*/media/`로 리포 비대화 차단.
   - 배포는 반드시 `powershell -File tools\deploy_web.ps1 -Message "<msg>"`로만 수행(최근 7일치 납품 미디어만 `build/web/studio/reports/<id>/media/`에 주입 후 3곳 동시 배포).
-  - 알림은 `py tools/send_delivery_report.py --id <id>` 사용(`C:\Users\wjdgu\.emped_mail.env`의 `GMAIL_ADDRESS`/`GMAIL_APP_PASSWORD`/`REPORT_RECIPIENTS` 로드; 메일 설정이 비어 있으면 기존 텔레그램 봇으로 자동 대체 발송).
+  - 알림은 `py tools/send_delivery_report.py --id <id>` 사용(`~/.emped_mail.env`, Windows `%USERPROFILE%\.emped_mail.env`의 `GMAIL_ADDRESS`/`GMAIL_APP_PASSWORD`/`REPORT_RECIPIENTS` 로드; 메일 설정이 비어 있으면 기존 텔레그램 봇으로 자동 대체 발송).
 - **검수 회전율 최적화:**
-  - 수정 루프 중에는 관련 테스트 1~2개만 실행하고, 전체 18종은 납품 관문에서만 실행합니다.
-  - `powershell -File tools\run_qa_parallel.ps1 -Loop`는 최장 스위트(`verify_awakening_skills.gd`)를 제외하고 17종으로 실행합니다(각성 작업 재개 전까지).
+  - 수정 루프 중에는 관련 테스트 1~2개만 실행하고, 전체 QA 스위트는 납품 관문에서만 실행합니다.
+  - `powershell -File tools\run_qa_parallel.ps1 -Loop`는 최장 스위트(`verify_awakening_skills.gd`)를 제외하고 실행합니다(각성 작업 재개 전까지).
 - **자동 기상 cron (`schedule` daemon):**
   - `*/30 * * * *`: `C:\dev\emped_ceo_relay\inbox\*.md` 확인 및 오름차순 처리.
-  - `30 6 * * *` / `30 11 * * *` / `30 18 * * *`: 각 납품 60분 전 관문 시작. 준비가 일찍 끝나면 납품 시각까지 one-shot `schedule` 타이머로 대기 후 배포·알림하고, 지연되면 끝나는 즉시 `"지연"` 표기와 함께 납품합니다.
+  - `30 5 * * *`: `[AX Team]` 논문 팔로업 워커 (`gemini-4-neon-xhigh`) 자동 생성.
+  - `30 6 * * *`: `#13 CEO 지식 도우미` 워커 (`gemini-4-neon-xhigh`) 자동 생성 + `07:30` 납품 관문 시작.
+  - `30 11 * * *` / `30 18 * * *`: `12:30` / `19:30` 납품 60분 전 관문 시작. 준비가 일찍 끝나면 납품 시각까지 one-shot `schedule` 타이머로 대기 후 배포·알림하고, 지연되면 끝나는 즉시 `"지연"` 표기와 함께 납품합니다.
+
+## 7. VFX 애니 기준 (2026-12-03 CEO 지시 · 릴레이 1100 · `#6 VFX팀` 워커 프롬프트 포함 의무)
+- **핵심 원칙:** **어색한 이펙트를 넣을 바엔 아예 빼는 편이 낫다.** 완성도 미달 이펙트는 코드를 삭제하지 않고 **기능 플래그(`vfx_quality_flags.gd` 등) OFF** 처리하여 화면에서 완전히 제거한 상태로 납품합니다.
+- **"애니 같다"의 작화 기준:** 흔한 파티클 반짝이·뿌연 글로우 남발 금지. 반드시 애니 작화식 언어 — **굵고 또렷한 형태, 스미어(잔상) 프레임, 1~2프레임 임팩트 프레임, 정지(홀드) 타이밍, 적은 색 수 + 진한 외곽선** — 를 충족해야 합니다.
+- **전수 등급제 (`#6 VFX팀` + `Carbon 감사관`):**
+  - 화면에 노출되는 모든 이펙트를 목록화해 **A(애니 같음) / B(손보면 됨) / C(어색함)** 등급으로 분류합니다.
+  - **C등급은 즉시 기능 플래그 OFF**하여 납품 화면에서 제거합니다. B등급은 보완 후 재심사를 받습니다.
+- **신규·변경 VFX 납품 관문 (챌린지 보스 이펙트 포함):**
+  - 새로 추가하거나 수정한 모든 이펙트는 **레퍼런스(원작 애니 연출 특징 설명/참고 이미지)와 나란히 비교한 캡처·짧은 영상**을 남기고, **Carbon 감사관이 `"애니 같다"`고 명시 승인**해야 납품할 수 있습니다.
+
+## 8. 챌린지 모드 기준 (2026-12-03 CEO 지시 · 릴레이 1045)
+- **로스터·캠페인 기준:** 기존 `scripts/pve_manager.gd` + `enemy_ai.gd` 기반, 플레이어는 정예 6인으로 출격하고 내부 19종(필요 시 `archive/paoke-19heroes-full` 보존본)을 챌린지 적·보스로 정리·재활용합니다(하이드로젠 엉성한 모션/코드 그대로 재사용 금지). 카이도우·흰수염 등 대형 캐릭터는 `BOSS_SCALE_CAP`(2.75) 안에서 거대 보스 체급을 유지하며, 3종 캠페인(**위대한 항로 · 정상전쟁 · 닌자대전**, 각 5~8 스테이지)으로 구성합니다.
+- **사기 스킬 금지 목록 (0건 의무):**
+  - ❌ 가드 불가 + 화면 전체 판정
+  - ❌ 무한 콤보
+  - ❌ 즉사기
+  - ❌ 2초 초과 행동불능(CC)
+  - ❌ 예고(텔레그래프) 없는 원거리 연사
+  - ❌ 회피 불가 추적 공격
+  - ✅ **모든 보스·적 강공격은 반드시 `예고(장판·포즈) → 회피/가드 가능 → 후딜 반격 틈` 3박자**를 지켜야 합니다.
+- **자동 검수 & 육안 검수:** `tests/verify_challenge_mode.gd` 생성 즉시 납품 관문에 편입(전 스테이지 클리어 가능, 사기 스킬 0건, 보스 스케일·페이즈 정상, 소프트락 0건). 챌린지 보스·적 모션과 이펙트도 납품 관문 3번(연속 프레임 육안 검수) 및 §7 VFX 애니 기준을 동일 적용합니다.
+- **공개 빌드 `?lab=1` 게이트 & IP 비공개·홍보 금지:**
+  - 원피스·나루토 유사 비주얼은 **비공개 프로토타입 전용**입니다.
+  - **공개 URL(GitHub Pages 3곳) 빌드에서는 기본 노출을 숨기고 `?lab=1` 쿼리 게이트 뒤로 격리**하는 것을 원칙으로 하며, 공개 빌드 노출 여부는 매 납품 보고서에 1줄로 명시합니다.
+  - **인스타·트레일러·커뮤니티·공개 홍보 자료에 챌린지 화면 사용을 절대 금지**하며, 정식 출시 전 오리지널 IP 교체 목록에 상시 관리합니다.
+
+## 9. 콤보 연장 · 피격자 주도권 · `정원 모델` 프리셋 규칙 (2026-12-03 CEO 지시 · 릴레이 1110 / 1117 / 1258 / 1323 / 1348)
+- **콤보 연장기 절제 원칙 (남발 금지 · 콤보당 1회 이하):**
+  - 기존 스윙 5회 강제 다운 대신 **연장기 1회 제한 + 데미지 스케일링 + 공중 중력 가속도 스케일링 + 수평 넉백 스케일링 + 콤보 시간 상한 + OTG(바닥 추가타) 1회 유지**로 철권식·로스트사가식 콤보 손맛과 무한 방지를 동시에 달성합니다.
+  - 한 콤보에서 이미 연장기를 사용했다면, **두 번째 연장기 적중 시 연장 효과 없이 일반 다운**으로 종료합니다. 체형별로 정체성이 선명한 **대표 연장 수단 1종만** 부여하고 모든 기술에 남발하지 않습니다.
+- **체형별 연장기 특성:**
+  - **날렵이 — `V`(점프) 공중 재점프 캔슬:** **공격이 적중했을 때만, 콤보당 1회** 공중 재점프 캔슬을 허용합니다(연장기 1회 규칙에 포함, **헛치면 재점프 불가**). 정석 예시 콤보(`→C, X, V, C, C, X, C, V, C, C`)가 실키 입력으로 끊김 없이 연결되어야 합니다.
+  - **평범이 — 바운드(Bound):** 공격자 발앞(`1.0~1.5m`) 수직 꽂기 → 저공 리바운드로 후속타 연결.
+  - **뚱이 — 묵직한 바운드 + 벽꽝:** 바닥 바운드 및 벽 바운스 연계로 묵직한 한 방을 구성합니다.
+  - **스크류 (`screw` 반응):** 지정 대표 기술에만 절제 배정(전방 `2.0~3.0m` 수평 회전 날림 → 착지 시 두 다리 치켜올린 무방비 슬라이드).
+- **피격자 주도권 보장 (`1323` 지시):**
+  - **피격 MP 재생 (`HIT_TAKEN_MP_GAIN > 0`):** 콤보를 맞는 동안 일정 MP가 회복되어 자원 관리 후 전략적 반격 기회를 제공합니다.
+  - **`VV` 능동 콤보 탈출 (점프 2연타 · 모바일 가상 패드 점프 2연타 포함):** 일정 MP 소모 + 쿨다운/가드레일 하에 ① **공중 피격 중 `VV`** → 백 덤블링 탈출 + 짧은 무적 + §7 애니 탈출 VFX, ② **지상 바운딩 중 `VV`** → 즉시 기상 + 짧은 무적(기존 다운 착지 무료 `UKEMI`와 별개). 공격자 1~2타 시동 즉시 매번 끊기는 불쾌감이 없도록 양면 밸런스를 검증합니다.
+- **비파괴 `정원 모델` 프리셋 (`1348` 지시):**
+  - 기존 기본 전투 모델을 갈아엎지 않고 별도 프리셋(`combat_profile = "jungwon_mp"` vs `"default"`, `scripts/jungwon_combo_profile.gd` + 1클릭 전환 UI)으로 추가하여, 두 대표가 게임 내에서 **기본 모델**과 **정원 모델**(0 MP 짧은 평타 + MP 소모 확장: 날렵이 공중 `XC`→2차 `V`, 평범이 `대시 XC`>`Z+X` 2차 바운딩, 뚱이 `대시 X`→가드무시 `XC` 잡기→풀차지 홈런)을 직접 비교·채택할 수 있게 합니다. `1323` 피격자 주도권도 동일 연동합니다.
+- **공중 `C` 상한 유지:** 착지 전 공중 `C` 입력 횟수 상한을 엄격히 유지하여 과거 "점프 C 무제한" 버그가 절대 재발하지 않도록 합니다.
+- **자동 검수 & 육안 검수:** `tests/verify_combo_extension.gd` 및 `tests/verify_jungwon_combo_profile.gd` 생성 즉시 납품 관문에 편입(콤보당 연장기 1회, 2회차 무효, 헛침 재점프 불가, `VV` 공중/바운드 탈출·MP 부족 차단, 공중 `C` 상한, 퍼즈 무한 콤보 불가, 기본 모델 회귀 0건, 양면 밸런스 검증). 연장/탈출 순간 연속 프레임 육안 검수 및 §7 애니 VFX 기준 충족 필수.
+
+## 10. 넷코드 관문 & 서버 보안 (2026-12-03 CEO 지시 · 릴레이 1100 / 1301)
+- **최우선 순위:** 멀티플레이 랙 해소는 **정예 6인 모션·피격 품질과 공동 최우선 과제**입니다.
+- **지연 재현 자동 검수 (`tests/verify_netcode_latency.gd`):** 납품 관문 QA 목록에 편입(`run_qa_parallel.ps1` 단독 실행). 로컬 릴레이(`relay_server/server.mjs`) + 지연 프록시(`tools/latency_proxy.mjs`)에 **지연 100ms / 150ms + 지터 ±30ms + 패킷 손실 2%**를 주입하여 방장·참가자 각각의 ① 내 키 입력→화면 반응 시간, ② 상대 캐릭터 러버밴딩 횟수, ③ 타격 판정 불일치 횟수를 계측·검증하고 납품 보고서에 전/후 수치를 솔직히 공개합니다.
+- **서버 이전 전략 (2026-12-03 13:01 최종 확정):**
+  - **1순위 확정:** **AWS Lightsail 서울(`ap-northeast-2`, 한국 5~15ms, 신규 3개월 무료 / 월 `$5`, AWS Budgets 월 `$10` 알림 설정 필수)**. 오라클 오사카 시도는 중단합니다. Render 서버는 이전 안정화 전까지 백업 유지.
+  - **장기 0원화 감시 (`0 9,21 * * *` daemon cron):** 공개 웹 검색(`search_web` 전용, 자동 가입·봇·CAPTCHA 우회 절대 금지)으로 Oracle Cloud Always Free 한국(서울/춘천) 리전 재오픈 동향을 일 2회 감시하고, 재오픈 확인 시 텔레그램·납품 보고서 표지로 즉시 보고합니다.
+- **비밀정보·개인정보 저장소 외부 보관 원칙:**
+  - 서버 SSH 키, 접속 크리덴셜, `.env` 파일은 **반드시 저장소 외부(`%USERPROFILE%\` / `~/`)**에만 두고 **절대 Git 커밋·웹 배포하지 않습니다.**
+  - 클라우드 가입의 이메일·주소·전화·카드 결제 정보는 대표님이 직접 입력하며 에이전트는 절대 대리 입력하지 않습니다. 서버 이전이 대표님 입력 대기 상태라면 납품 보고서 표지에 필요한 행동 1줄을 명확히 표시합니다.

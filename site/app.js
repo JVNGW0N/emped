@@ -3197,10 +3197,77 @@
     renderWeek();
   }
 
+  async function loadLearningPreviewData() {
+    if (window.location.protocol === 'file:') {
+      return null;
+    }
+    try {
+      const res = await fetch('./data/learning.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      if (!json || !Array.isArray(json.items) || !json.items.length) return null;
+      return json;
+    } catch (err) {
+      console.warn('[EMPED] Learning hub preview using static fallback cards:', err);
+      return null;
+    }
+  }
+
+  function renderLearningPreview(learningData) {
+    const gridEl = document.getElementById('learning-preview-grid');
+    if (!gridEl || !learningData || !Array.isArray(learningData.items) || !learningData.items.length) return;
+
+    const latestHanjum = learningData.items.find((it) => it.category === 'hanjum');
+    const latestPapers = learningData.items.filter((it) => it.category === 'paper').slice(0, 2);
+    const featured = [];
+    if (latestHanjum) featured.push(latestHanjum);
+    latestPapers.forEach((p) => {
+      if (featured.length < 3) featured.push(p);
+    });
+    learningData.items.forEach((it) => {
+      if (featured.length < 3 && !featured.includes(it)) featured.push(it);
+    });
+
+    const resolveThumb = (src) => {
+      if (!src) return '';
+      if (src.startsWith('./assets/')) return `./learning/${src.slice(2)}`;
+      if (src.startsWith('../assets/')) return `./${src.slice(3)}`;
+      return src;
+    };
+
+    gridEl.innerHTML = featured
+      .map((item) => {
+        const isPaper = item.category === 'paper';
+        const thumbSrc = resolveThumb(item.cover_image);
+        const slideCount = Array.isArray(item.slides) ? item.slides.length : 0;
+        return `
+          <article class="learning-preview-card${isPaper ? ' is-paper' : ''}">
+            <div class="learning-preview-top mono">
+              <span class="learning-preview-badge">${escapeHtmlDelivery(item.badge)}</span>
+              <span>${escapeHtmlDelivery(item.date)} · ${slideCount}장 · ${escapeHtmlDelivery(item.read_minutes || 3)}분 컷</span>
+            </div>
+            ${
+              thumbSrc
+                ? `<a class="learning-preview-thumb" href="./learning/deck.html?id=${encodeURIComponent(item.id)}" aria-label="${escapeHtmlDelivery(item.title)}">
+                    <img src="${escapeHtmlDelivery(thumbSrc)}" alt="${escapeHtmlDelivery(item.cover_alt || item.title)}" loading="lazy" width="1280" height="720" />
+                  </a>`
+                : ''
+            }
+            <div class="learning-preview-body">
+              <h3><a href="./learning/deck.html?id=${encodeURIComponent(item.id)}">${escapeHtmlDelivery(item.title)}</a></h3>
+              <p>${escapeHtmlDelivery(item.why_know || item.subtitle || '')}</p>
+              <a class="learning-preview-link mono" href="./learning/deck.html?id=${encodeURIComponent(item.id)}">3분 슬라이드 보기 →</a>
+            </div>
+          </article>
+        `;
+      })
+      .join('');
+  }
+
   function setupScrollSpy() {
     const progressBar = document.getElementById('scroll-progress-bar');
     const navLinks = Array.from(document.querySelectorAll('.site-nav a[data-section]'));
-    const targets = ['overview', 'deliveries', 'office', 'gallery', 'changelog', 'controls']
+    const targets = ['overview', 'deliveries', 'learning', 'office', 'gallery', 'changelog', 'controls']
       .map((id) => ({ id, el: document.getElementById(id) }))
       .filter((t) => t.el);
 
@@ -3251,6 +3318,9 @@
 
     const deliveryData = await loadDeliveryData();
     renderDeliveryCalendar(deliveryData);
+
+    const learningData = await loadLearningPreviewData();
+    renderLearningPreview(learningData);
 
     // Default active desk: #0 총괄디렉터
     selectDesk('0');
