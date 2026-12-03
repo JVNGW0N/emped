@@ -91,3 +91,18 @@
     5. `paper-b2-rollback-seoul` — *Latency Compensation Survey* (Liu et al., **WPI**, ***ACM Computing Surveys* 2022**, DOI `10.1145/3519023`) & 보조 *CoGrid/MUG GGPO* (`[미심사 프리프린트 · CMU]`, `arXiv:2604.15044`) · 원문 **WPI Figs. 3 & 11 + CMU Fig. 3** 추출·주석 + **AWS Lightsail 서울 `8.90ms`(vs 싱가포르 `91.30ms`, 10.3배 단축)** · `#11` 1프레임 예측(`17.3ms`)·리와인드(`0/20` 미스) 실측 연결 *(기존 `paper-2022-latency-rollback` 계승·강화)*
     6. `paper-b3-gamefeel` — *Designing Game Feel* (Pichlmair & Johansen, **ITU Copenhagen**, ***IEEE ToG* 2022**, `arXiv:2011.09201`) & *What Features Influence Impact Feel?* (Lin et al., **CUHK-SZ & HKUST-GZ**, **IEEE GEM 2022**, `arXiv:2208.06155`) · 원문 **Table II & Fig. 3 + Figs. 1-2 & Table I** 추출·주석 + **EMPED `#6` 애니 VFX 등급제(C등급 21종 OFF)** 연결
 - **후속 핸드오프:** `[EDU-4] 편집국`은 `site/learning/papers/decks.json`을 `site/data/learning.json`에 병합하고 `paper-b1-contact-motion` / `paper-b2-rollback-seoul`로 기존 2편을 통합 승격하면 됩니다.
+
+---
+
+## ENTRY #06 — `[EDU-3 AX Paper Lab · B-4]` 키 다른 캐릭터에 274개 실모캡을 1초 만에 입히는 비밀: 모션 리타게팅 (`STATUS: PUBLISHED_IN_LEARNING_HUB`)
+- **발행일:** `2026-12-04 05:45 KST` · **교육 자료실 슬라이드:** `/studio/learning/deck.html?id=paper-b4-motion-retargeting` (`site/learning/papers/decks.json` + `site/data/learning.json` 동시 반영 완료) · **작성:** `[EDU-3] AX Paper Lab` & `[AX Team]`
+- **논문 원제:** *Skeleton-Aware Networks for Deep Motion Retargeting* *(기초 계보: Retargetting Motion to New Characters, Michael Gleicher, SIGGRAPH 1998, DOI `10.1145/280814.280820`)*
+- **저자 · 소속 · 학회:** Kfir Aberman, Peizhuo Li, Dani Lischinski, Olga Sorkine-Hornung, Daniel Cohen-Or, Baoquan Chen — **ETH Zurich · Tel-Aviv University · Hebrew University of Jerusalem · Peking University (CFCS)** (`2020`, ***ACM Transactions on Graphics* / SIGGRAPH 2020 정식 동료심사 채택**, Vol. 39, No. 4, Article 62)
+- **오픈액세스 링크:** https://arxiv.org/abs/2005.05732 (원본 PDF 외부 격리: `C:\dev\emped_videos\learning\papers_raw\2005.05732_skeleton_retargeting.pdf`)
+- **왜 우리가 이걸 알아야 하나:** 오늘 밤 HeroCraft에 탑재된 **Mixamo 274클립 실모캡(`2e666f8` · `17dbc8a`)** 을 날렵이·평범이·뚱이 3체형과 Phase 3 신규 모듈형 남/여 마네킹 전부에 1초 만에 돌려 쓰는 핵심 원리이기 때문이에요!
+- **5단계 요약 (대표님 눈높이 · 6장 슬라이드 3분 컷):**
+  1. **이 논문이 푼 문제 (일상 비유 — `analogy_b4_motion_retarget.svg`):** 185cm 선수의 펀치 동작을 관절 각도만 그대로 복붙하면 155cm 캐릭터는 발이 허공에 뜨고 통통한 캐릭터는 주먹이 자기 배를 뚫어 버리는 문제 → 옷 수선사처럼 체형에 맞게 자동 번역하는 **모션 리타게팅(Motion Retargeting)** 필요.
+  2. **논문 실제 원문 Figure 주석 2장 (`fig_b4_primal_skeleton_real.webp` Figs. 2–3 · `fig_b4_retargeting_compare_real.webp` Figs. 1 & 10):** 서로 뼈 개수가 달라도 중간 마디를 접어(스켈레탈 풀링) 하나의 **공통 표준 뼈대(Primal Skeleton)** 번역실로 모은 뒤, '어깨→팔꿈치→손목' 연결 순서를 지키는 뼈대 인식 신경망으로 목표 캐릭터에 깔끔히 복원.
+  3. **그래서 뭐가 좋아졌나 (`cmp_b4_retargeting_before_after.svg` · Table 2 실측):** 동일 구조 오차는 단순 각도 복사 `8.86 → 2.76`(**-68.8%**), 뼈 개수가 다른 이종 뼈대 오차는 기존 NKN `243 → 2.25`(**108배 안정**, CycleGAN `8.97` 대비 4배 정밀).
+  4. **HeroCraft에 쓰면 (`herocraft_b4_mixamo_real.webp` 실GPU 증거):** Godot **공용 인간형 뼈대 규격(`SkeletonProfileHumanoid`)** 1개로 Mixamo **274클립**을 통일하고 절차적 뼈 덮어쓰기를 `0%`로 차단 → 인게임 평범이 C-C-C/X-X 3연타(`66ms RTT` 2클라 본 회전 `109.5°~117.1°`, `[ART-AUDITOR]` `APPROVE`)와 신규 여성 마네킹 v3 돌려차기가 같은 274클립을 100% 공유.
+  5. **총괄에게 바로 쓸 지시어 1줄:** *"새 모듈형 남/여 마네킹으로 본선 바디를 교체할 때도 공용 인간형 뼈대 규격(SkeletonProfileHumanoid)과 Mixamo 274클립 실모캡을 100% 공유하고, 절차적 뼈 덮어쓰기 없이 실제 본 회전과 발 접지를 GPU 필름스트립으로 검수해 줘."*

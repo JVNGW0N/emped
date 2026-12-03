@@ -45,9 +45,9 @@ flowchart LR
 
 ---
 
-## 2. 2026-12-03~04 대참사 4대 교훈 사후 부검 & 영구 차단 규칙
+## 2. 2026-12-03~04 대참사 5대 교훈 사후 부검 & 영구 차단 규칙
 
-`2026-12-03`~`2026-12-04` 야간 공동창업자 실플레이(`68a2901` → `bd991ac` → `1ea15a2`)에서 반복 노출된 **4대 치명 사고**를 영구 재발 방지 규칙으로 명문화합니다. 아래 4개 항목은 모든 향후 개발 Wave에서 **예외 없이 자동 검사**됩니다.
+`2026-12-03`~`2026-12-04` 공동창업자 실플레이(`68a2901` → `bd991ac` → `1ea15a2`) 및 Wave 3.1 외부 감사(`51db66d`)에서 적발된 **5대 치명 사고**를 영구 재발 방지 규칙으로 명문화합니다. 아래 5개 항목은 모든 향후 개발 Wave에서 **예외 없이 자동 검사**됩니다.
 
 | # | 대참사 분류 | 실제 재현 사건 및 근본 원인 (`2026-12-03~04`) | 영구 차단 규칙 (Permanent Invariant) | 강제 검증 게이트 |
 | :-: | :--- | :--- | :--- | :--- |
@@ -55,6 +55,7 @@ flowchart LR
 | **2** | **상태 숫자 QA 맹점 vs 3D 본 이동량 · 2클라 RTT 실렌더 부재** | `bd991ac` 1차 핫픽스 당시 `motion_style != ""`, `atk_prog != 0.5` 같은 **내부 변수 숫자**만 assert하고 `PASS` 보고. 그러나 실제 게스트 화면에서는 스냅샷 도착 시 로컬 예측 콤보 와이프·무기/VFX 누락으로 **캐릭터 모션이 안 보이거나 굳는 결함**이 그대로 남음. | 1. 내부 변수·딕셔너리 문자열·클립 수 같은 **상태 숫자만 보고 `PASS` 선언 영구 금지**.<br>2. 모든 모션·전투·넷코드 수정은 **2-월드 실 RTT 릴레이 환경**에서 `Skeleton3D` 팔/다리 본 회전량 델타(`> 15°`) 및 누적 3D 본 이동량(`>= 0.38m`)을 실측 assert.<br>3. 호스트 화면 vs 게스트 화면 **Forward+ 실GPU 연속 프레임 PNG**를 나란히 캡처해 `read_file`로 직접 육안 검수. | [verify_guest_motion_and_net_sync.gd](../../tests/verify_guest_motion_and_net_sync.gd) (`GM-05` 2-월드 RTT 3D 본 이동량) + `tests/verify_host_guest_visual_motion.gd` + Forward+ PNG 육안 검수 증거 첨부. |
 | **3** | **인간 연타(Rapid Mash) · `X` 단타(`60~120ms`) 미검증** | 깨끗한 고정 간격 시뮬레이션만 테스트했다가, 실플레이에서 인간이 `C`/`X`를 빠르게 연타할 때 선딜(windup) 중 콤보 버퍼 유실 + **`60~120ms` 짧은 `X` 단타가 `"x_charge"`(차지 홀드)로 오인**되어 게스트 캐릭터가 공격을 못 하고 굳어버리는 치명 결함 노출(`1ea15a2`에서 `GUEST_X_CHARGE_HOLD_SEC = 0.135s`로 분리 해결). | 1. 모든 전투 패치는 **적대적 인간 입력 퍼징**(연타·초단타·홀드·지연 입력·동시입력)을 반드시 통과.<br>2. **`X` 단타(`60~120ms`) vs `X` 차지 홀드(`>= 150ms`)** 를 호스트·게스트 양쪽에서 명확히 분리 검증.<br>3. 가드·끊어치기·대응 프레임은 **인간 평균 반응 여유 `~300ms`** 기준으로 설계해 중도 가드 심리전 성립을 보장. | `tests/verify_combat_fuzzing.gd` (`C` 20연타 · `X` 20연타 · `X` 단타 `chg=0` · `X` 홀드 · `1.3s` 대기 뉴트럴 리셋 · `F` 연타 · 무작위 퍼징). |
 | **4** | **`C-C-C` 13연타 무한루프 & 느슨한 커맨드 매칭 (`CCCCCCCC X`)** | 구 코드 위에 3체형 코드를 덧칠하면서 `c4` 다운 누락 + `% c_chain.size()` 순환 + 막타 캔슬 미차단 + `0.44s` 자동 버퍼 + IPS `>= 12` Off-by-one이 겹쳐 **정확히 13연타 무한루프** 발생. 동시에 `_combo_step >= 1` 느슨한 분기 조건으로 `CCCCCCCC X`에서도 `cx_branch`가 발동하고 날렵이/평범이에 구형 공용 `F` 잡기가 잔존. | 1. 모든 기본 체인 막타(`C3`·`X2`)에 **체인 종료 플래그(`chain_finisher`) + 버퍼 폐기 + 다운 피니시** 강제(모듈로 `%` 무한 순환 영구 금지).<br>2. **`cx_allowed_steps` 엄격 화이트리스트 + 중립 타임아웃**으로 지정 커맨드 외 **창작 콤보 `0%`** 보장.<br>3. IPS는 `next_combo_hits` 기준으로 `12타` 초과 영구 차단.<br>4. 레거시 코드 위 덧칠 금지 — 클린 베이스 정리·격리 선행. | [verify_combat_command_strictness.gd](../../tests/verify_combat_command_strictness.gd) (`6/6 PASS`: `C` 20연타 ≤3타 다운, `C→X`/`C→C→X` 엄격 매칭, `F` 잡기 차단, IPS ≤12타). |
+| **5** | **`has_method(...)` 메서드명 오타 Dead Code 불발 (`51db66d`)** | Wave 3.1(`51db66d`) PVE 1클릭 비주얼 치환 시 `scripts/main.gd:1432,1447`에서 존재하지 않는 `sd_rig.has_method("apply_body_morph")` / `apply_body_morph(vis_bm, vis_bw)`를 호출(실제 시그니처는 `scripts/sd_character_rig.gd:4470`의 `apply_body_morph_visuals(body_id, held_item_visual, weapon_id)` 3인자). `has_method()`가 에러 없이 `false`를 반환하며 **100% Dead Code 불발**되었고, 헤드리스 31/31은 통과했으나 `[ART-AUDITOR]` 실GPU 캡처에서 구형 부착물 누출이 즉시 적발됨. | 1. **`has_method()`·`call()`·`connect()` 작성 전 대상 파일에서 `func <name>(` 실제 시그니처·인자 수·타입 직접 `grep` 대조 의무화**.<br>2. `has_method()` 분기는 "호출이 실제 실행되어 대상 상태/노드가 기대값으로 치환되었는지"를 검증하는 **사후 상태 assert** 없이 통과 인정 금지.<br>3. 외형·장비·VFX 변경은 **Forward+ 실GPU 렌더링 캡처를 `read_file`로 직접 육안 대조**해 화면 픽셀 반영을 입증. | 대상 클래스 `grep` 시그니처 대조 로그 + 사후 상태(구형 부착물 `0건`) 헤드리스 assert + Forward+ 실GPU 캡처 `read_file` 육안 검수 증거. |
 
 ---
 
@@ -95,11 +96,12 @@ flowchart LR
 3. [저장소 청결] 임시 캡처 스크립트·PNG·로그·캐시는 절대 C:\dev\emped\ 안에 남기지 말고 네 세션 scratch/ 폴더에만 저장할 것.
 4. [PowerShell 5.1 / Python] 명령어에 `&&` 사용 금지(`;` 사용 + $LASTEXITCODE 확인). Python 실행 전 `$env:PYTHONDONTWRITEBYTECODE='1'` 설정.
 5. [브랜드·IP·보안] 대외/UI/문서 브랜드는 `BioForge` × `HeroCraft` 단일 통일(타사 IP 0% · 외부 자동발행 0% · 미검증 외부 스크립트 실행 0%).
-6. [4대 대참사 영구 차단 Gate — 상태 숫자만 보고 PASS 선언 절대 금지!]
+6. [5대 대참사 영구 차단 Gate — 상태 숫자·에러 0건만 보고 PASS 선언 절대 금지!]
    - (캐시 함정) 웹 배포/셸 변경 시 `?v=<sha>_<HHmmss>` + 엔진 내부 `PCK:<sha>` 배지 일치 실증 필수.
    - (3D 실증) 모션·전투·넷코드 변경 시 변수 숫자만 보지 말고 2-월드 RTT `Skeleton3D` 본 회전량(`> 15°`)/이동량(`>= 0.38m`) assert + Forward+ PNG `read_file` 직접 육안 검수 필수.
    - (적대적 퍼징) 인간 연타(`C`/`X` 20연타)·`X` 단타(`60~120ms` vs 홀드 `>= 150ms`)·`1.3s` 대기 뉴트럴 리셋·`F` 잡기 연타·무작위 키 퍼징 검증 필수.
    - (루프/커맨드 차단) 체인 막타 `chain_finisher` 종료(무한 `%` 순환 금지) · `cx_allowed_steps` 엄격 매칭(창작 콤보 0%) · IPS `<= 12타` 준수.
+   - (동적 호출 Dead Code 차단) `has_method()`·`call()`·`connect()` 작성 전 대상 파일에서 `func <name>(` 실제 시그니처·인자 수/타입을 직접 `grep` 대조 + 호출 사후 상태 assert + 실GPU 렌더링 대조 의무!
 7. [직전 Wave 재발 주의 항목 (이번 Hook 자동 주입)]
    - (여기에 직전 감사/실플레이 리젝트 항목 1~3건 기재)
 8. [핀포인트 배정 스킬 (1~3개 상한 — Context Rot 방지)]
@@ -108,6 +110,67 @@ flowchart LR
 
 ---
 
-## 5. 변경 이력 (Changelog)
+## 5. 일일 Pre-Flight 실행 로그 (날짜별 누적)
 
+### 5.1 `2026-12-04 05:30 KST` — `12:30 KST` 개발 사이클 선행 주입 (`Wave 3.3`)
+
+- **실행 주체:** `[AX Team]` Pre-Flight Hook (`gemini-4-neon-xhigh`)
+- **직전 감사 원장 부검 대상 (`2026-12-04-0730`):**
+  - 외부 감사관 원장: `C:\dev\emped_ceo_relay\audit\2026-12-04-0730.json` (`commit: 51db66d`, `verdict: REJECT` [공식 루트 `/` HOLD], `preview_safe: true`, `p0_count: 0`, `p1_count: 2`, `p2_count: 0`)
+  - 독립 아트 감사관 원장: `C:\dev\emped_ceo_relay\art_audit\2026-12-04-0730-art.json` (`commit: 51db66d`, `overall_verdict: REJECT`, `mixamo_mocap_visual: APPROVE`, `emote_shop_camera_framing: APPROVE`, `modular_female_v3: REJECT`, `ip_purge: REJECT`)
+  - 직전 코드 핫픽스 커밋: `4993c68` (*Wave 3.2 — `main.gd:1432,1447` `apply_body_morph_visuals` 3인자 호출 수정 및 PVE/챌린지 80건 외부 IP 고유명사 치환; 실GPU 재검증 대기 중*)
+- **확보된 PASS 기준선 (회귀 금지):** Mixamo 274클립 실모캡·절차적 오버라이드 `0%` (`[ART-AUDITOR]` `APPROVE`), 66ms RTT 호스트/게스트 2클라 실본 회전(`75.9°~117.1°`), `.pck`/`.wasm`/`.js` 캐시 버스팅 + `PCK:<sha>` 배지(대괄호/비대괄호 양쪽 해소), 이모션 상점 카메라 프레이밍(`fov=36°`, `dist>=5.95`, `[ART-AUDITOR]` `APPROVE`), 31/31 병렬 QA `EXIT=0`, 보안/PII `0건`.
+
+#### A. 이번 사이클 핵심 부검 & 재발 방지 강제 체크리스트 (`2026-12-04 12:30 KST`)
+
+1. **[P0 재발방지 · 동적 호출 Dead Code 원천 봉쇄 — `has_method("apply_body_morph")` 오타 교훈]**
+   - **사건 요약:** Wave 3.1(`51db66d`)에서 `scripts/main.gd:1432,1447`이 존재하지 않는 `has_method("apply_body_morph")` / `apply_body_morph(vis_bm, vis_bw)`를 호출(실제 시그니처는 `scripts/sd_character_rig.gd:4470`의 `apply_body_morph_visuals(body_id: String, held_item_visual: Node3D = null, weapon_id: String = "bare_fist")`). 헤드리스 에러 0건으로 조용히 스킵(`false`)되면서 3체형 오리지널 외형 치환이 **0% 동작(Dead Code)** 했고, `[ART-AUDITOR]` 실GPU 캡처에서 타사 구형 부착물이 그대로 노출됨.
+   - **필수 강제 절차 (전 부서 예외 0건):**
+     - [ ] **① 시그니처 사전 `grep` 의무:** `has_method()`·`call()`·`call_deferred()`·`connect()`를 한 줄이라도 작성·수정하기 전에 대상 스크립트에서 `func <method_name>(` 선언부와 인자 개수·타입·기본값을 **직접 `grep`으로 대조**하고 보고서에 `파일:행번호` 증거를 기재할 것.
+     - [ ] **② 실행 사후 상태 Assert 의무:** `has_method()` 분기 통과 여부만 믿지 말고, 호출 직후 실제 기대 상태(예: 구형 부착 노드 자식 `0건`, 타깃 스켈레톤/메쉬 활성화)를 검증하는 단위 assert를 실행할 것.
+     - [ ] **③ 실GPU 렌더링 대조 의무:** 캐릭터·의상·무기·PVE 보스/적 외형·VFX 수정 시 반드시 **Forward+ 실GPU 렌더링 PNG를 캡처해 `read_file`로 직접 육안 대조**한 뒤에만 완료 보고할 것.
+
+2. **[트랙 1 · `#4 / #7 / #16` 여성 마네킹 v3 4대 룩뎁 마감 (6부문 `>= 8/10` → `[ART-AUDITOR]` 재심사 `APPROVE` 목표)]**
+   - 직전 점수(`2026-12-04-0730-art.json`): 해부학 `8` · 얼굴 `8` · 5손가락 `9` 통과 / **헤어 `6` · 의상 드레이프 `6` · 셀 룩뎁 `6`** 미달. 아래 **4대 결함(F1~F4)** 을 `blender-skills` 공법으로 100% 해소할 것:
+   - [ ] **F1 (단발 가발 백페이스 외곽선 파편화 & 귀 위 두피 빈틈):** `wig_02_twist_bob.glb` 얇은 데시메이트 헤어 카드 머티리얼의 백페이스 압출 `toon_outline` 두께를 제거/축소해 뒷머리·정수리 검푸른 톱니 폴리곤 파편(Z-fighting/outline bleed)을 `0건`으로 없애고, 좌측 귀 상단 옆머리 가닥 사이 갈색 두피 캡 빈틈을 밀착 보강할 것.
+   - [ ] **F2 (민소매 암홀 내피 돌출 & 앞목 계단 톱니/쇄골 얼룩):** `mannequin_female_base.glb` 파란 기본 상의 양쪽 암홀(겨드랑이) 아래로 삐져나오는 짙은 갈색 내피 메쉬 덩어리를 정리하고, 앞목 라운드 절단면 계단식 톱니·흰색 미세 삼각형 틈·좌측 쇄골 파란 얼룩을 매끄럽게 정돈할 것.
+   - [ ] **F3 (상완 서브메쉬 경계 노말 단절선):** `mannequin_torso` / `mannequin_upper_arms` / `mannequin_forearms` 분할 경계에 **Custom Split Normals `DataTransfer` (`POLYINTERP_NEAREST`)** 를 전사해 양팔 상완 중앙의 뚜렷한 명암 단절 링을 `0건`으로 제거할 것.
+   - [ ] **F4 (운동화 발목 림 클리핑):** Mixamo `Roundhouse_Kick` 지지발(왼발) 스니커즈 발목 상단 테두리에 미세 관통되는 흰색 톱니 삼각형을 정리해 극한 킥 포즈에서도 발목 클리핑 `0%`를 달성할 것.
+   - [ ] **제출 게이트:** `py tools/char_pipeline_scaffold.py validate-glb` (`EXIT=0`, `>=3,500 verts`, 양손 30관절 5손가락 유지) + `tests/verify_modular_avatar.gd` (`100/100 PASS`) + **6앵글(정/측/후/얼굴근접/Mixamo Lead_Jab/Roundhouse_Kick) Forward+ PNG 육안 검수** 후 독립 `[ART-AUDITOR]` 재제출.
+
+3. **[트랙 2 · `#4 / #7 / #1` Phase 3 모듈형 아바타 본선 바디 교체 파일럿 (`P1-01` 해소 경로)]**
+   - [ ] 본선 파이터·로비 포디움·이모션 상점 프리뷰의 구형 `base_fighter.glb`(무손가락 통주먹·평면 안면·허리 부양 벨트 링·뚱이 스케일 기형 — `AUTO_REJECT_01/03/04/06`) 교체 파일럿 경로를 `ModularAvatarAssembler` + `SkeletonProfileHumanoid` + Mixamo 274클립 공유 재생으로 검증할 것.
+   - [ ] 기존 `SDCharacterRig`↔`ModularAvatarAssembler` 연결부 모든 메서드 호출(`has_method` 포함)을 대상 스크립트 시그니처와 **100% `grep` 대조**하고, `C-C-C`/`X-X`/`C-C-X` 실모캡 본 회전(`> 15°`)·발 접지(`y ≈ 0`)·이모션 상점 프레이밍(`fov=36°`, `dist>=5.95`) 무회귀를 Forward+ PNG로 실증할 것.
+
+4. **[트랙 3 · `#2 / #11 / 감사관` Wave 3.2 `4993c68` 실GPU 재검증 & PVE 연쇄 누출 완전 차단 (`P1-02` 종결)]**
+   - [ ] `4993c68`에서 수정된 `scripts/main.gd:1432,1447` `apply_body_morph_visuals(vis_bm, ai_f.held_item_visual, vis_bw)`가 실제 런타임에서 `true` 분기로 실행되어 **Ch.1 W1 / Ch.2 W2 / Ch.2 W4 / Ch.3 W4 4개 웨이브** Forward+ 실GPU 캡처에서 구형 타사 크로스오버 모자·망토·입검·구름 부착물이 **100% 0건**임을 픽셀 단위로 재확인할 것.
+   - [ ] **연쇄 누출 추가 차단 확인 (미완료 잔여 항목!):** PVE 적/보스가 `equip_accessory(ac_id)` 기반 `body_morph_id == ""` 상태로 스폰될 때 **보스 2페이즈 광폭화(`main.gd:1772` → `try_activate_awakening()`) 및 적 각성 발동 시 구 IP 3D 각성 메쉬·컷인 및 `character_style_data.gd` IP 플로팅 기술명 콜아웃이 절대 노출되지 않도록** PVE 적 각성 폼을 `core_aura`로 강제하고 콜아웃을 100% 오리지널 명칭으로 정화했는지 코드 `grep` + 헤드리스 assert + 실GPU 캡처로 최종 검증할 것.
+   - [ ] `scripts/pve_manager.gd` · `scripts/challenge/challenge_campaign_data.gd` · `scripts/challenge/challenge_boss_patterns.gd` + `scripts/character_style_data.gd` 화면 노출 문자열에서 잔여 외부 IP 고유명사 **`0건`** 재스캔 확인.
+
+#### B. `2026-12-04 12:30 KST` 개발 워커 브리프 최상단 즉시 주입 블록 (Copy-Paste Ready)
+
+```markdown
+[AX Pre-Flight 재발 방지 강제 가드레일 — 2026-12-04 12:30 KST 사이클 (Wave 3.3)]
+※ 정본 근거: docs/ax/AX_PREFLIGHT_HOOK.md §5.1 (05:30 KST 자동 Hook 갱신 · 직전 감사 2026-12-04-0730 반영)
+
+1. [작업 경계] 작업 디렉토리는 C:\dev\emped 고정. git commit / git push / deploy_web.ps1 단독 실행 금지(#0 총괄디렉터 일괄 통합 커밋).
+2. [배타적 소유 파일] 브리프에 지정된 소유 파일 외 단 1바이트도 수정·생성·삭제 금지! 신규 미등록 .md 무단 생성 금지(기존 CANONICAL_MASTER 날짜별 누적).
+3. [저장소 청결] 임시 캡처 스크립트·PNG·로그·캐시는 절대 C:\dev\emped\ 안에 남기지 말고 네 세션 scratch/ 폴더에만 저장할 것.
+4. [PowerShell 5.1 / Python] 명령어에 `&&` 사용 금지(`;` 사용 + $LASTEXITCODE 확인). Python 실행 전 `$env:PYTHONDONTWRITEBYTECODE='1'` 설정.
+5. [브랜드·IP·보안] 대외/UI/문서 브랜드는 `BioForge` × `HeroCraft` 단일 통일(타사 IP명·외부 자동발행·PII 0%).
+6. [치명 재발 차단 — 동적 호출 Dead Code 원천 금지 (`51db66d` `has_method("apply_body_morph")` 교훈)]
+   - `has_method()`·`call()`·`connect()` 작성 전 대상 파일에서 `func <method_name>(` 실제 시그니처와 인자 개수/타입을 반드시 `grep` 대조해 파일:행번호를 보고할 것!
+   - "헤드리스 에러 0건"만으로 PASS 선언 절대 금지 — 호출 사후 상태 assert + Forward+ 실GPU 캡처 `read_file` 육안 대조를 반드시 첨부할 것!
+7. [2026-12-04 12:30 트랙별 필수 검문 항목]
+   - (#4/#7/#16 여성 마네킹 v3 마감): F1 단발 가발 백페이스 외곽선 파편 제거 & 좌측 귀 위 두피 빈틈 밀폐 · F2 파란 상의 암홀 갈색 내피 돌출 & 앞목 계단 톱니/쇄골 얼룩 정리 · F3 상완 경계 Custom Split Normals DataTransfer 전사 · F4 킥 지지발 운동화 발목 흰 톱니 클리핑 제거 + 6앵글 Forward+ 육안 검수.
+   - (#4/#7/#1 Phase 3 본선 바디 파일럿): 구형 `base_fighter.glb` 대체 시 `ModularAvatarAssembler` + `SkeletonProfileHumanoid` + Mixamo 274클립 공유 재생 + 본 회전(>15°)/발 접지/상점 프레이밍 무회귀 실GPU 검수.
+   - (#2/#11/감사관 Wave 3.2 `4993c68` 재검증): `main.gd:1432,1447` `apply_body_morph_visuals` 실제 실행 확인(Ch.1 W1 / Ch.2 W2 / Ch.2 W4 / Ch.3 W4 4개 웨이브 실GPU 캡처 구형 부착물 0건) + PVE 보스 2페이즈/적 각성(`main.gd:1772`) `core_aura` 강제 & 플로팅 콜아웃 오리지널 정화 확인.
+8. [기존 4대 영구 Gate 유지] `.pck` 캐시 버스팅(`PCK:<sha>` 일치) · 2-월드 RTT 본 회전(>15°)/이동(>=0.38m) · 적대적 퍼징(`X` 단타 60~120ms vs 홀드 >=150ms) · `C-C-C` 막타 종료 & 창작 콤보 0% · `py tools/doc_guardian.py` `EXIT=0`.
+```
+
+---
+
+## 6. 변경 이력 (Changelog)
+
+- **`2026-12-04 05:30 KST` (`v1.1` 일일 Hook 로그 누적):** `2026-12-04-0730` 외부 감사 2종(`audit/2026-12-04-0730.json`, `art_audit/2026-12-04-0730-art.json`) 및 Wave 3.2(`4993c68`) 부검 완료. **5번째 영구 차단 규칙(`has_method()` 메서드명 오타 Dead Code 원천 봉쇄 — 실제 시그니처 `grep` + 사후 상태 assert + 실GPU 렌더링 대조 의무)** 을 §2·§4에 편입하고, §5.1 **`2026-12-04 12:30 KST` 개발 사이클 선행 주입 체크리스트**(여성 마네킹 v3 4대 룩뎁 F1~F4 마감 · Phase 3 본선 바디 교체 파일럿 · Wave 3.2 `4993c68` 실GPU 재검증 및 PVE 각성/콜아웃 연쇄 누출 차단) 및 즉시 주입 Copy-Paste 블록 누적.
 - **`2026-12-04` (`v1.0` 정본 신설):** 공동대표 `2026-12-03 23:46 KST` P0 총지시서 §1에 따라 `[AX Team]` Pre-Flight Hook 영구 프로토콜 정본 신설. 매일 `05:30 / 18:00 KST` 개발 선행 자동 Hook 4단계 절차, `2026-12-03~04` 대참사 4대 교훈(① `.pck` 캐시 함정 ② 상태 숫자 QA 맹점 vs 3D 본 이동량/2클라 RTT 실렌더 ③ 인간 연타·`X` 단타 미검증 ④ `C-C-C` 13연타 무한루프·커맨드 느슨 매칭) 영구 차단 규칙, 부서별 Pre-Flight 관문, 매 개발 워커 브리프 최상단 주입 표준 템플릿 확정 및 [DOCS_REGISTRY.md](../DOCS_REGISTRY.md) §7 `CANONICAL_MASTER` 등재 완료.
