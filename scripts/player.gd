@@ -20,6 +20,10 @@ var _xc_pending_timer: float = 0.0
 var _xc_pending_aim: bool = false
 var _xc_pending_strong_released: bool = false
 var _charge_started_via_input: bool = false
+var touch_move_vec: Vector2 = Vector2.ZERO
+var touch_dash_held: bool = false
+var touch_guard_held: bool = false
+var _touch_strong_held: bool = false
 var _net_queued_acts: Array[String] = []
 var _net_send_accum: float = 0.0
 
@@ -51,7 +55,134 @@ func _clear_combat_timers() -> void:
 	_xc_pending_aim = false
 	_xc_pending_strong_released = false
 	_charge_started_via_input = false
+	_touch_strong_held = false
 	_net_queued_acts.clear()
+
+func touch_release_all() -> void:
+	touch_move_vec = Vector2.ZERO
+	touch_dash_held = false
+	touch_guard_held = false
+	if _touch_strong_held:
+		_touch_strong_held = false
+		if state == State.CHARGING:
+			release_charge_strong()
+	if state == State.GUARD and not _is_xc_chord_held():
+		try_guard(false)
+
+func touch_set_joystick(vec: Vector2, dash_active: bool) -> void:
+	touch_move_vec = vec
+	var prev_d := touch_dash_held
+	touch_dash_held = dash_active and vec.length_squared() > 0.04
+	if touch_dash_held and not prev_d and not is_dead_or_respawning and not input_blocked:
+		_dash_grace_timer = DASH_RELEASE_GRACE
+		if net_client_puppet:
+			_queue_net_act("dash")
+		else:
+			start_dash()
+
+func touch_set_dash(held: bool) -> void:
+	var prev_d := touch_dash_held
+	touch_dash_held = held
+	if held and not prev_d and not is_dead_or_respawning and not input_blocked:
+		_dash_grace_timer = DASH_RELEASE_GRACE
+		if net_client_puppet:
+			_queue_net_act("dash")
+		else:
+			start_dash()
+
+func touch_press_weak() -> void:
+	if is_dead_or_respawning or input_blocked:
+		return
+	if net_client_puppet:
+		_queue_net_act("c")
+	else:
+		try_weak_attack()
+
+func touch_set_strong(held: bool) -> void:
+	if is_dead_or_respawning or input_blocked:
+		_touch_strong_held = false
+		return
+	if held:
+		_touch_strong_held = true
+		if net_client_puppet:
+			_queue_net_act("x_charge")
+			return
+		if _guard_counter_timer > 0.0 and _has_enough_mp(_get_guard_counter_cost()) and state in [State.GUARD, State.IDLE, State.MOVE]:
+			try_strong_attack()
+		elif can_start_charge_strong():
+			_charge_started_via_input = false
+			start_charge_strong()
+		else:
+			try_strong_attack()
+	else:
+		_touch_strong_held = false
+		if net_client_puppet:
+			_queue_net_act("x_rel")
+			return
+		if state == State.CHARGING:
+			release_charge_strong()
+
+func touch_press_jump() -> void:
+	if is_dead_or_respawning or input_blocked:
+		return
+	if net_client_puppet:
+		_queue_net_act("jump")
+	else:
+		try_jump()
+
+func touch_set_guard(held: bool) -> void:
+	touch_guard_held = held
+	if is_dead_or_respawning or input_blocked:
+		return
+	if net_client_puppet:
+		if held:
+			_queue_net_act("guard_on")
+		return
+	if held:
+		if state == State.GUARD and _guard_counter_timer > 0.0:
+			try_guard_counter()
+		elif not _is_airborne_now() and state in [State.IDLE, State.MOVE, State.BRAKE]:
+			try_guard(true)
+	elif state == State.GUARD and not _is_xc_chord_held():
+		try_guard(false)
+
+func touch_press_grab() -> void:
+	if is_dead_or_respawning or input_blocked:
+		return
+	if net_client_puppet:
+		_queue_net_act("grab")
+	else:
+		try_grab()
+
+func touch_press_skill(slot: String) -> void:
+	if is_dead_or_respawning or input_blocked:
+		return
+	if net_client_puppet:
+		if slot == "zc":
+			_queue_net_act("aim_c")
+		elif slot == "zx":
+			_queue_net_act("aim_x")
+		else:
+			_queue_net_act("special")
+		return
+	# Mobile 1-tap skills: gently orient toward nearest enemy (same as tapping Z+C / Z+X / Z+XC on keyboard!)
+	var near_t := _find_nearest_enemy(12.0)
+	if is_instance_valid(near_t) and not near_t.is_dead_or_respawning:
+		var to_n := near_t.global_position - global_position
+		to_n.y = 0.0
+		if to_n.length_squared() > 0.01:
+			facing_dir = to_n.normalized()
+			_update_visual_facing()
+		_aim_locked_target = near_t
+		aim_cursor_pos = near_t.global_position
+		_aim_was_active = true
+	match slot:
+		"zc":
+			try_aim_weak()
+		"zx":
+			try_aim_strong()
+		_:
+			try_special_skill()
 
 func _is_xc_chord_held() -> bool:
 	return Input.is_action_pressed("attack_weak") and Input.is_action_pressed("attack_strong")
@@ -418,7 +549,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			if state != State.CHARGING:
 				_charge_started_via_input = false
-			elif _charge_started_via_input and not Input.is_action_pressed("attack_strong") and not _is_xc_chord_held():
+			elif _charge_started_via_input and not Input.is_action_pressed("attack_strong") and not _is_xc_chord_held() and not _touch_strong_held:
 				_charge_started_via_input = false
 				release_charge_strong()
 			if _is_guard_held():
@@ -443,8 +574,8 @@ func _physics_process(delta: float) -> void:
 func _get_desired_move_vector() -> Vector3:
 	if input_blocked:
 		return Vector3.ZERO
-	var x := Input.get_axis("move_left", "move_right")
-	var z := Input.get_axis("move_up", "move_down")
+	var x := Input.get_axis("move_left", "move_right") + touch_move_vec.x
+	var z := Input.get_axis("move_up", "move_down") + touch_move_vec.y
 	if not (is_finite(x) and is_finite(z)):
 		return Vector3.ZERO
 	var dir := Vector3(x, 0.0, z)
@@ -458,7 +589,7 @@ func _is_aiming() -> bool:
 func _is_dash_held() -> bool:
 	if input_blocked or _is_aim_held():
 		return false
-	var dash_intent := Input.is_action_pressed("dash") or _double_tap_dash_active
+	var dash_intent := Input.is_action_pressed("dash") or _double_tap_dash_active or touch_dash_held
 	if not dash_intent:
 		return false
 	if _get_desired_move_vector().length_squared() > 0.01:
@@ -469,5 +600,5 @@ func _is_dash_held() -> bool:
 func _is_guard_held() -> bool:
 	if input_blocked:
 		return false
-	var grounded := _is_client_grounded() if net_client_puppet else is_on_floor()
-	return grounded and not _is_aim_held() and not (state in [State.DASH, State.BRAKE]) and _is_xc_chord_held()
+	var grounded := _is_client_grounded() if net_client_puppet else (not _is_airborne_now())
+	return grounded and not _is_aim_held() and not (state in [State.DASH, State.BRAKE]) and (_is_xc_chord_held() or touch_guard_held)

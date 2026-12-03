@@ -236,6 +236,7 @@ var _acc_head_attach: Node3D = null
 var _last_attack_style: String = ""
 var _last_phase: String = ""
 var _hit_snap_pending: bool = false
+var _hit_alt_sign: float = 1.0
 var _anim_player: AnimationPlayer = null
 
 func _init() -> void:
@@ -319,6 +320,7 @@ func bind_skeleton(skel: Skeleton3D) -> void:
 
 func notify_hit_reaction() -> void:
 	_hit_snap_pending = true
+	_hit_alt_sign = -_hit_alt_sign
 
 static func normalize_hit_kind(kind: String) -> String:
 	if kind == "":
@@ -1462,83 +1464,93 @@ func _eval_hit_reaction(
 ) -> void:
 	var amp: float = clampf(intensity, 0.4, 2.0)
 	var d: Vector3 = dir.normalized() if dir.length_squared() > 0.001 else Vector3(0.0, 0.0, -1.0)
-	if _hit_snap_pending or progress < 0.15:
+	if _hit_snap_pending:
 		out_instant_snap = true
 		_hit_snap_pending = false
-	out_blend_speed = 28.0
+	out_blend_speed = 36.0
 
 	var impulse: float = sin(clampf(progress, 0.0, 1.0) * PI)
-	var snap_decay: float = pow(1.0 - clampf(progress, 0.0, 1.0), 0.75)
+	var shake_x: float = sin(t * 72.0) * 0.028 * clampf(1.0 - progress * 2.2, 0.0, 1.0)
+	var alt: float = _hit_alt_sign
 
 	match kind:
 		"light":
-			# GetAmped crisp standing slap-flinch: grounded stance, sharp asymmetric upper-torso snap-twist & arm whip so > < face pops cleanly!
-			var whiplash: float = clampf((1.0 if progress < 0.38 else 1.0 - (progress - 0.38) / 0.62) * amp, 0.0, 1.15)
-			out_body_pos = Vector3(d.x * 0.06 * whiplash, 0.0, d.z * 0.06 * whiplash)
-			out_body_rot = Vector3(-0.08 * whiplash, -0.22 * whiplash, -d.x * 0.06 * whiplash)
-			out_body_scale = Vector3(1.0 + 0.04 * whiplash, 1.0 - 0.04 * whiplash, 1.0 + 0.04 * whiplash)
-			_tgt_hips_y_offset = -0.02 * whiplash
-			_tgt_hips = Vector3(-0.04 * whiplash, -0.10 * whiplash, 0.04 * whiplash)
-			_tgt_spine = Vector3(-0.16 * whiplash, 0.34 * whiplash, -0.14 * whiplash)
-			# Chin lifted slightly toward quarter-view camera so > < wince pops even under Luffy's straw hat!
-			_tgt_head = Vector3(-0.16 * whiplash, 0.24 * whiplash, 0.16 * whiplash)
-			# Asymmetric boxing-recoil flinch arms: right arm snaps back-bent (NO stiff sideways T-pose!), left arm shields chest
-			_tgt_sh_r = Vector3(0.0, -0.10, 0.08)
-			_tgt_ua_r = Vector3(0.14, -0.22, 0.42)
-			_tgt_fa_r = Vector3(0.0, 1.38, 0.0)
-			_tgt_sh_l = Vector3(0.0, 0.14, 0.08)
-			_tgt_ua_l = Vector3(0.22, -0.82, -0.44)
-			_tgt_fa_l = Vector3(0.0, -1.42, 0.0)
-			# Grounded braced legs (ZERO floor clipping!)
-			_tgt_th_l = Vector3(-0.18 * whiplash, 0.0, 0.10)
-			_tgt_sn_l = Vector3(0.32 * whiplash, 0.0, 0.0)
-			_tgt_ft_l = Vector3(-0.14 * whiplash, 0.0, 0.0)
-			_tgt_th_r = Vector3(-0.14 * whiplash, 0.0, -0.10)
-			_tgt_sn_r = Vector3(0.26 * whiplash, 0.0, 0.0)
-			_tgt_ft_r = Vector3(-0.12 * whiplash, 0.0, 0.0)
-			_tw_hips = 0.78
-			_tw_spine = 0.90
-			_tw_head = 0.94
-			_tw_arm_r = 0.86 * clampf(whiplash, 0.40, 1.0)
-			_tw_arm_l = 0.82 * clampf(whiplash, 0.40, 1.0)
-			_tw_leg_l = 0.70
-			_tw_leg_r = 0.70
+			# Fighting-game crisp alternating L/R jaw-whiplash recoil (Lost Saga / Guilty Gear clarity from 30m quarter-view!)
+			var whiplash: float = clampf((1.0 if progress < 0.42 else lerpf(1.0, 0.42, (progress - 0.42) / 0.58)) * amp, 0.0, 1.22)
+			out_body_pos = Vector3(d.x * 0.14 * whiplash + shake_x, 0.0, -0.22 * whiplash)
+			out_body_rot = Vector3(-0.34 * whiplash, -0.36 * alt * whiplash, -0.14 * alt * whiplash)
+			out_body_scale = Vector3(1.0 + 0.10 * whiplash, 1.0 - 0.11 * whiplash, 1.0 + 0.10 * whiplash)
+			_tgt_hips_y_offset = -0.10 * whiplash
+			_tgt_hips = Vector3(-0.14 * whiplash, -0.20 * alt * whiplash, 0.10 * alt * whiplash)
+			_tgt_spine = Vector3(-0.52 * whiplash, 0.50 * alt * whiplash, -0.22 * alt * whiplash)
+			# Dramatic head snap-back + jaw turn so rapid C1->C2->C3 visibly whips left-right-left!
+			_tgt_head = Vector3(-0.56 * whiplash, 0.38 * alt * whiplash, 0.26 * alt * whiplash)
+			# Dynamic flung recoil arms (lead arm whipped high-outward, off arm jolted defensively!)
+			if alt >= 0.0:
+				_tgt_sh_r = Vector3(0.0, -0.18, -0.22)
+				_tgt_ua_r = Vector3(-0.24, -0.48, -0.68)
+				_tgt_fa_r = Vector3(0.0, 0.92, 0.0)
+				_tgt_sh_l = Vector3(0.0, 0.20, 0.12)
+				_tgt_ua_l = Vector3(0.28, -0.92, -0.36)
+				_tgt_fa_l = Vector3(0.0, -1.56, 0.0)
+			else:
+				_tgt_sh_l = Vector3(0.0, 0.18, 0.22)
+				_tgt_ua_l = Vector3(-0.24, 0.48, 0.68)
+				_tgt_fa_l = Vector3(0.0, -0.92, 0.0)
+				_tgt_sh_r = Vector3(0.0, -0.20, -0.12)
+				_tgt_ua_r = Vector3(0.28, 0.92, 0.36)
+				_tgt_fa_r = Vector3(0.0, 1.56, 0.0)
+			# Deep braced knee buckle keeping boots cleanly planted
+			_tgt_th_l = Vector3(-0.44 * whiplash, 0.0, 0.14)
+			_tgt_sn_l = Vector3(0.82 * whiplash, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.36 * whiplash, 0.0, 0.0)
+			_tgt_th_r = Vector3(-0.36 * whiplash, 0.0, -0.14)
+			_tgt_sn_r = Vector3(0.70 * whiplash, 0.0, 0.0)
+			_tgt_ft_r = Vector3(-0.32 * whiplash, 0.0, 0.0)
+			_tw_hips = 0.92
+			_tw_spine = 0.98
+			_tw_head = 1.0
+			_tw_arm_r = 0.96
+			_tw_arm_l = 0.96
+			_tw_leg_l = 0.88
+			_tw_leg_r = 0.88
 
 		"kneel":
-			# GetAmped / Lost Saga Dizzy Groggy Stagger: BOTH feet cleanly on floor (ZERO clip!), upright wobbly sway with head tilted UP so @ @ spiral eyes & sweat drop pop from quarter-view!
-			var k_hold: float = 1.0 if progress < 0.78 else clampf(1.0 - (progress - 0.78) / 0.22, 0.18, 1.0)
-			var dizzy_w: float = sin(t * 7.8) * 0.14 * k_hold
-			var dizzy_c: float = cos(t * 7.8) * 0.10 * k_hold
-			out_body_pos = Vector3(dizzy_w * 0.26, 0.0, d.z * 0.06 * k_hold)
-			out_body_rot = Vector3(0.0, dizzy_c * 0.65, dizzy_w * 0.75)
-			out_body_scale = Vector3(1.03, 0.97, 1.03)
-			# Only -0.04m hip drop paired with symmetric bent knees -> BOTH boots sit cleanly ON TOP of y=0!
-			_tgt_hips_y_offset = -0.04 * k_hold
-			_tgt_hips = Vector3(0.02 * k_hold, dizzy_c * 0.45, dizzy_w * 0.55)
-			_tgt_spine = Vector3(0.08 * k_hold, dizzy_w * 1.15, dizzy_w * 0.95)
-			# Tilt head UP & wobbling sideways so @ @ dizzy eyes + blue sweat drop pop cleanly even under wide-brim hats!
-			_tgt_head = Vector3(-0.30 * k_hold, sin(t * 5.8) * 0.24 * k_hold, 0.18 * k_hold + dizzy_w * 0.9)
-			# Limp swaying exhausted arms hanging out of phase
-			_tgt_sh_r = Vector3(0.0, 0.10, 0.16)
-			_tgt_ua_r = Vector3(0.14 + dizzy_c * 0.4, 0.36, 1.05 + dizzy_w * 0.6)
-			_tgt_fa_r = Vector3(0.0, 0.58, 0.0)
-			_tgt_sh_l = Vector3(0.0, -0.10, -0.16)
-			_tgt_ua_l = Vector3(0.14 - dizzy_c * 0.4, -0.36, -1.05 - dizzy_w * 0.6)
-			_tgt_fa_l = Vector3(0.0, -0.58, 0.0)
-			# Symmetric wide wobbly knees: BOTH feet planted flat above floor!
-			_tgt_th_l = Vector3(-0.28 * k_hold, 0.0, 0.14)
-			_tgt_sn_l = Vector3(0.50 * k_hold, 0.0, 0.0)
-			_tgt_ft_l = Vector3(-0.22 * k_hold, 0.0, 0.0)
-			_tgt_th_r = Vector3(-0.26 * k_hold, 0.0, -0.14)
-			_tgt_sn_r = Vector3(0.48 * k_hold, 0.0, 0.0)
-			_tgt_ft_r = Vector3(-0.22 * k_hold, 0.0, 0.0)
-			_tw_hips = 0.90
-			_tw_spine = 0.95
-			_tw_head = 0.95
-			_tw_arm_r = 0.88
-			_tw_arm_l = 0.88
-			_tw_leg_l = 0.86
-			_tw_leg_r = 0.86
+			# UNMISTAKABLE Lost Saga 1-Knee-Down Kneel Stagger (무릎 꿇기): hips drop -0.32m, back knee touches floor, hunched panting silhouette!
+			var k_drop: float = clampf(0.76 + progress * 2.4, 0.0, 1.0)
+			var k_hold: float = k_drop * (1.0 if progress < 0.86 else clampf(1.0 - (progress - 0.86) / 0.14, 0.72, 1.0))
+			var dizzy_w: float = sin(t * 7.4) * 0.12 * k_hold
+			var dizzy_c: float = cos(t * 7.4) * 0.09 * k_hold
+			out_body_pos = Vector3(dizzy_w * 0.18 + shake_x * 0.5, 0.0, -0.10 * k_hold)
+			out_body_rot = Vector3(0.14 * k_hold, dizzy_c * 0.45, dizzy_w * 0.52)
+			out_body_scale = Vector3(1.05, 0.94, 1.05)
+			# True -0.32m hip drop into dramatic 1-knee-down silhouette!
+			_tgt_hips_y_offset = -0.32 * k_hold
+			_tgt_hips = Vector3(0.18 * k_hold, dizzy_c * 0.35, dizzy_w * 0.35)
+			_tgt_spine = Vector3(0.46 * k_hold, dizzy_w * 0.85, dizzy_w * 0.55)
+			# Head pitched slightly up from hunched shoulders so @ @ dizzy eyes read clearly!
+			_tgt_head = Vector3(-0.24 * k_hold, sin(t * 6.2) * 0.22 * k_hold, 0.16 * k_hold + dizzy_w * 0.7)
+			# Arms drooping heavily toward knees/ground (exhausted defenseless silhouette!)
+			_tgt_sh_r = Vector3(0.0, 0.14, 0.24)
+			_tgt_ua_r = Vector3(0.24 + dizzy_c * 0.25, 0.52, 1.02 + dizzy_w * 0.35)
+			_tgt_fa_r = Vector3(0.0, 0.92, 0.0)
+			_tgt_sh_l = Vector3(0.0, -0.14, -0.24)
+			_tgt_ua_l = Vector3(0.24 - dizzy_c * 0.25, -0.52, -1.02 - dizzy_w * 0.35)
+			_tgt_fa_l = Vector3(0.0, -0.92, 0.0)
+			# Front left leg planted bent; back right leg dropped onto knee!
+			_tgt_th_l = Vector3(-1.16 * k_hold, 0.0, 0.16)
+			_tgt_sn_l = Vector3(1.54 * k_hold, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.38 * k_hold, 0.0, 0.0)
+			_tgt_th_r = Vector3(0.24 * k_hold, 0.0, -0.16)
+			_tgt_sn_r = Vector3(1.72 * k_hold, 0.0, 0.0)
+			_tgt_ft_r = Vector3(0.36 * k_hold, 0.0, 0.0)
+			_tw_hips = 0.98
+			_tw_spine = 0.98
+			_tw_head = 0.98
+			_tw_arm_r = 0.96
+			_tw_arm_l = 0.96
+			_tw_leg_l = 0.98
+			_tw_leg_r = 0.98
 
 		"downed":
 			# GetAmped Flat Ground KO Sprawl with X X face angled cleanly toward quarter-view camera!
@@ -1566,39 +1578,38 @@ func _eval_hit_reaction(
 			_tw_leg_r = 0.90
 
 		"heavy":
-			# Crisp fighting-game asymmetric heavy gut-stagger: grounded feet, right arm clutches ribs while left arm flings out for balance, head pitched UP so > < wince pops cleanly under wide hats!
-			var rise: float = clampf(0.82 + progress * 1.6, 0.0, 1.0)
-			var tail: float = clampf(1.0 - maxf(0.0, progress - 0.38) / 0.62, 0.0, 1.0)
+			# Dramatic Tekken / Guilty Gear C-Shape Gut-Fold Stagger: 44-deg doubled-over crunch, deep knee buckle, arm clutching gut!
+			var rise: float = clampf(0.84 + progress * 1.8, 0.0, 1.0)
+			var tail: float = clampf(1.0 - maxf(0.0, progress - 0.50) / 0.50, 0.52, 1.0)
 			var fold: float = rise * tail * minf(amp, 1.25)
-			out_body_pos = Vector3(d.x * 0.08 * fold, 0.0, d.z * 0.10 * fold)
-			out_body_rot = Vector3(-0.08 * fold, -0.18 * fold, -d.x * 0.08 * fold)
-			out_body_scale = Vector3(1.0 + 0.07 * fold, 1.0 - 0.07 * fold, 1.0 + 0.07 * fold)
-			_tgt_hips_y_offset = -0.04 * fold
-			_tgt_hips = Vector3(0.04 * fold, -0.12 * fold, -d.x * 0.10 * fold)
-			_tgt_spine = Vector3(0.14 * fold, -0.34 * fold, -0.18 * fold)
-			# Counter-pitch head UP (-0.34 rad) so straw hat brim NEVER occludes > < wince from quarter-view!
-			_tgt_head = Vector3(-0.34 * fold, 0.22 * fold, -0.16 * fold)
-			# Asymmetric recoil arms: right arm clutches gut/ribs, left arm flings outward-back for impact weight!
-			_tgt_sh_r = Vector3(0.0, 0.14, 0.10)
-			_tgt_ua_r = Vector3(0.18, 0.98, 0.72)
-			_tgt_fa_r = Vector3(0.0, 1.62, 0.0)
-			_tgt_sh_l = Vector3(0.0, -0.16, -0.14)
-			_tgt_ua_l = Vector3(-0.20, -0.44, -0.78)
-			_tgt_fa_l = Vector3(0.0, -0.68, 0.0)
-			# Athletic braced stance with BOTH feet cleanly on floor
-			_tgt_th_l = Vector3(-0.26 * fold, 0.0, 0.12)
-			_tgt_sn_l = Vector3(0.46 * fold, 0.0, 0.0)
-			_tgt_ft_l = Vector3(-0.20 * fold, 0.0, 0.0)
-			_tgt_th_r = Vector3(-0.22 * fold, 0.0, -0.12)
-			_tgt_sn_r = Vector3(0.40 * fold, 0.0, 0.0)
-			_tgt_ft_r = Vector3(-0.18 * fold, 0.0, 0.0)
-			_tw_hips = 0.85
-			_tw_spine = 0.94
-			_tw_head = 0.95
-			_tw_arm_r = 0.88
-			_tw_arm_l = 0.88
-			_tw_leg_l = 0.82
-			_tw_leg_r = 0.82
+			out_body_pos = Vector3(d.x * 0.14 * fold + shake_x * 1.3, 0.0, -0.28 * fold)
+			out_body_rot = Vector3(0.28 * fold, -0.28 * fold, -0.12 * fold)
+			out_body_scale = Vector3(1.0 + 0.13 * fold, 1.0 - 0.14 * fold, 1.0 + 0.13 * fold)
+			_tgt_hips_y_offset = -0.18 * fold
+			_tgt_hips = Vector3(0.24 * fold, -0.22 * fold, -0.10 * fold)
+			_tgt_spine = Vector3(0.76 * fold, -0.44 * fold, -0.20 * fold)
+			_tgt_head = Vector3(-0.34 * fold, 0.28 * fold, -0.18 * fold)
+			# Right arm clutches gut deeply; left arm whips outward-high for unmistakable impact force!
+			_tgt_sh_r = Vector3(0.0, 0.22, 0.16)
+			_tgt_ua_r = Vector3(0.32, 1.12, 0.84)
+			_tgt_fa_r = Vector3(0.0, 1.86, 0.0)
+			_tgt_sh_l = Vector3(0.0, -0.24, -0.22)
+			_tgt_ua_l = Vector3(-0.32, -0.58, -0.96)
+			_tgt_fa_l = Vector3(0.0, -0.45, 0.0)
+			# Deep buckled athletic knees
+			_tgt_th_l = Vector3(-0.56 * fold, 0.0, 0.16)
+			_tgt_sn_l = Vector3(1.06 * fold, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.46 * fold, 0.0, 0.0)
+			_tgt_th_r = Vector3(-0.48 * fold, 0.0, -0.16)
+			_tgt_sn_r = Vector3(0.94 * fold, 0.0, 0.0)
+			_tgt_ft_r = Vector3(-0.42 * fold, 0.0, 0.0)
+			_tw_hips = 0.96
+			_tw_spine = 1.0
+			_tw_head = 0.98
+			_tw_arm_r = 0.96
+			_tw_arm_l = 0.96
+			_tw_leg_l = 0.94
+			_tw_leg_r = 0.94
 
 		"launch":
 			# Crisp Tekken / GetAmped spinning airborne juggle tumble: visible spin + arched torso so follow-up air combos read cleanly
@@ -1750,104 +1761,112 @@ func _eval_attack(
 	match style:
 		"jab_left":
 			if ph == "windup":
-				# Coil +Y (left shoulder drawn back, weight planted with bent knees)
-				out_body_pos = Vector3(0.0, -0.02, -0.06)
-				out_body_scale = Vector3(1.04, 0.96, 1.04)
-				_tgt_spine = Vector3(0.10, 0.42, 0.0)
-				_tgt_head = Vector3(-0.06, -0.36, 0.0)
-				_tgt_sh_l = Vector3(0.0, 0.12, 0.0)
-				_tgt_ua_l = Vector3(0.0, -0.82, -0.75)
-				_tgt_fa_l = Vector3(0.0, -1.85, 0.0)
-				_tgt_ua_r = Vector3(0.0, 0.95, 0.72)
-				_tgt_fa_r = Vector3(0.0, 1.88, 0.0)
-				_tgt_th_l = Vector3(-0.24, 0.0, 0.10)
-				_tgt_sn_l = Vector3(0.46, 0.0, 0.0)
-				_tgt_th_r = Vector3(0.16, 0.0, -0.10)
-				_tgt_sn_r = Vector3(0.32, 0.0, 0.0)
-				_tw_spine = 0.85
-				_tw_head = 0.80
-				_tw_arm_l = 0.90
-				_tw_arm_r = 0.85
-				_tw_leg_l = 0.65
-				_tw_leg_r = 0.65
-			elif ph == "active":
-				# Snap -Y (left shoulder lunges forward +Z while left fist shoots straight ahead!)
-				out_body_pos = Vector3(0.0, -0.02, 0.26)
-				out_body_rot.x = 0.12
-				out_body_scale = Vector3(0.96, 1.02, 1.12)
-				_tgt_spine = Vector3(0.22, -0.54, 0.0)
-				_tgt_head = Vector3(-0.10, 0.44, 0.0)
-				_tgt_sh_l = Vector3(0.0, -0.22, 0.0)
-				_tgt_ua_l = Vector3(0.0, -0.82, -0.04)
-				_tgt_fa_l = Vector3(0.0, -0.06, 0.0)
-				_tgt_ua_r = Vector3(0.0, 0.92, 0.78)
+				# Athletic UFC/Guilty Gear crouch coil +Y (left shoulder drawn back, knees loaded!)
+				out_body_pos = Vector3(0.0, -0.07, -0.08)
+				out_body_rot = Vector3(0.12, 0.24, 0.0)
+				out_body_scale = Vector3(1.06, 0.94, 1.05)
+				_tgt_hips = Vector3(0.10, 0.28, 0.0)
+				_tgt_spine = Vector3(0.18, 0.52, 0.0)
+				_tgt_head = Vector3(-0.12, -0.56, 0.0)
+				_tgt_sh_l = Vector3(0.0, 0.18, 0.0)
+				_tgt_ua_l = Vector3(0.0, -0.82, -0.78)
+				_tgt_fa_l = Vector3(0.0, -1.92, 0.0)
+				_tgt_ua_r = Vector3(0.0, 0.98, 0.72)
 				_tgt_fa_r = Vector3(0.0, 1.92, 0.0)
-				_tgt_th_l = Vector3(-0.42, 0.0, 0.08)
-				_tgt_sn_l = Vector3(0.56, 0.0, 0.0)
-				_tgt_th_r = Vector3(0.38, 0.0, -0.08)
-				_tgt_sn_r = Vector3(0.34, 0.0, 0.0)
+				_tgt_th_l = Vector3(-0.36, 0.0, 0.12)
+				_tgt_sn_l = Vector3(0.66, 0.0, 0.0)
+				_tgt_th_r = Vector3(0.22, 0.0, -0.12)
+				_tgt_sn_r = Vector3(0.46, 0.0, 0.0)
+				_tw_hips = 0.82
 				_tw_spine = 0.92
-				_tw_head = 0.85
+				_tw_head = 0.88
 				_tw_arm_l = 0.96
-				_tw_arm_r = 0.88
-				_tw_leg_l = 0.70
-				_tw_leg_r = 0.70
+				_tw_arm_r = 0.90
+				_tw_leg_l = 0.78
+				_tw_leg_r = 0.78
+			elif ph == "active":
+				# Explosive forward snap -Y: full hip+shoulder torque, left fist rockets straight ahead!
+				out_blend_speed = 64.0
+				out_body_pos = Vector3(0.0, -0.06, 0.34)
+				out_body_rot = Vector3(0.18, -0.26, 0.0)
+				out_body_scale = Vector3(0.94, 1.02, 1.15)
+				_tgt_hips = Vector3(0.12, -0.32, 0.0)
+				_tgt_spine = Vector3(0.28, -0.68, 0.0)
+				_tgt_head = Vector3(-0.16, 0.68, 0.0)
+				_tgt_sh_l = Vector3(0.0, -0.28, 0.0)
+				_tgt_ua_l = Vector3(0.0, -0.80, -0.02)
+				_tgt_fa_l = Vector3(0.0, -0.04, 0.0)
+				_tgt_ua_r = Vector3(0.0, 0.96, 0.78)
+				_tgt_fa_r = Vector3(0.0, 1.96, 0.0)
+				_tgt_th_l = Vector3(-0.54, 0.0, 0.10)
+				_tgt_sn_l = Vector3(0.76, 0.0, 0.0)
+				_tgt_th_r = Vector3(0.48, 0.0, -0.10)
+				_tgt_sn_r = Vector3(0.38, 0.0, 0.0)
+				_tw_hips = 0.88
+				_tw_spine = 0.96
+				_tw_head = 0.92
+				_tw_arm_l = 0.99
+				_tw_arm_r = 0.92
+				_tw_leg_l = 0.82
+				_tw_leg_r = 0.82
 			else:
-				out_body_pos = Vector3(0.0, -0.01 * (1.0 - p), lerpf(0.20, 0.0, p))
-				_tgt_spine = Vector3(0.08, lerpf(-0.38, -0.06, p), 0.0)
-				_tgt_ua_l = Vector3(0.0, lerpf(-0.90, -0.85, p), lerpf(-0.20, -0.75, p))
-				_tgt_fa_l = Vector3(0.0, lerpf(-0.45, -1.65, p), 0.0)
-				_tw_spine = 0.65 * (1.0 - p * 0.6)
-				_tw_arm_l = 0.75 * (1.0 - p * 0.6)
+				out_body_pos = Vector3(0.0, -0.02 * (1.0 - p), lerpf(0.24, 0.0, p))
+				_tgt_spine = Vector3(0.10, lerpf(-0.46, -0.06, p), 0.0)
+				_tgt_ua_l = Vector3(0.0, lerpf(-0.90, -0.85, p), lerpf(-0.18, -0.75, p))
+				_tgt_fa_l = Vector3(0.0, lerpf(-0.42, -1.65, p), 0.0)
+				_tw_spine = 0.70 * (1.0 - p * 0.6)
+				_tw_arm_l = 0.78 * (1.0 - p * 0.6)
 
 		"cross_right":
 			if ph == "windup":
-				# Coil -Y (right shoulder cocked back, head locked onto +Z target)
-				out_body_pos = Vector3(0.0, -0.04, -0.10)
-				out_body_scale = Vector3(1.06, 0.94, 1.05)
-				_tgt_hips = Vector3(0.05, -0.32, 0.0)
-				_tgt_spine = Vector3(0.12, -0.52, 0.0)
-				_tgt_head = Vector3(-0.08, 0.56, 0.0)
-				_tgt_sh_r = Vector3(0.0, -0.18, 0.0)
-				_tgt_ua_r = Vector3(0.0, 0.35, 0.88)
-				_tgt_fa_r = Vector3(0.0, 1.88, 0.0)
-				_tgt_ua_l = Vector3(0.0, -1.05, -0.45)
-				_tgt_fa_l = Vector3(0.0, -1.35, 0.0)
-				_tgt_th_l = Vector3(-0.32, 0.0, 0.10)
-				_tgt_sn_l = Vector3(0.58, 0.0, 0.0)
-				_tgt_th_r = Vector3(0.22, 0.0, -0.10)
-				_tgt_sn_r = Vector3(0.42, 0.0, 0.0)
-				_tw_hips = 0.75
-				_tw_spine = 0.92
-				_tw_head = 0.85
-				_tw_arm_r = 0.94
-				_tw_arm_l = 0.86
-				_tw_leg_l = 0.72
-				_tw_leg_r = 0.72
-			elif ph == "active":
-				# Whip +Y (right shoulder drives straight into target, right fist at +Z!)
-				out_body_pos = Vector3(0.0, -0.02, 0.34)
-				out_body_rot.x = 0.16
-				out_body_scale = Vector3(0.94, 1.02, 1.15)
-				_tgt_hips = Vector3(0.08, 0.34, 0.0)
-				_tgt_spine = Vector3(0.24, 0.62, 0.0)
-				_tgt_head = Vector3(-0.14, -0.68, 0.0)
-				_tgt_sh_r = Vector3(0.0, 0.22, 0.0)
-				_tgt_ua_r = Vector3(0.0, 0.39, 0.05)
-				_tgt_fa_r = Vector3(0.0, 0.05, 0.0)
-				_tgt_ua_l = Vector3(0.0, -0.42, -0.78)
-				_tgt_fa_l = Vector3(0.0, -1.78, 0.0)
-				_tgt_th_l = Vector3(-0.50, 0.0, 0.08)
-				_tgt_sn_l = Vector3(0.68, 0.0, 0.0)
-				_tgt_th_r = Vector3(0.46, 0.0, -0.08)
-				_tgt_sn_r = Vector3(0.32, 0.0, 0.0)
-				_tw_hips = 0.82
-				_tw_spine = 0.96
+				# Deep athletic UFC right-cross load (-Y coil, chin tucked, hips cocked!)
+				out_body_pos = Vector3(0.0, -0.08, -0.12)
+				out_body_rot = Vector3(0.12, -0.28, 0.0)
+				out_body_scale = Vector3(1.08, 0.92, 1.06)
+				_tgt_hips = Vector3(0.10, -0.38, 0.0)
+				_tgt_spine = Vector3(0.18, -0.60, 0.0)
+				_tgt_head = Vector3(-0.12, 0.68, 0.0)
+				_tgt_sh_r = Vector3(0.0, -0.24, 0.0)
+				_tgt_ua_r = Vector3(0.0, 0.34, 0.90)
+				_tgt_fa_r = Vector3(0.0, 1.94, 0.0)
+				_tgt_ua_l = Vector3(0.0, -1.08, -0.44)
+				_tgt_fa_l = Vector3(0.0, -1.42, 0.0)
+				_tgt_th_l = Vector3(-0.40, 0.0, 0.12)
+				_tgt_sn_l = Vector3(0.72, 0.0, 0.0)
+				_tgt_th_r = Vector3(0.26, 0.0, -0.12)
+				_tgt_sn_r = Vector3(0.50, 0.0, 0.0)
+				_tw_hips = 0.84
+				_tw_spine = 0.95
 				_tw_head = 0.90
-				_tw_arm_r = 0.98
+				_tw_arm_r = 0.96
 				_tw_arm_l = 0.90
-				_tw_leg_l = 0.78
-				_tw_leg_r = 0.78
+				_tw_leg_l = 0.80
+				_tw_leg_r = 0.80
+			elif ph == "active":
+				# Full-body knockout straight cross (+Y whip, right fist fully punched through!)
+				out_blend_speed = 66.0
+				out_body_pos = Vector3(0.0, -0.06, 0.40)
+				out_body_rot = Vector3(0.22, 0.28, 0.0)
+				out_body_scale = Vector3(0.92, 1.02, 1.18)
+				_tgt_hips = Vector3(0.14, 0.42, 0.0)
+				_tgt_spine = Vector3(0.30, 0.72, 0.0)
+				_tgt_head = Vector3(-0.18, -0.82, 0.0)
+				_tgt_sh_r = Vector3(0.0, 0.30, 0.0)
+				_tgt_ua_r = Vector3(0.0, 0.38, 0.02)
+				_tgt_fa_r = Vector3(0.0, 0.04, 0.0)
+				_tgt_ua_l = Vector3(0.0, -0.38, -0.84)
+				_tgt_fa_l = Vector3(0.0, -1.86, 0.0)
+				_tgt_th_l = Vector3(-0.58, 0.0, 0.10)
+				_tgt_sn_l = Vector3(0.80, 0.0, 0.0)
+				_tgt_th_r = Vector3(0.54, 0.0, -0.10)
+				_tgt_sn_r = Vector3(0.34, 0.0, 0.0)
+				_tw_hips = 0.90
+				_tw_spine = 0.98
+				_tw_head = 0.94
+				_tw_arm_r = 0.99
+				_tw_arm_l = 0.92
+				_tw_leg_l = 0.84
+				_tw_leg_r = 0.84
 			else:
 				out_body_pos = Vector3(0.0, -0.02 * (1.0 - p), lerpf(0.24, 0.0, p))
 				_tgt_spine = Vector3(lerpf(0.20, 0.05, p), lerpf(0.48, 0.08, p), 0.0)
@@ -2013,14 +2032,15 @@ func _eval_attack(
 				_tw_leg_l = 0.96
 				_tw_leg_r = 0.96
 			elif ph == "active":
-				out_blend_speed = 60.0
-				out_body_pos = Vector3(0.0, lerpf(0.16, 0.56, ease_out), 0.18)
-				out_body_rot = Vector3(-0.28, lerpf(-0.42, TAU - 0.32, ease_out), -0.30)
+				out_blend_speed = 64.0
+				var aq_u: float = clampf(0.58 + ease_out * 0.42, 0.0, 1.0)
+				out_body_pos = Vector3(0.0, lerpf(0.20, 0.56, aq_u), 0.22)
+				out_body_rot = Vector3(-0.28, lerpf(-0.42, TAU - 0.32, aq_u), -0.30)
 				out_body_scale = Vector3(0.88, 1.22, 0.88)
 				_tgt_hips = Vector3(-0.24, 0.18, -0.24)
 				_tgt_spine = Vector3(-0.32, 0.28, -0.26)
 				_tgt_head = Vector3(-0.18, -0.34, 0.26)
-				_tgt_th_r = Vector3(lerpf(-1.25, -2.08, ease_out), 0.20, -0.36)
+				_tgt_th_r = Vector3(lerpf(-1.68, -2.20, aq_u), 0.20, -0.36)
 				_tgt_sn_r = Vector3(0.06, 0.0, 0.0)
 				_tgt_ft_r = Vector3(0.55, 0.0, 0.0)
 				_tgt_th_l = Vector3(-0.68, 0.0, 0.22)
@@ -2046,27 +2066,30 @@ func _eval_attack(
 				_tw_spine = 0.72 * (1.0 - p * 0.65)
 
 		"savage_ground_slam":
-			# Lost Saga Savage Berserker D-hold unmistakable overhead hoist -> violent full-body earth-shattering ground slam!
+			# Lost Saga Savage Berserker D-hold: grounded upright overhead hoist (ZERO awkward backward limbo bend!) -> instant frame-1 crushing ground-smash!
 			if ph == "windup":
-				var lift_u: float = clampf(p * 1.45, 0.25, 1.0)
-				out_body_pos = Vector3(0.0, 0.48 * lift_u, -0.10)
-				out_body_rot = Vector3(-0.30 * lift_u, 0.0, 0.0)
-				out_body_scale = Vector3(0.92, 1.18, 0.92)
-				_tgt_hips = Vector3(-0.22, 0.0, 0.0)
-				_tgt_spine = Vector3(-0.48, 0.0, 0.0)
-				_tgt_head = Vector3(0.28, 0.0, 0.0)
-				_tgt_sh_r = Vector3(0.0, -0.12, -0.40)
-				_tgt_ua_r = Vector3(0.0, 0.20, -1.78)
-				_tgt_fa_r = Vector3(0.0, 0.56, -0.22)
+				var lift_u: float = clampf(p * 1.45, 0.30, 1.0)
+				out_body_pos = Vector3(0.0, 0.06 * lift_u, -0.10)
+				out_body_rot = Vector3(-0.05 * lift_u, 0.0, 0.0)
+				out_body_scale = Vector3(1.06, 0.96 + 0.08 * lift_u, 1.06)
+				_tgt_hips = Vector3(-0.04, 0.0, 0.0)
+				_tgt_spine = Vector3(-0.14 * lift_u, 0.0, 0.0)
+				_tgt_head = Vector3(0.12, 0.0, 0.0)
+				_tgt_sh_r = Vector3(0.0, -0.12, -0.44)
+				_tgt_ua_r = Vector3(0.0, 0.26, -1.78)
+				_tgt_fa_r = Vector3(0.0, 0.48, -0.18)
 				if weapon_archetype in SWORD_ARCHETYPES:
 					_tgt_hand_r = Vector3(-0.38, 0.0, 0.0)
-				_tgt_sh_l = Vector3(0.0, 0.12, 0.40)
-				_tgt_ua_l = Vector3(0.0, -0.20, 1.78)
-				_tgt_fa_l = Vector3(0.0, -0.56, 0.22)
-				_tgt_th_l = Vector3(-0.68, 0.0, 0.22)
-				_tgt_sn_l = Vector3(1.36, 0.0, 0.0)
-				_tgt_th_r = Vector3(-0.68, 0.0, -0.22)
-				_tgt_sn_r = Vector3(1.36, 0.0, 0.0)
+				_tgt_sh_l = Vector3(0.0, 0.12, 0.44)
+				_tgt_ua_l = Vector3(0.0, -0.26, 1.78)
+				_tgt_fa_l = Vector3(0.0, -0.48, 0.18)
+				# Wide braced power-squat feet planted solid on floor!
+				_tgt_th_l = Vector3(-0.46, 0.0, 0.22)
+				_tgt_sn_l = Vector3(0.84, 0.0, 0.0)
+				_tgt_ft_l = Vector3(-0.36, 0.0, 0.0)
+				_tgt_th_r = Vector3(-0.42, 0.0, -0.22)
+				_tgt_sn_r = Vector3(0.78, 0.0, 0.0)
+				_tgt_ft_r = Vector3(-0.34, 0.0, 0.0)
 				_tw_hips = 0.94
 				_tw_spine = 0.98
 				_tw_head = 0.92
@@ -2075,26 +2098,28 @@ func _eval_attack(
 				_tw_leg_l = 0.92
 				_tw_leg_r = 0.92
 			elif ph == "active":
-				var slam_t: float = clampf(p * 2.4, 0.0, 1.0)
-				var impact_sq: float = clampf((p - 0.18) * 2.8, 0.0, 1.0)
-				out_body_pos = Vector3(0.0, lerpf(0.42, -0.02, slam_t), lerpf(0.06, 0.40, slam_t))
-				out_body_rot = Vector3(lerpf(-0.18, 0.36, slam_t), 0.0, 0.0)
+				out_blend_speed = 68.0
+				# Snap directly to crushing floor-impact apex on frame 1 so hitstop freezes at peak ground-smash silhouette!
+				var slam_t: float = clampf(0.76 + p * 1.24, 0.0, 1.0)
+				var impact_sq: float = clampf(0.68 + p * 1.32, 0.0, 1.0)
+				out_body_pos = Vector3(0.0, lerpf(0.08, -0.02, slam_t), lerpf(0.18, 0.42, slam_t))
+				out_body_rot = Vector3(lerpf(0.04, 0.34, slam_t), 0.0, 0.0)
 				out_body_scale = Vector3(
-					lerpf(0.92, 1.26, impact_sq),
-					lerpf(1.16, 0.74, impact_sq),
-					lerpf(0.92, 1.24, impact_sq)
+					lerpf(1.00, 1.24, impact_sq),
+					lerpf(1.04, 0.78, impact_sq),
+					lerpf(1.00, 1.22, impact_sq)
 				)
-				_tgt_hips = Vector3(0.28 * slam_t, 0.0, 0.0)
-				_tgt_spine = Vector3(lerpf(-0.34, 0.74, slam_t), 0.0, 0.0)
-				_tgt_head = Vector3(lerpf(0.18, -0.44, slam_t), 0.0, 0.0)
-				var arm_y: float = lerpf(0.32, 1.44, slam_t)
-				var arm_z: float = lerpf(-1.55, 0.78, slam_t)
-				_tgt_sh_r = Vector3(0.0, 0.18 * slam_t, 0.24 * slam_t)
+				_tgt_hips = Vector3(0.24 * slam_t, 0.0, 0.0)
+				_tgt_spine = Vector3(lerpf(0.16, 0.64, slam_t), 0.0, 0.0)
+				_tgt_head = Vector3(lerpf(-0.08, -0.40, slam_t), 0.0, 0.0)
+				var arm_y: float = lerpf(0.72, 1.44, slam_t)
+				var arm_z: float = lerpf(-0.42, 0.80, slam_t)
+				_tgt_sh_r = Vector3(0.0, 0.20 * slam_t, 0.26 * slam_t)
 				_tgt_ua_r = Vector3(0.0, arm_y, arm_z)
 				_tgt_fa_r = Vector3(0.0, 0.14, 0.0)
 				if weapon_archetype in SWORD_ARCHETYPES:
-					_tgt_hand_r = Vector3(lerpf(-0.28, 0.48, slam_t), 0.0, 0.0)
-				_tgt_sh_l = Vector3(0.0, -0.18 * slam_t, -0.24 * slam_t)
+					_tgt_hand_r = Vector3(lerpf(-0.12, 0.48, slam_t), 0.0, 0.0)
+				_tgt_sh_l = Vector3(0.0, -0.20 * slam_t, -0.26 * slam_t)
 				_tgt_ua_l = Vector3(0.0, -arm_y, -arm_z)
 				_tgt_fa_l = Vector3(0.0, -0.14, 0.0)
 				_tgt_th_l = Vector3(-0.76, 0.0, 0.22)
@@ -2166,8 +2191,9 @@ func _eval_attack(
 				_tw_arm_r = 0.98
 				_tw_arm_l = 0.94
 			elif ph == "active":
-				var drop_t: float = clampf(p * 2.2, 0.0, 1.0)
-				out_body_pos = Vector3(0.0, lerpf(0.22, -0.01, drop_t), lerpf(0.08, 0.34, drop_t))
+				out_blend_speed = 66.0
+				var drop_t: float = clampf(0.76 + p * 1.24, 0.0, 1.0)
+				out_body_pos = Vector3(0.0, lerpf(0.14, -0.01, drop_t), lerpf(0.18, 0.36, drop_t))
 				out_body_rot = Vector3(lerpf(-0.10, 0.26, drop_t), 0.12, 0.0)
 				out_body_scale = Vector3(lerpf(0.94, 1.16, drop_t), lerpf(1.10, 0.84, drop_t), lerpf(0.94, 1.16, drop_t))
 				_tgt_hips = Vector3(0.18 * drop_t, 0.12, 0.0)
@@ -2417,15 +2443,17 @@ func _eval_attack(
 				_tw_leg_l = 0.88
 				_tw_leg_r = 0.88
 			elif ph == "active":
-				# Explosive forward flash draw & diagonal upward-right slash across +Z front!
+				# Explosive forward flash draw & diagonal upward-right slash across +Z front (frame-1 snap-through!)
+				out_blend_speed = 66.0
+				var sw_u: float = clampf(0.68 + ease_out * 0.32, 0.0, 1.0)
 				out_body_pos = Vector3(0.0, -0.02, 0.42)
 				out_body_rot = Vector3(0.16, 0.14, 0.0)
 				out_body_scale = Vector3(0.95, 1.02, 1.16)
 				_tgt_hips = Vector3(0.08, -0.22, 0.0)
 				_tgt_spine = Vector3(0.18, -0.38, 0.0)
 				_tgt_head = Vector3(-0.16, 0.48, 0.0)
-				var slash_z: float = lerpf(0.45, -0.72, ease_out)
-				var slash_y: float = lerpf(2.25, 1.28, ease_out)
+				var slash_z: float = lerpf(0.45, -0.72, sw_u)
+				var slash_y: float = lerpf(2.25, 1.28, sw_u)
 				_tgt_ua_r = Vector3(0.0, slash_y, slash_z)
 				_tgt_fa_r = Vector3(0.0, 0.10, 0.0)
 				_tgt_ua_l = Vector3(0.0, -0.15, -0.78)
@@ -2476,16 +2504,17 @@ func _eval_attack(
 				_tw_leg_l = 0.78
 				_tw_leg_r = 0.78
 			elif ph == "active":
-				out_blend_speed = 54.0
-				out_body_pos = Vector3(0.0, -0.02, 0.34)
-				out_body_rot = Vector3(0.18, 0.42, 0.0)
-				out_body_scale = Vector3(0.95, 1.02, 1.14)
-				_tgt_hips = Vector3(0.10, 0.36, 0.0)
-				_tgt_spine = Vector3(0.24, 0.62, 0.0)
-				_tgt_head = Vector3(-0.16, -0.78, 0.0)
-				_tgt_ua_r = Vector3(0.0, lerpf(0.25, 1.88, ease_out), lerpf(-0.62, 0.56, ease_out))
-				_tgt_fa_r = Vector3(0.0, 0.12, 0.0)
-				_tgt_hand_r = Vector3(lerpf(0.10, -0.45, ease_out), 0.0, 0.0)
+				out_blend_speed = 66.0
+				var sw_u: float = clampf(0.68 + ease_out * 0.32, 0.0, 1.0)
+				out_body_pos = Vector3(0.0, -0.03, 0.36)
+				out_body_rot = Vector3(0.18, 0.44, 0.0)
+				out_body_scale = Vector3(0.94, 1.02, 1.15)
+				_tgt_hips = Vector3(0.10, 0.38, 0.0)
+				_tgt_spine = Vector3(0.24, 0.66, 0.0)
+				_tgt_head = Vector3(-0.16, -0.82, 0.0)
+				_tgt_ua_r = Vector3(0.0, lerpf(0.25, 1.88, sw_u), lerpf(-0.62, 0.56, sw_u))
+				_tgt_fa_r = Vector3(0.0, 0.10, 0.0)
+				_tgt_hand_r = Vector3(lerpf(0.10, -0.45, sw_u), 0.0, 0.0)
 				_tgt_ua_l = Vector3(0.0, -0.22, -0.82)
 				_tgt_fa_l = Vector3(0.0, -1.15, 0.0)
 				_tgt_th_l = Vector3(-0.52, 0.0, 0.10)
@@ -2534,16 +2563,17 @@ func _eval_attack(
 				_tw_leg_l = 0.78
 				_tw_leg_r = 0.78
 			elif ph == "active":
-				out_blend_speed = 54.0
-				out_body_pos = Vector3(0.0, -0.01, 0.34)
-				out_body_rot = Vector3(0.12, -0.42, 0.0)
-				out_body_scale = Vector3(0.95, 1.02, 1.14)
-				_tgt_hips = Vector3(0.06, -0.34, 0.0)
-				_tgt_spine = Vector3(0.16, -0.56, 0.0)
-				_tgt_head = Vector3(-0.12, 0.74, 0.0)
-				_tgt_ua_r = Vector3(0.0, lerpf(1.68, -0.22, ease_out), lerpf(0.45, -0.72, ease_out))
+				out_blend_speed = 66.0
+				var sw_u: float = clampf(0.68 + ease_out * 0.32, 0.0, 1.0)
+				out_body_pos = Vector3(0.0, -0.02, 0.36)
+				out_body_rot = Vector3(0.12, -0.44, 0.0)
+				out_body_scale = Vector3(0.94, 1.02, 1.15)
+				_tgt_hips = Vector3(0.06, -0.36, 0.0)
+				_tgt_spine = Vector3(0.16, -0.60, 0.0)
+				_tgt_head = Vector3(-0.12, 0.78, 0.0)
+				_tgt_ua_r = Vector3(0.0, lerpf(1.68, -0.22, sw_u), lerpf(0.45, -0.72, sw_u))
 				_tgt_fa_r = Vector3(0.0, 0.10, 0.0)
-				_tgt_hand_r = Vector3(lerpf(0.12, -0.38, ease_out), 0.0, 0.0)
+				_tgt_hand_r = Vector3(lerpf(0.12, -0.38, sw_u), 0.0, 0.0)
 				_tgt_ua_l = Vector3(0.0, -0.88, -0.45)
 				_tgt_fa_l = Vector3(0.0, -1.35, 0.0)
 				_tgt_th_l = Vector3(-0.50, 0.0, 0.10)
@@ -2568,46 +2598,48 @@ func _eval_attack(
 
 		"overhead_slam":
 			if ph == "windup":
-				# Leap slightly into air with both arms raised high overhead!
-				out_body_pos = Vector3(0.0, 0.30 * clampf(p * 1.35, 0.25, 1.0), -0.05)
-				out_body_rot = Vector3(-0.20, 0.0, 0.0)
-				out_body_scale = Vector3(0.94, 1.10, 0.94)
-				_tgt_hips = Vector3(-0.16, 0.0, 0.0)
-				_tgt_spine = Vector3(-0.30, 0.0, 0.0)
-				_tgt_head = Vector3(0.22, 0.0, 0.0)
-				_tgt_sh_r = Vector3(0.0, 0.0, -0.28)
-				_tgt_ua_r = Vector3(0.0, 0.32, -1.42)
+				# Braced upright overhead hoist (NO backward limbo lean!)
+				out_body_pos = Vector3(0.0, 0.10 * clampf(p * 1.35, 0.25, 1.0), -0.06)
+				out_body_rot = Vector3(-0.08, 0.0, 0.0)
+				out_body_scale = Vector3(1.02, 1.04, 1.02)
+				_tgt_hips = Vector3(-0.06, 0.0, 0.0)
+				_tgt_spine = Vector3(-0.16, 0.0, 0.0)
+				_tgt_head = Vector3(0.14, 0.0, 0.0)
+				_tgt_sh_r = Vector3(0.0, 0.0, -0.34)
+				_tgt_ua_r = Vector3(0.0, 0.30, -1.56)
 				_tgt_fa_r = Vector3(0.0, 0.42, -0.18)
-				_tgt_sh_l = Vector3(0.0, 0.0, 0.28)
-				_tgt_ua_l = Vector3(0.0, -0.32, 1.42)
+				_tgt_sh_l = Vector3(0.0, 0.0, 0.34)
+				_tgt_ua_l = Vector3(0.0, -0.30, 1.56)
 				_tgt_fa_l = Vector3(0.0, -0.42, 0.18)
-				_tgt_th_l = Vector3(-0.52, 0.0, 0.12)
-				_tgt_sn_l = Vector3(1.05, 0.0, 0.0)
-				_tgt_th_r = Vector3(-0.52, 0.0, -0.12)
-				_tgt_sn_r = Vector3(1.05, 0.0, 0.0)
-				_tw_hips = 0.86
-				_tw_spine = 0.95
-				_tw_head = 0.85
+				_tgt_th_l = Vector3(-0.46, 0.0, 0.14)
+				_tgt_sn_l = Vector3(0.88, 0.0, 0.0)
+				_tgt_th_r = Vector3(-0.46, 0.0, -0.14)
+				_tgt_sn_r = Vector3(0.88, 0.0, 0.0)
+				_tw_hips = 0.88
+				_tw_spine = 0.96
+				_tw_head = 0.88
 				_tw_arm_r = 0.98
 				_tw_arm_l = 0.98
-				_tw_leg_l = 0.84
-				_tw_leg_r = 0.84
+				_tw_leg_l = 0.86
+				_tw_leg_r = 0.86
 			elif ph == "active":
-				# Forceful downward crash onto floor level without burying body or weapon underground!
-				var drop_y: float = lerpf(0.22, -0.01, clampf(p * 2.0, 0.0, 1.0))
-				var slam_squash: float = clampf(p * 1.8, 0.0, 1.0)
-				out_body_pos = Vector3(0.0, drop_y, 0.32)
-				out_body_rot = Vector3(0.22, 0.0, 0.0)
+				# Frame-1 crushing floor impact snap!
+				out_blend_speed = 66.0
+				var slam_t: float = clampf(0.74 + p * 1.26, 0.0, 1.0)
+				var drop_y: float = lerpf(0.08, -0.01, slam_t)
+				var slam_squash: float = clampf(0.66 + p * 1.34, 0.0, 1.0)
+				out_body_pos = Vector3(0.0, drop_y, 0.34)
+				out_body_rot = Vector3(0.24, 0.0, 0.0)
 				out_body_scale = Vector3(
-					lerpf(0.95, 1.12, slam_squash),
-					lerpf(1.08, 0.92, slam_squash),
-					lerpf(0.95, 1.12, slam_squash)
+					lerpf(0.98, 1.16, slam_squash),
+					lerpf(1.04, 0.86, slam_squash),
+					lerpf(0.98, 1.16, slam_squash)
 				)
-				_tgt_hips = Vector3(0.14, 0.0, 0.0)
-				_tgt_spine = Vector3(0.46, 0.0, 0.0)
-				_tgt_head = Vector3(-0.28, 0.0, 0.0)
-				var arm_pitch_r: float = lerpf(0.95, 1.22, ease_out)
-				var arm_drop_r: float = lerpf(-0.45, 0.32, ease_out)
+				_tgt_hips = Vector3(0.18, 0.0, 0.0)
+				_tgt_spine = Vector3(0.52, 0.0, 0.0)
+				_tgt_head = Vector3(-0.30, 0.0, 0.0)
+				var arm_pitch_r: float = lerpf(0.95, 1.28, slam_t)
+				var arm_drop_r: float = lerpf(-0.12, 0.44, slam_t)
 				_tgt_ua_r = Vector3(0.0, arm_pitch_r, arm_drop_r)
 				_tgt_fa_r = Vector3(0.0, 0.18, 0.0)
 				_tgt_ua_l = Vector3(0.0, -arm_pitch_r, -arm_drop_r)

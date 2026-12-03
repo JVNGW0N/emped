@@ -1944,8 +1944,9 @@ func update_pose(
 				_last_synced_fighter_hit_seq = tel_hit_seq
 			set_hit_reaction(tel_hit_kind, _hit_reaction_dir, 1.0)
 		elif state == 9:
-			# Keep hit-reaction pose alive cleanly across full hitstun & airborne flight (never snap upright mid-air!)
-			_hit_reaction_timer = maxf(_hit_reaction_timer, 0.14)
+			# Advance hit-reaction timer smoothly so recoil/spin/kneel animates, then hold posture until stun ends (never snap bolt-upright!)
+			if not _hit_reaction_restart:
+				_hit_reaction_timer = maxf(0.10 * _hit_reaction_duration, _hit_reaction_timer - delta)
 			_hit_reaction_restart = false
 	elif _last_synced_fighter_hit_kind != "":
 		_last_synced_fighter_hit_kind = ""
@@ -2068,6 +2069,10 @@ func _update_glb_pose(
 	var hit_prog: float = 0.0
 	if active_hit_kind != "":
 		hit_prog = clampf(1.0 - (_hit_reaction_timer / maxf(_hit_reaction_duration, 0.01)), 0.0, 1.0)
+	elif state == 9:
+		active_hit_kind = _last_synced_fighter_hit_kind if _last_synced_fighter_hit_kind != "" else ("light" if is_on_floor else "launch")
+		hit_prog = 0.85
+	if active_hit_kind != "":
 		if _choreographer != null:
 			clip_name = _pick_anim(_choreographer.pick_base_clip_candidates(state, attack_phase, resolved_style, weapon_archetype, active_hit_kind))
 		else:
@@ -4162,10 +4167,12 @@ func apply_body_morph_visuals(body_id: String, held_item_visual: Node3D = null, 
 					flank_mi.position = Vector3(sx * 0.145, 0.105, 0.015)
 					flank_mi.scale = Vector3(0.68, 0.78, 0.78)
 					fat_root.add_child(flank_mi)
-				# Thick lower-belly sumo/berserker waist belt + massive gold buckle
-				RIG_BUILDER.add_mesh(fat_root, RIG_BUILDER.build_band_ring(0.285, 0.268, 0.082, 0.016, 22), belt_m, Vector3(0.0, -0.020, 0.055))
-				RIG_BUILDER.add_mesh(fat_root, RIG_BUILDER.build_band_ring(0.292, 0.280, 0.028, 0.012, 22), amber_m, Vector3(0.0, -0.018, 0.055))
-				_add_box(fat_root, Vector3(0.115, 0.078, 0.036), Vector3(0.0, -0.018, 0.342), gold_m)
+				# Snug elliptical lower-belly sumo/berserker waist belt + flush gold buckle (zero pancake overhang when upside down!)
+				var belt_main := RIG_BUILDER.add_mesh(fat_root, RIG_BUILDER.build_band_ring(0.242, 0.232, 0.076, 0.014, 22), belt_m, Vector3(0.0, -0.004, 0.068))
+				belt_main.scale = Vector3(1.08, 1.0, 0.94)
+				var belt_trim := RIG_BUILDER.add_mesh(fat_root, RIG_BUILDER.build_band_ring(0.248, 0.239, 0.024, 0.010, 22), amber_m, Vector3(0.0, -0.002, 0.068))
+				belt_trim.scale = Vector3(1.08, 1.0, 0.94)
+				_add_box(fat_root, Vector3(0.106, 0.070, 0.028), Vector3(0.0, -0.002, 0.296), gold_m)
 			if clean_w == BODY_MORPH.WEAPON_BARE:
 				for hand_sock: Node3D in [left_hand_attach, right_hand_attach]:
 					if hand_sock == null:

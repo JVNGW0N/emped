@@ -20,7 +20,7 @@ This rule preserves the **EMPED Studio Director (`0. 총괄디렉터`)** workflo
 - **Visual Eye-Inspection Gate**:
   - Every character, weapon, awakening, arena, VFX, or UI sprint MUST render real GPU screenshots (`--rendering-method forward_plus` and/or `gl_compatibility`) into the worker's artifact/scratch directory (NEVER leave temporary capture scripts or raw PNGs inside `emped/`) and inspect them via `read_file` before committing.
 
-## 3. EMPED 16-Division Studio Roster + External Advisory `[AX Team]`
+## 3. EMPED 17-Division Studio Roster + External Advisory `[AX Team]`
 When splitting work across parallel waves, assign crisp specialist scopes:
 1. **겟앰프드 전투·프레임 전문가** — 19종 용병 평타·콤보 버퍼·MP 경제·Z 수동 락온·가드/카운터·낙법·대시 180° 전환 (`fighter_base.gd`, `accessory_basic_moves.gd`, `character_style_data.gd`, `projectile.gd`).
 2. **PVE 사업부** — 4챕터 스토리·무한의 탑·로그라이트 18버프 카드·2.15×~2.65× 거대 레이드 보스 4종 패턴·광폭화 예고 텔레그래프·스태거 (`pve_manager.gd`, `enemy_ai.gd`, `docs/pve/PVE_MASTER_DESIGN.md`).
@@ -38,6 +38,7 @@ When splitting work across parallel waves, assign crisp specialist scopes:
 14. **홈페이지·브랜드·스튜디오 오피스 대시보드팀** — AI 티 0% 에디토리얼 공식 페이지 + 16개 내부 부서 + 외부 자문 `[AX Team]`(총 18석) 실시간 스튜디오 오피스 배치도 + `[0. 총괄디렉터 라이브 커맨드 콘솔]` (`site/`, `site/.gdignore` 필수, `/studio/` 동시 배포) 및 `127.0.0.1:4173` 전용 로컬 CEO 지휘실 브릿지 (`tools/studio_command_bridge.py`).
 15. **플레이 영상 녹화·트레일러 캡처팀** — Godot `--write-movie` 60fps Forward+ 실플레이 녹화 + `ffmpeg` 16:9 트레일러 & 9:16 인스타 릴스 파이프라인, `tools/`(`tools/.gdignore` 필수), `docs/marketing/VIDEO_CAPTURE_PIPELINE.md`, 대용량 MP4 출력물 전용 폴더 `C:\dev\emped_videos\` (절대 Git 리포 내부 저장 금지).
 16. **캐릭터 색감·룩뎁(Colorist & Look-Dev) 팀** — 60-30-10 애니메이션 컬러 스크립트(`scripts/rig/hero_color_script.gd`), 4대 재질 완전 분리(`0=Matte Cloth`·`1=Skin 코랄 SSS`·`2=Hair 엔젤링`·`3=Metal 2단 스페큘러`), 손채색 원단 AO(`assets/textures/char/cloth_painterly_ao.png`), 회화적 색상 이동 그림자(`shaders/toon_character.gdshader`), 색상 연동 잉크 외곽선(`shaders/toon_outline.gdshader`), `scripts/sd_character_rig.gd` 룩뎁 정합.
+17. **예시콤보·실전검수팀 (Combo Trial & Combat Polish Inspection Team)** — 배포 전 3체형×3무기 정석 예시 콤보(날렵이 아쿠아 공중콤보·평범이 바운드/가드브레이크·뚱이 무릎꿇기→바닥찍기→땅긁 OTG), 모바일 격투 가상 패드 멀티터치·레이아웃, 공격/피격 포즈 품질 수치 및 Forward+ GPU 연속 프레임 필름스트립 육안 검수(`tests/verify_signature_combo_trials.gd`, `tests/verify_3body_real_input_qa.gd`).
 - **외부 자문 `[AX Team]` (External Advisory)** — AI·자동화·게임화·콘텐츠 전략 외부 자문부서. 실무 인사이트와 브리핑 소재를 `docs/ax/AX_TO_CEO_BRIEFING_BRIDGE.md`에 공급하고 `#13 CEO 지식 도우미`·`#0 총괄디렉터`와 정례 협업합니다.
 
 ## 4. Non-Negotiable Technical Guardrails
@@ -45,7 +46,7 @@ When splitting work across parallel waves, assign crisp specialist scopes:
 - **Python on Office PC**: Prefer `py` (Python 3.13 + Pillow/NumPy) on Windows workstations where `python` may point to Microsoft Store alias.
 - **Windows PowerShell 5.1**: NEVER chain commands with `&&`. Always separate commands with `;` and inspect `$LASTEXITCODE`.
 - **Dual Renderer Safety**: Every `.gdshader` MUST compile cleanly under `--rendering-method gl_compatibility` (WebGL2) with 0 errors, while PC runs `Forward+` (D3D12/Vulkan, 4× MSAA, SSAO, selective HDR bloom).
-- **Mandatory 16-Suite Headless QA (`EXIT=0` on all 16 before release push)**:
+- **Mandatory 18-Suite Headless QA (`EXIT=0` on all 18 before release push)**:
   1. `tests/compile_shaders.gd` (`gl_compatibility`, 25+ shaders)
   2. `tests/verify_rig_and_basics.gd` (`gl_compatibility`)
   3. `tests/verify_combat.gd` (`gl_compatibility`)
@@ -62,6 +63,8 @@ When splitting work across parallel waves, assign crisp specialist scopes:
   14. `tests/verify_projectiles.gd` (`gl_compatibility`, 11종 3D/CC0 투사체 VFX 및 `vfx_projectile_core.gdshader` 검증)
   15. `tests/verify_wave10_combat_depth.gd` (`gl_compatibility`, `SkillRegistry` 100% 분해·MP=0 시작/평타 수급/비전투 6초 차감·100° 정면 락온·저스트/점프/대시 캔슬 콤보 깊이 검증)
   16. `tests/verify_motion_library.gd` (`gl_compatibility`, 89-clip 모션 라이브러리·전투 트랜지션·루트모션 정합 검증)
+  17. `tests/verify_3body_real_input_qa.gd` (`gl_compatibility`, 3체형×3무기 실키보드 입력 콤보·연타·공중제한·난전 QA)
+  18. `tests/verify_signature_combo_trials.gd` (`gl_compatibility`, `#17 예시콤보·실전검수팀` 정석 예시 콤보 5종·피격/공격 포즈 품질 게이트·모바일 가상 패드 멀티터치/레이아웃 검수)
 - **Local CEO Command Bridge (`tools/studio_command_bridge.py`)**:
   - Python stdlib-only loopback server (`127.0.0.1:4173` strict bind; NEVER bind `0.0.0.0` or leak `ANTIGRAVITY_CSRF_TOKEN` to static/API responses).
   - Self-test gate: `py tools/studio_command_bridge.py --self-test` (`EXIT=0`). Public GitHub Pages `/studio/` runs strictly in client-side simulator mode with zero `127.0.0.1` calls.

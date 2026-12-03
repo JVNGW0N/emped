@@ -4,13 +4,14 @@
   [int]$MaxParallel = 6
 )
 
-# EMPED AX ROI #1 — Parallel 16-Suite Headless QA Runner (utilizes multi-core CPU; cuts 270s -> ~90s!)
+# EMPED AX ROI #1 — Parallel 18-Suite Headless QA Runner (utilizes multi-core CPU; cuts 300s -> ~95s!)
 Stop-Process -Name "Godot_v4.7.2-stable_win64_console","Godot_v4.7.2-stable_win64" -Force -ErrorAction SilentlyContinue
 
 $parallelSuites = @(
   "tests/verify_awakening_skills.gd",
   "tests/verify_combat.gd",
   "tests/verify_3body_real_input_qa.gd",
+  "tests/verify_signature_combo_trials.gd",
   "tests/verify_key_mash_stability.gd",
   "tests/verify_wave10_combat_depth.gd",
   "tests/verify_balance_metrics.gd",

@@ -4,6 +4,7 @@ extends CanvasLayer
 const UIShonenTheme := preload("res://scripts/ui_shonen_theme.gd")
 const CUSTOM_LAB := preload("res://scripts/custom_fighter_lab.gd")
 const BODY_MORPH := preload("res://scripts/body_morph_data.gd")
+const MOBILE_TOUCH_PAD := preload("res://scripts/mobile_touch_pad.gd")
 
 # EMPED Shonen Fighting Arcade Lobby -> 3D Podium Waiting Room -> 3D My Room
 # + Naruto Storm Angled Shonen In-Match HUD (Godot 4.7 responsive Control layout)
@@ -219,7 +220,13 @@ var _challenge_list_dirty: bool = true
 var _mode_pill_lbl: Label
 var _hq_bar: HBoxContainer
 var _dummy_btn: Button
+var _pad_toggle_btn: Button
+var _match_top_row: HBoxContainer
 var _match_menu_btn: Button
+var _match_pad_toggle_btn: Button
+var _touch_pad: Control = null
+var _touch_pad_enabled: bool = false
+var _hud_key_bar: PanelContainer = null
 var _boss_panel: PanelContainer
 var _boss_name_lbl: Label
 var _boss_phase_lbl: Label
@@ -652,6 +659,8 @@ func bind_fighters_list(player: FighterBase, all_fighters: Array) -> void:
 
 	if is_instance_valid(_player) and not _player.combo_updated.is_connected(_on_player_combo_updated):
 		_player.combo_updated.connect(_on_player_combo_updated)
+	if _touch_pad != null:
+		_touch_pad.bind_player(_player as PlayerFighter if _player is PlayerFighter else null)
 
 	if _p_hp_trail and is_instance_valid(_player):
 		_p_hp_trail.max_value = _player.max_hp
@@ -720,8 +729,11 @@ func refresh_mode_ui() -> void:
 		var show_lab := is_hq and not is_tut
 		_training_combo_panel.visible = show_lab
 		_hud_cache_combo_lab_vis = 1 if show_lab else 0
+	if _match_top_row:
+		_match_top_row.visible = (not is_hq) and not is_tut
 	if _match_menu_btn:
 		_match_menu_btn.visible = (not is_hq) and not is_tut
+	_sync_touch_pad_visibility()
 	if _quick_dock_sep:
 		_quick_dock_sep.visible = is_hq
 	if _dock_univ_btn:
@@ -1540,6 +1552,10 @@ func _refresh_command_sheet() -> void:
 		k_st.bg_color = Color(row_col.r * 0.34 + 0.07, row_col.g * 0.28 + 0.05, row_col.b * 0.24 + 0.06, 0.98)
 
 func _process(delta: float) -> void:
+	if _touch_pad != null:
+		var want_pad := _touch_pad_enabled and _hud_layer != null and _hud_layer.visible and (not _has_any_modal_open())
+		if want_pad != _touch_pad.visible:
+			_sync_touch_pad_visibility()
 	if _lobby_toast_timer > 0.0:
 		_lobby_toast_timer -= delta
 		if _lobby_toast_timer <= 0.0 and _lobby_toast_panel != null:
@@ -2569,8 +2585,8 @@ func _build_in_match_hud(parent: Control) -> void:
 	var top_center := VBoxContainer.new()
 	top_center.anchor_left = 0.5
 	top_center.anchor_right = 0.5
-	top_center.offset_left = -224
-	top_center.offset_right = 224
+	top_center.offset_left = -244
+	top_center.offset_right = 244
 	top_center.offset_top = 10
 	top_center.add_theme_constant_override("separation", 5)
 	top_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2638,11 +2654,25 @@ func _build_in_match_hud(parent: Control) -> void:
 	)
 	_hq_bar.add_child(btn_chal)
 
+	_pad_toggle_btn = _make_compact_pill_btn("패드:OFF", Color(0.18, 0.24, 0.30))
+	_pad_toggle_btn.pressed.connect(toggle_touch_pad)
+	_hq_bar.add_child(_pad_toggle_btn)
+
+	_match_top_row = HBoxContainer.new()
+	_match_top_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_match_top_row.add_theme_constant_override("separation", 5)
+	_match_top_row.visible = false
+	top_center.add_child(_match_top_row)
+
 	_match_menu_btn = _make_compact_pill_btn("대기방 / 로비 (Esc)", Color(0.22, 0.18, 0.21))
 	_match_menu_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_match_menu_btn.visible = false
 	_match_menu_btn.pressed.connect(toggle_waiting_room)
-	top_center.add_child(_match_menu_btn)
+	_match_top_row.add_child(_match_menu_btn)
+
+	_match_pad_toggle_btn = _make_compact_pill_btn("패드:OFF", Color(0.18, 0.24, 0.30))
+	_match_pad_toggle_btn.pressed.connect(toggle_touch_pad)
+	_match_top_row.add_child(_match_pad_toggle_btn)
 
 	_build_tutorial_banner(top_center)
 
@@ -3255,6 +3285,7 @@ func _build_in_match_hud(parent: Control) -> void:
 	_rebuild_dock_accessories()
 
 	var key_bar := PanelContainer.new()
+	_hud_key_bar = key_bar
 	key_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	key_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var kb_st := StyleBoxFlat.new()
@@ -3275,6 +3306,69 @@ func _build_in_match_hud(parent: Control) -> void:
 	help_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
 	_hud_help_lbl = help_lbl
 	key_bar.add_child(help_lbl)
+
+	# 7) Mobile Fighting-Game Virtual Touch Pad (auto-ON on touch/mobile, toggleable on PC via [패드] button!)
+	_touch_pad_enabled = MOBILE_TOUCH_PAD.detect_mobile_or_touch()
+	_touch_pad = MOBILE_TOUCH_PAD.new()
+	_touch_pad.visible = false
+	parent.add_child(_touch_pad)
+	_update_touch_pad_buttons()
+	_sync_touch_pad_visibility()
+
+func toggle_touch_pad() -> void:
+	set_touch_pad_enabled(not _touch_pad_enabled)
+
+func set_touch_pad_enabled(enabled: bool) -> void:
+	_touch_pad_enabled = enabled
+	_update_touch_pad_buttons()
+	_sync_touch_pad_visibility()
+
+func get_touch_pad() -> Control:
+	return _touch_pad
+
+func _update_touch_pad_buttons() -> void:
+	var txt := "패드:ON" if _touch_pad_enabled else "패드:OFF"
+	var bg := Color(0.10, 0.36, 0.44) if _touch_pad_enabled else Color(0.18, 0.24, 0.30)
+	for btn: Button in [_pad_toggle_btn, _match_pad_toggle_btn]:
+		if btn == null:
+			continue
+		btn.text = txt
+		var st := StyleBoxFlat.new()
+		st.bg_color = bg
+		st.border_color = COL_CYAN if _touch_pad_enabled else UIShonenTheme.COL_INK_PURE
+		st.set_border_width_all(2)
+		st.set_corner_radius_all(3)
+		st.content_margin_left = 9
+		st.content_margin_right = 9
+		st.content_margin_top = 3
+		st.content_margin_bottom = 3
+		btn.add_theme_stylebox_override("normal", st)
+
+func _has_any_modal_open() -> bool:
+	for ov: Control in [
+		_lobby_overlay,
+		_room_overlay,
+		_myroom_overlay,
+		_custom_lab_overlay,
+		_welcome_overlay,
+		_tutorial_complete_overlay,
+		_pve_buff_overlay,
+		_pve_result_overlay,
+	]:
+		if ov != null and ov.visible:
+			return true
+	return false
+
+func _sync_touch_pad_visibility() -> void:
+	var show_pad := _touch_pad_enabled and _hud_layer != null and _hud_layer.visible and (not _has_any_modal_open())
+	if _touch_pad != null:
+		if not show_pad and _touch_pad.visible:
+			_touch_pad.reset_all_touches()
+		_touch_pad.visible = show_pad
+	if _cmd_sheet_wrap != null:
+		_cmd_sheet_wrap.visible = not show_pad
+	if _hud_key_bar != null:
+		_hud_key_bar.visible = not show_pad
 
 func _rebuild_dock_accessories() -> void:
 	if _dock_acc_container == null:
