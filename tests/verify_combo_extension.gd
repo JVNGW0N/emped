@@ -464,7 +464,7 @@ func _run() -> void:
 			max_foot_over_head = maxf(max_foot_over_head, minf(lfy, rfy) - hdy)
 			if e.sd_rig != null and e.sd_rig._choreographer != null and e.sd_rig._choreographer.out_leg_ik_w > 0.01:
 				slide_ik_zero = false
-			if slide_samples >= 5 and p.is_on_floor():
+			if slide_samples >= 5 and p.is_on_floor() and p.state in [FighterBase.State.IDLE, FighterBase.State.MOVE]:
 				break
 
 	# Dash in and pick up the feet-up sliding victim with C1 -> C2 -> X!
@@ -480,14 +480,23 @@ func _run() -> void:
 			if (e.global_position.x - p.global_position.x) <= 1.15:
 				break
 		_key(KEY_RIGHT, false)
+	elif pre_px - pre_ex > 1.25:
+		await _tap(KEY_LEFT, 2)
+		await _step(2)
+		_key(KEY_LEFT, true)
+		for _dl in 36:
+			await _step(1)
+			if (p.global_position.x - e.global_position.x) <= 1.15:
+				break
+		_key(KEY_LEFT, false)
 	elif pre_px > pre_ex + 0.15:
 		_key(KEY_LEFT, true)
 		await _step(2)
 		_key(KEY_LEFT, false)
 	await _tap(KEY_C, 2)
-	await _step(13)
+	await _step(16)
 	await _tap(KEY_X, 2)
-	await _step(22)
+	await _step(28)
 	var pickup_dmg := hp_pre_pickup - e.hp
 	var slide_dist := absf(slide_end_x - slide_start_x)
 	_assert(

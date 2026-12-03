@@ -127,15 +127,25 @@ $buildWeb = Join-Path $ProjectPath "build\web"
 if (Test-Path $buildWeb) { Remove-Item -Recurse -Force $buildWeb }
 New-Item -ItemType Directory -Force -Path $buildWeb | Out-Null
 
+# 1A. Stamp ephemeral PCK version file BEFORE export (packed into index.pck, always deleted right after export!)
+$srcSha = (git -C $ProjectPath rev-parse --short HEAD).Trim()
+$buildStamp = Get-Date -Format "MM/dd HH:mm"
+$assetVer = ("{0}_{1}" -f $srcSha, (Get-Date -Format "HHmmss"))
+$pckStampPath = Join-Path $ProjectPath "build_stamp.txt"
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText($pckStampPath, ("{0}" -f $srcSha), $utf8NoBom)
+
 # 1. Export WebGL2 build
-& $GodotPath --headless --path $ProjectPath --export-release "Web" "build/web/index.html"
-$exp = $LASTEXITCODE
+try {
+  & $GodotPath --headless --path $ProjectPath --export-release "Web" "build/web/index.html"
+  $exp = $LASTEXITCODE
+} finally {
+  Remove-Item -Path $pckStampPath -Force -ErrorAction SilentlyContinue
+}
 Write-Host "EXPORT_EXIT=$exp"
 if ($exp -ne 0) { exit $exp }
 
-# 1B. Stamp visible build timestamp + short source commit SHA into exported index.html
-$srcSha = (git -C $ProjectPath rev-parse --short HEAD).Trim()
-$buildStamp = Get-Date -Format "MM/dd HH:mm"
+# 1B. Stamp visible build timestamp + short source commit SHA + hard ?v=<sha> cache-buster into exported index.html
 $indexHtmlPath = Join-Path $buildWeb "index.html"
 if (Test-Path $indexHtmlPath) {
   $rawHtml = Get-Content -Path $indexHtmlPath -Raw -Encoding UTF8
@@ -145,11 +155,13 @@ if (Test-Path $indexHtmlPath) {
   } else {
     $stampedBadge = ('<div id="herocraft-build-badge" aria-hidden="true">HeroCraft · {0} · {1}</div>' -f $buildStamp, $srcSha)
   }
-  if ($rawHtml.Contains($placeholderBadge)) {
-    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-    [System.IO.File]::WriteAllText($indexHtmlPath, $rawHtml.Replace($placeholderBadge, $stampedBadge), $utf8NoBom)
-    Write-Host ("BUILD_BADGE_STAMPED preview={0} stamp='{1}' sha={2}" -f $PreviewOnly.IsPresent, $buildStamp, $srcSha)
+  $patchedHtml = $rawHtml.Replace("__ASSET_VER_PLACEHOLDER__", $assetVer).Replace('<script src="index.js"></script>', ('<script src="index.js?v={0}"></script>' -f $assetVer))
+  if ($patchedHtml.Contains($placeholderBadge)) {
+    $patchedHtml = $patchedHtml.Replace($placeholderBadge, $stampedBadge)
+    [System.IO.File]::WriteAllText($indexHtmlPath, $patchedHtml, $utf8NoBom)
+    Write-Host ("BUILD_BADGE_STAMPED preview={0} stamp='{1}' sha={2} asset_ver={3}" -f $PreviewOnly.IsPresent, $buildStamp, $srcSha, $assetVer)
   } else {
+    [System.IO.File]::WriteAllText($indexHtmlPath, $patchedHtml, $utf8NoBom)
     Write-Warning "BUILD_BADGE_PLACEHOLDER_NOT_FOUND in $indexHtmlPath"
   }
 }

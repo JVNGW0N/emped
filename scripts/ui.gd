@@ -928,6 +928,9 @@ func _net_filter_mode_arg(filter_label: String) -> String:
 func _sync_net_loadout() -> void:
 	if _main and _main.net and is_instance_valid(_player):
 		_main.net.set_loadout(int(_player.style_id), int(_player.accessory_id))
+		if _main.net.is_online() and not _main.net.is_host() and _main.is_online_match and _player.body_morph_id != "":
+			_player._net_ignore_bw_timer = 1.0
+			_main.net.send_to_host({"k": "wep", "bw": BODY_MORPH.encode_weapon_net_code(_player.body_weapon_id)})
 
 func _apply_room_info_to_main(info: Dictionary, code: String = "") -> void:
 	if _main == null or info.is_empty():
@@ -3704,6 +3707,7 @@ func _rebuild_dock_accessories() -> void:
 		wb.pressed.connect(func() -> void:
 			if is_instance_valid(_player) and _player.can_swap_loadout():
 				_player.equip_body_weapon(cap_w, false)
+				_sync_net_loadout()
 		)
 		_dock_acc_container.add_child(wb)
 		_quick_weapon_btns[w_id] = wb
@@ -5112,6 +5116,7 @@ func _build_lobby_screen(parent: Control) -> void:
 		sb.pressed.connect(func() -> void:
 			if is_instance_valid(_player) and cap_slot < BODY_MORPH.WEAPON_ORDER.size():
 				_player.equip_body_weapon(BODY_MORPH.get_weapon_id_by_slot(cap_slot), false)
+				_sync_net_loadout()
 				_refresh_lobby_loadout_display()
 		)
 		squad_row.add_child(sb)

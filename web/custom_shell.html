@@ -586,6 +586,51 @@ body {
 		</div>
 	</div>
 
+	<script>
+window.__HEROCRAFT_ASSET_VER = "__ASSET_VER_PLACEHOLDER__";
+(function () {
+	var ver = window.__HEROCRAFT_ASSET_VER;
+	if (!ver || ver === "__ASSET_VER_PLACEHOLDER__") return;
+	function bustUrl(u) {
+		if (typeof u !== "string") return u;
+		if (!/(^|\/)index(\.side)?\.(pck|wasm)(\?|$)/i.test(u)) return u;
+		if (u.indexOf("v=") !== -1) return u;
+		return u + (u.indexOf("?") === -1 ? "?" : "&") + "v=" + encodeURIComponent(ver);
+	}
+	if (typeof window.fetch === "function") {
+		var origFetch = window.fetch.bind(window);
+		window.fetch = function (input, init) {
+			if (typeof input === "string") {
+				var busted = bustUrl(input);
+				if (busted !== input) {
+					return origFetch(busted, init);
+				}
+			} else if (input && typeof input.url === "string") {
+				var bustedReq = bustUrl(input.url);
+				if (bustedReq !== input.url) {
+					return origFetch(new Request(bustedReq, input), init);
+				}
+			}
+			return origFetch(input, init);
+		};
+	}
+	if (typeof XMLHttpRequest !== "undefined" && XMLHttpRequest.prototype && XMLHttpRequest.prototype.open) {
+		var origOpen = XMLHttpRequest.prototype.open;
+		XMLHttpRequest.prototype.open = function (method, url) {
+			var args = Array.prototype.slice.call(arguments);
+			if (typeof url === "string") args[1] = bustUrl(url);
+			return origOpen.apply(this, args);
+		};
+	}
+	if ("serviceWorker" in navigator) {
+		navigator.serviceWorker.getRegistrations().then(function (regs) {
+			for (var i = 0; i < regs.length; i++) {
+				regs[i].unregister();
+			}
+		}).catch(function () {});
+	}
+})();
+	</script>
 	<script src="$GODOT_URL"></script>
 	<script>
 const GODOT_CONFIG = $GODOT_CONFIG;

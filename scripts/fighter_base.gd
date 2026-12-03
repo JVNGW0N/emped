@@ -140,6 +140,8 @@ var _net_atk_prog: float = 0.0
 var _net_phase_prog: float = 0.0
 var _net_atk_seq: int = 0
 var _net_last_am: String = ""
+var _puppet_swing_fx_done: bool = false
+var _net_ignore_bw_timer: float = 0.0
 var style_id: CharacterStyleData.StyleId = CharacterStyleData.StyleId.BRAWLER
 var style_cfg: Dictionary = {}
 var accessory_id: CharacterStyleData.AccessoryId = CharacterStyleData.AccessoryId.FLAME_GAUNTLET
@@ -292,6 +294,7 @@ var _was_on_floor_prev: bool = true
 var _airborne_time: float = 0.0
 var _prev_frame_vy: float = 0.0
 var _total_stun_elapsed: float = 0.0
+var _real_stun_frames: int = 0
 var _ground_shadow: MeshInstance3D = null
 var _ground_shadow_mat: StandardMaterial3D = null
 var _grabbed_target: FighterBase = null
@@ -2377,6 +2380,8 @@ func _clear_combat_timers() -> void:
 	_net_atk_prog = 0.0
 	_net_phase_prog = 0.0
 	_net_last_am = ""
+	_puppet_swing_fx_done = false
+	_real_stun_frames = 0
 	hit_reaction_kind = ""
 	active_rubber_stretch_len = 0.0
 	active_rubber_limb = "right_arm"
@@ -2566,6 +2571,9 @@ func _find_style_move_by_id(am: String) -> Dictionary:
 			return JUNGWON_PROFILE.get_jungwon_cx_after_dc_move(body_weapon_id)
 		if am == "jw_heavy_cmd_grab":
 			return JUNGWON_PROFILE.get_jungwon_heavy_cmd_grab_move(body_weapon_id, style_cfg.get("accent", Color.ORANGE) as Color)
+		var jw_chg := JUNGWON_PROFILE.get_jungwon_charge_move(body_morph_id, body_weapon_id, false)
+		if not jw_chg.is_empty() and str(jw_chg.get("id", "")) == am:
+			return jw_chg
 		var chg := BODY_MORPH.get_charge_move(body_morph_id, body_weapon_id)
 		if not chg.is_empty() and str(chg.get("id", "")) == am:
 			return chg
@@ -2599,10 +2607,43 @@ func _restore_net_move_dict(am: String, ms: String, es: String, hz: String) -> D
 			mv["hit_zone"] = "body"
 	return mv
 
+func _spawn_puppet_attack_swing_fx() -> void:
+	if _puppet_swing_fx_done or _active_move.is_empty() or not is_instance_valid(vfx_parent):
+		return
+	_puppet_swing_fx_done = true
+	SfxHelper.play(vfx_parent, "swing", -9.5, randf_range(0.95, 1.08))
+	var elem_id := _resolve_move_vfx_element(_active_move, str(_active_move.get("special_mode", "")))
+	var rad := clampf(float(_active_move.get("radius", 2.1)), 1.8, 3.2)
+	var eff_rad := clampf(rad * 0.72, 1.3, 2.4)
+	var fx_col: Color = _active_move.get("fx_color", style_cfg.get("color", Color.CYAN)) as Color
+	var is_heavy := bool(_active_move.get("causes_knockdown", false)) or bool(_active_move.get("is_finisher", false))
+	var tilt := 12.0
+	var mv_id := str(_active_move.get("id", ""))
+	if mv_id in ["x1", "x2", "charge_break"]:
+		tilt = 82.0
+	elif mv_id in ["c2", "d_c", "d_x"]:
+		tilt = -22.0
+	elif mv_id in ["air_c", "air_x", "air_c2", "air_x_slam"]:
+		tilt = 48.0
+	VfxHelper.spawn_elemental_attack_vfx(
+		vfx_parent,
+		global_position + Vector3(0.0, 0.95, 0.0),
+		facing_dir,
+		elem_id,
+		rad,
+		eff_rad,
+		fx_col,
+		is_heavy,
+		0.85,
+		tilt,
+		0.20
+	)
+
 func _advance_net_attack_progress(delta: float) -> void:
 	if state != State.ATTACK or _active_move.is_empty():
 		_net_atk_prog = 0.0
 		_net_phase_prog = 0.0
+		_puppet_swing_fx_done = false
 		return
 	if freeze_timer > 0.0:
 		return
@@ -2620,6 +2661,8 @@ func _advance_net_attack_progress(delta: float) -> void:
 			_net_phase_prog = clampf(_net_phase_prog - 1.0, 0.0, 0.5)
 		else:
 			_net_phase_prog = 1.0
+	if _attack_phase == "active" and not _puppet_swing_fx_done:
+		_spawn_puppet_attack_swing_fx()
 
 func to_net_snapshot() -> Dictionary:
 	var is_atk := (state == State.ATTACK and not _active_move.is_empty())
@@ -2683,7 +2726,12 @@ func apply_net_snapshot(d: Dictionary) -> void:
 	var snap_bm := BODY_MORPH.decode_net_code(str(d.get("bm", "")))
 	if snap_bm != "":
 		var snap_bw := BODY_MORPH.decode_weapon_net_code(str(d.get("bw", "f")))
-		if snap_bw != body_weapon_id:
+		if _net_ignore_bw_timer > 0.0:
+			if snap_bw == body_weapon_id:
+				_net_ignore_bw_timer = 0.0
+			elif snap_bm != body_morph_id:
+				equip_body_morph(snap_bm, false)
+		elif snap_bw != body_weapon_id:
 			body_weapon_id = snap_bw
 			equip_body_morph(snap_bm, false)
 		elif snap_bm != body_morph_id:
@@ -2727,20 +2775,28 @@ func apply_net_snapshot(d: Dictionary) -> void:
 		var rx_ppg := clampf(float(d.get("ppg", 0.0)), 0.0, 1.0)
 		if is_new_cast:
 			_clear_blade_trails()
+			_puppet_swing_fx_done = false
+			if sd_rig != null:
+				sd_rig._prev_attack_id = ""
 			_net_atk_prog = rx_apg
 			_net_phase_prog = rx_ppg
+			if _attack_phase in ["active", "recovery"]:
+				_spawn_puppet_attack_swing_fx()
 		else:
 			_net_atk_prog = maxf(_net_atk_prog, rx_apg)
 			if _attack_phase != prev_net_phase:
 				_net_phase_prog = rx_ppg
 			else:
 				_net_phase_prog = maxf(_net_phase_prog, rx_ppg)
+			if _attack_phase == "active" and not _puppet_swing_fx_done:
+				_spawn_puppet_attack_swing_fx()
 	else:
 		_active_move = {}
 		_net_atk_prog = 0.0
 		_net_phase_prog = 0.0
 		_net_atk_seq = snap_asq
 		_net_last_am = ""
+		_puppet_swing_fx_done = false
 	is_dead_or_respawning = bool(d.get("dd", false))
 	invincible_timer = float(d.get("iv", 0.0))
 	if sd_rig:
@@ -2925,6 +2981,28 @@ func _physics_process(delta: float) -> void:
 	if _combo_escape_cd > 0.0:
 		_combo_escape_cd = maxf(0.0, _combo_escape_cd - delta)
 
+	if not net_client_puppet:
+		if state == State.STUNNED:
+			_real_stun_frames += 1
+			var ffa_n := get_tree().get_nodes_in_group("fighters").size() if is_inside_tree() and get_tree() != null else 2
+			var stun_f_cap := 136 if (ffa_n >= 3 and not boss_hit_hook.is_valid()) else 312
+			if _real_stun_frames >= stun_f_cap:
+				_real_stun_frames = 0
+				_hitstop_timer = 0.0
+				if visual_root:
+					visual_root.position = Vector3.ZERO
+				_total_stun_elapsed = 0.0
+				if _pending_knockdown or _victim_ips_kd_forced:
+					_pending_knockdown = false
+					_victim_ips_kd_forced = false
+					_reset_victim_combo_state()
+					_begin_wakeup()
+				else:
+					_reset_victim_combo_state()
+					_force_recover_to_idle("watchdog_stun_frames")
+		else:
+			_real_stun_frames = 0
+
 	# Hitstop freeze frames: cap strictly <= 0.24s so hitstop can never stall gameplay forever!
 	if _hitstop_timer > 0.0:
 		_hitstop_timer = minf(_hitstop_timer, HITSTOP_MAX_CAP)
@@ -3083,7 +3161,7 @@ func _physics_process(delta: float) -> void:
 
 	# Combo & chase windows decay
 	_last_c_step_elapsed = minf(_last_c_step_elapsed + delta, 99.0)
-	if state == State.ATTACK and str(_active_move.get("id", "")) in ["c1", "c2", "c3"]:
+	if state == State.ATTACK and (str(_active_move.get("id", "")) in ["c1", "c2", "c3", "c4"] or (body_morph_id == "" and str(_active_move.get("id", "")) == "d_c")):
 		_c_neutral_elapsed = 0.0
 	else:
 		_c_neutral_elapsed = minf(_c_neutral_elapsed + delta, 99.0)
@@ -3222,8 +3300,8 @@ func _physics_process(delta: float) -> void:
 		if not _was_on_floor_prev and not is_dead_or_respawning and state != State.DOWNED and is_instance_valid(vfx_parent):
 			VfxHelper.spawn_dust(vfx_parent, global_position, 4)
 			VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.10, 0.0), Color(0.85, 0.90, 0.98), 0.25, 1.55, 0.18)
-		if velocity.y < 0.0:
-			velocity.y = 0.0
+		if velocity.y <= 0.0:
+			velocity.y = -0.5
 		_air_dash_momentum = 1.0
 		if state != State.ATTACK and velocity.y <= 0.5:
 			_reset_air_combo_tracking()
@@ -3252,7 +3330,7 @@ func _physics_process(delta: float) -> void:
 
 	var live_ftr_cnt := get_tree().get_nodes_in_group("fighters").size() if is_inside_tree() and get_tree() != null else 2
 	var is_multi_ffa_dogpile := (live_ftr_cnt >= 3 and not boss_hit_hook.is_valid())
-	var max_stun_watch := 2.18 if is_multi_ffa_dogpile else 5.20
+	var max_stun_watch := 1.80 if is_multi_ffa_dogpile else 5.20
 	if state == State.ATTACK and (_active_move.is_empty() or _state_stuck_timer > 2.4):
 		_force_recover_to_idle("watchdog_attack")
 	elif state == State.CHARGING and _state_stuck_timer > 3.0:
@@ -4607,7 +4685,7 @@ func _process_dash_state(delta: float) -> void:
 func start_dash() -> void:
 	if active_emote_id != "" and not active_emote_is_victory:
 		cancel_emote()
-	if is_dead_or_respawning or not is_on_floor() or _is_aiming():
+	if is_dead_or_respawning or (not is_on_floor() and _is_airborne_now()) or _is_aiming():
 		return
 	var is_dash_cancel := false
 	if state == State.ATTACK:
@@ -5331,7 +5409,7 @@ func _release_grab_throw() -> void:
 func can_start_charge_strong() -> bool:
 	if _combo_reset_timer > 0.0 and _combo_step >= 1 and _jw_cmd_grab_bounced_timer <= 0.0:
 		return false
-	return not is_dead_or_respawning and is_on_floor() and held_item_type == -1 and (state in [State.IDLE, State.MOVE])
+	return not is_dead_or_respawning and (is_on_floor() or not _is_airborne_now()) and held_item_type == -1 and (state in [State.IDLE, State.MOVE])
 
 func start_charge_strong() -> void:
 	if active_emote_id != "" and not active_emote_is_victory:
@@ -5594,6 +5672,8 @@ func try_weak_attack() -> void:
 
 func _can_trigger_cx_branch_now() -> bool:
 	if body_morph_id == BODY_MORPH.BODY_BALANCED and _jw_after_dc_pickup and _jw_after_dc_timer > 0.0:
+		return true
+	if body_morph_id == "" and state == State.ATTACK and str(_active_move.get("id", "")) == "d_c" and _attack_landed_this_move:
 		return true
 	if _combo_kind != "c" or _combo_step < 1 or _combo_reset_timer <= 0.0:
 		return false
@@ -5975,15 +6055,15 @@ func _trigger_just_frame_cancel(grace: float = 0.30) -> void:
 	_hud_dirty = true
 
 func _can_dash_cancel_now() -> bool:
-	if state != State.ATTACK or not is_on_floor() or _active_move.is_empty():
+	if state != State.ATTACK or (not is_on_floor() and _is_airborne_now()) or _active_move.is_empty():
 		return false
 	var is_jw_bal := (body_morph_id == BODY_MORPH.BODY_BALANCED and JUNGWON_PROFILE.is_jungwon(self))
-	var max_dc := 2 if is_jw_bal else MAX_COMBO_DASH_CANCELS
+	var mv_id := str(_active_move.get("id", ""))
+	var max_dc := 3 if (is_jw_bal and mv_id == "jw_bal_dash_xc_hook") else (2 if is_jw_bal else MAX_COMBO_DASH_CANCELS)
 	if combo_dash_cancels_used >= max_dc:
 		return false
 	if not _attack_landed_this_move:
 		return false
-	var mv_id := str(_active_move.get("id", ""))
 	if not (mv_id in ["c2", "c3", "c4", "cx_branch", "x1", "x2", "d_c", "d_x", "jw_bal_dash_xc_hook", "jw_bal_zx_hook"] or (is_jw_bal and mv_id == "c1")):
 		return false
 	var total_hits := maxi(1, int(_active_move.get("hits", 1)))
@@ -6640,7 +6720,7 @@ func try_special_skill() -> void:
 	if not (state in [State.IDLE, State.MOVE, State.AIMING, State.DASH, State.BRAKE, State.GUARD]):
 		return
 	var was_aiming := (state == State.AIMING) or _is_aiming()
-	var was_dashing := (state in [State.DASH, State.BRAKE]) and is_on_floor() and not was_aiming
+	var was_dashing := (state in [State.DASH, State.BRAKE]) and (not is_air) and not was_aiming
 	cost = _get_special_cost(was_dashing, is_air)
 	if not _consume_mp(cost):
 		_trigger_mp_misfire(cost)
@@ -9526,6 +9606,8 @@ func _perform_melee_check_origin(
 		var target := node as FighterBase
 		if target == null or target.is_dead_or_respawning:
 			continue
+		if net_client_puppet or target.net_client_puppet:
+			continue
 		if not _can_hit_target_vertically(origin_pos, target, false, kb_vert, opens_chase):
 			continue
 		var target_dragon_bonus := 0.65 if (target.is_awakened and target.awakening_stage == 1 and target.accessory_id == CharacterStyleData.AccessoryId.OP_KAIDO) else 0.0
@@ -9587,6 +9669,8 @@ func _perform_line_pierce(
 		var target := node as FighterBase
 		if target == null or target.is_dead_or_respawning:
 			continue
+		if net_client_puppet or target.net_client_puppet:
+			continue
 		if not _can_hit_target_vertically(global_position, target, true, kb_vert, opens_chase):
 			continue
 		var rel := target.global_position - global_position
@@ -9625,6 +9709,8 @@ func _perform_aoe_at(
 			continue
 		var target := node as FighterBase
 		if target == null or target.is_dead_or_respawning:
+			continue
+		if net_client_puppet or target.net_client_puppet:
 			continue
 		if not _can_hit_target_vertically(center, target, true, kb_vert, opens_chase):
 			continue

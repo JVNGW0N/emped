@@ -221,6 +221,13 @@ func _ready() -> void:
 	bgm = BgmManager.attach(self)
 	if effects_node != null:
 		effects_node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if OS.has_feature("web") and FileAccess.file_exists("res://build_stamp.txt"):
+		var bf := FileAccess.open("res://build_stamp.txt", FileAccess.READ)
+		if bf != null:
+			var pck_sha := bf.get_as_text().strip_edges().replace("'", "")
+			bf.close()
+			if pck_sha != "":
+				JavaScriptBridge.eval("var b=document.getElementById('herocraft-build-badge'); if(b && b.textContent.indexOf('PCK:')===-1){b.textContent=b.textContent.replace(/\\]$/, ' · PCK:' + '" + pck_sha + "']');}")
 	if DisplayServer.get_name() == "headless":
 		bgm.prewarm()
 		SfxHelper.prewarm()
@@ -863,6 +870,7 @@ func _apply_online_start(pkt: Dictionary, host_authority: bool) -> void:
 	var is_hq := (current_mode == GameMode.HQ_TRAINING)
 	var my_pid := net.my_peer_id
 	var my_fighter: FighterBase = player
+	var saved_local_wep := player.body_weapon_id if is_instance_valid(player) else BODY_MORPH.WEAPON_BARE
 
 	for entry in roster:
 		var pid := int(entry.get("peer_id", 0))
@@ -904,6 +912,8 @@ func _apply_online_start(pkt: Dictionary, host_authority: bool) -> void:
 		f.reset_pve_modifiers(false)
 		var online_bid := BODY_MORPH.get_body_id_for_accessory(int(ac_id))
 		if online_bid != "":
+			if f == player:
+				f.body_weapon_id = saved_local_wep
 			f.equip_body_morph(online_bid, true)
 		else:
 			f.apply_style(st_id, true)
@@ -914,6 +924,9 @@ func _apply_online_start(pkt: Dictionary, host_authority: bool) -> void:
 			_peer_to_fighter[pid] = f
 
 	_place_and_bind_fighters(is_hq, my_fighter, host_authority)
+	if not host_authority and net.is_online() and is_instance_valid(player) and player.body_morph_id != "":
+		player._net_ignore_bw_timer = 1.0
+		net.send_to_host({"k": "wep", "bw": BODY_MORPH.encode_weapon_net_code(player.body_weapon_id)})
 	hud.close_all_modals()
 
 func _reset_node_physics_interp(node: Node) -> void:
@@ -1039,6 +1052,13 @@ func _on_net_game_packet(from_peer: int, data: Dictionary) -> void:
 		var f = _peer_to_fighter.get(from_peer, null)
 		if is_instance_valid(f) and f is RemotePlayerFighter:
 			(f as RemotePlayerFighter).apply_remote_input(data)
+	elif k == "wep" and net.is_host() and is_online_match:
+		var f = _peer_to_fighter.get(from_peer, null)
+		if is_instance_valid(f) and f is FighterBase:
+			var fb := f as FighterBase
+			var bw_id := BODY_MORPH.decode_weapon_net_code(str(data.get("bw", "f")))
+			fb.equip_body_weapon(bw_id, false)
+			net._tx_force_keyframe = true
 	elif k == "tag_merc" and net.is_host() and is_online_match:
 		var f = _peer_to_fighter.get(from_peer, null)
 		if is_instance_valid(f) and f is FighterBase:

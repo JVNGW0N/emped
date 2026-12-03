@@ -269,15 +269,16 @@ func _run() -> void:
 	for w in BODY_MORPH.WEAPON_ORDER:
 		await _reset_duel(p, e, BODY_MORPH.BODY_BALANCED, w, 1.38)
 		await _tap(KEY_C, 2)
-		await _step(12)
+		await _step(16)
 		await _tap(KEY_C, 2)
-		await _step(12)
+		await _step(16)
 		await _tap(KEY_X, 2)
 		var bounced := false
-		for _bw in 26:
+		for _bw in 38:
 			await _step(1)
 			if e._ground_bounce_done:
 				bounced = true
+			if bounced and (p.state in [FighterBase.State.IDLE, FighterBase.State.MOVE] or p._can_dash_cancel_now()):
 				break
 		var hp_after_cx := e.hp
 		# Follow-up bounced foe with Dash C -> X!
@@ -287,9 +288,9 @@ func _run() -> void:
 		await _step(2)
 		await _tap(KEY_C, 2)
 		_key(KEY_RIGHT, false)
-		await _step(13)
+		await _step(17)
 		await _tap(KEY_X, 2)
-		await _step(24)
+		await _step(30)
 		var fu_dmg := hp_after_cx - e.hp
 		if not bounced or fu_dmg < 1.0:
 			bal_fu_ok = false
@@ -570,7 +571,7 @@ func _run() -> void:
 	_key(KEY_RIGHT, true)
 	await _step(3)
 	await _tap(KEY_C, 2)
-	await _step(14)
+	await _step(25)
 	_key(KEY_RIGHT, false)
 	_key(KEY_LEFT, true)
 	await _step(4)
@@ -578,7 +579,7 @@ func _run() -> void:
 	await _step(6)
 	var flipped_left := (p.facing_dir.x < -0.5)
 	_release_all_keys()
-	await _step(20)
+	await _step(28)
 	_assert(flipped_left and p.state != FighterBase.State.ATTACK, "real_key_turnaround_ccc_manual_facing_clean", "fx=%.2f st=%d" % [p.facing_dir.x, int(p.state)])
 
 	# ==========================================================================

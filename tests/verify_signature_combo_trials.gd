@@ -304,19 +304,21 @@ func _run() -> void:
 		var seq := e.hit_reaction_seq
 		for _c in 2:
 			await _tap(KEY_C, 2)
-			for _f in 12:
+			for _f in 16:
 				await _step(1)
 				if e.hit_reaction_seq != seq:
 					hits += 1
 					seq = e.hit_reaction_seq
 		await _tap(KEY_X, 2) # Strict C->C->X 1st Ground Bounce!
-		for _f in 22:
+		for _f in 38:
 			await _step(1)
 			if e.hit_reaction_seq != seq:
 				hits += 1
 				seq = e.hit_reaction_seq
 			if e._ground_bounce_done or e._pending_ground_bounce:
 				saw_bounce = true
+			if saw_bounce and e._ground_bounce_done and (p.state in [FighterBase.State.IDLE, FighterBase.State.MOVE] or p._can_dash_cancel_now()):
+				break
 		# Dash C (Pickup) -> X (Blowback Finish)!
 		await _tap(KEY_RIGHT, 2)
 		await _step(2)
@@ -324,13 +326,13 @@ func _run() -> void:
 		await _step(2)
 		await _tap(KEY_C, 2)
 		_key(KEY_RIGHT, false)
-		for _f in 14:
+		for _f in 18:
 			await _step(1)
 			if e.hit_reaction_seq != seq:
 				hits += 1
 				seq = e.hit_reaction_seq
 		await _tap(KEY_X, 2)
-		for _f in 28:
+		for _f in 32:
 			await _step(1)
 			if e.hit_reaction_seq != seq:
 				hits += 1
@@ -416,11 +418,11 @@ func _run() -> void:
 			tick += 1
 			if t_down < 0 and e.state == FighterBase.State.DOWNED:
 				t_down = tick
-			if t_down >= 0 and e.state == FighterBase.State.DOWNED and (e.global_position.x - p.global_position.x) <= 1.72:
+			if t_down >= 0 and e.state == FighterBase.State.DOWNED and (e.global_position.x - p.global_position.x) <= (2.32 if w == BODY_MORPH.WEAPON_SWORD else 1.92):
 				break
 		_key(KEY_RIGHT, false)
-		await _step(5)
-		tick += 5
+		await _step(1)
+		tick += 1
 		for _f2 in 24:
 			if e.state == FighterBase.State.DOWNED:
 				if t_down < 0:
@@ -435,7 +437,7 @@ func _run() -> void:
 		var otg_flags_seen := false
 		var second_otg_blocked := false
 		var second_otg_tested := false
-		for _f in 38:
+		for _f in 44:
 			await _step(1)
 			tick += 1
 			if e.hit_reaction_seq != seq:

@@ -24,15 +24,47 @@ func _step(n: int = 1) -> void:
 	for _i in n:
 		await physics_frame
 
-func _make_fighter(script_path: String, parent: Node, bm: String, is_puppet: bool) -> FighterBase:
+func _make_fighter(script_path: String, parent: Node, bm: String, is_puppet: bool, vfx_node: Node = null) -> FighterBase:
 	var f: FighterBase = load(script_path).new()
 	f.net_client_puppet = is_puppet
-	f.vfx_parent = parent
+	f.vfx_parent = vfx_node if vfx_node != null else parent
 	parent.add_child(f)
 	f.equip_body_morph(bm, true)
 	f.equip_body_weapon(BODY_MORPH.WEAPON_BARE, true)
 	f.reset_for_match(Vector3.ZERO, Vector3.RIGHT)
 	return f
+
+func _sample_strike_bones(f: FighterBase) -> Dictionary:
+	var out: Dictionary = {}
+	if f == null or f.sd_rig == null:
+		return out
+	var skel: Skeleton3D = f.sd_rig._skeleton
+	if skel == null:
+		return out
+	for bname in ["DEF-hand.L", "DEF-hand.R", "DEF-foot.L", "DEF-foot.R"]:
+		var bi := skel.find_bone(bname)
+		if bi >= 0:
+			var wpos := (skel.global_transform * skel.get_bone_global_pose(bi)).origin
+			out[bname] = wpos - f.global_position
+	return out
+
+func _max_bone_travel(rest_map: Dictionary, cur_map: Dictionary) -> float:
+	var best := 0.0
+	for k in rest_map.keys():
+		if cur_map.has(k):
+			var d := (cur_map[k] as Vector3).distance_to(rest_map[k] as Vector3)
+			if d > best:
+				best = d
+	return best
+
+func _send_key(code: Key, pressed: bool) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = code
+	ev.physical_keycode = code
+	ev.pressed = pressed
+	ev.echo = false
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
 
 func _run() -> void:
 	var arena := Node3D.new()
@@ -117,12 +149,16 @@ func _run() -> void:
 	tx_net.reset_snapshot_compression()
 	rx_net.reset_snapshot_compression()
 
+	await _step(4)
+	var gm2_rest_self := _sample_strike_bones(guest_self)
+	var gm2_rest_opp := _sample_strike_bones(guest_opp)
 	host_f.try_weak_attack()
 	var min_apg_self := 9.0
 	var max_apg_self := -1.0
 	var min_apg_opp := 9.0
 	var max_apg_opp := -1.0
-	var arm_angles: Array[float] = []
+	var max_bone_self := 0.0
+	var max_bone_opp := 0.0
 	for f_i in 24:
 		await _step(1)
 		if f_i % 2 == 0 and host_f.state == FighterBase.State.ATTACK:
@@ -136,22 +172,17 @@ func _run() -> void:
 		if guest_self.state == FighterBase.State.ATTACK:
 			min_apg_self = minf(min_apg_self, guest_self._net_atk_prog)
 			max_apg_self = maxf(max_apg_self, guest_self._net_atk_prog)
+			max_bone_self = maxf(max_bone_self, _max_bone_travel(gm2_rest_self, _sample_strike_bones(guest_self)))
 		if guest_opp.state == FighterBase.State.ATTACK:
 			min_apg_opp = minf(min_apg_opp, guest_opp._net_atk_prog)
 			max_apg_opp = maxf(max_apg_opp, guest_opp._net_atk_prog)
-			if guest_opp.sd_rig != null and guest_opp.sd_rig._choreographer != null:
-				arm_angles.append(guest_opp.sd_rig._choreographer._tgt_ua_l.x)
-	var min_ang := 99.0
-	var max_ang := -99.0
-	for a in arm_angles:
-		min_ang = minf(min_ang, a)
-		max_ang = maxf(max_ang, a)
+			max_bone_opp = maxf(max_bone_opp, _max_bone_travel(gm2_rest_opp, _sample_strike_bones(guest_opp)))
 	var gm2_ok := (
 		min_apg_self < 0.25 and max_apg_self > 0.65
 		and min_apg_opp < 0.25 and max_apg_opp > 0.65
-		and (max_ang - min_ang) > 0.15
+		and max_bone_self >= 0.35 and max_bone_opp >= 0.35
 	)
-	_assert(gm2_ok, "GM-02: Guest self & opponent puppet animate 0..1 dynamically (zero 0.5/0.35 freeze)", "self=[%.2f..%.2f] opp=[%.2f..%.2f] dArm=%.2f" % [min_apg_self, max_apg_self, min_apg_opp, max_apg_opp, max_ang - min_ang])
+	_assert(gm2_ok, "GM-02: Guest self & opponent puppet animate 0..1 dynamically (zero 0.5/0.35 freeze)", "self=[%.2f..%.2f](%.2fm) opp=[%.2f..%.2f](%.2fm)" % [min_apg_self, max_apg_self, max_bone_self, min_apg_opp, max_apg_opp, max_bone_opp])
 
 	# =========================================================================
 	# GM-03: Guest local prediction matches 2220 (no 3-body grab, 3-hit C cap, strict CX, non-empty ms on catchup)
@@ -239,6 +270,242 @@ func _run() -> void:
 		coal_ok and idle_slim_ok and buf_ok and rate_ok,
 		"GM-04: 5-snap batch coalesced to 1 lossless emit + banner immediate + idle alog omitted + adaptive buffer",
 		"snaps=%d ev=%s coal=%s slim=%s buf=%.1f rate=%s" % [emitted_snaps.size(), str(emitted_events), str(coal_ok), str(idle_slim_ok), buf_ms, str(rate_ok)]
+	)
+
+	# =========================================================================
+	# GM-05: Full 2-World Relay (40ms RTT) — 3D Bone Travel (>=0.38m), Guest C1-C2-C3,
+	#        X Short Tap (0 CHARGING) vs X Long Hold (CHARGING), Swing VFX & Weapon Sync!
+	# =========================================================================
+	for old_f in [host_f, guest_self, guest_opp]:
+		old_f.remove_from_group("fighters")
+	var host_world := Node3D.new()
+	var guest_world := Node3D.new()
+	var host_vfx := Node3D.new()
+	var guest_vfx := Node3D.new()
+	arena.add_child(host_world)
+	arena.add_child(guest_world)
+	host_world.add_child(host_vfx)
+	guest_world.add_child(guest_vfx)
+
+	var h_net := NetManager.new()
+	var g_net := NetManager.new()
+	arena.add_child(h_net)
+	arena.add_child(g_net)
+	h_net.current_ping_ms = 40
+	g_net.current_ping_ms = 40
+	h_net.reset_snapshot_compression()
+	g_net.reset_snapshot_compression()
+
+	var host_p1: PlayerFighter = _make_fighter("res://scripts/player.gd", host_world, BODY_MORPH.BODY_AGILE, false, host_vfx) as PlayerFighter
+	var host_guest_auth: RemotePlayerFighter = _make_fighter("res://scripts/remote_player.gd", host_world, BODY_MORPH.BODY_AGILE, false, host_vfx) as RemotePlayerFighter
+	var guest_host_puppet: RemotePlayerFighter = _make_fighter("res://scripts/remote_player.gd", guest_world, BODY_MORPH.BODY_AGILE, true, guest_vfx) as RemotePlayerFighter
+	var guest_p2: PlayerFighter = _make_fighter("res://scripts/player.gd", guest_world, BODY_MORPH.BODY_AGILE, true, guest_vfx) as PlayerFighter
+	# Route real keyboard InputEventKey exclusively to guest_p2 (exactly like a Guest browser client!)
+	host_f.input_blocked = true
+	guest_self.input_blocked = true
+	host_p1.input_blocked = true
+	guest_p2.input_blocked = false
+	guest_p2.bind_net_manager(g_net)
+
+	host_p1.reset_for_match(Vector3(-8.0, 0.05, 0.0), Vector3.RIGHT)
+	host_guest_auth.reset_for_match(Vector3(8.0, 0.05, 0.0), Vector3.LEFT)
+	guest_host_puppet.reset_for_match(Vector3(-8.0, 0.05, 0.0), Vector3.RIGHT)
+	guest_p2.reset_for_match(Vector3(8.0, 0.05, 0.0), Vector3.LEFT)
+	host_p1.opponent = host_guest_auth
+	host_guest_auth.opponent = host_p1
+	guest_p2.opponent = guest_host_puppet
+	guest_host_puppet.opponent = guest_p2
+
+	# Test 3-Body Weapon Sync (Guest picks boxing_gloves, Host initially bare_fist, receives "wep" after 2-frame RTT)
+	guest_p2.equip_body_weapon(BODY_MORPH.WEAPON_GLOVES, true)
+	guest_p2._net_ignore_bw_timer = 1.0
+	var wep_code := BODY_MORPH.encode_weapon_net_code(guest_p2.body_weapon_id)
+
+	var rctx := {"frame": 0, "c2h": [], "h2c": []}
+	const ONE_WAY_FRAMES := 2 # 2 frames each way ~= 66ms RTT (stricter than 40ms!)
+
+	(rctx["c2h"] as Array).append({"deliver": 2, "pkt": {"k": "wep", "bw": wep_code}})
+	guest_p2.net_input_packet.connect(func(pkt: Dictionary) -> void:
+		(rctx["c2h"] as Array).append({"deliver": int(rctx["frame"]) + ONE_WAY_FRAMES, "pkt": pkt.duplicate(true)})
+	)
+	g_net.game_packet.connect(func(_from_p: int, pkt: Dictionary) -> void:
+		if str(pkt.get("k", "")) == "snap":
+			var farr: Array = pkt.get("f", [])
+			if farr.size() >= 2:
+				guest_host_puppet.apply_net_snapshot(farr[0])
+				guest_p2.apply_net_snapshot(farr[1])
+	)
+
+	var tick_relay := func(n_frames: int) -> Dictionary:
+		var out_stats := {
+			"g_moves": [], "h_moves": [], "hp_moves": [],
+			"g_chg": 0, "h_chg": 0, "g_atk": 0, "h_atk": 0,
+			"g_travel": 0.0, "h_travel": 0.0, "hp_travel": 0.0,
+			"vfx_peak": 0,
+		}
+		var rest_g := _sample_strike_bones(guest_p2)
+		var rest_h := _sample_strike_bones(host_guest_auth)
+		var rest_hp := _sample_strike_bones(guest_host_puppet)
+		for _k in n_frames:
+			rctx["frame"] = int(rctx["frame"]) + 1
+			var cur_f := int(rctx["frame"])
+			# Deliver Guest -> Host packets
+			var keep_c2h: Array = []
+			for item in (rctx["c2h"] as Array):
+				if int(item["deliver"]) <= cur_f:
+					var p: Dictionary = item["pkt"]
+					var pk := str(p.get("k", ""))
+					if pk == "wep":
+						host_guest_auth.equip_body_weapon(BODY_MORPH.decode_weapon_net_code(str(p.get("bw", "f"))), false)
+						h_net._tx_force_keyframe = true
+					elif pk == "in":
+						host_guest_auth.apply_remote_input(p)
+				else:
+					keep_c2h.append(item)
+			rctx["c2h"] = keep_c2h
+
+			await _step(1)
+
+			# 30Hz Host snapshot send
+			if cur_f % 2 == 0:
+				var raw_s := {"k": "snap", "f": [host_p1.to_net_snapshot(), host_guest_auth.to_net_snapshot()]}
+				var comp_s := h_net._compress_outbound_snapshot(raw_s)
+				(rctx["h2c"] as Array).append({"deliver": cur_f + ONE_WAY_FRAMES, "raw": JSON.stringify({"t": "msg", "from": 1, "data": comp_s})})
+
+			# Deliver Host -> Guest packets
+			var ready_h2c: Array[String] = []
+			var keep_h2c: Array = []
+			for item in (rctx["h2c"] as Array):
+				if int(item["deliver"]) <= cur_f:
+					ready_h2c.append(str(item["raw"]))
+				else:
+					keep_h2c.append(item)
+			rctx["h2c"] = keep_h2c
+			if not ready_h2c.is_empty():
+				g_net.process_packet_batch(ready_h2c)
+
+			if guest_p2.state == FighterBase.State.CHARGING:
+				out_stats["g_chg"] = int(out_stats["g_chg"]) + 1
+			if host_guest_auth.state == FighterBase.State.CHARGING:
+				out_stats["h_chg"] = int(out_stats["h_chg"]) + 1
+			if guest_p2.state == FighterBase.State.ATTACK:
+				out_stats["g_atk"] = int(out_stats["g_atk"]) + 1
+				var gm := str(guest_p2._active_move.get("id", ""))
+				if gm != "" and not (gm in (out_stats["g_moves"] as Array)):
+					(out_stats["g_moves"] as Array).append(gm)
+			if host_guest_auth.state == FighterBase.State.ATTACK:
+				out_stats["h_atk"] = int(out_stats["h_atk"]) + 1
+				var hm := str(host_guest_auth._active_move.get("id", ""))
+				if hm != "" and not (hm in (out_stats["h_moves"] as Array)):
+					(out_stats["h_moves"] as Array).append(hm)
+			if guest_host_puppet.state == FighterBase.State.ATTACK:
+				var hpm := str(guest_host_puppet._active_move.get("id", ""))
+				if hpm != "" and not (hpm in (out_stats["hp_moves"] as Array)):
+					(out_stats["hp_moves"] as Array).append(hpm)
+			out_stats["g_travel"] = maxf(float(out_stats["g_travel"]), _max_bone_travel(rest_g, _sample_strike_bones(guest_p2)))
+			out_stats["h_travel"] = maxf(float(out_stats["h_travel"]), _max_bone_travel(rest_h, _sample_strike_bones(host_guest_auth)))
+			out_stats["hp_travel"] = maxf(float(out_stats["hp_travel"]), _max_bone_travel(rest_hp, _sample_strike_bones(guest_host_puppet)))
+			out_stats["vfx_peak"] = maxi(int(out_stats["vfx_peak"]), guest_vfx.get_child_count())
+		return out_stats
+
+	# Settle idle & deliver initial weapon sync
+	await tick_relay.call(14)
+	var wep_sync_ok := (host_guest_auth.body_weapon_id == BODY_MORPH.WEAPON_GLOVES and guest_p2.body_weapon_id == BODY_MORPH.WEAPON_GLOVES)
+
+	# Sequence A: Guest C -> C -> C (real keyboard action events across 40..66ms RTT!)
+	var seq_a_g_moves: Array = []
+	var seq_a_h_moves: Array = []
+	var max_g_travel := 0.0
+	var max_h_travel := 0.0
+	var max_hp_travel := 0.0
+	var peak_guest_vfx := 0
+
+	for hit_i in 3:
+		_send_key(KEY_C, true)
+		var st1: Dictionary = await tick_relay.call(2)
+		_send_key(KEY_C, false)
+		var st2: Dictionary = await tick_relay.call(14 if hit_i < 2 else 34)
+		for st_d in [st1, st2]:
+			for m in (st_d["g_moves"] as Array):
+				if not (m in seq_a_g_moves): seq_a_g_moves.append(m)
+			for m in (st_d["h_moves"] as Array):
+				if not (m in seq_a_h_moves): seq_a_h_moves.append(m)
+			max_g_travel = maxf(max_g_travel, float(st_d["g_travel"]))
+			max_h_travel = maxf(max_h_travel, float(st_d["h_travel"]))
+			peak_guest_vfx = maxi(peak_guest_vfx, int(st_d["vfx_peak"]))
+	var seq_a_ok := ("c1" in seq_a_g_moves and "c2" in seq_a_g_moves and "c3" in seq_a_g_moves and "c1" in seq_a_h_moves and "c2" in seq_a_h_moves and "c3" in seq_a_h_moves)
+
+	# Settle back to IDLE (clear combo reset window)
+	await tick_relay.call(40)
+
+	# Sequence B: Guest X short human tap (66ms = 4 frames hold -> release): MUST attack with 0 CHARGING frames!
+	_send_key(KEY_X, true)
+	var xb1: Dictionary = await tick_relay.call(4)
+	_send_key(KEY_X, false)
+	var xb2: Dictionary = await tick_relay.call(30)
+	var x_tap_chg_g := int(xb1["g_chg"]) + int(xb2["g_chg"])
+	var x_tap_chg_h := int(xb1["h_chg"]) + int(xb2["h_chg"])
+	var x_tap_atk_g := int(xb1["g_atk"]) + int(xb2["g_atk"])
+	var x_tap_atk_h := int(xb1["h_atk"]) + int(xb2["h_atk"])
+	max_g_travel = maxf(max_g_travel, maxf(float(xb1["g_travel"]), float(xb2["g_travel"])))
+	max_h_travel = maxf(max_h_travel, maxf(float(xb1["h_travel"]), float(xb2["h_travel"])))
+	peak_guest_vfx = maxi(peak_guest_vfx, maxi(int(xb1["vfx_peak"]), int(xb2["vfx_peak"])))
+	var seq_b_ok := (x_tap_chg_g == 0 and x_tap_chg_h == 0 and x_tap_atk_g > 0 and x_tap_atk_h > 0)
+
+	# Reset cleanly to neutral standing IDLE before neutral charge hold test
+	host_guest_auth.reset_for_match(Vector3(8.0, 0.05, 0.0), Vector3.LEFT)
+	guest_p2.reset_for_match(Vector3(8.0, 0.05, 0.0), Vector3.LEFT)
+	await tick_relay.call(12)
+
+	# Sequence C: Guest X long hold (533ms = 32 frames hold -> release): MUST charge then attack!
+	_send_key(KEY_X, true)
+	var xc1: Dictionary = await tick_relay.call(32)
+	_send_key(KEY_X, false)
+	var xc2: Dictionary = await tick_relay.call(34)
+	var seq_c_ok := (int(xc1["g_chg"]) > 0 and int(xc1["h_chg"]) > 0 and int(xc2["g_atk"]) > 0 and int(xc2["h_atk"]) > 0)
+	max_g_travel = maxf(max_g_travel, maxf(float(xc1["g_travel"]), float(xc2["g_travel"])))
+	max_h_travel = maxf(max_h_travel, maxf(float(xc1["h_travel"]), float(xc2["h_travel"])))
+
+	await tick_relay.call(20)
+
+	# Sequence D: Host C -> C -> C streamed to Guest opponent puppet (guest_host_puppet)
+	var hp_seen: Array = []
+	for hit_j in 3:
+		host_p1.try_weak_attack()
+		var xd: Dictionary = await tick_relay.call(16 if hit_j < 2 else 34)
+		for m in (xd["hp_moves"] as Array):
+			if not (m in hp_seen): hp_seen.append(m)
+		max_hp_travel = maxf(max_hp_travel, float(xd["hp_travel"]))
+		peak_guest_vfx = maxi(peak_guest_vfx, int(xd["vfx_peak"]))
+	var seq_d_ok := (hp_seen.size() >= 2 and max_hp_travel >= 0.38)
+
+	# Clean up Input state
+	_send_key(KEY_C, false)
+	_send_key(KEY_X, false)
+	Input.action_release("attack_weak")
+	Input.action_release("attack_strong")
+
+	var gm5_ok := (
+		wep_sync_ok
+		and seq_a_ok
+		and seq_b_ok
+		and seq_c_ok
+		and seq_d_ok
+		and max_g_travel >= 0.38
+		and max_h_travel >= 0.38
+		and max_hp_travel >= 0.38
+		and peak_guest_vfx > 0
+	)
+	_assert(
+		gm5_ok,
+		"GM-05: 2-World RTT Relay — 3D bone travel >=0.38m, Guest C1-C2-C3, X-tap (0 charge) vs X-hold, Swing VFX & Weapon Sync",
+		"wep=%s C3=%s(g=%s,h=%s) Xtap=%s(chg=%d/%d,atk=%d/%d) Xhold=%s(gc=%d,hc=%d,ga=%d,ha=%d,hm1=%s,hm2=%s) HostPop=%s(hp=%s) bone=[g:%.2fm,h:%.2fm,hp:%.2fm] vfxPeak=%d" % [
+			str(wep_sync_ok), str(seq_a_ok), str(seq_a_g_moves), str(seq_a_h_moves),
+			str(seq_b_ok), x_tap_chg_g, x_tap_chg_h, x_tap_atk_g, x_tap_atk_h,
+			str(seq_c_ok), int(xc1["g_chg"]), int(xc1["h_chg"]), int(xc2["g_atk"]), int(xc2["h_atk"]), str(xc1["h_moves"]), str(xc2["h_moves"]),
+			str(seq_d_ok), str(hp_seen),
+			max_g_travel, max_h_travel, max_hp_travel, peak_guest_vfx
+		]
 	)
 
 	print("=== VERIFY_GUEST_MOTION_AND_NET_SYNC SUMMARY: %d passed, %d failed ===" % [_passed, _failed])

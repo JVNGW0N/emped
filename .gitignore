@@ -9,3 +9,6 @@
 
 # Delivery report media (injected from C:\dev\emped_videos\ at deploy time only)
 site/reports/*/media/
+
+# Ephemeral web PCK build stamp generated & cleaned during deploy_web.ps1
+/build_stamp.txt

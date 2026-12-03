@@ -6,6 +6,7 @@ signal net_input_packet(pkt: Dictionary)
 const DOUBLE_TAP_WINDOW := 0.28
 const XC_CHORD_DEBOUNCE := 0.032
 const XC_GUARD_GRACE := 0.08
+const GUEST_X_CHARGE_HOLD_SEC := 0.135
 const NET_INPUT_INTERVAL := 0.030
 const NET_IDLE_INPUT_INTERVAL := 0.050
 const NET_ALOG_KEEP_MS := 340
@@ -48,6 +49,14 @@ var _pred_combo_step: int = 0
 var _pred_combo_kind: String = ""
 var _pred_combo_reset_timer: float = 0.0
 var _pred_is_finisher: bool = false
+var _pred_prev_combo_kind: String = ""
+var _pred_prev_combo_step: int = 0
+var _pred_prev_is_finisher: bool = false
+var _pred_last_was_cx: bool = false
+var _pred_buffered_kind: String = ""
+var _guest_x_hold_active: bool = false
+var _guest_x_hold_elapsed: float = 0.0
+var _guest_x_charge_sent: bool = false
 var _pred_last_c_elapsed: float = 99.0
 var _pred_c_neutral_elapsed: float = 99.0
 var _pred_last_snap_seq: int = -1
@@ -126,6 +135,17 @@ func _clear_combat_timers() -> void:
 	_pred_air_lock_timer = 0.0
 	_pred_attack_elapsed = 0.0
 	_pred_combo_step = 0
+	_pred_combo_kind = ""
+	_pred_combo_reset_timer = 0.0
+	_pred_is_finisher = false
+	_pred_prev_combo_kind = ""
+	_pred_prev_combo_step = 0
+	_pred_prev_is_finisher = false
+	_pred_last_was_cx = false
+	_pred_buffered_kind = ""
+	_guest_x_hold_active = false
+	_guest_x_hold_elapsed = 0.0
+	_guest_x_charge_sent = false
 	_pred_last_snap_seq = -1
 
 func touch_release_all() -> void:
@@ -134,7 +154,19 @@ func touch_release_all() -> void:
 	touch_guard_held = false
 	if _touch_strong_held:
 		_touch_strong_held = false
-		if state == State.CHARGING:
+		if net_client_puppet:
+			if _guest_x_hold_active:
+				var was_chg := _guest_x_charge_sent
+				_guest_x_hold_active = false
+				_guest_x_charge_sent = false
+				if was_chg:
+					if state == State.CHARGING:
+						state = State.IDLE
+					_start_client_predicted_attack("x_charge")
+					_queue_net_act("x_rel")
+				else:
+					_queue_net_act("x")
+		elif state == State.CHARGING:
 			release_charge_strong()
 	if state == State.GUARD and not _is_xc_chord_held():
 		if net_client_puppet:
@@ -171,20 +203,48 @@ func touch_press_weak() -> void:
 	if is_dead_or_respawning or input_blocked:
 		return
 	if net_client_puppet:
-		_start_client_predicted_attack("c")
-		_queue_net_act("c")
+		if state == State.ATTACK and _is_client_grounded() and not _is_aim_held():
+			if _pred_is_finisher:
+				return
+			_queue_net_act("c")
+			if _pred_attack_elapsed >= _pred_min_chain_cancel_sec():
+				_pred_buffered_kind = ""
+				_start_client_predicted_attack("c")
+			else:
+				_pred_buffered_kind = "c"
+		else:
+			_start_client_predicted_attack("c")
+			_queue_net_act("c")
 	else:
 		try_weak_attack()
 
 func touch_set_strong(held: bool) -> void:
 	if is_dead_or_respawning or input_blocked:
 		_touch_strong_held = false
+		_guest_x_hold_active = false
+		_guest_x_charge_sent = false
 		return
 	if held:
 		_touch_strong_held = true
 		if net_client_puppet:
-			_start_client_predicted_attack("x")
-			_queue_net_act("x_charge")
+			var can_hold_chg := _is_client_grounded() and not _is_aim_held() and not (state in [State.DASH, State.BRAKE, State.ATTACK]) and not (_pred_combo_step >= 1 and _pred_combo_reset_timer > 0.0)
+			if state == State.ATTACK and _is_client_grounded() and not _is_aim_held():
+				if _pred_is_finisher:
+					return
+				_queue_net_act("x")
+				if _pred_attack_elapsed >= _pred_min_chain_cancel_sec():
+					_pred_buffered_kind = ""
+					_start_client_predicted_attack("x")
+				else:
+					_pred_buffered_kind = "x"
+				return
+			_start_client_predicted_attack("aim_x" if _is_aim_held() else "x")
+			if can_hold_chg and not _pred_last_was_cx:
+				_guest_x_hold_active = true
+				_guest_x_hold_elapsed = 0.0
+				_guest_x_charge_sent = false
+			else:
+				_queue_net_act("aim_x" if _is_aim_held() else "x")
 			return
 		if _guard_counter_timer > 0.0 and _has_enough_mp(_get_guard_counter_cost()) and state in [State.GUARD, State.IDLE, State.MOVE]:
 			try_strong_attack()
@@ -196,7 +256,21 @@ func touch_set_strong(held: bool) -> void:
 	else:
 		_touch_strong_held = false
 		if net_client_puppet:
-			_queue_net_act("x_rel")
+			if _guest_x_hold_active:
+				var was_chg := _guest_x_charge_sent
+				_guest_x_hold_active = false
+				_guest_x_charge_sent = false
+				if was_chg:
+					if state == State.CHARGING:
+						state = State.IDLE
+					_start_client_predicted_attack("x_charge")
+					_queue_net_act("x_rel")
+				else:
+					_queue_net_act("x")
+			elif state == State.CHARGING:
+				state = State.IDLE
+				_start_client_predicted_attack("x_charge")
+				_queue_net_act("x_rel")
 			return
 		if state == State.CHARGING:
 			release_charge_strong()
@@ -350,6 +424,10 @@ func _start_client_predicted_guard() -> void:
 	state = State.GUARD
 	_pred_state_lock_timer = _pred_lock_window_sec()
 
+func _pred_min_chain_cancel_sec() -> float:
+	var t := _get_attack_timings()
+	return t.x + t.y * 0.88
+
 func _start_client_predicted_attack(kind: String) -> void:
 	if active_emote_id != "" and not active_emote_is_victory:
 		cancel_emote()
@@ -359,6 +437,10 @@ func _start_client_predicted_attack(kind: String) -> void:
 		return
 	if state == State.ATTACK and _pred_is_finisher and kind in ["c", "x", "x_charge"]:
 		return
+	_pred_prev_combo_kind = _pred_combo_kind
+	_pred_prev_combo_step = _pred_combo_step
+	_pred_prev_is_finisher = _pred_is_finisher
+	_pred_last_was_cx = false
 	var mv := _get_desired_move_vector()
 	if mv.length_squared() > 0.01 and not _is_aim_held():
 		facing_dir = mv.normalized()
@@ -398,7 +480,15 @@ func _start_client_predicted_attack(kind: String) -> void:
 					_pred_last_c_elapsed = 0.0
 					_pred_c_neutral_elapsed = 0.0
 	elif kind == "x" or kind == "x_charge":
-		if not grounded:
+		if kind == "x_charge" and grounded and body_morph_id != "":
+			var chg_mv := JUNGWON_PROFILE.get_jungwon_charge_move(body_morph_id, body_weapon_id, false) if JUNGWON_PROFILE.is_jungwon(self) else BODY_MORPH.get_charge_move(body_morph_id, body_weapon_id)
+			if not chg_mv.is_empty():
+				preview_move = chg_mv.duplicate(false)
+			_pred_is_finisher = true
+			_pred_combo_kind = ""
+			_pred_combo_step = 0
+			_pred_combo_reset_timer = 0.0
+		elif not grounded:
 			var air_x_raw: Variant = style_cfg.get("air_x", {})
 			if air_x_raw is Dictionary and not (air_x_raw as Dictionary).is_empty():
 				preview_move = (air_x_raw as Dictionary).duplicate(false)
@@ -418,6 +508,7 @@ func _start_client_predicted_attack(kind: String) -> void:
 				return
 			if can_pred_cx and style_cfg.has("cx_branch"):
 				preview_move = (style_cfg["cx_branch"] as Dictionary).duplicate(false)
+				_pred_last_was_cx = true
 				_pred_is_finisher = true
 				_pred_combo_kind = ""
 				_pred_combo_step = 0
@@ -454,13 +545,17 @@ func _start_client_predicted_attack(kind: String) -> void:
 		str(preview_move.get("hit_zone", ""))
 	)
 
+	_clear_blade_trails()
+	_puppet_swing_fx_done = false
+	if sd_rig != null:
+		sd_rig._prev_attack_id = ""
 	_active_move = preview_move
 	_attack_phase = "windup"
 	_pred_attack_elapsed = 0.0
 	var t := _get_attack_timings()
 	_pred_attack_dur = clampf(t.x + t.y + t.z, 0.24, 1.25)
 	state = State.ATTACK
-	_pred_state_lock_timer = maxf(_pred_attack_dur, _pred_lock_window_sec())
+	_pred_state_lock_timer = _pred_attack_dur + clampf(float(_get_current_rtt_ms()) / 1000.0 + 0.08, 0.10, 0.30)
 
 func _prune_recent_acts(now_ms: int) -> void:
 	while not _net_recent_acts.is_empty():
@@ -572,6 +667,10 @@ func apply_net_snapshot(d: Dictionary) -> void:
 	var keep_move := _active_move.duplicate(false)
 	var keep_net_apg := _net_atk_prog
 	var keep_net_ppg := _net_phase_prog
+	var keep_swing_fx := _puppet_swing_fx_done
+	if _pred_state_lock_timer > 0.0:
+		# Suppress Host echo swing VFX while local prediction owns the active swing
+		_puppet_swing_fx_done = true
 
 	super.apply_net_snapshot(d)
 
@@ -590,6 +689,10 @@ func apply_net_snapshot(d: Dictionary) -> void:
 		_pred_combo_kind = ""
 		_pred_combo_step = 0
 		_pred_combo_reset_timer = 0.0
+		_pred_last_was_cx = false
+		_pred_buffered_kind = ""
+		_guest_x_hold_active = false
+		_guest_x_charge_sent = false
 		_pred_vel_y = velocity.y
 		_pred_recon_offset = Vector3.ZERO
 		_pred_history.clear()
@@ -605,21 +708,13 @@ func apply_net_snapshot(d: Dictionary) -> void:
 	facing_dir = keep_facing
 
 	if _pred_state_lock_timer > 0.0:
-		if host_state == keep_state and host_state == State.ATTACK:
-			# Host caught up to predicted attack: adopt Host's full restored _active_move & progress!
-			_pred_state_lock_timer = 0.0
-			if str(_active_move.get("motion_style", "")) == "" and str(keep_move.get("motion_style", "")) != "":
-				_active_move["motion_style"] = keep_move["motion_style"]
-				if str(_active_move.get("emit_socket", "")) == "":
-					_active_move["emit_socket"] = keep_move.get("emit_socket", "")
-				if str(_active_move.get("hit_zone", "")) == "":
-					_active_move["hit_zone"] = keep_move.get("hit_zone", "")
-		else:
-			state = keep_state
-			_attack_phase = keep_phase
-			_active_move = keep_move
-			_net_atk_prog = keep_net_apg
-			_net_phase_prog = keep_net_ppg
+		# Local prediction owns state/move/phase through full swing + RTT echo window so Host's delayed c1/IDLE never wipes c2/cx_branch!
+		state = keep_state
+		_attack_phase = keep_phase
+		_active_move = keep_move
+		_net_atk_prog = keep_net_apg
+		_net_phase_prog = keep_net_ppg
+		_puppet_swing_fx_done = keep_swing_fx
 
 	# Compare Host's authoritative position against our own predicted position AT THE ACKED CLIENT TIMESTAMP!
 	var ack_ms := int(d.get("ack", 0))
@@ -665,10 +760,12 @@ func _flush_xc_pending(was_released: bool = false) -> void:
 		elif key == "x":
 			if use_aim:
 				_queue_net_act("aim_x")
+			elif strong_rel or not _is_client_grounded() or state in [State.DASH, State.BRAKE] or _pred_last_was_cx or (_pred_prev_combo_step >= 1 and _pred_combo_reset_timer > 0.0):
+				_queue_net_act("x")
 			else:
-				_queue_net_act("x_charge")
-				if strong_rel:
-					_queue_net_act("x_rel")
+				_guest_x_hold_active = true
+				_guest_x_hold_elapsed = XC_CHORD_DEBOUNCE
+				_guest_x_charge_sent = false
 		return
 	if key == "c":
 		if use_aim and is_on_floor():
@@ -695,6 +792,13 @@ func _trigger_xc_chord() -> void:
 	_xc_pending_aim = false
 	_xc_pending_strong_released = false
 	if net_client_puppet:
+		_pred_combo_kind = _pred_prev_combo_kind
+		_pred_combo_step = _pred_prev_combo_step
+		_pred_is_finisher = _pred_prev_is_finisher
+		_pred_last_was_cx = false
+		_pred_buffered_kind = ""
+		_guest_x_hold_active = false
+		_guest_x_charge_sent = false
 		if _is_aim_held() or not _is_client_grounded() or state in [State.DASH, State.BRAKE]:
 			_start_client_predicted_attack("special")
 			_queue_net_act("special")
@@ -713,7 +817,7 @@ func _trigger_xc_chord() -> void:
 			state = State.AIMING if is_on_floor() else State.IDLE
 		try_special_skill()
 		return
-	elif not is_on_floor():
+	elif _is_airborne_now():
 		if state == State.ATTACK and _attack_elapsed <= XC_GUARD_GRACE:
 			refund_recent_skew_mp()
 			_active_move = {}
@@ -854,8 +958,12 @@ func _unhandled_input(event: InputEvent) -> void:
 					return
 				_xc_pending_key = ""
 				_xc_pending_timer = 0.0
-				_start_client_predicted_attack("c")
 				_queue_net_act("c")
+				if _pred_attack_elapsed >= _pred_min_chain_cancel_sec():
+					_pred_buffered_kind = ""
+					_start_client_predicted_attack("c")
+				else:
+					_pred_buffered_kind = "c"
 			else:
 				if _xc_pending_key == "c":
 					_flush_xc_pending(false)
@@ -884,8 +992,12 @@ func _unhandled_input(event: InputEvent) -> void:
 						return
 				_xc_pending_key = ""
 				_xc_pending_timer = 0.0
-				_start_client_predicted_attack("x")
 				_queue_net_act("x")
+				if _pred_attack_elapsed >= _pred_min_chain_cancel_sec():
+					_pred_buffered_kind = ""
+					_start_client_predicted_attack("x")
+				else:
+					_pred_buffered_kind = "x"
 			else:
 				if _xc_pending_key == "x":
 					_flush_xc_pending(false)
@@ -898,11 +1010,24 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _xc_pending_key == "x":
 				_xc_pending_strong_released = true
 				_flush_xc_pending(true)
-			else:
-				if state == State.GUARD and not _is_xc_chord_held() and not touch_guard_held:
-					state = State.IDLE
-					_pred_state_lock_timer = 0.0
-					_queue_net_act("guard_off")
+			elif _guest_x_hold_active:
+				var was_chg := _guest_x_charge_sent
+				_guest_x_hold_active = false
+				_guest_x_charge_sent = false
+				if was_chg:
+					if state == State.CHARGING:
+						state = State.IDLE
+					_start_client_predicted_attack("x_charge")
+					_queue_net_act("x_rel")
+				else:
+					_queue_net_act("x")
+			elif state == State.GUARD and not _is_xc_chord_held() and not touch_guard_held:
+				state = State.IDLE
+				_pred_state_lock_timer = 0.0
+				_queue_net_act("guard_off")
+			elif state == State.CHARGING:
+				state = State.IDLE
+				_start_client_predicted_attack("x_charge")
 				_queue_net_act("x_rel")
 		elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_Q:
 			_queue_net_act("awaken")
@@ -998,6 +1123,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			release_charge_strong()
 
 func _process_online_joiner_prediction(delta: float) -> void:
+	if _net_ignore_bw_timer > 0.0:
+		_net_ignore_bw_timer = maxf(0.0, _net_ignore_bw_timer - delta)
 	if _pred_state_lock_timer > 0.0:
 		_pred_state_lock_timer = maxf(0.0, _pred_state_lock_timer - delta)
 	if _pred_air_lock_timer > 0.0:
@@ -1035,14 +1162,24 @@ func _process_online_joiner_prediction(delta: float) -> void:
 				elif _pred_attack_elapsed < wind_t + act_t:
 					_attack_phase = "active"
 					anim_phase_prog = clampf((_pred_attack_elapsed - wind_t) / maxf(act_t, 0.01), 0.0, 1.0)
+					if not _puppet_swing_fx_done and not (_guest_x_hold_active and not _guest_x_charge_sent):
+						_spawn_puppet_attack_swing_fx()
 				else:
 					_attack_phase = "recovery"
 					anim_phase_prog = clampf((_pred_attack_elapsed - wind_t - act_t) / maxf(rec_t, 0.01), 0.0, 1.0)
-				if _pred_attack_elapsed >= _pred_attack_dur:
+					if not _puppet_swing_fx_done and not (_guest_x_hold_active and not _guest_x_charge_sent):
+						_spawn_puppet_attack_swing_fx()
+				if _pred_buffered_kind != "" and _pred_attack_elapsed >= _pred_min_chain_cancel_sec():
+					var bk := _pred_buffered_kind
+					_pred_buffered_kind = ""
+					_start_client_predicted_attack(bk)
+				elif _pred_attack_elapsed >= _pred_attack_dur:
 					state = State.MOVE if is_moving else State.IDLE
 					_attack_phase = ""
 					_active_move = {}
 					_pred_is_finisher = false
+					_pred_buffered_kind = ""
+					_puppet_swing_fx_done = false
 					anim_atk_prog = 0.0
 					anim_phase_prog = 0.0
 			else:
@@ -1153,6 +1290,30 @@ func _physics_process(delta: float) -> void:
 			_double_tap_dash_active = false
 
 		if net_client_puppet:
+			if _guest_x_hold_active:
+				if _is_xc_chord_held():
+					_guest_x_hold_active = false
+					_guest_x_charge_sent = false
+				else:
+					_guest_x_hold_elapsed += delta
+					if not _guest_x_charge_sent and _guest_x_hold_elapsed >= GUEST_X_CHARGE_HOLD_SEC:
+						_guest_x_charge_sent = true
+						state = State.CHARGING
+						_attack_phase = ""
+						_active_move = {}
+						_pred_combo_kind = ""
+						_pred_combo_step = 0
+						_pred_combo_reset_timer = 0.0
+						_pred_is_finisher = false
+						_pred_state_lock_timer = 1.65
+						_queue_net_act("x_charge")
+					elif _guest_x_charge_sent and _guest_x_hold_elapsed >= 1.55:
+						_guest_x_hold_active = false
+						_guest_x_charge_sent = false
+						if state == State.CHARGING:
+							state = State.IDLE
+						_start_client_predicted_attack("x_charge")
+						_queue_net_act("x_rel")
 			_net_send_accum += delta
 			var send_iv := NET_INPUT_INTERVAL if (mv_len_sq > 0.01 or not _net_recent_acts.is_empty()) else NET_IDLE_INPUT_INTERVAL
 			if _net_send_accum >= send_iv:
@@ -1177,6 +1338,8 @@ func _physics_process(delta: float) -> void:
 		_xc_pending_timer = 0.0
 		_xc_pending_aim = false
 		_xc_pending_strong_released = false
+		_guest_x_hold_active = false
+		_guest_x_charge_sent = false
 		_double_tap_dash_active = false
 		_dash_grace_timer = 0.0
 		_last_tap_action = ""

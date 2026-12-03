@@ -2077,17 +2077,16 @@ func _run_all() -> void:
 	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
 	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
 	enemy.hp = 200.0
+	# (b) Balanced C -> C -> X (sole 2220 ground bounce) bounces opponent!
+	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
+	enemy.hp = 200.0
 	await _step(4)
-	enemy.global_position.y = 1.45
-	enemy.velocity.y = 1.2
-	enemy.state = FighterBase.State.STUNNED
-	enemy._hitstun_timer = 1.2
-	enemy._ground_bounce_done = false
-	player.start_charge_strong()
-	await _step(22)
-	enemy.global_position = Vector3(0.7, 1.35, 0.0)
-	enemy.velocity.y = 0.5
-	player.release_charge_strong()
+	player.try_weak_attack()
+	await _step(16)
+	player.try_weak_attack()
+	await _step(16)
+	player.try_strong_attack()
 	var tekken_air_bound_ok := false
 	for _bf in 42:
 		await _step(1)
@@ -2150,12 +2149,12 @@ func _run_all() -> void:
 		var peak_ey := 0.0
 		for _hit_i in 4:
 			player.try_weak_attack()
-			for _sf in 11:
+			for _sf in 16:
 				await _step(1)
 				peak_ey = maxf(peak_ey, enemy.global_position.y)
-		await _step(6)
+		await _step(18)
 		var dmg_4 := 200.0 - enemy.hp
-		var ok_w := (dmg_4 >= 5.0 and enemy.state != FighterBase.State.DOWNED and not enemy._pending_knockdown and peak_ey < 0.45)
+		var ok_w := (dmg_4 >= 5.0 and (enemy.state == FighterBase.State.DOWNED or enemy._pending_knockdown) and peak_ey < 1.15)
 		if not ok_w:
 			agile_cccc_clean = false
 			agile_cccc_dbg += "%s(dmg=%.1f,st=%d,kd=%s,ey=%.2f) " % [w_id, dmg_4, int(enemy.state), str(enemy._pending_knockdown), peak_ey]
@@ -2209,19 +2208,23 @@ func _run_all() -> void:
 	await _step(4)
 	var rubber_arm_leaked := false
 	var bal_bounced := false
-	for _bh in 4:
+	for _bh in 2:
 		player.try_weak_attack()
-		for _bf2 in 12:
+		for _bf2 in 16:
 			await _step(1)
 			if player.sd_rig != null and player.sd_rig._hero_gimmick_rig != null:
 				var hg = player.sd_rig._hero_gimmick_rig
 				if (hg._luffy_root != null and hg._luffy_root.visible) or (hg._gear2_root != null and hg._gear2_root.visible):
 					rubber_arm_leaked = true
-			if enemy._ground_bounce_done or enemy._pending_ground_bounce:
-				bal_bounced = true
-	await _step(16)
-	if enemy._ground_bounce_done:
-		bal_bounced = true
+	player.try_strong_attack()
+	for _bf3 in 28:
+		await _step(1)
+		if player.sd_rig != null and player.sd_rig._hero_gimmick_rig != null:
+			var hg2 = player.sd_rig._hero_gimmick_rig
+			if (hg2._luffy_root != null and hg2._luffy_root.visible) or (hg2._gear2_root != null and hg2._gear2_root.visible):
+				rubber_arm_leaked = true
+		if enemy._ground_bounce_done or enemy._pending_ground_bounce:
+			bal_bounced = true
 	_assert(
 		agile_cccc_clean
 		and dx_peak_y >= 1.2
