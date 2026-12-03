@@ -49,6 +49,7 @@
         { stage: 3, code: 'H-3', title: 'MCP 연결', desc: 'AI 세상의 만능 USB-C · 브라우저/도구 연동' },
         { stage: 4, code: 'H-4', title: '에이전트 하네싱', desc: '가드레일 · 검증 루프 · 컨텍스트 다이어트' },
         { stage: 5, code: 'H-5', title: '멀티에이전트 분업', desc: '배타적 파일 소유권 · 모델 라우팅 · 병렬 QA' },
+        { stage: 6, code: 'H-6', title: '실전 감사 · 데드코드', desc: '데드 코드 · Dual Carbon · 실GPU 검수' },
       ],
     },
     papers: {
@@ -69,8 +70,8 @@
           id: 'game',
           icon: '🎮',
           title: '트랙 B · 게임공학 명작 계보',
-          lineage: '물리 기반 접촉 피격 (2026) → 지연 보상 · 롤백 · 서울 8.9ms (2022 / 2026) → 게임필 · 타격감',
-          desc: '격투 게임의 핵심 난제인 물리 접촉 피격, 멀티플레이 랙 보상, 조작감 원리를 실제 논문 Figure로 해부해요.',
+          lineage: '물리 기반 접촉 피격 (2026) → 지연 보상 · 롤백 · 서울 8.9ms (2022 / 2026) → 게임필 · 타격감 → 모션 리타게팅 · Mixamo 274클립 (SIGGRAPH 2020)',
+          desc: '격투 게임의 핵심 난제인 물리 접촉 피격, 멀티플레이 랙 보상, 조작감, 그리고 체형 초월 모션 리타게팅 원리를 실제 논문 Figure로 해부해요.',
         },
       ],
     },
@@ -258,8 +259,8 @@
     }
     if (track === 'ai-harness') {
       const m = codeStr.match(/h[-\s_]*(\d+)/i);
-      if (m) return Math.min(5, Math.max(1, parseInt(m[1], 10)));
-      if (order >= 1 && order < 6) return Math.floor(order);
+      if (m) return Math.min(6, Math.max(1, parseInt(m[1], 10)));
+      if (order >= 1 && order < 7) return Math.floor(order);
     }
     if (track === 'papers') {
       const m = codeStr.match(/[ab][-\s_]*(\d+)/i);
@@ -460,6 +461,7 @@
       ['hanjum-01', 'gamedev-step1-skeleton'],
       ['hanjum-02', 'gamedev-step2-fsm'],
       ['hanjum-07', 'gamedev-step6b-overnight-ops'],
+      ['hanjum-08', 'harness-h6-deadcode-dual-audit'],
       ['ax-entry-01', 'harness-h5-multi-agent-ops'],
       ['paper-2026-contact-physics', 'paper-b1-contact-motion'],
       ['paper-2022-latency-rollback', 'paper-b2-rollback-seoul'],

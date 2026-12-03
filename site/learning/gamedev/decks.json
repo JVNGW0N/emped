@@ -120,7 +120,8 @@
           "speech": "씬·60fps 프레임·3D 모델·리깅·소켓·클립 — 게임의 뼈대 6형제를 정복했어요!",
           "is_summary": true
         }
-      ]
+      ],
+      "prev_id": null
     },
     {
       "id": "gamedev-step2-hitfeel",
@@ -245,7 +246,8 @@
           "speech": "히트박스·3박자·히트스톱·부위별 피격 반응 — 이 4가지가 모이면 찰진 격투 손맛 완성!",
           "is_summary": true
         }
-      ]
+      ],
+      "prev_id": "gamedev-step1-skeleton"
     },
     {
       "id": "gamedev-step2-fsm",
@@ -366,7 +368,8 @@
           "speech": "신호등(상태머신) + 주문표(입력 버퍼) + 경비원(워치독) — 연타 0건의 3대 공식!",
           "is_summary": true
         }
-      ]
+      ],
+      "prev_id": "gamedev-step2-hitfeel"
     },
     {
       "id": "gamedev-step3-combo",
@@ -491,7 +494,8 @@
           "speech": "연장기 1회 절제 + 피격자 VV 탈출 + 3종 보정 + 정원 모델 비교 = 질리지 않는 격투 밸런스!",
           "is_summary": true
         }
-      ]
+      ],
+      "prev_id": "gamedev-step2-fsm"
     },
     {
       "id": "gamedev-step4-graphics",
@@ -612,7 +616,8 @@
           "speech": "3단 셀셰이딩 + 먹선 + C등급 VFX 과감히 OFF + WebGL2 호환 = 애니 감성 60fps!",
           "is_summary": true
         }
-      ]
+      ],
+      "prev_id": "gamedev-step3-combo"
     },
     {
       "id": "gamedev-step5-network",
@@ -733,7 +738,8 @@
           "speech": "서울 8.9ms 서버 + 1프레임 예측 + 20/20 리와인드 + 80% 압축 + 러버밴딩 0회!",
           "is_summary": true
         }
-      ]
+      ],
+      "prev_id": "gamedev-step4-graphics"
     },
     {
       "id": "gamedev-step6-studio-qa",
@@ -858,7 +864,8 @@
           "speech": "5단계 관문 완료! 다음 Step 6-B에서 캐시 버스팅·리타게팅·Pre-Flight Hook 3대 방패를 만나요!",
           "is_summary": true
         }
-      ]
+      ],
+      "prev_id": "gamedev-step5-network"
     },
     {
       "id": "gamedev-step6b-overnight-ops",
@@ -986,5 +993,6 @@
         }
       ]
     }
-  ]
+  ],
+  "updated_at": "2026-12-04 06:30 KST"
 }

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-04 01:40 KST",
+  "updated_at": "2026-12-04 06:30 KST",
   "title": "BioForge · HeroCraft 실전 그림 용어사전",
   "subtitle": "비전공 대표님도 10초 만에 이해하는 게임개발 · 전투 · 그래픽 · 네트워크 · AI 하네싱 필수 사전",
   "categories": [
@@ -178,8 +178,8 @@
       "icon": "🎥",
       "analogy": "실제 무술 배우 몸에 센서를 달고 움직임을 그대로 컴퓨터 캐릭터에게 복사해 넣는 거예요.",
       "meaning": "사람의 실제 움직임을 촬영·기록해 3D 캐릭터의 뼈대 회전 데이터로 변환한 자연스러운 애니메이션이에요.",
-      "herocraft_usage": "HeroCraft의 89개 전투 클립 라이브러리(combat_ual2.glb)와 기본 이동 동작의 기반으로 활용해요.",
-      "related_deck_id": "gamedev-step1-skeleton",
+      "herocraft_usage": "HeroCraft는 기존 89개 전투 클립을 넘어 Mixamo 274클립 실모캡(XZ 드리프트 0.00000)을 공통 표준 뼈대로 리타게팅해 평범이 C-C-C/X-X와 여성 마네킹 v3 돌려차기에 실전 탑재했어요.",
+      "related_deck_id": "paper-b4-motion-retargeting",
       "keywords": [
         "모캡(Mocap)",
         "모션 캡처",
@@ -194,11 +194,11 @@
       "category": "rig",
       "category_label": "뼈대·모션",
       "icon": "🔁",
-      "diagram_svg": "./gamedev/assets/fig_step6b_retargeting.svg",
+      "diagram_svg": "./papers/assets/analogy_b4_motion_retarget.svg",
       "analogy": "키 180cm 프로 무술가의 펀치 동작을 키 작은 SD 캐릭터 체형에 맞게 어깨·팔꿈치 각도만 자동 번역해 옮겨 꽂는 기술이에요.",
       "meaning": "서로 키와 뼈대 이름표가 다른 3D 캐릭터의 모션(다른 뼈대 모션)을 표준 인간 관절 지도(SkeletonProfileHumanoid)를 거쳐 내 캐릭터 뼈대에 그대로 옮겨 꽂는 자동 변환 기술이에요.",
-      "herocraft_usage": "HeroCraft는 가짜 코드 뼈 비틀기를 폐기하고 Mixamo 230+ 실모캡을 Blender 5.3과 Godot 4.7 리타게팅으로 3체형(평범이 C-C-C·X-X 포함)과 모듈형 마네킹에 그대로 이식해요.",
-      "related_deck_id": "gamedev-step6b-overnight-ops",
+      "herocraft_usage": "HeroCraft는 가짜 코드 뼈 비틀기를 0%로 끄고 Mixamo 274클립 실모캡을 Blender 5.3과 Godot 4.7 표준 인간 관절 지도(SkeletonProfileHumanoid)로 평범이 3연타(66ms 2클라 109~117°)와 신규 여성 마네킹 v3 전부에 100% 공유 이식해요.",
+      "related_deck_id": "paper-b4-motion-retargeting",
       "keywords": [
         "리타게팅(Retargeting)",
         "리타게팅",
@@ -222,6 +222,25 @@
         "IK(역운동학)",
         "역운동학",
         "IK"
+      ]
+    },
+    {
+      "id": "primal-skeleton",
+      "term": "공통 표준 뼈대(Primal Skeleton)",
+      "en": "Primal Skeleton / SkeletonProfileHumanoid",
+      "category": "rig",
+      "category_label": "뼈대·모션",
+      "icon": "🏛️",
+      "diagram_svg": "./papers/assets/analogy_b4_motion_retarget.svg",
+      "analogy": "한국어·영어·일본어 화자가 모두 국제 공통어 번역실 한 곳을 거쳐 통역하면 100개 언어도 막힘없이 통하는 원리예요.",
+      "meaning": "뼈 개수와 키가 제각각인 3D 캐릭터들을 하나의 표준 인간형 골격(SkeletonProfileHumanoid)으로 모아 동작을 통역하는 중간 뼈대 규격이에요.",
+      "herocraft_usage": "SIGGRAPH 2020 논문 원리 그대로 Mixamo 274클립 실모캡을 표준 뼈대 1개로 통일해 평범이 3연타와 신규 여성 마네킹 v3가 같은 274개 무술을 100% 공유해요.",
+      "related_deck_id": "paper-b4-motion-retargeting",
+      "keywords": [
+        "공통 표준 뼈대",
+        "원형 뼈대",
+        "Primal Skeleton",
+        "공용 인간형 뼈대 규격"
       ]
     },
     {
@@ -1023,8 +1042,8 @@
       "icon": "🕵️",
       "analogy": "요리사가 직접 '맛있어요!' 하지 않고, 외부 미슐랭 심사위원이 몰래 시식해 냉정하게 점수를 매기는 역할이에요.",
       "meaning": "코드를 짠 개발 에이전트와 완전히 분리된 별도 심사 에이전트가 실증 증거·스크린샷만 보고 PASS/FAIL을 판정하는 체계예요.",
-      "herocraft_usage": "HeroCraft는 제작팀과 분리된 독립 감사관과 외부 자문 [AX Team]이 모션·성능·운영 효율을 객관적으로 감시해요.",
-      "related_deck_id": "gamedev-step6-studio-qa",
+      "herocraft_usage": "HeroCraft는 코드·QA·보안을 보는 Carbon 감사관과 실제 3D 화면만 판정하는 [ART-AUDITOR] 듀얼 체제로 운영하며, 31/31 QA가 놓친 데드 코드(apply_body_morph)를 실GPU 사진으로 즉시 적발했어요.",
+      "related_deck_id": "harness-h6-deadcode-dual-audit",
       "keywords": [
         "독립 감사관",
         "감사관",
@@ -1047,6 +1066,45 @@
         "모듈 분할",
         "리팩터링",
         "파일 분할"
+      ]
+    },
+    {
+      "id": "dead-code",
+      "term": "데드 코드(Dead Code)",
+      "en": "Dead Code / Silent No-Op",
+      "category": "qa",
+      "category_label": "개발·QA",
+      "icon": "💀",
+      "diagram_svg": "./ai-harness/assets/h6_01_deadcode_analogy.svg",
+      "analogy": "전등 스위치 이름표를 오타로 적어 놔서, 스위치를 아무리 눌러도 전선이 안 이어져 영원히 불이 안 켜지는 죽은 배선이에요.",
+      "meaning": "코드에 분명히 적어 놓았지만, 조건문 오타(예: 없는 함수 이름을 묻는 has_method) 때문에 항상 거짓이 되어 실행 중에 단 한 번도 돌지 않는 죽은 코드예요.",
+      "herocraft_usage": "Wave 3.1(51db66d)에서 apply_body_morph 오타(실제 apply_body_morph_visuals)가 에러 없이 0% 실행된 데드 코드를 [ART-AUDITOR]가 실GPU 사진으로 적발해 Wave 3.2(4993c68)에서 즉시 교정했어요.",
+      "related_deck_id": "harness-h6-deadcode-dual-audit",
+      "keywords": [
+        "데드 코드(Dead Code)",
+        "데드 코드",
+        "데드코드",
+        "Dead Code",
+        "has_method"
+      ]
+    },
+    {
+      "id": "signature-grep-gate",
+      "term": "시그니처 grep 대조 & 사후 Assert",
+      "en": "Signature Grep & Post-State Assert",
+      "category": "qa",
+      "category_label": "개발·QA",
+      "icon": "🔎",
+      "diagram_svg": "./ai-harness/assets/h6_04_signature_grep_gate.svg",
+      "analogy": "택배를 보내기 전에 받는 사람 주소를 주소록과 글자 하나까지 대조하고, 배송 완료 사진까지 확인해야 끝내는 2중 검수예요.",
+      "meaning": "has_method() 같은 동적 호출을 쓰기 전에 실제 함수 이름·인자 개수를 grep(파일 검색 도구)으로 직접 확인하고, 실행 뒤 상태가 진짜 바뀌었는지 Assert(결과 검증문)로 확인하는 안전 규칙이에요.",
+      "herocraft_usage": "AX Pre-Flight Hook 5번째 영구 규칙(AX_PREFLIGHT_HOOK.md v1.1)으로 못 박혀 에러 없이 넘어가는 데드 코드와 헤드리스 숫자 맹점을 원천 차단해요.",
+      "related_deck_id": "harness-h6-deadcode-dual-audit",
+      "keywords": [
+        "시그니처 grep 대조",
+        "사후 Assert",
+        "사후 상태 Assert",
+        "grep"
       ]
     },
     {
@@ -1297,6 +1355,26 @@
         "ReAct",
         "생각→행동→관찰",
         "Chain-of-Thought"
+      ]
+    },
+    {
+      "id": "dual-carbon-audit",
+      "term": "듀얼 카본 감사관(Dual Carbon)",
+      "en": "Dual Carbon Auditors (Code + Art)",
+      "category": "ai",
+      "category_label": "AI·MCP·하네싱",
+      "icon": "⚖️",
+      "diagram_svg": "./ai-harness/assets/h6_03_dual_carbon_audit.svg",
+      "analogy": "음식점 위생 검사는 보건소 감시원이, 플레이팅·맛 심사는 미슐랭 비평가가 각자 따로 심사해 둘 다 도장을 찍어야 개업 허가가 나는 이중 심판제예요.",
+      "meaning": "코드·QA·보안을 심판하는 Carbon 감사관과 실제 3D 그래픽·모션 화면만 픽셀 단위로 판정하는 [ART-AUDITOR] 두 명의 독립 심판 AI가 동시에 검증하는 체계예요.",
+      "herocraft_usage": "31/31 자동 QA가 초록불이어도 [ART-AUDITOR]가 실GPU 화면에서 데드 코드 외형 미교체를 즉시 적발하고, 공식 루트(/)는 HOLD로 안전 보호하며 /preview/만 개방했어요.",
+      "related_deck_id": "harness-h6-deadcode-dual-audit",
+      "keywords": [
+        "듀얼 카본 감사관",
+        "듀얼 감사관",
+        "Dual Carbon",
+        "ART-AUDITOR",
+        "독립 아트 감사관"
       ]
     }
   ]

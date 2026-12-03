@@ -94,8 +94,9 @@
 
 ---
 
-## ENTRY #06 — `[EDU-3 AX Paper Lab · B-4]` 키 다른 캐릭터에 274개 실모캡을 1초 만에 입히는 비밀: 모션 리타게팅 (`STATUS: PUBLISHED_IN_LEARNING_HUB`)
+## ENTRY #06 — `[EDU-3 AX Paper Lab · B-4]` 키 다른 캐릭터에 274개 실모캡을 1초 만에 입히는 비밀: 모션 리타게팅 (`STATUS: BRIEFED`)
 - **발행일:** `2026-12-04 05:45 KST` · **교육 자료실 슬라이드:** `/studio/learning/deck.html?id=paper-b4-motion-retargeting` (`site/learning/papers/decks.json` + `site/data/learning.json` 동시 반영 완료) · **작성:** `[EDU-3] AX Paper Lab` & `[AX Team]`
+- **#13 CEO 지식 도우미 브리핑 동기화 (`2026-12-04 06:30 KST` · `STATUS: BRIEFED`):** `docs/knowledge/CEO_GAMEDEV_HANJUM_SERIES.md` **Episode #08** 3종 완본(텔레그램·블로그·인스타) 및 연계 신규 시각 덱(`/studio/learning/deck.html?id=harness-h6-deadcode-dual-audit` — 데드 코드 `apply_body_morph_visuals` 교훈 · 듀얼 카본 감사관 · Mixamo 274클립 실모캡 리타게팅) 발행 · 21개 덱 `prev_id / next_id` 및 75개 그림 용어사전 전체 재편집 완료.
 - **논문 원제:** *Skeleton-Aware Networks for Deep Motion Retargeting* *(기초 계보: Retargetting Motion to New Characters, Michael Gleicher, SIGGRAPH 1998, DOI `10.1145/280814.280820`)*
 - **저자 · 소속 · 학회:** Kfir Aberman, Peizhuo Li, Dani Lischinski, Olga Sorkine-Hornung, Daniel Cohen-Or, Baoquan Chen — **ETH Zurich · Tel-Aviv University · Hebrew University of Jerusalem · Peking University (CFCS)** (`2020`, ***ACM Transactions on Graphics* / SIGGRAPH 2020 정식 동료심사 채택**, Vol. 39, No. 4, Article 62)
 - **오픈액세스 링크:** https://arxiv.org/abs/2005.05732 (원본 PDF 외부 격리: `C:\dev\emped_videos\learning\papers_raw\2005.05732_skeleton_retargeting.pdf`)

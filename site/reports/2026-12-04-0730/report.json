@@ -86,5 +86,10 @@
     "P1 여성 마네킹 v3 룩뎁 마감: 단발 가발(wig_02_twist_bob) 백페이스 외곽선 두께 축소, 민소매 암홀 내피 정리, 상완 DataTransfer Custom Split Normals 전사 및 운동화 발목 마감.",
     "P2 PVE 보스 2페이즈 오리지널 각성 폼 & 날렵이/뚱이 Mixamo 모션 세밀 튜닝 + [ART-AUDITOR] Wave 3.2(4993c68) 정식 재판정으로 ip_purge APPROVE 확정."
   ],
-  "next_preview": "2026-12-04 12:30 KST — 여성 마네킹 v3 룩뎁 마감 + 모듈형 아바타 Phase 3 본선 파이터 교체 파일럿 & 날렵이/뚱이 Mixamo 타격감 고도화"
+  "next_preview": "2026-12-04 12:30 KST — 여성 마네킹 v3 룩뎁 마감 + 모듈형 아바타 Phase 3 본선 파이터 교체 파일럿 & 날렵이/뚱이 Mixamo 타격감 고도화",
+  "learning_links": {
+    "hanjum_latest": "https://emped-team.github.io/emped/studio/learning/deck.html?id=harness-h6-deadcode-dual-audit",
+    "paper_latest": "https://emped-team.github.io/emped/studio/learning/deck.html?id=paper-b4-motion-retargeting",
+    "hub": "https://emped-team.github.io/emped/studio/learning/"
+  }
 }

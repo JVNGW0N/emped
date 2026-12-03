@@ -1,7 +1,7 @@
 {
   "track": "papers",
   "version": 2,
-  "updated_at": "2026-12-04 05:45 KST",
+  "updated_at": "2026-12-04 06:30 KST",
   "items": [
     {
       "id": "paper-a1-attention",
@@ -148,7 +148,8 @@
           "speech": "트랜스포머 = 형광펜 스포트라이트로 문장 전체를 한눈에 이해하는 현대 AI의 심장!",
           "is_summary": true
         }
-      ]
+      ],
+      "prev_id": "harness-h6-deadcode-dual-audit"
     },
     {
       "id": "paper-a2-cot-react",
@@ -295,7 +296,8 @@
           "speech": "연습장(CoT) + 도구 실행·확인(ReAct) = 환각을 막고 실전 문제를 푸는 AI 에이전트의 심장!",
           "is_summary": true
         }
-      ]
+      ],
+      "prev_id": "paper-a1-attention"
     },
     {
       "id": "paper-a3-swe-metagpt",
@@ -442,7 +444,8 @@
           "speech": "전용 도구(ACI) + 역할 분업(SOP) = BioForge 17개 AI 부서가 20/20 QA를 통과하는 비밀!",
           "is_summary": true
         }
-      ]
+      ],
+      "prev_id": "paper-a2-cot-react"
     },
     {
       "id": "paper-b1-contact-motion",
@@ -589,7 +592,8 @@
           "speech": "기본 균형 1층 + 부위별·지상/공중 피격 2층 = 뚫림 없고 정직한 격투 모션의 공식!",
           "is_summary": true
         }
-      ]
+      ],
+      "prev_id": "paper-a3-swe-metagpt"
     },
     {
       "id": "paper-b2-rollback-seoul",
@@ -736,7 +740,8 @@
           "speech": "서울 8.90ms(10.3배↑) + 1프레임 예측(17ms) + 리와인드(0/20 미스) = 쾌적한 온라인 격투!",
           "is_summary": true
         }
-      ]
+      ],
+      "prev_id": "paper-b1-contact-motion"
     },
     {
       "id": "paper-b3-gamefeel",
@@ -883,7 +888,8 @@
           "speech": "AI 3편 + 게임공학 3편 = 비전공 CEO도 17개 AI 부서를 프로처럼 지휘하는 6대 명작 지도 완성!",
           "is_summary": true
         }
-      ]
+      ],
+      "prev_id": "paper-b2-rollback-seoul"
     },
     {
       "id": "paper-b4-motion-retargeting",
@@ -909,7 +915,7 @@
         "Mixamo 274클립"
       ],
       "department": "[EDU-3] AX Paper Lab · #4 3D · #7 리깅·모션",
-      "next_id": "",
+      "next_id": null,
       "director_prompt": "새 모듈형 남/여 마네킹으로 본선 바디를 교체할 때도 공용 인간형 뼈대 규격(SkeletonProfileHumanoid)과 Mixamo 274클립 실모캡을 100% 공유하고, 절차적 뼈 덮어쓰기 없이 실제 본 회전과 발 접지를 GPU 필름스트립으로 검수해 줘.",
       "source_paper": {
         "title": "Skeleton-Aware Networks for Deep Motion Retargeting (기초 계보: Retargetting Motion to New Characters, Gleicher, SIGGRAPH 1998)",
@@ -1030,7 +1036,8 @@
           "speech": "공통 표준 뼈대 + Mixamo 274클립 + 절차적 덮어쓰기 0% = 새 캐릭터를 뽑아도 무술이 즉시 살아나는 확장성!",
           "is_summary": true
         }
-      ]
+      ],
+      "prev_id": "paper-b3-gamefeel"
     }
   ]
 }
