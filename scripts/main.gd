@@ -227,7 +227,7 @@ func _ready() -> void:
 			var pck_sha := bf.get_as_text().strip_edges().replace("'", "")
 			bf.close()
 			if pck_sha != "":
-				JavaScriptBridge.eval("var b=document.getElementById('herocraft-build-badge'); if(b && b.textContent.indexOf('PCK:')===-1){b.textContent=b.textContent.replace(/\\]$/, ' · PCK:' + '" + pck_sha + "']');}")
+				JavaScriptBridge.eval("var b=document.getElementById('herocraft-build-badge'); if(b && b.textContent.indexOf('PCK:')===-1){b.textContent=/\\]$/.test(b.textContent)?b.textContent.replace(/\\]$/,' · PCK:" + pck_sha + "]'):(b.textContent+' · PCK:" + pck_sha + "');}")
 	if DisplayServer.get_name() == "headless":
 		bgm.prewarm()
 		SfxHelper.prewarm()
@@ -1429,6 +1429,22 @@ func _spawn_current_pve_wave() -> void:
 		else:
 			ai_f = _spawn_bot(e_name, st_id, ac_id, 1)
 			_all_fighters.append(ai_f)
+		if ai_f.sd_rig != null and ai_f.sd_rig.has_method("apply_body_morph"):
+			var vis_bm: String = BodyMorphData.BODY_BALANCED
+			var vis_bw: String = BodyMorphData.WEAPON_GLOVES
+			if is_boss or sc_mult >= 1.4:
+				vis_bm = BodyMorphData.BODY_HEAVY
+				vis_bw = BodyMorphData.WEAPON_SWORD if st_id == CharacterStyleData.StyleId.WIND_SAMURAI else BodyMorphData.WEAPON_GLOVES
+			elif st_id == CharacterStyleData.StyleId.SPY:
+				vis_bm = BodyMorphData.BODY_AGILE
+				vis_bw = BodyMorphData.WEAPON_GLOVES
+			elif st_id == CharacterStyleData.StyleId.WIND_SAMURAI:
+				vis_bm = BodyMorphData.BODY_BALANCED
+				vis_bw = BodyMorphData.WEAPON_SWORD
+			elif st_id == CharacterStyleData.StyleId.ESPER:
+				vis_bm = BodyMorphData.BODY_AGILE
+				vis_bw = BodyMorphData.WEAPON_BARE
+			ai_f.sd_rig.apply_body_morph(vis_bm, vis_bw)
 
 		ai_f.team_id = 1
 		ai_f.custom_display_name = e_name

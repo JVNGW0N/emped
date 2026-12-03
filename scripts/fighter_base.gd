@@ -10454,7 +10454,6 @@ func receive_hit(
 							knockback_vel = flat_dir * minf(final_kbh, 0.50)
 					VfxHelper.spawn_dust(vfx_parent, global_position, 5)
 					VfxHelper.spawn_bounce_ring(vfx_parent, global_position, Color(1.0, 0.62, 0.20), 2.85)
-					VfxHelper.spawn_damage_popup(vfx_parent, global_position + Vector3(0.0, 0.55, 0.0), "BOUNCE!", Color(1.0, 0.78, 0.22))
 					SfxHelper.play(vfx_parent, "ground_bounce", -5.0, randf_range(0.96, 1.06))
 				else:
 					_pending_ground_bounce = true
@@ -10477,7 +10476,6 @@ func receive_hit(
 					_airborne_chase_grace_timer = maxf(_airborne_chase_grace_timer, 0.48)
 					VfxHelper.spawn_dust(vfx_parent, global_position, 5)
 					VfxHelper.spawn_bounce_ring(vfx_parent, global_position, Color(1.0, 0.62, 0.20), 2.85)
-					VfxHelper.spawn_damage_popup(vfx_parent, global_position + Vector3(0.0, 0.55, 0.0), "BOUNCE!", Color(1.0, 0.78, 0.22))
 					SfxHelper.play(vfx_parent, "ground_bounce", -5.0, randf_range(0.96, 1.06))
 				else:
 					_pending_ground_bounce = true

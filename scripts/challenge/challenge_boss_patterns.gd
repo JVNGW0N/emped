@@ -185,7 +185,7 @@ static func _build_whitebeard_pattern(
 				"leap_duration": 0.0,
 				"safezone_center": Vector3.ZERO,
 				"safezone_radius": 0.0,
-				"pattern_tip": "%s흰수염이 대기를 잡으면 측면 대시 또는 가드 후 0.9초 반격 틈 공략!" % p2_tag,
+				"pattern_tip": "%s대지 거신이 대기를 잡으면 측면 대시 또는 가드 후 0.9초 반격 틈 공략!" % p2_tag,
 				"immediate_telegraphs": imm,
 				"pending_telegraphs": pend,
 			}
@@ -343,7 +343,7 @@ static func _build_whitebeard_pattern(
 			var imm: Array[Dictionary] = [_make_fair_tel({
 				"id": "wb_seaquake_tsunami_ring",
 				"pattern": "SEAQUAKE_TSUNAMI_RING",
-				"label": "해진 · 마린포드 대지진! (보스 발밑 안전지대)",
+				"label": "해진 · 철벽 요새 대지진! (보스 발밑 안전지대)",
 				"shape": "ring",
 				"origin": center,
 				"dir": dir,
@@ -565,7 +565,7 @@ static func _build_kaido_pattern(
 			var imm: Array[Dictionary] = [_make_fair_tel({
 				"id": "kaido_flaming_dragon_ring",
 				"pattern": "FLAMING_DRAGON_SAFEZONE",
-				"label": "화룡대거 · 승룡화염! (보스 발밑 안전지대)",
+				"label": "화룡 폭염 · 승룡화염! (보스 발밑 안전지대)",
 				"shape": "ring",
 				"origin": center,
 				"dir": dir,
@@ -587,7 +587,7 @@ static func _build_kaido_pattern(
 				"leap_duration": 0.0,
 				"safezone_center": center,
 				"safezone_radius": snappedf(ring_rad * safe_ratio, 0.01),
-				"pattern_tip": "%s화룡대거 링: 보스 발밑 안전지대(%.1fm) 돌입 또는 2층 회피 후 폭딜!" % [p2_tag, ring_rad * safe_ratio],
+				"pattern_tip": "%s화룡 폭염 링: 보스 발밑 안전지대(%.1fm) 돌입 또는 2층 회피 후 폭딜!" % [p2_tag, ring_rad * safe_ratio],
 				"immediate_telegraphs": imm,
 				"pending_telegraphs": [],
 			}
@@ -608,7 +608,7 @@ static func _build_itachi_pattern(
 ) -> Dictionary:
 	var col_susanoo := Color(1.0, 0.38, 0.08)
 	var col_amaterasu := Color(0.76, 0.14, 0.32)
-	var p2_tag := "[P2 완성체 스사노오] " if p2 else ""
+	var p2_tag := "[P2 완성체 거신 아바타] " if p2 else ""
 	var flat_orig := Vector3(origin.x, 0.0, origin.z)
 
 	match idx:
@@ -619,7 +619,7 @@ static func _build_itachi_pattern(
 			var imm: Array[Dictionary] = [_make_fair_tel({
 				"id": "itachi_totsuka_cleave",
 				"pattern": "TOTSUKA_CLEAVE",
-				"label": "토츠카의 검 · 스사노오 대참격! (%s)" % boss_name,
+				"label": "토츠카의 검 · 거신 아바타 대참격! (%s)" % boss_name,
 				"shape": "cone",
 				"origin": flat_orig,
 				"dir": dir,
@@ -651,7 +651,7 @@ static func _build_itachi_pattern(
 			var imm: Array[Dictionary] = [_make_fair_tel({
 				"id": "itachi_susanoo_slam",
 				"pattern": "SUSANOO_METEOR_SLAM",
-				"label": "스사노오 · 주홍 대지 분쇄!",
+				"label": "거신 아바타 · 주홍 대지 분쇄!",
 				"shape": "circle",
 				"origin": slam_pos,
 				"dir": dir,
