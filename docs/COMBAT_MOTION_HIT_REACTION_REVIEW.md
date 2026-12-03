@@ -140,3 +140,44 @@ runner는 예상 suite/case가 모두 돌아왔는지, suite별 성공 마커·e
 - `evidence/`: signature/motion suite 로그, 실제 피격 프로브·launch 로그, GPU 리그 좌표 로그와 재현 스크립트. 절대 출력 경로가 든 캡처 스크립트는 다른 PC에서 실행할 때 출력 폴더를 수정한다.
 
 산출물을 다른 PC로 옮길 때 함께 보존한다. 이 로컬 증거 경로가 없으면 해당 증거는 미확인으로 표시하고, 이전 PASS를 추정해서 복원하지 않는다.
+
+## 9. Wave 2 (`2026-12-04`) Mixamo 실모캡 런타임 연동 및 검수 결과 요약 (`#1 전투·프레임 + #7 리깅·모션`)
+
+### 9.1 런타임 로더 · 절차적 비틀기 0% · 호스트/게스트 정합 (`scripts/sd_character_rig.gd`, `scripts/rig/combat_motion_choreographer.gd`)
+
+- **정적 1회 로드 캐시 (`verify_performance.gd` 예산 준수):**
+  - `res://assets/models/animations/mixamo/mixamo_core_combat.glb` (`"mixamo"` 라이브러리, 15클립) 및 `res://assets/models/animations/mixamo/mixamo_capoeira.glb` (`"mixamo_capoeira"` 라이브러리, 39클립)를 `SDCharacterRig._configure_animation_player()` 시점에 프로세스 공유 정적 `AnimationLibrary`로 1회 마운트하고 임시 인스턴스를 즉시 `.free()` 해제(`stress_300f obj_delta = 0`).
+- **절차적 관절 강제 오버라이드 0% (`2346 §3.2`):**
+  - `mixamo/*` 및 `mixamo_capoeira/*` 클립이 활성화된 동안 `CombatMotionChoreographer`의 절차적 본 가중치(`_w_hips`, `_w_spine`, `_w_head`, `_w_arm_l/r`, `_w_leg_l/r`), `out_body_pos/rot`, 어깨·골반 강제 yaw 보정기를 **완전 비활성화(`0%`)**해 Mixamo 원형 모캡 포즈가 `base_fighter.glb`(`53` `DEF-*` 본)에 그대로 출력되도록 전환.
+  - Mixamo 클립에서 일반 `Idle`/`Move`로 복귀하는 첫 프레임에 `_skeleton.reset_bone_poses()`를 수행하고, `DOWNED`/`Getting_Up` 복귀 시 `blend = 0.0` 스냅을 적용해 1프레임 직립(`DEF-hips.y >= 0.86m`, `rot_x/z = 0.0`) 보장.
+  - 기존 레거시 용병(`body_morph_profile == ""`) 263클립 라우팅(`verify_motion_library.gd`) 및 시그니처 절차적 회귀 게이트(`verify_signature_combo_trials.gd` Trial 6A~6H) 하위 호환 유지.
+- **호스트 + 게스트(`RemotePlayerFighter` 및 `PlayerFighter` `net_client_puppet`) 100% 동일 재생 검증:**
+  - `FighterBase._find_style_move_by_id()` 동적 체인 복원 보강 및 `(attack_phase, phase_progress, attack_progress)` 기반 결정론적 `AnimationPlayer.seek()` 동기화로 호스트·원격 퍼펫·게스트 예측 본체 모두 동일한 `mixamo/*` 클립과 `Skeleton3D` 본 회전을 출력함을 실측 확인:
+    - `c1`(`mixamo/Lead_Jab`): Host `99.2°` / Remote `92.9°` / GuestSelf `108.2°` (`zero_proc=true`)
+    - `c2`(`mixamo/Cross_Punch`): Host `110.4°` / Remote `112.1°` / GuestSelf `119.5°` (`zero_proc=true`)
+    - `c3`(`mixamo/Hook_Punch`): Host `74.7°` / Remote `82.8°` / GuestSelf `102.1°` (`zero_proc=true`)
+    - `x1`(`mixamo/Roundhouse_Kick`): Host `165.4°` / Remote `139.3°` / GuestSelf `139.6°` (`zero_proc=true`)
+    - `x2` & `cx_branch`(`mixamo/Chapa_Giratoria_2`): Host `154.9°` / Remote `155.1°` / GuestSelf `160.5°` (`zero_proc=true`)
+    - `d_c`(`mixamo/Uppercut`): Host `128.3°` / Remote `135.4°` / GuestSelf `149.3°` (`zero_proc=true`)
+
+### 9.2 `평범이`(`BODY_BALANCED`) 1순위 실모캡 근간 · 3체형 매핑 · `"JUST!"` 제거
+
+- **`평범이`(`BODY_BALANCED`) 기본기 및 분기 (`scripts/body_morph_data.gd`, `scripts/jungwon_combo_profile.gd`):**
+  - `C → C → C` (약공격 3타 단절, 3타 이후 루프 금지, 끊어치기 유효 창 `0.78s <= 1.15s`): `C1 = mixamo/Lead_Jab` → `C2 = mixamo/Cross_Punch` → `C3 = mixamo/Hook_Punch` (다운 피니시).
+  - `X → X` (강공격 2타 발차기 바운드): `X1 = mixamo/Roundhouse_Kick` (지상 그로기 / 공중 `air_hit`) → `X2 = mixamo/Chapa_Giratoria_2` (360° 회전 발차기 바닥 바운드 `BOUNCE!` 피니시).
+  - `C → C → X` (정원 모델 단일 표준 1차 바운드): `C1(Lead_Jab) → C2(Cross_Punch) → X(Chapa_Giratoria_2)` → `D+C(Uppercut 건져올리기)` → `X(Mma_Kick 밀쳐내기)`.
+- **전 3체형 공통 방어·피격·다운/기상 실모캡:**
+  - 가드: `mixamo/Center_Block` · 피격: `mixamo/Head_Hit`(`light`), `mixamo/Hit_To_Body`(`heavy`), `mixamo/Stomach_Hit`(`low_stagger`) · 다운/기상: `mixamo/Knocked_Down` → `mixamo/Getting_Up`.
+- **`날렵이`(`BODY_AGILE`) · `뚱이`(`BODY_HEAVY`) 확장 매핑:**
+  - `날렵이`: `Mma_Kick`, `mixamo_capoeira/martelo_2`, `Roundhouse_Kick`, `Lead_Jab`, `Flying_Kick` 연동(서머솔트/로우 스윕 특화 본 게이트 유지).
+  - `뚱이`: `Mutant_Swiping`, `Hook_Punch` 연동(세비지 대지 땅찍 OTG/가드브레이크 게이트 유지).
+- **`"JUST!"` 3D 플로팅 텍스트 제거 (`scripts/fighter_base.gd`):**
+  - `_trigger_just_frame_cancel()`에서 시각적 `"JUST!"` 플로팅 팝업 호출만 제거하고 내부 타이밍·카운터(`verify_wave10_combat_depth.gd`)는 보존.
+
+### 9.3 Forward+ 실GPU 연속 필름스트립 육안 검수 및 헤드리스 QA 결과
+
+- **Forward+ 실GPU(`D3D12 Forward+`, `1944x738` 6프레임 3×2 시트) 육안 검수 완료:**
+  - 세션 아티팩트 `scratch/filmstrip_balanced_ccc.png`: `C1(Lead_Jab)` 준비/왼손 잽 적중(`Head_Hit`) → `C2(Cross_Punch)` 준비/오른손 스트레이트 적중(`Head_Hit`) → `C3(Hook_Punch)` 와이드 훅 준비/다운 피니시 전 구간에서 양발 접지·자연스러운 복싱 가드·체중 이동·`"JUST!"` 미노출 확인.
+  - 세션 아티팩트 `scratch/filmstrip_balanced_xx.png`: `X1(Roundhouse_Kick)` 오른발 회전차기 적중(`kneel`) → `X2(Chapa_Giratoria_2)` 2단계 회전 코일 → 회전 발차기 임팩트 및 바닥 `BOUNCE!`(`vic_y = 0.61m`) 확인.
+- **검수 범위 명시:** 본 Wave 2 시각 검수는 `평범이`(`BODY_BALANCED`) 핵심 평타/강타/분기 및 호스트·게스트 `Skeleton3D` 본 정합에 대한 부분 시각 검수 + 12종 헤드리스 회귀 수치 검증 완료이며, 19종 레거시 용병·모듈형 의상 전 조합의 브라우저 WebGL2 실기 전수 촬영은 별도 통합 검수 대상이다.
+

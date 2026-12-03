@@ -2549,6 +2549,10 @@ func _compute_current_attack_progress() -> Vector2:
 func _find_style_move_by_id(am: String) -> Dictionary:
 	if am == "" or style_cfg.is_empty():
 		return {}
+	for dyn_arr in [_get_c_combo_chain(), _get_x_combo_chain()]:
+		for item in dyn_arr:
+			if item is Dictionary and str((item as Dictionary).get("id", "")) == am:
+				return (item as Dictionary).duplicate(false)
 	for list_key in ["c_combo", "x_combo"]:
 		var arr: Variant = style_cfg.get(list_key, [])
 		if arr is Array:
@@ -5665,7 +5669,7 @@ func try_weak_attack() -> void:
 	else:
 		_combo_kind = "c"
 		_combo_step = step_idx + 1
-		_combo_reset_timer = 0.55 if body_morph_id != "" else 0.92
+		_combo_reset_timer = 0.78 if body_morph_id != "" else 0.92
 		_last_c_step_elapsed = 0.0
 		_c_neutral_elapsed = 0.0
 	_start_move(move, "ground_c")
@@ -6048,7 +6052,6 @@ func _trigger_just_frame_cancel(grace: float = 0.30) -> void:
 	combo_just_count += 1
 	last_just_frame_timer = 0.85
 	if is_instance_valid(vfx_parent):
-		VfxHelper.spawn_floating_text(vfx_parent, global_position + Vector3(0.0, 2.25, 0.0), "JUST!", Color(1.0, 0.88, 0.22), 0.78)
 		VfxHelper.spawn_hit_sparks(vfx_parent, global_position + Vector3(0.0, 1.05, 0.0), Color(1.0, 0.88, 0.25), 10, 3.2, 0.18, facing_dir)
 		VfxHelper.spawn_shockwave_ring(vfx_parent, global_position + Vector3(0.0, 0.85, 0.0), Color(1.0, 0.86, 0.24), 0.22, 2.2, 0.15)
 	SfxHelper.play(vfx_parent, "cancel_flash", -7.0, 1.48)

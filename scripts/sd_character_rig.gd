@@ -17,6 +17,8 @@ const BODY_MORPH := preload("res://scripts/body_morph_data.gd")
 const EMOTE_ANIMATOR := preload("res://scripts/rig/emote_animator.gd")
 const BASE_MODEL_PATH := "res://assets/models/base_fighter.glb"
 const UAL2_GLB_PATH := "res://assets/models/animations/combat_ual2.glb"
+const MIXAMO_CORE_GLB_PATH := "res://assets/models/animations/mixamo/mixamo_core_combat.glb"
+const MIXAMO_CAPOEIRA_GLB_PATH := "res://assets/models/animations/mixamo/mixamo_capoeira.glb"
 const CLOTH_PAINTERLY_AO_PATH := "res://assets/textures/char/cloth_painterly_ao.png"
 
 var body_pivot: Node3D
@@ -103,6 +105,10 @@ static var _base_glb_checked: bool = false
 static var _base_loops_configured: bool = false
 static var _shared_ual2_library: AnimationLibrary = null
 static var _shared_ual2_checked: bool = false
+static var _shared_mixamo_core_library: AnimationLibrary = null
+static var _shared_mixamo_core_checked: bool = false
+static var _shared_mixamo_capoeira_library: AnimationLibrary = null
+static var _shared_mixamo_capoeira_checked: bool = false
 static var _shared_outline_mat: ShaderMaterial = null
 static var _rig_prim_cache: Dictionary = {}
 static var _rig_static_mat_cache: Dictionary = {}
@@ -142,6 +148,7 @@ var _cached_left_weapon_tip_z: float = 0.24
 var _current_anim: String = ""
 var _prev_attack_id: String = ""
 var _was_airborne: bool = false
+var _was_mixamo_clip_active: bool = false
 
 var _anim_time: float = 0.0
 var _hit_flash_timer: float = 0.0
@@ -900,8 +907,57 @@ func _configure_animation_player() -> void:
 		var ual2_lib := _get_or_load_ual2_library()
 		if ual2_lib != null and not _anim_player.has_animation_library("ual2"):
 			_anim_player.add_animation_library("ual2", ual2_lib)
+		var mix_core_lib := _get_or_load_mixamo_core_library()
+		if mix_core_lib != null and not _anim_player.has_animation_library("mixamo"):
+			_anim_player.add_animation_library("mixamo", mix_core_lib)
+		var mix_cap_lib := _get_or_load_mixamo_capoeira_library()
+		if mix_cap_lib != null and not _anim_player.has_animation_library("mixamo_capoeira"):
+			_anim_player.add_animation_library("mixamo_capoeira", mix_cap_lib)
 	# Drive skeleton evaluation manually from update_pose() so AnimationPlayer never overwrites procedural bone overlays
 	_anim_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+
+static func is_mixamo_clip(clip_name: String) -> bool:
+	return clip_name.begins_with("mixamo/") or clip_name.begins_with("mixamo_capoeira/")
+
+static func _load_shared_glb_anim_library(glb_path: String) -> AnimationLibrary:
+	var scene: PackedScene = ResourceLoader.load(glb_path) as PackedScene if ResourceLoader.exists(glb_path) else null
+	if scene == null:
+		return null
+	var inst := scene.instantiate()
+	if inst == null:
+		return null
+	var src_ap: AnimationPlayer = null
+	var stack: Array[Node] = [inst]
+	while not stack.is_empty():
+		var cur := stack.pop_back() as Node
+		if cur is AnimationPlayer:
+			src_ap = cur as AnimationPlayer
+			break
+		for ch in cur.get_children():
+			stack.append(ch)
+	var lib: AnimationLibrary = null
+	if src_ap != null:
+		lib = AnimationLibrary.new()
+		for aname in src_ap.get_animation_list():
+			var orig: Animation = src_ap.get_animation(aname)
+			if orig != null:
+				lib.add_animation(aname, orig)
+	inst.free()
+	return lib
+
+static func _get_or_load_mixamo_core_library() -> AnimationLibrary:
+	if _shared_mixamo_core_checked:
+		return _shared_mixamo_core_library
+	_shared_mixamo_core_checked = true
+	_shared_mixamo_core_library = _load_shared_glb_anim_library(MIXAMO_CORE_GLB_PATH)
+	return _shared_mixamo_core_library
+
+static func _get_or_load_mixamo_capoeira_library() -> AnimationLibrary:
+	if _shared_mixamo_capoeira_checked:
+		return _shared_mixamo_capoeira_library
+	_shared_mixamo_capoeira_checked = true
+	_shared_mixamo_capoeira_library = _load_shared_glb_anim_library(MIXAMO_CAPOEIRA_GLB_PATH)
+	return _shared_mixamo_capoeira_library
 
 static func _get_or_load_ual2_library() -> AnimationLibrary:
 	if _shared_ual2_checked:
@@ -2406,18 +2462,36 @@ func _update_glb_pose(
 	var resolved_style: String = ""
 	if state == 4:
 		resolved_style = MOTION_CHOREOGRAPHER.resolve_motion_style(motion_style, attack_id, weapon_archetype, combo_step, state)
+		if _body_morph_id == BODY_MORPH.BODY_BALANCED and attack_id == "c3" and weapon_archetype == "fist" and resolved_style == "bounce_axe_slam":
+			resolved_style = "mixamo_hook_punch"
 	elif state == 6 or state == 7 or state == 12:
 		resolved_style = "grab_throw"
 
 	var active_hit_kind: String = _hit_reaction_kind if (_hit_reaction_timer > 0.0 and state != 4) else ""
 	var hit_prog: float = 0.0
+	var was_downed_or_getup: bool = (_prev_state == 10 or _prev_state == 14 or _current_anim == "mixamo/Knocked_Down" or _current_anim == "mixamo/Getting_Up")
 	if active_hit_kind != "":
 		hit_prog = clampf(1.0 - (_hit_reaction_timer / maxf(_hit_reaction_duration, 0.01)), 0.0, 1.0)
 	elif state == 9:
 		active_hit_kind = _last_synced_fighter_hit_kind if _last_synced_fighter_hit_kind != "" else ("light" if is_on_floor else "launch")
 		hit_prog = 0.85
+	elif state == 14 and _body_morph_id != "" and _fighter_owner != null:
+		var wr_t: Variant = _fighter_owner.get("_wakeup_roll_timer")
+		if wr_t is float or wr_t is int:
+			hit_prog = clampf(1.0 - (float(wr_t) / 0.36), 0.0, 1.0)
+		else:
+			hit_prog = 0.65
 	if active_hit_kind != "":
-		if _choreographer != null:
+		var use_mixamo_getup := false
+		if active_hit_kind == "downed" and _body_morph_id != "" and state == 10 and _fighter_owner != null:
+			var rem_dn: Variant = _fighter_owner.get("_hitstun_timer")
+			var is_otg_rec: bool = bool(_fighter_owner.get("_down_hit_recovery"))
+			if not is_otg_rec and (rem_dn is float or rem_dn is int) and float(rem_dn) > 0.0 and float(rem_dn) <= 0.34:
+				use_mixamo_getup = true
+				hit_prog = clampf(1.0 - (float(rem_dn) / 0.34), 0.0, 1.0)
+		if use_mixamo_getup:
+			clip_name = _pick_anim(PackedStringArray(["mixamo/Getting_Up", "mixamo/Knocked_Down", "Idle"]))
+		elif _choreographer != null:
 			clip_name = _pick_anim(_choreographer.pick_base_clip_candidates(state, attack_phase, resolved_style, weapon_archetype, active_hit_kind))
 		else:
 			clip_name = _pick_anim(ANIM_STUN, "stun")
@@ -2473,8 +2547,11 @@ func _update_glb_pose(
 				speed = 1.40
 				restart = (_prev_state != 3)
 			8: # GUARD
-				clip_name = _pick_anim(ANIM_GUARD, "guard")
-				blend = 0.08
+				if _body_morph_id != "":
+					clip_name = _pick_anim(PackedStringArray(["mixamo/Center_Block", "ual2/Sword_Block", "Crouch_Idle", "Idle"]))
+				else:
+					clip_name = _pick_anim(ANIM_GUARD, "guard")
+				blend = 0.06
 				speed = 1.0
 			9: # STUNNED
 				clip_name = _pick_anim(ANIM_STUN, "stun")
@@ -2482,8 +2559,11 @@ func _update_glb_pose(
 				speed = 1.25
 				restart = (_prev_state != 9)
 			10: # DOWNED
-				clip_name = _pick_anim(ANIM_DOWN, "down")
-				blend = 0.08
+				if _body_morph_id != "":
+					clip_name = _pick_anim(PackedStringArray(["mixamo/Knocked_Down", "Death01", "Hit_Head"]))
+				else:
+					clip_name = _pick_anim(ANIM_DOWN, "down")
+				blend = 0.06
 				speed = 1.60
 				restart = (_prev_state != 10)
 			11: # CHARGING
@@ -2502,8 +2582,11 @@ func _update_glb_pose(
 				speed = 2.00
 				restart = (_prev_state != state)
 			14: # WAKEUP_ROLL (NEVER Roll_RM!)
-				clip_name = _pick_anim(ANIM_ROLL, "roll")
-				blend = 0.06
+				if _body_morph_id != "":
+					clip_name = _pick_anim(PackedStringArray(["mixamo/Getting_Up", "ual2/LayToIdle", "Roll", "Crouch_Fwd"]))
+				else:
+					clip_name = _pick_anim(ANIM_ROLL, "roll")
+				blend = 0.05
 				speed = 2.20
 				restart = (_prev_state != 14)
 			15: # AIMING
@@ -2550,9 +2633,24 @@ func _update_glb_pose(
 			"ual2/Sword_Block":
 				speed = 1.25
 
+	var next_is_mixamo: bool = is_mixamo_clip(clip_name)
+	if was_downed_or_getup and state != 10 and state != 14 and active_hit_kind == "":
+		blend = 0.0
+		restart = true
+		if body_pivot != null:
+			body_pivot.position = Vector3.ZERO
+			body_pivot.rotation = Vector3.ZERO
+	elif next_is_mixamo:
+		blend = 0.0 if (restart or was_downed_or_getup or not _was_mixamo_clip_active) else 0.04
+		speed = 0.001
+
+	if _was_mixamo_clip_active and not next_is_mixamo and _skeleton != null:
+		_skeleton.reset_bone_poses()
+
 	_play_glb_clip(clip_name, blend, speed, restart)
 	if _anim_player != null:
 		_anim_player.advance(maxf(delta, 0.0))
+	_was_mixamo_clip_active = is_mixamo_clip(_current_anim)
 
 	var target_body_pos := Vector3.ZERO
 	var target_body_rot := Vector3.ZERO
@@ -2610,7 +2708,7 @@ func _update_glb_pose(
 	body_pivot.scale = body_pivot.scale.lerp(target_body_scale, body_blend)
 	# Universal ALL-HERO Attack HIPS Yaw Stabilizer (restored pre-dd1a3d0 MOT-05 baseline):
 	# Guarantees NO attack clip or procedural strike ever leaves the character twisted sideways/backward!
-	if state == 4 and _skeleton != null and resolved_style != "spin_slash_360" and resolved_style != "aqua_rising_launch" and not _awakening_replace_human and not _awakening_hide_human:
+	if state == 4 and _skeleton != null and not is_mixamo_clip(_current_anim) and resolved_style != "spin_slash_360" and resolved_style != "aqua_rising_launch" and not _awakening_replace_human and not _awakening_hide_human:
 		var sh_l_i: int = _gimmick_bone_arm_l
 		var sh_r_i: int = _gimmick_bone_arm_r
 		if sh_l_i >= 0 and sh_r_i >= 0:
@@ -2637,9 +2735,10 @@ func _update_glb_pose(
 			ik_mode_l = _choreographer.out_leg_ik_l
 			ik_mode_r = _choreographer.out_leg_ik_r
 	if human_ok:
-		if state == 10 or _hit_reaction_kind == "downed" or _hit_reaction_kind == "screw_slide":
+		var is_mixamo_floor_clip: bool = (_current_anim == "mixamo/Knocked_Down" or _current_anim == "mixamo/Getting_Up")
+		if (state == 10 or _hit_reaction_kind == "downed" or _hit_reaction_kind == "screw_slide") and not is_mixamo_floor_clip:
 			body_pivot.position.y = maxf(body_pivot.position.y, 0.16)
-		elif is_on_floor and not allow_hover:
+		elif is_on_floor and not allow_hover and not is_mixamo_floor_clip:
 			if ik_mode_l != LEG_IK_NONE or ik_mode_r != LEG_IK_NONE:
 				_apply_ground_contact_legs(ik_mode_l, ik_mode_r, _choreographer.out_leg_ik_h_l, _choreographer.out_leg_ik_h_r, _choreographer.out_leg_ik_w)
 			# Universal Zero-GC Real-Time Foot-Bone Floor Grounding Safety Clamp:
