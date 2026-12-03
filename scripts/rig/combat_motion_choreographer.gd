@@ -9,6 +9,7 @@ const MOTION_LIBRARY_LOADER := preload("res://scripts/rig/motion_library_loader.
 const MOTION_STYLES: PackedStringArray = [
 	"jab_left",
 	"cross_right",
+	"body_hook_left",
 	"uppercut_launch",
 	"sky_upper_launch",
 	"sky_kick_launch",
@@ -16,6 +17,8 @@ const MOTION_STYLES: PackedStringArray = [
 	"savage_ground_slam",
 	"bounce_axe_slam",
 	"roundhouse_kick",
+	"knee_strike",
+	"low_sweep_kick",
 	"spin_slash_360",
 	"iaido_draw_slash",
 	"sword_slash_right",
@@ -37,10 +40,16 @@ const PROCEDURAL_SIGNATURE_STYLES: PackedStringArray = [
 	"aqua_rising_launch",
 	"savage_ground_slam",
 	"bounce_axe_slam",
+	"knee_strike",
+	"low_sweep_kick",
+	"body_hook_left",
 ]
 
 const HIT_KINDS: PackedStringArray = [
 	"light",
+	"body_crumple",
+	"low_stagger",
+	"air_hit",
 	"heavy",
 	"kneel",
 	"launch",
@@ -232,6 +241,9 @@ var _last_attack_id: String = ""
 var limb_weight_mult: float = 1.0
 var stance_profile: String = ""
 var body_morph_profile: String = ""
+var active_contact_limb: String = ""
+var active_hit_zone: String = ""
+var last_used_mocap_clip: bool = false
 var _acc_head_attach: Node3D = null
 var _last_attack_style: String = ""
 var _last_phase: String = ""
@@ -448,15 +460,13 @@ func pick_base_clip_candidates(
 ) -> PackedStringArray:
 	if hit_kind != "":
 		match hit_kind:
-			"light":
+			"light", "heavy", "body_crumple", "low_stagger":
 				return _CLIPS_HIT_LIGHT
-			"heavy":
-				return _CLIPS_HIT_HEAVY
 			"kneel":
 				return _CLIPS_HIT_KNEEL
 			"downed":
 				return _CLIPS_HIT_DOWNED
-			"launch", "knockback":
+			"launch", "knockback", "air_hit":
 				return _CLIPS_JUMP_HIT
 			"wall_splat", "ground_bounce":
 				return _CLIPS_IDLE_HIT
@@ -626,7 +636,8 @@ func pick_base_clip_candidates(
 				return _CLIPS_PUNCH_CROSS
 	return _CLIPS_IDLE_ONLY
 
-static func _recovery_snap_u(p: float, hold_frac: float = 0.60) -> float:
+static func _recovery_snap_u(p: float, hold_frac: float = 0.16) -> float:
+	# MOT-04: Brief 16% natural follow-through settle (2-3f), then smooth continuous recovery (NO 60% robotic freeze!)
 	if p <= hold_frac:
 		return 0.0
 	var raw: float = clampf((p - hold_frac) / maxf(1.0 - hold_frac, 0.01), 0.0, 1.0)
@@ -643,24 +654,36 @@ func _get_active_mocap_clip() -> String:
 		return cur
 	return ""
 
+static func _get_mocap_timing_window(clip_name: String) -> Vector4:
+	# Returns Vector4(windup_start, windup_end, active_end, rec_end) calibrated per mocap clip family (MOT-04)
+	var low := clip_name.to_lower()
+	if "jab" in low:
+		return Vector4(0.02, 0.14, 0.34, 0.94)
+	if "cross" in low or "hook" in low or "punch" in low or "unarmed" in low:
+		return Vector4(0.03, 0.20, 0.44, 0.94)
+	if "kick" in low or "knee" in low:
+		return Vector4(0.04, 0.24, 0.52, 0.95)
+	if "sword" in low or "slash" in low or "slice" in low or "chop" in low or "stab" in low:
+		return Vector4(0.04, 0.24, 0.50, 0.95)
+	return Vector4(0.04, 0.22, 0.48, 0.95)
+
 func _sync_mocap_attack_phase(clip_name: String, attack_phase: String, phase_progress: float, attack_progress: float) -> void:
 	if _anim_player == null or not is_instance_valid(_anim_player) or clip_name == "":
 		return
 	var anim: Animation = _anim_player.get_animation(clip_name)
 	if anim == null or anim.length <= 0.01:
 		return
+	var tw: Vector4 = _get_mocap_timing_window(clip_name)
 	var pp: float = clampf(phase_progress, 0.0, 1.0)
 	var u: float = clampf(attack_progress, 0.0, 1.0)
 	if attack_phase == "windup":
-		u = lerpf(0.04, 0.28, pp)
+		u = lerpf(tw.x, tw.y, pp)
 	elif attack_phase == "active":
-		# Explosive strike snap + ~0.06s impact apex hold
-		var hit_snap: float = clampf(pp / 0.72, 0.0, 1.0)
-		u = lerpf(0.30, 0.60, hit_snap)
+		var hit_snap: float = clampf(pp / 0.78, 0.0, 1.0)
+		u = lerpf(tw.y + 0.02, tw.z, hit_snap)
 	elif attack_phase == "recovery":
-		# Lost Saga signature follow-through freeze for the first 60% of recovery, then crisp snap-back
-		var snap_u: float = _recovery_snap_u(pp, 0.60)
-		u = lerpf(0.62, 0.95, snap_u)
+		var snap_u: float = _recovery_snap_u(pp, 0.16)
+		u = lerpf(tw.z + 0.02, tw.w, snap_u)
 	_anim_player.seek(u * anim.length, true)
 	_anim_player.advance(0.0)
 
@@ -690,7 +713,7 @@ func evaluate(
 	out_wrap_yaw_on_entry = false
 
 	var in_hit: bool = (hit_kind != "" and state != 4)
-	if not in_hit and _hips_pos_dirty and _skeleton != null:
+	if not in_hit and state != 4 and _hips_pos_dirty and _skeleton != null:
 		_cur_hips_y_offset = 0.0
 		var hips_reset_idx: int = _bone_idx[BoneSlot.HIPS]
 		if hips_reset_idx >= 0:
@@ -699,7 +722,8 @@ func evaluate(
 
 	var is_procedural_sig: bool = (state == 4 and (body_morph_profile != "" or motion_style in PROCEDURAL_SIGNATURE_STYLES))
 	var mocap_clip: String = "" if (is_procedural_sig or state == 11 or not is_on_floor) else _get_active_mocap_clip()
-	if not in_hit and mocap_clip != "" and state == 4:
+	last_used_mocap_clip = (not in_hit and mocap_clip != "" and state == 4)
+	if last_used_mocap_clip:
 		if _was_active_spin:
 			out_wrap_yaw_on_entry = true
 			_was_active_spin = false
@@ -721,7 +745,7 @@ func evaluate(
 			out_blend_speed = 36.0
 			out_instant_snap = true
 		elif attack_phase == "recovery":
-			var rec_u: float = _recovery_snap_u(pp_m, 0.60)
+			var rec_u: float = _recovery_snap_u(pp_m, 0.16)
 			if stance_profile == "op_shanks":
 				# Regal Shanks follow-through & hip-sheathe composure before returning to ready pose
 				out_body_pos = Vector3(0.0, 0.0, lerpf(0.20, 0.0, rec_u))
@@ -1470,83 +1494,163 @@ func _eval_hit_reaction(
 	out_blend_speed = 36.0
 
 	var impulse: float = sin(clampf(progress, 0.0, 1.0) * PI)
-	var shake_x: float = sin(t * 72.0) * 0.028 * clampf(1.0 - progress * 2.2, 0.0, 1.0)
-	var alt: float = _hit_alt_sign
+	var shake_x: float = sin(t * 72.0) * 0.022 * clampf(1.0 - progress * 2.4, 0.0, 1.0)
+	var hit_side: float = (-1.0 if d.x > 0.18 else (1.0 if d.x < -0.18 else _hit_alt_sign))
 
 	match kind:
 		"light":
-			# Fighting-game crisp alternating L/R jaw-whiplash recoil (Lost Saga / Guilty Gear clarity from 30m quarter-view!)
-			var whiplash: float = clampf((1.0 if progress < 0.42 else lerpf(1.0, 0.42, (progress - 0.42) / 0.58)) * amp, 0.0, 1.22)
-			out_body_pos = Vector3(d.x * 0.14 * whiplash + shake_x, 0.0, -0.22 * whiplash)
-			out_body_rot = Vector3(-0.34 * whiplash, -0.36 * alt * whiplash, -0.14 * alt * whiplash)
-			out_body_scale = Vector3(1.0 + 0.10 * whiplash, 1.0 - 0.11 * whiplash, 1.0 + 0.10 * whiplash)
-			_tgt_hips_y_offset = -0.10 * whiplash
-			_tgt_hips = Vector3(-0.14 * whiplash, -0.20 * alt * whiplash, 0.10 * alt * whiplash)
-			_tgt_spine = Vector3(-0.52 * whiplash, 0.50 * alt * whiplash, -0.22 * alt * whiplash)
-			# Dramatic head snap-back + jaw turn so rapid C1->C2->C3 visibly whips left-right-left!
-			_tgt_head = Vector3(-0.56 * whiplash, 0.38 * alt * whiplash, 0.26 * alt * whiplash)
-			# Dynamic flung recoil arms (lead arm whipped high-outward, off arm jolted defensively!)
-			if alt >= 0.0:
-				_tgt_sh_r = Vector3(0.0, -0.18, -0.22)
-				_tgt_ua_r = Vector3(-0.24, -0.48, -0.68)
-				_tgt_fa_r = Vector3(0.0, 0.92, 0.0)
-				_tgt_sh_l = Vector3(0.0, 0.20, 0.12)
-				_tgt_ua_l = Vector3(0.28, -0.92, -0.36)
-				_tgt_fa_l = Vector3(0.0, -1.56, 0.0)
-			else:
-				_tgt_sh_l = Vector3(0.0, 0.18, 0.22)
-				_tgt_ua_l = Vector3(-0.24, 0.48, 0.68)
-				_tgt_fa_l = Vector3(0.0, -0.92, 0.0)
-				_tgt_sh_r = Vector3(0.0, -0.20, -0.12)
-				_tgt_ua_r = Vector3(0.28, 0.92, 0.36)
-				_tgt_fa_r = Vector3(0.0, 1.56, 0.0)
-			# Deep braced knee buckle keeping boots cleanly planted
-			_tgt_th_l = Vector3(-0.44 * whiplash, 0.0, 0.14)
-			_tgt_sn_l = Vector3(0.82 * whiplash, 0.0, 0.0)
-			_tgt_ft_l = Vector3(-0.36 * whiplash, 0.0, 0.0)
-			_tgt_th_r = Vector3(-0.36 * whiplash, 0.0, -0.14)
-			_tgt_sn_r = Vector3(0.70 * whiplash, 0.0, 0.0)
-			_tgt_ft_r = Vector3(-0.32 * whiplash, 0.0, 0.0)
-			_tw_hips = 0.92
+			# Contract HIT-02: Authentic in-place jab/head flinch!
+			# Feet planted, crisp head & upper-shoulder snap back, compact bent defensive boxing arms (NO cheering overhead arm, NO full-body backbend!)
+			var whiplash: float = clampf((1.0 if progress < 0.36 else lerpf(1.0, 0.25, (progress - 0.36) / 0.64)) * minf(amp, 1.15), 0.0, 1.15)
+			out_body_pos = Vector3(d.x * 0.05 * whiplash + shake_x * 0.7, 0.0, -0.08 * whiplash)
+			out_body_rot = Vector3(-0.08 * whiplash, -0.14 * hit_side * whiplash, -0.04 * hit_side * whiplash)
+			out_body_scale = Vector3(1.0 + 0.04 * whiplash, 1.0 - 0.04 * whiplash, 1.0 + 0.04 * whiplash)
+			_tgt_hips_y_offset = -0.025 * whiplash
+			_tgt_hips = Vector3(-0.03 * whiplash, -0.08 * hit_side * whiplash, 0.03 * hit_side * whiplash)
+			_tgt_spine = Vector3(-0.18 * whiplash, 0.26 * hit_side * whiplash, -0.08 * hit_side * whiplash)
+			_tgt_head = Vector3(-0.34 * whiplash, 0.34 * hit_side * whiplash, 0.14 * hit_side * whiplash)
+			# Compact bent boxing-guard recoil arms near chest/jaw (NEVER flung straight up overhead!)
+			_tgt_sh_r = Vector3(0.0, -0.08, 0.06)
+			_tgt_ua_r = Vector3(0.16, 0.42, 0.62)
+			_tgt_fa_r = Vector3(0.0, 1.62, 0.0)
+			_tgt_sh_l = Vector3(0.0, 0.08, -0.06)
+			_tgt_ua_l = Vector3(0.16, -0.46, -0.62)
+			_tgt_fa_l = Vector3(0.0, -1.62, 0.0)
+			# Grounded planted feet with subtle knee absorption
+			_tgt_th_l = Vector3(-0.18 * whiplash, 0.0, 0.10)
+			_tgt_sn_l = Vector3(0.34 * whiplash, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.16 * whiplash, 0.0, 0.0)
+			_tgt_th_r = Vector3(-0.14 * whiplash, 0.0, -0.10)
+			_tgt_sn_r = Vector3(0.28 * whiplash, 0.0, 0.0)
+			_tgt_ft_r = Vector3(-0.14 * whiplash, 0.0, 0.0)
+			_tw_hips = 0.84
+			_tw_spine = 0.94
+			_tw_head = 0.98
+			_tw_arm_r = 0.90
+			_tw_arm_l = 0.90
+			_tw_leg_l = 0.76
+			_tw_leg_r = 0.76
+
+		"body_crumple":
+			# Contract HIT-02/03: Standing Abdominal Gut-Fold (복부 잽·바디 미들훅·복부 니킥)!
+			# Both feet stay grounded; torso folds clearly forward around midsection while BOTH arms clutch the stomach!
+			var b_rise: float = clampf(0.86 + progress * 1.8, 0.0, 1.0)
+			var b_tail: float = clampf(1.0 - maxf(0.0, progress - 0.50) / 0.50, 0.42, 1.0)
+			var fold_b: float = b_rise * b_tail * clampf(amp, 0.92, 1.20)
+			out_body_pos = Vector3(d.x * 0.06 * fold_b + shake_x * 0.8, 0.0, -0.14 * fold_b)
+			out_body_rot = Vector3(0.22 * fold_b, -0.12 * fold_b, -0.05 * fold_b)
+			out_body_scale = Vector3(1.0 + 0.08 * fold_b, 1.0 - 0.09 * fold_b, 1.0 + 0.08 * fold_b)
+			_tgt_hips_y_offset = -0.11 * fold_b
+			_tgt_hips = Vector3(0.18 * fold_b, -0.10 * fold_b, 0.0)
+			_tgt_spine = Vector3(0.58 * fold_b, -0.18 * fold_b, -0.08 * fold_b)
+			_tgt_head = Vector3(0.18 * fold_b, 0.12 * fold_b, -0.08 * fold_b)
+			# Both arms fold inward clutching ribs/stomach (unmistakable gut-hit read!)
+			_tgt_sh_r = Vector3(0.0, 0.24, 0.14)
+			_tgt_ua_r = Vector3(0.32, 1.14, 0.78)
+			_tgt_fa_r = Vector3(0.0, 1.88, 0.0)
+			_tgt_sh_l = Vector3(0.0, -0.24, -0.14)
+			_tgt_ua_l = Vector3(0.32, -1.14, -0.78)
+			_tgt_fa_l = Vector3(0.0, -1.88, 0.0)
+			# Grounded knees buckling inward under gut impact
+			_tgt_th_l = Vector3(-0.42 * fold_b, 0.0, 0.12)
+			_tgt_sn_l = Vector3(0.80 * fold_b, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.36 * fold_b, 0.0, 0.0)
+			_tgt_th_r = Vector3(-0.38 * fold_b, 0.0, -0.12)
+			_tgt_sn_r = Vector3(0.74 * fold_b, 0.0, 0.0)
+			_tgt_ft_r = Vector3(-0.34 * fold_b, 0.0, 0.0)
+			_tw_hips = 0.94
 			_tw_spine = 0.98
-			_tw_head = 1.0
+			_tw_head = 0.95
 			_tw_arm_r = 0.96
 			_tw_arm_l = 0.96
 			_tw_leg_l = 0.88
 			_tw_leg_r = 0.88
 
+		"low_stagger":
+			# Contract MOT-02: Low-kick / shin-sweep buckle! Lead knee buckles sharply, hips drop & pitch forward catching balance.
+			var lw: float = clampf((1.0 if progress < 0.44 else lerpf(1.0, 0.35, (progress - 0.44) / 0.56)) * clampf(amp, 0.75, 1.15), 0.0, 1.15)
+			out_body_pos = Vector3(0.05 * hit_side * lw + shake_x * 0.6, 0.0, -0.09 * lw)
+			out_body_rot = Vector3(0.16 * lw, 0.18 * hit_side * lw, 0.14 * hit_side * lw)
+			out_body_scale = Vector3(1.05, 0.94, 1.05)
+			_tgt_hips_y_offset = -0.12 * lw
+			_tgt_hips = Vector3(0.14 * lw, 0.16 * hit_side * lw, 0.12 * hit_side * lw)
+			_tgt_spine = Vector3(0.28 * lw, -0.18 * hit_side * lw, -0.10 * hit_side * lw)
+			_tgt_head = Vector3(-0.14 * lw, 0.16 * hit_side * lw, 0.0)
+			_tgt_ua_r = Vector3(0.12, 0.34, 0.84)
+			_tgt_fa_r = Vector3(0.0, 0.95, 0.0)
+			_tgt_ua_l = Vector3(0.12, -0.34, -0.84)
+			_tgt_fa_l = Vector3(0.0, -0.95, 0.0)
+			# Asymmetric knee buckle (front shin swept out from under stance!)
+			_tgt_th_l = Vector3(-0.58 * lw, 0.0, 0.18)
+			_tgt_sn_l = Vector3(1.04 * lw, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.42 * lw, 0.0, 0.0)
+			_tgt_th_r = Vector3(0.10 * lw, 0.0, -0.16)
+			_tgt_sn_r = Vector3(0.42 * lw, 0.0, 0.0)
+			_tgt_ft_r = Vector3(-0.22 * lw, 0.0, 0.0)
+			_tw_hips = 0.92
+			_tw_spine = 0.92
+			_tw_head = 0.90
+			_tw_arm_r = 0.86
+			_tw_arm_l = 0.86
+			_tw_leg_l = 0.96
+			_tw_leg_r = 0.92
+
+		"air_hit":
+			# Contract HIT-01: Clean Airborne Hit Recoil (NEVER grounded kneel, NO forced 388-deg spin!)
+			var ah: float = clampf(1.0 - progress * 0.35, 0.55, 1.0) * clampf(amp, 0.75, 1.2)
+			out_body_pos = Vector3(d.x * 0.06 * ah, 0.06 * impulse, -0.10 * ah)
+			out_body_rot = Vector3(-0.34 * ah, 0.22 * hit_side * ah, -0.16 * hit_side * ah)
+			out_body_scale = Vector3(0.96, 1.05, 0.96)
+			_tgt_hips = Vector3(-0.18 * ah, 0.0, 0.0)
+			_tgt_spine = Vector3(-0.28 * ah, 0.20 * hit_side * ah, -0.10 * hit_side * ah)
+			_tgt_head = Vector3(-0.30 * ah, 0.18 * hit_side * ah, 0.0)
+			_tgt_ua_r = Vector3(0.10, 0.28, 0.42)
+			_tgt_fa_r = Vector3(0.0, 1.15, 0.0)
+			_tgt_ua_l = Vector3(0.10, -0.28, -0.42)
+			_tgt_fa_l = Vector3(0.0, -1.15, 0.0)
+			_tgt_th_l = Vector3(-0.48, 0.0, 0.16)
+			_tgt_sn_l = Vector3(0.92, 0.0, 0.0)
+			_tgt_th_r = Vector3(-0.22, 0.0, -0.16)
+			_tgt_sn_r = Vector3(0.68, 0.0, 0.0)
+			_tw_hips = 0.90
+			_tw_spine = 0.94
+			_tw_head = 0.92
+			_tw_arm_r = 0.88
+			_tw_arm_l = 0.88
+			_tw_leg_l = 0.88
+			_tw_leg_r = 0.88
+
 		"kneel":
-			# UNMISTAKABLE Lost Saga 1-Knee-Down Kneel Stagger (무릎 꿇기): hips drop -0.32m, back knee touches floor, hunched panting silhouette!
+			# Contract HIT-01/03: Explicit Grounded Long Groggy 1-Knee-Down Kneel (무릎 꿇기)!
+			# Right hand clutches gut/ribs while left hand braces low toward front knee (NEVER dead hanging arms!)
 			var k_drop: float = clampf(0.76 + progress * 2.4, 0.0, 1.0)
 			var k_hold: float = k_drop * (1.0 if progress < 0.86 else clampf(1.0 - (progress - 0.86) / 0.14, 0.72, 1.0))
-			var dizzy_w: float = sin(t * 7.4) * 0.12 * k_hold
-			var dizzy_c: float = cos(t * 7.4) * 0.09 * k_hold
-			out_body_pos = Vector3(dizzy_w * 0.18 + shake_x * 0.5, 0.0, -0.10 * k_hold)
-			out_body_rot = Vector3(0.14 * k_hold, dizzy_c * 0.45, dizzy_w * 0.52)
-			out_body_scale = Vector3(1.05, 0.94, 1.05)
-			# True -0.32m hip drop into dramatic 1-knee-down silhouette!
-			_tgt_hips_y_offset = -0.32 * k_hold
-			_tgt_hips = Vector3(0.18 * k_hold, dizzy_c * 0.35, dizzy_w * 0.35)
-			_tgt_spine = Vector3(0.46 * k_hold, dizzy_w * 0.85, dizzy_w * 0.55)
-			# Head pitched slightly up from hunched shoulders so @ @ dizzy eyes read clearly!
-			_tgt_head = Vector3(-0.24 * k_hold, sin(t * 6.2) * 0.22 * k_hold, 0.16 * k_hold + dizzy_w * 0.7)
-			# Arms drooping heavily toward knees/ground (exhausted defenseless silhouette!)
-			_tgt_sh_r = Vector3(0.0, 0.14, 0.24)
-			_tgt_ua_r = Vector3(0.24 + dizzy_c * 0.25, 0.52, 1.02 + dizzy_w * 0.35)
-			_tgt_fa_r = Vector3(0.0, 0.92, 0.0)
-			_tgt_sh_l = Vector3(0.0, -0.14, -0.24)
-			_tgt_ua_l = Vector3(0.24 - dizzy_c * 0.25, -0.52, -1.02 - dizzy_w * 0.35)
-			_tgt_fa_l = Vector3(0.0, -0.92, 0.0)
+			var dizzy_w: float = sin(t * 7.4) * 0.10 * k_hold
+			var dizzy_c: float = cos(t * 7.4) * 0.08 * k_hold
+			out_body_pos = Vector3(dizzy_w * 0.14 + shake_x * 0.4, 0.0, -0.09 * k_hold)
+			out_body_rot = Vector3(0.14 * k_hold, dizzy_c * 0.35, dizzy_w * 0.40)
+			out_body_scale = Vector3(1.04, 0.95, 1.04)
+			_tgt_hips_y_offset = -0.28 * k_hold
+			_tgt_hips = Vector3(0.18 * k_hold, dizzy_c * 0.30, dizzy_w * 0.30)
+			_tgt_spine = Vector3(0.46 * k_hold, dizzy_w * 0.70, dizzy_w * 0.45)
+			_tgt_head = Vector3(-0.18 * k_hold, sin(t * 6.2) * 0.20 * k_hold, 0.14 * k_hold + dizzy_w * 0.6)
+			# Right arm clutches gut; left arm braces low toward planted front knee!
+			_tgt_sh_r = Vector3(0.0, 0.22, 0.16)
+			_tgt_ua_r = Vector3(0.30, 1.12, 0.82)
+			_tgt_fa_r = Vector3(0.0, 1.84, 0.0)
+			_tgt_sh_l = Vector3(0.0, -0.14, -0.18)
+			_tgt_ua_l = Vector3(0.28, -0.62, -0.84)
+			_tgt_fa_l = Vector3(0.0, -1.18, 0.0)
 			# Front left leg planted bent; back right leg dropped onto knee!
-			_tgt_th_l = Vector3(-1.16 * k_hold, 0.0, 0.16)
-			_tgt_sn_l = Vector3(1.54 * k_hold, 0.0, 0.0)
-			_tgt_ft_l = Vector3(-0.38 * k_hold, 0.0, 0.0)
+			_tgt_th_l = Vector3(-1.12 * k_hold, 0.0, 0.16)
+			_tgt_sn_l = Vector3(1.48 * k_hold, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.36 * k_hold, 0.0, 0.0)
 			_tgt_th_r = Vector3(0.24 * k_hold, 0.0, -0.16)
-			_tgt_sn_r = Vector3(1.72 * k_hold, 0.0, 0.0)
-			_tgt_ft_r = Vector3(0.36 * k_hold, 0.0, 0.0)
+			_tgt_sn_r = Vector3(1.68 * k_hold, 0.0, 0.0)
+			_tgt_ft_r = Vector3(0.34 * k_hold, 0.0, 0.0)
 			_tw_hips = 0.98
 			_tw_spine = 0.98
-			_tw_head = 0.98
+			_tw_head = 0.96
 			_tw_arm_r = 0.96
 			_tw_arm_l = 0.96
 			_tw_leg_l = 0.98
@@ -1612,27 +1716,28 @@ func _eval_hit_reaction(
 			_tw_leg_r = 0.94
 
 		"launch":
-			# Crisp Tekken / GetAmped spinning airborne juggle tumble: visible spin + arched torso so follow-up air combos read cleanly
-			var air_spin: float = progress * TAU * 1.08 * clampf(amp, 0.85, 1.35)
-			out_body_pos = Vector3(d.x * 0.08, 0.16 * impulse, d.z * 0.08)
-			out_body_rot = Vector3(-0.72 * minf(amp, 1.25), air_spin, -d.x * 0.34)
-			out_body_scale = Vector3(0.94, 1.10, 0.94)
-			_tgt_hips = Vector3(-0.35, 0.0, 0.0)
-			_tgt_spine = Vector3(-0.62, sin(t * 14.0) * 0.22, 0.0)
-			_tgt_head = Vector3(-0.48, 0.0, 0.0)
-			_tgt_ua_r = Vector3(0.0, -0.35, -0.85)
-			_tgt_fa_r = Vector3(0.0, 0.55, 0.0)
-			_tgt_ua_l = Vector3(0.0, 0.35, 0.85)
-			_tgt_fa_l = Vector3(0.0, -0.55, 0.0)
-			_tgt_th_l = Vector3(-0.55, 0.0, 0.22)
-			_tgt_sn_l = Vector3(1.15, 0.0, 0.0)
-			_tgt_th_r = Vector3(0.28, 0.0, -0.22)
-			_tgt_sn_r = Vector3(0.65, 0.0, 0.0)
+			# Contract HIT-03: Clean upward skyward pop along launch vector (chin & chest lifted up, NO arbitrary 388.8-deg helicopter spin!)
+			var l_arc: float = clampf(1.0 - progress * 0.28, 0.62, 1.0)
+			out_body_pos = Vector3(d.x * 0.06, 0.14 * impulse, d.z * 0.06)
+			out_body_rot = Vector3(-0.56 * l_arc * minf(amp, 1.15), 0.16 * sin(progress * PI), -d.x * 0.18)
+			out_body_scale = Vector3(0.95, 1.08, 0.95)
+			_tgt_hips = Vector3(-0.24 * l_arc, 0.0, 0.0)
+			_tgt_spine = Vector3(-0.46 * l_arc, 0.0, 0.0)
+			_tgt_head = Vector3(-0.36 * l_arc, 0.0, 0.0)
+			# Arms trailing slightly downward-outward from rising momentum (natural skyward lift!)
+			_tgt_ua_r = Vector3(0.14, 0.28, 0.56)
+			_tgt_fa_r = Vector3(0.0, 0.72, 0.0)
+			_tgt_ua_l = Vector3(0.14, -0.28, -0.56)
+			_tgt_fa_l = Vector3(0.0, -0.72, 0.0)
+			_tgt_th_l = Vector3(-0.46, 0.0, 0.18)
+			_tgt_sn_l = Vector3(1.02, 0.0, 0.0)
+			_tgt_th_r = Vector3(0.22, 0.0, -0.18)
+			_tgt_sn_r = Vector3(0.58, 0.0, 0.0)
 			_tw_hips = 0.90
-			_tw_spine = 0.95
+			_tw_spine = 0.94
 			_tw_head = 0.92
-			_tw_arm_r = 0.92
-			_tw_arm_l = 0.92
+			_tw_arm_r = 0.90
+			_tw_arm_l = 0.90
 			_tw_leg_l = 0.90
 			_tw_leg_r = 0.90
 
@@ -1733,7 +1838,7 @@ func _eval_attack(
 	var ph: String = attack_phase if attack_phase != "" else "active"
 	var p: float = clampf(phase_progress if phase_progress > 0.0 else attack_progress, 0.0, 1.0)
 	if ph == "recovery":
-		p = _recovery_snap_u(p, 0.58)
+		p = _recovery_snap_u(p, 0.16)
 	var changed_move: bool = (_last_attack_id != attack_id or _last_attack_style != style)
 	var entering_active: bool = (ph == "active" and (_last_phase != "active" or p < 0.22 or changed_move))
 	_last_attack_id = attack_id
@@ -2290,13 +2395,73 @@ func _eval_attack(
 				_tw_spine = 0.68 * (1.0 - p * 0.65)
 				_tw_arm_r = 0.72 * (1.0 - p * 0.65)
 
+		"body_hook_left":
+			# Contract HIT-02: Crouched rib/liver-height horizontal left body hook (clearly aimed at midsection, NOT head!)
+			if ph == "windup":
+				out_body_pos = Vector3(0.0, -0.14, -0.06)
+				out_body_rot = Vector3(0.18, 0.32, 0.06)
+				out_body_scale = Vector3(1.06, 0.92, 1.06)
+				_tgt_hips = Vector3(0.16, 0.34, 0.0)
+				_tgt_spine = Vector3(0.26, 0.52, 0.08)
+				_tgt_head = Vector3(-0.18, -0.58, 0.0)
+				_tgt_sh_l = Vector3(0.0, 0.22, -0.12)
+				_tgt_ua_l = Vector3(0.0, -0.52, -1.04)
+				_tgt_fa_l = Vector3(0.0, -1.58, 0.0)
+				_tgt_ua_r = Vector3(0.0, 0.94, 0.72)
+				_tgt_fa_r = Vector3(0.0, 1.90, 0.0)
+				_tgt_th_l = Vector3(-0.56, 0.0, 0.14)
+				_tgt_sn_l = Vector3(0.98, 0.0, 0.0)
+				_tgt_th_r = Vector3(-0.34, 0.0, -0.14)
+				_tgt_sn_r = Vector3(0.76, 0.0, 0.0)
+				_tw_hips = 0.88
+				_tw_spine = 0.94
+				_tw_head = 0.90
+				_tw_arm_l = 0.98
+				_tw_arm_r = 0.90
+				_tw_leg_l = 0.86
+				_tw_leg_r = 0.86
+			elif ph == "active":
+				out_blend_speed = 64.0
+				out_body_pos = Vector3(0.0, -0.12, 0.32)
+				out_body_rot = Vector3(0.24, -0.30, -0.08)
+				out_body_scale = Vector3(0.96, 0.98, 1.14)
+				_tgt_hips = Vector3(0.18, -0.34, 0.0)
+				_tgt_spine = Vector3(0.32, -0.64, -0.10)
+				_tgt_head = Vector3(-0.22, 0.70, 0.0)
+				# Left fist digs horizontally across liver/abdomen height (elbow bent 90 deg!)
+				_tgt_sh_l = Vector3(0.0, -0.26, -0.10)
+				_tgt_ua_l = Vector3(0.18, -1.16, -0.52)
+				_tgt_fa_l = Vector3(0.0, -1.28, 0.0)
+				_tgt_ua_r = Vector3(0.0, 0.96, 0.78)
+				_tgt_fa_r = Vector3(0.0, 1.94, 0.0)
+				_tgt_th_l = Vector3(-0.62, 0.0, 0.12)
+				_tgt_sn_l = Vector3(1.04, 0.0, 0.0)
+				_tgt_th_r = Vector3(0.36, 0.0, -0.12)
+				_tgt_sn_r = Vector3(0.46, 0.0, 0.0)
+				_tw_hips = 0.92
+				_tw_spine = 0.98
+				_tw_head = 0.92
+				_tw_arm_l = 0.99
+				_tw_arm_r = 0.92
+				_tw_leg_l = 0.88
+				_tw_leg_r = 0.88
+			else:
+				out_body_pos = Vector3(0.0, lerpf(-0.10, 0.0, p), lerpf(0.24, 0.0, p))
+				out_body_rot = Vector3(lerpf(0.20, 0.0, p), lerpf(-0.24, 0.0, p), 0.0)
+				_tgt_spine = Vector3(lerpf(0.26, 0.04, p), lerpf(-0.50, 0.0, p), 0.0)
+				_tgt_ua_l = Vector3(0.0, lerpf(-1.05, -0.82, p), lerpf(-0.52, -0.75, p))
+				_tgt_fa_l = Vector3(0.0, lerpf(-1.28, -1.65, p), 0.0)
+				_tw_spine = 0.78 * (1.0 - p * 0.65)
+				_tw_arm_l = 0.84 * (1.0 - p * 0.65)
+
 		"roundhouse_kick":
-			# Wave 22: Authentic Lost Saga / Sanji alternating-leg kick choreography!
-			# - c2/c4 whip the LEFT leg cleanly (mirror symmetry!), air_c alternates L/R mid-air bicycle kicks!
-			var use_left_kick: bool = (attack_id == "c2" or attack_id == "c4")
+			# Contract MOT-01: Active kicking leg ALWAYS driven by move's contact limb (emit_socket), NEVER hardcoded c2/c4 mismatch!
+			var use_left_kick: bool = (active_contact_limb == "left_foot" or active_contact_limb == "left_knee")
+			if active_contact_limb == "":
+				use_left_kick = (attack_id == "c2")
 			if attack_id == "air_c" and ph == "active":
 				use_left_kick = (sin(t * 26.0) >= 0.0)
-			var is_high_kick: bool = (attack_id == "c4" or attack_id == "air_c" or attack_id == "x1")
+			var is_high_kick: bool = (active_hit_zone == "head" or attack_id == "c4" or attack_id == "air_c")
 			var sgn: float = -1.0 if use_left_kick else 1.0
 			if ph == "windup":
 				out_body_pos = Vector3(0.0, -0.02, -0.04)
@@ -2373,6 +2538,171 @@ func _eval_attack(
 					_tgt_sn_r = Vector3(lerpf(1.35, 0.25, p), 0.0, 0.0)
 					_tw_leg_r = 0.88 * (1.0 - p * 0.7)
 				_tw_hips = 0.65 * (1.0 - p * 0.7)
+
+		"knee_strike":
+			# Contract MOT-03: True Abdominal Muay-Thai Knee Strike!
+			# Thigh drives sharply forward-up while shin STAYS FOLDED (1.84 rad) so the BENT KNEE is unmistakably the striking surface!
+			var use_left_knee: bool = (active_contact_limb == "left_knee" or active_contact_limb == "left_foot")
+			var k_sgn: float = -1.0 if use_left_knee else 1.0
+			if ph == "windup":
+				out_body_pos = Vector3(0.0, -0.05, -0.06)
+				out_body_rot = Vector3(0.08, -0.18 * k_sgn, 0.0)
+				_tgt_hips = Vector3(0.06, -0.16 * k_sgn, 0.0)
+				_tgt_spine = Vector3(0.14, -0.18 * k_sgn, 0.0)
+				_tgt_head = Vector3(-0.08, 0.22 * k_sgn, 0.0)
+				if use_left_knee:
+					_tgt_th_l = Vector3(0.28, 0.0, 0.14)
+					_tgt_sn_l = Vector3(1.92, 0.0, 0.0)
+					_tgt_th_r = Vector3(-0.34, 0.0, -0.12)
+					_tgt_sn_r = Vector3(0.66, 0.0, 0.0)
+				else:
+					_tgt_th_r = Vector3(0.28, 0.0, -0.14)
+					_tgt_sn_r = Vector3(1.92, 0.0, 0.0)
+					_tgt_th_l = Vector3(-0.34, 0.0, 0.12)
+					_tgt_sn_l = Vector3(0.66, 0.0, 0.0)
+				# Muay Thai clinch hands pulling opponent inward
+				_tgt_ua_l = Vector3(0.0, -0.78, -0.35)
+				_tgt_fa_l = Vector3(0.0, -1.25, 0.0)
+				_tgt_ua_r = Vector3(0.0, 0.78, 0.35)
+				_tgt_fa_r = Vector3(0.0, 1.25, 0.0)
+				_tw_hips = 0.88
+				_tw_spine = 0.90
+				_tw_head = 0.86
+				_tw_leg_r = 0.98
+				_tw_leg_l = 0.98
+				_tw_arm_l = 0.88
+				_tw_arm_r = 0.88
+			elif ph == "active":
+				out_blend_speed = 62.0
+				out_body_pos = Vector3(0.0, 0.04, 0.30)
+				out_body_rot = Vector3(-0.14, 0.18 * k_sgn, 0.06 * k_sgn)
+				out_body_scale = Vector3(0.96, 1.04, 1.12)
+				_tgt_hips = Vector3(-0.18, 0.24 * k_sgn, 0.0)
+				_tgt_spine = Vector3(-0.16, 0.18 * k_sgn, 0.0)
+				_tgt_head = Vector3(0.16, -0.24 * k_sgn, 0.0)
+				if use_left_knee:
+					# Left thigh thrusting forward-up, shin tightly tucked so KNEE strikes gut!
+					_tgt_th_l = Vector3(-1.64, 0.06, 0.12)
+					_tgt_sn_l = Vector3(1.86, 0.0, 0.0)
+					_tgt_ft_l = Vector3(0.42, 0.0, 0.0)
+					_tgt_th_r = Vector3(-0.16, 0.0, -0.14)
+					_tgt_sn_r = Vector3(0.28, 0.0, 0.0)
+				else:
+					# Right thigh thrusting forward-up, shin tightly tucked so KNEE strikes gut!
+					_tgt_th_r = Vector3(-1.64, -0.06, -0.12)
+					_tgt_sn_r = Vector3(1.86, 0.0, 0.0)
+					_tgt_ft_r = Vector3(0.42, 0.0, 0.0)
+					_tgt_th_l = Vector3(-0.16, 0.0, 0.14)
+					_tgt_sn_l = Vector3(0.28, 0.0, 0.0)
+				# Hands pull sharply downward-back in Muay Thai knee clinch!
+				_tgt_ua_l = Vector3(0.0, -0.62, -0.82)
+				_tgt_fa_l = Vector3(0.0, -1.68, 0.0)
+				_tgt_ua_r = Vector3(0.0, 0.62, 0.82)
+				_tgt_fa_r = Vector3(0.0, 1.68, 0.0)
+				_tw_hips = 0.96
+				_tw_spine = 0.94
+				_tw_head = 0.90
+				_tw_leg_r = 1.0
+				_tw_leg_l = 1.0
+				_tw_arm_l = 0.92
+				_tw_arm_r = 0.92
+			else:
+				out_body_pos = Vector3(0.0, lerpf(0.03, 0.0, p), lerpf(0.24, 0.0, p))
+				out_body_rot = Vector3(lerpf(-0.12, 0.0, p), lerpf(0.14 * k_sgn, 0.0, p), 0.0)
+				if use_left_knee:
+					_tgt_th_l = Vector3(lerpf(-1.45, -0.14, p), 0.0, lerpf(0.10, 0.0, p))
+					_tgt_sn_l = Vector3(lerpf(1.75, 0.24, p), 0.0, 0.0)
+					_tw_leg_l = 0.92 * (1.0 - p * 0.65)
+				else:
+					_tgt_th_r = Vector3(lerpf(-1.45, -0.14, p), 0.0, lerpf(-0.10, 0.0, p))
+					_tgt_sn_r = Vector3(lerpf(1.75, 0.24, p), 0.0, 0.0)
+					_tw_leg_r = 0.92 * (1.0 - p * 0.65)
+				_tw_hips = 0.72 * (1.0 - p * 0.65)
+
+		"low_sweep_kick":
+			# Contract MOT-02: True Ankle-Height Low Kick / Foot Sweep (foot stays LOW y~0.16..0.34m, NEVER chest-high 1.12m!)
+			var use_left_sw: bool = (active_contact_limb == "left_foot" or active_contact_limb == "left_knee")
+			var sw_sgn: float = -1.0 if use_left_sw else 1.0
+			if ph == "windup":
+				out_body_pos = Vector3(0.0, -0.18, -0.06)
+				out_body_rot = Vector3(0.16, 0.34 * sw_sgn, -0.10 * sw_sgn)
+				_tgt_hips_y_offset = -0.14
+				_tgt_hips = Vector3(0.14, 0.28 * sw_sgn, 0.0)
+				_tgt_spine = Vector3(0.24, 0.36 * sw_sgn, 0.0)
+				_tgt_head = Vector3(-0.16, -0.42 * sw_sgn, 0.0)
+				if use_left_sw:
+					_tgt_th_l = Vector3(-0.42, -0.20, 0.36)
+					_tgt_sn_l = Vector3(1.12, 0.0, 0.0)
+					_tgt_th_r = Vector3(-0.74, 0.0, -0.18)
+					_tgt_sn_r = Vector3(1.38, 0.0, 0.0)
+				else:
+					_tgt_th_r = Vector3(-0.42, 0.20, -0.36)
+					_tgt_sn_r = Vector3(1.12, 0.0, 0.0)
+					_tgt_th_l = Vector3(-0.74, 0.0, 0.18)
+					_tgt_sn_l = Vector3(1.38, 0.0, 0.0)
+				_tgt_ua_l = Vector3(0.0, -0.85, -0.58)
+				_tgt_fa_l = Vector3(0.0, -1.55, 0.0)
+				_tgt_ua_r = Vector3(0.0, 0.85, 0.58)
+				_tgt_fa_r = Vector3(0.0, 1.55, 0.0)
+				_tw_hips = 0.92
+				_tw_spine = 0.90
+				_tw_head = 0.88
+				_tw_leg_l = 0.98
+				_tw_leg_r = 0.98
+				_tw_arm_l = 0.86
+				_tw_arm_r = 0.86
+			elif ph == "active":
+				out_blend_speed = 62.0
+				var sw_u: float = clampf(0.55 + ease_out * 0.45, 0.0, 1.0)
+				out_body_pos = Vector3(0.0, -0.18, 0.28)
+				out_body_rot = Vector3(0.18, -0.32 * sw_sgn, -0.18 * sw_sgn)
+				out_body_scale = Vector3(1.04, 0.94, 1.10)
+				_tgt_hips_y_offset = -0.18
+				_tgt_hips = Vector3(0.18, -0.24 * sw_sgn, -0.14 * sw_sgn)
+				_tgt_spine = Vector3(0.24, -0.34 * sw_sgn, -0.14 * sw_sgn)
+				_tgt_head = Vector3(-0.18, 0.44 * sw_sgn, 0.14 * sw_sgn)
+				# Sweeping leg reaches straight out at shin/ankle level (pitch -0.84 rad, extended shin 0.08 -> y~0.30..0.44m, NEVER chest-high 1.12m!)
+				var low_yaw: float = lerpf(-0.38, 0.44, sw_u) * sw_sgn
+				var low_z: float = lerpf(-0.48, -0.14, sw_u) * sw_sgn
+				if use_left_sw:
+					_tgt_th_l = Vector3(-0.84, low_yaw, -low_z)
+					_tgt_sn_l = Vector3(0.08, 0.0, 0.0)
+					_tgt_ft_l = Vector3(0.36, 0.0, 0.0)
+					_tgt_th_r = Vector3(-0.86, 0.0, -0.22)
+					_tgt_sn_r = Vector3(1.56, 0.0, 0.0)
+					_tgt_ft_r = Vector3(-0.52, 0.0, 0.0)
+				else:
+					_tgt_th_r = Vector3(-0.84, low_yaw, low_z)
+					_tgt_sn_r = Vector3(0.08, 0.0, 0.0)
+					_tgt_ft_r = Vector3(0.36, 0.0, 0.0)
+					_tgt_th_l = Vector3(-0.86, 0.0, 0.22)
+					_tgt_sn_l = Vector3(1.56, 0.0, 0.0)
+					_tgt_ft_l = Vector3(-0.52, 0.0, 0.0)
+				# Low balance arms
+				_tgt_ua_l = Vector3(0.0, -0.68, -0.84)
+				_tgt_fa_l = Vector3(0.0, -1.25, 0.0)
+				_tgt_ua_r = Vector3(0.0, 0.68, 0.84)
+				_tgt_fa_r = Vector3(0.0, 1.25, 0.0)
+				_tw_hips = 0.96
+				_tw_spine = 0.94
+				_tw_head = 0.92
+				_tw_leg_l = 1.0
+				_tw_leg_r = 1.0
+				_tw_arm_l = 0.90
+				_tw_arm_r = 0.90
+			else:
+				out_body_pos = Vector3(0.0, lerpf(-0.16, 0.0, p), lerpf(0.22, 0.0, p))
+				out_body_rot = Vector3(lerpf(0.14, 0.0, p), lerpf(-0.24 * sw_sgn, 0.0, p), lerpf(-0.14 * sw_sgn, 0.0, p))
+				_tgt_hips_y_offset = lerpf(-0.16, 0.0, p)
+				if use_left_sw:
+					_tgt_th_l = Vector3(lerpf(-0.42, -0.14, p), 0.0, lerpf(0.22, 0.0, p))
+					_tgt_sn_l = Vector3(lerpf(0.52, 0.24, p), 0.0, 0.0)
+					_tw_leg_l = 0.92 * (1.0 - p * 0.65)
+				else:
+					_tgt_th_r = Vector3(lerpf(-0.42, -0.14, p), 0.0, lerpf(-0.22, 0.0, p))
+					_tgt_sn_r = Vector3(lerpf(0.52, 0.24, p), 0.0, 0.0)
+					_tw_leg_r = 0.92 * (1.0 - p * 0.65)
+				_tw_hips = 0.82 * (1.0 - p * 0.65)
 
 		"spin_slash_360":
 			if ph == "windup":

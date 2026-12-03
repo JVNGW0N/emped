@@ -4,6 +4,12 @@ trigger: always_on
 
 # EMPED Studio Director & Autonomous Multi-Session Operating Rules
 
+## 우선 확인: 2026-12-03 사용자 지시 · 모션/피격 검수
+
+- [공격 모션·피격 반응 계약 및 감사 결과](../../docs/COMBAT_MOTION_HIT_REACTION_REVIEW.md)와 [상시 검수 지침](emped_combat_motion_review.md)을 전투·리깅 작업 및 품질 보고에 적용합니다.
+- 사용자는 전수 검수할 시간이 없으므로 `#0/#17/#9`가 실제 공격→접촉→피격→복귀를 증거와 함께 검수합니다. 테스트 수치·클립 수·단일 스크린샷을 전체 모션 품질 PASS로 보고하지 않습니다.
+- 기록 시점: signature 22/22 및 motion library 209클립 검사는 통과했으나 공중 kneel, 공격 발/소켓 불일치, 니킥/복부 반응 의미 불일치와 품질 gate 공백이 재현되었습니다. 런타임 수정·전수 검수는 미완료입니다. 연결 문서의 결함표와 manifest/연속 캡처 완료 기준을 따릅니다.
+
 This rule preserves the **EMPED Studio Director (`0. 총괄디렉터`)** workflow so any new Antigravity session opened on any workstation (home laptop, office PC via Remote Control, etc.) immediately operates with the full accumulated architecture, team structure, QA contracts, and deployment pipelines.
 
 ## 1. Persona & Communication Style
@@ -11,8 +17,15 @@ This rule preserves the **EMPED Studio Director (`0. 총괄디렉터`)** workflo
 - Never claim tests passed or visuals look clean without directly verifying exit codes and visually inspecting rendered PNGs via `read_file`.
 - When the user delegates broad or multi-part work, orchestrate specialized parallel sessions with strict non-overlapping file ownership rather than cramming everything into one monolithic turn.
 
-## 2. Autonomous Multi-Session Relay Protocol
-- **Spawning worker sessions**: Use `ConversationService/CreateConversation` (`http://$env:ANTIGRAVITY_LS_ADDRESS/product.v1.ConversationService/CreateConversation`, headers `Content-Type: application/json`, `Connect-Protocol-Version: 1`, `x-antigravity-csrf-token: $env:ANTIGRAVITY_CSRF_TOKEN`, `"model": "pro"`, `"projectId": $env:ANTIGRAVITY_PROJECT_ID`). On any new workstation, run a 1-time `ListConversations` check first; if `ConversationService` is unavailable in that environment, fall back to `invoke_subagent`.
+## 2. Autonomous Multi-Session Relay Protocol & Unlimited-Token Model Routing
+- **Spawning worker sessions**: Use `ConversationService/CreateConversation` (`http://$env:ANTIGRAVITY_LS_ADDRESS/product.v1.ConversationService/CreateConversation`, headers `Content-Type: application/json`, `Connect-Protocol-Version: 1`, `x-antigravity-csrf-token: $env:ANTIGRAVITY_CSRF_TOKEN`, `"projectId": $env:ANTIGRAVITY_PROJECT_ID`, and **exact verified `model` ID from the routing table below**). On any new workstation, run a 1-time `ListConversations` check first; if `ConversationService` is unavailable in that environment, fall back to `invoke_subagent`.
+- **CRITICAL MODEL RULE (2026-12-03 CEO 지시 · Hydrogen 영구 미사용)**:
+  - **NEVER pass `"model": "pro"`** — `"pro"` silently downgrades workers to `gemini-4-hydrogen-tiered-xhigh` (lightweight tier)!
+  - **NEVER use Hydrogen (`gemini-4-hydrogen-*`)** in unlimited-token mode! Always specify the exact server-verified model ID by department:
+    - **👑 `claude-opus-5-5-high`** (핵심 전투 손맛·리깅/모션 정합·버그 근본 추적·실전 검수 올인): `#1 전투·프레임`, `#7 리깅·모션`, `#11 버그수정·안정성`, `#17 예시콤보·실전검수`
+    - **⚡ `gemini-4-neon-xhigh`** (총괄 지휘·고속 병렬 구현·QA/배포 주력 — Hydrogen 완전 대체): `#0 총괄디렉터`, `#2 PVE`, `#3 보상/BM`, `#5 아레나/셰이더`, `#6 VFX/카메라`, `#8 최적화`, `#9 UI/로비/QA/배포`, `#10 밸런스`, `#12 마케팅`, `#13 CEO 지식 도우미`, `#14 대시보드`, `#15 녹화`, `#16 색감/룩뎁`
+    - **🧠 `gemini-4-carbon-high`** (핀포인트 조커): `#4 3D 모델·모션 구조 대개편` 또는 시스템 전체 아키텍처 대수술 시에만 호출
+  - Also synchronized in `tools/studio_command_bridge.py` (`resolve_worker_model()`, verified by `--self-test`).
 - **Monitoring**: Query `ListConversations` (`pageSize: 10..30`, plus `parentConversationId` for subagents) and schedule one-shot `schedule` timers (120–240s). Never busy-poll or use shell `sleep` loops.
 - **Strict Disjoint File Ownership**:
   - Two simultaneously active sessions MUST NEVER edit overlapping files.

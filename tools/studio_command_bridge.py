@@ -60,7 +60,29 @@ DEPT_LABELS: Dict[str, str] = {
     "13": "#13 브레인스토밍·CEO지식",
     "14": "#14 홈페이지·오피스",
     "15": "#15 영상 녹화·트레일러",
+    "16": "#16 색감·룩뎁",
+    "17": "#17 예시콤보·실전검수",
 }
+
+# 2026-12-03 CEO Unlimited-Token Department-by-Model Routing (Hydrogen & 'pro' alias BANNED!)
+MODEL_OPUS_HIGH = "claude-opus-5-5-high"
+MODEL_NEON_XHIGH = "gemini-4-neon-xhigh"
+MODEL_CARBON_HIGH = "gemini-4-carbon-high"
+
+OPUS_CRITICAL_DESKS = {"1", "7", "11", "17"}
+CARBON_ARCH_DESKS = {"4"}
+CARBON_ARCH_KEYWORDS = ("아키텍처", "구조 대개편", "대수술", "리팩토링", "architecture", "3d 구조")
+
+
+def resolve_worker_model(target_desks: List[str], prompt: str = "") -> str:
+    """Selects exact server-verified Antigravity model ID (NEVER 'pro' alias or Hydrogen!)."""
+    desk_set = {str(d) for d in target_desks}
+    if desk_set & OPUS_CRITICAL_DESKS:
+        return MODEL_OPUS_HIGH
+    low_p = (prompt or "").lower()
+    if (desk_set & CARBON_ARCH_DESKS) or any(kw in low_p for kw in CARBON_ARCH_KEYWORDS):
+        return MODEL_CARBON_HIGH
+    return MODEL_NEON_XHIGH
 
 DEPT_KEYWORDS: Dict[str, Tuple[str, ...]] = {
     "0": ("총괄", "디렉터", "지휘", "지휘실", "릴레이", "director", "bridge"),
@@ -79,9 +101,11 @@ DEPT_KEYWORDS: Dict[str, Tuple[str, ...]] = {
     "13": ("아이디어", "브레인스토밍", "한줌", "지식", "텔레그램", "청사진", "상업화", "카톡", "인박스", "커스텀"),
     "14": ("홈페이지", "오피스", "사이트", "대시보드", "콘솔", "배치도", "site"),
     "15": ("영상", "녹화", "트레일러", "캡처", "mp4", "동영상", "video"),
+    "16": ("색감", "룩뎁", "컬러", "외곽선", "sss", "lookdev"),
+    "17": ("예시콤보", "실전검수", "피격", "공격모션", "필름스트립", "터치패드", "모바일"),
 }
 
-ALL_DESK_IDS = [str(i) for i in range(16)]
+ALL_DESK_IDS = [str(i) for i in range(18)]
 REST_ALL_TRIGGERS = ("전원 휴식", "전체 휴식", "모두 휴식", "다 쉬어", "전원 퇴근", "all rest")
 WORK_ALL_TRIGGERS = ("전원 소집", "전체 소집", "비상 소집", "전원 일해", "다 일해", "모두 일해", "전원 복귀", "all work")
 REST_INTENT_KEYWORDS = ("휴식", "쉬어", "쉬고", "산책", "커피", "퇴근", "정지", "대기")
@@ -556,6 +580,7 @@ def make_handler(state: BridgeState, bind_host: str, bind_port: int):
             inbox_id = ""
             worker_spawned = False
             worker_id = ""
+            worker_model = resolve_worker_model(target_desks, prompt)
             worker_error = ""
 
             if not dry_run:
@@ -584,10 +609,10 @@ def make_handler(state: BridgeState, bind_host: str, bind_port: int):
                     ok_conv, conv_data, conv_err = call_antigravity_service(
                         "CreateConversation",
                         {
-                            "model": "pro",
+                            "model": worker_model,
                             "title": title,
-                            "prompt": worker_prompt,
-                            "tags": "emped-s41 ceo-bridge",
+                            "prompt": [{"text": worker_prompt}],
+                            "tags": ["emped-s41", "ceo-bridge"],
                         },
                         timeout_sec=4.0,
                     )
@@ -598,7 +623,7 @@ def make_handler(state: BridgeState, bind_host: str, bind_port: int):
                             or (conv_data.get("conversation") or {}).get("id", "")
                         )
                         director_reply = (
-                            f"{director_reply} (Antigravity 새 워커 세션 생성 완료: {worker_id[:8] if worker_id else 'OK'})"
+                            f"{director_reply} (Antigravity 새 워커 [{worker_model}] 생성 완료: {worker_id[:8] if worker_id else 'OK'})"
                         )
                     else:
                         worker_error = conv_err
@@ -627,6 +652,7 @@ def make_handler(state: BridgeState, bind_host: str, bind_port: int):
                 "inbox_id": inbox_id,
                 "worker_spawned": worker_spawned,
                 "worker_id": worker_id,
+                "worker_model": worker_model,
                 "source": "dry-run" if dry_run else "local-bridge",
             }
             if not dry_run:
@@ -698,7 +724,7 @@ def run_self_test(repo_root: Path) -> int:
             with urllib.request.urlopen(f"{base_url}/data/studio_status.json", timeout=3.0) as resp:
                 status_json = json.loads(resp.read().decode("utf-8"))
                 assert resp.status == 200
-                assert len(status_json.get("desks", [])) == 16
+                assert len(status_json.get("desks", [])) >= 16
             print(f"[PASS] 3. studio_status.json served (desks={len(status_json['desks'])})")
 
             # 4) GET /api/live-status
@@ -735,14 +761,22 @@ def run_self_test(repo_root: Path) -> int:
                 assert "10" in disp_json.get("target_desks", [])
             print(f"[PASS] 5. /api/dispatch dry_run OK (target_desks={disp_json['target_desks']})")
 
-            # 6) 경로 탈출 차단 검증
+            # 6) 경로 탈출 차단 검증 + 무제한 토큰 부서별 모델 라우팅 검증 (Hydrogen/pro 금지!)
+            assert resolve_worker_model(["1"], "전투 콤보 수정") == MODEL_OPUS_HIGH
+            assert resolve_worker_model(["7"], "리깅 모션 수정") == MODEL_OPUS_HIGH
+            assert resolve_worker_model(["11"], "키난타 버그 수정") == MODEL_OPUS_HIGH
+            assert resolve_worker_model(["17"], "실전검수 피격 확인") == MODEL_OPUS_HIGH
+            assert resolve_worker_model(["4"], "3D 모델 구조 대개편") == MODEL_CARBON_HIGH
+            assert resolve_worker_model(["9"], "로비 UI 배포") == MODEL_NEON_XHIGH
+            assert resolve_worker_model(["6"], "VFX 개선") == MODEL_NEON_XHIGH
+            print(f"[PASS] 6A. Unlimited-token model routing verified (Opus={MODEL_OPUS_HIGH}, Neon={MODEL_NEON_XHIGH}, Carbon={MODEL_CARBON_HIGH})")
             try:
                 urllib.request.urlopen(f"{base_url}/../tools/studio_command_bridge.py", timeout=2.0)
                 print("[FAIL] Path traversal was not blocked!", file=sys.stderr)
                 return 1
             except urllib.error.HTTPError as err:
                 assert err.code in (403, 404)
-                print(f"[PASS] 6. Path traversal blocked (HTTP {err.code})")
+                print(f"[PASS] 6B. Path traversal blocked (HTTP {err.code})")
         finally:
             httpd.shutdown()
             httpd.server_close()

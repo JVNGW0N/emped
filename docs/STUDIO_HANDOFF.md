@@ -1,5 +1,7 @@
 # EMPED Studio Handoff & Architecture Master State (Sessions 1 → 39)
 
+> **2026-12-03 후속 사용자 지시 — 최우선 전투 품질 인수인계:** [공격 모션·피격 반응 계약 및 감사 결과](COMBAT_MOTION_HIT_REACTION_REVIEW.md)를 먼저 읽는다. 사용자를 대신해 공격자/피해자의 실제 접촉·반응·회복을 전수 검수하고 증거를 남긴다. 현재 `bbfcad0`에서 일부 테스트 PASS와 별개로 공중 kneel·발/소켓·니킥 의미 불일치 및 시각 검수 gate 공백을 재현했다. **문서 기록 완료 / 런타임 수정·전수 검수 미완료.** 아래 역사적 baseline 수치를 현재 품질 완료 증거로 재사용하지 않는다.
+
 > **Purpose:** Complete workstation migration & Director handoff document so any new Antigravity session (e.g., on an office PC with Remote Control enabled) resumes with 100% of our accumulated project history, architectural decisions, asset inventory, QA benchmarks, and next-step priorities.
 > **Baseline Commit (`origin/main`):** `ecd51e2` (WebGL2 Deploy `3660fcf`)
 > **Engine:** Godot `4.7.2-stable` (`Forward+` on PC D3D12/Vulkan, `gl_compatibility` on WebGL2)

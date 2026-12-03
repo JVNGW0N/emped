@@ -4,8 +4,8 @@
   [int]$MaxParallel = 6
 )
 
-# EMPED AX ROI #1 — Parallel 18-Suite Headless QA Runner (utilizes multi-core CPU; cuts 300s -> ~95s!)
-Stop-Process -Name "Godot_v4.7.2-stable_win64_console","Godot_v4.7.2-stable_win64" -Force -ErrorAction SilentlyContinue
+# EMPED AX ROI #1 — Parallel 18-Suite Headless QA Runner (strict suite count, SCRIPT ERROR gate, PID-isolated!)
+# Never globally kill unrelated running Godot sessions; only kill processes spawned by this runner.
 
 $parallelSuites = @(
   "tests/verify_awakening_skills.gd",
@@ -43,6 +43,8 @@ while ($queue.Count -gt 0 -or $running.Count -gt 0) {
       $sw = [System.Diagnostics.Stopwatch]::StartNew()
       $out = & $g --headless --rendering-method gl_compatibility --path $p -s $s 2>&1
       $code = $LASTEXITCODE
+      $hasScriptErr = (($out | Out-String) -match "SCRIPT ERROR:|Parse Error:")
+      if ($hasScriptErr -and $code -eq 0) { $code = 2 }
       $sw.Stop()
       [PSCustomObject]@{
         Suite = $s
@@ -99,7 +101,9 @@ $results += [PSCustomObject]@{ Suite = "tests/verify_multiplayer.gd"; Exit = $mp
 if ($mpCode -ne 0) { Write-Output "=== FAIL OUTPUT: verify_multiplayer ==="; $mpOut | Select-Object -Last 30 }
 
 $totalSw.Stop()
+$expectedCount = $parallelSuites.Count + 2
 $failed = ($results | Where-Object { $_.Exit -ne 0 }).Count
-Write-Output ("=== PARALLEL QA SUMMARY ({0} SUITES) in {1}s | FAILED={2} ===" -f $results.Count, [int]$totalSw.Elapsed.TotalSeconds, $failed)
+$missing = [Math]::Max(0, $expectedCount - $results.Count)
+Write-Output ("=== PARALLEL QA SUMMARY ({0}/{1} SUITES) in {2}s | FAILED={3} MISSING={4} ===" -f $results.Count, $expectedCount, [int]$totalSw.Elapsed.TotalSeconds, $failed, $missing)
 $results | Select-Object Suite, Exit, Sec, Tail | Format-Table -AutoSize -Wrap
-if ($failed -gt 0) { exit 1 } else { exit 0 }
+if ($failed -gt 0 -or $missing -gt 0) { exit 1 } else { exit 0 }

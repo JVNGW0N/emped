@@ -1456,7 +1456,7 @@ func _update_face_expression(state: int, active_hit_kind: String, attack_phase: 
 		target_expr = "downed"
 	elif active_hit_kind in ["kneel", "wall_splat", "ground_bounce"]:
 		target_expr = "stun"
-	elif state == 9 or active_hit_kind in ["light", "heavy", "launch", "knockback"]:
+	elif state == 9 or active_hit_kind in ["light", "heavy", "body_crumple", "low_stagger", "air_hit", "launch", "knockback"]:
 		target_expr = "hit"
 	elif state == 8:
 		target_expr = "guard"
@@ -1619,7 +1619,13 @@ func set_hit_reaction(kind: String, local_hit_dir: Vector3 = Vector3(0.0, 0.0, -
 	_hit_reaction_kind = norm_kind
 	match norm_kind:
 		"light":
-			_hit_reaction_duration = 0.28
+			_hit_reaction_duration = 0.24
+		"body_crumple":
+			_hit_reaction_duration = 0.42
+		"low_stagger":
+			_hit_reaction_duration = 0.36
+		"air_hit":
+			_hit_reaction_duration = 0.38
 		"heavy":
 			_hit_reaction_duration = 0.46
 		"kneel":
@@ -1642,6 +1648,21 @@ func set_hit_reaction(kind: String, local_hit_dir: Vector3 = Vector3(0.0, 0.0, -
 	_hit_reaction_restart = true
 	if _choreographer != null:
 		_choreographer.notify_hit_reaction()
+
+func set_active_attack_context(contact_limb: String, hit_zone: String = "") -> void:
+	if _choreographer != null:
+		_choreographer.active_contact_limb = contact_limb
+		_choreographer.active_hit_zone = hit_zone
+
+func _get_knee_bone_global_transform(is_right: bool) -> Transform3D:
+	if _skeleton != null and _skeleton.is_inside_tree():
+		var b_name := "DEF-shin.R" if is_right else "DEF-shin.L"
+		var bi := _skeleton.find_bone(b_name)
+		if bi >= 0:
+			var g_xf := _skeleton.global_transform * _skeleton.get_bone_global_pose(bi)
+			return g_xf
+	var fallback: Node3D = right_knee_pivot if is_right else left_knee_pivot
+	return _safe_node_global_transform(fallback)
 
 func get_attack_emit_transform(socket_name: String = "right_hand") -> Transform3D:
 	if body_pivot == null:
@@ -1674,6 +1695,10 @@ func get_attack_emit_transform(socket_name: String = "right_hand") -> Transform3
 				_left_foot_bone_attach.on_skeleton_update()
 			var lf_node: Node3D = left_foot_attach if left_foot_attach != null else left_knee_pivot
 			return _safe_node_global_transform(lf_node)
+		"right_knee":
+			return _get_knee_bone_global_transform(true)
+		"left_knee":
+			return _get_knee_bone_global_transform(false)
 		"weapon_tip":
 			if _right_hand_bone_attach != null:
 				_right_hand_bone_attach.on_skeleton_update()
@@ -2257,10 +2282,12 @@ func _update_glb_pose(
 	body_pivot.position = body_pivot.position.lerp(target_body_pos, body_blend)
 	body_pivot.rotation = body_pivot.rotation.lerp(target_body_rot, body_blend)
 	body_pivot.scale = body_pivot.scale.lerp(target_body_scale, body_blend)
-	# Universal ALL-HERO Attack HIPS Yaw Stabilizer:
-	# Guarantees NO attack clip (CMU / KayKit / UAL2 / Base) on ANY hero (Lee Sin, Luffy, Shanks, Law, Zed, Kaido, etc.)
-	# ever leaves the character twisted 70-135 deg sideways/backward during or after X->X / C combos!
-	if state == 4 and _skeleton != null and resolved_style != "spin_slash_360" and resolved_style != "aqua_rising_launch" and not _awakening_replace_human and not _awakening_hide_human:
+	# MOT-05 Single-Authority Yaw Safety Guard:
+	# Mocap clips are already yaw-stabilized inside CombatMotionChoreographer (pelvis root yaw).
+	# Never overwrite intentional procedural hip/shoulder torque (body_morph / procedural attacks);
+	# apply only a wide emergency guard (>72 deg backward flip) on non-spin mocap clips.
+	var used_mocap_atk: bool = (_choreographer != null and _choreographer.last_used_mocap_clip)
+	if used_mocap_atk and state == 4 and _skeleton != null and resolved_style != "spin_slash_360" and resolved_style != "aqua_rising_launch" and not _awakening_replace_human and not _awakening_hide_human:
 		var sh_l_i: int = _gimmick_bone_arm_l
 		var sh_r_i: int = _gimmick_bone_arm_r
 		if sh_l_i >= 0 and sh_r_i >= 0:
@@ -2271,7 +2298,7 @@ func _update_glb_pose(
 			if sh_vec.length_squared() > 0.002:
 				var chest_fwd: Vector3 = sh_vec.cross(Vector3.UP).normalized()
 				var net_yaw: float = atan2(chest_fwd.x, chest_fwd.z)
-				var max_net_yaw: float = 0.45
+				var max_net_yaw: float = 1.25
 				if absf(net_yaw) > max_net_yaw:
 					var fix_yaw: float = net_yaw - clampf(net_yaw, -max_net_yaw, max_net_yaw)
 					body_pivot.rotation.y = wrapf(body_pivot.rotation.y - fix_yaw, -PI, PI)

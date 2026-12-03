@@ -3166,11 +3166,18 @@ func _rig_update_pose(delta: float, st: int, grounded: bool, spd_ratio: float, a
 		return
 	var motion_style := ""
 	var rig_combo_step := 0
+	var contact_limb := ""
+	var hit_zone := ""
 	if st == int(State.ATTACK) and not _active_move.is_empty():
 		motion_style = str(_active_move.get("motion_style", ""))
+		contact_limb = str(_active_move.get("emit_socket", ""))
+		hit_zone = str(_active_move.get("hit_zone", ""))
 		rig_combo_step = _resolve_rig_combo_step()
 	elif st == int(State.GRAB_HOLD):
 		motion_style = "grab_throw"
+
+	if sd_rig.has_method("set_active_attack_context"):
+		sd_rig.call("set_active_attack_context", contact_limb, hit_zone)
 
 	if _rig_pose_arg_count < 0:
 		_rig_pose_arg_count = 9
@@ -3411,6 +3418,10 @@ func _apply_rig_hit_reaction(kind: String, world_hit_dir: Vector3, intensity: fl
 	sd_rig.call("set_hit_reaction", kind, local_dir, clampf(intensity, 0.1, 2.0))
 	if sd_rig.has_method("sync_hit_seq"):
 		sd_rig.call("sync_hit_seq", hit_reaction_seq)
+	# Contract #3 (<= 1-tick hit-reaction sync): Snap victim rig into the new impact reaction IMMEDIATELY
+	# so hitstop freezes on the exact contact pose (body_crumple/kneel/light/launch) instead of pre-hit pose!
+	if advance_seq and is_inside_tree():
+		_rig_update_pose(0.016, int(state), is_on_floor(), 0.0, "", "", 0.0, get_weapon_archetype(), 0.0)
 
 func try_activate_awakening() -> bool:
 	# Wave 22: Disable Awakening completely in 3-Body mode until basic combat & weapon morphs are finalized
@@ -8732,14 +8743,17 @@ func receive_hit(
 	elif not is_guarding and jf_bonus_dmg > 0.0:
 		final_dmg += jf_bonus_dmg
 
+	# HIT-01 Contract: Grounded 1-knee-down kneel ONLY when victim is ACTUALLY ON THE FLOOR (NEVER mid-air!)
+	var victim_grounded_now := is_on_floor() and global_position.y <= 0.26
 	var is_kneel_hit := (
-		not is_guarding
+		victim_grounded_now
+		and not is_guarding
 		and not is_down_hit
 		and not ips_forced_kd
 		and not was_frozen
 		and (
 			override_hit_react == "kneel"
-			or (is_instance_valid(attacker) and (bool(attacker._active_move.get("kneel_stagger", false)) or str(attacker._active_move.get("fighter_hit_reaction", "")) == "kneel"))
+			or (is_instance_valid(attacker) and (bool(attacker._active_move.get("kneel_stagger", false)) or str(attacker._active_move.get("fighter_hit_reaction", "")) == "kneel" or str(attacker._active_move.get("ground_reaction", "")) == "kneel"))
 		)
 	)
 	if is_kneel_hit:
@@ -8955,16 +8969,37 @@ func receive_hit(
 		_chase_target = null
 		_guard_counter_timer = 0.0
 		_release_grabbed_stun()
-		# Wave 18: Strict 1:1 Physics -> Hit-Reaction Mapping (guarantees visual pose ALWAYS matches whether target stays grounded, kneels, launches skyward, or blows away!)
+		# Contract HIT-01/02/03: Strict Grounded vs Airborne Semantic Reaction Mapping!
+		# Respects move's explicit ground_reaction / air_reaction (body_crumple, low_stagger, light, kneel, launch, air_hit)
+		# and NEVER applies grounded kneel to an airborne target!
+		var move_gnd_react := str(attacker._active_move.get("ground_reaction", "")) if is_instance_valid(attacker) else ""
+		var move_air_react := str(attacker._active_move.get("air_reaction", "")) if is_instance_valid(attacker) else ""
+		var move_hit_zone := str(attacker._active_move.get("hit_zone", "")) if is_instance_valid(attacker) else ""
 		var react_kind: String
 		if triggered_instant_bounce:
 			react_kind = "ground_bounce"
 		elif is_kneel_hit:
 			react_kind = "kneel"
-		elif final_kbv >= 4.0 or (opens_chase and final_kbv >= 2.8) or (not is_on_floor() and not causes_knockdown and not is_guard_broken and not ips_forced_kd and final_kbh < 5.5):
+		elif not victim_grounded_now:
+			# Airborne target: preserve juggle/airborne semantics (NEVER grounded kneel!)
+			if final_kbv >= 4.0 or (opens_chase and final_kbv >= 2.8):
+				react_kind = "launch"
+			elif is_guard_broken or causes_knockdown or ips_forced_kd or final_kbh >= 6.0:
+				react_kind = "knockback"
+			elif move_air_react != "" and move_air_react != "kneel":
+				react_kind = move_air_react
+			else:
+				react_kind = "air_hit"
+		elif final_kbv >= 4.0 or (opens_chase and final_kbv >= 2.8):
 			react_kind = "launch"
 		elif is_guard_broken or causes_knockdown or ips_forced_kd or final_kbh >= 5.0:
 			react_kind = "knockback"
+		elif move_gnd_react != "" and move_gnd_react != "kneel":
+			react_kind = move_gnd_react
+		elif move_hit_zone == "body":
+			react_kind = "body_crumple"
+		elif move_hit_zone == "low":
+			react_kind = "low_stagger"
 		elif is_heavy or damage >= 4.2:
 			react_kind = "heavy"
 		else:

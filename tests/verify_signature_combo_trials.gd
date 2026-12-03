@@ -313,101 +313,241 @@ func _run() -> void:
 	)
 
 	# ==========================================================================
-	# TRIAL 5: HEAVY PALADIN/SAVAGE KNEEL->SLAM->OTG (C1->C2 kneel -> C3 slam -> X OTG) x 3 Weapons
+	# TRIAL 5 (QA-02): HEAVY PALADIN/SAVAGE STRICT CAUSAL SEQUENCE
+	#   C1 -> C2 (Grounded Kneel) -> C3 (Slam -> Actual State.DOWNED) -> X1 (Actual OTG Hit while Downed -> Recovery)
 	# ==========================================================================
 	var t5_errs: Array[String] = []
 	for w in BODY_MORPH.WEAPON_ORDER:
 		await _reset_trial(p, e, BODY_MORPH.BODY_HEAVY, w, 1.48)
 		var hp0 := e.hp
-		var saw_kneel := false
-		var saw_down := false
+		var tick := 0
+		var t_kneel := -1
+		var t_down := -1
+		var t_otg := -1
 		var hits := 0
 		var seq := e.hit_reaction_seq
 		for _c in 3:
 			await _tap(KEY_C, 2)
 			for _f in 15:
 				await _step(1)
+				tick += 1
 				if e.hit_reaction_seq != seq:
 					hits += 1
 					seq = e.hit_reaction_seq
-				if e.hit_reaction_kind == "kneel":
-					saw_kneel = true
-				if e.state == FighterBase.State.DOWNED:
-					saw_down = true
-		# Wait for slam knockdown then step in and scrape OTG with X!
-		for _f in 16:
+				if t_kneel < 0 and e.hit_reaction_kind == "kneel" and e.is_on_floor():
+					t_kneel = tick
+				if t_down < 0 and e.state == FighterBase.State.DOWNED:
+					t_down = tick
+		# Wait for Heavy C3 recovery to finish, then chase-dash cleanly to downed victim for OTG X1!
+		for _rec in 24:
+			if p.state in [FighterBase.State.IDLE, FighterBase.State.MOVE]:
+				break
 			await _step(1)
-			if e.state == FighterBase.State.DOWNED:
-				saw_down = true
+			tick += 1
+			if t_down < 0 and e.state == FighterBase.State.DOWNED:
+				t_down = tick
+		await _tap(KEY_RIGHT, 2)
+		await _step(2)
 		_key(KEY_RIGHT, true)
-		await _step(8)
-		_key(KEY_RIGHT, false)
-		await _tap(KEY_X, 2)
-		for _f in 26:
+		for _f in 66:
 			await _step(1)
+			tick += 1
+			if t_down < 0 and e.state == FighterBase.State.DOWNED:
+				t_down = tick
+			if t_down >= 0 and (e.global_position.x - p.global_position.x) <= 1.65:
+				break
+		_key(KEY_RIGHT, false)
+		for _f2 in 24:
+			if t_down >= 0 and e.state == FighterBase.State.DOWNED:
+				break
+			await _step(1)
+			tick += 1
+			if t_down < 0 and e.state == FighterBase.State.DOWNED:
+				t_down = tick
+		var hp_before_otg := e.hp
+		var was_downed_before_x := (e.state == FighterBase.State.DOWNED)
+		var otg_dist := e.global_position.x - p.global_position.x
+		await _tap(KEY_X, 2)
+		for _f in 28:
+			await _step(1)
+			tick += 1
 			if e.hit_reaction_seq != seq:
 				hits += 1
 				seq = e.hit_reaction_seq
+				if t_otg < 0 and t_down >= 0 and (was_downed_before_x or e._down_otg_used or e.hp < hp_before_otg - 0.1):
+					t_otg = tick
 		var dmg := hp0 - e.hp
-		if not saw_kneel or hits < 3 or dmg < 13.5:
-			t5_errs.append("%s(kneel=%s down=%s hits=%d dmg=%.1f)" % [w, str(saw_kneel), str(saw_down), hits, dmg])
-	_assert(t5_errs.is_empty(), "Trial 5: Heavy C1->C2(Kneel)->C3(Slam)->X(OTG) (3 weapons)", " | ".join(t5_errs))
+		var seq_ok := (t_kneel > 0 and t_down > t_kneel and t_otg >= t_down and hits >= 4 and dmg >= 14.0)
+		if not seq_ok:
+			t5_errs.append("%s(t_kneel=%d t_down=%d t_otg=%d hits=%d dmg=%.1f down_before_x=%s dx=%.2f otg_used=%s e_st=%d)" % [w, t_kneel, t_down, t_otg, hits, dmg, str(was_downed_before_x), otg_dist, str(e._down_otg_used), int(e.state)])
+	_assert(t5_errs.is_empty(), "Trial 5 (QA-02): Heavy Strict Causal C2(Kneel)->C3(Downed)->X(OTG) (3 weapons)", " | ".join(t5_errs))
 
 	# ==========================================================================
-	# TRIAL 6: POSE QUALITY GATE (No Wooden Hit-Reactions, True Kneel, Frame-1 Impact Snap!)
+	# TRIAL 6 (QA-01 / HIT-01..03 / MOT-01..04): REAL TWO-FIGHTER BOUND-SKELETON CAUSALITY CONTRACTS
+	#   Replaces unbound mock checks with actual PlayerFighter -> EnemyAIFighter hit detection & Skeleton3D bone checks!
 	# ==========================================================================
+	# 6A) Jab = Grounded In-Place Short Flinch (NO launch, NO down, NO wild cheering-arm / -0.34 backbend!)
+	await _reset_trial(p, e, BODY_MORPH.BODY_BALANCED, BODY_MORPH.WEAPON_BARE, 1.40)
+	var jab_peak_vy := 0.0
+	var jab_downed := false
+	var jab_react := ""
+	var jab_rot_x := 0.0
+	var jab_hip_drop := 0.0
+	var jab_seq := e.hit_reaction_seq
+	await _tap(KEY_C, 2)
+	for _f in 18:
+		await _step(1)
+		if e.hit_reaction_seq != jab_seq:
+			jab_seq = e.hit_reaction_seq
+			jab_react = e.hit_reaction_kind
+			if e.sd_rig != null and e.sd_rig._choreographer != null:
+				jab_rot_x = absf(e.sd_rig._choreographer.out_body_rot.x)
+				jab_hip_drop = e.sd_rig._choreographer._tgt_hips_y_offset
+		jab_peak_vy = maxf(jab_peak_vy, e.velocity.y)
+		if e.state == FighterBase.State.DOWNED:
+			jab_downed = true
+	_assert(
+		jab_react == "light" and jab_peak_vy <= 0.25 and not jab_downed and jab_rot_x <= 0.16 and jab_hip_drop >= -0.05,
+		"Trial 6A (HIT-02): Jab -> crisp in-place light flinch (no launch/down/over-bend)",
+		"react=%s vy=%.2f down=%s rot_x=%.2f hip_drop=%.3f" % [jab_react, jab_peak_vy, str(jab_downed), jab_rot_x, jab_hip_drop]
+	)
+
+	# 6B) Body Hook (Balanced C3) & Abdominal Knee Strike (Agile C3, MOT-03) -> Standing body_crumple + bent knee!
+	await _reset_trial(p, e, BODY_MORPH.BODY_BALANCED, BODY_MORPH.WEAPON_BARE, 1.40)
+	var c3_react := ""
+	var c3_spine_x := 0.0
+	var c3_grounded := false
+	var c3_seq := e.hit_reaction_seq
+	for step_c in 3:
+		await _tap(KEY_C, 2)
+		for _f in 11:
+			await _step(1)
+			if e.hit_reaction_seq != c3_seq:
+				c3_seq = e.hit_reaction_seq
+				if step_c == 2:
+					c3_react = e.hit_reaction_kind
+					c3_grounded = e.is_on_floor()
+					await _step(1)
+					if e.sd_rig != null and e.sd_rig._choreographer != null:
+						c3_spine_x = e.sd_rig._choreographer._tgt_spine.x
+	_assert(
+		c3_react == "body_crumple" and c3_grounded and c3_spine_x >= 0.40,
+		"Trial 6B-1 (HIT-02): Balanced C3 Body Hook -> grounded standing body_crumple gut-fold",
+		"react=%s flr=%s spine_x=%.2f" % [c3_react, str(c3_grounded), c3_spine_x]
+	)
+
+	await _reset_trial(p, e, BODY_MORPH.BODY_AGILE, BODY_MORPH.WEAPON_BARE, 1.40)
+	var knee_react := ""
+	var knee_shin_bend := 0.0
+	var knee_sock := ""
+	var knee_seq := e.hit_reaction_seq
+	for step_k in 3:
+		await _tap(KEY_C, 2)
+		for _f in 10:
+			await _step(1)
+			if step_k == 2 and p.state == FighterBase.State.ATTACK and p._attack_phase == "active":
+				knee_sock = str(p._active_move.get("emit_socket", ""))
+				if p.sd_rig != null and p.sd_rig._choreographer != null:
+					knee_shin_bend = maxf(knee_shin_bend, p.sd_rig._choreographer._tgt_sn_r.x)
+			if e.hit_reaction_seq != knee_seq:
+				knee_seq = e.hit_reaction_seq
+				if step_k == 2:
+					knee_react = e.hit_reaction_kind
+	_assert(
+		knee_sock == "right_knee" and knee_shin_bend >= 1.45 and knee_react == "body_crumple",
+		"Trial 6B-2 (MOT-03): Agile C3 Abdominal Knee Strike -> bent right knee + body_crumple",
+		"sock=%s shin_bend=%.2f react=%s" % [knee_sock, knee_shin_bend, knee_react]
+	)
+
+	# 6C) HIT-01 Regression: Airborne Rising & Falling Victims NEVER receive grounded kneel (ground STILL kneels!)
+	await _reset_trial(p, e, BODY_MORPH.BODY_BALANCED, BODY_MORPH.WEAPON_BARE, 1.45)
+	var x1_mv: Dictionary = (p.style_cfg.get("x_combo", []) as Array)[0] as Dictionary
+	# Rising airborne target (y=1.50, vy=+4.0)
+	e.global_position = Vector3(0.75, 1.50, 0.0)
+	e.velocity = Vector3(0.0, 4.0, 0.0)
+	p._active_move = x1_mv
+	e.receive_hit(p, float(x1_mv.get("damage", 4.2)), Vector3.RIGHT, float(x1_mv.get("kb_horiz", 0.26)), float(x1_mv.get("kb_vert", 0.0)), float(x1_mv.get("hitstun", 0.90)), Color.ORANGE, false, false, false, false, 0.0, false, "kneel")
+	var rise_react := e.hit_reaction_kind
+	var rise_y := e.global_position.y
+	# Falling airborne target (y=1.40, vy=-3.5)
+	await _reset_trial(p, e, BODY_MORPH.BODY_BALANCED, BODY_MORPH.WEAPON_BARE, 1.45)
+	e.global_position = Vector3(0.75, 1.40, 0.0)
+	e.velocity = Vector3(0.0, -3.5, 0.0)
+	p._active_move = x1_mv
+	e.receive_hit(p, float(x1_mv.get("damage", 4.2)), Vector3.RIGHT, float(x1_mv.get("kb_horiz", 0.26)), float(x1_mv.get("kb_vert", 0.0)), float(x1_mv.get("hitstun", 0.90)), Color.ORANGE, false, false, false, false, 0.0, false, "kneel")
+	var fall_react := e.hit_reaction_kind
+	# Grounded neutral target MUST still kneel!
+	await _reset_trial(p, e, BODY_MORPH.BODY_BALANCED, BODY_MORPH.WEAPON_BARE, 1.45)
+	await _tap(KEY_X, 2)
+	var gnd_kneel_react := ""
+	var gnd_kneel_drop := 0.0
+	for _f in 18:
+		await _step(1)
+		if e.hit_reaction_kind == "kneel":
+			gnd_kneel_react = "kneel"
+			if e.sd_rig != null and e.sd_rig._choreographer != null:
+				gnd_kneel_drop = minf(gnd_kneel_drop, e.sd_rig._choreographer._tgt_hips_y_offset)
+	_assert(
+		rise_react != "kneel" and rise_y >= 1.20 and fall_react != "kneel" and gnd_kneel_react == "kneel" and gnd_kneel_drop <= -0.22,
+		"Trial 6C (HIT-01): Airborne rising/falling NEVER kneel; grounded X1 cleanly kneels",
+		"rise=%s(y=%.2f) fall=%s gnd=%s(drop=%.2f)" % [rise_react, rise_y, fall_react, gnd_kneel_react, gnd_kneel_drop]
+	)
+
+	# 6D) MOT-01 & MOT-02 Regression: Bound Skeleton3D Bone Heights & Contact Limb Match!
+	# Agile C4 (emit_socket=right_foot): RIGHT foot must kick high (> left foot by >= 0.35m!)
+	await _reset_trial(p, e, BODY_MORPH.BODY_AGILE, BODY_MORPH.WEAPON_BARE, 1.40)
+	var c4_rf_y := 0.0
+	var c4_lf_y := 0.0
+	var c4_sock := ""
+	for step_c4 in 4:
+		await _tap(KEY_C, 2)
+		for _f in 10:
+			await _step(1)
+			if step_c4 == 3 and p.state == FighterBase.State.ATTACK and p._attack_phase == "active":
+				c4_sock = str(p._active_move.get("emit_socket", ""))
+				if p.sd_rig != null and p.sd_rig._skeleton != null:
+					var sk: Skeleton3D = p.sd_rig._skeleton
+					var rfi := sk.find_bone("DEF-foot.R")
+					var lfi := sk.find_bone("DEF-foot.L")
+					if rfi >= 0 and lfi >= 0:
+						var ry := (sk.global_transform * sk.get_bone_global_pose(rfi)).origin.y
+						var ly := (sk.global_transform * sk.get_bone_global_pose(lfi)).origin.y
+						if ry > c4_rf_y:
+							c4_rf_y = ry
+							c4_lf_y = ly
+	# Agile X1 (발목 스윕 킥, emit_socket=left_foot): LEFT foot sweeps LOW (<= 0.58m, NEVER chest-high 1.12m!)
+	await _reset_trial(p, e, BODY_MORPH.BODY_AGILE, BODY_MORPH.WEAPON_BARE, 1.45)
+	var x1_lf_max_y := 0.0
+	var x1_rf_max_y := 0.0
+	var x1_sock := ""
+	await _tap(KEY_X, 2)
+	for _f in 18:
+		await _step(1)
+		if p.state == FighterBase.State.ATTACK and p._attack_phase == "active":
+			x1_sock = str(p._active_move.get("emit_socket", ""))
+			if p.sd_rig != null and p.sd_rig._skeleton != null:
+				var sk2: Skeleton3D = p.sd_rig._skeleton
+				var rfi2 := sk2.find_bone("DEF-foot.R")
+				var lfi2 := sk2.find_bone("DEF-foot.L")
+				if rfi2 >= 0 and lfi2 >= 0:
+					x1_rf_max_y = maxf(x1_rf_max_y, (sk2.global_transform * sk2.get_bone_global_pose(rfi2)).origin.y)
+					x1_lf_max_y = maxf(x1_lf_max_y, (sk2.global_transform * sk2.get_bone_global_pose(lfi2)).origin.y)
+	_assert(
+		c4_sock == "right_foot" and c4_rf_y > c4_lf_y + 0.35 and x1_sock == "left_foot" and x1_lf_max_y <= 0.58 and x1_rf_max_y <= 0.58,
+		"Trial 6D (MOT-01/02): Agile C4 kicks with right_foot; Agile X1 sweeps LOW ankle height",
+		"c4(%s R=%.2f L=%.2f) x1(%s L=%.2f R=%.2f)" % [c4_sock, c4_rf_y, c4_lf_y, x1_sock, x1_lf_max_y, x1_rf_max_y]
+	)
+
+	# 6E) HIT-03 & MOT-04 Regression: Launch has NO mandatory 388-deg spin + Recovery does NOT freeze 60%!
 	var ch = CHOREO_SCRIPT.new()
-	# 6A) Light hit reaction dramatic whiplash & alternating L/R jaw whip
-	ch.notify_hit_reaction()
-	ch._eval_hit_reaction("light", 0.12, Vector3(0.0, 0.0, -1.0), 1.0, 1.0)
-	var light_pitch_1: float = absf(ch.out_body_rot.x)
-	var light_spine_y_1: float = ch._tgt_spine.y
-	var light_hip_drop_1: float = ch._tgt_hips_y_offset
-	ch.notify_hit_reaction()
-	ch._eval_hit_reaction("light", 0.12, Vector3(0.0, 0.0, -1.0), 1.0, 1.2)
-	var light_spine_y_2: float = ch._tgt_spine.y
+	ch._eval_hit_reaction("launch", 0.55, Vector3(0.0, 0.0, -1.0), 1.0, 1.0)
+	var launch_yaw_abs: float = absf(ch.out_body_rot.y)
+	var rec_u_35: float = CHOREO_SCRIPT._recovery_snap_u(0.35)
+	var jab_win: Vector4 = CHOREO_SCRIPT._get_mocap_timing_window("cmu/Jab")
 	_assert(
-		light_pitch_1 >= 0.28 and light_hip_drop_1 <= -0.08 and (light_spine_y_1 * light_spine_y_2 < -0.15),
-		"Trial 6A: Light Hit-Reaction dramatic whiplash + L/R alternation",
-		"pitch=%.2f drop=%.2f sy1=%.2f sy2=%.2f" % [light_pitch_1, light_hip_drop_1, light_spine_y_1, light_spine_y_2]
-	)
-
-	# 6B) Heavy hit reaction deep C-shape gut fold
-	ch.notify_hit_reaction()
-	ch._eval_hit_reaction("heavy", 0.18, Vector3(0.0, 0.0, -1.0), 1.0, 1.5)
-	_assert(
-		ch._tgt_spine.x >= 0.60 and ch._tgt_hips_y_offset <= -0.14,
-		"Trial 6B: Heavy Hit-Reaction deep 44-deg C-shape gut fold",
-		"spine_x=%.2f drop=%.2f" % [ch._tgt_spine.x, ch._tgt_hips_y_offset]
-	)
-
-	# 6C) Kneel hit reaction TRUE 1-knee-down drop (-0.32m!)
-	ch.notify_hit_reaction()
-	ch._eval_hit_reaction("kneel", 0.25, Vector3(0.0, 0.0, -1.0), 1.0, 2.0)
-	_assert(
-		ch._tgt_hips_y_offset <= -0.26 and ch._tgt_th_l.x <= -0.95 and ch._tgt_sn_r.x >= 1.45,
-		"Trial 6C: Lost Saga Kneel TRUE 1-knee-down silhouette",
-		"drop=%.2f th_l=%.2f sn_r=%.2f" % [ch._tgt_hips_y_offset, ch._tgt_th_l.x, ch._tgt_sn_r.x]
-	)
-
-	# 6D) Savage ground slam: upright windup (NO -57 deg limbo lean!) + frame-1 active impact snap!
-	ch._eval_attack(1.0, "windup", "heavy_slam", 0.35, "sword", 0.80, "savage_ground_slam")
-	var windup_total_back: float = ch.out_body_rot.x + ch._tgt_hips.x + ch._tgt_spine.x
-	ch._eval_attack(1.2, "active", "heavy_slam", 0.40, "sword", 0.0, "savage_ground_slam")
-	var active_f1_spine: float = ch._tgt_spine.x
-	var active_f1_rot: float = ch.out_body_rot.x
-	_assert(
-		windup_total_back >= -0.35 and active_f1_spine >= 0.45 and active_f1_rot >= 0.22,
-		"Trial 6D: Savage Slam upright hoist + frame-1 crushing impact snap",
-		"windup_back=%.2f active_f1_spine=%.2f rot=%.2f" % [windup_total_back, active_f1_spine, active_f1_rot]
-	)
-
-	# 6E) Sword slash active frame 1 snaps >= 65% through swing arc!
-	ch._eval_attack(1.5, "active", "sword_c1", 0.40, "sword", 0.0, "sword_slash_right")
-	_assert(
-		ch._tgt_ua_r.y >= 1.25 and ch._tgt_spine.y >= 0.55,
-		"Trial 6E: Sword Slash frame-1 snap-through (no mid-chest hitstop freeze)",
-		"ua_r_y=%.2f spine_y=%.2f" % [ch._tgt_ua_r.y, ch._tgt_spine.y]
+		launch_yaw_abs <= 0.45 and rec_u_35 >= 0.08 and jab_win.y <= 0.16 and jab_win.z >= 0.25,
+		"Trial 6E (HIT-03/MOT-04): Clean non-helicopter launch, smooth recovery (no 60% freeze) & calibrated jab peak",
+		"launch_yaw=%.2f rec_u_35=%.2f jab_win=%s" % [launch_yaw_abs, rec_u_35, str(jab_win)]
 	)
 
 	# ==========================================================================
