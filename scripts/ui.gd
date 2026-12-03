@@ -834,13 +834,12 @@ func refresh_mode_ui() -> void:
 	if _quick_dock_sep:
 		_quick_dock_sep.visible = is_hq and not (is_instance_valid(_player) and _player.body_morph_id != "")
 	if _hud_help_lbl:
+		var is_3body_hud := is_instance_valid(_player) and _player.body_morph_id != ""
 		_hud_help_lbl.text = (
 			"[방향×2] 대시  |  [V] 점프·공중시동  |  [C] 평타연타  |  [X] 강타  |  [X 꾹] 체형 D꾹  |  [X+C] 가드"
-			if is_tut else (
-			"[방향×2] 대시  |  [V] 점프·공중시동  |  [C] 평타연타  |  [X] 강타  |  [X 꾹] 체형 D꾹  |  [X+C] 가드"
-			if is_hq else
+			if (is_tut or is_hq or is_3body_hud) else
 			"[방향×2] 대시  |  [V] 점프·공중시동  |  [C] 평타연타  |  [X] 강타  |  [X 꾹] 체형 D꾹  |  [X+C] 가드  |  [F] 잡기"
-		))
+		)
 		call_deferred("_apply_responsive_layout")
 	if _mode_pill_lbl:
 		if is_tut:
@@ -1737,63 +1736,34 @@ func _refresh_command_sheet() -> void:
 		var ch_lbl := str(cmv.get("label", "체형 D꾹!!"))
 		if ch_lbl.contains("] "):
 			ch_lbl = ch_lbl.split("] ", false, 1)[1]
-		var is_jw := JUNGWON_PROFILE.is_jungwon(_player)
 		if _cmd_sheet_title_lbl:
-			_cmd_sheet_title_lbl.text = "%s[%s × %s]" % ["[정원] " if is_jw else "", str(bmeta.get("name", "날렵이")), w_short]
-		if is_jw:
-			if _player.body_morph_id == BODY_MORPH.BODY_AGILE:
-				rows = [
-					{"key": "0MP 기본 콤보", "move": "C → X(서머솔트) → V → 공중 C·C → X", "col": COL_TEXT},
-					{"key": "공중 XC (MP)", "move": "공중 어퍼컷! (적중 시 2차 V 추격 해금)", "col": COL_CYAN},
-					{"key": "2차 V (연장1회)", "move": "공중 XC 적중 직후 V → 공중 C·C", "col": COL_GOLD},
-					{"key": "X (꾹 · D꾹)", "move": ch_lbl, "col": COL_ORANGE},
-					{"key": "피격 중 V·V", "move": "공중/바운드 능동 탈출 (-28 MP)", "col": bcol},
-					{"key": "Z+C / Z+X", "move": "견제기 / 추적 기술 (MP)", "col": Color(0.76, 0.88, 1.0)},
-				]
-			elif _player.body_morph_id == BODY_MORPH.BODY_HEAVY:
-				rows = [
-					{"key": "0MP 기본 콤보", "move": "대시 X(강경직) → 제자리 X 홀드 넉백!", "col": COL_TEXT},
-					{"key": "대시X → XC(MP)", "move": "방어 무시 패대기 잡기! (고바운드)", "col": COL_ORANGE},
-					{"key": "잡기 후 X 홀드", "move": "풀차지 홈런 스윙! (장외 넉백!)", "col": COL_GOLD},
-					{"key": "C → C → C", "move": "래리어트 → 무꿇! → 대지 땅찍!", "col": COL_CRIMSON},
-					{"key": "피격 중 V·V", "move": "공중/바운드 능동 탈출 (-28 MP)", "col": bcol},
-					{"key": "Z+C / Z+X", "move": "대지 파동 / 돌격 기술 (MP)", "col": Color(0.76, 0.88, 1.0)},
-				]
-			else:
-				rows = [
-					{"key": "0MP 기본 콤보", "move": "C·C·X(1차바운드) → 대시C → X피니시", "col": COL_TEXT},
-					{"key": "대시 XC (고딜)", "move": "고숙련 대시 훅 2차 바운드! (20MP)", "col": COL_ORANGE},
-					{"key": "Z+X (이지모드)", "move": "안정 록온 훅 2차 바운드! (20MP)", "col": COL_CYAN},
-					{"key": "2차 후 마무리", "move": "대시 C → X (3차 바운드 금지)", "col": COL_GOLD},
-					{"key": "피격 중 V·V", "move": "공중/바운드 능동 탈출 (-28 MP)", "col": bcol},
-					{"key": "X (꾹 · D꾹)", "move": ch_lbl, "col": Color(0.76, 0.88, 1.0)},
-				]
-		elif _player.body_morph_id == BODY_MORPH.BODY_AGILE:
+			_cmd_sheet_title_lbl.text = "[%s × %s]" % [str(bmeta.get("name", "날렵이")), w_short]
+		if _player.body_morph_id == BODY_MORPH.BODY_AGILE:
 			rows = [
-				{"key": "→C · X · V", "move": "런처 띄우기 → [V] 공중 추격 시동!", "col": COL_TEXT},
-				{"key": "공중 C·C·X·C", "move": "공중 4연계 → V 재점프(1회) → C·C!", "col": COL_CYAN},
-				{"key": "공중 XC (MP)", "move": "스크류 스핀! (연장 1회 · 대시 추격)", "col": COL_ORANGE},
-				{"key": "X (꾹 · D꾹)", "move": ch_lbl, "col": COL_GOLD},
-				{"key": "피격 중 V·V", "move": "공중 백덤블링 / 바운드 탈출 (-28MP)", "col": bcol},
-				{"key": "Z+C/X/XC", "move": "선택형 공중 발차기 스킬 (MP)", "col": Color(0.76, 0.88, 1.0)},
+				{"key": "0MP 기본 콤보", "move": "C → X(서머솔트) → V → 공중 C·C → X(다운)", "col": COL_TEXT},
+				{"key": "공중 XC (MP)", "move": "공중 어퍼컷! (적중 시 2차 V 추격 해금)", "col": COL_CYAN},
+				{"key": "C → C → C", "move": "로우킥 → 미들킥 → 백스핀 하이킥(3타 다운)", "col": COL_GOLD},
+				{"key": "X (꾹 · D꾹)", "move": ch_lbl, "col": COL_ORANGE},
+				{"key": "피격 중 V·V", "move": "공중/바운드 능동 탈출 (-28 MP)", "col": bcol},
+				{"key": "Z+C / Z+X", "move": "견제기 / 추적 기술 (MP · 잡기 없음)", "col": Color(0.76, 0.88, 1.0)},
 			]
 		elif _player.body_morph_id == BODY_MORPH.BODY_HEAVY:
 			rows = [
-				{"key": "X1 (대표바운드)", "move": "슈아 바닥 바운드 1회! → 추격 연계", "col": COL_GOLD},
-				{"key": "X2 (벽꽝지정기)", "move": "벽 근처 적중 시 벽꽝(Wall Splat)!", "col": COL_ORANGE},
-				{"key": "C → C → C", "move": "래리어트 → 무꿇! → 대지 땅찍!", "col": COL_TEXT},
-				{"key": "X (꾹 · D꾹)", "move": "%s (가드 브레이크!)" % ch_lbl, "col": COL_CRIMSON},
-				{"key": "피격 중 V·V", "move": "공중 백덤블링 / 바운드 탈출 (-28MP)", "col": bcol},
-				{"key": "Z+C/X/XC", "move": "선택형 대지 분쇄 스킬 (MP)", "col": Color(0.76, 0.88, 1.0)},
+				{"key": "0MP 기본 콤보", "move": "대시 X(강경직) → 제자리 X 홀드 넉백!", "col": COL_TEXT},
+				{"key": "대시X → XC(MP)", "move": "뚱이 유일 가드무시 패대기 잡기! (고바운드)", "col": COL_ORANGE},
+				{"key": "잡기 후 X 홀드", "move": "풀차지 홈런 스윙! (장외 넉백!)", "col": COL_GOLD},
+				{"key": "C → C → C", "move": "래리어트 → 무꿇 해머 → 대지 땅찍(3타 다운)", "col": COL_CRIMSON},
+				{"key": "피격 중 V·V", "move": "공중/바운드 능동 탈출 (-28 MP)", "col": bcol},
+				{"key": "Z+C / Z+X", "move": "대지 파동 / 돌격 기술 (MP)", "col": Color(0.76, 0.88, 1.0)},
 			]
 		else:
 			rows = [
-				{"key": "C·C·C·C (C4)", "move": "유일 대표 발앞 바닥 바운드! (연장1회)", "col": COL_TEXT},
-				{"key": "바운드 후 추격", "move": "스텝 C1 → C2 → X 깔끔 마무리!", "col": COL_CYAN},
-				{"key": "X (꾹 · D꾹)", "move": "%s (가드 브레이크!)" % ch_lbl, "col": COL_GOLD},
-				{"key": "X → X / 대시X", "move": "무꿇 경직 / 전진 강타 피니시!", "col": COL_ORANGE},
-				{"key": "피격 중 V·V", "move": "공중 백덤블링 / 바운드 탈출 (-28MP)", "col": bcol},
-				{"key": "Z+C/X/XC", "move": "선택형 연계 스킬 (MP)", "col": Color(0.76, 0.88, 1.0)},
+				{"key": "0MP 기본 콤보", "move": "C·C·X(1차바운드) → 대시C → X(다운)", "col": COL_TEXT},
+				{"key": "대시 XC (고딜)", "move": "고숙련 대시 훅 2차 바운드! (20MP)", "col": COL_ORANGE},
+				{"key": "Z+X (이지모드)", "move": "안정 록온 훅 2차 바운드! (20MP)", "col": COL_CYAN},
+				{"key": "C → C → C", "move": "잽 → 스트레이트 → 도끼 강타(3타 다운)", "col": COL_GOLD},
+				{"key": "피격 중 V·V", "move": "공중/바운드 능동 탈출 (-28 MP)", "col": bcol},
+				{"key": "X (꾹 · D꾹)", "move": ch_lbl, "col": Color(0.76, 0.88, 1.0)},
 			]
 	else:
 		var acc_name := str(_player.accessory_cfg.get("name", ""))
@@ -2947,7 +2917,8 @@ func _build_in_match_hud(parent: Control) -> void:
 	_hq_sub_bar.add_theme_constant_override("separation", 6)
 	top_center.add_child(_hq_sub_bar)
 
-	_hq_profile_btn = _make_compact_pill_btn("전투: 기본 모델", Color(0.18, 0.24, 0.34))
+	_hq_profile_btn = _make_compact_pill_btn("전투: 정원 표준", Color(0.42, 0.22, 0.08))
+	_hq_profile_btn.visible = false
 	_hq_profile_btn.pressed.connect(func() -> void:
 		if _main:
 			_main.toggle_combat_profile()
@@ -3652,31 +3623,15 @@ func _update_touch_pad_buttons() -> void:
 		st.content_margin_bottom = 3
 		btn.add_theme_stylebox_override("normal", st)
 
-func refresh_combat_profile_ui(show_feedback: bool = false) -> void:
-	var is_jw := (JUNGWON_PROFILE.get_active_profile() == JUNGWON_PROFILE.PROFILE_JUNGWON)
-	var lbl := "전투: 정원 모델" if is_jw else "전투: 기본 모델"
+func refresh_combat_profile_ui(_show_feedback: bool = false) -> void:
+	var lbl := "전투: 정원 표준"
 	if _hq_profile_btn != null:
 		_hq_profile_btn.text = lbl
-		var st := StyleBoxFlat.new()
-		st.bg_color = Color(0.42, 0.22, 0.08) if is_jw else Color(0.18, 0.24, 0.34)
-		st.border_color = COL_GOLD if is_jw else UIShonenTheme.COL_INK_PURE
-		st.set_border_width_all(2)
-		st.set_corner_radius_all(3)
-		st.content_margin_left = 10
-		st.content_margin_right = 10
-		st.content_margin_top = 3
-		st.content_margin_bottom = 3
-		_hq_profile_btn.add_theme_stylebox_override("normal", st)
+		_hq_profile_btn.visible = false
 	if _lobby_profile_btn != null:
 		_lobby_profile_btn.text = lbl
-		_style_clean_slate_pill(_lobby_profile_btn, is_jw, COL_GOLD if is_jw else COL_PURPLE)
+		_lobby_profile_btn.visible = false
 	_refresh_command_sheet()
-	if show_feedback:
-		var msg := "전투 프리셋 전환 → [정원 모델 · MP 연계 확장]" if is_jw else "전투 프리셋 전환 → [기본 모델]"
-		if _lobby_overlay != null and _lobby_overlay.visible and has_method("_show_lobby_toast"):
-			call("_show_lobby_toast", msg, COL_GOLD if is_jw else COL_CYAN)
-		elif is_instance_valid(_player) and is_instance_valid(_player.vfx_parent):
-			VfxHelper.spawn_floating_text(_player.vfx_parent, _player.global_position + Vector3(0.0, 2.55, 0.0), msg, COL_GOLD if is_jw else COL_CYAN, 1.0)
 
 func _has_any_modal_open() -> bool:
 	for ov: Control in [
@@ -4971,11 +4926,12 @@ func _build_lobby_screen(parent: Control) -> void:
 	util_row.add_child(_lobby_settings_btn)
 
 	_lobby_profile_btn = Button.new()
-	_lobby_profile_btn.text = "전투: 기본 모델"
+	_lobby_profile_btn.text = "전투: 정원 표준"
+	_lobby_profile_btn.visible = false
 	_lobby_profile_btn.focus_mode = Control.FOCUS_ALL
 	_lobby_profile_btn.custom_minimum_size = Vector2(108, 32)
 	UIShonenTheme.style_button_font(_lobby_profile_btn, 13, false, 0)
-	_style_clean_slate_pill(_lobby_profile_btn, false, COL_PURPLE)
+	_style_clean_slate_pill(_lobby_profile_btn, true, COL_GOLD)
 	_lobby_profile_btn.pressed.connect(func() -> void:
 		if _main:
 			_main.toggle_combat_profile()

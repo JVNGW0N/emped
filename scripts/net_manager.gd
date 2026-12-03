@@ -52,6 +52,12 @@ const SNAP_DEFAULT_TEMPLATE := {
 	"id": 0,
 	"ap": "",
 	"am": "",
+	"ms": "",
+	"es": "",
+	"hz": "",
+	"apg": 0.0,
+	"ppg": 0.0,
+	"asq": 0,
 	"dd": false,
 	"iv": 0.0,
 	"fr": 0,
@@ -62,6 +68,8 @@ const SNAP_DEFAULT_TEMPLATE := {
 	"vy": 0.0,
 	"bm": "",
 	"bw": "f",
+	"em": "",
+	"ev": 0,
 }
 
 const SNAP_STICKY_KEYS := {
@@ -73,12 +81,20 @@ const SNAP_STICKY_KEYS := {
 	"sq": true,
 	"ap": true,
 	"am": true,
+	"ms": true,
+	"es": true,
+	"hz": true,
+	"apg": true,
+	"ppg": true,
+	"asq": true,
 	"dd": true,
 	"aw": true,
 	"hk": true,
 	"hs": true,
 	"bm": true,
 	"bw": true,
+	"em": true,
+	"ev": true,
 }
 
 var ws: WebSocketPeer = null
@@ -126,6 +142,9 @@ var _rx_last_snap_seq: int = 0
 var _rx_fighters_state: Array[Dictionary] = []
 var _rx_has_keyframe: bool = false
 var _rx_last_kf_req_ms: int = 0
+var _coalescing_batch: bool = false
+var _coalesced_snap_pkt: Dictionary = {}
+var _coalesced_snap_from: int = 0
 
 func _ready() -> void:
 	# Silently pre-warm Render public container on boot in interactive builds (skipped in headless QA)
@@ -148,6 +167,8 @@ func reset_snapshot_compression() -> void:
 	_rx_fighters_state.clear()
 	_rx_has_keyframe = false
 	_rx_last_kf_req_ms = 0
+	_coalesced_snap_pkt = {}
+	_coalesced_snap_from = 0
 
 static func get_web_query_param(key: String) -> String:
 	if not OS.has_feature("web"):
@@ -527,7 +548,7 @@ func _compress_outbound_snapshot(data: Dictionary) -> Dictionary:
 					if int(ttl_d[k]) <= 0:
 						ttl_d.erase(k)
 
-		_tx_last_fighters[i] = cur_d.duplicate(true)
+		_tx_last_fighters[i] = cur_d.duplicate(false)
 		out_f.append(packed)
 
 	return {
@@ -562,7 +583,7 @@ func _decompress_inbound_snapshot(from_id: int, payload: Dictionary) -> Variant:
 		_rx_has_keyframe = true
 		_rx_fighters_state.resize(in_arr.size())
 		for i in in_arr.size():
-			var base_d: Dictionary = SNAP_DEFAULT_TEMPLATE.duplicate(true)
+			var base_d: Dictionary = SNAP_DEFAULT_TEMPLATE.duplicate(false)
 			var delta_item = in_arr[i]
 			if delta_item is Dictionary:
 				for k in (delta_item as Dictionary).keys():
@@ -578,7 +599,7 @@ func _decompress_inbound_snapshot(from_id: int, payload: Dictionary) -> Variant:
 
 	var out_arr: Array = []
 	for i in _rx_fighters_state.size():
-		var merged: Dictionary = _rx_fighters_state[i].duplicate(true)
+		var merged: Dictionary = _rx_fighters_state[i].duplicate(false)
 		merged["_snap_seq"] = snap_seq
 		merged["_snap_ts"] = snap_ts
 		out_arr.append(merged)
@@ -717,9 +738,11 @@ func _process(delta: float) -> void:
 		_ping_accum += delta
 		if _ping_accum >= PING_INTERVAL_SEC:
 			send_ping()
+		var ws_batch: Array[String] = []
 		while ws != null and ws.get_available_packet_count() > 0:
-			var pkt := ws.get_packet().get_string_from_utf8()
-			_handle_packet(pkt)
+			ws_batch.append(ws.get_packet().get_string_from_utf8())
+		if not ws_batch.is_empty():
+			process_packet_batch(ws_batch)
 	elif st == WebSocketPeer.STATE_CLOSED:
 		_handle_socket_closed()
 
@@ -802,6 +825,22 @@ func _accept_room_revision(info_variant: Variant) -> bool:
 
 func _max_players_display() -> int:
 	return maxi(2, int(current_room_info.get("max_players", 4)))
+
+func _flush_coalesced_snap() -> void:
+	if _coalesced_snap_pkt.is_empty():
+		return
+	var pkt := _coalesced_snap_pkt
+	var fid := _coalesced_snap_from
+	_coalesced_snap_pkt = {}
+	_coalesced_snap_from = 0
+	game_packet.emit(fid, pkt)
+
+func process_packet_batch(raw_packets: Array) -> void:
+	_coalescing_batch = true
+	for raw in raw_packets:
+		_handle_packet(str(raw))
+	_coalescing_batch = false
+	_flush_coalesced_snap()
 
 func _handle_packet(raw: String) -> void:
 	var parsed = JSON.parse_string(raw)
@@ -956,10 +995,15 @@ func _handle_packet(raw: String) -> void:
 					_tx_force_keyframe = true
 					return
 				if k_str == "start":
+					_flush_coalesced_snap()
 					reset_snapshot_compression()
 				elif k_str == "snap":
 					var unpacked = _decompress_inbound_snapshot(from_id, pkt_d)
 					if unpacked == null:
 						return
 					pkt_d = unpacked
+					if _coalescing_batch:
+						_coalesced_snap_from = from_id
+						_coalesced_snap_pkt = pkt_d
+						return
 				game_packet.emit(from_id, pkt_d)

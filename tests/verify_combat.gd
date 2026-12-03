@@ -2038,14 +2038,15 @@ func _run_all() -> void:
 	enemy.hp = 200.0
 	await _step(4)
 	var gloves_agile_cfg: Dictionary = BODY_MORPH.get_body_weapon_config(BODY_MORPH.BODY_AGILE, BODY_MORPH.WEAPON_GLOVES)
-	var gloves_agile_c4: Dictionary = gloves_agile_cfg["c_combo"][3]
+	var gloves_agile_c3: Dictionary = gloves_agile_cfg["c_combo"][2]
 	var gloves_agile_launch_style: String = str(gloves_agile_cfg["dash_x"]["motion_style"])
-	var gloves_bal_style: String = str(BODY_MORPH.get_body_weapon_config(BODY_MORPH.BODY_BALANCED, BODY_MORPH.WEAPON_GLOVES)["c_combo"][3]["motion_style"])
+	var gloves_bal_style: String = str(BODY_MORPH.get_body_weapon_config(BODY_MORPH.BODY_BALANCED, BODY_MORPH.WEAPON_GLOVES)["c_combo"][2]["motion_style"])
 	var gloves_hvy_style: String = str(BODY_MORPH.get_body_weapon_config(BODY_MORPH.BODY_HEAVY, BODY_MORPH.WEAPON_GLOVES)["c_combo"][2]["motion_style"])
 	var sword_hvy_arch: String = str(BODY_MORPH.get_body_weapon_config(BODY_MORPH.BODY_HEAVY, BODY_MORPH.WEAPON_SWORD)["weapon_archetype"])
 	var morph_3x3_distinct: bool = (
-		str(gloves_agile_c4["motion_style"]) == "roundhouse_kick"
-		and float(gloves_agile_c4.get("kb_vert", 0.0)) <= 0.1
+		gloves_agile_cfg["c_combo"].size() == 3
+		and str(gloves_agile_c3["motion_style"]) == "roundhouse_kick"
+		and bool(gloves_agile_c3.get("causes_knockdown", false))
 		and gloves_agile_launch_style == "sky_kick_launch"
 		and gloves_bal_style == "bounce_axe_slam"
 		and gloves_hvy_style == "savage_ground_slam"

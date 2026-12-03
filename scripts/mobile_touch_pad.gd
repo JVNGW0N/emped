@@ -335,6 +335,8 @@ func _draw() -> void:
 		var col: Color = b["color"]
 		var is_down: bool = bool(b["pressed"])
 		var dim_mp := false
+		if id == "grab" and is_instance_valid(_player) and _player.body_morph_id != "":
+			dim_mp = true
 		if not inf_mp and id in ["zc", "zx", "zxc"]:
 			var req := 12.0 if id == "zc" else (20.0 if id == "zx" else 30.0)
 			if cur_mp < req:

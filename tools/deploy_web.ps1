@@ -8,6 +8,7 @@
   [string]$AuditRoot = "C:\dev\emped_ceo_relay\audit",
   [string]$ArtAuditRoot = "C:\dev\emped_ceo_relay\art_audit",
   [switch]$GateOnly,
+  [Alias("Preview")]
   [switch]$PreviewOnly
 )
 
@@ -43,10 +44,23 @@ if (-not (Test-Path $deliveriesPath)) {
     $artVerdict = "NONE"
 
     if ($latest.status -ne "pass") {
-      if (-not $AllowHold) {
-        Fail-DeployGate ("DEPLOY_BLOCKED: latest delivery '{0}' has status='{1}' (auditor='{2}'). Pass -AllowHold only for intentional hold deliveries." -f $latest.id, $latest.status, $latest.auditor)
+      if (-not $PreviewOnly) {
+        Fail-DeployGate ("DEPLOY_BLOCKED: latest delivery '{0}' has status='{1}'. Official root (/) is protected under HOLD and cannot be overwritten even with -AllowHold; pass -Preview/-PreviewOnly for Founders Preview deploys." -f $latest.id, $latest.status)
       }
-      $auditVerdict = "HOLD_OVERRIDE"
+      $auditPathHold = Join-Path $AuditRoot ("{0}.json" -f $latest.id)
+      $previewSafeOk = $false
+      if (Test-Path $auditPathHold) {
+        try {
+          $auditHoldObj = Get-Content -Path $auditPathHold -Raw -Encoding UTF8 | ConvertFrom-Json
+          $previewSafeOk = [bool]$auditHoldObj.preview_safe
+        } catch {
+          $previewSafeOk = $false
+        }
+      }
+      if (-not $previewSafeOk -and -not $AllowHold) {
+        Fail-DeployGate ("DEPLOY_BLOCKED: latest delivery '{0}' has status='{1}' and external Carbon audit preview_safe={2}. Pass -Preview -AllowHold only when P0=0 preview safety is verified." -f $latest.id, $latest.status, $previewSafeOk)
+      }
+      $auditVerdict = if ($previewSafeOk) { "PREVIEW_SAFE" } else { "HOLD_OVERRIDE" }
     } else {
       # 0A. Mandatory external Carbon Auditor source JSON cross-check
       $auditPath = Join-Path $AuditRoot ("{0}.json" -f $latest.id)

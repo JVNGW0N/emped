@@ -20,57 +20,46 @@ const PROFILE_JUNGWON := "jungwon_mp"
 
 const BODY_MORPH := preload("res://scripts/body_morph_data.gd")
 
-static var active_profile: String = PROFILE_DEFAULT
+static var active_profile: String = PROFILE_JUNGWON
 
 
-static func normalize_profile(raw: String) -> String:
-	var s := raw.strip_edges().to_lower()
-	if s in ["jungwon_mp", "jungwon", "jw", "mp"]:
-		return PROFILE_JUNGWON
-	return PROFILE_DEFAULT
+static func normalize_profile(_raw: String) -> String:
+	return PROFILE_JUNGWON
 
 
 static func get_active_profile() -> String:
-	return active_profile
+	active_profile = PROFILE_JUNGWON
+	return PROFILE_JUNGWON
 
 
-static func set_active_profile(raw: String) -> String:
-	active_profile = normalize_profile(raw)
-	return active_profile
+static func set_active_profile(_raw: String) -> String:
+	active_profile = PROFILE_JUNGWON
+	return PROFILE_JUNGWON
 
 
 static func toggle_active_profile() -> String:
-	active_profile = PROFILE_JUNGWON if active_profile == PROFILE_DEFAULT else PROFILE_DEFAULT
-	return active_profile
+	active_profile = PROFILE_JUNGWON
+	return PROFILE_JUNGWON
 
 
-static func resolve_fighter_profile(fighter: Object = null) -> String:
-	if fighter != null and is_instance_valid(fighter):
-		var fp: Variant = fighter.get("combat_profile")
-		if fp is String and String(fp) != "":
-			return normalize_profile(String(fp))
-	return active_profile
+static func resolve_fighter_profile(_fighter: Object = null) -> String:
+	return PROFILE_JUNGWON
 
 
-static func is_jungwon(fighter: Object = null) -> bool:
-	return resolve_fighter_profile(fighter) == PROFILE_JUNGWON
+static func is_jungwon(_fighter: Object = null) -> bool:
+	return true
 
 
-static func get_profile_badge(prof: String = "") -> String:
-	var p := active_profile if prof == "" else normalize_profile(prof)
-	return "정원 모델" if p == PROFILE_JUNGWON else "기본 모델"
+static func get_profile_badge(_prof: String = "") -> String:
+	return "정원 표준"
 
 
-static func get_profile_button_label(prof: String = "") -> String:
-	var p := active_profile if prof == "" else normalize_profile(prof)
-	return "전투: 정원 모델" if p == PROFILE_JUNGWON else "전투: 기본 모델"
+static func get_profile_button_label(_prof: String = "") -> String:
+	return "전투: 정원 표준"
 
 
-static func get_profile_short_desc(prof: String = "") -> String:
-	var p := active_profile if prof == "" else normalize_profile(prof)
-	if p == PROFILE_JUNGWON:
-		return "평타 0MP 완결 + MP 소모 시에만 2차 연장/더블바운딩/잡기홈런 개방"
-	return "체형 대표 연장기 1회 절제 + 피격 MP 재생·VV 능동 탈출 표준"
+static func get_profile_short_desc(_prof: String = "") -> String:
+	return "평타 0MP 2~5타 완결 + MP 소모 시에만 2차 연장/더블바운딩/잡기홈런 개방"
 
 
 static func _wep_socket(weapon_id: String, default_sock: String = "right_hand") -> String:
@@ -88,14 +77,21 @@ static func apply_jungwon_overrides(base_cfg: Dictionary, body_id: String, weapo
 
 	match body_id:
 		BODY_MORPH.BODY_AGILE:
-			cfg["role_badge"] = "정원 · 공중 MP연장"
-			cfg["gimmick"] = "[정원 모델·날렵이] 0MP: C→X→V→공중C·C·X(다운) / MP확장: 공중C·C→공중XC(어퍼)→2차[V]!"
+			cfg["role_badge"] = "공중 MP연장"
+			cfg["cx_allowed_steps"] = [1]
+			cfg["gimmick"] = "[날렵이] 0MP: C→X→[V]→공중C·C·X(다운) / MP확장: 공중C·C→공중XC(어퍼)→2차[V]! / C·C·C 3타 다운"
+			cfg["morph_summary"] = [
+				"0 MP 기본: C → X(서머솔트) → [V] 추격 → 공중 C → 공중 C → 공중 X(단타 다운)!",
+				"MP 확장(18MP): 공중 C·C → 공중 XC(어퍼컷) → 2차 [V] 추격 → 공중 마무리!",
+				"지상 평타: C1 로우킥 → C2 미들킥 → C3 백스핀 하이킥(3타 다운 완결, 잡기 없음)",
+				"피격 반격(28MP): 공중/바운드 중 [VV] 백덤블링 무적 탈출!",
+			]
 			cfg["cx_branch"] = BODY_MORPH._make_move(
 				"cx_branch",
 				"서머솔트 킥 띄우기! (→[V] 추격)",
-				3.8, 0.070, 0.19, 0.21, 0.28, 13.8, 1.38, 2.28, col_p,
+				3.8, 0.072, 0.19, 0.22, 0.28, 14.2, 1.24, 2.28, col_p,
 				{
-					"is_strong_mp": true, "opens_chase": true,
+					"is_strong_mp": true, "opens_chase": true, "chain_finisher": true,
 					"motion_style": "sky_kick_launch", "emit_socket": "right_foot", "step_in_impulse": 7.2,
 					"hit_zone": "launcher", "ground_reaction": "launch", "air_reaction": "launch",
 					"vfx_element": "lightning_haki", "hitstop_bonus": 0.020,
@@ -105,8 +101,8 @@ static func apply_jungwon_overrides(base_cfg: Dictionary, body_id: String, weapo
 			cfg["air_x"] = get_jungwon_air_chain_move("air_x_slam", w_id)
 			specials["j_x"] = BODY_MORPH._make_move(
 				"jw_agile_air_upper",
-				"[정원·날렵] 공중 어퍼컷! (→2차 [V]!)",
-				5.8, 0.056, 0.20, 0.16, 0.24, 7.4, 1.08, 2.65, col_a,
+				"[날렵] 공중 어퍼컷! (→2차 [V]!)",
+				5.8, 0.068, 0.19, 0.18, 0.24, 8.2, 1.00, 2.65, col_a,
 				{
 					"slot": "j_x", "mp_cost": 18.0, "special_mode": "jw_agile_air_upper",
 					"opens_chase": true, "causes_bounce": false, "causes_knockdown": false,
@@ -119,17 +115,24 @@ static func apply_jungwon_overrides(base_cfg: Dictionary, body_id: String, weapo
 			)
 
 		BODY_MORPH.BODY_BALANCED:
-			cfg["role_badge"] = "정원 · 더블 바운딩"
-			cfg["gimmick"] = "[정원 모델·평범이] 0MP: C→C→X(1차바운드)→대시C→X / MP확장: 대시XC(고딜)·Z+X(저딜) 2차바운드!"
+			cfg["role_badge"] = "더블 바운딩"
+			cfg["cx_allowed_steps"] = [2]
+			cfg["gimmick"] = "[평범이] 0MP: C→C→X(1차바운드)→대시C→X(다운) / MP확장: 대시XC(고딜)·Z+X(이지) 2차바운드! / C·C·C 3타 다운"
+			cfg["morph_summary"] = [
+				"0 MP 기본: C → C → X(1차 바운딩) → 대시 C(건져올리기) → X(밀쳐내기 다운)!",
+				"MP 확장(20MP): 대시 C → 대시 XC(고딜) / Z+X(이지) [2차 바운딩, 3차 금지]!",
+				"지상 평타: C1 잽 → C2 스트레이트 → C3 도끼 강타(3타 다운 완결, 잡기 없음)",
+				"피격 반격(28MP): 공중/바운드 중 [VV] 무적 탈출!",
+			]
 			var sock_slam := _wep_socket(w_id, "right_foot" if w_id == BODY_MORPH.WEAPON_BARE else "right_hand")
 			var sock_hand := _wep_socket(w_id, "right_hand")
 			cfg["cx_branch"] = BODY_MORPH._make_move(
 				"cx_branch",
 				"내려찍기 1차 바운딩! (→대시 C!)",
-				4.4, 0.084, 0.17, 0.17, 0.62, -6.0, 1.16, 2.28, col_p,
+				4.4, 0.082, 0.17, 0.22, 0.62, -6.0, 1.06, 2.28, col_p,
 				{
 					"is_strong_mp": true, "causes_bounce": true, "bounce_vy": 6.6, "opens_chase": true,
-					"combo_ext_type": "ground_bound",
+					"chain_finisher": true, "combo_ext_type": "ground_bound",
 					"motion_style": "bounce_axe_slam", "emit_socket": sock_slam, "step_in_impulse": 5.4,
 					"hit_zone": "slam", "ground_reaction": "ground_bounce", "air_reaction": "air_hit",
 					"vfx_element": "flame", "hitstop_bonus": 0.022,
@@ -138,7 +141,7 @@ static func apply_jungwon_overrides(base_cfg: Dictionary, body_id: String, weapo
 			var pickup_mv := BODY_MORPH._make_move(
 				"d_c",
 				"대시 건져올리기! (→X / 대시XC / Z+X)",
-				3.0, 0.064, 0.15, 0.17, 0.36, 7.8, 1.24, 2.55, col_a,
+				3.0, 0.070, 0.15, 0.20, 0.36, 8.2, 1.08, 2.55, col_a,
 				{
 					"opens_chase": true, "kneel_stagger": false, "causes_knockdown": false, "causes_bounce": false,
 					"motion_style": "sky_upper_launch" if w_id != BODY_MORPH.WEAPON_SWORD else "sword_slash_left",
@@ -152,8 +155,8 @@ static func apply_jungwon_overrides(base_cfg: Dictionary, body_id: String, weapo
 			# High-skill MP 2nd bounce: Dash XC (strictly higher damage than Z+X!)
 			specials["d_x"] = BODY_MORPH._make_move(
 				"jw_bal_dash_xc_hook",
-				"[정원·고숙련] 대시 하향 훅! (2차 바운드)",
-				9.4, 0.068, 0.19, 0.17, 0.52, -8.6, 1.16, 2.75, col_p,
+				"[고숙련] 대시 하향 훅! (2차 바운드)",
+				9.4, 0.072, 0.19, 0.20, 0.52, -8.6, 1.08, 2.75, col_p,
 				{
 					"slot": "d_x", "mp_cost": 20.0, "special_mode": "jw_bal_dash_xc_hook",
 					"causes_bounce": true, "bounce_vy": 6.6, "opens_chase": true,
@@ -166,8 +169,8 @@ static func apply_jungwon_overrides(base_cfg: Dictionary, body_id: String, weapo
 			# Easy-mode lock-on MP 2nd bounce: Z+X (reliable tracking, lower damage than Dash XC!)
 			specials["a_b"] = BODY_MORPH._make_move(
 				"jw_bal_zx_hook",
-				"[정원·이지] Z+X 하향 훅! (2차 바운드)",
-				5.2, 0.080, 0.19, 0.18, 0.58, -8.6, 1.16, 2.65, col_a,
+				"[이지] Z+X 하향 훅! (2차 바운드)",
+				5.2, 0.078, 0.19, 0.20, 0.58, -8.6, 1.08, 2.65, col_a,
 				{
 					"slot": "a_b", "mp_cost": 20.0, "special_mode": "jw_bal_zx_hook",
 					"causes_bounce": true, "bounce_vy": 6.6, "opens_chase": true,
@@ -179,15 +182,22 @@ static func apply_jungwon_overrides(base_cfg: Dictionary, body_id: String, weapo
 			)
 
 		BODY_MORPH.BODY_HEAVY:
-			cfg["role_badge"] = "정원 · 잡기 홈런"
-			cfg["gimmick"] = "[정원 모델·뚱이] 0MP: 대시X(강경직)→X홀드 / MP확장: 대시X→XC(가드무시 잡기 바운딩)→풀차지 홈런 장외!"
+			cfg["role_badge"] = "잡기 홈런"
+			cfg["cx_allowed_steps"] = [1]
+			cfg["gimmick"] = "[뚱이] 0MP: 대시X(강경직)→X홀드(넉백) / MP확장: 대시X→XC(유일 가드무시 잡기 고바운딩)→풀차지 홈런!"
+			cfg["morph_summary"] = [
+				"0 MP 기본: 대시 X(어깨치기 강경직) → X 홀드(제자리 풀차지 넉백, 2타 완결)!",
+				"MP 확장(22MP): 대시 X → XC(뚱이 유일 가드무시 패대기 고바운드) → 풀차지 홈런!",
+				"지상 평타: C1 래리어트 → C2 무꿇 해머 → C3 대지 땅찍(3타 다운 완결)",
+				"피격 반격(28MP): 공중/바운드 중 [VV] 무적 탈출!",
+			]
 			var shoulder_mv := BODY_MORPH._make_move(
 				"d_x",
 				"묵직한 어깨치기! (강한 경직 → X홀드 / XC잡기)",
-				6.0, 0.110, 0.16, 0.17, 0.42, 0.0, 1.18, 2.75, col_p,
+				6.0, 0.110, 0.16, 0.20, 0.42, 0.0, 1.04, 2.75, col_p,
 				{
 					"is_strong_mp": true, "breaks_guard": false, "causes_knockdown": false, "causes_bounce": false,
-					"kneel_stagger": true, "fighter_hit_reaction": "kneel", "min_kneel_stun": 1.12,
+					"kneel_stagger": true, "fighter_hit_reaction": "kneel", "min_kneel_stun": 1.04,
 					"hyper_armor": true,
 					"motion_style": "dash_shoulder_ram", "emit_socket": "chest", "step_in_impulse": 12.4,
 					"hit_zone": "body", "ground_reaction": "kneel", "air_reaction": "air_hit",
@@ -212,7 +222,7 @@ static func get_jungwon_air_chain_move(step_name: String, weapon_id: String) -> 
 	var sock := "weapon_tip" if is_sw else "right_foot"
 	match step_name:
 		"air_c1":
-			return BODY_MORPH._make_move("air_c", "공중 쾌속 1타", 2.5, 0.052, 0.12, 0.15, 0.25, 5.4, 0.88, 2.45, col_c, {
+			return BODY_MORPH._make_move("air_c", "공중 쾌속 1타", 2.5, 0.066, 0.12, 0.16, 0.25, 5.8, 0.80, 2.45, col_c, {
 				"opens_chase": true,
 				"motion_style": "sword_slash_right" if is_sw else "roundhouse_kick",
 				"emit_socket": sock, "step_in_impulse": 3.4,
@@ -220,7 +230,7 @@ static func get_jungwon_air_chain_move(step_name: String, weapon_id: String) -> 
 				"vfx_element": "lightning_haki", "hitstop_bonus": 0.010,
 			})
 		"air_c2":
-			return BODY_MORPH._make_move("air_c2", "공중 쾌속 2타", 2.7, 0.052, 0.12, 0.16, 0.26, 5.8, 0.92, 2.48, col_c, {
+			return BODY_MORPH._make_move("air_c2", "공중 쾌속 2타", 2.7, 0.066, 0.12, 0.16, 0.26, 6.0, 0.82, 2.48, col_c, {
 				"opens_chase": true,
 				"motion_style": "sword_slash_left" if is_sw else "roundhouse_kick",
 				"emit_socket": "weapon_tip" if is_sw else "left_foot", "step_in_impulse": 3.4,
@@ -228,7 +238,7 @@ static func get_jungwon_air_chain_move(step_name: String, weapon_id: String) -> 
 				"vfx_element": "lightning_haki", "hitstop_bonus": 0.012,
 			})
 		"air_c_ext1":
-			return BODY_MORPH._make_move("air_c_ext1", "2차 추격 공중 1타!", 3.4, 0.050, 0.13, 0.14, 0.24, 5.2, 0.86, 2.75, col_s, {
+			return BODY_MORPH._make_move("air_c_ext1", "2차 추격 공중 1타!", 3.4, 0.066, 0.12, 0.16, 0.24, 5.6, 0.80, 2.75, col_s, {
 				"opens_chase": true,
 				"motion_style": "sword_slash_right" if is_sw else "roundhouse_kick",
 				"emit_socket": sock, "step_in_impulse": 4.8,
@@ -239,10 +249,10 @@ static func get_jungwon_air_chain_move(step_name: String, weapon_id: String) -> 
 			return BODY_MORPH._make_move(
 				"air_x" if step_name == "air_x_slam" else "air_c_ext2",
 				"공중 바닥 내리꽂기 피니시!",
-				4.2 if step_name == "air_x_slam" else 5.2, 0.055, 0.16, 0.20, 6.8, -9.5, 0.96, 2.80, col_s,
+				4.4 if step_name == "air_x_slam" else 5.2, 0.070, 0.15, 0.22, 6.8, -9.5, 0.88, 2.80, col_s,
 				{
-					"is_strong_mp": true, "causes_knockdown": true, "causes_bounce": false,
-					"self_lift_vy": -6.5,
+					"is_strong_mp": true, "causes_knockdown": true, "causes_bounce": false, "hits": 1,
+					"chain_finisher": true, "self_lift_vy": -6.5,
 					"motion_style": "bounce_axe_slam", "emit_socket": sock, "step_in_impulse": 4.8,
 					"hit_zone": "slam", "ground_reaction": "knockback", "air_reaction": "knockback",
 					"vfx_element": "lightning_haki", "hitstop_bonus": 0.018,

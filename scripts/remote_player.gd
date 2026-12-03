@@ -50,7 +50,16 @@ var _puppet_render_inited: bool = false
 var _puppet_est_vel: Vector3 = Vector3.ZERO
 var _puppet_last_snap_ms: int = 0
 var _puppet_time_since_snap: float = 0.0
-var _puppet_snap_interval: float = 0.022
+var _puppet_snap_interval: float = 0.033
+
+func _get_adaptive_puppet_buffer_ms() -> float:
+	var jitter := 6.0
+	var p := get_parent()
+	if p != null:
+		var nm: Variant = p.get("net")
+		if nm != null and is_instance_valid(nm) and nm is NetManager:
+			jitter = (nm as NetManager).ping_jitter_ms
+	return clampf(36.0 + jitter * 1.2, 36.0, 72.0)
 
 func _ready() -> void:
 	super._ready()
@@ -120,7 +129,7 @@ func apply_net_snapshot(d: Dictionary) -> void:
 	if is_hard_teleport:
 		_puppet_snap_buf.clear()
 		_puppet_est_vel = Vector3.ZERO
-		_puppet_render_ts = float(host_ts) - PUPPET_TARGET_BUFFER_MS
+		_puppet_render_ts = float(host_ts) - _get_adaptive_puppet_buffer_ms()
 		_puppet_render_inited = true
 		global_position = _net_target_pos
 	else:
@@ -151,7 +160,7 @@ func apply_net_snapshot(d: Dictionary) -> void:
 		_puppet_snap_buf.pop_front()
 
 	if not _puppet_render_inited:
-		_puppet_render_ts = float(host_ts) - PUPPET_TARGET_BUFFER_MS
+		_puppet_render_ts = float(host_ts) - _get_adaptive_puppet_buffer_ms()
 		_puppet_render_inited = true
 
 	_puppet_last_snap_ms = now_ms
@@ -568,7 +577,7 @@ func _process_client_puppet(delta: float) -> void:
 		_puppet_time_since_snap += delta
 		var last_e: Dictionary = _puppet_snap_buf[_puppet_snap_buf.size() - 1]
 		var latest_ts := float(last_e["ts"])
-		var desired_ts := latest_ts - PUPPET_TARGET_BUFFER_MS
+		var desired_ts := latest_ts - _get_adaptive_puppet_buffer_ms()
 
 		# Smooth monotonic PLL clock tracking: never steps backward, absorbing +-30ms jitter & 2% packet loss cleanly!
 		var err_ms := desired_ts - _puppet_render_ts
@@ -612,6 +621,7 @@ func _process_client_puppet(delta: float) -> void:
 		move_ratio = 0.0
 	elif move_ratio < 0.15:
 		move_ratio = 1.0
+	_advance_net_attack_progress(delta)
 	_rig_update_pose(
 		delta,
 		int(state),
@@ -619,9 +629,9 @@ func _process_client_puppet(delta: float) -> void:
 		move_ratio,
 		_attack_phase,
 		str(_active_move.get("id", "")),
-		0.5,
+		_net_atk_prog,
 		get_weapon_archetype(),
-		0.35
+		_net_phase_prog
 	)
 	_update_blade_trails(delta)
 

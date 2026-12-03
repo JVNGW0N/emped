@@ -6,10 +6,10 @@ signal net_input_packet(pkt: Dictionary)
 const DOUBLE_TAP_WINDOW := 0.28
 const XC_CHORD_DEBOUNCE := 0.032
 const XC_GUARD_GRACE := 0.08
-const NET_INPUT_INTERVAL := 0.020
+const NET_INPUT_INTERVAL := 0.030
 const NET_IDLE_INPUT_INTERVAL := 0.050
 const NET_ALOG_KEEP_MS := 340
-const NET_ALOG_MAX_LEN := 6
+const NET_ALOG_MAX_LEN := 4
 const PRED_HISTORY_MAX := 72
 
 var input_blocked: bool = false
@@ -45,6 +45,11 @@ var _pred_air_lock_timer: float = 0.0
 var _pred_attack_elapsed: float = 0.0
 var _pred_attack_dur: float = 0.32
 var _pred_combo_step: int = 0
+var _pred_combo_kind: String = ""
+var _pred_combo_reset_timer: float = 0.0
+var _pred_is_finisher: bool = false
+var _pred_last_c_elapsed: float = 99.0
+var _pred_c_neutral_elapsed: float = 99.0
 var _pred_last_snap_seq: int = -1
 var _last_rx_host_snap_ts: int = 0
 
@@ -230,6 +235,8 @@ func touch_set_guard(held: bool) -> void:
 func touch_press_grab() -> void:
 	if is_dead_or_respawning or input_blocked:
 		return
+	if body_morph_id != "":
+		return
 	if net_client_puppet:
 		_start_client_predicted_attack("grab")
 		_queue_net_act("grab")
@@ -348,34 +355,110 @@ func _start_client_predicted_attack(kind: String) -> void:
 		cancel_emote()
 	if is_dead_or_respawning or state in [State.STUNNED, State.DOWNED, State.DEAD, State.WAKEUP_ROLL]:
 		return
+	if kind == "grab" and body_morph_id != "":
+		return
+	if state == State.ATTACK and _pred_is_finisher and kind in ["c", "x", "x_charge"]:
+		return
 	var mv := _get_desired_move_vector()
 	if mv.length_squared() > 0.01 and not _is_aim_held():
 		facing_dir = mv.normalized()
 		_update_visual_facing()
 
-	var preview_move := {"id": "pred_" + kind}
+	var preview_move: Dictionary = {}
+	var grounded := _is_client_grounded()
+	var dashing := (state == State.DASH or (state == State.MOVE and _is_dash_held()))
 	if kind == "c":
-		var c_chain := _get_c_combo_chain()
-		if not c_chain.is_empty():
-			var idx := _pred_combo_step % c_chain.size()
-			if c_chain[idx] is Dictionary:
-				preview_move = (c_chain[idx] as Dictionary).duplicate()
-			_pred_combo_step = (_pred_combo_step + 1) % c_chain.size()
+		if not grounded:
+			var air_c_raw: Variant = style_cfg.get("air_c", {})
+			if air_c_raw is Dictionary and not (air_c_raw as Dictionary).is_empty():
+				preview_move = (air_c_raw as Dictionary).duplicate(false)
+			_pred_is_finisher = false
+		elif dashing and style_cfg.has("d_c"):
+			preview_move = (style_cfg["d_c"] as Dictionary).duplicate(false)
+			_pred_combo_kind = ""
+			_pred_combo_step = 0
+			_pred_combo_reset_timer = 0.0
+			_pred_is_finisher = false
+		else:
+			var c_chain := _get_c_combo_chain()
+			if not c_chain.is_empty():
+				var step_idx := clampi(_pred_combo_step if (_pred_combo_kind == "c" and _pred_combo_reset_timer > 0.0) else 0, 0, c_chain.size() - 1)
+				if c_chain[step_idx] is Dictionary:
+					preview_move = (c_chain[step_idx] as Dictionary).duplicate(false)
+				var is_last_c := (step_idx >= c_chain.size() - 1) or bool(preview_move.get("chain_finisher", false))
+				_pred_is_finisher = is_last_c
+				if is_last_c:
+					_pred_combo_kind = ""
+					_pred_combo_step = 0
+					_pred_combo_reset_timer = 0.0
+				else:
+					_pred_combo_kind = "c"
+					_pred_combo_step = step_idx + 1
+					_pred_combo_reset_timer = 0.55 if body_morph_id != "" else 0.92
+					_pred_last_c_elapsed = 0.0
+					_pred_c_neutral_elapsed = 0.0
 	elif kind == "x" or kind == "x_charge":
-		var x_chain := _get_x_combo_chain()
-		if not x_chain.is_empty():
-			var idx_x := _pred_combo_step % x_chain.size()
-			if x_chain[idx_x] is Dictionary:
-				preview_move = (x_chain[idx_x] as Dictionary).duplicate()
-			_pred_combo_step = (_pred_combo_step + 1) % x_chain.size()
+		if not grounded:
+			var air_x_raw: Variant = style_cfg.get("air_x", {})
+			if air_x_raw is Dictionary and not (air_x_raw as Dictionary).is_empty():
+				preview_move = (air_x_raw as Dictionary).duplicate(false)
+			_pred_is_finisher = true
+		elif dashing and style_cfg.has("d_x"):
+			preview_move = (style_cfg["d_x"] as Dictionary).duplicate(false)
+			_pred_is_finisher = false
+		else:
+			var allowed_cx: Array = style_cfg.get("cx_allowed_steps", [1]) as Array
+			var can_pred_cx := (
+				_pred_combo_kind == "c"
+				and _pred_combo_reset_timer > 0.0
+				and (_pred_combo_step in allowed_cx)
+				and (state == State.ATTACK or (_pred_c_neutral_elapsed <= 0.16 and _pred_last_c_elapsed <= 0.44))
+			)
+			if body_morph_id != "" and state == State.ATTACK and _pred_combo_kind == "c" and not (_pred_combo_step in allowed_cx):
+				return
+			if can_pred_cx and style_cfg.has("cx_branch"):
+				preview_move = (style_cfg["cx_branch"] as Dictionary).duplicate(false)
+				_pred_is_finisher = true
+				_pred_combo_kind = ""
+				_pred_combo_step = 0
+				_pred_combo_reset_timer = 0.0
+			else:
+				var x_chain := _get_x_combo_chain()
+				if not x_chain.is_empty():
+					var idx_x := clampi(_pred_combo_step if (_pred_combo_kind == "x" and _pred_combo_reset_timer > 0.0) else 0, 0, x_chain.size() - 1)
+					if x_chain[idx_x] is Dictionary:
+						preview_move = (x_chain[idx_x] as Dictionary).duplicate(false)
+					var is_last_x := (idx_x >= x_chain.size() - 1) or bool(preview_move.get("chain_finisher", false))
+					_pred_is_finisher = is_last_x
+					if is_last_x:
+						_pred_combo_kind = ""
+						_pred_combo_step = 0
+						_pred_combo_reset_timer = 0.0
+					else:
+						_pred_combo_kind = "x"
+						_pred_combo_step = idx_x + 1
+						_pred_combo_reset_timer = 0.88
+	elif kind in ["aim_c", "aim_x", "special"]:
+		var sp_map: Dictionary = style_cfg.get("specials", {}) as Dictionary
+		var sp_slot := "a_s" if kind == "aim_c" else ("a_b" if kind == "aim_x" else ("j_x" if not grounded else ("d_x" if dashing else "a_x")))
+		if sp_map.has(sp_slot) and sp_map[sp_slot] is Dictionary:
+			preview_move = (sp_map[sp_slot] as Dictionary).duplicate(false)
+		_pred_is_finisher = false
+
+	if preview_move.is_empty():
+		preview_move = {"id": "pred_" + kind}
+	preview_move = _restore_net_move_dict(
+		str(preview_move.get("id", "pred_" + kind)),
+		str(preview_move.get("motion_style", "")),
+		str(preview_move.get("emit_socket", "")),
+		str(preview_move.get("hit_zone", ""))
+	)
 
 	_active_move = preview_move
 	_attack_phase = "windup"
 	_pred_attack_elapsed = 0.0
-	var wu := float(preview_move.get("windup", 0.08))
-	var ac := float(preview_move.get("active", 0.08))
-	var rc := float(preview_move.get("recovery", 0.18))
-	_pred_attack_dur = clampf((wu + ac + rc) * 1.15, 0.20, 0.62)
+	var t := _get_attack_timings()
+	_pred_attack_dur = clampf(t.x + t.y + t.z, 0.24, 1.25)
 	state = State.ATTACK
 	_pred_state_lock_timer = maxf(_pred_attack_dur, _pred_lock_window_sec())
 
@@ -426,9 +509,11 @@ func _flush_net_input() -> void:
 		"dash": _is_dash_held(),
 		"guard": _is_guard_held(),
 		"aim": _is_aim_held(),
-		"acts": _net_queued_acts.duplicate(),
-		"alog": _net_recent_acts.duplicate(true),
 	}
+	if not _net_queued_acts.is_empty():
+		pkt["acts"] = _net_queued_acts.duplicate()
+	if not _net_recent_acts.is_empty():
+		pkt["alog"] = _net_recent_acts.duplicate(false)
 	_net_queued_acts.clear()
 	_net_send_accum = 0.0
 	net_input_packet.emit(pkt)
@@ -484,7 +569,9 @@ func apply_net_snapshot(d: Dictionary) -> void:
 	var keep_facing := facing_dir
 	var keep_state := state
 	var keep_phase := _attack_phase
-	var keep_move := _active_move.duplicate()
+	var keep_move := _active_move.duplicate(false)
+	var keep_net_apg := _net_atk_prog
+	var keep_net_ppg := _net_phase_prog
 
 	super.apply_net_snapshot(d)
 
@@ -499,6 +586,10 @@ func apply_net_snapshot(d: Dictionary) -> void:
 	if auth_forced:
 		_pred_state_lock_timer = 0.0
 		_pred_air_lock_timer = 0.0
+		_pred_is_finisher = false
+		_pred_combo_kind = ""
+		_pred_combo_step = 0
+		_pred_combo_reset_timer = 0.0
 		_pred_vel_y = velocity.y
 		_pred_recon_offset = Vector3.ZERO
 		_pred_history.clear()
@@ -515,12 +606,20 @@ func apply_net_snapshot(d: Dictionary) -> void:
 
 	if _pred_state_lock_timer > 0.0:
 		if host_state == keep_state and host_state == State.ATTACK:
-			# Host has caught up to our predicted attack: adopt Host's exact move phase!
-			pass
+			# Host caught up to predicted attack: adopt Host's full restored _active_move & progress!
+			_pred_state_lock_timer = 0.0
+			if str(_active_move.get("motion_style", "")) == "" and str(keep_move.get("motion_style", "")) != "":
+				_active_move["motion_style"] = keep_move["motion_style"]
+				if str(_active_move.get("emit_socket", "")) == "":
+					_active_move["emit_socket"] = keep_move.get("emit_socket", "")
+				if str(_active_move.get("hit_zone", "")) == "":
+					_active_move["hit_zone"] = keep_move.get("hit_zone", "")
 		else:
 			state = keep_state
 			_attack_phase = keep_phase
 			_active_move = keep_move
+			_net_atk_prog = keep_net_apg
+			_net_phase_prog = keep_net_ppg
 
 	# Compare Host's authoritative position against our own predicted position AT THE ACKED CLIENT TIMESTAMP!
 	var ack_ms := int(d.get("ack", 0))
@@ -744,12 +843,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			_start_client_predicted_jump()
 			_queue_net_act("aim_jump" if (_is_aim_held() and not (state in [State.STUNNED, State.DOWNED])) else "jump")
 		elif event.is_action_pressed("grab"):
-			_start_client_predicted_attack("grab")
-			_queue_net_act("grab")
+			if body_morph_id == "":
+				_start_client_predicted_attack("grab")
+				_queue_net_act("grab")
 		elif event.is_action_pressed("attack_weak"):
 			if _xc_pending_key == "x":
 				_trigger_xc_chord()
 			elif state == State.ATTACK and _is_client_grounded() and not _is_aim_held() and _pred_attack_elapsed > XC_GUARD_GRACE:
+				if _pred_is_finisher:
+					return
 				_xc_pending_key = ""
 				_xc_pending_timer = 0.0
 				_start_client_predicted_attack("c")
@@ -774,6 +876,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _xc_pending_key == "c":
 				_trigger_xc_chord()
 			elif state == State.ATTACK and _is_client_grounded() and not _is_aim_held() and _pred_attack_elapsed > XC_GUARD_GRACE:
+				if _pred_is_finisher:
+					return
+				if body_morph_id != "" and _pred_combo_kind == "c":
+					var allowed_u: Array = style_cfg.get("cx_allowed_steps", [1]) as Array
+					if not (_pred_combo_step in allowed_u):
+						return
 				_xc_pending_key = ""
 				_xc_pending_timer = 0.0
 				_start_client_predicted_attack("x")
@@ -894,6 +1002,14 @@ func _process_online_joiner_prediction(delta: float) -> void:
 		_pred_state_lock_timer = maxf(0.0, _pred_state_lock_timer - delta)
 	if _pred_air_lock_timer > 0.0:
 		_pred_air_lock_timer = maxf(0.0, _pred_air_lock_timer - delta)
+	if _pred_combo_reset_timer > 0.0:
+		_pred_combo_reset_timer = maxf(0.0, _pred_combo_reset_timer - delta)
+		if _pred_combo_reset_timer <= 0.0:
+			_pred_combo_kind = ""
+			_pred_combo_step = 0
+	_pred_last_c_elapsed = minf(_pred_last_c_elapsed + delta, 99.0)
+	if state != State.ATTACK:
+		_pred_c_neutral_elapsed = minf(_pred_c_neutral_elapsed + delta, 99.0)
 
 	var in_hit_lock := is_dead_or_respawning or (state in [State.STUNNED, State.DOWNED, State.DEAD, State.WAKEUP_ROLL])
 	var pred_mv := Vector3.ZERO if in_hit_lock else _get_desired_move_vector()
@@ -901,19 +1017,38 @@ func _process_online_joiner_prediction(delta: float) -> void:
 	if active_emote_id != "" and not active_emote_is_victory and (in_hit_lock or is_moving or _is_guard_held() or _is_dash_held() or _is_aim_held()):
 		cancel_emote()
 
+	var anim_atk_prog := 0.0
+	var anim_phase_prog := 0.0
 	if not in_hit_lock:
 		if state == State.ATTACK:
-			_pred_attack_elapsed += delta
-			if _pred_attack_elapsed < 0.08:
-				_attack_phase = "windup"
-			elif _pred_attack_elapsed < 0.17:
-				_attack_phase = "active"
+			if _pred_state_lock_timer > 0.0:
+				_pred_attack_elapsed += delta
+				var t := _get_attack_timings()
+				var wind_t: float = t.x
+				var act_t: float = t.y
+				var rec_t: float = t.z
+				var tot_t: float = maxf(wind_t + act_t + rec_t, 0.05)
+				anim_atk_prog = clampf(_pred_attack_elapsed / tot_t, 0.0, 1.0)
+				if _pred_attack_elapsed < wind_t:
+					_attack_phase = "windup"
+					anim_phase_prog = clampf(_pred_attack_elapsed / maxf(wind_t, 0.01), 0.0, 1.0)
+				elif _pred_attack_elapsed < wind_t + act_t:
+					_attack_phase = "active"
+					anim_phase_prog = clampf((_pred_attack_elapsed - wind_t) / maxf(act_t, 0.01), 0.0, 1.0)
+				else:
+					_attack_phase = "recovery"
+					anim_phase_prog = clampf((_pred_attack_elapsed - wind_t - act_t) / maxf(rec_t, 0.01), 0.0, 1.0)
+				if _pred_attack_elapsed >= _pred_attack_dur:
+					state = State.MOVE if is_moving else State.IDLE
+					_attack_phase = ""
+					_active_move = {}
+					_pred_is_finisher = false
+					anim_atk_prog = 0.0
+					anim_phase_prog = 0.0
 			else:
-				_attack_phase = "recovery"
-			if _pred_attack_elapsed >= _pred_attack_dur:
-				state = State.MOVE if is_moving else State.IDLE
-				_attack_phase = ""
-				_active_move = {}
+				_advance_net_attack_progress(delta)
+				anim_atk_prog = _net_atk_prog
+				anim_phase_prog = _net_phase_prog
 			velocity.x = move_toward(velocity.x, 0.0, GROUND_STOP_DECEL * delta)
 			velocity.z = move_toward(velocity.z, 0.0, GROUND_STOP_DECEL * delta)
 		elif _is_guard_held() and _is_client_grounded():
@@ -978,7 +1113,7 @@ func _process_online_joiner_prediction(delta: float) -> void:
 	_update_visual_facing()
 	var grounded := is_on_floor() or (global_position.y <= 0.30 and absf(velocity.y) < 1.2)
 	var spd_ratio := 1.0 if (is_moving or state in [State.MOVE, State.DASH]) else 0.0
-	_rig_update_pose(delta, int(state), grounded, spd_ratio, _attack_phase, str(_active_move.get("id", "")), 0.5, get_weapon_archetype(), 0.35)
+	_rig_update_pose(delta, int(state), grounded, spd_ratio, _attack_phase, str(_active_move.get("id", "")), anim_atk_prog, get_weapon_archetype(), anim_phase_prog)
 	_update_blade_trails(delta)
 
 func _physics_process(delta: float) -> void:

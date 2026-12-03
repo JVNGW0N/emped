@@ -274,35 +274,11 @@ func _ready() -> void:
 	else:
 		start_mode(GameMode.HQ_TRAINING)
 
-static func parse_profile_from_url_query(query_or_url: String) -> String:
-	var raw := query_or_url.strip_edges()
-	if raw == "":
-		return JUNGWON_PROFILE.PROFILE_DEFAULT
-	var q_idx := raw.find("?")
-	var q_str := raw.substr(q_idx + 1) if q_idx >= 0 else raw.trim_prefix("?")
-	var h_idx := q_str.find("#")
-	if h_idx >= 0:
-		q_str = q_str.substr(0, h_idx)
-	for pair in q_str.split("&", false):
-		var kv := pair.split("=", true, 1)
-		if kv.size() == 2 and kv[0].strip_edges().to_lower() == "profile":
-			var val := kv[1].strip_edges().to_lower()
-			return JUNGWON_PROFILE.PROFILE_JUNGWON if val == JUNGWON_PROFILE.PROFILE_JUNGWON else JUNGWON_PROFILE.PROFILE_DEFAULT
-	return JUNGWON_PROFILE.PROFILE_DEFAULT
+static func parse_profile_from_url_query(_query_or_url: String) -> String:
+	return JUNGWON_PROFILE.PROFILE_JUNGWON
 
 func resolve_boot_combat_profile() -> String:
-	var web_prof := NetManager.get_web_query_param("profile").strip_edges().to_lower()
-	if web_prof == JUNGWON_PROFILE.PROFILE_JUNGWON:
-		return JUNGWON_PROFILE.PROFILE_JUNGWON
-	var env_prof := OS.get_environment("EMPED_COMBAT_PROFILE").strip_edges().to_lower()
-	if env_prof == JUNGWON_PROFILE.PROFILE_JUNGWON:
-		return JUNGWON_PROFILE.PROFILE_JUNGWON
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--profile="):
-			var v := arg.trim_prefix("--profile=").strip_edges().to_lower()
-			if v == JUNGWON_PROFILE.PROFILE_JUNGWON:
-				return JUNGWON_PROFILE.PROFILE_JUNGWON
-	return JUNGWON_PROFILE.PROFILE_DEFAULT
+	return JUNGWON_PROFILE.PROFILE_JUNGWON
 
 func get_combat_profile() -> String:
 	return JUNGWON_PROFILE.get_active_profile()
@@ -318,8 +294,8 @@ func _sync_fighters_combat_profile() -> void:
 				seen[iid] = true
 				fb.set_fighter_combat_profile(prof, false)
 
-func set_combat_profile(prof: String, show_feedback: bool = false) -> String:
-	JUNGWON_PROFILE.set_active_profile(prof)
+func set_combat_profile(_prof: String, show_feedback: bool = false) -> String:
+	JUNGWON_PROFILE.set_active_profile(JUNGWON_PROFILE.PROFILE_JUNGWON)
 	var clean_prof := JUNGWON_PROFILE.get_active_profile()
 	_sync_fighters_combat_profile()
 	if is_instance_valid(hud) and hud.has_method("refresh_combat_profile_ui"):
@@ -327,8 +303,7 @@ func set_combat_profile(prof: String, show_feedback: bool = false) -> String:
 	return clean_prof
 
 func toggle_combat_profile() -> String:
-	var next_p := JUNGWON_PROFILE.PROFILE_DEFAULT if JUNGWON_PROFILE.get_active_profile() == JUNGWON_PROFILE.PROFILE_JUNGWON else JUNGWON_PROFILE.PROFILE_JUNGWON
-	return set_combat_profile(next_p, true)
+	return set_combat_profile(JUNGWON_PROFILE.PROFILE_JUNGWON, false)
 
 func _is_pve_mode(mode: GameMode = current_mode) -> bool:
 	return mode in [GameMode.CHALLENGE, GameMode.TOWER, GameMode.RAID]
@@ -371,7 +346,7 @@ func _physics_process(delta: float) -> void:
 				hud.refresh_pve_boss_hud()
 	if is_online_match and net.is_host():
 		_snap_accum += delta
-		if _snap_accum >= 0.022:
+		if _snap_accum >= 0.033:
 			_snap_accum = 0.0
 			_broadcast_snapshot()
 

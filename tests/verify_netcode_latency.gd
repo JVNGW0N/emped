@@ -268,7 +268,7 @@ func _verify_latency_profile(tag: String, rtt_ms: int, jitter_ms: int, loss_pct:
 			OS.delay_msec(15)
 			await physics_frame
 			snap_accum["t"] = float(snap_accum["t"]) + (1.0 / 60.0)
-			if float(snap_accum["t"]) >= 0.022:
+			if float(snap_accum["t"]) >= 0.033:
 				snap_accum["t"] = 0.0
 				host_net.send_to_all({"k": "snap", "f": [h_p1.to_net_snapshot(), h_p2.to_net_snapshot()]})
 

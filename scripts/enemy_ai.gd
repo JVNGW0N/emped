@@ -822,7 +822,7 @@ func _update_ai_brain(delta: float) -> void:
 		# 10a) Opponent CHARGING (guard-break threat!) -> Interrupt, Grab, or Evade (NEVER guard!)
 		if active_target.state == State.CHARGING and flat_dist <= 4.6:
 			_ai_react_cooldown = 0.65 * cd_mult
-			if flat_dist <= 2.2 and is_on_floor() and randf() < 0.45:
+			if body_morph_id == "" and flat_dist <= 2.2 and is_on_floor() and randf() < 0.45:
 				facing_dir = dir_to_target
 				if try_grab():
 					ai_state = AIState.ATTACK
@@ -968,7 +968,7 @@ func _update_ai_brain(delta: float) -> void:
 				_ai_neutral_stall_timer = 0.40
 				_begin_charge_break(dir_to_target)
 				return
-			elif active_target.state == State.GUARD and try_grab():
+			elif body_morph_id == "" and active_target.state == State.GUARD and try_grab():
 				_ai_neutral_stall_timer = 0.0
 				return
 			else:
@@ -1238,8 +1238,8 @@ func _execute_dash_strike(
 	_update_visual_facing()
 	var sp_cost: float = float(accessory_cfg.get("mp_cost", 25.0))
 
-	# Against turtle-guarding opponent up close, grab directly to punish!
-	if active_target.state == State.GUARD and flat_dist <= GRAB_RADIUS and is_on_floor() and randf() < 0.45:
+	# Against turtle-guarding opponent up close, grab directly to punish! (Legacy roster ONLY — 3-Body uses Heavy XC grab)
+	if body_morph_id == "" and active_target.state == State.GUARD and flat_dist <= GRAB_RADIUS and is_on_floor() and randf() < 0.45:
 		_ai_dash_want = false
 		_ai_move_dir = Vector3.ZERO
 		if try_grab():
@@ -1434,7 +1434,7 @@ func _execute_close_range_offense(
 
 	# Anti-Guard Tactics: Grab or Charge Guard-Break!
 	if active_target.state == State.GUARD:
-		if flat_dist <= GRAB_RADIUS and is_on_floor() and randf() < (0.14 if is_easy else 0.48):
+		if body_morph_id == "" and flat_dist <= GRAB_RADIUS and is_on_floor() and randf() < (0.14 if is_easy else 0.48):
 			if try_grab():
 				ai_state = AIState.ATTACK
 				_ai_attack_cooldown = _scale_attack_cooldown(1.10, prof)

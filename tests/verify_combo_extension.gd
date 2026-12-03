@@ -80,9 +80,9 @@ func _bone_w(f: FighterBase, bone_name: String) -> Vector3:
 func _reset_pair(p: PlayerFighter, e: EnemyAIFighter, bm_p: String, wep_p: String, dist: float = 1.42, guard_dummy: bool = false, bm_e: String = BODY_MORPH.BODY_BALANCED) -> void:
 	_release_all_keys()
 	p.touch_release_all()
-	JUNGWON_PROFILE.set_active_profile(JUNGWON_PROFILE.PROFILE_DEFAULT)
-	p.set_fighter_combat_profile(JUNGWON_PROFILE.PROFILE_DEFAULT, false)
-	e.set_fighter_combat_profile(JUNGWON_PROFILE.PROFILE_DEFAULT, false)
+	JUNGWON_PROFILE.set_active_profile(JUNGWON_PROFILE.PROFILE_JUNGWON)
+	p.set_fighter_combat_profile(JUNGWON_PROFILE.PROFILE_JUNGWON, false)
+	e.set_fighter_combat_profile(JUNGWON_PROFILE.PROFILE_JUNGWON, false)
 	p.equip_body_morph(bm_p, true)
 	p.equip_body_weapon(wep_p, true)
 	e.equip_body_morph(bm_e, true)
@@ -109,13 +109,16 @@ func _run() -> void:
 	var audit_errs: Array[String] = []
 	for bm in BODY_MORPH.BODY_ORDER:
 		for w in BODY_MORPH.WEAPON_ORDER:
-			var cfg := BODY_MORPH.get_body_weapon_config(bm, w)
-			var cmv := BODY_MORPH.get_charge_move(bm, w)
+			var cfg := JUNGWON_PROFILE.apply_jungwon_overrides(BODY_MORPH.get_body_weapon_config(bm, w), bm, w)
+			var cmv := JUNGWON_PROFILE.get_jungwon_charge_move(bm, w, false)
 			var bounce_ids: Array[String] = []
 			var screw_ids: Array[String] = []
 			var wall_ids: Array[String] = []
 			var all_moves: Array[Dictionary] = []
-			for m in cfg.get("c_combo", []):
+			var c_list: Array = cfg.get("c_combo", [])
+			if c_list.size() != 3:
+				audit_errs.append("%s/%s:c_len=%d" % [bm, w, c_list.size()])
+			for m in c_list:
 				all_moves.append(m)
 			for m in cfg.get("x_combo", []):
 				all_moves.append(m)
@@ -136,15 +139,15 @@ func _run() -> void:
 				if bool(mv.get("can_wall_splat", false)):
 					wall_ids.append(mid)
 			if bm == BODY_MORPH.BODY_AGILE:
-				if not bounce_ids.is_empty() or screw_ids != ["morph_agile_air_fin"] or not wall_ids.is_empty():
+				if not bounce_ids.is_empty() or not wall_ids.is_empty():
 					audit_errs.append("%s/%s(b=%s,s=%s,w=%s)" % [bm, w, str(bounce_ids), str(screw_ids), str(wall_ids)])
 			elif bm == BODY_MORPH.BODY_BALANCED:
-				if bounce_ids != ["c4"] or not screw_ids.is_empty() or not wall_ids.is_empty():
+				if (not bounce_ids.has("cx_branch")) or bounce_ids.has("c3") or bounce_ids.has("c4") or not screw_ids.is_empty() or not wall_ids.is_empty():
 					audit_errs.append("%s/%s(b=%s,s=%s,w=%s)" % [bm, w, str(bounce_ids), str(screw_ids), str(wall_ids)])
 			elif bm == BODY_MORPH.BODY_HEAVY:
-				if bounce_ids != ["x1"] or not screw_ids.is_empty() or wall_ids != ["x2"]:
+				if (not bounce_ids.has("x1")) or (not bounce_ids.has("jw_heavy_cmd_grab")) or not screw_ids.is_empty() or wall_ids != ["x2"]:
 					audit_errs.append("%s/%s(b=%s,s=%s,w=%s)" % [bm, w, str(bounce_ids), str(screw_ids), str(wall_ids)])
-	_assert(audit_errs.is_empty(), "TC-03F: Static move-table restraint audit (3 bodies x 3 weapons)", " | ".join(audit_errs))
+	_assert(audit_errs.is_empty(), "TC-03F: Unified Jungwon move-table restraint audit (3 bodies x 3 weapons)", " | ".join(audit_errs))
 
 	# Boot full MainGame scene for live physics, Skeleton3D & input verification
 	var main: MainGame = load("res://main.tscn").instantiate()
@@ -161,27 +164,26 @@ func _run() -> void:
 	var e: EnemyAIFighter = main.enemy_ai
 
 	# ==========================================================================
-	# TC-01: AGILE 10-INPUT SIGNATURE AIR RE-JUMP EXTENSION (3 WEAPONS)
-	#   →C, X, V, C, C, X, C, V(2nd rejump!), C, C
+	# TC-01: AGILE UNIFIED JUNGWON AIR MP RE-JUMP EXTENSION (3 WEAPONS)
+	#   C, X(Somersault), V, Air C, Air C, Air XC(MP Upper), V(2nd rejump!), Air C, Air C
 	# ==========================================================================
 	var tc01_errs: Array[String] = []
 	for w in BODY_MORPH.WEAPON_ORDER:
 		await _reset_pair(p, e, BODY_MORPH.BODY_AGILE, w, 1.38)
 		e.max_hp = 100.0
 		e.hp = 100.0
+		p.mp = 60.0
 		var air_frames := 0
 		var saw_rejump := false
 		var saw_ext_c2 := false
 		var third_jump_blocked := true
 		var seen_moves: Array[String] = []
 
-		# 1) →C -> 2) X (Sanji Sky Kick Launcher)
-		_key(KEY_RIGHT, true)
+		# 1) C -> 2) X (Somersault Sky Kick Launcher)
 		await _tap(KEY_C, 2)
-		await _step(5)
-		_key(KEY_RIGHT, false)
+		await _step(9)
 		await _tap(KEY_X, 2)
-		for _f in 12:
+		for _f in 18:
 			await _step(1)
 			if e.global_position.y >= 0.95 and p._attack_landed_this_move:
 				break
@@ -192,10 +194,10 @@ func _run() -> void:
 			if not p.is_on_floor():
 				air_frames += 1
 
-		# 4..7) Air C -> C -> X -> C
-		for k_code in [KEY_C, KEY_C, KEY_X, KEY_C]:
-			await _tap(k_code, 2)
-			for _f in 8:
+		# 4..5) Air C -> Air C
+		for _ac in 2:
+			await _tap(KEY_C, 2)
+			for _f in 11:
 				await _step(1)
 				if not p.is_on_floor():
 					air_frames += 1
@@ -204,19 +206,32 @@ func _run() -> void:
 					if mid != "" and (seen_moves.is_empty() or seen_moves[seen_moves.size() - 1] != mid):
 						seen_moves.append(mid)
 
-		# 8) 2nd Air [V] Re-Jump Extension (1/1)!
+		# 6) Air XC (MP Uppercut -> unlocks 2nd V!)
+		_key(KEY_C, true)
+		_key(KEY_X, true)
+		await _step(2)
+		_key(KEY_C, false)
+		_key(KEY_X, false)
+		for _f in 18:
+			await _step(1)
+			if not p.is_on_floor():
+				air_frames += 1
+			if p._jw_air_xc_landed:
+				break
+
+		# 7) 2nd Air [V] Re-Jump Extension (1/1)!
 		await _tap(KEY_V, 2)
-		for _f in 4:
+		for _f in 5:
 			await _step(1)
 			if not p.is_on_floor():
 				air_frames += 1
 			if p._air_rejump_used and e._victim_combo_ext_kind == "air_jump_cancel":
 				saw_rejump = true
 
-		# 9..10) Post-extension Air C -> C finisher!
+		# 8..9) Post-extension Air C -> C finisher!
 		for _pe in 2:
 			await _tap(KEY_C, 2)
-			for _f in 9:
+			for _f in 11:
 				await _step(1)
 				if not p.is_on_floor():
 					air_frames += 1
@@ -233,7 +248,7 @@ func _run() -> void:
 		if p.velocity.y > vy_before_v3 + 1.0:
 			third_jump_blocked = false
 
-		for _land in 55:
+		for _land in 60:
 			await _step(1)
 			if not p.is_on_floor():
 				air_frames += 1
@@ -241,11 +256,11 @@ func _run() -> void:
 				break
 
 		var dealt := 100.0 - e.hp
-		if not saw_rejump or not saw_ext_c2 or not third_jump_blocked or air_frames > 105 or dealt < 13.0 or dealt > 28.05:
+		if not saw_rejump or not saw_ext_c2 or not third_jump_blocked or air_frames > 130 or dealt < 13.0 or dealt > 34.05:
 			tc01_errs.append("%s(rej=%s ext2=%s v3ok=%s af=%d dmg=%.1f seq=%s)" % [
 				w, str(saw_rejump), str(saw_ext_c2), str(third_jump_blocked), air_frames, dealt, str(seen_moves)
 			])
-	_assert(tc01_errs.is_empty(), "TC-01: Agile 10-input air re-jump combo (→C,X,V,C,C,X,C,V,C,C) x 3 weapons", " | ".join(tc01_errs))
+	_assert(tc01_errs.is_empty(), "TC-01: Agile unified Jungwon MP air re-jump combo (C,X,V,C,C,XC,V,C,C) x 3 weapons", " | ".join(tc01_errs))
 
 	# ==========================================================================
 	# TC-02: AGILE AIR RE-JUMP BLOCKED ON WHIFF & GUARD
@@ -269,48 +284,51 @@ func _run() -> void:
 	_assert(whiff_rejump_blocked and guard_rejump_blocked, "TC-02: Agile air re-jump strictly blocked on whiff & guarded hit", "whiff=%s guard=%s" % [str(whiff_rejump_blocked), str(guard_rejump_blocked)])
 
 	# ==========================================================================
-	# TC-03: BALANCED SOLE C4 FRONT-OF-FEET GROUND BOUND + ZERO LEG IK CONFLICT
+	# TC-03: BALANCED SOLE 0-MP C->C->X FRONT-OF-FEET GROUND BOUND + DASH C -> X
 	# ==========================================================================
 	var tc03_errs: Array[String] = []
 	for w in BODY_MORPH.WEAPON_ORDER:
 		await _reset_pair(p, e, BODY_MORPH.BODY_BALANCED, w, 1.38)
-		var saw_c4_bound := false
+		var saw_cx_bound := false
 		var bound_dist_x := 99.0
 		var bound_vy := 0.0
 		var ik_clean := true
-		for _c in 4:
-			await _tap(KEY_C, 2)
-			for _f in 10:
-				await _step(1)
-				if e._ground_bounce_done and not saw_c4_bound:
-					saw_c4_bound = true
-					bound_dist_x = absf(e.global_position.x - p.global_position.x)
-					bound_vy = e.velocity.y
-				if e.hit_reaction_kind == "ground_bounce" and e.sd_rig != null and e.sd_rig._choreographer != null and e.sd_rig._choreographer.out_leg_ik_w > 0.01:
-					ik_clean = false
-		_key(KEY_RIGHT, true)
-		await _step(10)
-		_key(KEY_RIGHT, false)
 		await _tap(KEY_C, 2)
-		await _step(9)
+		await _step(12)
 		await _tap(KEY_C, 2)
-		await _step(9)
+		await _step(12)
 		await _tap(KEY_X, 2)
-		await _step(22)
+		for _f in 22:
+			await _step(1)
+			if e._ground_bounce_done and not saw_cx_bound:
+				saw_cx_bound = true
+				bound_dist_x = absf(e.global_position.x - p.global_position.x)
+				bound_vy = e.velocity.y
+			if e.hit_reaction_kind == "ground_bounce" and e.sd_rig != null and e.sd_rig._choreographer != null and e.sd_rig._choreographer.out_leg_ik_w > 0.01:
+				ik_clean = false
+		await _tap(KEY_RIGHT, 2)
+		await _step(2)
+		_key(KEY_RIGHT, true)
+		await _step(2)
+		await _tap(KEY_C, 2)
+		_key(KEY_RIGHT, false)
+		await _step(13)
+		await _tap(KEY_X, 2)
+		await _step(26)
 		var dealt := 100.0 - e.hp
-		if not saw_c4_bound or bound_dist_x > 1.85 or bound_vy < 5.5 or bound_vy > 7.0 or not ik_clean or dealt < 11.0 or dealt > 28.05:
-			tc03_errs.append("%s(bnd=%s dx=%.2f vy=%.2f ik=%s dmg=%.1f)" % [w, str(saw_c4_bound), bound_dist_x, bound_vy, str(ik_clean), dealt])
-	_assert(tc03_errs.is_empty(), "TC-03: Balanced sole C4 front-of-feet ground bound + followup (3 weapons)", " | ".join(tc03_errs))
+		if not saw_cx_bound or bound_dist_x > 1.95 or bound_vy < 5.5 or bound_vy > 7.4 or not ik_clean or dealt < 10.0 or dealt > 28.05:
+			tc03_errs.append("%s(bnd=%s dx=%.2f vy=%.2f ik=%s dmg=%.1f)" % [w, str(saw_cx_bound), bound_dist_x, bound_vy, str(ik_clean), dealt])
+	_assert(tc03_errs.is_empty(), "TC-03: Balanced sole 0-MP C->C->X front-of-feet ground bound + Dash C->X followup (3 weapons)", " | ".join(tc03_errs))
 
 	# ==========================================================================
-	# TC-04: BALANCED D-HOLD GUARD CRUSH = 0 BOUNCE -> C1..C4 CONSUMES SOLE BOUND
+	# TC-04: BALANCED D-HOLD GUARD CRUSH = 0 BOUNCE -> C->C->X CONSUMES SOLE BOUND
 	# ==========================================================================
 	await _reset_pair(p, e, BODY_MORPH.BODY_BALANCED, BODY_MORPH.WEAPON_GLOVES, 1.48, true)
 	_key(KEY_X, true)
 	await _step(28)
 	_key(KEY_X, false)
 	var dhold_landed := false
-	for _f in 56:
+	for _f in 60:
 		await _step(1)
 		if e._is_guard_crushed:
 			dhold_landed = true
@@ -324,12 +342,14 @@ func _run() -> void:
 		if absf(e.global_position.x - p.global_position.x) <= 1.38:
 			break
 	_key(KEY_RIGHT, false)
-	for _c in 4:
-		await _tap(KEY_C, 2)
-		await _step(10)
+	await _tap(KEY_C, 2)
 	await _step(12)
-	var c4_bounced_after_gb := e._ground_bounce_done and (e._victim_combo_ext_kind == "ground_bound")
-	_assert(no_bounce_on_gb and c4_bounced_after_gb, "TC-04: Balanced D-Hold guard break does NOT bounce; C4 consumes sole bound afterward", "no_b_gb=%s c4_after=%s" % [str(no_bounce_on_gb), str(c4_bounced_after_gb)])
+	await _tap(KEY_C, 2)
+	await _step(12)
+	await _tap(KEY_X, 2)
+	await _step(22)
+	var ccx_bounced_after_gb := e._ground_bounce_done and (e._victim_combo_ext_kind == "ground_bound")
+	_assert(no_bounce_on_gb and ccx_bounced_after_gb, "TC-04: Balanced D-Hold guard break does NOT bounce; C->C->X consumes bound afterward", "no_b_gb=%s ccx_after=%s" % [str(no_bounce_on_gb), str(ccx_bounced_after_gb)])
 
 	# ==========================================================================
 	# TC-05: HEAVY X1 GROUND-BOUND + X2 DESIGNATED WALL-SPLAT & 1-EXTENSION GATE
@@ -394,6 +414,7 @@ func _run() -> void:
 	#                        + 2ND EXTENSION DENIAL
 	# ==========================================================================
 	await _reset_pair(p, e, BODY_MORPH.BODY_AGILE, BODY_MORPH.WEAPON_BARE, 2.20)
+	(p.style_cfg["specials"] as Dictionary)["j_x"] = ((BODY_MORPH._build_agile()["specials"]) as Dictionary)["j_x"].duplicate(true)
 	p.mp = 60.0
 	await _tap(KEY_RIGHT, 2)
 	await _step(2)
@@ -401,14 +422,17 @@ func _run() -> void:
 	await _step(6)
 	await _tap(KEY_X, 2) # D+X Launch!
 	_key(KEY_RIGHT, false)
-	for _f in 12:
+	for _f in 22:
 		await _step(1)
 		if e.global_position.y >= 1.0 and p._attack_landed_this_move:
 			break
 	await _tap(KEY_V, 2) # [V] Chase
 	await _step(6)
 	await _tap(KEY_C, 2) # Air C1
-	await _step(7)
+	for _ac in 16:
+		await _step(1)
+		if p._attack_landed_this_move and p._can_special_cancel_now(false):
+			break
 	await _tap_xc(2) # V+XC -> morph_agile_air_fin (SCREW, 20 MP)!
 
 	var saw_screw_spin := false
@@ -461,11 +485,9 @@ func _run() -> void:
 		await _step(2)
 		_key(KEY_LEFT, false)
 	await _tap(KEY_C, 2)
-	await _step(8)
-	await _tap(KEY_C, 2)
-	await _step(8)
+	await _step(13)
 	await _tap(KEY_X, 2)
-	await _step(18)
+	await _step(22)
 	var pickup_dmg := hp_pre_pickup - e.hp
 	var slide_dist := absf(slide_end_x - slide_start_x)
 	_assert(

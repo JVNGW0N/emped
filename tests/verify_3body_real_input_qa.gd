@@ -103,16 +103,15 @@ func _run() -> void:
 	p.input_blocked = false
 
 	# ==========================================================================
-	# 1) REAL KEYBOARD C-C-C-C ACROSS ALL 9 COMBOS x 3 HUMAN SPEEDS
-	#    (Fast mash 5f, Normal rhythm 10f, Holding KEY_RIGHT while tapping C!)
+	# 1) REAL KEYBOARD C-C-C ACROSS ALL 9 COMBOS x 3 HUMAN SPEEDS (3-HIT KNOCKDOWN!)
 	# ==========================================================================
 	var cccc_ok := true
 	var cccc_errs: Array[String] = []
 	for bm in BODY_MORPH.BODY_ORDER:
-		var expected_len := 3 if bm == BODY_MORPH.BODY_HEAVY else 4
+		var expected_len := 3
 		for w in BODY_MORPH.WEAPON_ORDER:
 			for mode_i in 3:
-				# mode 0 = fast mash (6f), mode 1 = normal (11f), mode 2 = hold RIGHT + fast tap (7f)
+				# mode 0 = fast mash (9f), mode 1 = normal (14f), mode 2 = hold RIGHT + fast tap (10f)
 				await _reset_duel(p, e, bm, w, 1.45)
 				if mode_i == 2:
 					_key(KEY_RIGHT, true)
@@ -123,7 +122,7 @@ func _run() -> void:
 				var saw_kneel := false
 				var saw_guard := false
 				var saw_leak := false
-				var gap := 6 if mode_i == 0 else (11 if mode_i == 1 else 7)
+				var gap := 9 if mode_i == 0 else (14 if mode_i == 1 else 10)
 				for _t in expected_len:
 					_key(KEY_C, true)
 					await _step(2)
@@ -144,7 +143,7 @@ func _run() -> void:
 						if _has_legacy_gimmick_leak(p):
 							saw_leak = true
 				# Let final move finish
-				for _tail in 24:
+				for _tail in 34:
 					await _step(1)
 					if p.state == FighterBase.State.ATTACK:
 						var mid2 := str(p._active_move.get("id", ""))
@@ -160,7 +159,7 @@ func _run() -> void:
 				_release_all_keys()
 				await _step(8)
 				var dmg := 300.0 - e.hp
-				var want_seq: Array = ["c1", "c2", "c3"] if expected_len == 3 else ["c1", "c2", "c3", "c4"]
+				var want_seq: Array = ["c1", "c2", "c3"]
 				var seq_match := (seen_ids.size() >= expected_len)
 				if seq_match:
 					for si in expected_len:
@@ -168,14 +167,15 @@ func _run() -> void:
 							seq_match = false
 				var body_rule_ok := true
 				var rule_reason := ""
+				var saw_kd := (e.state == FighterBase.State.DOWNED or e._pending_knockdown or e._down_hit_recovery or e.wakeup_invincible_timer > 0.0)
 				if bm == BODY_MORPH.BODY_AGILE:
-					if peak_ey >= 0.48 or e.state == FighterBase.State.DOWNED or e._pending_knockdown:
+					if not saw_kd:
 						body_rule_ok = false
-						rule_reason = "agile_launched_or_kd(ey=%.2f,st=%d,kd=%s)" % [peak_ey, int(e.state), str(e._pending_knockdown)]
+						rule_reason = "agile_c3_no_kd(st=%d,kd=%s)" % [int(e.state), str(e._pending_knockdown)]
 				elif bm == BODY_MORPH.BODY_BALANCED:
-					if not saw_bounce:
+					if saw_bounce or not saw_kd:
 						body_rule_ok = false
-						rule_reason = "bal_no_bounce"
+						rule_reason = "bal_c3_rule(bnd=%s,kd=%s)" % [str(saw_bounce), str(saw_kd)]
 				elif bm == BODY_MORPH.BODY_HEAVY:
 					if not saw_kneel:
 						body_rule_ok = false
@@ -183,10 +183,10 @@ func _run() -> void:
 				if not seq_match or dmg < 5.0 or saw_guard or saw_leak or not body_rule_ok or p.state == FighterBase.State.CHARGING:
 					cccc_ok = false
 					cccc_errs.append("%s/%s/m%d(seq=%s dmg=%.1f gd=%s lk=%s %s)" % [bm, w, mode_i, str(seen_ids), dmg, str(saw_guard), str(saw_leak), rule_reason])
-	_assert(cccc_ok, "real_key_cccc_fast_normal_and_dir_held_all_9_combos", "; ".join(cccc_errs.slice(0, 6)))
+	_assert(cccc_ok, "real_key_ccc_fast_normal_and_dir_held_all_9_combos", "; ".join(cccc_errs.slice(0, 6)))
 
 	# ==========================================================================
-	# 2) REAL KEYBOARD C x 8 CONTINUOUS MASH (Post-C4 recovery & clean loop!)
+	# 2) REAL KEYBOARD C x 8 CONTINUOUS MASH (Finisher blocks infinite loop, zero stuck!)
 	# ==========================================================================
 	var c8_ok := true
 	var c8_errs: Array[String] = []
@@ -196,39 +196,38 @@ func _run() -> void:
 		var casts0 := p._attack_cast_seq
 		for _m8 in 8:
 			await _tap(KEY_C, 2)
-			await _step(6)
-		await _step(60)
+			await _step(8)
+		await _step(64)
 		var casts_done := p._attack_cast_seq - casts0
 		if p.state in [FighterBase.State.ATTACK, FighterBase.State.CHARGING, FighterBase.State.CHASE_DASH]:
 			saw_stuck = true
-		if casts_done < 4 or saw_stuck:
+		if casts_done < 3 or casts_done > 5 or saw_stuck:
 			c8_ok = false
 			c8_errs.append("%s(casts=%d st=%d)" % [bm, casts_done, int(p.state)])
-	_assert(c8_ok, "real_key_c8_continuous_mash_clean_loop_all_3_bodies", "; ".join(c8_errs))
+	_assert(c8_ok, "real_key_c8_continuous_mash_finisher_caps_cleanly_all_3_bodies", "; ".join(c8_errs))
 
 	# ==========================================================================
-	# 2B) REAL KEYBOARD PANIC-MASH C (3f gap = 15+ taps/sec!) + WHIFF C-C-C-C
-	#     + 3 DISTANCES (0.65m point-blank, 1.35m mid, 1.85m tip!) ALL 9 COMBOS
+	# 2B) REAL KEYBOARD PANIC-MASH C + WHIFF C-C-C + 3 DISTANCES ALL 9 COMBOS
 	# ==========================================================================
 	var cc_deep_ok := true
 	var cc_deep_errs: Array[String] = []
 	for bm in BODY_MORPH.BODY_ORDER:
-		var exp_len := 3 if bm == BODY_MORPH.BODY_HEAVY else 4
+		var exp_len := 3
 		for w in BODY_MORPH.WEAPON_ORDER:
-			# (a) Panic-mash C (3f gap!) + Whiff C-C-C-C (far enemy 8m away)
+			# (a) Panic-mash C + Whiff C-C-C (far enemy 8m away)
 			await _reset_duel(p, e, bm, w, 8.0)
 			var w_seq: Array[String] = []
-			for _pw in (exp_len * 2):
+			for _pw in 12:
 				_key(KEY_C, true)
 				await _step(1)
 				_key(KEY_C, false)
-				for _pf in 3:
+				for _pf in 5:
 					await _step(1)
 					if p.state == FighterBase.State.ATTACK:
 						var wm := str(p._active_move.get("id", ""))
 						if wm != "" and (w_seq.is_empty() or w_seq[w_seq.size() - 1] != wm):
 							w_seq.append(wm)
-			for _pw2 in 35:
+			for _pw2 in 45:
 				await _step(1)
 				if p.state == FighterBase.State.ATTACK:
 					var wm2 := str(p._active_move.get("id", ""))
@@ -239,19 +238,19 @@ func _run() -> void:
 				cc_deep_ok = false
 				cc_deep_errs.append("%s/%s_whiff(%s st=%d)" % [bm, w, str(w_seq), int(p.state)])
 
-			# (b) Point-blank (0.65m) & Tip-range (1.85m): C-C-C-C MUST NOT overshoot behind enemy or whiff final hit!
+			# (b) Point-blank (0.65m) & Tip-range (1.85m): C-C-C MUST NOT overshoot behind enemy or whiff final hit!
 			for dist_test in [0.65, 1.85]:
 				await _reset_duel(p, e, bm, w, dist_test)
 				var hits_landed := 0
 				var prev_hp := 300.0
 				for _dt in exp_len:
 					await _tap(KEY_C, 2)
-					for _df2 in 10:
+					for _df2 in 16:
 						await _step(1)
 						if e.hp < prev_hp - 0.1:
 							hits_landed += 1
 							prev_hp = e.hp
-				for _dt2 in 26:
+				for _dt2 in 34:
 					await _step(1)
 					if e.hp < prev_hp - 0.1:
 						hits_landed += 1
@@ -260,36 +259,42 @@ func _run() -> void:
 				if hits_landed < exp_len or overshot:
 					cc_deep_ok = false
 					cc_deep_errs.append("%s/%s_d%.2f(hits=%d/%d over=%s px=%.2f ex=%.2f)" % [bm, w, dist_test, hits_landed, exp_len, str(overshot), p.global_position.x, e.global_position.x])
-	_assert(cc_deep_ok, "real_key_panic_whiff_pointblank_and_tip_range_cccc_all_9_combos", "; ".join(cc_deep_errs.slice(0, 6)))
+	_assert(cc_deep_ok, "real_key_panic_whiff_pointblank_and_tip_range_ccc_all_9_combos", "; ".join(cc_deep_errs.slice(0, 6)))
 
 	# ==========================================================================
-	# 2C) BALANCED C1->C2->C3->C4 (BOUNCE!) -> GROUND FOLLOWUP C1->C2 + GUARD CRUSH D-HOLD
+	# 2C) BALANCED C1->C2->X (BOUNCE!) -> DASH C -> X FOLLOWUP + GUARD CRUSH D-HOLD
 	# ==========================================================================
 	var bal_fu_ok := true
 	var bal_fu_errs: Array[String] = []
 	for w in BODY_MORPH.WEAPON_ORDER:
-		await _reset_duel(p, e, BODY_MORPH.BODY_BALANCED, w, 1.35)
-		for _b1 in 4:
-			await _tap(KEY_C, 2)
-			await _step(10)
+		await _reset_duel(p, e, BODY_MORPH.BODY_BALANCED, w, 1.38)
+		await _tap(KEY_C, 2)
+		await _step(12)
+		await _tap(KEY_C, 2)
+		await _step(12)
+		await _tap(KEY_X, 2)
 		var bounced := false
 		for _bw in 26:
 			await _step(1)
 			if e._ground_bounce_done:
 				bounced = true
 				break
-		var hp_after_c4 := e.hp
-		# Follow-up bounced foe with grounded C1 -> C2!
-		await _step(4)
+		var hp_after_cx := e.hp
+		# Follow-up bounced foe with Dash C -> X!
+		await _tap(KEY_RIGHT, 2)
+		await _step(2)
+		_key(KEY_RIGHT, true)
+		await _step(2)
 		await _tap(KEY_C, 2)
-		await _step(10)
-		await _tap(KEY_C, 2)
-		await _step(18)
-		var fu_dmg := hp_after_c4 - e.hp
+		_key(KEY_RIGHT, false)
+		await _step(13)
+		await _tap(KEY_X, 2)
+		await _step(24)
+		var fu_dmg := hp_after_cx - e.hp
 		if not bounced or fu_dmg < 1.0:
 			bal_fu_ok = false
 			bal_fu_errs.append("%s(bnd=%s fu_dmg=%.1f)" % [w, str(bounced), fu_dmg])
-	# Guarding enemy: C-C-C pressures guard + D-Hold SHATTERS guard on all 3 bodies!
+	# Guarding enemy: D-Hold SHATTERS guard on all 3 bodies!
 	var gd_crush_ok := true
 	var gd_crush_errs: Array[String] = []
 	for bm in BODY_MORPH.BODY_ORDER:
@@ -297,10 +302,10 @@ func _run() -> void:
 		e.set_brain_mode(EnemyAIFighter.BrainMode.DUMMY_GUARD)
 		await _step(6)
 		_key(KEY_X, true)
-		await _step(26)
+		await _step(28)
 		_key(KEY_X, false)
 		var crushed := false
-		for _gc in 32:
+		for _gc in 36:
 			await _step(1)
 			if e._is_guard_crushed or e.state in [FighterBase.State.STUNNED, FighterBase.State.DOWNED]:
 				crushed = true
@@ -311,20 +316,23 @@ func _run() -> void:
 	_assert(bal_fu_ok and gd_crush_ok, "real_key_balanced_bounce_followup_and_guard_shatter_dhold", "fu=%s(%s) gc=%s(%s)" % [str(bal_fu_ok), "; ".join(bal_fu_errs), str(gd_crush_ok), "; ".join(gd_crush_errs)])
 
 	# ==========================================================================
-	# 3) REAL KEYBOARD C->X BRANCH (gaps 4f, 7f, 11f) + REAL X+C STANDING GUARD
+	# 3) STRICT REAL KEYBOARD CX_BRANCH (Agile/Heavy C->X, Balanced C->C->X) + STANDING X+C GUARD
 	# ==========================================================================
 	var cx_ok := true
 	var cx_errs: Array[String] = []
 	for bm in BODY_MORPH.BODY_ORDER:
 		for w in BODY_MORPH.WEAPON_ORDER:
-			for gap_f in [4, 8]:
-				await _reset_duel(p, e, bm, w, 1.45)
+			for gap_f in [6, 10]:
+				await _reset_duel(p, e, bm, w, 1.42)
 				await _tap(KEY_C, 2)
+				if bm == BODY_MORPH.BODY_BALANCED:
+					await _step(12)
+					await _tap(KEY_C, 2)
 				await _step(gap_f)
 				await _tap(KEY_X, 2)
 				var saw_cx := false
 				var saw_gd := false
-				for _f in 32:
+				for _f in 36:
 					await _step(1)
 					if p.state == FighterBase.State.ATTACK and str(p._active_move.get("id", "")) == "cx_branch":
 						saw_cx = true

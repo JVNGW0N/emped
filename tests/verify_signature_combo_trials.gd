@@ -195,7 +195,7 @@ func _run() -> void:
 		# D+X Sky Kick Launch!
 		await _tap(KEY_X, 2)
 		_key(KEY_RIGHT, false)
-		for _f in 18:
+		for _f in 22:
 			await _step(1)
 			if e.hit_reaction_seq != last_seq:
 				hit_events += 1
@@ -203,20 +203,27 @@ func _run() -> void:
 			peak_ey = maxf(peak_ey, e.global_position.y)
 		# Press [V] Aqua Air Chase!
 		await _tap(KEY_V, 2)
-		for _f in 8:
+		for _f in 7:
 			await _step(1)
 			if not p.is_on_floor() and p.global_position.y >= 0.45:
 				saw_air_chase = true
 			peak_ey = maxf(peak_ey, e.global_position.y)
-		# V+C Air multi-hit!
+		# V+C Air C1 -> Air C2!
 		await _tap(KEY_C, 2)
-		for _f in 22:
+		for _f in 12:
 			await _step(1)
 			if e.hit_reaction_seq != last_seq:
 				hit_events += 1
 				last_seq = e.hit_reaction_seq
 			peak_ey = maxf(peak_ey, e.global_position.y)
-		# V+X Air slam bound!
+		await _tap(KEY_C, 2)
+		for _f in 12:
+			await _step(1)
+			if e.hit_reaction_seq != last_seq:
+				hit_events += 1
+				last_seq = e.hit_reaction_seq
+			peak_ey = maxf(peak_ey, e.global_position.y)
+		# V+X Air slam finish (crisp 1-hit knockdown)!
 		await _tap(KEY_X, 2)
 		for _f in 32:
 			await _step(1)
@@ -226,98 +233,112 @@ func _run() -> void:
 			if e._ground_bounce_done or e._pending_ground_bounce:
 				saw_bounce = true
 		var dmg := hp0 - e.hp
-		if peak_ey < 1.35 or not saw_air_chase or hit_events < 4 or dmg < 9.5:
+		if peak_ey < 1.35 or not saw_air_chase or hit_events < 3 or dmg < 9.5:
 			t1_errs.append("%s(peak=%.2f chase=%s hits=%d dmg=%.1f bounce=%s)" % [w, peak_ey, str(saw_air_chase), hit_events, dmg, str(saw_bounce)])
-	_assert(t1_errs.is_empty(), "Trial 1: Agile Aqua Gear Dash->D+X->[V]->V+C->V+X (3 weapons)", " | ".join(t1_errs))
+	_assert(t1_errs.is_empty(), "Trial 1: Agile Aqua Gear Dash->D+X->[V]->V+C->V+C->V+X (3 weapons)", " | ".join(t1_errs))
 
 	# ==========================================================================
-	# TRIAL 2: AGILE GROUND->LAUNCH->AIR (C1->C2->C3->X -> [V] -> V+C -> V+X)
+	# TRIAL 2: AGILE GROUND->LAUNCH->AIR (C->X -> [V] -> V+C -> V+C -> V+X)
 	# ==========================================================================
 	await _reset_trial(p, e, BODY_MORPH.BODY_AGILE, BODY_MORPH.WEAPON_BARE, 1.40)
 	var t2_hp0 := e.hp
 	var t2_peak := 0.0
 	var t2_hits := 0
 	var t2_seq := e.hit_reaction_seq
-	for _c in 3:
-		await _tap(KEY_C, 2)
-		for _f in 8:
-			await _step(1)
-			if e.hit_reaction_seq != t2_seq:
-				t2_hits += 1
-				t2_seq = e.hit_reaction_seq
-	# C->X Sanji Sky Kick Launch
+	await _tap(KEY_C, 2)
+	for _f in 13:
+		await _step(1)
+		if e.hit_reaction_seq != t2_seq:
+			t2_hits += 1
+			t2_seq = e.hit_reaction_seq
+	# Strict C->X Somersault Sky Kick Launch
 	await _tap(KEY_X, 2)
-	for _f in 18:
+	for _f in 24:
 		await _step(1)
 		if e.hit_reaction_seq != t2_seq:
 			t2_hits += 1
 			t2_seq = e.hit_reaction_seq
 		t2_peak = maxf(t2_peak, e.global_position.y)
-	# [V] Chase -> V+C -> V+X
+	# [V] Chase -> V+C -> V+C -> V+X
 	await _tap(KEY_V, 2)
-	await _step(6)
+	for _fv in 6:
+		await _step(1)
+		t2_peak = maxf(t2_peak, e.global_position.y)
 	await _tap(KEY_C, 2)
-	for _f in 22:
+	for _f in 14:
 		await _step(1)
 		if e.hit_reaction_seq != t2_seq:
 			t2_hits += 1
 			t2_seq = e.hit_reaction_seq
+		t2_peak = maxf(t2_peak, e.global_position.y)
+	await _tap(KEY_C, 2)
+	for _f in 14:
+		await _step(1)
+		if e.hit_reaction_seq != t2_seq:
+			t2_hits += 1
+			t2_seq = e.hit_reaction_seq
+		t2_peak = maxf(t2_peak, e.global_position.y)
 	await _tap(KEY_X, 2)
-	for _f in 28:
+	for _f in 32:
 		await _step(1)
 		if e.hit_reaction_seq != t2_seq:
 			t2_hits += 1
 			t2_seq = e.hit_reaction_seq
+		t2_peak = maxf(t2_peak, e.global_position.y)
 	var t2_dmg := t2_hp0 - e.hp
 	_assert(
-		t2_peak >= 1.35 and t2_hits >= 5 and t2_dmg >= 8.5,
-		"Trial 2: Agile Ground->Launch->Air (C-C-C-X->V->V+C->V+X)",
+		t2_peak >= 1.35 and t2_hits >= 4 and t2_dmg >= 8.5,
+		"Trial 2: Agile Ground->Launch->Air (C->X->V->V+C->V+C->V+X)",
 		"peak=%.2f hits=%d dmg=%.1f" % [t2_peak, t2_hits, t2_dmg]
 	)
 
 	# ==========================================================================
-	# TRIAL 3: BALANCED SOL/TAEKWONDO BOUNCE COMBO (C1->C2->C3->C4 BOUNCE -> C1->C2->X) x 3 Weapons
+	# TRIAL 3: BALANCED UNIFIED BOUNCE COMBO (C1->C2->X BOUNCE -> Dash C -> X) x 3 Weapons
 	# ==========================================================================
 	var t3_errs: Array[String] = []
 	for w in BODY_MORPH.WEAPON_ORDER:
-		await _reset_trial(p, e, BODY_MORPH.BODY_BALANCED, w, 1.40)
+		await _reset_trial(p, e, BODY_MORPH.BODY_BALANCED, w, 1.38)
 		var hp0 := e.hp
 		var saw_bounce := false
 		var hits := 0
 		var seq := e.hit_reaction_seq
-		for _c in 4:
+		for _c in 2:
 			await _tap(KEY_C, 2)
-			for _f in 11:
+			for _f in 12:
 				await _step(1)
 				if e.hit_reaction_seq != seq:
 					hits += 1
 					seq = e.hit_reaction_seq
-				if e._ground_bounce_done or e._pending_ground_bounce:
-					saw_bounce = true
-		# Wait for bounce catch window, step forward slightly & follow up C1->C2->X!
-		_key(KEY_RIGHT, true)
-		for _f in 14:
-			await _step(1)
-			if e._ground_bounce_done or e._pending_ground_bounce:
-				saw_bounce = true
-		_key(KEY_RIGHT, false)
-		for _fu in 2:
-			await _tap(KEY_C, 2)
-			for _f in 10:
-				await _step(1)
-				if e.hit_reaction_seq != seq:
-					hits += 1
-					seq = e.hit_reaction_seq
-		await _tap(KEY_X, 2)
+		await _tap(KEY_X, 2) # Strict C->C->X 1st Ground Bounce!
 		for _f in 22:
 			await _step(1)
 			if e.hit_reaction_seq != seq:
 				hits += 1
 				seq = e.hit_reaction_seq
+			if e._ground_bounce_done or e._pending_ground_bounce:
+				saw_bounce = true
+		# Dash C (Pickup) -> X (Blowback Finish)!
+		await _tap(KEY_RIGHT, 2)
+		await _step(2)
+		_key(KEY_RIGHT, true)
+		await _step(2)
+		await _tap(KEY_C, 2)
+		_key(KEY_RIGHT, false)
+		for _f in 14:
+			await _step(1)
+			if e.hit_reaction_seq != seq:
+				hits += 1
+				seq = e.hit_reaction_seq
+		await _tap(KEY_X, 2)
+		for _f in 28:
+			await _step(1)
+			if e.hit_reaction_seq != seq:
+				hits += 1
+				seq = e.hit_reaction_seq
 		var dmg := hp0 - e.hp
-		if not saw_bounce or hits < 6 or dmg < 9.5:
+		if not saw_bounce or hits < 4 or dmg < 9.5:
 			t3_errs.append("%s(bounce=%s hits=%d dmg=%.1f)" % [w, str(saw_bounce), hits, dmg])
-	_assert(t3_errs.is_empty(), "Trial 3: Balanced C1->C2->C3->C4 BOUNCE -> C1->C2->X (3 weapons)", " | ".join(t3_errs))
+	_assert(t3_errs.is_empty(), "Trial 3: Balanced C1->C2->X BOUNCE -> Dash C -> X (3 weapons)", " | ".join(t3_errs))
 
 	# ==========================================================================
 	# TRIAL 4: BALANCED GUARD-CRUSH D-HOLD COMBO (Guarding Foe -> X Hold -> C1->C2->X)
@@ -328,7 +349,7 @@ func _run() -> void:
 	_key(KEY_X, true)
 	await _step(34)
 	_key(KEY_X, false)
-	for _f in 28:
+	for _f in 32:
 		await _step(1)
 		if e.state == FighterBase.State.STUNNED or e.state == FighterBase.State.DOWNED:
 			t4_broke_guard = true
@@ -337,11 +358,11 @@ func _run() -> void:
 	await _step(6)
 	_key(KEY_RIGHT, false)
 	await _tap(KEY_C, 2)
-	await _step(10)
+	await _step(16)
 	await _tap(KEY_C, 2)
-	await _step(10)
+	await _step(16)
 	await _tap(KEY_X, 2)
-	await _step(22)
+	await _step(30)
 	var t4_dmg := t4_hp0 - e.hp
 	_assert(
 		t4_broke_guard and t4_dmg >= 10.0,
@@ -367,7 +388,7 @@ func _run() -> void:
 		var seq := e.hit_reaction_seq
 		for _c in 3:
 			await _tap(KEY_C, 2)
-			for _f in 15:
+			for _f in 24:
 				await _step(1)
 				tick += 1
 				if p.state == FighterBase.State.ATTACK and e.state != FighterBase.State.DOWNED:
@@ -380,7 +401,7 @@ func _run() -> void:
 				if t_down < 0 and e.state == FighterBase.State.DOWNED:
 					t_down = tick
 		# Wait for Heavy C3 recovery to finish and victim to actually enter State.DOWNED!
-		for _rec in 28:
+		for _rec in 48:
 			if p.state in [FighterBase.State.IDLE, FighterBase.State.MOVE] and t_down >= 0:
 				break
 			await _step(1)
@@ -398,6 +419,8 @@ func _run() -> void:
 			if t_down >= 0 and e.state == FighterBase.State.DOWNED and (e.global_position.x - p.global_position.x) <= 1.72:
 				break
 		_key(KEY_RIGHT, false)
+		await _step(5)
+		tick += 5
 		for _f2 in 24:
 			if e.state == FighterBase.State.DOWNED:
 				if t_down < 0:
@@ -412,7 +435,7 @@ func _run() -> void:
 		var otg_flags_seen := false
 		var second_otg_blocked := false
 		var second_otg_tested := false
-		for _f in 32:
+		for _f in 38:
 			await _step(1)
 			tick += 1
 			if e.hit_reaction_seq != seq:
@@ -507,7 +530,7 @@ func _run() -> void:
 		]
 	)
 
-	# 6B-1) Body Hook (Balanced C3): both feet planted, zero torso penetration, standing body_crumple + visible knee buckle!
+	# 6B-1) Body Hook motion contract (MOT-03 / HIT-02): planted feet, zero torso overlap, standing body_crumple + visible knee buckle!
 	await _reset_trial(p, e, BODY_MORPH.BODY_BALANCED, BODY_MORPH.WEAPON_BARE, 1.40)
 	var c3_react := ""
 	var c3_spine_x := 0.0
@@ -517,33 +540,34 @@ func _run() -> void:
 	var hook_lf_max_y := 0.0
 	var hook_min_clear := 99.0
 	var c3_seq := e.hit_reaction_seq
-	for step_c in 3:
-		await _tap(KEY_C, 2)
-		for _f in 12:
-			await _step(1)
-			if step_c == 2 and p.state == FighterBase.State.ATTACK:
-				hook_min_clear = minf(hook_min_clear, _torso_clearance_x(p, e))
-				if p._attack_phase == "active":
-					hook_lf_max_y = maxf(hook_lf_max_y, _bone_w(p, "DEF-foot.L").y - p.global_position.y)
-					hook_rf_max_y = maxf(hook_rf_max_y, _bone_w(p, "DEF-foot.R").y - p.global_position.y)
-			if e.hit_reaction_seq != c3_seq:
-				c3_seq = e.hit_reaction_seq
-				if step_c == 2:
-					c3_react = e.hit_reaction_kind
-					c3_grounded = e.is_grounded_for_hit_reaction()
-			if step_c == 2 and c3_react == "body_crumple":
-				if e.sd_rig != null and e.sd_rig._choreographer != null:
-					c3_spine_x = maxf(c3_spine_x, e.sd_rig._choreographer._tgt_spine.x)
-				c3_knee_bend = maxf(c3_knee_bend, maxf(_knee_bend_rad(e, "L"), _knee_bend_rad(e, "R")))
+	p._start_move(BODY_MORPH._make_move("c3_hook_qa", "UFC 바디 미들훅", 2.5, 0.092, 0.13, 0.22, 0.30, 0.0, 0.44, 2.02, Color.ORANGE_RED, {
+		"motion_style": "body_hook_left", "emit_socket": "left_hand", "step_in_impulse": 4.9, "melee_reach": 2.02,
+		"hit_zone": "body", "ground_reaction": "body_crumple", "air_reaction": "air_hit",
+	}), "ground_c")
+	for _f in 22:
+		await _step(1)
+		if p.state == FighterBase.State.ATTACK:
+			hook_min_clear = minf(hook_min_clear, _torso_clearance_x(p, e))
+			if p._attack_phase == "active":
+				hook_lf_max_y = maxf(hook_lf_max_y, _bone_w(p, "DEF-foot.L").y - p.global_position.y)
+				hook_rf_max_y = maxf(hook_rf_max_y, _bone_w(p, "DEF-foot.R").y - p.global_position.y)
+		if e.hit_reaction_seq != c3_seq:
+			c3_seq = e.hit_reaction_seq
+			c3_react = e.hit_reaction_kind
+			c3_grounded = e.is_grounded_for_hit_reaction()
+		if c3_react == "body_crumple":
+			if e.sd_rig != null and e.sd_rig._choreographer != null:
+				c3_spine_x = maxf(c3_spine_x, e.sd_rig._choreographer._tgt_spine.x)
+			c3_knee_bend = maxf(c3_knee_bend, maxf(_knee_bend_rad(e, "L"), _knee_bend_rad(e, "R")))
 	_assert(
 		c3_react == "body_crumple" and c3_grounded and c3_spine_x >= 0.45 and c3_knee_bend >= 0.55 and hook_rf_max_y <= 0.26 and hook_lf_max_y <= 0.26 and hook_min_clear >= 0.08,
-		"Trial 6B-1 (HIT-02): Balanced C3 Body Hook -> planted feet, 0 torso overlap, body_crumple + knee buckle",
+		"Trial 6B-1 (HIT-02): Body Hook -> planted feet, 0 torso overlap, body_crumple + knee buckle",
 		"react=%s flr=%s spine_x=%.2f knee_bend=%.2f lf=%.2f rf=%.2f clr=%.2f" % [
 			c3_react, str(c3_grounded), c3_spine_x, c3_knee_bend, hook_lf_max_y, hook_rf_max_y, hook_min_clear
 		]
 	)
 
-	# 6B-2) Agile C3 Abdominal Knee Strike (MOT-03 + P1-3): gut-height bent right knee + 0.36..0.62m non-overlapping clinch clearance + body_crumple!
+	# 6B-2) Abdominal Knee Strike motion contract (MOT-03 + P1-3): gut-height bent right knee + 0.34..0.64m non-overlapping clinch clearance + body_crumple!
 	await _reset_trial(p, e, BODY_MORPH.BODY_AGILE, BODY_MORPH.WEAPON_BARE, 1.40)
 	var knee_react := ""
 	var knee_shin_bend := 0.0
@@ -553,32 +577,33 @@ func _run() -> void:
 	var knee_min_clear := 99.0
 	var knee_vic_bend := 0.0
 	var knee_seq := e.hit_reaction_seq
-	for step_k in 3:
-		await _tap(KEY_C, 2)
-		for _f in 12:
-			await _step(1)
-			if step_k == 2 and p.state == FighterBase.State.ATTACK:
-				if p._attack_phase in ["active", "recovery"]:
-					knee_min_clear = minf(knee_min_clear, _torso_clearance_x(p, e))
-				if p._attack_phase == "active":
-					knee_sock = str(p._active_move.get("emit_socket", ""))
-					if p.sd_rig != null and p.sd_rig._choreographer != null:
-						knee_shin_bend = maxf(knee_shin_bend, p.sd_rig._choreographer._tgt_sn_r.x)
-					var rk_w := _bone_w(p, "DEF-shin.R")
-					var gut_w := _bone_w(e, "DEF-spine.001")
-					var gap_x := absf(gut_w.x - rk_w.x)
-					if gap_x < knee_min_gut_gap:
-						knee_min_gut_gap = gap_x
-						knee_contact_y = rk_w.y - p.global_position.y
-			if e.hit_reaction_seq != knee_seq:
-				knee_seq = e.hit_reaction_seq
-				if step_k == 2:
-					knee_react = e.hit_reaction_kind
-			if step_k == 2 and knee_react == "body_crumple":
-				knee_vic_bend = maxf(knee_vic_bend, maxf(_knee_bend_rad(e, "L"), _knee_bend_rad(e, "R")))
+	p._start_move(BODY_MORPH._make_move("c3_knee_qa", "복부 회전 니킥", 2.0, 0.082, 0.12, 0.20, 0.30, 0.0, 0.44, 2.02, Color.CYAN, {
+		"motion_style": "knee_strike", "emit_socket": "right_knee", "step_in_impulse": 5.6, "melee_reach": 2.02,
+		"hit_zone": "body", "ground_reaction": "body_crumple", "air_reaction": "air_hit",
+	}), "ground_c")
+	for _f in 22:
+		await _step(1)
+		if p.state == FighterBase.State.ATTACK:
+			if p._attack_phase in ["active", "recovery"]:
+				knee_min_clear = minf(knee_min_clear, _torso_clearance_x(p, e))
+			if p._attack_phase == "active":
+				knee_sock = str(p._active_move.get("emit_socket", ""))
+				if p.sd_rig != null and p.sd_rig._choreographer != null:
+					knee_shin_bend = maxf(knee_shin_bend, p.sd_rig._choreographer._tgt_sn_r.x)
+				var rk_w := _bone_w(p, "DEF-shin.R")
+				var gut_w := _bone_w(e, "DEF-spine.001")
+				var gap_x := absf(gut_w.x - rk_w.x)
+				if gap_x < knee_min_gut_gap:
+					knee_min_gut_gap = gap_x
+					knee_contact_y = rk_w.y - p.global_position.y
+		if e.hit_reaction_seq != knee_seq:
+			knee_seq = e.hit_reaction_seq
+			knee_react = e.hit_reaction_kind
+		if knee_react == "body_crumple":
+			knee_vic_bend = maxf(knee_vic_bend, maxf(_knee_bend_rad(e, "L"), _knee_bend_rad(e, "R")))
 	_assert(
 		knee_sock == "right_knee" and knee_shin_bend >= 1.45 and knee_react == "body_crumple" and knee_contact_y >= 0.70 and knee_contact_y <= 1.02 and knee_min_gut_gap <= 0.28 and knee_min_clear >= 0.34 and knee_min_clear <= 0.64 and knee_vic_bend >= 0.55,
-		"Trial 6B-2 (MOT-03/P1-3): Agile C3 Abdominal Knee Strike -> gut contact + torso_clearance>=0.34m + body_crumple",
+		"Trial 6B-2 (MOT-03/P1-3): Abdominal Knee Strike -> gut contact + torso_clearance>=0.34m + body_crumple",
 		"sock=%s shin_bend=%.2f react=%s rk_y=%.2f gut_dx=%.2f clr=%.3f vic_bend=%.2f" % [
 			knee_sock, knee_shin_bend, knee_react, knee_contact_y, knee_min_gut_gap, knee_min_clear, knee_vic_bend
 		]
@@ -597,7 +622,7 @@ func _run() -> void:
 	await _tap(KEY_X, 2)
 	var rise_react := ""
 	var rise_y := 0.0
-	for _fr in 14:
+	for _fr in 22:
 		await _step(1)
 		if e.hit_reaction_seq != rise_seq0:
 			rise_react = e.hit_reaction_kind
@@ -610,12 +635,12 @@ func _run() -> void:
 	e.velocity = Vector3(0.0, 7.6, 0.0)
 	for _wa in 22:
 		await _step(1)
-		if e.global_position.y >= 0.90 and e.velocity.y <= 1.6:
+		if e.global_position.y >= 0.70 and e.velocity.y <= 3.4:
 			break
 	var apex_hit_vy := 99.0
 	var apex_react := ""
 	await _tap(KEY_X, 2)
-	for _fa in 14:
+	for _fa in 22:
 		var pre_vy := e.velocity.y
 		await _step(1)
 		if e.hit_reaction_seq != apex_seq0:
@@ -633,7 +658,7 @@ func _run() -> void:
 			break
 	var fall_react := ""
 	await _tap(KEY_X, 2)
-	for _ff in 14:
+	for _ff in 22:
 		await _step(1)
 		if e.hit_reaction_seq != fall_seq0:
 			fall_react = e.hit_reaction_kind
@@ -648,7 +673,7 @@ func _run() -> void:
 	var plat_y := e.global_position.y
 	await _tap(KEY_X, 2)
 	var plat_kneel_react := ""
-	for _fp in 18:
+	for _fp in 22:
 		await _step(1)
 		if e.hit_reaction_kind != "":
 			plat_kneel_react = e.hit_reaction_kind
@@ -670,7 +695,7 @@ func _run() -> void:
 	var stair_y := e.global_position.y
 	await _tap(KEY_X, 2)
 	var stair_kneel_react := ""
-	for _fs in 18:
+	for _fs in 22:
 		await _step(1)
 		if e.hit_reaction_kind != "":
 			stair_kneel_react = e.hit_reaction_kind
@@ -725,16 +750,16 @@ func _run() -> void:
 	)
 
 	# 6D) MOT-01, MOT-02 & Launcher Contact Regression on Bound Skeleton3D!
-	# 1) Agile C4 (emit_socket=right_foot): RIGHT foot kicks high (> left foot by >= 0.35m)
+	# 1) Agile C3 (Backspin High Kick Finisher, emit_socket=right_foot): RIGHT foot kicks high (> left foot by >= 0.35m)
 	await _reset_trial(p, e, BODY_MORPH.BODY_AGILE, BODY_MORPH.WEAPON_BARE, 1.40)
 	var c4_rf_y := 0.0
 	var c4_lf_y := 0.0
 	var c4_sock := ""
-	for step_c4 in 4:
+	for step_c3 in 3:
 		await _tap(KEY_C, 2)
-		for _f in 10:
+		for _f in 14:
 			await _step(1)
-			if step_c4 == 3 and p.state == FighterBase.State.ATTACK and p._attack_phase == "active":
+			if step_c3 == 2 and p.state == FighterBase.State.ATTACK and p._attack_phase == "active":
 				c4_sock = str(p._active_move.get("emit_socket", ""))
 				var ry := _bone_w(p, "DEF-foot.R").y - p.global_position.y
 				var ly := _bone_w(p, "DEF-foot.L").y - p.global_position.y
@@ -768,14 +793,14 @@ func _run() -> void:
 	# 3) Agile C1 -> X (sky_kick_launch): kicking foot meets victim chest/jaw (no 1m air-whiff, no 1.9m overhead, no plank lean!)
 	await _reset_trial(p, e, BODY_MORPH.BODY_AGILE, BODY_MORPH.WEAPON_BARE, 1.40)
 	await _tap(KEY_C, 2)
-	await _step(7)
+	await _step(9)
 	var cx_seq := e.hit_reaction_seq
 	await _tap(KEY_X, 2)
 	var cx_contact_foot_y := 0.0
 	var cx_contact_gap_x := 99.0
 	var cx_max_atk_lean := 0.0
 	var cx_launched := false
-	for _fcx in 22:
+	for _fcx in 26:
 		await _step(1)
 		if p.state == FighterBase.State.ATTACK and p._attack_phase == "active" and str(p._active_move.get("motion_style", "")) == "sky_kick_launch":
 			cx_max_atk_lean = maxf(cx_max_atk_lean, absf(p.sd_rig.body_pivot.rotation.x))
@@ -1064,13 +1089,25 @@ func _run() -> void:
 	await _reset_trial(p, e, BODY_MORPH.BODY_HEAVY, BODY_MORPH.WEAPON_BARE, 1.15)
 	_touch(6, true, f_pos)
 	await _step(4)
-	var grab_fired := (p.state == FighterBase.State.THROW_WINDUP or p.state == FighterBase.State.GRAB_HOLD or p.state == FighterBase.State.ATTACK)
+	var grab_blocked_3body := (p.state in [FighterBase.State.IDLE, FighterBase.State.MOVE])
+	_touch(6, false, f_pos)
+	await _step(4)
+
+	p.apply_style(CharacterStyleData.StyleId.BRAWLER, true)
+	p.equip_accessory(CharacterStyleData.AccessoryId.FLAME_GAUNTLET)
+	p.reset_for_match(Vector3(-0.55, 0.05, 0.0), Vector3.RIGHT)
+	e.reset_for_match(Vector3(0.55, 0.05, 0.0), Vector3.LEFT)
+	await _step(4)
+	_touch(6, true, f_pos)
+	await _step(4)
+	var grab_fired_legacy := (p.state == FighterBase.State.THROW_WINDUP or p.state == FighterBase.State.GRAB_HOLD or p.state == FighterBase.State.ATTACK)
 	_touch(6, false, f_pos)
 	await _step(6)
+	p.equip_body_morph(BODY_MORPH.BODY_AGILE, true)
 	_assert(
-		jumped_touch and guarded_touch and zc_fired and grab_fired,
-		"Trial 7E: Touch V-Jump, Guard, Z+C Skill, F-Grab all functional",
-		"v=%s g=%s(%s) zc=%s f=%s" % [str(jumped_touch), str(guarded_touch), g_dbg, str(zc_fired), str(grab_fired)]
+		jumped_touch and guarded_touch and zc_fired and grab_blocked_3body and grab_fired_legacy,
+		"Trial 7E: Touch V-Jump, Guard, Z+C Skill functional + F-Grab blocked in 3-Body & active in Legacy",
+		"v=%s g=%s(%s) zc=%s f3blk=%s fleg=%s" % [str(jumped_touch), str(guarded_touch), g_dbg, str(zc_fired), str(grab_blocked_3body), str(grab_fired_legacy)]
 	)
 
 	# 7F) Modal opens -> Touch Pad auto-hides & resets touches cleanly

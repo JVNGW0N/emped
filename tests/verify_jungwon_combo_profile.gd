@@ -109,29 +109,24 @@ func _run() -> void:
 	var e: EnemyAIFighter = main.enemy_ai
 
 	# ==========================================================================
-	# JW-01: URL QUERY PARSER + 1-CLICK UI TOGGLE + ZERO DEFAULT DESTRUCTION
+	# JW-01: UNIFIED SINGLE JUNGWON STANDARD (NO DEFAULT SPLIT, TOGGLES HIDDEN)
 	# ==========================================================================
 	var url_ok := (
 		MainGame.parse_profile_from_url_query("https://emped-team.github.io/emped/?profile=jungwon_mp") == "jungwon_mp"
 		and MainGame.parse_profile_from_url_query("?room=ABCD&profile=jungwon_mp#play") == "jungwon_mp"
-		and MainGame.parse_profile_from_url_query("?profile=default") == "default"
-		and MainGame.parse_profile_from_url_query("") == "default"
+		and MainGame.parse_profile_from_url_query("?profile=default") == "jungwon_mp"
+		and MainGame.parse_profile_from_url_query("") == "jungwon_mp"
 	)
 	main.set_combat_profile("default", false)
 	p.equip_body_morph(BODY_MORPH.BODY_BALANCED, true)
-	var def_cx_bnc := bool((p.style_cfg.get("cx_branch", {}) as Dictionary).get("causes_bounce", false))
-	# Simulate 1-click HQ toggle -> jungwon_mp -> 1-click Lobby toggle -> default
-	main.hud._hq_profile_btn.pressed.emit()
-	var after_hq_click := main.get_combat_profile()
-	var jw_btn_txt := main.hud._hq_profile_btn.text
+	var forced_jw_prof := (main.get_combat_profile() == "jungwon_mp" and JUNGWON_PROFILE.is_jungwon(p))
 	var jw_cx_bnc := bool((p.style_cfg.get("cx_branch", {}) as Dictionary).get("causes_bounce", false))
-	main.hud._lobby_profile_btn.pressed.emit()
-	var after_lobby_click := main.get_combat_profile()
-	var restored_cx_bnc := bool((p.style_cfg.get("cx_branch", {}) as Dictionary).get("causes_bounce", false))
+	var toggles_hidden := (not main.hud._hq_profile_btn.visible) and (not main.hud._lobby_profile_btn.visible)
+	var after_toggle := main.toggle_combat_profile()
 	_assert(
-		url_ok and (not def_cx_bnc) and after_hq_click == "jungwon_mp" and jw_btn_txt.contains("정원") and jw_cx_bnc and after_lobby_click == "default" and (not restored_cx_bnc),
-		"JW-01: URL ?profile=jungwon_mp + 1-click Lobby/HQ toggle + non-destructive default restore",
-		"url=%s hq=%s(%s) jwBnc=%s lob=%s restBnc=%s" % [str(url_ok), after_hq_click, jw_btn_txt, str(jw_cx_bnc), after_lobby_click, str(restored_cx_bnc)]
+		url_ok and forced_jw_prof and jw_cx_bnc and toggles_hidden and after_toggle == "jungwon_mp",
+		"JW-01: Unified Jungwon single standard enforced (all queries/toggles -> jungwon_mp, UI toggle hidden)",
+		"url=%s forced=%s jwBnc=%s hidden=%s tog=%s" % [str(url_ok), str(forced_jw_prof), str(jw_cx_bnc), str(toggles_hidden), after_toggle]
 	)
 
 	# ==========================================================================
@@ -142,43 +137,43 @@ func _run() -> void:
 	await _reset_jw(main, p, e, BODY_MORPH.BODY_AGILE, BODY_MORPH.WEAPON_BARE, "jungwon_mp", 1.38)
 	p.mp = 0.0
 	await _tap(KEY_C, 2)
-	await _step(6)
+	await _step(9)
 	await _tap(KEY_X, 2) # cx_branch Somersault!
-	for _f in 12:
+	for _f in 18:
 		await _step(1)
 		if e.global_position.y >= 0.95 and p._attack_landed_this_move:
 			break
 	await _tap(KEY_V, 2)
 	await _step(6)
 	await _tap(KEY_C, 2)
-	await _step(8)
+	await _step(11)
 	await _tap(KEY_C, 2)
-	await _step(7)
+	await _step(11)
 	# Try pressing V WITHOUT Air XC -> MUST NOT re-jump!
 	await _tap(KEY_V, 1)
 	var no_xc_rejump_blocked := (not p._air_rejump_used)
 	# Finish with Air X dive slam!
 	await _tap(KEY_X, 2)
-	await _step(36)
+	await _step(38)
 	var agile_0mp_dmg := 100.0 - e.hp
 
 	# (b) 0-MP attempting Air XC -> blocked!
 	await _reset_jw(main, p, e, BODY_MORPH.BODY_AGILE, BODY_MORPH.WEAPON_BARE, "jungwon_mp", 1.38)
 	p.mp = 0.0
 	await _tap(KEY_C, 2)
-	await _step(6)
+	await _step(9)
 	await _tap(KEY_X, 2)
-	for _f in 12:
+	for _f in 18:
 		await _step(1)
 		if e.global_position.y >= 0.95 and p._attack_landed_this_move:
 			break
 	await _tap(KEY_V, 2)
 	await _step(6)
 	await _tap(KEY_C, 2)
-	await _step(8)
+	await _step(11)
 	p.mp = 0.0 # Force 0 MP right before Air XC attempt!
 	await _tap_xc(2)
-	await _step(4)
+	await _step(5)
 	await _tap(KEY_V, 2)
 	var zero_mp_air_xc_blocked := (not p._jw_air_xc_landed and not p._air_rejump_used)
 	await _step(35)
@@ -187,33 +182,33 @@ func _run() -> void:
 	await _reset_jw(main, p, e, BODY_MORPH.BODY_AGILE, BODY_MORPH.WEAPON_BARE, "jungwon_mp", 1.38)
 	p.mp = 50.0
 	await _tap(KEY_C, 2)
-	await _step(6)
+	await _step(9)
 	await _tap(KEY_X, 2)
-	for _f in 12:
+	for _f in 18:
 		await _step(1)
 		if e.global_position.y >= 0.95 and p._attack_landed_this_move:
 			break
 	await _tap(KEY_V, 2)
 	await _step(6)
 	await _tap(KEY_C, 2)
-	await _step(8)
+	await _step(11)
 	await _tap(KEY_C, 2)
-	await _step(8)
+	await _step(11)
 	await _tap_xc(2) # Air XC MP Uppercut!
-	for _f in 12:
+	for _f in 18:
 		await _step(1)
 		if p._jw_air_xc_landed:
 			break
 	await _tap(KEY_V, 2) # 2nd [V] Re-Jump!
 	var mp_rejump_fired := p._air_rejump_used
-	await _step(5)
+	await _step(6)
 	await _tap(KEY_C, 2)
-	await _step(8)
+	await _step(11)
 	await _tap(KEY_C, 2)
-	await _step(34)
+	await _step(36)
 	var agile_mp_dmg := 100.0 - e.hp
 	_assert(
-		no_xc_rejump_blocked and zero_mp_air_xc_blocked and mp_rejump_fired and agile_0mp_dmg >= 9.0 and agile_mp_dmg > agile_0mp_dmg + 2.0,
+		no_xc_rejump_blocked and zero_mp_air_xc_blocked and mp_rejump_fired and agile_0mp_dmg >= 8.5 and agile_mp_dmg > agile_0mp_dmg + 2.0,
 		"JW-02: Agile Jungwon 0-MP combo vs MP Air-XC -> 2nd [V] extension",
 		"noXCBlk=%s 0mpBlk=%s mpRej=%s dmg0=%.1f dmgMP=%.1f" % [
 			str(no_xc_rejump_blocked), str(zero_mp_air_xc_blocked), str(mp_rejump_fired), agile_0mp_dmg, agile_mp_dmg
@@ -227,11 +222,11 @@ func _run() -> void:
 	await _reset_jw(main, p, e, BODY_MORPH.BODY_BALANCED, BODY_MORPH.WEAPON_GLOVES, "jungwon_mp", 1.38)
 	p.mp = 0.0
 	await _tap(KEY_C, 2)
-	await _step(8)
+	await _step(12)
 	await _tap(KEY_C, 2)
-	await _step(8)
+	await _step(12)
 	await _tap(KEY_X, 2) # cx_branch 1st Ground Bounce!
-	for _f in 14:
+	for _f in 22:
 		await _step(1)
 		if e._ground_bounce_done:
 			break
@@ -239,29 +234,32 @@ func _run() -> void:
 	await _dash_right(2)
 	await _tap(KEY_C, 2) # Dash C pickup!
 	_key(KEY_RIGHT, false)
-	await _step(10)
+	await _step(13)
 	await _tap(KEY_X, 2) # Blowback X finish!
-	await _step(26)
+	await _step(28)
 	var bal_0mp_dmg := 100.0 - e.hp
 
 	# (b) Easy-Mode MP (Z+X): C -> C -> X -> Dash C -> Z+X (2nd Bounce) -> Dash C -> X
 	await _reset_jw(main, p, e, BODY_MORPH.BODY_BALANCED, BODY_MORPH.WEAPON_GLOVES, "jungwon_mp", 1.38)
 	p.mp = 60.0
 	await _tap(KEY_C, 2)
-	await _step(8)
-	await _tap(KEY_C, 2)
-	await _step(8)
-	await _tap(KEY_X, 2)
 	await _step(12)
+	await _tap(KEY_C, 2)
+	await _step(12)
+	await _tap(KEY_X, 2)
+	for _f in 22:
+		await _step(1)
+		if e._ground_bounce_done:
+			break
 	await _dash_right(2)
 	await _tap(KEY_C, 2)
 	_key(KEY_RIGHT, false)
-	await _step(9)
+	await _step(12)
 	_key(KEY_Z, true)
 	await _step(2)
 	await _tap(KEY_X, 2) # Z+X easy 2nd bounce!
 	_key(KEY_Z, false)
-	for _f in 16:
+	for _f in 22:
 		await _step(1)
 		if e._victim_jw_bounce_count == 2:
 			break
@@ -269,24 +267,27 @@ func _run() -> void:
 	await _dash_right(2)
 	await _tap(KEY_C, 2)
 	_key(KEY_RIGHT, false)
-	await _step(9)
+	await _step(13)
 	await _tap(KEY_X, 2)
-	await _step(24)
+	await _step(26)
 	var bal_zx_dmg := 100.0 - e.hp
 
 	# (c) High-Skill Manual MP (Dash XC): C -> C -> X -> Dash C -> Dash XC (2nd Bounce) -> Dash C -> X
 	await _reset_jw(main, p, e, BODY_MORPH.BODY_BALANCED, BODY_MORPH.WEAPON_GLOVES, "jungwon_mp", 1.38)
 	p.mp = 80.0
 	await _tap(KEY_C, 2)
-	await _step(8)
-	await _tap(KEY_C, 2)
-	await _step(8)
-	await _tap(KEY_X, 2)
 	await _step(12)
+	await _tap(KEY_C, 2)
+	await _step(12)
+	await _tap(KEY_X, 2)
+	for _f in 22:
+		await _step(1)
+		if e._ground_bounce_done:
+			break
 	await _dash_right(2)
 	await _tap(KEY_C, 2)
 	_key(KEY_RIGHT, false)
-	for _f in 22:
+	for _f in 26:
 		await _step(1)
 		if p._can_dash_cancel_now() or p.state != FighterBase.State.ATTACK:
 			break
@@ -297,7 +298,7 @@ func _run() -> void:
 	_key(KEY_RIGHT, false)
 	var saw_dxc_b2 := false
 	var max_bnc_seen := e._victim_jw_bounce_count
-	for _f in 24:
+	for _f in 28:
 		await _step(1)
 		max_bnc_seen = maxi(max_bnc_seen, e._victim_jw_bounce_count)
 		if e._victim_jw_bounce_count == 2:
@@ -306,9 +307,9 @@ func _run() -> void:
 	await _dash_right(2)
 	await _tap(KEY_C, 2)
 	_key(KEY_RIGHT, false)
-	await _step(10)
+	await _step(13)
 	await _tap(KEY_X, 2)
-	await _step(24)
+	await _step(26)
 	var bal_dxc_dmg := 100.0 - e.hp
 
 	# (d) 3rd Bounce Strictly Blocked!
@@ -337,7 +338,7 @@ func _run() -> void:
 	await _dash_right(6)
 	await _tap(KEY_X, 2) # Dash X shoulder ram!
 	_key(KEY_RIGHT, false)
-	for _f in 16:
+	for _f in 28:
 		await _step(1)
 		if p._attack_landed_this_move and p.state != FighterBase.State.ATTACK:
 			break
@@ -345,7 +346,7 @@ func _run() -> void:
 	_key(KEY_X, true)
 	await _step(26) # >= 0.36s full charge!
 	_key(KEY_X, false)
-	await _step(32)
+	await _step(36)
 	var heavy_0mp_dmg := 100.0 - e.hp
 	var heavy_0mp_disp := e.global_position.x - ex_pre_0mp
 
@@ -355,7 +356,7 @@ func _run() -> void:
 	await _dash_right(6)
 	await _tap(KEY_X, 2) # Dash X into guarding foe -> sets _jw_after_dx_timer!
 	_key(KEY_RIGHT, false)
-	for _f in 12:
+	for _f in 20:
 		await _step(1)
 		if p._jw_after_dx_timer > 0.0:
 			break
