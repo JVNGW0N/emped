@@ -142,12 +142,13 @@
 
 ## 7. CEO 교육개발 본부 · AX 자문 · 논문 랩 (`docs/knowledge/` · `docs/ax/`)
 
-- 핵심 정본 바로가기: [CEO_GAMEDEV_HANJUM_SERIES.md](knowledge/CEO_GAMEDEV_HANJUM_SERIES.md) · [AX_TO_CEO_BRIEFING_BRIDGE.md](ax/AX_TO_CEO_BRIEFING_BRIDGE.md)
+- 핵심 정본 바로가기: [CEO_GAMEDEV_HANJUM_SERIES.md](knowledge/CEO_GAMEDEV_HANJUM_SERIES.md) · [AX_TO_CEO_BRIEFING_BRIDGE.md](ax/AX_TO_CEO_BRIEFING_BRIDGE.md) · [AX_SKILL_SCOUT_CATALOG.md](ax/AX_SKILL_SCOUT_CATALOG.md)
 
 | 경로 (상대경로) | 상태 | 소유 부서 | 상위 정본 / 비고 |
 | :--- | :--- | :--- | :--- |
 | `docs/knowledge/CEO_GAMEDEV_HANJUM_SERIES.md` | `CANONICAL_MASTER` | `#13 CEO 지식 도우미` · `[EDU-1]` | 비전공 공동대표 2인용 「오늘의 한줌」 게임개발 상식 연재 정본 원장 |
 | `docs/ax/AX_TO_CEO_BRIEFING_BRIDGE.md` | `CANONICAL_MASTER` | `[AX Team]` · `[EDU-3]` · `#13 CEO 지식 도우미` | 외부 자문 `[AX Team]` ↔ `#13 CEO 지식 도우미` 4자 공식 브리핑 브릿지 정본 |
+| `docs/ax/AX_SKILL_SCOUT_CATALOG.md` | `CANONICAL_MASTER` | `[AX-SCOUT]` · `[AX Team]` · `#0 총괄디렉터` | GitHub 오픈소스 스킬 상시 탐방·보안/텔레메트리 검수·17개 부서 핀포인트 배치 정본 카탈로그 (`2026-12-03` CEO `2136` 지시 신설) |
 | `docs/knowledge/gamedev/CURRICULUM_6STEP_ROADMAP.md` | `SUPPORTING_SPEC` | `[EDU-1] 게임개발 커리큘럼팀` | 상위: `docs/knowledge/CEO_GAMEDEV_HANJUM_SERIES.md` (Step 1→6 게임개발 스토리 커리큘럼 가이드) |
 | `docs/knowledge/ai-harness/AGENT_HARNESS_TRENDS_2026_AND_EMPED_PROPOSAL.md` | `SUPPORTING_SPEC` | `[EDU-2] AI 실무·에이전트 하네스팀` | 상위: `docs/ax/AX_TO_CEO_BRIEFING_BRIDGE.md` (2026 에이전트 하네싱 최신 트렌드 리서치 & 도입 제안) |
 | `docs/ax/papers/FOUNDATIONAL_PAPERS_CURRICULUM.md` | `SUPPORTING_SPEC` | `[EDU-3] AX Paper Lab` | 상위: `docs/ax/AX_TO_CEO_BRIEFING_BRIDGE.md` (AI·게임공학 2대 거물급 논문 계보 & 실제 Figure 주석 카탈로그) |
@@ -172,4 +173,5 @@
 
 ## 9. 변경 이력 (Changelog)
 
+- **`2026-12-03` (`v1.1` 갱신):** 대표님 `2136` 지시(`2026-12-03_2136_ax_scout_github_skill_team_and_youtube_winners.md`)에 따라 `[AX-SCOUT]` 상설 GitHub 스킬 탐방·보안/텔레메트리 검수·17개 부서 핀포인트 배치 단일 정본 `docs/ax/AX_SKILL_SCOUT_CATALOG.md`를 `§7`에 `CANONICAL_MASTER`로 신규 등재(총 68건). `.agents/skills/` 순수 Markdown 4종(`blender-skills`, `frontend-design`, `logo-design-skill`, `ponytail`) 신규 탑재 및 기탑재 7종 통합 완료.
 - **`2026-12-03` (`v1.0` 신설):** 대표님 P0 구조 혁신 지시(`2026-12-03_1709_doc_guardian_registry_anti_fragmentation.md`)에 따라 `docs/` 전수 65개 기존 문서 + 본 원장(`docs/DOCS_REGISTRY.md`) + 폐지 금지 경로 1개(`docs/marketing/CAFE_ORGANIC_DRAFTS.md`) 총 67건 등재. `REWARD_UPGRADE_BM_DESIGN.md` 및 `ULTRA_SYNC_REPORT.md`를 `DEPRECATED`로 공식 격리하고 `tools/doc_guardian.py` 자동 감시 게이트와 연동 완료.
