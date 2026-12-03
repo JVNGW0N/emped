@@ -621,6 +621,66 @@ func _run_all() -> void:
 		"violations=%d/19 [%s]" % [p9_violations.size(), ", ".join(p9_violations)]
 	)
 
+	# ------------------------------------------------------------------
+	# 10) Defender Agency (HIT_TAKEN_MP_GAIN=3.5, VV Escape -28 MP) & 3-Way Combo Scaling
+	# ------------------------------------------------------------------
+	var p10_const_ok := (
+		is_equal_approx(FighterBase.HIT_TAKEN_MP_GAIN, 3.5)
+		and is_equal_approx(FighterBase.GUARD_TAKEN_MP_GAIN, 0.0)
+		and is_equal_approx(FighterBase.COMBO_ESCAPE_MP_COST, 28.0)
+		and is_equal_approx(FighterBase.COMBO_ESCAPE_COOLDOWN, 8.0)
+		and FighterBase.COMBO_ESCAPE_MIN_HITS == 3
+		and is_equal_approx(FighterBase.COMBO_MAX_DAMAGE_NO_MP, 28.0)
+		and is_equal_approx(FighterBase.COMBO_MAX_DAMAGE_WITH_MP, 35.0)
+		and is_equal_approx(FighterBase.COMBO_MAX_DAMAGE_WITH_ULT, 42.0)
+	)
+	player.equip_body_morph("body_balanced", true)
+	enemy.equip_body_morph("body_balanced", true)
+	player.training_infinite_mp = false
+	enemy.training_infinite_mp = false
+	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)
+	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
+	enemy.max_hp = 100.0
+	enemy.hp = 100.0
+	enemy.mp = 0.0
+	await _step(3)
+	for _s in 11:
+		enemy.receive_hit(player, 5.6, Vector3.RIGHT, 2.0, 5.5, 0.85, Color.ORANGE)
+		if enemy._victim_ips_kd_forced:
+			break
+	var p10_dealt := 100.0 - enemy.hp
+	var p10_def_mp := enemy.mp
+	var p10_cap_ok := (p10_dealt <= 28.05 and p10_dealt >= 16.0 and enemy._victim_ips_kd_forced and p10_def_mp >= 14.0)
+
+	# VV Escape mid-combo preserves >= 60% HP and consumes 28 MP cleanly!
+	enemy.reset_for_match(Vector3(0.7, 0.05, 0.0), Vector3.LEFT)
+	enemy.max_hp = 100.0
+	enemy.hp = 100.0
+	enemy.mp = 20.0
+	await _step(2)
+	for _h in 3:
+		enemy.receive_hit(player, 4.0, Vector3.RIGHT, 1.5, 7.2, 0.88, Color.CYAN)
+	await _step(2)
+	var pre_esc_mp := enemy.mp # 20.0 + 3 * 3.5 = 30.5 >= 28.0
+	enemy.try_jump()
+	await _step(2)
+	enemy.try_jump()
+	var p10_esc_ok := (
+		enemy.state != FighterBase.State.STUNNED
+		and enemy.hp >= 60.0
+		and is_equal_approx(enemy.mp, pre_esc_mp - 28.0)
+		and enemy._combo_escape_cd > 7.5
+		and enemy.invincible_timer >= 0.40
+	)
+	_assert(
+		p10_const_ok and p10_cap_ok and p10_esc_ok,
+		"pillar10_defender_agency_mp_escape_and_3way_scaling",
+		"const=%s cap=%s(dealt=%.1f,mp=%.1f,kd=%s) esc=%s(hp=%.1f,mp=%.1f,st=%d)" % [
+			str(p10_const_ok), str(p10_cap_ok), p10_dealt, p10_def_mp, str(enemy._victim_ips_kd_forced),
+			str(p10_esc_ok), enemy.hp, enemy.mp, int(enemy.state)
+		]
+	)
+
 	main.queue_free()
 	await _step(2)
 	print("=== BALANCE METRICS VERIFY: %d passed, %d failed ===" % [_passed, _failures.size()])

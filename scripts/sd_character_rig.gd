@@ -14,6 +14,7 @@ const MOTION_CHOREOGRAPHER := preload("res://scripts/rig/combat_motion_choreogra
 const HERO_GIMMICK_RIG := preload("res://scripts/rig/hero_gimmick_rig.gd")
 const CUSTOM_LAB := preload("res://scripts/custom_fighter_lab.gd")
 const BODY_MORPH := preload("res://scripts/body_morph_data.gd")
+const EMOTE_ANIMATOR := preload("res://scripts/rig/emote_animator.gd")
 const BASE_MODEL_PATH := "res://assets/models/base_fighter.glb"
 const UAL2_GLB_PATH := "res://assets/models/animations/combat_ual2.glb"
 const CLOTH_PAINTERLY_AO_PATH := "res://assets/textures/char/cloth_painterly_ao.png"
@@ -1660,6 +1661,14 @@ func set_hit_reaction(kind: String, local_hit_dir: Vector3 = Vector3(0.0, 0.0, -
 			_hit_reaction_duration = 0.56
 		"ground_bounce":
 			_hit_reaction_duration = 0.54
+		"screw_spin":
+			_hit_reaction_duration = 0.44
+		"screw_slide":
+			_hit_reaction_duration = 0.58
+		"escape_backflip":
+			_hit_reaction_duration = 0.36
+		"escape_tech_stand":
+			_hit_reaction_duration = 0.24
 		_:
 			_hit_reaction_duration = 0.34
 	_hit_reaction_timer = _hit_reaction_duration
@@ -2182,6 +2191,25 @@ func sync_hit_seq(seq: int) -> void:
 	_last_synced_fighter_hit_seq = seq
 	_last_synced_fighter_hit_kind = _hit_reaction_kind
 
+func apply_active_emote(emote_id: String, elapsed: float, delta: float = 0.016) -> Dictionary:
+	if body_pivot == null:
+		return {"ok": false, "reason": "no_body_pivot"}
+	_anim_time += delta
+	if _hit_flash_timer > 0.0:
+		_hit_flash_timer -= delta
+		if _hit_flash_timer <= 0.0:
+			_apply_flash_state(false)
+	if absf(_applied_fit_z) > 0.0:
+		body_pivot.position.z -= _applied_fit_z
+		_applied_fit_z = 0.0
+	if absf(_applied_kneel_dy) > 0.0:
+		body_pivot.position.y -= _applied_kneel_dy
+		_applied_kneel_dy = 0.0
+	return EMOTE_ANIMATOR.apply_emote_pose(self, emote_id, elapsed, delta, _body_morph_id)
+
+func reset_active_emote() -> void:
+	EMOTE_ANIMATOR.reset_emote_pose(self)
+
 func update_pose(
 	delta: float,
 	state: int,
@@ -2249,13 +2277,26 @@ func update_pose(
 		elif state == 9:
 			# Advance hit-reaction timer smoothly so recoil/spin/kneel animates, then hold posture until stun ends (never snap bolt-upright!)
 			if not _hit_reaction_restart:
-				_hit_reaction_timer = maxf(0.10 * _hit_reaction_duration, _hit_reaction_timer - delta)
+				var min_hold := 0.02 * _hit_reaction_duration if tel_hit_kind in ["screw_spin", "screw_slide"] else 0.10 * _hit_reaction_duration
+				_hit_reaction_timer = maxf(min_hold, _hit_reaction_timer - delta)
+			_hit_reaction_restart = false
+		elif tel_hit_kind in ["escape_backflip", "escape_tech_stand"]:
+			if not _hit_reaction_restart:
+				_hit_reaction_timer = maxf(0.0, _hit_reaction_timer - delta)
+				if _hit_reaction_timer <= 0.0:
+					_hit_reaction_kind = ""
+					if body_pivot != null:
+						body_pivot.rotation.x = wrapf(body_pivot.rotation.x, -PI, PI)
+						body_pivot.rotation.z = wrapf(body_pivot.rotation.z, -PI, PI)
 			_hit_reaction_restart = false
 	elif _last_synced_fighter_hit_kind != "":
 		_last_synced_fighter_hit_kind = ""
 		_hit_reaction_timer = 0.0
 		_hit_reaction_kind = ""
 		_hit_reaction_restart = false
+		if body_pivot != null:
+			body_pivot.rotation.x = wrapf(body_pivot.rotation.x, -PI, PI)
+			body_pivot.rotation.z = wrapf(body_pivot.rotation.z, -PI, PI)
 	elif _hit_reaction_timer > 0.0:
 		if not _hit_reaction_restart:
 			_hit_reaction_timer = maxf(0.0, _hit_reaction_timer - delta)
@@ -2544,7 +2585,7 @@ func _update_glb_pose(
 		target_body_scale = _choreographer.out_body_scale
 		if _choreographer.out_wrap_yaw_on_entry:
 			body_pivot.rotation.y = wrapf(body_pivot.rotation.y, -PI, PI)
-		body_blend = 0.90 if _choreographer.out_instant_snap else clampf(delta * _choreographer.out_blend_speed, 0.0, 1.0)
+		body_blend = (1.0 if active_hit_kind in ["escape_backflip", "screw_spin", "screw_slide"] else 0.90) if _choreographer.out_instant_snap else clampf(delta * _choreographer.out_blend_speed, 0.0, 1.0)
 
 	# Preserve colossal replacement awakening behavior cleanly (Susanoo / Full Dragon), lowering hover cleanly on DOWNED/STUNNED!
 	var allow_hover: bool = (_awakening_hover_y > 0.001 and state != 10 and state != 9)
@@ -2592,11 +2633,11 @@ func _update_glb_pose(
 	var human_ok: bool = _skeleton != null and not _awakening_replace_human and not _awakening_hide_human
 	if _choreographer != null and human_ok:
 		_apply_contact_fit(_choreographer.out_contact_fit, _choreographer.out_contact_fit_max, attack_phase, phase_progress)
-		if is_on_floor and not allow_hover and state != 10 and _hit_reaction_kind != "downed":
+		if is_on_floor and not allow_hover and state != 10 and _hit_reaction_kind != "downed" and _hit_reaction_kind != "screw_slide":
 			ik_mode_l = _choreographer.out_leg_ik_l
 			ik_mode_r = _choreographer.out_leg_ik_r
 	if human_ok:
-		if state == 10 or _hit_reaction_kind == "downed":
+		if state == 10 or _hit_reaction_kind == "downed" or _hit_reaction_kind == "screw_slide":
 			body_pivot.position.y = maxf(body_pivot.position.y, 0.16)
 		elif is_on_floor and not allow_hover:
 			if ik_mode_l != LEG_IK_NONE or ik_mode_r != LEG_IK_NONE:

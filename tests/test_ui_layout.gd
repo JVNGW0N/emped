@@ -156,21 +156,29 @@ func _run() -> void:
 		await process_frame
 		main.hud.toggle_waiting_room()
 		var room_modes := [
-			{"mode": MainGame.GameMode.DUEL_1V1, "adv": false, "tag": "Waiting1v1"},
-			{"mode": MainGame.GameMode.TEAM_2V2, "adv": false, "tag": "Waiting2v2"},
-			{"mode": MainGame.GameMode.HQ_TRAINING, "adv": true, "tag": "WaitingTrainingKaidoOnline"},
+			{"mode": MainGame.GameMode.DUEL_1V1, "stage": ArenaBuilder.StageId.SKY_ARENA, "adv": false, "tag": "Waiting1v1"},
+			{"mode": MainGame.GameMode.TEAM_2V2, "stage": ArenaBuilder.StageId.CLOSED_ARENA, "adv": false, "tag": "Waiting2v2ClosedArena"},
+			{"mode": MainGame.GameMode.HQ_TRAINING, "stage": ArenaBuilder.StageId.ROOFTOP_RING, "adv": true, "tag": "WaitingTrainingKaidoOnline"},
 		]
 		for rm in room_modes:
 			main.current_mode = rm["mode"]
+			main.selected_stage = rm["stage"]
 			if main.hud._room_net_adv_box != null:
 				main.hud._room_net_adv_box.visible = bool(rm["adv"])
 			main.hud._refresh_room_overlay()
 			await process_frame
 			await process_frame
 			await process_frame
+			if main.hud._room_stage_btns.size() != 3:
+				failed += 1
+				printerr("[ROOM 3 STAGES] Expected 3 stage buttons at %s, got %d" % [str(sz), main.hud._room_stage_btns.size()])
+			if rm["stage"] == ArenaBuilder.StageId.CLOSED_ARENA and not main.hud._room_stage_preview_lbl.text.contains("결계 격투장"):
+				failed += 1
+				printerr("[ROOM CLOSED ARENA LABEL] Unexpected label at %s -> %s" % [str(sz), main.hud._room_stage_preview_lbl.text])
 			failed += _check_waiting_room_invariants(main.hud, sz, screen, "%s@%s" % [rm["tag"], str(sz)], bool(rm["mode"] == MainGame.GameMode.HQ_TRAINING))
 			failed += _check_visible_controls(main.hud, screen, "%s@%s" % [rm["tag"], str(sz)])
 			checked += 1
+		main.selected_stage = ArenaBuilder.StageId.SKY_ARENA
 		if main.hud._room_net_adv_box != null:
 			main.hud._room_net_adv_box.visible = false
 
@@ -235,6 +243,29 @@ func _run() -> void:
 			printerr("[PVE RESULT MODAL] Not visible or wrong rank at %s" % str(sz))
 		failed += _check_visible_controls(main.hud, screen, "PveResultModal@%s" % str(sz))
 		checked += 1
+		main.hud.close_all_modals()
+
+		# 8) Check Settings Modal (_settings_overlay: 4 Maple BGM tracks + Dynamic Camera toggle)
+		main.hud.toggle_settings_modal()
+		await process_frame
+		await process_frame
+		if main.hud._settings_overlay == null or not main.hud._settings_overlay.visible or main.hud._settings_bgm_btns.size() != 5:
+			failed += 1
+			printerr("[SETTINGS MODAL] Not visible or missing BGM buttons at %s (btns=%d)" % [str(sz), main.hud._settings_bgm_btns.size()])
+		failed += _check_visible_controls(main.hud, screen, "SettingsModal@%s" % str(sz))
+		checked += 1
+		main.hud.close_all_modals()
+
+		# 9) Check PVP Emote Random Box Shop & Locker (_emote_shop_overlay: 3D Podium + 13 Locker items)
+		main.hud.toggle_emote_shop()
+		await process_frame
+		await process_frame
+		if main.hud._emote_shop_overlay == null or not main.hud._emote_shop_overlay.visible or main.hud._emote_locker_vbox == null or main.hud._emote_locker_vbox.get_child_count() != 13:
+			failed += 1
+			printerr("[EMOTE SHOP MODAL] Not visible or locker!=13 at %s" % str(sz))
+		failed += _check_visible_controls(main.hud, screen, "EmoteShopModal@%s" % str(sz))
+		checked += 1
+		main.hud.close_all_modals()
 
 		vp.queue_free()
 		await process_frame

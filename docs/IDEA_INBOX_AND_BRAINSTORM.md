@@ -10,7 +10,7 @@
 > **담당 부서:** `[13. 브레인스토밍·아이디어 인큐베이터팀]` (상설 전담)  
 > **독점 관리 문서:** `docs/IDEA_INBOX_AND_BRAINSTORM.md`  
 > **핵심 미션:** 대표님(**임정혁**)과 공동창업자(**우정원**)가 카톡·실전 플레이테스트로 던지는 날것의 아이디어·개선 요구·전투 기믹·신규 용병 컨셉·PVE 연출·홍보 아이디어를 **단 1건도 유실하지 않고 수집 → 구조화 → 살 붙이기 → 스프린트 제안서화**합니다.  
-> **연계 참고 문서:** [`COMMERCIAL_CUSTOM_FIGHTER_DESIGN.md`](COMMERCIAL_CUSTOM_FIGHTER_DESIGN.md) · [`STUDIO_HANDOFF.md`](STUDIO_HANDOFF.md) · [`04_FUN_IDEAS_BACKLOG.md`](character_bible/04_FUN_IDEAS_BACKLOG.md) · [`COMMUNITY_PR_PLAYBOOK.md`](marketing/COMMUNITY_PR_PLAYBOOK.md) · [`VIDEO_CAPTURE_PIPELINE.md`](marketing/VIDEO_CAPTURE_PIPELINE.md) · [`CEO_GAMEDEV_HANJUM_SERIES.md`](knowledge/CEO_GAMEDEV_HANJUM_SERIES.md)
+> **연계 참고 문서:** [`SKILL_TOME_SYSTEM_DESIGN.md`](design/SKILL_TOME_SYSTEM_DESIGN.md) · [`COMMERCIAL_CUSTOM_FIGHTER_DESIGN.md`](COMMERCIAL_CUSTOM_FIGHTER_DESIGN.md) · [`STUDIO_HANDOFF.md`](STUDIO_HANDOFF.md) · [`04_FUN_IDEAS_BACKLOG.md`](character_bible/04_FUN_IDEAS_BACKLOG.md) · [`COMMUNITY_PR_PLAYBOOK.md`](marketing/COMMUNITY_PR_PLAYBOOK.md) · [`VIDEO_CAPTURE_PIPELINE.md`](marketing/VIDEO_CAPTURE_PIPELINE.md) · [`CEO_GAMEDEV_HANJUM_SERIES.md`](knowledge/CEO_GAMEDEV_HANJUM_SERIES.md)
 
 ---
 
@@ -135,6 +135,28 @@
 | **PRM-S41-16** | **`[Wave 10A/10B]` MP `0` 시작 · 평타 틱당 `+2.5~3.0` 수급 · 비전투 `6초` MP 자동 차감 & HUD 경고** | · 실전 경기 시작 시 MP `0` 초기화, 평타 적중 틱당 **`+2.5~3.0` MP** 획득<br>· 일반 PVP/PVE에서 `6초` 이상 비전투 도주 시 `is_mp_decaying = true` 및 MP 자동 감소<br>· `scripts/ui.gd` MP 바 하단 주황/빨강 펄스 배지 **`비전투 MP 감소`** 실시간 표시 | 초반 스킬 난사 및 니가와 도망 메타를 근본 차단하고 근접 교전·콤보 싸움 유도 | `1. 전투·프레임 전문가`<br>`10. 전투 밸런스팀`<br>`9. UI·로비·QA·웹배포 팀` |
 | **PRM-S41-17** | **`[Wave 10A]` 모델 정면 `100°` 평타 자동 락온** | · 원거리 오토에임 금지 원칙(`Z` 수동 락온)은 유지하되, 평타 시동 시 모델 정면 **`100°` 부채꼴** 내 근접 적을 향해 자연스럽게 방향 보정 | 초보자의 "바로 앞인데 살짝 빗나가는 답답함" 제거 + `Z` 예측 스킬 심리전과 역할 명확화 | `1. 전투·프레임 전문가`<br>`10. 전투 밸런스팀` |
 | **PRM-S41-18** | **`[Wave 10A/10B]` 저스트(`0.08s`)·점프/대시 캔슬 콤보 천장 + `Training Combo Lab Panel` & WebGL2 글리프 0깨짐** | · 히트 직후 `0.08초` 저스트 프레임·대시/점프 캔슬로 콤보 확장(+4~7 DMG 연구 천장)<br>· `HQ_TRAINING` 전용 **`Training Combo Lab Panel`** 신설 (`combo_total_damage`, `combo_max_damage`, `combo_just_count`, `last_just_frame_timer` 황금 `JUST CANCEL!` 플래시, `발생/후딜 F` 프레임, 전투 `_combo_box` `DMG`/`JUST!` 팝업)<br>· `NanumGothic-Regular.ttf` 미지원 한자·`▸`·이모지 기호 100% 정화 및 `verify_wave10_combat_depth.gd` 15번째 QA 신설 | 연습장 연구 중독성 극대화("몇 시간이고 콤보 깎는 재미") + WebGL2 브라우저 폰트 두부(`□`) 깨짐 0건 달성 | `1. 전투·프레임 전문가`<br>`9. UI·로비·QA·웹배포 팀`<br>`13. 브레인스토밍·CEO지식` |
+
+---
+
+### 1.5 Wave 28E · HeroCraft 핵심 메타 루프 즉시 승격 (`2026-12-03 16:08 KST 대표단 기획 지시 — 맨몸 vs 기술서(Skill Tome) & PVE→PVP 파밍 루프`)
+
+> **수집 시각 & 발신:** `2026-12-03 16:08 KST` / BioForge 스튜디오(**HeroCraft**) 대표 **임정혁** × 공동창업자 기획 원문  
+> **마스터 설계서:** [`docs/design/SKILL_TOME_SYSTEM_DESIGN.md`](design/SKILL_TOME_SYSTEM_DESIGN.md)  
+> **원문 핵심 요지 (무손실 구조화 아카이브):**  
+> 1. **맨몸 체술(Base) vs 기술서 장착(Skill Tome):** 맨몸은 MP 부담(`0 MP`) 없이 순수 조작 실력(수동 대시·점프 추격, 예측 견제, 딜캐치)으로 싸우는 기본기, 기술서는 **MP를 소모하는 대신** 콤보 난이도 완화·유틸리티·장외 넉백 변수를 극대화하는 보상형 장착 시스템!  
+> 2. **Zero-P2W 수익·파밍 절대 경계:** 상점은 대표단 지시대로 강화·스탯을 완전히 제외하고 **100% '승리/도발 비틱 이모션 랜덤박스'만 유지**하며, 실전 기술서와 페이지는 **오직 PVE 챌린지·보스 레이드 파밍(완본 직드롭 + 천장/페이지 제작)으로만** 획득!  
+> 3. **3대 슬롯 & 시드 기술서 3종:**  
+>    - **기술 1 (`Z+X` / `D+XC` — 콤보 시동·연장):** 맨몸(`오버 훅` / `슬라이딩 어퍼` 수동 추격) vs **`바람의 기술서`** (고각 띄우기 + 적중 즉시 지상·공중 자동 추격, `MAX_COMBO_EXTENSIONS = 1` 엄수).  
+>    - **기술 2 (`Z+C` / `V+XC` — 견제·변수 창출):** 맨몸(`돌멩이 던지기` / `발구르기`) vs **`서리의 기술서`** (`얼음덩어리 던지기` + 광역 둔화 장판 `-35%` + 비가드 적중 시 MP `-8` 연소, 뚱이 대시 압박 카운터!).  
+>    - **기술 3 (`Z+XC` — 한 방 & 뼈대 보강):** 맨몸(짧은 사거리 딜캐치 난무) vs **`폭풍의 기술서`** (2배 광역 타격 + 가드파괴 + 압도적 장외 홈런 넉백 피니시!).  
+> 4. **기존 전투 시스템 100% 정합:** 오리지널 맨손 3체형(`날렵이 · 평범이 · 뚱이`), `jungwon_mp` 정원 모델, `MAX_COMBO_EXTENSIONS = 1`, `VV` 능동 탈출기(`28 MP`), 12단/중력/넉백 보정과 완벽 정합하는 데이터-드리븐 오버라이드(`SkillTomeCatalog`) 구조.  
+> - **평가 게이트:** `FUN 5` · `VIRAL 5` · `COST M` · `IP 🟢 Green (100% HeroCraft 오리지널)` → **Wave 28E 마스터 설계 완료 & Wave 29 (`07:30`) 파일럿 구현 즉시 승격(`✅ PROMOTED`) 확정!**
+
+| ID | 승격 항목 (Wave 28E → Wave 29 파일럿) | 핵심 스펙 & 구현 계약 | HeroCraft 메타 루프 & 상업화 의미 | 담당 부서 (스튜디오 로스터) |
+| :--- | :--- | :--- | :--- | :--- |
+| **PRM-W28-01** | **`[Wave 29]` 데이터-드리븐 `SkillTomeCatalog` & 3체형 슬롯 스왑 아키텍처** | · `scripts/skill_tome_catalog.gd` 신설 + `FighterBase._resolve_body_action_move()` 비파괴 오버라이드 훅<br>· `body_agile`/`body_balanced`/`body_heavy` 각각 독립된 `slot_1`/`slot_2`/`slot_3` Loadout JSON (`PROFILE_VERSION: 3`) + `to_net_snapshot()["tm"]` 3바이트 동기화<br>· 맨몸(`0 MP`·빠른 선후딜) vs 기술서(`14~32 MP`) 믹스 매치 자유도 보장 | 기존 18종 QA·`jungwon_mp`·`MAX_COMBO_EXTENSIONS=1`을 1줄도 깨뜨리지 않고 향후 수십 종의 오리지널 기술서로 무한 확장 가능한 코어 뼈대 완성 | `1. 전투·프레임 전문가`<br>`3. 보상·진행 사업부`<br>`9. UI·로비·QA 팀` |
+| **PRM-W28-02** | **`[Wave 29]` 시드 기술서 3종 파일럿 (`바람` · `서리` · `폭풍`) & 6대 밸런스 가드레일** | · **바람 (`18~20 MP`):** `kb_vert 13.6~13.8` 고각 띄우기 + 비가드 적중 즉시 `CHASE_DASH` 자동 추격 (중반 연장 시 `1/1` 소모, 예산 소진 시 차단)<br>· **서리 (`14~16 MP`):** 얼음덩어리 투척 + `2.8m/3.0s` 둔화(`-35%`) 장판(동시 1개 캡, `4.5s` 둔화 면역, `VV` 즉시 정화) + 비가드 MP `-8` 연소(1콤보 1회)<br>· **폭풍 (`32 MP`):** `3.85m` 광역 가브 + `23.5~25.5` 장외 홈런 넉백(`11f` 전조·`25f` 후딜·`42.0` 하드캡) + `tests/verify_skill_tome_pilot.gd` 신설 | 초보 입문(바람), 뚱이 메타 카운터(서리), 장외 역전 쾌감(폭풍)을 동시에 잡으면서 맨몸 고수의 MP 절약·프레임 우위와 `VV` 탈출 심리전 완벽 보존 | `1. 전투·프레임 전문가`<br>`6. 전투 VFX·카메라 팀`<br>`7. 리깅 팀`<br>`10. 밸런스` · `17. 실전검수` |
+| **PRM-W28-03** | **`[Wave 29]` PVE 챌린지·보스전 기술서 드롭/천장 파밍 루프 & Zero-P2W 상점 경계** | · 바람(질풍 챌린지)/빙결(수비 챌린지)/폭풍(거대 보스 레이드) 3대 테마 드롭 테이블 연결<br>· 랭크별 완본 직드롭(`4~24%` + 6회 하드 피티 `100%`) + 매 판 확정 페이지 지급(`10장` 확정 제본) + 중복 완본 → 범용 `공백 양피지 3장` 변환<br>· 상점 정책 `shop_policy: "cosmetic_emote_box_only"` 강제 (기술서/페이지 판매 `0%`, 오직 비틱 이모션 랜덤박스만!) | *"PVP에서 느낀 약점을 PVE 보스전으로 파밍해 극복하고, 상점은 오직 비틱 이모션만!"* — 100% 비P2W 공정성과 장기 리플레이 동기를 동시에 완성하는 HeroCraft 간판 루프 | `2. PVE 사업부`<br>`3. 보상·진행·BM 사업부`<br>`9. UI·로비·QA 팀`<br>`13. 기획·인큐베이터` |
 
 ---
 

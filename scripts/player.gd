@@ -23,6 +23,7 @@ var _xc_pending_key: String = "" # "", "c", "x"
 var _xc_pending_timer: float = 0.0
 var _xc_pending_aim: bool = false
 var _xc_pending_strong_released: bool = false
+var _xc_chord_consumed: bool = false
 var _charge_started_via_input: bool = false
 var touch_move_vec: Vector2 = Vector2.ZERO
 var touch_dash_held: bool = false
@@ -108,6 +109,7 @@ func _clear_combat_timers() -> void:
 	_xc_pending_timer = 0.0
 	_xc_pending_aim = false
 	_xc_pending_strong_released = false
+	_xc_chord_consumed = false
 	_charge_started_via_input = false
 	_touch_strong_held = false
 	_net_queued_acts.clear()
@@ -273,11 +275,37 @@ func _is_xc_chord_held() -> bool:
 func _is_aim_held() -> bool:
 	return not input_blocked and Input.is_action_pressed("skill_special")
 
+func _resolve_taunt_emote_id(slot_index: int) -> String:
+	var p := get_parent()
+	if p != null:
+		var prog: Variant = p.get("progression")
+		if prog != null and prog.has_method("get_equipped_taunt_emote"):
+			return str(prog.call("get_equipped_taunt_emote", slot_index))
+	return "emote_yawn_stretch" if slot_index == 1 else "emote_dust_shoulder"
+
+func trigger_taunt_slot(slot_index: int) -> bool:
+	if is_dead_or_respawning or input_blocked:
+		return false
+	var vp := get_viewport()
+	if vp != null:
+		var foc := vp.gui_get_focus_owner()
+		if foc is LineEdit or foc is TextEdit:
+			return false
+	if _get_desired_move_vector().length_squared() > 0.01 or _is_xc_chord_held() or _is_aim_held():
+		return false
+	var grounded := _is_client_grounded() if net_client_puppet else is_on_floor()
+	if not grounded or not (state in [State.IDLE, State.MOVE]):
+		return false
+	var eid := _resolve_taunt_emote_id(clampi(slot_index, 0, 1))
+	return start_emote(eid, false, true)
+
 func _pred_lock_window_sec() -> float:
 	var rtt_s := float(_get_current_rtt_ms()) / 1000.0
 	return clampf(rtt_s * 2.0 + 0.12, 0.22, 0.52)
 
 func _start_client_predicted_dash() -> void:
+	if active_emote_id != "" and not active_emote_is_victory:
+		cancel_emote()
 	if is_dead_or_respawning or state in [State.STUNNED, State.DOWNED, State.DEAD, State.WAKEUP_ROLL]:
 		return
 	if not _is_client_grounded() or _is_aim_held():
@@ -290,6 +318,8 @@ func _start_client_predicted_dash() -> void:
 	_pred_state_lock_timer = _pred_lock_window_sec()
 
 func _start_client_predicted_jump() -> void:
+	if active_emote_id != "" and not active_emote_is_victory:
+		cancel_emote()
 	if is_dead_or_respawning or state in [State.STUNNED, State.DOWNED, State.DEAD, State.WAKEUP_ROLL, State.ATTACK]:
 		return
 	if not _is_client_grounded():
@@ -302,6 +332,8 @@ func _start_client_predicted_jump() -> void:
 	_pred_state_lock_timer = maxf(_pred_state_lock_timer, 0.28)
 
 func _start_client_predicted_guard() -> void:
+	if active_emote_id != "" and not active_emote_is_victory:
+		cancel_emote()
 	if is_dead_or_respawning or state in [State.STUNNED, State.DOWNED, State.DEAD, State.WAKEUP_ROLL]:
 		return
 	if not _is_client_grounded():
@@ -312,6 +344,8 @@ func _start_client_predicted_guard() -> void:
 	_pred_state_lock_timer = _pred_lock_window_sec()
 
 func _start_client_predicted_attack(kind: String) -> void:
+	if active_emote_id != "" and not active_emote_is_victory:
+		cancel_emote()
 	if is_dead_or_respawning or state in [State.STUNNED, State.DOWNED, State.DEAD, State.WAKEUP_ROLL]:
 		return
 	var mv := _get_desired_move_vector()
@@ -543,6 +577,8 @@ func _flush_xc_pending(was_released: bool = false) -> void:
 		else:
 			try_weak_attack()
 	elif key == "x":
+		if state == State.CHARGING and not strong_rel:
+			return
 		if use_aim and is_on_floor():
 			try_aim_strong()
 		elif _guard_counter_timer > 0.0 and _has_enough_mp(_get_guard_counter_cost()) and state in [State.GUARD, State.IDLE, State.MOVE]:
@@ -554,6 +590,7 @@ func _flush_xc_pending(was_released: bool = false) -> void:
 			try_strong_attack()
 
 func _trigger_xc_chord() -> void:
+	_xc_chord_consumed = true
 	_xc_pending_key = ""
 	_xc_pending_timer = 0.0
 	_xc_pending_aim = false
@@ -601,6 +638,10 @@ func _trigger_xc_chord() -> void:
 		state = State.DASH
 		try_special_skill()
 		return
+	elif JUNGWON_PROFILE.is_jungwon(self) and body_morph_id == BODY_MORPH.BODY_HEAVY and is_on_floor() and ((state == State.ATTACK and str(_active_move.get("id", "")) == "d_x") or _jw_after_dx_timer > 0.0):
+		_jw_after_dx_timer = 0.0
+		try_special_skill()
+		return
 	else:
 		if state == State.CHARGING and _charge_elapsed <= XC_GUARD_GRACE:
 			state = State.IDLE
@@ -627,6 +668,14 @@ func _trigger_xc_chord() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if is_dead_or_respawning or input_blocked:
 		return
+
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_G:
+			if trigger_taunt_slot(0):
+				return
+		elif event.keycode == KEY_T:
+			if trigger_taunt_slot(1):
+				return
 
 	# Double-tap any movement key (within 0.28s) to start classic GetAmped Dash (disabled while aiming!)
 	if not _is_aim_held():
@@ -670,8 +719,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	# Classic GetAmped X+C simultaneous chord (catches physical simultaneous press OR 1..2 frame skew via debounce!)
 	if (event.is_action_pressed("attack_weak", false) or event.is_action_pressed("attack_strong", false)) and _is_xc_chord_held():
-		_trigger_xc_chord()
+		if not _xc_chord_consumed:
+			_trigger_xc_chord()
 		return
+	if event.is_action_released("attack_weak") or event.is_action_released("attack_strong"):
+		_xc_chord_consumed = false
 
 	if net_client_puppet:
 		if body_morph_id == "" and event.is_action_pressed("style_brawler"): request_remote_tag_switch(0)
@@ -688,9 +740,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif training_infinite_mp and body_morph_id == "" and event.is_action_pressed("equip_magma"): _queue_net_act("acc_7")
 		elif training_infinite_mp and body_morph_id == "" and event.is_action_pressed("equip_ice"): _queue_net_act("acc_8")
 		elif training_infinite_mp and body_morph_id == "" and event.is_action_pressed("equip_light"): _queue_net_act("acc_9")
-		elif event.is_action_pressed("jump"):
+		elif event.is_action_pressed("jump", false):
 			_start_client_predicted_jump()
-			_queue_net_act("aim_jump" if _is_aim_held() else "jump")
+			_queue_net_act("aim_jump" if (_is_aim_held() and not (state in [State.STUNNED, State.DOWNED])) else "jump")
 		elif event.is_action_pressed("grab"):
 			_start_client_predicted_attack("grab")
 			_queue_net_act("grab")
@@ -789,8 +841,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif body_morph_id == "" and event.is_action_pressed("equip_light"):
 		if training_infinite_mp and can_swap_loadout():
 			equip_accessory(CharacterStyleData.AccessoryId.ADMIRAL_LIGHT)
-	elif event.is_action_pressed("jump"):
-		if _is_aim_held() and body_morph_id != "":
+	elif event.is_action_pressed("jump", false):
+		if _is_aim_held() and body_morph_id != "" and not (state in [State.STUNNED, State.DOWNED]):
 			try_aqua_rising_launch()
 		else:
 			try_jump()
@@ -846,6 +898,8 @@ func _process_online_joiner_prediction(delta: float) -> void:
 	var in_hit_lock := is_dead_or_respawning or (state in [State.STUNNED, State.DOWNED, State.DEAD, State.WAKEUP_ROLL])
 	var pred_mv := Vector3.ZERO if in_hit_lock else _get_desired_move_vector()
 	var is_moving := pred_mv.length_squared() > 0.01
+	if active_emote_id != "" and not active_emote_is_victory and (in_hit_lock or is_moving or _is_guard_held() or _is_dash_held() or _is_aim_held()):
+		cancel_emote()
 
 	if not in_hit_lock:
 		if state == State.ATTACK:
@@ -933,6 +987,9 @@ func _physics_process(delta: float) -> void:
 		if _last_tap_timer <= 0.0:
 			_last_tap_action = ""
 
+	if not _is_xc_chord_held():
+		_xc_chord_consumed = false
+
 	if not is_dead_or_respawning and not input_blocked:
 		if _xc_pending_key != "":
 			if _is_xc_chord_held():
@@ -968,6 +1025,11 @@ func _physics_process(delta: float) -> void:
 		else:
 			if state != State.CHARGING:
 				_charge_started_via_input = false
+				if (Input.is_action_pressed("attack_strong") or _touch_strong_held) and not _is_xc_chord_held() and (_jw_cmd_grab_bounced_timer > 0.0 or _jw_after_dx_timer > 0.0) and can_start_charge_strong():
+					_xc_pending_key = ""
+					_xc_pending_timer = 0.0
+					_charge_started_via_input = true
+					start_charge_strong()
 			elif _charge_started_via_input and not Input.is_action_pressed("attack_strong") and not _is_xc_chord_held() and not _touch_strong_held:
 				_charge_started_via_input = false
 				release_charge_strong()
@@ -1022,6 +1084,8 @@ func _is_dash_held() -> bool:
 
 func _is_guard_held() -> bool:
 	if input_blocked:
+		return false
+	if JUNGWON_PROFILE.is_jungwon(self) and body_morph_id == BODY_MORPH.BODY_HEAVY and _jw_after_dx_timer > 0.0:
 		return false
 	var grounded := _is_client_grounded() if net_client_puppet else (not _is_airborne_now())
 	return grounded and not _is_aim_held() and not (state in [State.DASH, State.BRAKE]) and (_is_xc_chord_held() or touch_guard_held)

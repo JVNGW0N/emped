@@ -32,16 +32,22 @@ func _process(delta: float) -> void:
 func _spawn_random_item() -> void:
 	var item := FieldItem.new()
 	var item_type := FieldItem.ItemType.POWER_BAT if randf() < 0.5 else FieldItem.ItemType.BOMB
-	var is_rooftop := ArenaBuilder.current_stage == ArenaBuilder.StageId.ROOFTOP_RING
-	var half_x: float = ArenaBuilder.ROOFTOP_HALF_X if is_rooftop else ArenaBuilder.ARENA_HALF_X
-	var half_z: float = ArenaBuilder.ROOFTOP_HALF_Z if is_rooftop else ArenaBuilder.ARENA_HALF_Z
-	var max_x: float = half_x - 3.2
-	var max_z: float = half_z - 3.2
+	var stage := ArenaBuilder.current_stage
+	var is_rooftop := stage == ArenaBuilder.StageId.ROOFTOP_RING
+	var is_closed := stage == ArenaBuilder.StageId.CLOSED_ARENA
+	var ext := ArenaBuilder.get_stage_half_extents(stage)
+	var half_x: float = ext.x
+	var half_z: float = ext.y
+	var edge_pad: float = 2.8 if is_closed else 3.2
+	var max_x: float = maxf(2.0, half_x - edge_pad)
+	var max_z: float = maxf(2.0, half_z - edge_pad)
 	var rx := 0.0
 	var rz := 0.0
 	for _attempt in range(12):
 		rx = randf_range(-max_x, max_x)
 		rz = randf_range(-max_z, max_z)
+		if is_closed:
+			break
 		if ArenaBuilder.is_position_near_open_edge(Vector3(rx, 0.0, rz), 2.8):
 			continue
 		if is_rooftop and absf(rx) > half_x - 3.6 and absf(rz) > half_z - 3.6:

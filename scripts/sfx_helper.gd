@@ -5,13 +5,22 @@ const SAMPLE_RATE := 22050
 const POOL_SIZE := 12
 const DEBOUNCE_MS := 30
 
-# CC0 .ogg 전투 SFX 9종 우선 매핑 (없으면 아래 프로시저럴 신스 폴백)
+# 22종 신규/업그레이드 .ogg SFX + 기존 전투 .ogg SFX 우선 매핑 (없으면 아래 프로시저럴 신스 폴백)
 const EXTERNAL_SFX_PATHS: Dictionary = {
+	# Combat & Mechanics (11 core + legacy combat aliases)
 	"hit_light": "res://assets/audio/sfx/hit_light.ogg",
 	"hit_light_alt": "res://assets/audio/sfx/hit_light_alt.ogg",
+	"hit_medium": "res://assets/audio/sfx/hit_medium.ogg",
 	"hit_heavy": "res://assets/audio/sfx/hit_heavy.ogg",
 	"hit_critical": "res://assets/audio/sfx/hit_heavy.ogg",
+	"ground_bounce": "res://assets/audio/sfx/ground_bounce.ogg",
+	"screw_spin": "res://assets/audio/sfx/screw_spin.ogg",
+	"wall_bounce": "res://assets/audio/sfx/wall_bounce.ogg",
+	"vv_escape": "res://assets/audio/sfx/vv_escape.ogg",
 	"guard": "res://assets/audio/sfx/guard.ogg",
+	"guard_counter": "res://assets/audio/sfx/guard_counter.ogg",
+	"hit_counter": "res://assets/audio/sfx/guard_counter.ogg",
+	"counter_break": "res://assets/audio/sfx/guard_counter.ogg",
 	"guard_break": "res://assets/audio/sfx/guard_break.ogg",
 	"slash": "res://assets/audio/sfx/slash.ogg",
 	"dash": "res://assets/audio/sfx/slash.ogg",
@@ -20,7 +29,32 @@ const EXTERNAL_SFX_PATHS: Dictionary = {
 	"special": "res://assets/audio/sfx/awakening.ogg",
 	"ko": "res://assets/audio/sfx/ko.ogg",
 	"ko_gong": "res://assets/audio/sfx/ko_gong.ogg",
+	# Gacha & Legendary Emote Flex (9)
+	"gacha_shake": "res://assets/audio/sfx/gacha_shake.ogg",
+	"gacha_open_common": "res://assets/audio/sfx/gacha_open_common.ogg",
+	"gacha_open_rare": "res://assets/audio/sfx/gacha_open_rare.ogg",
+	"gacha_open_epic": "res://assets/audio/sfx/gacha_open_epic.ogg",
+	"gacha_open_legendary": "res://assets/audio/sfx/gacha_open_legendary.ogg",
+	"emote_taunt_spark": "res://assets/audio/sfx/emote_taunt_spark.ogg",
+	"emote_legendary_crown": "res://assets/audio/sfx/emote_legendary_crown.ogg",
+	"emote_legendary_thunder": "res://assets/audio/sfx/emote_legendary_thunder.ogg",
+	"emote_legendary_dance": "res://assets/audio/sfx/emote_legendary_dance.ogg",
+	# CEO Seed Meme Emotes (2 Original Copyright-Safe Loop Beats)
+	"emote_take_the_l": "res://assets/audio/sfx/emote_take_the_l.ogg",
+	"emote_cream_cheese_honey": "res://assets/audio/sfx/emote_cream_cheese_honey.ogg",
 }
+
+const REQUIRED_SFX_KEYS: Array[String] = [
+	"hit_light", "hit_light_alt", "hit_medium", "hit_heavy",
+	"ground_bounce", "screw_spin", "wall_bounce", "vv_escape",
+	"guard", "guard_counter", "guard_break",
+	"gacha_shake", "gacha_open_common", "gacha_open_rare", "gacha_open_epic", "gacha_open_legendary",
+	"emote_taunt_spark", "emote_legendary_crown", "emote_legendary_thunder", "emote_legendary_dance",
+	"emote_take_the_l", "emote_cream_cheese_honey",
+]
+
+static var master_volume_db_offset: float = 0.0
+static var muted: bool = false
 
 static var _cache: Dictionary = {}
 static var _ext_cache: Dictionary = {}
@@ -29,14 +63,43 @@ static var _pool_idx: int = 0
 static var _last_play_ms: Dictionary = {}
 static var _light_alt_toggle: bool = false
 
+static func set_master_volume_linear(vol: float) -> void:
+	var clamped := clampf(vol, 0.0, 1.0)
+	if clamped <= 0.0005:
+		master_volume_db_offset = -80.0
+	else:
+		master_volume_db_offset = clampf(linear_to_db(clamped), -60.0, 6.0)
+
+static func get_master_volume_linear() -> float:
+	if master_volume_db_offset <= -59.5:
+		return 0.0
+	return clampf(db_to_linear(master_volume_db_offset), 0.0, 1.0)
+
+static func set_muted(is_muted_val: bool) -> void:
+	muted = is_muted_val
+
+static func is_muted() -> bool:
+	return muted
+
+static func get_required_sfx_keys() -> Array[String]:
+	return REQUIRED_SFX_KEYS.duplicate()
+
+static func get_sfx_stream(sfx_name: String) -> AudioStream:
+	return _resolve_play_stream(sfx_name)
+
+static func clear_cache() -> void:
+	_cache.clear()
+	_ext_cache.clear()
+
 static func prewarm() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
+	for sfx_key in REQUIRED_SFX_KEYS:
+		_resolve_play_stream(sfx_key)
 	for sfx_key in [
-		"hit_light", "hit_light_alt", "hit_heavy", "hit_critical", "hit_counter",
-		"guard", "guard_break", "awakening", "awakening_stage2",
-		"ground_bounce", "wall_bounce", "cancel_flash",
-		"boss_enrage_warn", "boss_enrage_burst", "counter_break", "boss_telegraph_boom",
+		"hit_critical", "hit_counter",
+		"awakening", "awakening_stage2",
+		"cancel_flash", "boss_enrage_warn", "boss_enrage_burst", "counter_break", "boss_telegraph_boom",
 		"pve_victory", "rank_stamp",
 		"slash", "dash", "jump", "special", "grab", "ukemi", "tag", "charge", "ko", "ko_gong"
 	]:
@@ -46,6 +109,8 @@ static func is_using_external_sfx(sfx_name: String) -> bool:
 	return _get_external_stream(sfx_name) != null
 
 static func play(parent: Node, sfx_name: String, volume_db: float = -8.0, pitch_scale: float = 1.0) -> void:
+	if muted or master_volume_db_offset <= -59.5:
+		return
 	if parent == null or not is_instance_valid(parent):
 		return
 	if DisplayServer.get_name() == "headless":
@@ -76,7 +141,7 @@ static func play(parent: Node, sfx_name: String, volume_db: float = -8.0, pitch_
 		host_root.add_child(player)
 		_pool[idx] = player
 	player.stream = stream
-	player.volume_db = volume_db
+	player.volume_db = clampf(volume_db + master_volume_db_offset, -80.0, 6.0)
 	player.pitch_scale = pitch_scale
 	player.play()
 
@@ -98,8 +163,10 @@ static func _get_external_stream(sfx_name: String) -> AudioStream:
 			var res := ResourceLoader.load(path)
 			if res is AudioStream:
 				stream = res as AudioStream
-		elif not OS.has_feature("web") and FileAccess.file_exists(path) and path.ends_with(".ogg"):
-			stream = AudioStreamOggVorbis.load_from_file(path)
+		elif not OS.has_feature("web") and path.ends_with(".ogg"):
+			var abs_path := ProjectSettings.globalize_path(path)
+			if FileAccess.file_exists(abs_path):
+				stream = AudioStreamOggVorbis.load_from_file(abs_path)
 		if stream != null:
 			if stream is AudioStreamOggVorbis:
 				(stream as AudioStreamOggVorbis).loop = false
@@ -127,12 +194,14 @@ static func _get_stream(sfx_name: String) -> AudioStreamWAV:
 			wav = _synth_punch_impact(0.105, 340.0, 95.0, 1750.0, 0.42, 1.50, 0.005, 0.0)
 		"hit_light_alt":
 			wav = _synth_punch_impact(0.115, 380.0, 105.0, 1950.0, 0.44, 1.55, 0.006, 0.05)
+		"hit_medium":
+			wav = _synth_punch_impact(0.155, 240.0, 62.0, 1980.0, 0.48, 1.72, 0.008, 0.18)
 		"hit_heavy":
 			wav = _synth_punch_impact(0.21, 155.0, 38.0, 2350.0, 0.56, 1.95, 0.010, 0.30)
 		"hit_critical":
 			wav = _synth_critical_impact(0.30)
-		"hit_counter":
-			wav = _synth_tone_burst(0.22, 520.0, 1080.0, 0.45)
+		"hit_counter", "guard_counter":
+			wav = _synth_counter_break(0.32)
 		"guard":
 			wav = _synth_metallic_guard(0.14)
 		"dash", "slash":
@@ -151,8 +220,12 @@ static func _get_stream(sfx_name: String) -> AudioStreamWAV:
 			wav = _synth_tone_burst(0.12, 180.0, 340.0, 0.25)
 		"ground_bounce":
 			wav = _synth_punch_impact(0.20, 130.0, 42.0, 920.0, 0.52, 1.75, 0.008, 0.25)
+		"screw_spin":
+			wav = _synth_tone_burst(0.28, 340.0, 1120.0, 0.38)
 		"wall_bounce":
 			wav = _synth_wall_slam(0.26)
+		"vv_escape":
+			wav = _synth_tone_burst(0.20, 520.0, 1360.0, 0.18)
 		"cancel_flash":
 			wav = _synth_tone_burst(0.09, 640.0, 1320.0, 0.22)
 		"ukemi":
@@ -161,6 +234,22 @@ static func _get_stream(sfx_name: String) -> AudioStreamWAV:
 			wav = _synth_tone_burst(0.16, 360.0, 880.0, 0.15)
 		"charge":
 			wav = _synth_tone_burst(0.18, 220.0, 520.0, 0.18)
+		"gacha_shake":
+			wav = _synth_tone_burst(0.24, 320.0, 540.0, 0.35)
+		"gacha_open_common":
+			wav = _synth_tone_burst(0.28, 523.25, 783.99, 0.08)
+		"gacha_open_rare":
+			wav = _synth_pve_victory(0.45)
+		"gacha_open_epic":
+			wav = _synth_pve_victory(0.58)
+		"gacha_open_legendary":
+			wav = _synth_pve_victory(0.75)
+		"emote_taunt_spark":
+			wav = _synth_tone_burst(0.22, 660.0, 1480.0, 0.12)
+		"emote_legendary_crown", "emote_legendary_dance", "emote_take_the_l", "emote_cream_cheese_honey":
+			wav = _synth_pve_victory(0.60)
+		"emote_legendary_thunder":
+			wav = _synth_awakening(0.56, true)
 		"boss_enrage_warn":
 			wav = _synth_boss_enrage_warn(0.76)
 		"boss_enrage_burst":

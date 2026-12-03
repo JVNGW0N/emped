@@ -4,7 +4,7 @@
 - 1280×720 16:9 프레젠테이션 슬라이드 PNG 6장 + 통합 PDF 1부를 자동 렌더링합니다.
 - 리포지토리 내 NanumGothic-Regular.ttf 폰트를 사용해 한글 깨짐 0%를 보장합니다.
 - 텔레그램 Bot API sendMediaGroup(PNG 슬라이드 앨범) + sendDocument(PDF)로 즉시 발송합니다.
-- 자격증명은 환경변수 또는 C:\\Users\\wjdgu\\.emped_telegram.env 에서만 로드합니다.
+- 자격증명은 환경변수 또는 ~/.emped_telegram.env 에서만 로드합니다.
 
 사용 예:
   py tools/send_telegram_ppt_slides.py --out-dir "%TEMP%\\emped_ceo_ppt" --dry-run
@@ -17,6 +17,7 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 import uuid
@@ -29,7 +30,6 @@ from PIL import Image, ImageDraw, ImageFont
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FONT_PATH = REPO_ROOT / "assets" / "fonts" / "NanumGothic-Regular.ttf"
 DEFAULT_ENV_PATHS = [
-    Path(r"C:\Users\wjdgu\.emped_telegram.env"),
     Path.home() / ".emped_telegram.env",
 ]
 
@@ -282,7 +282,7 @@ def build_slides(out_dir: Path) -> List[Path]:
     )
 
     # Right: Real GPU Capture of Wave 12A Motion Showcase
-    motion_png = Path(os.environ.get("TEMP", r"C:\Users\wjdgu\AppData\Local\Temp")) / "emped_w12_motion" / "motion_pack_showcase_gl.png"
+    motion_png = Path(os.environ.get("TEMP", tempfile.gettempdir())) / "emped_w12_motion" / "motion_pack_showcase_gl.png"
     if not paste_fit(img, motion_png, (634, 160, W - 54, 582), ACCENT_CYAN):
         d.rounded_rectangle([634, 160, W - 54, 582], radius=12, fill=BG_PANEL_ALT, outline=ACCENT_CYAN, width=2)
         draw_bold(d, (720, 350), "Wave 12A 209종 모션 실사 쇼케이스", font(24), ACCENT_CYAN)
@@ -328,7 +328,7 @@ def build_slides(out_dir: Path) -> List[Path]:
         line_gap=8,
     )
 
-    proj_png = Path(os.environ.get("TEMP", r"C:\Users\wjdgu\AppData\Local\Temp")) / "emped_w11_proj" / "hero_projectiles_19_gl.png"
+    proj_png = Path(os.environ.get("TEMP", tempfile.gettempdir())) / "emped_w11_proj" / "hero_projectiles_19_gl.png"
     if not paste_fit(img, proj_png, (584, 160, W - 54, 582), ACCENT_RED):
         d.rounded_rectangle([584, 160, W - 54, 582], radius=12, fill=BG_PANEL_ALT, outline=ACCENT_RED, width=2)
         draw_bold(d, (660, 350), "Wave 11B 24종 캐릭터 시그니처 투사체", font(24), ACCENT_RED)
@@ -383,7 +383,7 @@ def build_slides(out_dir: Path) -> List[Path]:
         draw_wrapped(d, (98, my + 40), m_ds, font(16), 428, TEXT_MAIN, line_gap=5)
         my += 96
 
-    look_png = Path(os.environ.get("TEMP", r"C:\Users\wjdgu\AppData\Local\Temp")) / "emped_w12_lookdev" / "lookdev_closeup_fp.png"
+    look_png = Path(os.environ.get("TEMP", tempfile.gettempdir())) / "emped_w12_lookdev" / "lookdev_closeup_fp.png"
     if not paste_fit(img, look_png, (590, 160, W - 54, 582), ACCENT_VIOLET):
         d.rounded_rectangle([590, 160, W - 54, 582], radius=12, fill=BG_PANEL_ALT, outline=ACCENT_VIOLET, width=2)
         draw_bold(d, (660, 350), "Wave 12B #16 색감·룩뎁팀 실사 클로즈업", font(24), ACCENT_VIOLET)

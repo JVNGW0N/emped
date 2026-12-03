@@ -12,6 +12,9 @@ const ChallengeData := preload("res://scripts/challenge/challenge_campaign_data.
 const ChallengeBossPats := preload("res://scripts/challenge/challenge_boss_patterns.gd")
 const ChallengeSanitizer := preload("res://scripts/challenge/challenge_skill_sanitizer.gd")
 const LabGate := preload("res://scripts/challenge/challenge_lab_gate.gd")
+const HeroColorScriptRef := preload("res://scripts/rig/hero_color_script.gd")
+const AccWhitebeardRef := preload("res://scripts/rig/acc_onepiece_whitebeard.gd")
+const VfxQualityFlagsRef := preload("res://scripts/vfx_quality_flags.gd")
 
 var _passed: int = 0
 var _failures: Array[String] = []
@@ -488,6 +491,91 @@ func _run_all() -> void:
 		safezone_dodged and cone_guardable,
 		"whitebeard_quake_safezone_dodge_and_front_guard_verified",
 		"safe_dodge=%s guardable=%s guard_dmg=%.1f" % [str(safezone_dodged), str(cone_guardable), hp_before_guard - main.player.hp]
+	)
+
+	# 4E) Whitebeard Visual Silhouette, Murakumogiri GLB, 60-30-10 Palette & A-Grade Quake VFX Contract
+	var wb_pal: Dictionary = HeroColorScriptRef.get_challenge_character_palette("op_whitebeard")
+	var wb_coat_c: Color = wb_pal.get("coat_primary", Color.WHITE) as Color
+	var wb_must_c: Color = wb_pal.get("mustache_white", Color.WHITE) as Color
+	var wb_char_c: Color = wb_pal.get("bandana_charcoal", Color.BLACK) as Color
+	var wb_pal_ok := (
+		not wb_pal.is_empty()
+		and bool(wb_pal.get("bare_chest", false))
+		and wb_coat_c.r <= 0.92 and wb_coat_c.g <= 0.92 and wb_coat_c.b <= 0.92
+		and wb_must_c.r <= 0.92 and wb_must_c.g <= 0.92 and wb_must_c.b <= 0.92
+		and wb_char_c.r >= 0.10 and wb_char_c.g >= 0.10 and wb_char_c.b >= 0.10
+		and wb_pal.has("gold_trim")
+		and wb_pal.has("quake_rim")
+	)
+	_assert(
+		wb_pal_ok,
+		"whitebeard_60_30_10_color_script_palette_valid",
+		"coat=%s mustache=%s charcoal=%s" % [wb_coat_c.to_html(false), wb_must_c.to_html(false), wb_char_c.to_html(false)]
+	)
+
+	var vfx_flags: Dictionary = VfxQualityFlagsRef.get_all_flags()
+	var quake_flag_ok := (
+		VfxQualityFlagsRef.ENABLE_WHITEBEARD_QUAKE_CRACK
+		and bool(vfx_flags.get("ENABLE_WHITEBEARD_QUAKE_CRACK", false))
+	)
+	_assert(quake_flag_ok, "vfx_quality_flag_whitebeard_quake_crack_enabled")
+
+	var naginata_exists := ResourceLoader.exists(AccWhitebeardRef.MURAKUMOGIRI_GLB_PATH)
+	var wb_rig := wb_boss.sd_rig
+	var wb_parts_p1_ok := (
+		wb_rig != null
+		and wb_rig.accessory_head_attach.get_node_or_null("WhitebeardBandana") != null
+		and wb_rig.accessory_head_attach.get_node_or_null("WhitebeardCrescentMustache") != null
+		and wb_rig.accessory_torso_attach.get_node_or_null("WhitebeardMuscularTorso") != null
+		and wb_rig.accessory_back_attach.get_node_or_null("WhitebeardCaptainCoat") != null
+		and wb_rig.right_hand_attach.get_node_or_null("WhitebeardMurakumogiri") != null
+		and wb_rig.right_hand_attach.get_node_or_null("WhitebeardMurakumogiri/MurakumogiriGLB") != null
+		and (wb_rig.style_ornament_root == null or not wb_rig.style_ornament_root.visible)
+	)
+	# Verify Phase 2 awakening + rescale keeps all Whitebeard parts intact
+	wb_boss.awakening_gauge = wb_boss.max_awakening_gauge
+	wb_boss.try_activate_awakening()
+	wb_boss.set_boss_giant_scale(2.70, true, Color(0.76, 0.94, 1.0))
+	await _tick_physics(2)
+	var wb_parts_p2_ok := (
+		wb_rig != null
+		and wb_boss.boss_scale_mult <= PveMgrScript.BOSS_SCALE_CAP + 0.001
+		and wb_rig.accessory_head_attach.get_node_or_null("WhitebeardCrescentMustache") != null
+		and wb_rig.right_hand_attach.get_node_or_null("WhitebeardMurakumogiri") != null
+		and wb_rig.accessory_back_attach.get_node_or_null("WhitebeardCaptainCoat") != null
+	)
+	# Verify A-grade Quake VFX + theme-coded telegraphs execute cleanly without error
+	VfxHelper.spawn_whitebeard_quake_windup(main.effects_node, wb_boss.global_position + Vector3(0.0, 2.2, 0.0), Vector3.LEFT, 1.8, 0.35)
+	VfxHelper.spawn_whitebeard_quake_crack(main.effects_node, wb_boss.global_position, Vector3.LEFT, 6.2, false, 0.34)
+	VfxHelper.spawn_whitebeard_quake_crack(main.effects_node, wb_boss.global_position, Vector3.LEFT, 12.6, true, 0.34)
+	var tel_entry := VfxHelper.create_pve_telegraph_visual(main.effects_node, {
+		"id": "wb_seaquake_tsunami_ring",
+		"pattern": "SEAQUAKE_TSUNAMI_RING",
+		"shape": "ring",
+		"origin": wb_boss.global_position,
+		"dir": Vector3.LEFT,
+		"radius": 12.6,
+		"safezone_ratio": 0.34,
+		"color": Color(0.32, 0.74, 1.0),
+		"quake_fx": true,
+	})
+	var tel_theme_ok := int(tel_entry.get("theme_mode", 0)) == 1 and is_equal_approx(float(tel_entry.get("safezone_ratio", 0.0)), 0.34)
+	VfxHelper.update_pve_telegraph_visual(tel_entry, 0.96, 0.5)
+	VfxHelper.recycle_pve_telegraph_visual(tel_entry)
+	await _tick_physics(2)
+
+	# Verify resetting away from Whitebeard strips all Whitebeard custom nodes cleanly (no leak onto other enemies!)
+	wb_boss.reset_for_match(Vector3(4.0, 0.25, 0.0), Vector3.LEFT)
+	await process_frame
+	var wb_cleanup_ok := (
+		wb_rig != null
+		and wb_rig.accessory_head_attach.get_node_or_null("WhitebeardCrescentMustache") == null
+		and wb_rig.right_hand_attach.get_node_or_null("WhitebeardMurakumogiri") == null
+	)
+	_assert(
+		naginata_exists and wb_parts_p1_ok and wb_parts_p2_ok and tel_theme_ok and wb_cleanup_ok,
+		"whitebeard_naginata_parts_p1_p2_quake_vfx_and_cleanup_verified",
+		"glb=%s p1=%s p2=%s tel_theme=%s clean=%s" % [str(naginata_exists), str(wb_parts_p1_ok), str(wb_parts_p2_ok), str(tel_theme_ok), str(wb_cleanup_ok)]
 	)
 
 	LabGate.clear_test_override()

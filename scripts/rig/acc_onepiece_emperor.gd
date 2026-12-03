@@ -966,19 +966,23 @@ static func _build_kaido_base(
 	var leather_mat: ShaderMaterial = MB.make_toon_mat(
 		Color(0.36, 0.11, 0.14), Color(0.66, 0.28, 0.30), 0.34, 0.012
 	)
-	var haki_ring_mat: StandardMaterial3D = MB.make_glow_mat(
-		Color(0.88, 0.14, 0.54), 2.7, 1.0, 0.010
+	var haki_core_mat: ShaderMaterial = MB.make_toon_mat(
+		Color(0.03, 0.015, 0.05), Color(0.95, 0.16, 0.28), 0.92, 0.015, Color(0.72, 0.06, 0.20, 1.0)
 	)
-	var haki_aura_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(0.68, 0.06, 0.36), Color(0.96, 0.30, 1.0), 0.84, 2.3, 3.2, 5.2
+	var scale_tattoo_mat: ShaderMaterial = MB.make_toon_mat(
+		Color(0.68, 0.14, 0.16), Color(0.94, 0.42, 0.26), 0.36, 0.012, Color(0.18, 0.03, 0.05, 1.0)
+	)
+	var scar_mat: ShaderMaterial = MB.make_toon_mat(
+		Color(0.62, 0.24, 0.22), Color(0.84, 0.46, 0.40), 0.22, 0.008, Color(0.20, 0.07, 0.08, 1.0)
 	)
 
-	# Right Hand: Sculpted GLB Spiked Iron Kanabo — Hassaikai (팔재계) + Conqueror's Haki Aura
+	# Right Hand: Sculpted GLB Spiked Iron Kanabo — Hassaikai (팔재계) + Black-Crimson Conqueror's Haki Arcs
 	if right_hand != null:
 		var kanabo_glb := MB.instantiate_weapon_glb("res://assets/models/weapons/kanabo_hassaikai.glb", false)
 		if kanabo_glb != null:
 			kanabo_glb.name = "KaidoHassaikai"
 			kanabo_glb.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+			kanabo_glb.scale = Vector3.ONE * 1.12
 			right_hand.add_child(kanabo_glb)
 		else:
 			var fallback_pts: PackedVector3Array = PackedVector3Array([
@@ -987,25 +991,41 @@ static func _build_kaido_base(
 			var fallback_rads: PackedFloat32Array = PackedFloat32Array([0.044, 0.075, 0.148, 0.072])
 			MB.add_mesh(right_hand, MB.build_lofted_tube(fallback_pts, fallback_rads, 8, true, true), iron_mat)
 
-		# Glowing Violet-Crimson Conqueror's Haki Ring Bands framing barrel
-		MB.add_torus(right_hand, 0.074, 0.104, Vector3(0.0, 0.0, 0.42), haki_ring_mat, Vector3(90.0, 0.0, 0.0))
-		MB.add_torus(right_hand, 0.165, 0.205, Vector3(0.0, 0.0, 1.18), haki_aura_mat, Vector3(78.0, 18.0, 0.0))
+		# Heavy iron reinforcement collars & bold protruding spiked studs amplifying kanabo silhouette
+		MB.add_mesh(right_hand, MB.build_band_ring(0.082, 0.086, 0.042, 0.016, 12), spike_mat, Vector3(0.0, 0.0, 0.48), Vector3(90.0, 0.0, 0.0))
+		for ring_z: float in [0.92, 1.24, 1.54]:
+			var stud_r: float = lerpf(0.118, 0.168, (ring_z - 0.80) / 0.80)
+			for si: int in 6:
+				var sang: float = (float(si) / 6.0) * TAU + ring_z * 0.65
+				MB.add_cyl(
+					right_hand, 0.004, 0.022, 0.072,
+					Vector3(cos(sang) * stud_r, sin(sang) * stud_r, ring_z),
+					spike_mat,
+					Vector3(0.0, 0.0, rad_to_deg(sang) - 90.0),
+					6
+				)
 
-		# Crackling Conqueror's Haki lightning crystal arcs near the club head
-		var haki_arc: ArrayMesh = MB.build_faceted_shard(0.32, 0.022, 4, 0.35)
+		# 3 jagged black-core crimson-edged Conqueror's Haki lightning arcs crackling off the kanabo barrel (NO blurry toruses!)
 		for hi: int in 3:
-			var hang: float = float(hi) * (TAU / 3.0) + 0.5
-			MB.add_mesh(
-				right_hand,
-				haki_arc,
-				haki_aura_mat,
-				Vector3(cos(hang) * 0.18, sin(hang) * 0.18, 1.05 + float(hi) * 0.14),
-				Vector3(64.0, rad_to_deg(hang), 22.0)
-			)
+			var hang: float = float(hi) * (TAU / 3.0) + 0.45
+			var ca: float = cos(hang)
+			var sa: float = sin(hang)
+			var ta: float = -sa
+			var tb: float = ca
+			var z0: float = 0.72 + float(hi) * 0.18
+			var bolt_pts := PackedVector3Array([
+				Vector3(ca * 0.13, sa * 0.13, z0),
+				Vector3(ca * 0.24 + ta * 0.06, sa * 0.24 + tb * 0.06, z0 + 0.16),
+				Vector3(ca * 0.17 - ta * 0.08, sa * 0.17 - tb * 0.08, z0 + 0.34),
+				Vector3(ca * 0.28 + ta * 0.05, sa * 0.28 + tb * 0.05, z0 + 0.52),
+				Vector3(ca * 0.14, sa * 0.14, z0 + 0.68),
+			])
+			MB.add_mesh(right_hand, MB.build_lofted_tube(bolt_pts, PackedFloat32Array([0.007, 0.015, 0.012, 0.014, 0.004]), 5, true, true), haki_core_mat)
 
-	# Left Hand: Heavy Spiked Iron Warlord Bracer (calibrated to -Y=wrist/forearm)
+	# Left Hand: Heavy Spiked Iron Warlord Bracer + Crimson Dragon-Scale Forearm Tattoo Band
 	if left_hand != null:
 		MB.add_cyl(left_hand, 0.078, 0.084, 0.19, Vector3(0.0, -0.095, -0.016), iron_mat, Vector3.ZERO, 12)
+		MB.add_mesh(left_hand, MB.build_band_ring(0.072, 0.068, 0.125, 0.010, 12), scale_tattoo_mat, Vector3(0.0, -0.235, -0.016))
 		MB.add_torus(left_hand, 0.072, 0.090, Vector3(0.0, -0.175, -0.016), spike_mat)
 		MB.add_torus(left_hand, 0.070, 0.088, Vector3(0.0, -0.015, -0.016), spike_mat)
 		for bi: int in 6:
@@ -1021,21 +1041,21 @@ static func _build_kaido_base(
 				8
 			)
 
-	# Head: Massive Curved Kaido Bull-Dragon Horns + Wild Long Black Mane Tufts
+	# Head: Massive Curved Kaido Bull-Dragon Horns + Drooping Dragon Mustache + Wild Long Black Mane Tufts
 	if head_root != null:
 		var ivory_mat: ShaderMaterial = MB.make_toon_mat(
-			Color(0.89, 0.83, 0.72), Color(1.0, 0.96, 0.88), 0.38, 0.016, Color(0.04, 0.03, 0.05, 1.0)
+			Color(0.89, 0.83, 0.72), Color(0.96, 0.92, 0.84), 0.38, 0.018, Color(0.04, 0.03, 0.05, 1.0)
 		)
 		var charcoal_mat: ShaderMaterial = MB.make_toon_mat(
-			Color(0.12, 0.12, 0.16), Color(0.38, 0.34, 0.48), 0.44, 0.016, Color(0.02, 0.02, 0.04, 1.0)
+			Color(0.12, 0.12, 0.16), Color(0.38, 0.34, 0.48), 0.44, 0.018, Color(0.02, 0.02, 0.04, 1.0)
 		)
 		var mane_mat: ShaderMaterial = MB.make_toon_mat(
-			Color(0.06, 0.06, 0.09), Color(0.28, 0.22, 0.44), 0.36, 0.016, Color(0.02, 0.02, 0.03, 1.0)
+			Color(0.09, 0.09, 0.13), Color(0.32, 0.24, 0.48), 0.36, 0.016, Color(0.02, 0.02, 0.04, 1.0)
 		)
 
-		# Iconic Bull-Dragon Horns (thick ivory base curving wide outward -> sweeping skyward into dark charcoal tips)
+		# Iconic Bull-Dragon Horns (extra-bold ivory base curving wide outward -> sweeping skyward into dark charcoal tips)
 		for side: float in [-1.0, 1.0]:
-			var base_horn: ArrayMesh = MB.build_curved_horn(0.46, 0.098, 0.056, side * 0.14, 0.06, 8, 12)
+			var base_horn: ArrayMesh = MB.build_curved_horn(0.52, 0.112, 0.064, side * 0.16, 0.07, 8, 12)
 			MB.add_mesh(
 				head_root, base_horn, ivory_mat,
 				Vector3(side * 0.165, 0.445, 0.055),
@@ -1043,17 +1063,29 @@ static func _build_kaido_base(
 			)
 			# Sculpted horn growth rings near ivory root
 			MB.add_torus(
-				head_root, 0.072, 0.100,
+				head_root, 0.078, 0.112,
 				Vector3(side * 0.215, 0.470, 0.062), ivory_mat,
 				Vector3(8.0, 0.0, -side * 58.0)
 			)
-			var tip_horn: ArrayMesh = MB.build_curved_horn(0.44, 0.058, 0.009, -side * 0.10, -0.08, 8, 12)
+			var tip_horn: ArrayMesh = MB.build_curved_horn(0.50, 0.064, 0.010, -side * 0.12, -0.09, 8, 12)
 			MB.add_mesh(
 				head_root, tip_horn, charcoal_mat,
-				Vector3(side * 0.578, 0.620, 0.138),
+				Vector3(side * 0.618, 0.645, 0.148),
 				Vector3(-4.0, 0.0, -side * 12.0)
 			)
-			MB.add_sphere(head_root, 0.056, Vector3(side * 0.580, 0.622, 0.139), charcoal_mat)
+			MB.add_sphere(head_root, 0.062, Vector3(side * 0.620, 0.648, 0.150), charcoal_mat)
+
+			# Iconic Kaido long drooping black mustache whiskers framing jawline
+			var kw_pts := PackedVector3Array([
+				Vector3(side * 0.022, 0.228, 0.244),
+				Vector3(side * 0.145, 0.212, 0.242),
+				Vector3(side * 0.248, 0.125, 0.215),
+				Vector3(side * 0.305, -0.015, 0.185),
+				Vector3(side * 0.335, -0.155, 0.165),
+			])
+			MB.add_mesh(head_root, MB.build_lofted_tube(kw_pts, PackedFloat32Array([0.020, 0.026, 0.024, 0.018, 0.007]), 7, true, true), mane_mat)
+		# Fierce spiky black chin goatee
+		MB.add_mesh(head_root, MB.build_curved_horn(0.24, 0.042, 0.008, 0.0, 0.03, 6, 8), mane_mat, Vector3(0.0, 0.155, 0.225), Vector3(172.0, 0.0, 0.0))
 
 		# Wild long black Beast-Emperor mane tufts cascading down the back
 		var mane_specs: Array = [
@@ -1133,6 +1165,23 @@ static func _build_kaido_base(
 				Vector3(px2, 0.425, pz2),
 				Vector3(-126.0, yaw2, -sin(ang2) * 32.0)
 			)
+
+		# Iconic Kaido crimson dragon-scale left shoulder tattoo arc + cruciform X-scar on right ribcage
+		var scale_arc := PackedVector3Array([
+			Vector3(-0.085, 0.385, 0.162),
+			Vector3(-0.165, 0.360, 0.142),
+			Vector3(-0.228, 0.320, 0.075),
+			Vector3(-0.235, 0.265, -0.025),
+		])
+		MB.add_mesh(torso_root, MB.build_lofted_tube(scale_arc, PackedFloat32Array([0.032, 0.044, 0.046, 0.036]), 8, true, true, Vector2(1.25, 0.42)), scale_tattoo_mat)
+		for sc_diag: int in 2:
+			var sgn: float = -1.0 if sc_diag == 0 else 1.0
+			var xscar := PackedVector3Array([
+				Vector3(0.055 - sgn * 0.055, 0.255, 0.184),
+				Vector3(0.095, 0.205, 0.194),
+				Vector3(0.135 + sgn * 0.055, 0.155, 0.178),
+			])
+			MB.add_mesh(torso_root, MB.build_lofted_tube(xscar, PackedFloat32Array([0.006, 0.014, 0.006]), 6, true, true, Vector2(1.0, 0.40)), scar_mat)
 
 		# Thick Braided White-Purple Shimenawa Rope Belt around the waist (y = 0.02)
 		_add_shimenawa_rope_belt(torso_root)

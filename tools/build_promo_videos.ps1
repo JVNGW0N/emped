@@ -16,8 +16,7 @@ function Resolve-GodotExe {
     }
     $candidates = @(
         "$env:LOCALAPPDATA\Programs\Godot\Godot_v4.7.2-stable_win64_console.exe",
-        "$env:LOCALAPPDATA\Programs\Godot\Godot_v4.7.2-stable_win64.exe",
-        "C:\Users\wjdgu\AppData\Local\Programs\Godot\Godot_v4.7.2-stable_win64_console.exe"
+        "$env:LOCALAPPDATA\Programs\Godot\Godot_v4.7.2-stable_win64.exe"
     )
     foreach ($c in $candidates) {
         if ($c -and (Test-Path $c)) {

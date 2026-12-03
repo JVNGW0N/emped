@@ -422,17 +422,25 @@ static func build(root: Node3D, _rig: Node, _form_id: String, _accent_col: Color
 	var center_beard: ArrayMesh = MB.build_curved_horn(0.32, 0.044, 0.007, 0.0, -0.10, 7, 8)
 	MB.add_mesh(jaw_pivot, center_beard, mane_mat, Vector3(0.0, -0.062, 0.34), Vector3(-130.0, 0.0, 0.0))
 
-	# --- Boro Breath Glowing Throat/Mouth Core ---
+	# --- Boro Breath Glowing Throat/Mouth Core (Crisp Cel Flame Fangs, ZERO C-grade hula-hoop toruses!) ---
 	var breath_core := Node3D.new()
 	breath_core.name = "BoroBreathCore"
 	breath_core.position = Vector3(0.0, -0.03, 0.28)
 	breath_core.scale = Vector3.ONE * 0.04
 	breath_core.visible = false
 	head_pivot.add_child(breath_core)
-	MB.add_sphere(breath_core, 0.18, Vector3.ZERO, breath_mat)
-	MB.add_sphere(breath_core, 0.10, Vector3.ZERO, breath_inner_mat)
-	MB.add_torus(breath_core, 0.19, 0.235, Vector3.ZERO, breath_mat, Vector3(90.0, 0.0, 0.0))
-	MB.add_torus(breath_core, 0.16, 0.20, Vector3.ZERO, breath_mat, Vector3(32.0, 48.0, 0.0))
+	MB.add_sphere(breath_core, 0.15, Vector3.ZERO, breath_mat)
+	MB.add_sphere(breath_core, 0.09, Vector3.ZERO, breath_inner_mat)
+	var b_fang: ArrayMesh = MB.build_faceted_shard(0.32, 0.052, 5, 0.34)
+	for bi in 4:
+		var bang: float = float(bi) * (TAU * 0.25) + 0.35
+		MB.add_mesh(
+			breath_core,
+			b_fang,
+			breath_mat,
+			Vector3(cos(bang) * 0.08, sin(bang) * 0.08, 0.04),
+			Vector3(64.0, rad_to_deg(bang), 18.0)
+		)
 	anim_parts["breath_core"] = breath_core
 
 	# =========================================================================
@@ -1380,10 +1388,13 @@ static func animate(
 		cloud_speed = 5.4 * spd_c
 		cloud_spread = 1.22
 
-	# --- Apply Smooth Interpolations (global -0.30Y / -0.34Z anchors dragon chest squarely onto real hurtbox!) ---
+	# --- Apply Smooth Interpolations (keep dragon hovering cleanly above floor with 0 clipping at 2.73x!) ---
 	if is_instance_valid(dragon_root):
-		var grounded_offset := Vector3(0.0, 0.0, -0.22) if state == 10 else Vector3(0.0, -0.30, -0.34)
-		dragon_root.position = dragon_root.position.lerp(root_pos + grounded_offset, blend)
+		var grounded_offset := Vector3(0.0, 0.0, -0.22) if state == 10 else Vector3(0.0, -0.18, -0.34)
+		var target_dp := root_pos + grounded_offset
+		if state != 10:
+			target_dp.y = maxf(target_dp.y, -0.22)
+		dragon_root.position = dragon_root.position.lerp(target_dp, blend)
 		if keep_spin_angle:
 			dragon_root.rotation = dragon_root.rotation.lerp(root_rot, blend)
 		else:

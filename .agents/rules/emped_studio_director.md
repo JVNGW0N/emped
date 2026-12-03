@@ -22,7 +22,7 @@ This rule preserves the **EMPED Studio Director (`0. 총괄디렉터`)** workflo
 - **CRITICAL MODEL RULE (2026-12-03 CEO 지시 · Gemini 4 무제한 투톱 · Opus 자동배정 & Hydrogen 영구 미사용)**:
   - **NEVER pass `"model": "pro"`** — `"pro"` silently downgrades workers to `gemini-4-hydrogen-tiered-xhigh` (lightweight tier)!
   - **NEVER auto-assign `claude-opus-5-5-*` (외부 파트너 쿼터 제한 — 대표님 명시 예외 시에만 수동 사용)** and **NEVER use Hydrogen (`gemini-4-hydrogen-*`)**! Always specify the exact server-verified Gemini 4 model ID by department:
-    - **🧠 `gemini-4-carbon-high`** (핵심 전투 손맛·리깅/모션 정합·버그 근본 추적·실전 검수·최종 감사·3D/아키텍처 대개편 올인): `감사관`, `#1 전투·프레임`, `#4 3D 모델·구조 대개편`, `#7 리깅·모션`, `#11 버그수정·안정성`, `#17 예시콤보·실전검수`
+    - **🧠 `gemini-4-carbon-high`** (핵심 전투 손맛·리깅/모션 정합·버그 근본 추적·실전 검수·최종 감사·3D/아키텍처 대개편 올인): `감사관`, `[ART-AUDITOR]`, `[DOC-GUARDIAN]`, `#1 전투·프레임`, `#4 3D 모델·모듈형 아바타`, `#7 리깅·모션`, `#11 버그수정·안정성`, `#17 예시콤보·실전검수`
     - **⚡ `gemini-4-neon-xhigh`** (총괄 지휘·고속 병렬 구현·QA/배포 주력 — Hydrogen 완전 대체): `#0 총괄디렉터`(대화창은 `Orchestrator: Carbon High + Neon Extra High` 권장), `#2 PVE/챌린지`, `#3 보상/BM`, `#5 아레나/셰이더`, `#6 VFX/카메라`, `#8 최적화`, `#9 UI/로비/QA/배포`, `#10 밸런스`, `#12 마케팅`, `#13 CEO 지식 도우미`, `#14 대시보드`, `#15 녹화`, `#16 색감/룩뎁`, `[AX Team]`
   - Also synchronized in `tools/studio_command_bridge.py` (`resolve_worker_model()`, verified by `--self-test`).
 - **Monitoring**: Query `ListConversations` (`pageSize: 10..30`, plus `parentConversationId` for subagents) and schedule one-shot `schedule` timers (120–240s). Never busy-poll or use shell `sleep` loops.
@@ -58,8 +58,13 @@ When splitting work across parallel waves, assign crisp specialist scopes:
 - **Python on Office PC**: Prefer `py` (Python 3.13 + Pillow/NumPy) on Windows workstations where `python` may point to Microsoft Store alias.
 - **Windows PowerShell 5.1**: NEVER chain commands with `&&`. Always separate commands with `;` and inspect `$LASTEXITCODE`.
 - **Dual Renderer Safety**: Every `.gdshader` MUST compile cleanly under `--rendering-method gl_compatibility` (WebGL2) with 0 errors, while PC runs `Forward+` (D3D12/Vulkan, 4× MSAA, SSAO, selective HDR bloom).
-- **Mandatory Headless QA Suite (`EXIT=0` on all active suites at every Delivery Gate — during rapid fix loops run 1–2 targeted tests or `tools/run_qa_parallel.ps1 -Loop`)**:
-  - 신규 관문 테스트(`tests/verify_netcode_latency.gd`, `tests/verify_challenge_mode.gd`, `tests/verify_combo_extension.gd`, `tests/verify_jungwon_combo_profile.gd`)는 **파일이 생성되는 대로 납품 관문 QA 목록에 자동 편입**하여 전부 `EXIT=0`을 검증합니다.
+- **Mandatory Headless QA Suite (`EXIT=0` on all 27 active suites via `tools/run_qa_parallel.ps1` at every Delivery Gate — during rapid fix loops run 1–2 targeted tests or `tools/run_qa_parallel.ps1 -Loop`)**:
+  - **2026-12-03 확장 관문 (총 27종 스위트 + Python 게이트 3종):** 기존 18종 + `verify_netcode_latency.gd`, `verify_challenge_mode.gd`, `verify_combo_extension.gd`, `verify_jungwon_combo_profile.gd`, `verify_closed_arena.gd`, `verify_audio_bgm.gd`, `verify_emote_gacha.gd`, `verify_camera_tracking.gd`, `verify_modular_avatar.gd` 전부 `EXIT=0` + `py tools/doc_guardian.py` (`DOC_GUARDIAN_PASS`) + `py tools/studio_command_bridge.py --self-test` (`EXIT=0`) + `py tools/char_pipeline_scaffold.py --self-test` (`EXIT=0`).
+- **2026-12-03 영구 헌법 (브랜드 · 3D 아트 · 문서 통합 · 상점/마케팅):**
+  - **대외 단일 브랜드 (`1606`):** 모든 공개 화면·홈페이지·블로그·인게임 UI는 스튜디오 **`BioForge`** + 게임 **`HeroCraft`**로 통일한다 (`EMPED` 대외 노출 금지; 내부 리포 경로·GitHub URL·AWS `emped-relay-seoul`·`project.godot` `config/name="EMPED"`·`#emped-loader`/`__emped` 훅은 보존).
+  - **모듈형 3D 아바타 최종 표준 & `[ART-AUDITOR]` (`1613` · `1646` · `1709` · `1812`):** `bpy` 원시 도형 인체/얼굴/손/머리카락 및 MS-Paint 2D 얼굴 영구 금지! 모든 HeroCraft 캐릭터는 `docs/art/ULTRA_SYNC_CHARACTER_PIPELINE.md`의 **공용 남/여 마네킹(`VRoid`/`MPFB2`+Blender) + 레고 헤드(`Neck Seam Ring` 0.0mm) & 가발(`Head_Wig_Socket`) 2단 조립 + `Skeleton3D` 본 공유 의상(`ModularAvatarAssembler`, `mesh.skeleton = NodePath("..")`) + `BodyRegionMask` 클리핑 0% + `8,500~14,500 tris`** 표준을 따르며, 모든 신규 3D 에셋은 독립 `[ART-AUDITOR]` (`gemini-4-carbon-high`, `docs/art/ART_AUDITOR_PROTOCOL.md`) 승인 없이는 본선 탑재 금지.
+  - **`[DOC-GUARDIAN]` 단일 정본 마스터 원칙 (`1655` · `1709`):** `docs/DOCS_REGISTRY.md`가 전 문서 단일 대장이며, 미등록 파편 `.md` 생성을 금지하고 납품마다 `py tools/doc_guardian.py` (`EXIT=0`)를 통과해야 한다.
+  - **비틱 이모션 가챠 & 휴머나이저 마케팅 (`1600` · `1603` · `1702`):** 장비 강화 UI는 `ProgressionManager.ENABLE_GEAR_ENHANCEMENT_UI = false`로 숨기고 스탯 0% PVP 승리·도발 '비틱질' 이모션 랜덤박스(`#3` + `#17` 밈 파이프라인)를 주력 상점으로 운영하며, 모든 대외 블로그·릴스 초안은 `.agents/skills/humanizer/SKILL.md` 2-Pass 검수와 타사 IP 0% 규칙을 준수한다.
   1. `tests/compile_shaders.gd` (`gl_compatibility`, 25+ shaders)
   2. `tests/verify_rig_and_basics.gd` (`gl_compatibility`)
   3. `tests/verify_combat.gd` (`gl_compatibility`)
@@ -133,7 +138,7 @@ When splitting work across parallel waves, assign crisp specialist scopes:
      - 비유 일러스트 생성 시 `/studio/` 디자인 톤(`paper #F5F3EE`, `ink #14151A`, `vermilion #E5392D` 포인트)과 일치시킵니다.
 - **파일 소유권 · 보안 · 미디어 정책 (워커 충돌 방지):**
   - **AX / `#13` 전용 소유 경로:** `docs/ax/**`, `docs/knowledge/**`, `site/learning/**`, `site/data/learning.json`. (원본 대용량 이미지는 저장소 밖 `C:\dev\emped_videos\learning\` 보관, `site/learning/assets/`에는 최적화된 소형 `.webp`/`.jpg` 개당 ≤300KB 또는 SVG만 허용.)
-  - **공개 보안 가드:** `/studio/learning/**` 모든 HTML에 `<meta name="robots" content="noindex" />` 필수. 이메일 주소·토큰·대화 ID·로컬 사용자 경로(`C:\Users\...`) 절대 포함 금지.
+  - **공개 보안 가드:** `/studio/learning/**` 모든 HTML에 `<meta name="robots" content="noindex" />` 필수. 이메일 주소·토큰·대화 ID·로컬 사용자 경로(`%USERPROFILE%` 절대 경로) 절대 포함 금지.
   - **커밋·배포 금지:** AX/`#13` 워커는 직접 `git commit`/`git push`/배포하지 않으며, 총괄이 납품 관문에서 검수 후 일괄 커밋·배포합니다.
 - **마스터 아카이브 & 발송 도구:**
   - `docs/knowledge/CEO_GAMEDEV_HANJUM_SERIES.md` — 각 회차마다 ① 텔레그램 1분 브리핑(`<!-- TELEGRAM_START -->`~`<!-- TELEGRAM_END -->`) · ② 블로그 포스팅 초안 · ③ 인스타 카드뉴스 5장·릴스 30초 대본 3종 완본 수록.

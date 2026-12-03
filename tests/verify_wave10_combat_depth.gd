@@ -193,7 +193,7 @@ func _run_all() -> void:
 	enemy.state = FighterBase.State.IDLE
 	var pre_awk := enemy.awakening_gauge
 	enemy.receive_hit(player, 10.0, Vector3.RIGHT, 2.0, 0.0, 0.3, Color.WHITE)
-	var no_hit_taken_mp_ok := is_equal_approx(enemy.mp, 20.0) and enemy.awakening_gauge > pre_awk + 5.0
+	var no_hit_taken_mp_ok := is_equal_approx(enemy.mp, 20.0 + FighterBase.HIT_TAKEN_MP_GAIN) and enemy.awakening_gauge > pre_awk + 5.0
 
 	# Basic hit rewards: Weak +2.5, Strong +3.0, Guard Pressure +1.5, OTG Down Hit +3.0, Special/Proj +0.0
 	player.reset_for_match(Vector3(-0.7, 0.05, 0.0), Vector3.RIGHT)

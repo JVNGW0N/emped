@@ -57,6 +57,10 @@ const HIT_KINDS: PackedStringArray = [
 	"downed",
 	"wall_splat",
 	"ground_bounce",
+	"screw_spin",
+	"screw_slide",
+	"escape_backflip",
+	"escape_tech_stand",
 ]
 
 const SWORD_ARCHETYPES: PackedStringArray = ["sword", "dual_sword", "heavy"]
@@ -478,11 +482,11 @@ func pick_base_clip_candidates(
 				return _CLIPS_HIT_HEAVY
 			"kneel":
 				return _CLIPS_HIT_KNEEL
-			"downed":
+			"downed", "screw_slide":
 				return _CLIPS_HIT_DOWNED
-			"launch", "knockback", "air_hit":
+			"launch", "knockback", "air_hit", "screw_spin", "escape_backflip":
 				return _CLIPS_JUMP_HIT
-			"wall_splat", "ground_bounce":
+			"wall_splat", "ground_bounce", "escape_tech_stand":
 				return _CLIPS_IDLE_HIT
 
 	var low_style: String = motion_style.to_lower()
@@ -1852,6 +1856,9 @@ func _eval_hit_reaction(
 			_tgt_sn_r = Vector3(0.32 * impact_flat + 0.72 * rebound, 0.0, 0.0)
 			_tgt_th_l = Vector3(-0.22 * impact_flat - 0.38 * rebound, 0.0, 0.24 * impact_flat)
 			_tgt_sn_l = Vector3(0.32 * impact_flat + 0.72 * rebound, 0.0, 0.0)
+			out_leg_ik_l = LEG_NONE
+			out_leg_ik_r = LEG_NONE
+			out_leg_ik_w = 0.0
 			_tw_hips = 0.85
 			_tw_spine = 0.90
 			_tw_head = 0.88
@@ -1859,6 +1866,134 @@ func _eval_hit_reaction(
 			_tw_arm_l = 0.92
 			_tw_leg_r = 0.88
 			_tw_leg_l = 0.88
+
+		"screw_spin":
+			# Tekken 7 Horizontal Corkscrew Spin (360+ deg roll along Z while airborne toward floor!)
+			out_instant_snap = true
+			var spin_roll: float = progress * TAU * 1.15
+			out_body_pos = Vector3(d.x * 0.12, 0.24, d.z * 0.12)
+			out_body_rot = Vector3(-0.84, 0.0, spin_roll)
+			out_body_scale = Vector3(0.95, 1.06, 0.95)
+			_tgt_hips = Vector3(-0.18, 0.0, 0.0)
+			_tgt_spine = Vector3(-0.26, 0.0, 0.0)
+			_tgt_head = Vector3(0.20, 0.0, 0.0)
+			_tgt_ua_r = Vector3(0.10, 0.42, 0.52)
+			_tgt_fa_r = Vector3(0.0, 0.85, 0.0)
+			_tgt_ua_l = Vector3(0.10, -0.42, -0.52)
+			_tgt_fa_l = Vector3(0.0, -0.85, 0.0)
+			_tgt_th_l = Vector3(-0.42, 0.0, 0.16)
+			_tgt_sn_l = Vector3(0.58, 0.0, 0.0)
+			_tgt_th_r = Vector3(-0.28, 0.0, -0.16)
+			_tgt_sn_r = Vector3(0.46, 0.0, 0.0)
+			out_leg_ik_l = LEG_NONE
+			out_leg_ik_r = LEG_NONE
+			out_leg_ik_w = 0.0
+			_tw_hips = 0.94
+			_tw_spine = 0.96
+			_tw_head = 0.92
+			_tw_arm_r = 0.92
+			_tw_arm_l = 0.92
+			_tw_leg_l = 0.92
+			_tw_leg_r = 0.92
+
+		"screw_slide":
+			# Tekken 7 Supine Tailspin Slide: back/shoulders low on floor while BOTH legs hoist straight up to the sky!
+			out_instant_snap = true
+			var settle_s: float = clampf(1.0 - maxf(0.0, progress - 0.82) / 0.18 * 0.15, 0.85, 1.0)
+			out_body_pos = Vector3(0.0, 0.18, 0.0)
+			out_body_rot = Vector3(-1.46, 0.0, 0.0)
+			out_body_scale = Vector3(1.02, 0.98, 1.02)
+			_tgt_hips = Vector3(0.0, 0.0, 0.0)
+			_tgt_spine = Vector3(0.12, 0.0, 0.0)
+			_tgt_head = Vector3(0.22, 0.0, 0.08)
+			_tgt_ua_r = Vector3(0.0, 0.24, -0.56)
+			_tgt_fa_r = Vector3(0.0, 0.34, 0.0)
+			_tgt_ua_l = Vector3(0.0, -0.24, 0.56)
+			_tgt_fa_l = Vector3(0.0, -0.34, 0.0)
+			# Both thighs pitched sharply toward chest (-1.52 rad) with shins straight -> both feet >= 1.05m above floor!
+			_tgt_th_l = Vector3(-1.52 * settle_s, 0.0, 0.08)
+			_tgt_sn_l = Vector3(0.04, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.18, 0.0, 0.0)
+			_tgt_th_r = Vector3(-1.52 * settle_s, 0.0, -0.08)
+			_tgt_sn_r = Vector3(0.04, 0.0, 0.0)
+			_tgt_ft_r = Vector3(-0.18, 0.0, 0.0)
+			out_leg_ik_l = LEG_NONE
+			out_leg_ik_r = LEG_NONE
+			out_leg_ik_w = 0.0
+			_tw_hips = 0.98
+			_tw_spine = 0.98
+			_tw_head = 0.96
+			_tw_arm_r = 0.94
+			_tw_arm_l = 0.94
+			_tw_leg_l = 1.0
+			_tw_leg_r = 1.0
+
+		"escape_backflip":
+			# VV Air Combo Escape: 0.36s crisp 360-deg backward tuck somersault (inverted feet > head at midpoint!)
+			out_instant_snap = true
+			var tuck: float = sin(clampf(progress, 0.0, 1.0) * PI)
+			out_body_pos = Vector3(0.0, 0.24 * tuck, 0.0)
+			out_body_rot = Vector3(-TAU * clampf(progress, 0.0, 1.0), 0.0, 0.0)
+			out_body_scale = Vector3(1.0, 1.0, 1.0)
+			_tgt_hips = Vector3(0.18 * tuck, 0.0, 0.0)
+			_tgt_spine = Vector3(0.42 * tuck, 0.0, 0.0)
+			_tgt_head = Vector3(0.24 * tuck, 0.0, 0.0)
+			_tgt_ua_r = Vector3(0.24 * tuck, 0.85 * tuck, 0.62 * tuck)
+			_tgt_fa_r = Vector3(0.0, 1.45 * tuck, 0.0)
+			_tgt_ua_l = Vector3(0.24 * tuck, -0.85 * tuck, -0.62 * tuck)
+			_tgt_fa_l = Vector3(0.0, -1.45 * tuck, 0.0)
+			_tgt_th_l = Vector3(-1.12 * tuck, 0.0, 0.12)
+			_tgt_sn_l = Vector3(1.42 * tuck, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.24 * tuck, 0.0, 0.0)
+			_tgt_th_r = Vector3(-1.12 * tuck, 0.0, -0.12)
+			_tgt_sn_r = Vector3(1.42 * tuck, 0.0, 0.0)
+			_tgt_ft_r = Vector3(-0.24 * tuck, 0.0, 0.0)
+			out_leg_ik_l = LEG_NONE
+			out_leg_ik_r = LEG_NONE
+			out_leg_ik_w = 0.0
+			_tw_hips = 0.96
+			_tw_spine = 0.96
+			_tw_head = 0.94
+			_tw_arm_r = 0.94
+			_tw_arm_l = 0.94
+			_tw_leg_l = 0.96
+			_tw_leg_r = 0.96
+
+		"escape_tech_stand":
+			# VV Ground-Bound Instant Tech Stand: 0.24s crisp elastic spring-up into ready combat stance!
+			var kip: float = 1.0 - clampf(progress, 0.0, 1.0)
+			out_body_pos = Vector3(0.0, -0.14 * kip, -0.10 * kip)
+			out_body_rot = Vector3(0.26 * kip, 0.0, 0.0)
+			out_body_scale = Vector3(1.0 + 0.06 * kip, 1.0 - 0.06 * kip, 1.0 + 0.06 * kip)
+			_tgt_hips_y_offset = -0.12 * kip
+			_tgt_hips = Vector3(0.12 * kip, 0.0, 0.0)
+			_tgt_spine = Vector3(0.28 * kip, 0.0, 0.0)
+			_tgt_head = Vector3(-0.14 * kip, 0.0, 0.0)
+			_tgt_ua_r = Vector3(0.16, 0.48, 0.56)
+			_tgt_fa_r = Vector3(0.0, 1.15, 0.0)
+			_tgt_ua_l = Vector3(0.16, -0.48, -0.56)
+			_tgt_fa_l = Vector3(0.0, -1.15, 0.0)
+			_tgt_th_l = Vector3(-0.48 * kip, 0.0, 0.14)
+			_tgt_sn_l = Vector3(0.88 * kip, 0.0, 0.0)
+			_tgt_ft_l = Vector3(-0.36 * kip, 0.0, 0.0)
+			_tgt_th_r = Vector3(-0.40 * kip, 0.0, -0.14)
+			_tgt_sn_r = Vector3(0.76 * kip, 0.0, 0.0)
+			_tgt_ft_r = Vector3(-0.32 * kip, 0.0, 0.0)
+			if progress < 0.35:
+				out_leg_ik_l = LEG_NONE
+				out_leg_ik_r = LEG_NONE
+				out_leg_ik_w = 0.0
+			else:
+				out_leg_ik_l = LEG_PLANT
+				out_leg_ik_r = LEG_PLANT
+				out_leg_ik_w = clampf((progress - 0.35) / 0.65, 0.0, 1.0)
+			_tw_hips = 0.94
+			_tw_spine = 0.94
+			_tw_head = 0.92
+			_tw_arm_r = 0.90
+			_tw_arm_l = 0.90
+			_tw_leg_l = 0.94
+			_tw_leg_r = 0.94
 
 func _eval_attack(
 	t: float,

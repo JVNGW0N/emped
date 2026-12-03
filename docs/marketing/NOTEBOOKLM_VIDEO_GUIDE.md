@@ -8,7 +8,7 @@
 
 ## 1. 최종 제작 결과 요약 (완료 · MP4 다운로드 검증)
 
-`notebooklm-mcp`의 저장된 CLI 인증 토큰이 만료(`Authentication expired`)된 상태였으나, 보안/인증 우회 없이 **Aside 브라우저(이미 Google PLUS 계정 `wjdgur2255@gmail.com`으로 로그인된 세션)**를 통해 공식 NotebookLM 웹 스튜디오에서 **실제 한국어 동영상 개요(Video Overview) 생성과 MP4 다운로드까지 완료**했습니다.
+`notebooklm-mcp`의 저장된 CLI 인증 토큰이 만료(`Authentication expired`)된 상태였으나, 보안/인증 우회 없이 **Aside 브라우저(이미 담당자 Google PLUS 계정으로 로그인된 세션)**를 통해 공식 NotebookLM 웹 스튜디오에서 **실제 한국어 동영상 개요(Video Overview) 생성과 MP4 다운로드까지 완료**했습니다.
 
 | 항목 | 확인된 결과 |
 | :--- | :--- |
@@ -18,8 +18,8 @@
 | **비디오 아티팩트 이름** | `EMPED 3D 난투 액션 쇼케이스` |
 | **생성 옵션** | 형식: **`설명 동영상 (16:9 Explainer)`** · 언어: **`한국어`** · 시각 스타일: `자동 선택` · 홍보 트레일러 포커스 프롬프트 적용 |
 | **비디오 상태** | **생성 완료 (`READY`) & MP4 로컬 저장·무결성 검증 완료** |
-| **지정 임시 폴더 MP4 경로** | `C:\Users\wjdgu\AppData\Local\Temp\emped_w4_video\emped_promo_overview.mp4` |
-| **원본 다운로드 MP4 경로** | `C:\Users\wjdgu\Downloads\EMPED_3D_난투_액션_쇼케이스.mp4` |
+| **지정 임시 폴더 MP4 경로** | `%TEMP%\emped_w4_video\emped_promo_overview.mp4` |
+| **원본 다운로드 MP4 경로** | `~\Downloads\EMPED_3D_난투_액션_쇼케이스.mp4` |
 
 ### 1.1 `ffprobe` 실측 영상 스펙 & 프레임 육안 검수
 - **해상도 / 프레임:** `1280 × 720` (16:9), `24 fps`, `H.264 (High)`
@@ -40,7 +40,7 @@
    - `notebook_list` 및 `refresh_auth` 실행 결과 `"Authentication expired"` (`auth_status: "stale"`) 반환.
    - 보안 및 인증 원칙에 따라 토큰 우회를 시도하지 않고 즉시 경로 B로 전환.
 2. **경로 B (`Aside` 브라우저) 정상 완료:**
-   - `wjdgur2255@gmail.com` 계정이 이미 로그인되어 있는 Aside 브라우저로 `https://notebook.google.com/` 정상 접속(별도 로그인/CAPTCHA 차단 없음).
+   - 담당자 Google 계정이 이미 로그인되어 있는 Aside 브라우저로 `https://notebook.google.com/` 정상 접속(별도 로그인/CAPTCHA 차단 없음).
    - 새 노트북 생성 → `EMPED_PROMO_NOTEBOOKLM_SOURCE.md` 및 `site/assets/*.jpg` 5종 업로드(총 6개 소스) → 노트북 제목 설정 → 스튜디오 패널 `동영상 개요`에서 `설명 동영상(16:9)` / `한국어` / 홍보 포커스 프롬프트 입력 후 생성 완료 및 MP4 다운로드 검증 완료.
 
 ---
@@ -49,7 +49,7 @@
 
 ### 3.1 유튜브 / 팀 리뷰 / 스튜디오 공유
 - **팀 내부 리뷰 & 스튜디오 쇼케이스:**
-  - `C:\Users\wjdgu\AppData\Local\Temp\emped_w4_video\emped_promo_overview.mp4` 또는 `C:\Users\wjdgu\Downloads\EMPED_3D_난투_액션_쇼케이스.mp4`를 그대로 재생하거나 유튜브 **일부 공개 / 공개(개발일지 브리핑)** 영상으로 업로드할 수 있습니다.
+  - `%TEMP%\emped_w4_video\emped_promo_overview.mp4` 또는 `~\Downloads\EMPED_3D_난투_액션_쇼케이스.mp4`를 그대로 재생하거나 유튜브 **일부 공개 / 공개(개발일지 브리핑)** 영상으로 업로드할 수 있습니다.
   - 웹에서 바로 확인·공유하려면 위 **NotebookLM 노트북 링크**를 열어 우측 `스튜디오` 패널의 `EMPED 3D 난투 액션 쇼케이스` → `공유` 버튼을 사용하세요.
 - **9:16 릴스/쇼츠용 `짧은 버전` 추가 뽑기:**
   - 같은 노트북(`b09583e1-926d-4358-8f7f-7bb97ef06326`)에 소스 6개가 이미 준비되어 있으므로, 스튜디오 패널에서 `동영상 개요`를 다시 클릭해 형식을 **`짧은 버전 (9:16)`**으로 고르면 세로형 릴스/쇼츠 초안도 추가 생성할 수 있습니다.
@@ -67,7 +67,7 @@
 ```powershell
 nlm login
 ```
-*(브라우저 창이 열리면 `wjdgur2255@gmail.com` 계정으로 1회 로그인 완료)*
+*(브라우저 창이 열리면 담당자 Google 계정으로 1회 로그인 완료)*
 
 ### Step 2. 인증 복구 확인 및 MCP 연결 점검
 ```powershell

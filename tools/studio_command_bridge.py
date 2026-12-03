@@ -69,7 +69,11 @@ MODEL_CARBON_HIGH = "gemini-4-carbon-high"
 MODEL_NEON_XHIGH = "gemini-4-neon-xhigh"
 
 CARBON_CRITICAL_DESKS = {"1", "4", "7", "11", "17"}
-CARBON_ARCH_KEYWORDS = ("아키텍처", "구조 대개편", "대수술", "리팩토링", "architecture", "3d 구조", "감사관", "audit")
+CARBON_ARCH_KEYWORDS = (
+    "아키텍처", "구조 대개편", "대수술", "리팩토링", "architecture", "3d 구조",
+    "감사관", "audit", "art-auditor", "doc-guardian", "문서 가디언", "아트 감사",
+    "마네킹", "모듈형 아바타",
+)
 
 
 def resolve_worker_model(target_desks: List[str], prompt: str = "") -> str:
@@ -712,7 +716,7 @@ def run_self_test(repo_root: Path) -> int:
             with urllib.request.urlopen(f"{base_url}/", timeout=3.0) as resp:
                 html_text = resp.read().decode("utf-8")
                 assert resp.status == 200
-                assert "EMPED STUDIO" in html_text
+                assert ("BioForge" in html_text and "HeroCraft" in html_text)
                 assert "ceo-command-console" in html_text
             print(f"[PASS] 2. Static site/index.html served on {base_url}/ (HTTP 200)")
 
@@ -759,6 +763,8 @@ def run_self_test(repo_root: Path) -> int:
 
             # 6) 경로 탈출 차단 검증 + Gemini 4 무제한 투톱 부서별 모델 라우팅 검증 (Opus 자동배정/Hydrogen/pro 금지!)
             assert resolve_worker_model(["1"], "전투 콤보 수정") == MODEL_CARBON_HIGH
+            assert resolve_worker_model(["0"], "ART-AUDITOR 3D 검수") == MODEL_CARBON_HIGH
+            assert resolve_worker_model(["0"], "DOC-GUARDIAN 문서 감사") == MODEL_CARBON_HIGH
             assert resolve_worker_model(["7"], "리깅 모션 수정") == MODEL_CARBON_HIGH
             assert resolve_worker_model(["11"], "키난타 버그 수정") == MODEL_CARBON_HIGH
             assert resolve_worker_model(["17"], "실전검수 피격 확인") == MODEL_CARBON_HIGH

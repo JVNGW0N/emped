@@ -4,11 +4,14 @@ extends CanvasLayer
 const UIShonenTheme := preload("res://scripts/ui_shonen_theme.gd")
 const CUSTOM_LAB := preload("res://scripts/custom_fighter_lab.gd")
 const BODY_MORPH := preload("res://scripts/body_morph_data.gd")
+const JUNGWON_PROFILE := preload("res://scripts/jungwon_combo_profile.gd")
 const MOBILE_TOUCH_PAD := preload("res://scripts/mobile_touch_pad.gd")
 const CHALLENGE_LAB_GATE := preload("res://scripts/challenge/challenge_lab_gate.gd")
 const CHALLENGE_DATA := preload("res://scripts/challenge/challenge_campaign_data.gd")
+const EMOTE_CATALOG := preload("res://scripts/emote_gacha_catalog.gd")
+const EMOTE_ANIMATOR := preload("res://scripts/rig/emote_animator.gd")
 
-# EMPED Shonen Fighting Arcade Lobby -> 3D Podium Waiting Room -> 3D My Room
+# HeroCraft (by BioForge) Shonen Fighting Arcade Lobby -> 3D Podium Waiting Room -> 3D My Room
 # + Naruto Storm Angled Shonen In-Match HUD (Godot 4.7 responsive Control layout)
 
 const COL_BG_DARK := Color(0.068, 0.052, 0.068, 0.94)
@@ -109,11 +112,11 @@ const PRESET_ROOMS: Array[Dictionary] = [
 	},
 	{
 		"no": "005",
-		"title": "옥상 4인 서바이벌 난투",
-		"mode": MainGame.GameMode.FFA_4P,
-		"mode_tag": "4인 난투",
-		"stage": ArenaBuilder.StageId.ROOFTOP_RING,
-		"players": "2/4",
+		"title": "결계 격투장 벽꽝 진검승부 (번지 0%)",
+		"mode": MainGame.GameMode.DUEL_1V1,
+		"mode_tag": "1:1 듀얼",
+		"stage": ArenaBuilder.StageId.CLOSED_ARENA,
+		"players": "1/2",
 		"status": "모집중",
 		"accent": UIShonenTheme.COL_EMERALD,
 	},
@@ -221,11 +224,19 @@ var _challenge_list_dirty: bool = true
 # Top-Center Mode Pill, HQ Dock, & Boss HP Bar
 var _mode_pill_lbl: Label
 var _hq_bar: HBoxContainer
+var _hq_sub_bar: HBoxContainer = null
+var _hq_profile_btn: Button = null
+var _hq_emote_shop_btn: Button = null
+var _hq_settings_btn: Button = null
+var _lobby_profile_btn: Button = null
+var _lobby_emote_shop_btn: Button = null
+var _lobby_settings_btn: Button = null
 var _dummy_btn: Button
 var _pad_toggle_btn: Button
 var _match_top_row: HBoxContainer
 var _match_menu_btn: Button
 var _match_pad_toggle_btn: Button
+var _match_settings_btn: Button = null
 var _touch_pad: Control = null
 var _touch_pad_enabled: bool = false
 var _hud_key_bar: PanelContainer = null
@@ -419,6 +430,7 @@ var _room_title_lbl: Label
 var _room_selected_title: String = "[001] 천공 콜로세움 1:1 초보환영"
 var _room_stage_preview_panel: PanelContainer
 var _room_stage_preview_lbl: Label
+var _room_stage_sub_lbl: Label = null
 var _room_summary_panel: PanelContainer
 var _room_summary_lbl: Label
 var _room_right_panel: PanelContainer
@@ -567,6 +579,56 @@ var _custom_lab_deploy_hq_btn: Button
 var _custom_lab_deploy_duel_btn: Button
 var _custom_lab_cfg: Dictionary = {}
 
+# Screen 7: Audio / BGM / Dynamic Camera Settings Modal (_settings_overlay)
+var _modal_return_to_lobby: bool = false
+var _settings_overlay: ColorRect = null
+var _settings_card: PanelContainer = null
+var _settings_active_bgm_lbl: Label = null
+var _settings_bgm_btns: Dictionary = {}
+var _settings_bgm_slider: HSlider = null
+var _settings_bgm_val_lbl: Label = null
+var _settings_bgm_mute_btn: Button = null
+var _settings_sfx_slider: HSlider = null
+var _settings_sfx_val_lbl: Label = null
+var _settings_sfx_mute_btn: Button = null
+var _settings_cam_dyn_btn: Button = null
+var _settings_cam_classic_btn: Button = null
+var _settings_cam_desc_lbl: Label = null
+var _settings_syncing: bool = false
+
+# Screen 8: PVP Victory/Taunt Emote Random Box Shop & Locker (_emote_shop_overlay)
+var _emote_shop_overlay: ColorRect = null
+var _emote_shop_margin: MarginContainer = null
+var _emote_shop_left_panel: PanelContainer = null
+var _emote_shop_preview: Dictionary = {}
+var _emote_coins_lbl: Label = null
+var _emote_tokens_lbl: Label = null
+var _emote_pity_lbl: Label = null
+var _emote_pity_epic_bar: ProgressBar = null
+var _emote_pity_leg_bar: ProgressBar = null
+var _emote_prob_lbl: Label = null
+var _emote_flash_rect: ColorRect = null
+var _emote_reveal_banner: PanelContainer = null
+var _emote_reveal_banner_style: StyleBoxFlat = null
+var _emote_reveal_lbl: Label = null
+var _emote_reveal_sub_lbl: Label = null
+var _emote_preview_name_lbl: Label = null
+var _emote_preview_quote_lbl: Label = null
+var _emote_pull_results_hbox: HBoxContainer = null
+var _emote_pull_1_btn: Button = null
+var _emote_pull_5_btn: Button = null
+var _emote_equipped_summary_lbl: Label = null
+var _emote_locker_vbox: VBoxContainer = null
+var _emote_body_btns: Dictionary = {}
+var _emote_preview_body_id: String = "body_balanced"
+var _emote_preview_emote_id: String = "emote_dust_shoulder"
+var _emote_preview_elapsed: float = 0.0
+var _emote_preview_vfx: Node3D = null
+var _emote_box_shake_timer: float = 0.0
+var _emote_flash_timer: float = 0.0
+var _emote_flash_color: Color = Color(1.0, 0.78, 0.20, 1.0)
+var _emote_last_pull_results: Array = []
+
 func _ready() -> void:
 	_ui_theme = _build_theme()
 	_build_ui()
@@ -634,6 +696,17 @@ func bind_main(main_ref: MainGame) -> void:
 			prog.mission_claimed.connect(_on_progression_mission_claimed)
 		if not prog.profile_loaded.is_connected(_on_progression_profile_loaded):
 			prog.profile_loaded.connect(_on_progression_profile_loaded)
+		if not prog.emote_gacha_pulled.is_connected(_on_emote_state_changed):
+			prog.emote_gacha_pulled.connect(_on_emote_state_changed)
+		if not prog.emote_unlocked.is_connected(_on_emote_unlocked_changed):
+			prog.emote_unlocked.connect(_on_emote_unlocked_changed)
+		if not prog.emote_equipped_changed.is_connected(_on_emote_equipped_changed):
+			prog.emote_equipped_changed.connect(_on_emote_equipped_changed)
+	if _main and _main.bgm:
+		if not _main.bgm.bgm_selection_changed.is_connected(_on_bgm_selection_changed):
+			_main.bgm.bgm_selection_changed.connect(_on_bgm_selection_changed)
+		if not _main.bgm.track_changed.is_connected(_on_bgm_track_changed):
+			_main.bgm.track_changed.connect(_on_bgm_track_changed)
 	if _main and _main.pve:
 		if not _main.pve.buff_applied.is_connected(_on_pve_buff_applied_refresh):
 			_main.pve.buff_applied.connect(_on_pve_buff_applied_refresh)
@@ -740,6 +813,9 @@ func refresh_mode_ui() -> void:
 	var is_hq := (_main.current_mode == MainGame.GameMode.HQ_TRAINING)
 	if _hq_bar:
 		_hq_bar.visible = is_hq and not is_tut
+	if _hq_sub_bar:
+		_hq_sub_bar.visible = is_hq and not is_tut
+	refresh_combat_profile_ui(false)
 	if _training_combo_panel:
 		var show_lab := is_hq and not is_tut
 		_training_combo_panel.visible = show_lab
@@ -860,9 +936,7 @@ func _apply_room_info_to_main(info: Dictionary, code: String = "") -> void:
 	if info.has("mode"):
 		_main.current_mode = _net_str_to_mode(str(info.get("mode", "1v1")))
 	if info.has("stage"):
-		var st_i := int(info.get("stage", int(_main.selected_stage)))
-		if st_i in ArenaBuilder.StageId.values():
-			_main.selected_stage = st_i as ArenaBuilder.StageId
+		_main.selected_stage = MainGame.stage_from_any(info.get("stage", int(_main.selected_stage)), _main.selected_stage)
 	var title := str(info.get("title", "")).strip_edges()
 	if title != "":
 		_room_selected_title = "[%s] %s" % [code, title] if code != "" else title
@@ -990,7 +1064,7 @@ func on_tutorial_completed(elapsed_sec: float) -> void:
 	_sync_tutorial_hud_visibility()
 	if _tutorial_complete_overlay != null:
 		if _tutorial_complete_sub_lbl != null:
-			_tutorial_complete_sub_lbl.text = "%.1f초 만에 EMPED 6대 핵심 조작을 모두 익혔습니다!\n이제 입문 AI와 첫 대전을 하거나 친구와 방을 만들어 보세요." % maxf(0.1, elapsed_sec)
+			_tutorial_complete_sub_lbl.text = "%.1f초 만에 HeroCraft 6대 핵심 조작을 모두 익혔습니다!\n이제 입문 AI와 첫 대전을 하거나 친구와 방을 만들어 보세요." % maxf(0.1, elapsed_sec)
 		_tutorial_complete_overlay.visible = true
 		if _main:
 			_main.set_menu_open(true)
@@ -1002,6 +1076,10 @@ func show_lobby() -> void:
 		_welcome_overlay.visible = false
 	if _tutorial_complete_overlay:
 		_tutorial_complete_overlay.visible = false
+	if _settings_overlay:
+		_settings_overlay.visible = false
+	if _emote_shop_overlay:
+		_emote_shop_overlay.visible = false
 	_room_overlay.visible = false
 	_myroom_overlay.visible = false
 	if _custom_lab_overlay:
@@ -1040,6 +1118,10 @@ func toggle_waiting_room() -> void:
 		return
 	_lobby_overlay.visible = false
 	_myroom_overlay.visible = false
+	if _settings_overlay:
+		_settings_overlay.visible = false
+	if _emote_shop_overlay:
+		_emote_shop_overlay.visible = false
 	if _welcome_overlay:
 		_welcome_overlay.visible = false
 	if _tutorial_complete_overlay:
@@ -1081,6 +1163,10 @@ func toggle_myroom() -> void:
 		return
 	_lobby_overlay.visible = false
 	_room_overlay.visible = false
+	if _settings_overlay:
+		_settings_overlay.visible = false
+	if _emote_shop_overlay:
+		_emote_shop_overlay.visible = false
 	if _welcome_overlay:
 		_welcome_overlay.visible = false
 	if _tutorial_complete_overlay:
@@ -1119,6 +1205,10 @@ func toggle_custom_lab() -> void:
 	_lobby_overlay.visible = false
 	_room_overlay.visible = false
 	_myroom_overlay.visible = false
+	if _settings_overlay:
+		_settings_overlay.visible = false
+	if _emote_shop_overlay:
+		_emote_shop_overlay.visible = false
 	if _welcome_overlay:
 		_welcome_overlay.visible = false
 	if _tutorial_complete_overlay:
@@ -1148,11 +1238,101 @@ func toggle_custom_lab() -> void:
 	call_deferred("_apply_responsive_layout")
 	_focus_control(_custom_lab_deploy_hq_btn)
 
-func close_all_modals() -> void:
+func toggle_settings_modal() -> void:
+	if _settings_overlay == null:
+		return
+	if _settings_overlay.visible:
+		if _modal_return_to_lobby:
+			show_lobby()
+		else:
+			close_all_modals()
+		return
+	_modal_return_to_lobby = (_lobby_overlay != null and _lobby_overlay.visible)
+	if _lobby_overlay:
+		_lobby_overlay.visible = false
+	if _room_overlay:
+		_room_overlay.visible = false
+	if _myroom_overlay:
+		_myroom_overlay.visible = false
+	if _emote_shop_overlay:
+		_emote_shop_overlay.visible = false
 	if _welcome_overlay:
 		_welcome_overlay.visible = false
 	if _tutorial_complete_overlay:
 		_tutorial_complete_overlay.visible = false
+	if _custom_lab_overlay:
+		_custom_lab_overlay.visible = false
+	if _challenge_campaign_overlay:
+		_challenge_campaign_overlay.visible = false
+	if _pve_buff_overlay:
+		_pve_buff_overlay.visible = false
+	if _pve_result_overlay:
+		_pve_result_overlay.visible = false
+	_settings_overlay.visible = true
+	if _hud_layer:
+		_hud_layer.visible = false
+	if _main:
+		_main.set_menu_open(true)
+	_refresh_settings_modal()
+	_sync_preview_viewports()
+	call_deferred("_apply_responsive_layout")
+
+func toggle_emote_shop() -> void:
+	if _emote_shop_overlay == null:
+		return
+	if _emote_shop_overlay.visible:
+		if _modal_return_to_lobby:
+			show_lobby()
+		else:
+			close_all_modals()
+		return
+	_modal_return_to_lobby = (_lobby_overlay != null and _lobby_overlay.visible)
+	if _lobby_overlay:
+		_lobby_overlay.visible = false
+	if _room_overlay:
+		_room_overlay.visible = false
+	if _myroom_overlay:
+		_myroom_overlay.visible = false
+	if _settings_overlay:
+		_settings_overlay.visible = false
+	if _welcome_overlay:
+		_welcome_overlay.visible = false
+	if _tutorial_complete_overlay:
+		_tutorial_complete_overlay.visible = false
+	if _custom_lab_overlay:
+		_custom_lab_overlay.visible = false
+	if _challenge_campaign_overlay:
+		_challenge_campaign_overlay.visible = false
+	if _pve_buff_overlay:
+		_pve_buff_overlay.visible = false
+	if _pve_result_overlay:
+		_pve_result_overlay.visible = false
+	_emote_shop_overlay.visible = true
+	if _hud_layer:
+		_hud_layer.visible = false
+	if _main:
+		_main.set_menu_open(true)
+	ensure_emote_shop_preview_ready()
+	if is_instance_valid(_player) and _player.body_morph_id != "":
+		_emote_preview_body_id = _player.body_morph_id
+	if _main != null and _main.progression != null and _emote_last_pull_results.is_empty():
+		_emote_preview_emote_id = _main.progression.get_equipped_victory_emote()
+	_sync_emote_shop_preview_rig(true)
+	preview_emote_in_shop(_emote_preview_emote_id, false)
+	_refresh_emote_shop_overlay()
+	_sync_preview_viewports()
+	call_deferred("_apply_responsive_layout")
+
+func close_all_modals() -> void:
+	_modal_return_to_lobby = false
+	if _welcome_overlay:
+		_welcome_overlay.visible = false
+	if _tutorial_complete_overlay:
+		_tutorial_complete_overlay.visible = false
+	if _settings_overlay:
+		_settings_overlay.visible = false
+	if _emote_shop_overlay:
+		_emote_shop_overlay.visible = false
 	if _lobby_overlay:
 		_lobby_overlay.visible = false
 	if _room_overlay:
@@ -1195,6 +1375,12 @@ func handle_escape() -> bool:
 	if _welcome_overlay != null and _welcome_overlay.visible:
 		dismiss_welcome_modal()
 		return true
+	if _settings_overlay != null and _settings_overlay.visible:
+		toggle_settings_modal()
+		return true
+	if _emote_shop_overlay != null and _emote_shop_overlay.visible:
+		toggle_emote_shop()
+		return true
 	if _tutorial_complete_overlay != null and _tutorial_complete_overlay.visible:
 		show_lobby()
 		return true
@@ -1232,6 +1418,10 @@ func _sync_preview_viewports() -> void:
 	if custom_vp:
 		var want_custom := (not is_headless) and (not any_pve_modal) and _custom_lab_overlay != null and _custom_lab_overlay.visible
 		custom_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if want_custom else SubViewport.UPDATE_DISABLED
+	var emote_vp: SubViewport = _emote_shop_preview.get("viewport", null)
+	if emote_vp:
+		var want_emote := (not is_headless) and (not any_pve_modal) and _emote_shop_overlay != null and _emote_shop_overlay.visible
+		emote_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if want_emote else SubViewport.UPDATE_DISABLED
 	var want_room := (not is_headless) and (not any_pve_modal) and _room_overlay != null and _room_overlay.visible
 	var slots_arr: Array = _room_3d_stage.get("slots", [])
 	for sl_v in slots_arr:
@@ -1257,7 +1447,7 @@ func _apply_responsive_layout() -> void:
 	var pad_x := 12 if compact_w else 16
 	var pad_y := 8 if short_h else 12
 
-	for mg in [_lobby_margin, _room_margin, _myroom_margin, _custom_lab_margin, _challenge_campaign_margin]:
+	for mg in [_lobby_margin, _room_margin, _myroom_margin, _custom_lab_margin, _challenge_campaign_margin, _emote_shop_margin]:
 		if mg != null:
 			mg.add_theme_constant_override("margin_left", pad_x)
 			mg.add_theme_constant_override("margin_right", pad_x)
@@ -1327,12 +1517,22 @@ func _apply_responsive_layout() -> void:
 		_update_preview_camera_framing(_myroom_preview, str(_myroom_preview.get("form_id", "")), float(_myroom_preview.get("rig_scale", 1.0)), false)
 	if not _custom_lab_preview.is_empty() and bool(_custom_lab_preview.get("ready", false)):
 		_update_preview_camera_framing(_custom_lab_preview, str(_custom_lab_preview.get("form_id", "")), float(_custom_lab_preview.get("rig_scale", 1.0)), false)
+	if not _emote_shop_preview.is_empty() and bool(_emote_shop_preview.get("ready", false)):
+		_update_preview_camera_framing(_emote_shop_preview, "", 1.0, false)
 
 	# Lobby top tabs compact scaling for 1152px
 	var nav_fs := 12 if compact_w else 13
-	for nb in [_lobby_tab_normal_btn, _lobby_tab_room_btn]:
+	for nb in [_lobby_tab_normal_btn, _lobby_tab_room_btn, _lobby_emote_shop_btn, _lobby_settings_btn, _lobby_profile_btn, _lobby_guide_btn]:
 		if is_instance_valid(nb):
 			nb.add_theme_font_size_override("font_size", nav_fs)
+	for st_k in _room_stage_btns.keys():
+		var sb: Button = _room_stage_btns[st_k]
+		if is_instance_valid(sb):
+			sb.add_theme_font_size_override("font_size", 10 if compact_w else 11)
+	if _settings_card != null:
+		_settings_card.custom_minimum_size.x = minf(660.0, maxf(480.0, vp_sz.x - 48.0)) if compact_w else 640.0
+	if _emote_shop_left_panel != null:
+		_emote_shop_left_panel.custom_minimum_size.x = 344.0 if compact_w else 388.0
 
 	# 4) MyRoom & Custom Lab responsive left panels & titles
 	if _myroom_left_panel != null:
@@ -1537,34 +1737,63 @@ func _refresh_command_sheet() -> void:
 		var ch_lbl := str(cmv.get("label", "체형 D꾹!!"))
 		if ch_lbl.contains("] "):
 			ch_lbl = ch_lbl.split("] ", false, 1)[1]
+		var is_jw := JUNGWON_PROFILE.is_jungwon(_player)
 		if _cmd_sheet_title_lbl:
-			_cmd_sheet_title_lbl.text = "[%s × %s]" % [str(bmeta.get("name", "날렵이")), w_short]
-		if _player.body_morph_id == BODY_MORPH.BODY_AGILE:
+			_cmd_sheet_title_lbl.text = "%s[%s × %s]" % ["[정원] " if is_jw else "", str(bmeta.get("name", "날렵이")), w_short]
+		if is_jw:
+			if _player.body_morph_id == BODY_MORPH.BODY_AGILE:
+				rows = [
+					{"key": "0MP 기본 콤보", "move": "C → X(서머솔트) → V → 공중 C·C → X", "col": COL_TEXT},
+					{"key": "공중 XC (MP)", "move": "공중 어퍼컷! (적중 시 2차 V 추격 해금)", "col": COL_CYAN},
+					{"key": "2차 V (연장1회)", "move": "공중 XC 적중 직후 V → 공중 C·C", "col": COL_GOLD},
+					{"key": "X (꾹 · D꾹)", "move": ch_lbl, "col": COL_ORANGE},
+					{"key": "피격 중 V·V", "move": "공중/바운드 능동 탈출 (-28 MP)", "col": bcol},
+					{"key": "Z+C / Z+X", "move": "견제기 / 추적 기술 (MP)", "col": Color(0.76, 0.88, 1.0)},
+				]
+			elif _player.body_morph_id == BODY_MORPH.BODY_HEAVY:
+				rows = [
+					{"key": "0MP 기본 콤보", "move": "대시 X(강경직) → 제자리 X 홀드 넉백!", "col": COL_TEXT},
+					{"key": "대시X → XC(MP)", "move": "방어 무시 패대기 잡기! (고바운드)", "col": COL_ORANGE},
+					{"key": "잡기 후 X 홀드", "move": "풀차지 홈런 스윙! (장외 넉백!)", "col": COL_GOLD},
+					{"key": "C → C → C", "move": "래리어트 → 무꿇! → 대지 땅찍!", "col": COL_CRIMSON},
+					{"key": "피격 중 V·V", "move": "공중/바운드 능동 탈출 (-28 MP)", "col": bcol},
+					{"key": "Z+C / Z+X", "move": "대지 파동 / 돌격 기술 (MP)", "col": Color(0.76, 0.88, 1.0)},
+				]
+			else:
+				rows = [
+					{"key": "0MP 기본 콤보", "move": "C·C·X(1차바운드) → 대시C → X피니시", "col": COL_TEXT},
+					{"key": "대시 XC (고딜)", "move": "고숙련 대시 훅 2차 바운드! (20MP)", "col": COL_ORANGE},
+					{"key": "Z+X (이지모드)", "move": "안정 록온 훅 2차 바운드! (20MP)", "col": COL_CYAN},
+					{"key": "2차 후 마무리", "move": "대시 C → X (3차 바운드 금지)", "col": COL_GOLD},
+					{"key": "피격 중 V·V", "move": "공중/바운드 능동 탈출 (-28 MP)", "col": bcol},
+					{"key": "X (꾹 · D꾹)", "move": ch_lbl, "col": Color(0.76, 0.88, 1.0)},
+				]
+		elif _player.body_morph_id == BODY_MORPH.BODY_AGILE:
 			rows = [
-				{"key": "C → C → C → C", "move": "고속 지상 4연타 (띄우기·다운 X)", "col": COL_TEXT},
-				{"key": "D+X / C→X / X2", "move": "수직 올려차기! (적 수직 띄우기)", "col": COL_ORANGE},
-				{"key": "띄운 뒤 [V]", "move": "아쿠아 [V] 공중 추격! (파바방!)", "col": COL_CYAN},
+				{"key": "→C · X · V", "move": "런처 띄우기 → [V] 공중 추격 시동!", "col": COL_TEXT},
+				{"key": "공중 C·C·X·C", "move": "공중 4연계 → V 재점프(1회) → C·C!", "col": COL_CYAN},
+				{"key": "공중 XC (MP)", "move": "스크류 스핀! (연장 1회 · 대시 추격)", "col": COL_ORANGE},
 				{"key": "X (꾹 · D꾹)", "move": ch_lbl, "col": COL_GOLD},
-				{"key": "공중 V+C→V+X", "move": "점프당 1회 (3연타→바운딩 착지)", "col": bcol},
+				{"key": "피격 중 V·V", "move": "공중 백덤블링 / 바운드 탈출 (-28MP)", "col": bcol},
 				{"key": "Z+C/X/XC", "move": "선택형 공중 발차기 스킬 (MP)", "col": Color(0.76, 0.88, 1.0)},
 			]
 		elif _player.body_morph_id == BODY_MORPH.BODY_HEAVY:
 			rows = [
-				{"key": "X (꾹 · D꾹)", "move": "%s (가브+땅긁!)" % ch_lbl, "col": COL_GOLD},
+				{"key": "X1 (대표바운드)", "move": "슈아 바닥 바운드 1회! → 추격 연계", "col": COL_GOLD},
+				{"key": "X2 (벽꽝지정기)", "move": "벽 근처 적중 시 벽꽝(Wall Splat)!", "col": COL_ORANGE},
 				{"key": "C → C → C", "move": "래리어트 → 무꿇! → 대지 땅찍!", "col": COL_TEXT},
-				{"key": "X → X", "move": "슈아 땅찍(땅긁) → 홈런 넉백!", "col": COL_ORANGE},
-				{"key": "점프 V+X", "move": "점프당 1회 바닥찍기 (땅긁!)", "col": bcol},
-				{"key": "대시 C / X", "move": "슈아 박치기 / 버서커 불도저!", "col": COL_CRIMSON},
+				{"key": "X (꾹 · D꾹)", "move": "%s (가드 브레이크!)" % ch_lbl, "col": COL_CRIMSON},
+				{"key": "피격 중 V·V", "move": "공중 백덤블링 / 바운드 탈출 (-28MP)", "col": bcol},
 				{"key": "Z+C/X/XC", "move": "선택형 대지 분쇄 스킬 (MP)", "col": Color(0.76, 0.88, 1.0)},
 			]
 		else:
 			rows = [
-				{"key": "C4 / C→X / X2", "move": "수직 내려찍기 바닥 바운딩!", "col": COL_TEXT},
-				{"key": "X (꾹 · D꾹)", "move": "%s (가브+바운딩)" % ch_lbl, "col": COL_GOLD},
-				{"key": "X → X → X", "move": "무꿇 → 바운딩 → 화염 피니시!", "col": COL_ORANGE},
-				{"key": "점프 V+C/V+X", "move": "점프당 1회 (단타 OR 바운딩!)", "col": bcol},
-				{"key": "대시 C / X", "move": "대시 무꿇 / 대시 바운딩!", "col": COL_CYAN},
-				{"key": "Z+C/X/XC", "move": "선택형 바운딩 연계 스킬 (MP)", "col": Color(0.76, 0.88, 1.0)},
+				{"key": "C·C·C·C (C4)", "move": "유일 대표 발앞 바닥 바운드! (연장1회)", "col": COL_TEXT},
+				{"key": "바운드 후 추격", "move": "스텝 C1 → C2 → X 깔끔 마무리!", "col": COL_CYAN},
+				{"key": "X (꾹 · D꾹)", "move": "%s (가드 브레이크!)" % ch_lbl, "col": COL_GOLD},
+				{"key": "X → X / 대시X", "move": "무꿇 경직 / 전진 강타 피니시!", "col": COL_ORANGE},
+				{"key": "피격 중 V·V", "move": "공중 백덤블링 / 바운드 탈출 (-28MP)", "col": bcol},
+				{"key": "Z+C/X/XC", "move": "선택형 연계 스킬 (MP)", "col": Color(0.76, 0.88, 1.0)},
 			]
 	else:
 		var acc_name := str(_player.accessory_cfg.get("name", ""))
@@ -1590,6 +1819,16 @@ func _process(delta: float) -> void:
 		var want_pad := _touch_pad_enabled and _hud_layer != null and _hud_layer.visible and (not _has_any_modal_open())
 		if want_pad != _touch_pad.visible:
 			_sync_touch_pad_visibility()
+		if _touch_pad.visible and is_instance_valid(_player) and ("_btns" in _touch_pad):
+			var bdict: Dictionary = _touch_pad._btns
+			if bdict.has("v"):
+				var v_entry: Dictionary = bdict["v"]
+				var can_vv := _player.can_combo_escape_now()
+				var want_sub := "VV탈출!" if can_vv else "점프/추격"
+				if str(v_entry.get("sub", "")) != want_sub:
+					v_entry["sub"] = want_sub
+					v_entry["color"] = Color(1.0, 0.80, 0.22, 0.96) if can_vv else Color(0.28, 0.94, 0.66, 0.92)
+					_touch_pad.queue_redraw()
 	if _lobby_toast_timer > 0.0:
 		_lobby_toast_timer -= delta
 		if _lobby_toast_timer <= 0.0 and _lobby_toast_panel != null:
@@ -1712,6 +1951,8 @@ func _process(delta: float) -> void:
 				cpiv.rotation.y += delta * 0.34
 			var c_arch := CUSTOM_LAB.get_weapon_archetype(_custom_lab_cfg)
 			crig.update_pose(delta, 0, true, 0.0, "", "", 0.0, c_arch)
+		if _emote_shop_overlay != null and _emote_shop_overlay.visible:
+			_tick_emote_shop_preview(delta)
 		if _room_overlay != null and _room_overlay.visible and not _room_3d_stage.is_empty():
 			var r_slots: Array = _room_3d_stage.get("slots", [])
 			var drag_i: int = int(_room_3d_stage.get("drag_slot", -1))
@@ -1828,7 +2069,13 @@ func _format_player_hud_name(fighter_name: String, acc_name: String) -> String:
 	return "1P · %s" % a_clean if a_clean != "" else "1P · 용병"
 
 func _short_stage_name(stage: ArenaBuilder.StageId) -> String:
-	return "천공 콜로세움" if stage == ArenaBuilder.StageId.SKY_ARENA else "네온 타워 옥상"
+	match stage:
+		ArenaBuilder.StageId.CLOSED_ARENA:
+			return "결계 격투장 (벽꽝)"
+		ArenaBuilder.StageId.ROOFTOP_RING:
+			return "네온 타워 옥상"
+		_:
+			return "천공 콜로세움"
 
 func _rebuild_other_cards() -> void:
 	if _others_container == null:
@@ -2491,6 +2738,8 @@ func _build_ui() -> void:
 	_build_pve_result_modal(_root)
 	_build_welcome_modal(_root)
 	_build_tutorial_complete_modal(_root)
+	_build_settings_modal(_root)
+	_build_emote_shop_screen(_root)
 	_build_toast_banner(_root)
 
 # ==============================================================================
@@ -2693,6 +2942,26 @@ func _build_in_match_hud(parent: Control) -> void:
 	_pad_toggle_btn.pressed.connect(toggle_touch_pad)
 	_hq_bar.add_child(_pad_toggle_btn)
 
+	_hq_sub_bar = HBoxContainer.new()
+	_hq_sub_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	_hq_sub_bar.add_theme_constant_override("separation", 6)
+	top_center.add_child(_hq_sub_bar)
+
+	_hq_profile_btn = _make_compact_pill_btn("전투: 기본 모델", Color(0.18, 0.24, 0.34))
+	_hq_profile_btn.pressed.connect(func() -> void:
+		if _main:
+			_main.toggle_combat_profile()
+	)
+	_hq_sub_bar.add_child(_hq_profile_btn)
+
+	_hq_emote_shop_btn = _make_compact_pill_btn("★ 비틱 상점", Color(0.42, 0.28, 0.08))
+	_hq_emote_shop_btn.pressed.connect(toggle_emote_shop)
+	_hq_sub_bar.add_child(_hq_emote_shop_btn)
+
+	_hq_settings_btn = _make_compact_pill_btn("♪ 설정 · BGM", Color(0.16, 0.28, 0.44))
+	_hq_settings_btn.pressed.connect(toggle_settings_modal)
+	_hq_sub_bar.add_child(_hq_settings_btn)
+
 	_match_top_row = HBoxContainer.new()
 	_match_top_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_match_top_row.add_theme_constant_override("separation", 5)
@@ -2708,6 +2977,10 @@ func _build_in_match_hud(parent: Control) -> void:
 	_match_pad_toggle_btn = _make_compact_pill_btn("패드:OFF", Color(0.18, 0.24, 0.30))
 	_match_pad_toggle_btn.pressed.connect(toggle_touch_pad)
 	_match_top_row.add_child(_match_pad_toggle_btn)
+
+	_match_settings_btn = _make_compact_pill_btn("♪ 설정 · BGM", Color(0.16, 0.28, 0.44))
+	_match_settings_btn.pressed.connect(toggle_settings_modal)
+	_match_top_row.add_child(_match_settings_btn)
 
 	_build_tutorial_banner(top_center)
 
@@ -3379,12 +3652,40 @@ func _update_touch_pad_buttons() -> void:
 		st.content_margin_bottom = 3
 		btn.add_theme_stylebox_override("normal", st)
 
+func refresh_combat_profile_ui(show_feedback: bool = false) -> void:
+	var is_jw := (JUNGWON_PROFILE.get_active_profile() == JUNGWON_PROFILE.PROFILE_JUNGWON)
+	var lbl := "전투: 정원 모델" if is_jw else "전투: 기본 모델"
+	if _hq_profile_btn != null:
+		_hq_profile_btn.text = lbl
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color(0.42, 0.22, 0.08) if is_jw else Color(0.18, 0.24, 0.34)
+		st.border_color = COL_GOLD if is_jw else UIShonenTheme.COL_INK_PURE
+		st.set_border_width_all(2)
+		st.set_corner_radius_all(3)
+		st.content_margin_left = 10
+		st.content_margin_right = 10
+		st.content_margin_top = 3
+		st.content_margin_bottom = 3
+		_hq_profile_btn.add_theme_stylebox_override("normal", st)
+	if _lobby_profile_btn != null:
+		_lobby_profile_btn.text = lbl
+		_style_clean_slate_pill(_lobby_profile_btn, is_jw, COL_GOLD if is_jw else COL_PURPLE)
+	_refresh_command_sheet()
+	if show_feedback:
+		var msg := "전투 프리셋 전환 → [정원 모델 · MP 연계 확장]" if is_jw else "전투 프리셋 전환 → [기본 모델]"
+		if _lobby_overlay != null and _lobby_overlay.visible and has_method("_show_lobby_toast"):
+			call("_show_lobby_toast", msg, COL_GOLD if is_jw else COL_CYAN)
+		elif is_instance_valid(_player) and is_instance_valid(_player.vfx_parent):
+			VfxHelper.spawn_floating_text(_player.vfx_parent, _player.global_position + Vector3(0.0, 2.55, 0.0), msg, COL_GOLD if is_jw else COL_CYAN, 1.0)
+
 func _has_any_modal_open() -> bool:
 	for ov: Control in [
 		_lobby_overlay,
 		_room_overlay,
 		_myroom_overlay,
 		_custom_lab_overlay,
+		_settings_overlay,
+		_emote_shop_overlay,
 		_challenge_campaign_overlay,
 		_welcome_overlay,
 		_tutorial_complete_overlay,
@@ -3818,6 +4119,9 @@ func ensure_myroom_preview_ready() -> void:
 func ensure_custom_lab_preview_ready() -> void:
 	_ensure_single_preview_ready(_custom_lab_preview)
 
+func ensure_emote_shop_preview_ready() -> void:
+	_ensure_single_preview_ready(_emote_shop_preview)
+
 func ensure_room_podiums_ready() -> void:
 	if _room_3d_stage.is_empty():
 		return
@@ -3990,6 +4294,31 @@ func _make_stage_thumb_texture(stage_id: ArenaBuilder.StageId) -> ImageTexture:
 						c = Color(0.36, 0.46, 0.62) if grid == 0 else Color(0.30, 0.40, 0.56)
 				elif ny >= 0.63 and ny <= 0.78 and absf(nx) < 0.42:
 					c = Color(0.14, 0.20, 0.32)
+			elif stage_id == ArenaBuilder.StageId.CLOSED_ARENA:
+				# Enclosed Barrier Dojo: obsidian vaulted hall + stone arena + cyan/crimson barrier walls
+				c = Color(0.06, 0.08, 0.14).lerp(Color(0.14, 0.16, 0.24), ny)
+				# Glowing cyan/crimson barrier wall pillars & energy lattice along top/sides
+				if ny > 0.20 and ny < 0.62 and absf(nx) < 0.80:
+					var wall_band := absf(ny - 0.36) < 0.018 or absf(ny - 0.50) < 0.016
+					var pillar_band := fmod(absf(nx) * 8.0, 1.0) < 0.09
+					if absf(nx) > 0.72:
+						c = Color(0.96, 0.24, 0.34) if ny < 0.42 else Color(0.22, 0.90, 1.0)
+					elif wall_band or pillar_band:
+						c = c.lerp(Color(0.24, 0.88, 1.0) if absf(nx) < 0.45 else Color(0.95, 0.28, 0.38), 0.68)
+				# Rectangular stone floor + glowing cyan/crimson boundary lines
+				if ny >= 0.52 and ny <= 0.88 and absf(nx) <= 0.82:
+					var edge_x := absf(nx) > 0.75
+					var edge_y := ny < 0.56 or ny > 0.84
+					if edge_x or edge_y:
+						c = Color(0.96, 0.26, 0.36) if edge_x else Color(0.22, 0.92, 1.0)
+					else:
+						var tile := (int(floor((nx + 1.0) * 14.0)) + int(floor(ny * 22.0))) % 2
+						c = Color(0.25, 0.27, 0.34) if tile == 0 else Color(0.20, 0.22, 0.29)
+						var ring_d := sqrt(pow(nx / 0.28, 2.0) + pow((ny - 0.70) / 0.10, 2.0))
+						if absf(ring_d - 0.92) < 0.12:
+							c = Color(0.26, 0.90, 1.0)
+						elif absf(nx) < 0.015 or absf(ny - 0.70) < 0.012:
+							c = c.lerp(Color(0.96, 0.34, 0.38), 0.55)
 			else:
 				# Neon Tower Rooftop: sunset sky + skyscraper silhouettes + golden H helipad
 				c = Color(0.18, 0.10, 0.34).lerp(Color(0.95, 0.44, 0.22), pow(ny, 0.9))
@@ -4237,11 +4566,11 @@ func _build_welcome_modal(parent: Control) -> void:
 	wv.add_theme_constant_override("separation", 12)
 	_welcome_card.add_child(wv)
 
-	var hdr := _make_panel_header_strip("EMPED 처음 오셨나요? 한눈에 가이드", "초보자 안내", COL_GOLD)
+	var hdr := _make_panel_header_strip("HeroCraft 처음 오셨나요? 한눈에 가이드", "초보자 안내", COL_GOLD)
 	wv.add_child(hdr)
 
 	var intro_lbl := Label.new()
-	intro_lbl.text = "EMPED는 키보드만으로 즐기는 4인 용병 태그 격투 액션 게임입니다."
+	intro_lbl.text = "HeroCraft는 키보드만으로 즐기는 4인 용병 태그 격투 액션 게임입니다."
 	intro_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UIShonenTheme.style_bold_label(intro_lbl, 15, UIShonenTheme.COL_IVORY, 0)
 	wv.add_child(intro_lbl)
@@ -4576,11 +4905,11 @@ func _build_lobby_screen(parent: Control) -> void:
 	root_v.add_child(top_bar)
 
 	var top_h := HBoxContainer.new()
-	top_h.add_theme_constant_override("separation", 12)
+	top_h.add_theme_constant_override("separation", 8)
 	top_bar.add_child(top_h)
 
 	var title_lbl := Label.new()
-	title_lbl.text = "EMPED · 3체형 콤보 아레나"
+	title_lbl.text = "HeroCraft · BioForge"
 	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	UIShonenTheme.style_title_label(title_lbl, 18, Color(0.96, 0.88, 0.62), 0)
 	top_h.add_child(title_lbl)
@@ -4588,13 +4917,13 @@ func _build_lobby_screen(parent: Control) -> void:
 	var nav_row := HBoxContainer.new()
 	nav_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nav_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	nav_row.add_theme_constant_override("separation", 8)
+	nav_row.add_theme_constant_override("separation", 6)
 	top_h.add_child(nav_row)
 
 	_lobby_tab_normal_btn = Button.new()
 	_lobby_tab_normal_btn.text = "대전 로비"
 	_lobby_tab_normal_btn.focus_mode = Control.FOCUS_ALL
-	_lobby_tab_normal_btn.custom_minimum_size = Vector2(108, 32)
+	_lobby_tab_normal_btn.custom_minimum_size = Vector2(92, 32)
 	UIShonenTheme.style_button_font(_lobby_tab_normal_btn, 13, false, 0)
 	_style_clean_slate_pill(_lobby_tab_normal_btn, true, COL_GOLD_SOFT)
 	_lobby_tab_normal_btn.pressed.connect(func() -> void: set_lobby_main_tab("normal"))
@@ -4603,7 +4932,7 @@ func _build_lobby_screen(parent: Control) -> void:
 	_lobby_tab_challenge_btn = Button.new()
 	_lobby_tab_challenge_btn.text = "챌린지 캠페인"
 	_lobby_tab_challenge_btn.focus_mode = Control.FOCUS_ALL
-	_lobby_tab_challenge_btn.custom_minimum_size = Vector2(118, 32)
+	_lobby_tab_challenge_btn.custom_minimum_size = Vector2(104, 32)
 	UIShonenTheme.style_button_font(_lobby_tab_challenge_btn, 13, false, 0)
 	_style_clean_slate_pill(_lobby_tab_challenge_btn, false, COL_ORANGE)
 	_lobby_tab_challenge_btn.pressed.connect(toggle_challenge_campaigns)
@@ -4613,20 +4942,51 @@ func _build_lobby_screen(parent: Control) -> void:
 	_lobby_tab_room_btn = Button.new()
 	_lobby_tab_room_btn.text = "멀티 대기방"
 	_lobby_tab_room_btn.focus_mode = Control.FOCUS_ALL
-	_lobby_tab_room_btn.custom_minimum_size = Vector2(114, 32)
+	_lobby_tab_room_btn.custom_minimum_size = Vector2(98, 32)
 	UIShonenTheme.style_button_font(_lobby_tab_room_btn, 13, false, 0)
 	_style_clean_slate_pill(_lobby_tab_room_btn, false, COL_BLUE)
 	_lobby_tab_room_btn.pressed.connect(toggle_waiting_room)
 	nav_row.add_child(_lobby_tab_room_btn)
 
+	_lobby_emote_shop_btn = Button.new()
+	_lobby_emote_shop_btn.text = "★ 비틱 상점"
+	_lobby_emote_shop_btn.focus_mode = Control.FOCUS_ALL
+	_lobby_emote_shop_btn.custom_minimum_size = Vector2(100, 32)
+	UIShonenTheme.style_button_font(_lobby_emote_shop_btn, 13, false, 0)
+	_style_clean_slate_pill(_lobby_emote_shop_btn, false, COL_GOLD_SOFT)
+	_lobby_emote_shop_btn.pressed.connect(toggle_emote_shop)
+	nav_row.add_child(_lobby_emote_shop_btn)
+
 	var util_row := HBoxContainer.new()
-	util_row.add_theme_constant_override("separation", 8)
+	util_row.add_theme_constant_override("separation", 6)
 	top_h.add_child(util_row)
+
+	_lobby_settings_btn = Button.new()
+	_lobby_settings_btn.text = "♪ 설정 · 배경음"
+	_lobby_settings_btn.focus_mode = Control.FOCUS_ALL
+	_lobby_settings_btn.custom_minimum_size = Vector2(104, 32)
+	UIShonenTheme.style_button_font(_lobby_settings_btn, 13, false, 0)
+	_style_clean_slate_pill(_lobby_settings_btn, false, COL_CYAN)
+	_lobby_settings_btn.pressed.connect(toggle_settings_modal)
+	util_row.add_child(_lobby_settings_btn)
+
+	_lobby_profile_btn = Button.new()
+	_lobby_profile_btn.text = "전투: 기본 모델"
+	_lobby_profile_btn.focus_mode = Control.FOCUS_ALL
+	_lobby_profile_btn.custom_minimum_size = Vector2(108, 32)
+	UIShonenTheme.style_button_font(_lobby_profile_btn, 13, false, 0)
+	_style_clean_slate_pill(_lobby_profile_btn, false, COL_PURPLE)
+	_lobby_profile_btn.pressed.connect(func() -> void:
+		if _main:
+			_main.toggle_combat_profile()
+	)
+	util_row.add_child(_lobby_profile_btn)
+	refresh_combat_profile_ui(false)
 
 	var top_prac_btn := Button.new()
 	top_prac_btn.text = "연습장"
 	top_prac_btn.focus_mode = Control.FOCUS_ALL
-	top_prac_btn.custom_minimum_size = Vector2(80, 32)
+	top_prac_btn.custom_minimum_size = Vector2(72, 32)
 	UIShonenTheme.style_button_font(top_prac_btn, 13, false, 0)
 	_style_clean_slate_pill(top_prac_btn, false, COL_GREEN)
 	top_prac_btn.pressed.connect(func() -> void:
@@ -4640,7 +5000,7 @@ func _build_lobby_screen(parent: Control) -> void:
 	_lobby_guide_btn = Button.new()
 	_lobby_guide_btn.text = "조작법"
 	_lobby_guide_btn.focus_mode = Control.FOCUS_ALL
-	_lobby_guide_btn.custom_minimum_size = Vector2(80, 32)
+	_lobby_guide_btn.custom_minimum_size = Vector2(72, 32)
 	UIShonenTheme.style_button_font(_lobby_guide_btn, 13, false, 0)
 	_style_clean_slate_pill(_lobby_guide_btn, false, COL_CYAN)
 	_lobby_guide_btn.pressed.connect(open_welcome_modal)
@@ -5061,7 +5421,7 @@ func _build_lobby_screen(parent: Control) -> void:
 	send_btn.pressed.connect(func() -> void: _on_lobby_chat_submitted(_lobby_chat_edit.text))
 	chat_in_row.add_child(send_btn)
 
-	_append_chat_line(_lobby_chat_vbox, _lobby_chat_scroll, "[EMPED]", "같은 무기(맨손·복싱 글러브·한 자루의 검)도 날렵이·평범이·뚱이에 따라 평타와 콤보가 완전히 달라집니다!", COL_GOLD_SOFT)
+	_append_chat_line(_lobby_chat_vbox, _lobby_chat_scroll, "[HeroCraft]", "같은 무기(맨손·복싱 글러브·한 자루의 검)도 날렵이·평범이·뚱이에 따라 평타와 콤보가 완전히 달라집니다!", COL_GOLD_SOFT)
 
 func _set_lobby_left_subtab(tab_key: String) -> void:
 	_lobby_left_subtab = tab_key
@@ -6180,10 +6540,10 @@ func _build_waiting_room_screen(parent: Control) -> void:
 	thumb_cap.anchor_right = 1.0
 	thumb_cap.anchor_top = 1.0
 	thumb_cap.anchor_bottom = 1.0
-	thumb_cap.offset_top = -22
+	thumb_cap.offset_top = -36
 	thumb_cap.offset_bottom = 0
 	var tc_st := StyleBoxFlat.new()
-	tc_st.bg_color = Color(0.04, 0.06, 0.12, 0.84)
+	tc_st.bg_color = Color(0.04, 0.06, 0.12, 0.88)
 	tc_st.content_margin_left = 8
 	tc_st.content_margin_right = 8
 	tc_st.content_margin_top = 2
@@ -6191,21 +6551,49 @@ func _build_waiting_room_screen(parent: Control) -> void:
 	thumb_cap.add_theme_stylebox_override("panel", tc_st)
 	thumb_wrap.add_child(thumb_cap)
 
+	var cap_v := VBoxContainer.new()
+	cap_v.add_theme_constant_override("separation", 0)
+	cap_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	thumb_cap.add_child(cap_v)
+
 	_room_stage_preview_lbl = Label.new()
 	_room_stage_preview_lbl.text = "천공 콜로세움 — 구름 위 결투장"
 	_room_stage_preview_lbl.clip_text = true
 	_room_stage_preview_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_room_stage_preview_lbl.add_theme_font_size_override("font_size", 11)
 	_room_stage_preview_lbl.add_theme_color_override("font_color", COL_GOLD)
-	thumb_cap.add_child(_room_stage_preview_lbl)
+	cap_v.add_child(_room_stage_preview_lbl)
+
+	_room_stage_sub_lbl = Label.new()
+	_room_stage_sub_lbl.text = "중앙 광장 + 좌우 부유섬 · 장외 링아웃 활성"
+	_room_stage_sub_lbl.clip_text = true
+	_room_stage_sub_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_room_stage_sub_lbl.add_theme_font_size_override("font_size", 9)
+	_room_stage_sub_lbl.add_theme_color_override("font_color", COL_SUBTEXT)
+	cap_v.add_child(_room_stage_sub_lbl)
 
 	var st_row := HBoxContainer.new()
-	st_row.add_theme_constant_override("separation", 5)
+	st_row.add_theme_constant_override("separation", 3)
 	rv.add_child(st_row)
-	for st_id in [ArenaBuilder.StageId.SKY_ARENA, ArenaBuilder.StageId.ROOFTOP_RING]:
+	var st_defs := [
+		[ArenaBuilder.StageId.SKY_ARENA, 0.86],
+		[ArenaBuilder.StageId.ROOFTOP_RING, 0.90],
+		[ArenaBuilder.StageId.CLOSED_ARENA, 1.24],
+	]
+	for st_def in st_defs:
+		var st_id: ArenaBuilder.StageId = st_def[0]
 		var btn := _make_card_btn(_short_stage_name(st_id), true)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.add_theme_font_size_override("font_size", 11)
+		btn.size_flags_stretch_ratio = float(st_def[1])
+		btn.clip_text = true
+		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		btn.add_theme_font_size_override("font_size", 10)
+		for sb_name in ["normal", "hover", "pressed", "focus"]:
+			var sb := btn.get_theme_stylebox(sb_name)
+			if sb is StyleBoxFlat:
+				var sbf := sb as StyleBoxFlat
+				sbf.content_margin_left = 4
+				sbf.content_margin_right = 4
 		btn.pressed.connect(func() -> void:
 			if _main:
 				if _main.net and _main.net.is_online() and not _main.net.is_host():
@@ -6673,7 +7061,15 @@ func _refresh_room_overlay() -> void:
 	for m_id in _room_mode_btns.keys():
 		_set_card_btn_active(_room_mode_btns[m_id], m_id == _main.current_mode, COL_CYAN)
 	for st_id in _room_stage_btns.keys():
-		_set_card_btn_active(_room_stage_btns[st_id], st_id == _main.selected_stage, COL_GOLD)
+		var s_btn: Button = _room_stage_btns[st_id]
+		var st_col := COL_CYAN if st_id == ArenaBuilder.StageId.CLOSED_ARENA else COL_GOLD
+		_set_card_btn_active(s_btn, st_id == _main.selected_stage, st_col)
+		for sb_name in ["normal", "hover", "pressed", "focus"]:
+			var sb := s_btn.get_theme_stylebox(sb_name)
+			if sb is StyleBoxFlat:
+				var sbf := sb as StyleBoxFlat
+				sbf.content_margin_left = 4
+				sbf.content_margin_right = 4
 	for s_val in _room_stock_btns.keys():
 		_set_card_btn_active(_room_stock_btns[s_val], s_val == _main.match_stocks, COL_GREEN)
 	for d_val in _room_ai_diff_btns.keys():
@@ -6692,9 +7088,18 @@ func _refresh_room_overlay() -> void:
 		if _main.selected_stage == ArenaBuilder.StageId.SKY_ARENA:
 			_room_stage_preview_lbl.text = "천공 콜로세움 — 구름 위 2.4배 결투장"
 			_room_stage_preview_lbl.add_theme_color_override("font_color", COL_GOLD)
+			if _room_stage_sub_lbl:
+				_room_stage_sub_lbl.text = "중앙 광장 + 좌우 부유섬 · 장외 링아웃 활성"
+		elif _main.selected_stage == ArenaBuilder.StageId.CLOSED_ARENA:
+			_room_stage_preview_lbl.text = "결계 격투장 (번지 없음 · 벽꽝)"
+			_room_stage_preview_lbl.add_theme_color_override("font_color", COL_CYAN)
+			if _room_stage_sub_lbl:
+				_room_stage_sub_lbl.text = "4면 결계벽 · 낙사 0% · 순수 벽콤보 진검승부"
 		else:
 			_room_stage_preview_lbl.text = "네온 타워 옥상 — 초고속 링아웃 아레나"
 			_room_stage_preview_lbl.add_theme_color_override("font_color", COL_ORANGE)
+			if _room_stage_sub_lbl:
+				_room_stage_sub_lbl.text = "사방 난간 번지 주의 · 쾌속 추격 난투장"
 
 	var is_team := (_main.current_mode == MainGame.GameMode.TEAM_2V2)
 	if _room_left_team_hdr and _room_right_team_hdr:
@@ -7753,6 +8158,8 @@ func _aura_tier_label(tier: int) -> String:
 			return "기본"
 
 func _refresh_enhancement_panels() -> void:
+	if not ProgressionManager.ENABLE_GEAR_ENHANCEMENT_UI:
+		return
 	if _main == null or _main.progression == null or not is_instance_valid(_player):
 		return
 	var prog := _main.progression
@@ -7815,6 +8222,8 @@ func _refresh_enhancement_panels() -> void:
 		_myroom_enh_btn.text = "MAX +10" if is_max else "★ 강화"
 
 func _on_enhance_pressed(from_myroom: bool) -> void:
+	if not ProgressionManager.ENABLE_GEAR_ENHANCEMENT_UI:
+		return
 	if _main == null or _main.progression == null or not is_instance_valid(_player):
 		return
 	var acc_id := int(_player.accessory_id)
@@ -9128,3 +9537,886 @@ func _make_panel_header_strip(title_txt: String, badge_txt: String, accent: Colo
 		h.add_child(b_lbl)
 
 	return p
+
+# ==============================================================================
+# SCREEN 7: AUDIO / MAPLE-STYLE 4-BGM SELECTOR / DYNAMIC CAMERA MODAL (_settings_overlay)
+# ==============================================================================
+
+func _is_dynamic_camera_tracking_enabled() -> bool:
+	if ProjectSettings.has_setting("herocraft/camera_dynamic_tracking"):
+		return bool(ProjectSettings.get_setting("herocraft/camera_dynamic_tracking"))
+	return CameraRig.load_dynamic_tracking_setting()
+
+func set_dynamic_camera_tracking(enabled: bool) -> void:
+	CameraRig.set_dynamic_tracking_enabled(enabled, true)
+	if _main != null and _main.camera_rig != null and _main.camera_rig.has_method("apply_dynamic_tracking_mode"):
+		_main.camera_rig.call("apply_dynamic_tracking_mode", enabled)
+	_refresh_settings_modal()
+
+func _build_settings_modal(parent: Control) -> void:
+	_settings_overlay = ColorRect.new()
+	_settings_overlay.name = "SettingsModalOverlay"
+	_settings_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_settings_overlay.color = Color(0.02, 0.03, 0.06, 0.84)
+	_settings_overlay.visible = false
+	parent.add_child(_settings_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_settings_overlay.add_child(center)
+
+	_settings_card = _make_screen_panel(COL_CYAN)
+	_settings_card.custom_minimum_size = Vector2(640, 0)
+	center.add_child(_settings_card)
+
+	var sv := VBoxContainer.new()
+	sv.add_theme_constant_override("separation", 8)
+	_settings_card.add_child(sv)
+
+	var top_h := HBoxContainer.new()
+	top_h.add_theme_constant_override("separation", 8)
+	sv.add_child(top_h)
+
+	var hdr := _make_panel_header_strip("♪ 설정 · BGM & 다이내믹 카메라", "HeroCraft · BioForge", COL_CYAN)
+	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_h.add_child(hdr)
+
+	var close_x := _make_compact_pill_btn("닫기 (Esc)", Color(0.32, 0.22, 0.26))
+	close_x.custom_minimum_size = Vector2(88, 30)
+	close_x.pressed.connect(toggle_settings_modal)
+	top_h.add_child(close_x)
+
+	# 1) BGM Theme Selector (Auto + 4 Maple-inspired BGM tracks)
+	var bgm_box := _make_sub_panel(COL_GOLD)
+	sv.add_child(bgm_box)
+	var bv := VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 6)
+	bgm_box.add_child(bv)
+
+	var bgm_hdr_row := HBoxContainer.new()
+	bgm_hdr_row.add_theme_constant_override("separation", 8)
+	bv.add_child(bgm_hdr_row)
+
+	var bgm_sec_lbl := _make_section_label("1. 배경음악 (BGM) 실시간 테마 선택")
+	bgm_hdr_row.add_child(bgm_sec_lbl)
+
+	_settings_active_bgm_lbl = Label.new()
+	_settings_active_bgm_lbl.text = "▶ 재생 중: 여명의 정원"
+	_settings_active_bgm_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_settings_active_bgm_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_settings_active_bgm_lbl.clip_text = true
+	_settings_active_bgm_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UIShonenTheme.style_bold_label(_settings_active_bgm_lbl, 12, COL_GOLD, 1)
+	bgm_hdr_row.add_child(_settings_active_bgm_lbl)
+
+	_settings_bgm_btns.clear()
+	var auto_btn := _make_card_btn("★ 자동 (상황별 테마 전환 — 로비·대전·결전 자동 매칭)", true)
+	auto_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	auto_btn.custom_minimum_size = Vector2(0, 32)
+	auto_btn.clip_text = true
+	auto_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	auto_btn.add_theme_font_size_override("font_size", 12)
+	auto_btn.pressed.connect(func() -> void:
+		if _main and _main.bgm:
+			_main.bgm.select_bgm_by_id("auto", 0.40, true)
+		_refresh_settings_modal()
+	)
+	bv.add_child(auto_btn)
+	_settings_bgm_btns["auto"] = auto_btn
+
+	var bgm_grid := GridContainer.new()
+	bgm_grid.columns = 2
+	bgm_grid.add_theme_constant_override("h_separation", 6)
+	bgm_grid.add_theme_constant_override("v_separation", 6)
+	bv.add_child(bgm_grid)
+
+	for entry in BgmManager.BGM_CATALOG:
+		var bid := str(entry.get("id", ""))
+		var b_title := str(entry.get("title", bid))
+		var b_ctx := str(entry.get("recommended_context", ""))
+		var b_mood := str(entry.get("mood", ""))
+		var b_bpm := int(entry.get("bpm", 120))
+		var btn := _make_card_btn("♪ %s  (%s · %s · %dBPM)" % [b_title, b_ctx, b_mood, b_bpm], true)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(0, 34)
+		btn.clip_text = true
+		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		btn.add_theme_font_size_override("font_size", 11)
+		var cap_id := bid
+		btn.pressed.connect(func() -> void:
+			if _main and _main.bgm:
+				_main.bgm.select_bgm_by_id(cap_id, 0.40, true)
+			_refresh_settings_modal()
+		)
+		bgm_grid.add_child(btn)
+		_settings_bgm_btns[bid] = btn
+
+	# 2) BGM & SFX Volume Sliders + Mute Toggles
+	var vol_box := _make_sub_panel(COL_BORDER)
+	sv.add_child(vol_box)
+	var vv := VBoxContainer.new()
+	vv.add_theme_constant_override("separation", 6)
+	vol_box.add_child(vv)
+	vv.add_child(_make_section_label("2. 오디오 볼륨 & 음소거"))
+
+	var bgm_vol_row := HBoxContainer.new()
+	bgm_vol_row.add_theme_constant_override("separation", 8)
+	vv.add_child(bgm_vol_row)
+	var bgm_v_lbl := Label.new()
+	bgm_v_lbl.text = "BGM 볼륨"
+	bgm_v_lbl.custom_minimum_size = Vector2(78, 0)
+	UIShonenTheme.style_bold_label(bgm_v_lbl, 12, COL_TEXT, 1)
+	bgm_vol_row.add_child(bgm_v_lbl)
+
+	_settings_bgm_slider = HSlider.new()
+	_settings_bgm_slider.min_value = 0.0
+	_settings_bgm_slider.max_value = 100.0
+	_settings_bgm_slider.step = 1.0
+	_settings_bgm_slider.value = 85.0
+	_settings_bgm_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_settings_bgm_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_settings_bgm_slider.value_changed.connect(func(v: float) -> void:
+		if _settings_syncing:
+			return
+		if _main and _main.bgm:
+			_main.bgm.set_bgm_volume_linear(v / 100.0, true)
+		if _settings_bgm_val_lbl:
+			_settings_bgm_val_lbl.text = "%d%%" % int(round(v))
+	)
+	bgm_vol_row.add_child(_settings_bgm_slider)
+
+	_settings_bgm_val_lbl = Label.new()
+	_settings_bgm_val_lbl.text = "85%"
+	_settings_bgm_val_lbl.custom_minimum_size = Vector2(42, 0)
+	_settings_bgm_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	UIShonenTheme.style_bold_label(_settings_bgm_val_lbl, 12, COL_CYAN, 1)
+	bgm_vol_row.add_child(_settings_bgm_val_lbl)
+
+	_settings_bgm_mute_btn = _make_compact_pill_btn("켜짐", COL_GREEN)
+	_settings_bgm_mute_btn.custom_minimum_size = Vector2(74, 26)
+	_settings_bgm_mute_btn.pressed.connect(func() -> void:
+		if _main and _main.bgm:
+			_main.bgm.set_muted(not _main.bgm.is_muted(), true)
+		_refresh_settings_modal()
+	)
+	bgm_vol_row.add_child(_settings_bgm_mute_btn)
+
+	var sfx_vol_row := HBoxContainer.new()
+	sfx_vol_row.add_theme_constant_override("separation", 8)
+	vv.add_child(sfx_vol_row)
+	var sfx_v_lbl := Label.new()
+	sfx_v_lbl.text = "효과음 SFX"
+	sfx_v_lbl.custom_minimum_size = Vector2(78, 0)
+	UIShonenTheme.style_bold_label(sfx_v_lbl, 12, COL_TEXT, 1)
+	sfx_vol_row.add_child(sfx_v_lbl)
+
+	_settings_sfx_slider = HSlider.new()
+	_settings_sfx_slider.min_value = 0.0
+	_settings_sfx_slider.max_value = 100.0
+	_settings_sfx_slider.step = 1.0
+	_settings_sfx_slider.value = 100.0
+	_settings_sfx_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_settings_sfx_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_settings_sfx_slider.value_changed.connect(func(v: float) -> void:
+		if _settings_syncing:
+			return
+		if _main and _main.bgm:
+			_main.bgm.set_sfx_volume_linear(v / 100.0, true)
+		if _settings_sfx_val_lbl:
+			_settings_sfx_val_lbl.text = "%d%%" % int(round(v))
+	)
+	sfx_vol_row.add_child(_settings_sfx_slider)
+
+	_settings_sfx_val_lbl = Label.new()
+	_settings_sfx_val_lbl.text = "100%"
+	_settings_sfx_val_lbl.custom_minimum_size = Vector2(42, 0)
+	_settings_sfx_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	UIShonenTheme.style_bold_label(_settings_sfx_val_lbl, 12, COL_GOLD, 1)
+	sfx_vol_row.add_child(_settings_sfx_val_lbl)
+
+	_settings_sfx_mute_btn = _make_compact_pill_btn("켜짐", COL_GREEN)
+	_settings_sfx_mute_btn.custom_minimum_size = Vector2(74, 26)
+	_settings_sfx_mute_btn.pressed.connect(func() -> void:
+		if _main and _main.bgm:
+			_main.bgm.set_sfx_muted(not _main.bgm.is_sfx_muted(), true)
+		_refresh_settings_modal()
+	)
+	sfx_vol_row.add_child(_settings_sfx_mute_btn)
+
+	# 3) Dynamic Telephoto Camera Tracking Toggle (40 deg Telephoto ON <-> 52 deg Classic Fixed)
+	var cam_box := _make_sub_panel(COL_CYAN)
+	sv.add_child(cam_box)
+	var cv := VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 5)
+	cam_box.add_child(cv)
+	cv.add_child(_make_section_label("3. 전투 카메라 트래킹 모드 (실시간 즉시 반영)"))
+
+	var cam_btn_row := HBoxContainer.new()
+	cam_btn_row.add_theme_constant_override("separation", 8)
+	cv.add_child(cam_btn_row)
+
+	_settings_cam_dyn_btn = _make_card_btn("★ 40° 망원 박진감 ON (기본)", true)
+	_settings_cam_dyn_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_settings_cam_dyn_btn.custom_minimum_size = Vector2(0, 34)
+	_settings_cam_dyn_btn.add_theme_font_size_override("font_size", 12)
+	_settings_cam_dyn_btn.pressed.connect(func() -> void: set_dynamic_camera_tracking(true))
+	cam_btn_row.add_child(_settings_cam_dyn_btn)
+
+	_settings_cam_classic_btn = _make_card_btn("52° 클래식 고정 뷰", true)
+	_settings_cam_classic_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_settings_cam_classic_btn.custom_minimum_size = Vector2(0, 34)
+	_settings_cam_classic_btn.add_theme_font_size_override("font_size", 12)
+	_settings_cam_classic_btn.pressed.connect(func() -> void: set_dynamic_camera_tracking(false))
+	cam_btn_row.add_child(_settings_cam_classic_btn)
+
+	_settings_cam_desc_lbl = Label.new()
+	_settings_cam_desc_lbl.text = "40° 망원 압축 시야 + 대시 속도감 팔로우 · 타격/공중 콤보 박진감 극대화"
+	_settings_cam_desc_lbl.clip_text = true
+	_settings_cam_desc_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UIShonenTheme.style_regular_label(_settings_cam_desc_lbl, 11, COL_SUBTEXT)
+	cv.add_child(_settings_cam_desc_lbl)
+
+	var done_btn := _make_pill_btn("설정 완료 · 돌아가기", COL_BLUE, true)
+	done_btn.custom_minimum_size = Vector2(0, 38)
+	done_btn.pressed.connect(toggle_settings_modal)
+	sv.add_child(done_btn)
+
+func _refresh_settings_modal() -> void:
+	if _settings_overlay == null:
+		return
+	_settings_syncing = true
+	var sel_id := "auto"
+	var act_id := "dawn_plaza"
+	var bgm_vol := 85
+	var sfx_vol := 100
+	var bgm_muted := false
+	var sfx_muted := false
+	if _main != null and _main.bgm != null:
+		sel_id = _main.bgm.get_selected_bgm_id()
+		act_id = _main.bgm.get_active_bgm_id()
+		bgm_vol = int(round(_main.bgm.get_bgm_volume_linear() * 100.0))
+		sfx_vol = int(round(_main.bgm.get_sfx_volume_linear() * 100.0))
+		bgm_muted = _main.bgm.is_muted()
+		sfx_muted = _main.bgm.is_sfx_muted()
+
+	var act_entry: Dictionary = {}
+	if _main != null and _main.bgm != null:
+		act_entry = _main.bgm.get_bgm_entry(act_id)
+	else:
+		for ce in BgmManager.BGM_CATALOG:
+			if str(ce.get("id", "")) == act_id:
+				act_entry = ce
+				break
+	var act_title := str(act_entry.get("title", "여명의 정원"))
+	var act_mood := str(act_entry.get("mood", "서정"))
+	if _settings_active_bgm_lbl:
+		_settings_active_bgm_lbl.text = "▶ 재생 중: %s (%s)%s" % [
+			act_title,
+			act_mood,
+			" [자동]" if sel_id == "auto" else " [고정]",
+		]
+
+	for bid in _settings_bgm_btns.keys():
+		var bid_str: String = str(bid)
+		var btn: Button = _settings_bgm_btns[bid]
+		var is_sel: bool = (bid_str == sel_id)
+		var is_playing: bool = (bid_str != "auto" and bid_str == act_id)
+		var col := COL_GOLD if bid_str == "auto" else (COL_CYAN if is_playing else COL_ORANGE)
+		_set_card_btn_active(btn, is_sel, col, is_playing)
+
+	if _settings_bgm_slider:
+		_settings_bgm_slider.value = float(bgm_vol)
+	if _settings_bgm_val_lbl:
+		_settings_bgm_val_lbl.text = "MUTE" if bgm_muted else ("%d%%" % bgm_vol)
+	if _settings_bgm_mute_btn:
+		_settings_bgm_mute_btn.text = "음소거됨" if bgm_muted else "BGM 켜짐"
+	if _settings_sfx_slider:
+		_settings_sfx_slider.value = float(sfx_vol)
+	if _settings_sfx_val_lbl:
+		_settings_sfx_val_lbl.text = "MUTE" if sfx_muted else ("%d%%" % sfx_vol)
+	if _settings_sfx_mute_btn:
+		_settings_sfx_mute_btn.text = "음소거됨" if sfx_muted else "SFX 켜짐"
+
+	var dyn_cam := _is_dynamic_camera_tracking_enabled()
+	if _settings_cam_dyn_btn:
+		_set_card_btn_active(_settings_cam_dyn_btn, dyn_cam, COL_CYAN)
+	if _settings_cam_classic_btn:
+		_set_card_btn_active(_settings_cam_classic_btn, not dyn_cam, COL_GOLD)
+	if _settings_cam_desc_lbl:
+		_settings_cam_desc_lbl.text = (
+			"40° 망원 압축 시야 + 대시 속도감 팔로우 · 타격/공중 콤보 박진감 극대화"
+			if dyn_cam else
+			"52° 클래식 쿼터뷰 고정 시야 · 전통 아케이드 거리감 유지"
+		)
+	_settings_syncing = false
+
+func _on_bgm_selection_changed(_selected_bgm_id: String, _active_bgm_id: String) -> void:
+	if _settings_overlay != null and _settings_overlay.visible:
+		_refresh_settings_modal()
+
+func _on_bgm_track_changed(_track: int, _is_external: bool) -> void:
+	if _settings_overlay != null and _settings_overlay.visible:
+		_refresh_settings_modal()
+
+# ==============================================================================
+# SCREEN 8: PVP VICTORY / TAUNT EMOTE RANDOM BOX SHOP & LOCKER (_emote_shop_overlay)
+# ==============================================================================
+
+func _build_emote_shop_screen(parent: Control) -> void:
+	_emote_shop_overlay = ColorRect.new()
+	_emote_shop_overlay.name = "EmoteShopOverlay"
+	_emote_shop_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	UIShonenTheme.apply_shonen_backdrop(_emote_shop_overlay, COL_GOLD)
+	_emote_shop_overlay.visible = false
+	parent.add_child(_emote_shop_overlay)
+
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_top", 10)
+	margin.add_theme_constant_override("margin_bottom", 10)
+	_emote_shop_margin = margin
+	_emote_shop_overlay.add_child(margin)
+
+	var root_v := VBoxContainer.new()
+	root_v.add_theme_constant_override("separation", 8)
+	margin.add_child(root_v)
+
+	# --- TOP BAR: Back + Title + Emote Coins & Duplicate Tokens + Close ---
+	var top_bar := _make_header_bar_panel(COL_GOLD)
+	root_v.add_child(top_bar)
+
+	var hdr_h := HBoxContainer.new()
+	hdr_h.add_theme_constant_override("separation", 8)
+	top_bar.add_child(hdr_h)
+
+	var back_btn := _make_pill_btn("◀ 돌아가기", Color(0.26, 0.21, 0.24), true)
+	back_btn.pressed.connect(toggle_emote_shop)
+	hdr_h.add_child(back_btn)
+
+	var title := Label.new()
+	title.text = "★ 비틱 이모션 랜덤박스 상점 & 보관함 — 스탯 0% · 순수 비틱 세리머니"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.clip_text = true
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UIShonenTheme.style_title_label(title, 16, COL_GOLD_SOFT, 2)
+	hdr_h.add_child(title)
+
+	var coin_chip := _make_sub_panel(COL_GOLD)
+	hdr_h.add_child(coin_chip)
+	_emote_coins_lbl = Label.new()
+	_emote_coins_lbl.text = "◆ 비틱 코인 1,500"
+	UIShonenTheme.style_bold_label(_emote_coins_lbl, 12, COL_GOLD, 1)
+	coin_chip.add_child(_emote_coins_lbl)
+
+	var tok_chip := _make_sub_panel(COL_CYAN)
+	hdr_h.add_child(tok_chip)
+	_emote_tokens_lbl = Label.new()
+	_emote_tokens_lbl.text = "★ 중복 토큰 0"
+	UIShonenTheme.style_bold_label(_emote_tokens_lbl, 12, COL_CYAN, 1)
+	tok_chip.add_child(_emote_tokens_lbl)
+
+	var close_btn := _make_pill_btn("닫기 (Esc)", Color(0.32, 0.24, 0.28), true)
+	close_btn.pressed.connect(toggle_emote_shop)
+	hdr_h.add_child(close_btn)
+
+	# --- MAIN 2-COLUMN BODY ---
+	var cols := HBoxContainer.new()
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cols.add_theme_constant_override("separation", 10)
+	root_v.add_child(cols)
+
+	# LEFT COLUMN: Pity & Odds + 3D Podium Live Preview + 1x / 5x Random Box Pull Buttons
+	var left_panel := _make_screen_panel(COL_GOLD)
+	left_panel.custom_minimum_size = Vector2(380, 0)
+	left_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_panel.size_flags_stretch_ratio = 0.40
+	_emote_shop_left_panel = left_panel
+	cols.add_child(left_panel)
+
+	var lv := VBoxContainer.new()
+	lv.add_theme_constant_override("separation", 6)
+	left_panel.add_child(lv)
+
+	var pity_box := _make_sub_panel(COL_PURPLE)
+	lv.add_child(pity_box)
+	var pv := VBoxContainer.new()
+	pv.add_theme_constant_override("separation", 3)
+	pity_box.add_child(pv)
+
+	_emote_pity_lbl = Label.new()
+	_emote_pity_lbl.text = "확정 천장: 에픽+ 0/15회 · 전설 0/30회"
+	_emote_pity_lbl.clip_text = true
+	_emote_pity_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UIShonenTheme.style_bold_label(_emote_pity_lbl, 11, COL_TEXT, 1)
+	pv.add_child(_emote_pity_lbl)
+
+	var ep_row := _make_slim_bar_row("에픽+", COL_PURPLE, 7, false, 38, true)
+	_emote_pity_epic_bar = ep_row["bar"]
+	_emote_pity_epic_bar.max_value = 15
+	pv.add_child(ep_row["container"])
+
+	var lg_row := _make_slim_bar_row("전설", COL_GOLD, 7, false, 38, true)
+	_emote_pity_leg_bar = lg_row["bar"]
+	_emote_pity_leg_bar.max_value = 30
+	pv.add_child(lg_row["container"])
+
+	_emote_prob_lbl = Label.new()
+	_emote_prob_lbl.text = "확률 공개: 일반 50% · 레어 30% · 에픽 15% · 전설 5%"
+	_emote_prob_lbl.clip_text = true
+	_emote_prob_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UIShonenTheme.style_regular_label(_emote_prob_lbl, 10, COL_SUBTEXT)
+	pv.add_child(_emote_prob_lbl)
+
+	# 3D Podium Stage + Dopamine Beam Flash & Legendary Banner
+	_emote_shop_preview = _create_3d_preview_stage(true, Vector2(260, 184))
+	lv.add_child(_emote_shop_preview["frame"])
+	var stage_ov: Control = _emote_shop_preview["overlay_box"]
+
+	_emote_flash_rect = ColorRect.new()
+	_emote_flash_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_emote_flash_rect.color = Color(1.0, 0.85, 0.25, 0.0)
+	_emote_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_emote_flash_rect.visible = false
+	stage_ov.add_child(_emote_flash_rect)
+
+	_emote_reveal_banner = PanelContainer.new()
+	_emote_reveal_banner.anchor_left = 0.04
+	_emote_reveal_banner.anchor_right = 0.96
+	_emote_reveal_banner.anchor_top = 0.0
+	_emote_reveal_banner.anchor_bottom = 0.0
+	_emote_reveal_banner.offset_top = 8
+	_emote_reveal_banner.offset_bottom = 52
+	_emote_reveal_banner.visible = false
+	_emote_reveal_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_emote_reveal_banner_style = StyleBoxFlat.new()
+	_emote_reveal_banner_style.bg_color = Color(0.06, 0.08, 0.15, 0.94)
+	_emote_reveal_banner_style.border_color = COL_GOLD
+	_emote_reveal_banner_style.set_border_width_all(2)
+	_emote_reveal_banner_style.set_corner_radius_all(6)
+	_emote_reveal_banner_style.content_margin_left = 8
+	_emote_reveal_banner_style.content_margin_right = 8
+	_emote_reveal_banner_style.content_margin_top = 4
+	_emote_reveal_banner_style.content_margin_bottom = 4
+	_emote_reveal_banner.add_theme_stylebox_override("panel", _emote_reveal_banner_style)
+	stage_ov.add_child(_emote_reveal_banner)
+
+	var rb_v := VBoxContainer.new()
+	rb_v.add_theme_constant_override("separation", 1)
+	rb_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_emote_reveal_banner.add_child(rb_v)
+
+	_emote_reveal_lbl = Label.new()
+	_emote_reveal_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_emote_reveal_lbl.clip_text = true
+	_emote_reveal_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UIShonenTheme.style_title_label(_emote_reveal_lbl, 13, COL_GOLD, 2)
+	rb_v.add_child(_emote_reveal_lbl)
+
+	_emote_reveal_sub_lbl = Label.new()
+	_emote_reveal_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_emote_reveal_sub_lbl.clip_text = true
+	_emote_reveal_sub_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UIShonenTheme.style_bold_label(_emote_reveal_sub_lbl, 10, COL_TEXT, 1)
+	rb_v.add_child(_emote_reveal_sub_lbl)
+
+	# 3-Body Preview Switcher + Active Emote Quote
+	var body_row := HBoxContainer.new()
+	body_row.add_theme_constant_override("separation", 5)
+	lv.add_child(body_row)
+	_emote_body_btns.clear()
+	for b_pair in [
+		[BODY_MORPH.BODY_AGILE, "날렵이"],
+		[BODY_MORPH.BODY_BALANCED, "평범이"],
+		[BODY_MORPH.BODY_HEAVY, "뚱이"],
+	]:
+		var bid: String = b_pair[0]
+		var bb := _make_card_btn("체형: %s" % str(b_pair[1]), true)
+		bb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bb.custom_minimum_size = Vector2(0, 26)
+		bb.add_theme_font_size_override("font_size", 11)
+		var cap_bid := bid
+		bb.pressed.connect(func() -> void:
+			_emote_preview_body_id = cap_bid
+			_sync_emote_shop_preview_rig(true)
+			preview_emote_in_shop(_emote_preview_emote_id, false)
+			_refresh_emote_shop_overlay()
+		)
+		body_row.add_child(bb)
+		_emote_body_btns[bid] = bb
+
+	var info_strip := _make_sub_panel(COL_SLATE_RIM)
+	lv.add_child(info_strip)
+	var iv := VBoxContainer.new()
+	iv.add_theme_constant_override("separation", 2)
+	info_strip.add_child(iv)
+
+	_emote_preview_name_lbl = Label.new()
+	_emote_preview_name_lbl.text = "[일반] 먼지 툭툭 털기"
+	_emote_preview_name_lbl.clip_text = true
+	_emote_preview_name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UIShonenTheme.style_bold_label(_emote_preview_name_lbl, 13, COL_GOLD, 1)
+	iv.add_child(_emote_preview_name_lbl)
+
+	_emote_preview_quote_lbl = Label.new()
+	_emote_preview_quote_lbl.text = "\"방금 워밍업이었음~\""
+	_emote_preview_quote_lbl.clip_text = true
+	_emote_preview_quote_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UIShonenTheme.style_regular_label(_emote_preview_quote_lbl, 11, COL_TEXT)
+	iv.add_child(_emote_preview_quote_lbl)
+
+	# 1x & 5x Gacha Pull Buttons
+	var pull_row := HBoxContainer.new()
+	pull_row.add_theme_constant_override("separation", 6)
+	lv.add_child(pull_row)
+
+	_emote_pull_1_btn = _make_pill_btn("1회 뽑기 (150 코인)", COL_CYAN, true)
+	_emote_pull_1_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_emote_pull_1_btn.custom_minimum_size = Vector2(0, 42)
+	UIShonenTheme.style_button_font(_emote_pull_1_btn, 12, true, 1)
+	_emote_pull_1_btn.pressed.connect(func() -> void: perform_emote_gacha_pull(1))
+	pull_row.add_child(_emote_pull_1_btn)
+
+	_emote_pull_5_btn = _make_pill_btn("★ 5회 연속 (700 · 레어+)", COL_ORANGE, true)
+	_emote_pull_5_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_emote_pull_5_btn.custom_minimum_size = Vector2(0, 42)
+	UIShonenTheme.style_button_font(_emote_pull_5_btn, 12, true, 1)
+	_emote_pull_5_btn.pressed.connect(func() -> void: perform_emote_gacha_pull(5))
+	pull_row.add_child(_emote_pull_5_btn)
+
+	# RIGHT COLUMN: Equipped Slots Summary + Recent Pull Strip + 13-Emote Locker
+	var right_panel := _make_clean_slate_panel(COL_SLATE_RIM, COL_SLATE_PANEL, 14, 10, 12)
+	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_panel.size_flags_stretch_ratio = 0.60
+	right_panel.clip_contents = true
+	cols.add_child(right_panel)
+
+	var rv := VBoxContainer.new()
+	rv.add_theme_constant_override("separation", 6)
+	right_panel.add_child(rv)
+
+	var eq_box := _make_sub_panel(COL_GOLD)
+	rv.add_child(eq_box)
+	_emote_equipped_summary_lbl = Label.new()
+	_emote_equipped_summary_lbl.text = "[승리] 먼지 툭툭 털기  |  [도발 G] 먼지 툭툭 털기  |  [도발 T] 하품 기지개"
+	_emote_equipped_summary_lbl.clip_text = true
+	_emote_equipped_summary_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UIShonenTheme.style_bold_label(_emote_equipped_summary_lbl, 12, COL_TEXT, 1)
+	eq_box.add_child(_emote_equipped_summary_lbl)
+
+	_emote_pull_results_hbox = HBoxContainer.new()
+	_emote_pull_results_hbox.add_theme_constant_override("separation", 4)
+	_emote_pull_results_hbox.visible = false
+	rv.add_child(_emote_pull_results_hbox)
+
+	rv.add_child(_make_section_label("보관함 · 전체 13종 비틱 이모션 (보유 시 1클릭 장착 / 미보유 시 토큰 확정 교환)"))
+
+	var locker_scroll := ScrollContainer.new()
+	locker_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	locker_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	locker_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	rv.add_child(locker_scroll)
+
+	_emote_locker_vbox = VBoxContainer.new()
+	_emote_locker_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_emote_locker_vbox.add_theme_constant_override("separation", 5)
+	locker_scroll.add_child(_emote_locker_vbox)
+
+func _sync_emote_shop_preview_rig(force_rebuild: bool = false) -> void:
+	if _emote_shop_preview.is_empty() or not bool(_emote_shop_preview.get("ready", false)):
+		return
+	var cur_sig := "%s" % _emote_preview_body_id
+	if not force_rebuild and str(_emote_shop_preview.get("emote_body_sig", "")) == cur_sig:
+		return
+	_emote_shop_preview["emote_body_sig"] = cur_sig
+	var rig: SDCharacterRig = _emote_shop_preview["rig"]
+	var bw_now: String = _player.body_weapon_id if (is_instance_valid(_player) and "body_weapon_id" in _player) else BODY_MORPH.WEAPON_BARE
+	rig.apply_body_morph_visuals(_emote_preview_body_id, null, bw_now)
+	rig.set_awakening_form("", COL_GOLD)
+	rig._disable_shadows_recursive(rig)
+	_update_preview_camera_framing(_emote_shop_preview, "", 1.0, false)
+
+func preview_emote_in_shop(emote_id: String, play_sfx: bool = true) -> void:
+	var info := EMOTE_CATALOG.get_emote(emote_id)
+	if info.is_empty():
+		return
+	_emote_preview_emote_id = emote_id
+	_emote_preview_elapsed = 0.0
+	var tier := str(info.get("tier", "common"))
+	var tmeta := EMOTE_CATALOG.get_tier_meta(tier)
+	var tcol: Color = tmeta.get("color", COL_GOLD) as Color
+	if _emote_preview_name_lbl:
+		_emote_preview_name_lbl.text = "[%s] %s" % [str(tmeta.get("label", "일반")), str(info.get("name", emote_id))]
+		_emote_preview_name_lbl.add_theme_color_override("font_color", tcol.lightened(0.15))
+	if _emote_preview_quote_lbl:
+		_emote_preview_quote_lbl.text = "\"%s\"  — %s" % [str(info.get("tagline", "")), str(info.get("desc", ""))]
+	if not _emote_shop_preview.is_empty() and bool(_emote_shop_preview.get("ready", false)):
+		_sync_emote_shop_preview_rig(false)
+		var rig: SDCharacterRig = _emote_shop_preview["rig"]
+		var rmat: StandardMaterial3D = _emote_shop_preview.get("ring_mat", null)
+		if rmat:
+			rmat.albedo_color = tcol
+			rmat.emission = tcol
+		var piv: Node3D = _emote_shop_preview.get("pivot", null)
+		if piv:
+			piv.rotation.y = 0.08
+		EMOTE_ANIMATOR.clear_emote_vfx(rig)
+		_emote_preview_vfx = EMOTE_ANIMATOR.spawn_emote_vfx(rig, emote_id)
+		rig.apply_active_emote(emote_id, 0.0, 0.016)
+	if play_sfx and is_instance_valid(_player):
+		var sfx_id := str(info.get("sfx", ""))
+		if sfx_id != "":
+			SfxHelper.play(_player, sfx_id, -2.0)
+
+func perform_emote_gacha_pull(count: int, forced_tier: String = "") -> Dictionary:
+	if _main == null or _main.progression == null:
+		return {"ok": false}
+	var prog := _main.progression
+	var res := prog.pull_emote_gacha(count, true, forced_tier) if forced_tier != "" else (prog.pull_emote_5x(true) if count >= 5 else prog.pull_emote_1x(true))
+	if not bool(res.get("ok", false)):
+		show_lobby_toast("비틱 코인이 부족합니다! (PVP/PVE 대전 보상으로 즉시 획득 가능)", 2.8)
+		return res
+
+	if is_instance_valid(_player):
+		SfxHelper.play(_player, "gacha_shake", -3.0)
+
+	var results: Array = res.get("results", [])
+	_emote_last_pull_results = results.duplicate(true)
+	var best_rank := -1
+	var best_item: Dictionary = {}
+	for r_v in results:
+		var r: Dictionary = r_v
+		var rk := EMOTE_CATALOG.get_tier_rank(str(r.get("tier", "common")))
+		var bonus_new := 10 if bool(r.get("is_new", false)) else 0
+		if rk * 100 + bonus_new > best_rank:
+			best_rank = rk * 100 + bonus_new
+			best_item = r
+
+	var best_tier := str(best_item.get("tier", "common"))
+	var tmeta := EMOTE_CATALOG.get_tier_meta(best_tier)
+	var beam_col: Color = tmeta.get("color", COL_GOLD) as Color
+	_emote_box_shake_timer = 0.36
+	_emote_flash_timer = 0.65 if best_tier == "legendary" else 0.42
+	_emote_flash_color = beam_col
+	if _emote_flash_rect:
+		_emote_flash_rect.visible = true
+		_emote_flash_rect.color = Color(beam_col.r, beam_col.g, beam_col.b, 0.55)
+
+	if is_instance_valid(_player):
+		SfxHelper.play(_player, "gacha_open_%s" % best_tier, -1.0)
+
+	var best_id := str(best_item.get("id", "emote_dust_shoulder"))
+	preview_emote_in_shop(best_id, true)
+
+	if _emote_reveal_banner:
+		_emote_reveal_banner.visible = true
+		if _emote_reveal_banner_style:
+			_emote_reveal_banner_style.border_color = beam_col
+			_emote_reveal_banner_style.bg_color = Color(0.14, 0.08, 0.02, 0.96) if best_tier == "legendary" else Color(0.06, 0.08, 0.15, 0.94)
+		if _emote_reveal_lbl:
+			var prefix := "★ LEGENDARY 비틱 당첨!! ★ " if best_tier == "legendary" else ("◆ %s 획득! " % str(tmeta.get("label", "")))
+			_emote_reveal_lbl.text = "%s%s" % [prefix, str(best_item.get("name", ""))]
+			_emote_reveal_lbl.add_theme_color_override("font_color", beam_col.lightened(0.18))
+		if _emote_reveal_sub_lbl:
+			var ref_tok := int(res.get("total_refund_tokens", 0))
+			var ref_coin := int(res.get("total_refund_coins", 0))
+			_emote_reveal_sub_lbl.text = (
+				"중복 환급: +%d 토큰 · +%d 코인 적립!" % [ref_tok, ref_coin]
+				if ref_tok > 0 else
+				"신규 이모션 해금 완료! 보관함에서 승리/도발 슬롯에 바로 장착하세요!"
+			)
+
+	_refresh_emote_shop_overlay()
+	return res
+
+func _tick_emote_shop_preview(delta: float) -> void:
+	if _emote_shop_preview.is_empty() or not bool(_emote_shop_preview.get("ready", false)):
+		return
+	var rig: SDCharacterRig = _emote_shop_preview["rig"]
+	var piv: Node3D = _emote_shop_preview["pivot"]
+	if _emote_box_shake_timer > 0.0:
+		_emote_box_shake_timer = maxf(0.0, _emote_box_shake_timer - delta)
+		piv.position.x = sin(_emote_box_shake_timer * 58.0) * 0.05 * (_emote_box_shake_timer / 0.36)
+	else:
+		piv.position.x = 0.0
+	if _emote_flash_timer > 0.0 and _emote_flash_rect != null:
+		_emote_flash_timer = maxf(0.0, _emote_flash_timer - delta)
+		var a := clampf(_emote_flash_timer * 0.85, 0.0, 0.58)
+		_emote_flash_rect.color = Color(_emote_flash_color.r, _emote_flash_color.g, _emote_flash_color.b, a)
+		if _emote_flash_timer <= 0.0:
+			_emote_flash_rect.visible = false
+
+	var info := EMOTE_CATALOG.get_emote(_emote_preview_emote_id)
+	var dur := maxf(0.8, float(info.get("duration", 2.4)))
+	_emote_preview_elapsed += delta
+	if _emote_preview_elapsed >= dur:
+		_emote_preview_elapsed = fmod(_emote_preview_elapsed, dur)
+	rig.apply_active_emote(_emote_preview_emote_id, _emote_preview_elapsed, delta)
+	if is_instance_valid(_emote_preview_vfx):
+		EMOTE_ANIMATOR.update_emote_vfx(_emote_preview_vfx, _emote_preview_elapsed, delta)
+
+func _refresh_emote_shop_overlay() -> void:
+	if _emote_shop_overlay == null or _main == null or _main.progression == null:
+		return
+	var prog := _main.progression
+	if _emote_coins_lbl:
+		_emote_coins_lbl.text = "◆ 비틱 코인 %d" % prog.emote_coins
+	if _emote_tokens_lbl:
+		_emote_tokens_lbl.text = "★ 중복 토큰 %d" % prog.emote_tokens
+	if _emote_pity_lbl:
+		_emote_pity_lbl.text = "확정 천장: 에픽+ %d/15회 · 전설 %d/30회" % [prog.emote_pity_epic, prog.emote_pity_legendary]
+	if _emote_pity_epic_bar:
+		_emote_pity_epic_bar.value = prog.emote_pity_epic
+	if _emote_pity_leg_bar:
+		_emote_pity_leg_bar.value = prog.emote_pity_legendary
+	if _emote_pull_1_btn:
+		_emote_pull_1_btn.disabled = prog.emote_coins < ProgressionManager.EMOTE_PULL_1_COST
+	if _emote_pull_5_btn:
+		_emote_pull_5_btn.disabled = prog.emote_coins < ProgressionManager.EMOTE_PULL_5_COST
+
+	for bid in _emote_body_btns.keys():
+		var bb: Button = _emote_body_btns[bid]
+		var bcol: Color = BODY_MORPH.get_body_meta(bid).get("color", COL_CYAN) as Color
+		_set_card_btn_active(bb, bid == _emote_preview_body_id, bcol)
+
+	var vic_e := EMOTE_CATALOG.get_emote(prog.get_equipped_victory_emote())
+	var t0_e := EMOTE_CATALOG.get_emote(prog.get_equipped_taunt_emote(0))
+	var t1_e := EMOTE_CATALOG.get_emote(prog.get_equipped_taunt_emote(1))
+	if _emote_equipped_summary_lbl:
+		_emote_equipped_summary_lbl.text = "[승리] %s   |   [도발 G] %s   |   [도발 T] %s" % [
+			str(vic_e.get("name", "-")),
+			str(t0_e.get("name", "-")),
+			str(t1_e.get("name", "-")),
+		]
+
+	if _emote_pull_results_hbox:
+		for c in _emote_pull_results_hbox.get_children():
+			c.queue_free()
+		_emote_pull_results_hbox.visible = not _emote_last_pull_results.is_empty()
+		for r_v in _emote_last_pull_results:
+			var r: Dictionary = r_v
+			var rid := str(r.get("id", ""))
+			var rtier := str(r.get("tier", "common"))
+			var rcol: Color = EMOTE_CATALOG.get_tier_meta(rtier).get("color", COL_GOLD) as Color
+			var tag := "NEW!" if bool(r.get("is_new", false)) else ("+%dT" % int(r.get("refund_tokens", 0)))
+			var chip_btn := _make_card_btn("[%s] %s" % [tag, str(r.get("name", rid))], false)
+			chip_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			chip_btn.custom_minimum_size = Vector2(0, 28)
+			chip_btn.clip_text = true
+			chip_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			chip_btn.add_theme_font_size_override("font_size", 10)
+			_set_card_btn_active(chip_btn, rid == _emote_preview_emote_id, rcol, true)
+			var cap_rid := rid
+			chip_btn.pressed.connect(func() -> void:
+				preview_emote_in_shop(cap_rid, true)
+				_refresh_emote_shop_overlay()
+			)
+			_emote_pull_results_hbox.add_child(chip_btn)
+
+	if _emote_locker_vbox:
+		for c in _emote_locker_vbox.get_children():
+			c.queue_free()
+		var all_emotes := EMOTE_CATALOG.get_all_emotes()
+		# Display Legendary -> Epic -> Rare -> Common so high-dopamine emotes shine immediately!
+		all_emotes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			var ra := EMOTE_CATALOG.get_tier_rank(str(a.get("tier", "common")))
+			var rb := EMOTE_CATALOG.get_tier_rank(str(b.get("tier", "common")))
+			if ra != rb:
+				return ra > rb
+			return str(a.get("id", "")) < str(b.get("id", ""))
+		)
+		var cur_vic := prog.get_equipped_victory_emote()
+		var cur_g := prog.get_equipped_taunt_emote(0)
+		var cur_t := prog.get_equipped_taunt_emote(1)
+
+		for e in all_emotes:
+			var eid := str(e.get("id", ""))
+			var tier := str(e.get("tier", "common"))
+			var tmeta := EMOTE_CATALOG.get_tier_meta(tier)
+			var tcol: Color = tmeta.get("color", COL_BORDER) as Color
+			var owned := prog.is_emote_owned(eid)
+
+			var row_panel := _make_clean_slate_panel(
+				tcol if (owned and (eid == cur_vic or eid == cur_g or eid == cur_t)) else Color(tcol.r, tcol.g, tcol.b, 0.55 if owned else 0.25),
+				Color(0.08, 0.11, 0.18, 0.96) if owned else Color(0.045, 0.06, 0.10, 0.88),
+				10,
+				6,
+				8
+			)
+			_emote_locker_vbox.add_child(row_panel)
+
+			var rh := HBoxContainer.new()
+			rh.add_theme_constant_override("separation", 6)
+			row_panel.add_child(rh)
+
+			var prev_btn := _make_card_btn(
+				"[%s] %s  — \"%s\"" % [str(tmeta.get("label", "일반")), str(e.get("name", eid)), str(e.get("tagline", ""))],
+				false
+			)
+			prev_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			prev_btn.custom_minimum_size = Vector2(120, 30)
+			prev_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			prev_btn.clip_text = true
+			prev_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			prev_btn.add_theme_font_size_override("font_size", 11)
+			_set_card_btn_active(prev_btn, eid == _emote_preview_emote_id, tcol, true)
+			var cap_eid := eid
+			prev_btn.pressed.connect(func() -> void:
+				preview_emote_in_shop(cap_eid, true)
+				_refresh_emote_shop_overlay()
+			)
+			rh.add_child(prev_btn)
+
+			if owned:
+				var is_v := (eid == cur_vic)
+				var v_btn := _make_compact_pill_btn("★ 승리됨" if is_v else "승리 장착", COL_GOLD if is_v else Color(0.24, 0.28, 0.38))
+				v_btn.pressed.connect(func() -> void:
+					prog.equip_victory_emote(cap_eid, true)
+					preview_emote_in_shop(cap_eid, false)
+				)
+				rh.add_child(v_btn)
+
+				var is_g := (eid == cur_g)
+				var g_btn := _make_compact_pill_btn("★ 도발 G" if is_g else "도발 G", COL_CYAN if is_g else Color(0.20, 0.26, 0.36))
+				g_btn.pressed.connect(func() -> void:
+					prog.equip_taunt_emote(0, cap_eid, true)
+					preview_emote_in_shop(cap_eid, false)
+				)
+				rh.add_child(g_btn)
+
+				var is_t := (eid == cur_t)
+				var t_btn := _make_compact_pill_btn("★ 도발 T" if is_t else "도발 T", COL_PURPLE if is_t else Color(0.24, 0.22, 0.36))
+				t_btn.pressed.connect(func() -> void:
+					prog.equip_taunt_emote(1, cap_eid, true)
+					preview_emote_in_shop(cap_eid, false)
+				)
+				rh.add_child(t_btn)
+			else:
+				var cost_tok := EMOTE_CATALOG.get_exchange_token_cost(tier)
+				var can_ex := cost_tok > 0 and prog.emote_tokens >= cost_tok
+				var ex_btn := _make_compact_pill_btn(
+					"토큰 교환 (%d)" % cost_tok if cost_tok > 0 else "기본 지급",
+					COL_ORANGE if can_ex else Color(0.20, 0.20, 0.26)
+				)
+				ex_btn.disabled = not can_ex
+				ex_btn.pressed.connect(func() -> void:
+					var ex_res := prog.exchange_emote_with_tokens(cap_eid, true)
+					if bool(ex_res.get("ok", false)):
+						preview_emote_in_shop(cap_eid, true)
+						show_lobby_toast("'%s' 확정 교환 완료!" % str(e.get("name", cap_eid)), 2.5)
+						_refresh_emote_shop_overlay()
+				)
+				rh.add_child(ex_btn)
+
+func _on_emote_state_changed(_results: Array, _state: Dictionary) -> void:
+	if _emote_shop_overlay != null and _emote_shop_overlay.visible:
+		_refresh_emote_shop_overlay()
+
+func _on_emote_unlocked_changed(_emote_id: String, _source: String) -> void:
+	if _emote_shop_overlay != null and _emote_shop_overlay.visible:
+		_refresh_emote_shop_overlay()
+
+func _on_emote_equipped_changed(_victory_emote: String, _taunt_emotes: Array) -> void:
+	if _emote_shop_overlay != null and _emote_shop_overlay.visible:
+		_refresh_emote_shop_overlay()

@@ -75,3 +75,19 @@
   3. **전/후 비교:** 단순 대기 방식은 150ms 핑에서 버튼을 눌러도 0.15초 뒤에 반응해 조작감이 끈적거리지만, 예측+되감기 방식은 내 캐릭터가 0프레임 즉시 반응하고 타격 불일치를 대폭 축소.
   4. **EMPED에 쓰면:** 1단계로 오사카(25~35ms) / 서울(5~15ms) 근거리 서버로 물리 거리를 5배 줄이고, 2단계로 `tests/verify_netcode_latency.gd`(100~150ms 지연·±30ms 지터·2% 손실) 자동 관문으로 참가자 즉시 반응과 러버밴딩 0건을 검증!
   5. **총괄에게 바로 쓸 지시어 1줄:** *"오사카/서울 서버 이전 스크립트 준비하면서, 150ms 지연 테스트에서 참가자 내 키 입력은 0프레임 반응하고 상대 러버밴딩과 타격 불일치가 0에 가깝게 맞춰줘."*
+
+---
+
+## ENTRY #05 — `[EDU-3 AX Paper Lab]` 2대 거물급 논문 계보 6편 + 실제 arXiv 원문 Figure 12장 주석 완료 (`STATUS: READY_FOR_EDU4_MERGE`)
+- **발행일:** `2026-12-03` · **산출물:** `site/learning/papers/decks.json` · **상세 카탈로그:** `docs/ax/papers/FOUNDATIONAL_PAPERS_CURRICULUM.md` · **작성:** `[EDU-3] 거물급 논문·실제 Figure 해설팀 (AX Paper Lab)`
+- **제작 원칙 준수:** 모든 논문은 1티어 동료심사 학회·저널(`NeurIPS`, `ICLR`, `Eurographics/CGF`, `SIGGRAPH`, `ACM CSUR`, `IEEE ToG`, `IEEE GEM`) 공신력 4대 헌장을 통과했으며, 실제 arXiv / WPI 원문 PDF(`C:\dev\emped_videos\learning\papers_raw\`)에서 핵심 Figure 12장을 직접 추출해 한글 번호 동그라미·화살표·말풍선 주석을 입혀 전수 육안 검수를 완료했습니다.
+- **2대 계보 6편 구성 (`order: 1..6`, 5단계 고정 순서 · 편당 6슬라이드 3분 컷):**
+  - **트랙 A (AI · 멀티에이전트 명작 계보):**
+    1. `paper-a1-attention` — *Attention Is All You Need* (Vaswani et al., **Google Brain**, **NeurIPS 2017**, `arXiv:1706.03762`) · 원문 **Fig. 1 & Fig. 2** 추출·주석 + 스포트라이트 비유
+    2. `paper-a2-cot-react` — *Chain-of-Thought* (Wei et al., **Google Brain**, **NeurIPS 2022**, `arXiv:2201.11903`) & *ReAct* (Yao et al., **Princeton & Google Brain**, **ICLR 2023**, `arXiv:2210.03629`) · 원문 **CoT Fig. 1 & ReAct Fig. 1** 추출·주석 + 맛보는 셰프 비유
+    3. `paper-a3-swe-metagpt` — *SWE-agent* (Yang et al., **Princeton**, **NeurIPS 2024**, `arXiv:2405.15793`) & *MetaGPT* (Hong et al., **ICLR 2024 Oral**, `arXiv:2308.00352`) · 원문 **SWE Figs. 1-2 & MetaGPT Fig. 1** 추출·주석 + SOP 조립 라인 비유
+  - **트랙 B (게임공학 명작 계보 · EMPED 실전 성과 직결):**
+    4. `paper-b1-contact-motion` — *Physics-Based Motion Tracking of Contact-Rich Interacting Characters* (Zhang et al., **Durham Univ.**, **Eurographics 2026**, `arXiv:2604.07984`) & 계보 *Learned Motion Matching* (Holden et al., **Ubisoft La Forge**, **SIGGRAPH 2020**) · 원문 **Fig. 2 & Fig. 3** 추출·주석 + EMPED `#7` 한쪽 무릎 접지·니킥 밀착 연결 *(기존 `paper-2026-contact-physics` 계승·강화)*
+    5. `paper-b2-rollback-seoul` — *Latency Compensation Survey* (Liu et al., **WPI**, ***ACM Computing Surveys* 2022**, DOI `10.1145/3519023`) & 보조 *CoGrid/MUG GGPO* (`[미심사 프리프린트 · CMU]`, `arXiv:2604.15044`) · 원문 **WPI Figs. 3 & 11 + CMU Fig. 3** 추출·주석 + **AWS Lightsail 서울 `8.90ms`(vs 싱가포르 `91.30ms`, 10.3배 단축)** · `#11` 1프레임 예측(`17.3ms`)·리와인드(`0/20` 미스) 실측 연결 *(기존 `paper-2022-latency-rollback` 계승·강화)*
+    6. `paper-b3-gamefeel` — *Designing Game Feel* (Pichlmair & Johansen, **ITU Copenhagen**, ***IEEE ToG* 2022**, `arXiv:2011.09201`) & *What Features Influence Impact Feel?* (Lin et al., **CUHK-SZ & HKUST-GZ**, **IEEE GEM 2022**, `arXiv:2208.06155`) · 원문 **Table II & Fig. 3 + Figs. 1-2 & Table I** 추출·주석 + **EMPED `#6` 애니 VFX 등급제(C등급 21종 OFF)** 연결
+- **후속 핸드오프:** `[EDU-4] 편집국`은 `site/learning/papers/decks.json`을 `site/data/learning.json`에 병합하고 `paper-b1-contact-motion` / `paper-b2-rollback-seoul`로 기존 2편을 통합 승격하면 됩니다.

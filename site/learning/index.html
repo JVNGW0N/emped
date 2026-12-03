@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex" />
-    <title>EMPED 교육 자료실 — 오늘의 한줌 &amp; AX 논문 브리핑</title>
+    <title>BioForge 교육 자료실 — HeroCraft 3대 트랙 교과서 · 논문 계보 · 그림 용어사전</title>
     <meta name="theme-color" content="#F5F3EE" />
     <link
       rel="icon"
@@ -27,91 +27,125 @@
   <body data-page="hub">
     <header class="hub-header">
       <div class="container hub-header-inner">
-        <a class="hub-brand" href="./" aria-label="EMPED 교육 자료실 홈">
+        <a class="hub-brand" href="./" aria-label="BioForge 교육 자료실 홈">
           <span class="brand-mark" aria-hidden="true">
             <span class="brand-mark-bar"></span>
             <span class="brand-mark-dot"></span>
           </span>
           <span class="brand-text">
-            <span class="brand-name">EMPED LEARNING HUB</span>
-            <span class="brand-sub mono">CEO 지식 도우미 · AX 논문 브리핑</span>
+            <span class="brand-name">BioForge TEXTBOOK</span>
+            <span class="brand-sub mono">HEROCRAFT 3-TRACK · GLOSSARY</span>
           </span>
         </a>
 
         <div class="hub-nav-actions">
+          <a class="btn-chip mono" href="../blog/">개발 블로그</a>
           <a class="btn-chip mono" href="../#deliveries">납품 캘린더</a>
-          <a class="btn-chip btn-chip-vermilion" href="../">← 스튜디오 홈</a>
+          <a class="btn-chip btn-chip-vermilion" href="../">← BioForge 홈</a>
         </div>
       </div>
     </header>
 
     <section class="hub-hero">
       <div class="container hub-hero-grid">
-        <div>
+        <div class="hub-hero-copy">
           <div class="hub-kicker mono">
             <span class="hub-kicker-dot" aria-hidden="true"></span>
-            <span>PRIVATE STUDY DECK // NOINDEX · 3-MIN VISUAL BRIEFING</span>
+            <span>BIOFORGE PRIVATE TEXTBOOK // NOINDEX · STEP-BY-STEP VISUAL GUIDE</span>
           </div>
-          <h1 class="hub-title">그림으로 3분 컷, EMPED 교육 자료실</h1>
+          <h1 class="hub-title">Step 1부터 책 넘기듯 읽는 HeroCraft 교과서</h1>
           <p class="hub-subtitle">
-            어려운 개발 용어와 최신 게임·AI 논문을 일상 비유 그림과 우리 게임 실제 장면으로 풀어드려요.
-            카드를 누르면 모바일에서도 회의 자료처럼 넘겨보는 슬라이드 뷰어가 열립니다.
+            어려운 게임개발·AI·논문을 일상 비유 그림과 우리 HeroCraft 실제 장면으로 3분 컷 정리했어요.
+            슬라이드 속 점선 밑줄 용어를 누르면 바로 쉬운 뜻과 비유가 떠요!
           </p>
-          <div class="hub-rules-pills mono">
-            <span class="rule-pill">🖼️ 슬라이드마다 그림 필수</span>
-            <span class="rule-pill">💬 매 장 한 줄 요약 말풍선</span>
-            <span class="rule-pill">📖 끝 슬라이드 미니 사전 3개</span>
-            <span class="rule-pill">📋 총괄 지시어 1클릭 복사</span>
+          <div class="hub-progress-card" aria-label="내 학습 진도">
+            <div class="hub-progress-head mono">
+              <span id="progress-label">학습 진도 0 / 0편 완료</span>
+              <span id="progress-pct">0%</span>
+            </div>
+            <div class="hub-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar-wrap">
+              <div class="hub-progress-fill" id="progress-bar-fill" style="width: 0%"></div>
+            </div>
           </div>
         </div>
 
         <div class="hub-stats-box mono" aria-label="자료실 현황">
           <div class="hub-stat">
-            <span class="hub-stat-num" id="stat-total-count">-</span>
-            <span class="hub-stat-label">전체 슬라이드 덱</span>
+            <span class="hub-stat-num" id="stat-gamedev-count">-</span>
+            <span class="hub-stat-label">게임개발 교과서</span>
           </div>
           <div class="hub-stat">
-            <span class="hub-stat-num" id="stat-hanjum-count">-</span>
-            <span class="hub-stat-label">오늘의 한줌 · PPT</span>
+            <span class="hub-stat-num" id="stat-ai-count">-</span>
+            <span class="hub-stat-label">AI · 하네싱</span>
           </div>
           <div class="hub-stat">
-            <span class="hub-stat-num" id="stat-paper-count">-</span>
-            <span class="hub-stat-label">AX 논문 브리핑</span>
+            <span class="hub-stat-num" id="stat-papers-count">-</span>
+            <span class="hub-stat-label">거물급 논문</span>
+          </div>
+          <div class="hub-stat is-accent">
+            <span class="hub-stat-num" id="stat-glossary-count">-</span>
+            <span class="hub-stat-label">그림 용어사전</span>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="hub-controls-section" aria-label="자료 필터 및 탭">
-      <div class="container hub-controls-row">
-        <div class="hub-tabs" role="tablist" aria-label="교육 자료 분류">
-          <button type="button" class="hub-tab-btn is-active" data-tab="all" role="tab" aria-selected="true">
-            전체 <span class="hub-tab-count mono" id="tab-count-all">0</span>
+    <section class="hub-controls-section" aria-label="3대 트랙 및 그림 용어사전 탭">
+      <div class="container">
+        <div class="hub-primary-tabs" role="tablist" aria-label="교육 트랙 선택">
+          <button type="button" class="hub-tab-btn is-active" data-tab="gamedev" role="tab" aria-selected="true">
+            <span class="tab-label-main"><span class="tab-idx mono">01</span> 게임개발 6단계 교과서</span>
+            <span class="hub-tab-count mono" id="tab-count-gamedev">0</span>
           </button>
-          <button type="button" class="hub-tab-btn" data-tab="hanjum" role="tab" aria-selected="false">
-            📚 오늘의 한줌 &amp; AX PPT <span class="hub-tab-count mono" id="tab-count-hanjum">0</span>
+          <button type="button" class="hub-tab-btn" data-tab="ai-harness" role="tab" aria-selected="false">
+            <span class="tab-label-main"><span class="tab-idx mono">02</span> AI · MCP · 하네싱</span>
+            <span class="hub-tab-count mono" id="tab-count-ai">0</span>
           </button>
-          <button type="button" class="hub-tab-btn" data-tab="paper" role="tab" aria-selected="false">
-            🧪 AX 논문 브리핑 <span class="hub-tab-count mono" id="tab-count-paper">0</span>
+          <button type="button" class="hub-tab-btn" data-tab="papers" role="tab" aria-selected="false">
+            <span class="tab-label-main"><span class="tab-idx mono">03</span> 거물급 논문 계보</span>
+            <span class="hub-tab-count mono" id="tab-count-papers">0</span>
+          </button>
+          <button type="button" class="hub-tab-btn is-glossary-tab" data-tab="glossary" role="tab" aria-selected="false">
+            <span class="tab-label-main"><span class="tab-idx mono">04</span> 그림 용어사전</span>
+            <span class="hub-tab-count mono" id="tab-count-glossary">0</span>
           </button>
         </div>
 
-        <div class="hub-filters">
-          <select id="filter-date" class="hub-select mono" aria-label="날짜 필터">
-            <option value="all">전체 날짜</option>
-          </select>
-          <select id="filter-sort" class="hub-select" aria-label="정렬 순서">
-            <option value="latest">최신순</option>
-            <option value="episode_desc">회차 높은 순</option>
-            <option value="episode_asc">1화부터 보기</option>
-          </select>
-          <input
-            type="search"
-            id="filter-search"
-            class="hub-search"
-            placeholder="주제·용어 검색 (예: 롤백, 워치독)"
-            aria-label="주제 또는 용어 검색"
-          />
+        <!-- Track Controls Bar (Hidden in Glossary Tab) -->
+        <div class="hub-subbar" id="track-controls-bar">
+          <div class="hub-search-wrap">
+            <input
+              type="search"
+              id="filter-search"
+              class="hub-search"
+              placeholder="주제·용어 검색 (예: 상태머신, 롤백, MCP, 바운드)"
+              aria-label="주제 또는 용어 검색"
+            />
+          </div>
+
+          <div class="sort-toggle-group" role="group" aria-label="정렬 방식 전환">
+            <button type="button" class="sort-toggle-btn is-active" data-sort="curriculum" aria-pressed="true">
+              커리큘럼 순서 (권장)
+            </button>
+            <button type="button" class="sort-toggle-btn" data-sort="latest" aria-pressed="false">
+              최신 추가순
+            </button>
+          </div>
+        </div>
+
+        <!-- Glossary Controls Bar (Visible only in Glossary Tab) -->
+        <div class="glossary-controls-bar" id="glossary-controls-bar" hidden>
+          <div class="glossary-search-row">
+            <input
+              type="search"
+              id="glossary-search"
+              class="glossary-search-input"
+              placeholder="한글·영어 용어, 비유 검색 (예: 히트스톱, Hitbox, MCP, 롤백, 바운드, 어텐션)"
+              aria-label="용어사전 실시간 검색"
+            />
+            <span class="glossary-count-pill mono" id="glossary-match-count">0개 용어</span>
+          </div>
+          <div class="glossary-cat-pills" id="glossary-cat-pills" role="tablist" aria-label="용어 카테고리 필터"></div>
         </div>
       </div>
     </section>
@@ -123,14 +157,55 @@
           <span id="hub-updated-at">UPDATED: -</span>
         </div>
 
-        <div class="hub-grid" id="learning-grid" aria-live="polite"></div>
+        <!-- Roadmap Strip (Visible for gamedev & ai-harness in curriculum mode) -->
+        <div id="roadmap-strip-wrap"></div>
+
+        <!-- Main Content Host (Textbook Chapters / Paper Lineages / Visual Glossary) -->
+        <div id="learning-content" aria-live="polite"></div>
       </div>
     </main>
 
+    <!-- Shared Inline Glossary Term Popup / Mobile Bottom Sheet -->
+    <div class="term-popup-backdrop" id="term-popup" hidden role="dialog" aria-modal="true" aria-labelledby="term-popup-title">
+      <div class="term-popup-sheet">
+        <div class="term-popup-head">
+          <div class="term-popup-id-row">
+            <img class="term-popup-svg" id="term-popup-svg" src="./glossary/cat_combat.svg" alt="" width="40" height="40" />
+            <div>
+              <span class="term-popup-cat mono" id="term-popup-cat">카테고리</span>
+              <h2 class="term-popup-title" id="term-popup-title">용어명</h2>
+              <span class="term-popup-en mono" id="term-popup-en">English</span>
+            </div>
+          </div>
+          <button type="button" class="term-popup-close mono" id="term-popup-close" aria-label="용어 팝업 닫기">닫기 ✕</button>
+        </div>
+
+        <div class="term-popup-body">
+          <div class="term-popup-block is-analogy">
+            <span class="term-block-label mono">01 / 일상 비유</span>
+            <p id="term-popup-analogy"></p>
+          </div>
+          <div class="term-popup-block is-meaning">
+            <span class="term-block-label mono">02 / 쉬운 뜻 1줄</span>
+            <p id="term-popup-meaning"></p>
+          </div>
+          <div class="term-popup-block is-herocraft">
+            <span class="term-block-label mono">03 / HeroCraft 실제 사용처</span>
+            <p id="term-popup-usage"></p>
+          </div>
+        </div>
+
+        <div class="term-popup-actions">
+          <a class="term-action-primary" id="term-popup-glossary-link" href="./?tab=glossary">용어사전에서 자세히 보기 →</a>
+          <a class="term-action-secondary mono" id="term-popup-deck-link" href="./" hidden>관련 슬라이드 →</a>
+        </div>
+      </div>
+    </div>
+
     <footer class="hub-footer">
       <div class="container hub-footer-inner mono">
-        <span>EMPED STUDIO · DEPT #13 CEO 지식 도우미 × 외부 자문 [AX Team]</span>
-        <span>05:30 AX 논문 · 06:30 오늘의 한줌 · 07:30 납품 연동</span>
+        <span>BioForge 교육개발 본부 · [EDU-1~4] HeroCraft 교과서 · AI 하네싱 · AX 논문 · 편집국</span>
+        <span>05:30 AX 논문 · 06:30 오늘의 한줌 · 매 납품 상시 재편집</span>
       </div>
     </footer>
 

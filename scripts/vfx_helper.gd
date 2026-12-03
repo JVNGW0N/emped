@@ -83,6 +83,8 @@ static var _unit_quad_cache: QuadMesh = null
 static var _unit_plane_cache: PlaneMesh = null
 static var _haki_bolt_caches: Array[ArrayMesh] = []
 static var _amaterasu_ribbon_caches: Array[ArrayMesh] = []
+static var _quake_air_crack_core_cache: ArrayMesh = null
+static var _quake_air_crack_ink_cache: ArrayMesh = null
 static var _prim_mesh_cache: Dictionary = {}
 static var _static_mat_cache: Dictionary = {}
 static var _template_shader_cache: Dictionary = {}
@@ -124,6 +126,7 @@ static var _pool_ice_prison: Array[Dictionary] = []
 static var _pool_light_beam: Array[Dictionary] = []
 static var _pool_final_spark: Array[Dictionary] = []
 static var _pool_room_dome: Array[Dictionary] = []
+static var _pool_quake_crack: Array[Dictionary] = []
 
 static var _impact_overlay_layer: CanvasLayer = null
 static var _impact_overlay_rect: ColorRect = null
@@ -192,6 +195,7 @@ static func cleanup_pools(from_tree_exit: bool = false) -> void:
 	_free_pool_list(_pool_light_beam, "root", from_tree_exit)
 	_free_pool_list(_pool_final_spark, "root", from_tree_exit)
 	_free_pool_list(_pool_room_dome, "root", from_tree_exit)
+	_free_pool_list(_pool_quake_crack, "root", from_tree_exit)
 	_static_mat_cache.clear()
 	if _impact_overlay_tween != null and _impact_overlay_tween.is_valid():
 		_impact_overlay_tween.kill()
@@ -3167,6 +3171,17 @@ static func create_pve_telegraph_visual(parent: Node, tel: Dictionary) -> Dictio
 	else:
 		dir = dir.normalized()
 
+	var pat_name := str(tel.get("pattern", "")).to_upper()
+	var tel_id := str(tel.get("id", "")).to_lower()
+	var is_quake_fx := bool(tel.get("quake_fx", false)) or tel_id.begins_with("wb_") or pat_name.begins_with("QUAKE_") or pat_name.begins_with("NAGINATA_QUAKE") or pat_name.begins_with("TREMOR_") or pat_name.begins_with("SEAQUAKE_")
+	var theme_mode := 0
+	if is_quake_fx:
+		theme_mode = 1
+	elif pat_name == "BOLO_BREATH_VOLLEY" or tel_id.begins_with("kaido_bolo"):
+		theme_mode = 2
+	elif pat_name == "AMATERASU_TRIO" or tel_id.begins_with("itachi_amaterasu"):
+		theme_mode = 3
+
 	var shape_mode := 0
 	if shape == "ring":
 		shape_mode = 1
@@ -3175,15 +3190,37 @@ static func create_pve_telegraph_visual(parent: Node, tel: Dictionary) -> Dictio
 	elif shape == "line":
 		shape_mode = 3
 
+	var safe_ratio := clampf(float(tel.get("safezone_ratio", 0.32)), 0.18, 0.55)
+	var sec_col := Color(0.90, 0.72, 0.28)
+	if theme_mode == 1:
+		sec_col = Color(0.84, 0.96, 1.0)
+	elif theme_mode == 2:
+		sec_col = Color(1.0, 0.80, 0.24)
+	elif theme_mode == 3:
+		sec_col = Color(0.96, 0.18, 0.26)
+
 	mat.set_shader_parameter("shape_mode", shape_mode)
+	mat.set_shader_parameter("theme_mode", theme_mode)
+	mat.set_shader_parameter("safezone_ratio", safe_ratio)
 	mat.set_shader_parameter("primary_color", col)
-	mat.set_shader_parameter("secondary_color", Color(0.90, 0.72, 0.28))
+	mat.set_shader_parameter("secondary_color", sec_col)
 	mat.set_shader_parameter("progress", clampf(float(tel.get("progress", 0.0)), 0.0, 1.0))
 	mat.set_shader_parameter("counter_flash", 0.0)
 	mat.set_shader_parameter("fade", 1.0)
-	mat.set_shader_parameter("intensity", 1.26)
+	mat.set_shader_parameter("intensity", 1.28)
 
+	entry["parent"] = parent
 	entry["shape"] = shape
+	entry["theme_mode"] = theme_mode
+	entry["safezone_ratio"] = safe_ratio
+	entry["origin"] = origin
+	entry["dir"] = dir
+	entry["radius"] = maxf(1.0, float(tel.get("radius", 3.5)))
+	entry["length"] = maxf(1.0, float(tel.get("length", 10.0)))
+	entry["width"] = maxf(0.8, float(tel.get("width", 2.2)))
+	entry["color"] = col
+	entry["pattern"] = pat_name
+	entry["progress"] = clampf(float(tel.get("progress", 0.0)), 0.0, 1.0)
 	entry["flash"] = 0.0
 
 	if root.get_parent() != parent:
@@ -3220,6 +3257,7 @@ static func update_pve_telegraph_visual(entry: Dictionary, progress: float, coun
 	if mat == null or not is_instance_valid(mat):
 		return
 	var prog := clampf(progress, 0.02, 1.0)
+	entry["progress"] = prog
 	mat.set_shader_parameter("progress", prog)
 	if counter_flash >= 0.0:
 		entry["flash"] = clampf(counter_flash, 0.0, 1.0)
@@ -3233,7 +3271,294 @@ static func recycle_pve_telegraph_visual(entry: Dictionary) -> void:
 	var root: Node3D = entry.get("root", null)
 	if root == null or not is_instance_valid(root):
 		return
+	var prog := float(entry.get("progress", 0.0))
+	var theme_mode := int(entry.get("theme_mode", 0))
+	var parent_n: Node = entry.get("parent", null) as Node
+	if parent_n == null or not is_instance_valid(parent_n):
+		parent_n = root.get_parent()
+	entry["progress"] = 0.0
+	if prog >= 0.90 and parent_n != null and is_instance_valid(parent_n) and parent_n.is_inside_tree():
+		var origin: Vector3 = entry.get("origin", root.global_position)
+		var dir: Vector3 = entry.get("dir", Vector3.LEFT)
+		var shape: String = str(entry.get("shape", "circle"))
+		var rad: float = float(entry.get("radius", 4.0))
+		var safe_r: float = float(entry.get("safezone_ratio", 0.34))
+		if theme_mode == 1:
+			if shape == "line":
+				var len_m := float(entry.get("length", 12.0))
+				spawn_whitebeard_quake_crack(parent_n, origin + dir * (len_m * 0.32), dir, 4.2, false, safe_r)
+				spawn_whitebeard_quake_crack(parent_n, origin + dir * (len_m * 0.72), dir, 4.8, false, safe_r)
+			elif shape == "cone":
+				spawn_whitebeard_quake_crack(parent_n, origin + dir * (rad * 0.42), dir, rad * 0.72, false, safe_r)
+			elif shape == "ring":
+				spawn_whitebeard_quake_crack(parent_n, origin, dir, rad, true, safe_r)
+			else:
+				spawn_whitebeard_quake_crack(parent_n, origin, dir, rad, false, safe_r)
+		elif theme_mode == 2:
+			# Kaido Bolo Breath 3-Chain: A-grade anime flame crescent detonation + scorched crater + cel dust!
+			var bp := Vector3(origin.x, 0.12, origin.z)
+			spawn_slash_arc_exact(parent_n, bp + Vector3(0.0, 0.75, 0.0), dir, Color(1.0, 0.44, 0.10), rad * 0.92, 0.28, 12.0, "flame")
+			spawn_slash_arc_exact(parent_n, bp + Vector3(0.0, 1.35, 0.0), dir.rotated(Vector3.UP, 1.2), Color(1.0, 0.76, 0.20), rad * 0.74, 0.24, 78.0, "flame")
+			spawn_hit_sparks(parent_n, bp + Vector3(0.0, 1.0, 0.0), Color(1.0, 0.62, 0.16), 9, rad * 0.62, 0.26, Vector3.UP)
+			spawn_floor_decal(parent_n, bp, rad * 0.96, "magma", 2.2, Color(1.0, 0.36, 0.08))
+			spawn_dust(parent_n, bp + Vector3(0.0, 0.20, 0.0), 5)
+		elif theme_mode == 3:
+			# Itachi Amaterasu 3-Chain: A-grade pitch-obsidian flames + scarlet ink slash!
+			var ap := Vector3(origin.x, 0.08, origin.z)
+			spawn_amaterasu_flames(parent_n, ap, rad * 0.88, 1.15)
+			spawn_slash_arc_exact(parent_n, ap + Vector3(0.0, 0.70, 0.0), dir, Color(0.92, 0.14, 0.22), rad * 0.84, 0.26, 22.0, "shadow_cyber")
+			spawn_hit_sparks(parent_n, ap + Vector3(0.0, 0.90, 0.0), Color(0.96, 0.18, 0.24), 7, rad * 0.55, 0.24, Vector3.UP)
 	_recycle_entry(root, _pool_pve_telegraph, entry, 12)
+
+
+# ==============================================================================
+# WHITEBEARD GURA-GURA A-GRADE ANIME AIR-CRACK VFX (INK-OUTLINED SHATTERED AIR)
+# ==============================================================================
+
+static func _add_crack_ribbon_seg(st: SurfaceTool, p0: Vector3, p1: Vector3, w0: float, w1: float, z_off: float = 0.0) -> void:
+	var seg := Vector2(p1.x - p0.x, p1.y - p0.y)
+	var slen := seg.length()
+	if slen < 0.0005:
+		return
+	var perp := Vector3(-seg.y / slen, seg.x / slen, 0.0)
+	var a0 := Vector3(p0.x, p0.y, z_off) - perp * w0
+	var b0 := Vector3(p0.x, p0.y, z_off) + perp * w0
+	var a1 := Vector3(p1.x, p1.y, z_off) - perp * w1
+	var b1 := Vector3(p1.x, p1.y, z_off) + perp * w1
+	st.set_uv(Vector2(0.0, 0.0)); st.add_vertex(a0)
+	st.set_uv(Vector2(1.0, 0.0)); st.add_vertex(b0)
+	st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(b1)
+	st.set_uv(Vector2(0.0, 0.0)); st.add_vertex(a0)
+	st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(b1)
+	st.set_uv(Vector2(0.0, 1.0)); st.add_vertex(a1)
+
+
+static func _build_quake_air_crack_mesh(width_scale: float, z_off: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	# 9 asymmetric jagged radial crack bolts + branching glass-fracture forks + angular web bridges
+	var spoke_angles: Array[float] = [0.06, 0.72, 1.38, 2.02, 2.74, 3.42, 4.18, 4.92, 5.62]
+	var spoke_lens: Array[float] = [1.00, 0.86, 0.96, 0.82, 1.04, 0.88, 0.98, 0.84, 0.92]
+	var inner_ring: Array[Vector3] = []
+	var mid_ring: Array[Vector3] = []
+
+	for si: int in spoke_angles.size():
+		var ang: float = spoke_angles[si]
+		var slen: float = spoke_lens[si]
+		var ca: float = cos(ang)
+		var sa: float = sin(ang)
+		var pa: float = -sa
+		var pb: float = ca
+		var k1: float = 0.055 if (si % 2 == 0) else -0.052
+		var k2: float = -0.068 if (si % 2 == 0) else 0.064
+		var p0 := Vector3(ca * 0.03, sa * 0.03, 0.0)
+		var p1 := Vector3(ca * (slen * 0.34) + pa * k1, sa * (slen * 0.34) + pb * k1, 0.0)
+		var p2 := Vector3(ca * (slen * 0.66) + pa * k2, sa * (slen * 0.66) + pb * k2, 0.0)
+		var p3 := Vector3(ca * slen + pa * (k1 * 0.45), sa * slen + pb * (k1 * 0.45), 0.0)
+		inner_ring.append(p1)
+		mid_ring.append(p2)
+
+		var w_base := 0.036 * width_scale
+		_add_crack_ribbon_seg(st, p0, p1, w_base, w_base * 0.78, z_off)
+		_add_crack_ribbon_seg(st, p1, p2, w_base * 0.78, w_base * 0.46, z_off)
+		_add_crack_ribbon_seg(st, p2, p3, w_base * 0.46, 0.005 * width_scale, z_off)
+
+		# Sharp branching glass-shatter fork off mid-point
+		var fork_ang: float = ang + (0.58 if si % 2 == 0 else -0.54)
+		var fp1 := p1 + Vector3(cos(fork_ang) * 0.24, sin(fork_ang) * 0.24, 0.0)
+		var fp2 := fp1 + Vector3(cos(fork_ang + 0.18) * 0.18, sin(fork_ang + 0.18) * 0.18, 0.0)
+		_add_crack_ribbon_seg(st, p1, fp1, w_base * 0.48, w_base * 0.26, z_off)
+		_add_crack_ribbon_seg(st, fp1, fp2, w_base * 0.26, 0.004 * width_scale, z_off)
+
+	# Polygonal shattered-air web cross-fractures connecting neighboring spokes
+	var n_spokes := inner_ring.size()
+	for si: int in n_spokes:
+		var ni: int = (si + 1) % n_spokes
+		_add_crack_ribbon_seg(st, inner_ring[si], inner_ring[ni], 0.017 * width_scale, 0.014 * width_scale, z_off)
+		if si % 2 == 0:
+			_add_crack_ribbon_seg(st, mid_ring[si], mid_ring[ni], 0.013 * width_scale, 0.010 * width_scale, z_off)
+
+	st.generate_normals()
+	return st.commit()
+
+
+static func _get_quake_air_crack_core_mesh() -> ArrayMesh:
+	if _quake_air_crack_core_cache == null:
+		_quake_air_crack_core_cache = _build_quake_air_crack_mesh(1.0, 0.0)
+	return _quake_air_crack_core_cache
+
+
+static func _get_quake_air_crack_ink_mesh() -> ArrayMesh:
+	if _quake_air_crack_ink_cache == null:
+		_quake_air_crack_ink_cache = _build_quake_air_crack_mesh(2.15, -0.012)
+	return _quake_air_crack_ink_cache
+
+
+static func _create_quake_crack_entry() -> Dictionary:
+	var root := Node3D.new()
+	root.name = "WhitebeardQuakeAirCrack"
+
+	var core_mat := StandardMaterial3D.new()
+	core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	core_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	core_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	core_mat.no_depth_test = false
+	core_mat.render_priority = 7
+	core_mat.albedo_color = Color(0.90, 0.97, 1.0, 0.98)
+
+	var ink_mat := StandardMaterial3D.new()
+	ink_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ink_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ink_mat.no_depth_test = false
+	ink_mat.render_priority = 6
+	ink_mat.albedo_color = Color(0.03, 0.05, 0.14, 0.96)
+
+	var core_m := _get_quake_air_crack_core_mesh()
+	var ink_m := _get_quake_air_crack_ink_mesh()
+
+	# Plane A: Upright/forward air shatter wall
+	var plane_a := Node3D.new()
+	plane_a.add_child(_make_vfx_mesh(ink_m, ink_mat))
+	plane_a.add_child(_make_vfx_mesh(core_m, core_mat))
+	root.add_child(plane_a)
+
+	# Plane B: Crossed diagonal air shatter pane for rich 3D volume from quarter-view & side cams
+	var plane_b := Node3D.new()
+	plane_b.rotation_degrees = Vector3(24.0, 56.0, 18.0)
+	plane_b.add_child(_make_vfx_mesh(ink_m, ink_mat))
+	plane_b.add_child(_make_vfx_mesh(core_m, core_mat))
+	root.add_child(plane_b)
+
+	# Plane C: Ground-parallel fracture spiderweb (reads unmistakably from quarter-view overhead!)
+	var plane_c := Node3D.new()
+	plane_c.rotation_degrees = Vector3(90.0, 14.0, 0.0)
+	plane_c.add_child(_make_vfx_mesh(ink_m, ink_mat))
+	plane_c.add_child(_make_vfx_mesh(core_m, core_mat))
+	root.add_child(plane_c)
+
+	return {
+		"root": root,
+		"plane_a": plane_a,
+		"plane_b": plane_b,
+		"plane_c": plane_c,
+		"core_mat": core_mat,
+		"ink_mat": ink_mat,
+	}
+
+
+static func _spawn_quake_crack_web_instance(
+	parent: Node,
+	world_pos: Vector3,
+	dir: Vector3,
+	scale_r: float,
+	duration: float,
+	show_ground_web: bool = true
+) -> void:
+	if not _can_spawn_vfx(parent):
+		return
+	_ensure_pool_janitor(parent)
+	var entry: Dictionary = _pop_pool_entry(_pool_quake_crack, "root", Callable(VfxHelper, "_create_quake_crack_entry"))
+	var root: Node3D = entry["root"]
+	var plane_a: Node3D = entry["plane_a"]
+	var plane_b: Node3D = entry["plane_b"]
+	var plane_c: Node3D = entry["plane_c"]
+	var core_mat: StandardMaterial3D = entry["core_mat"]
+	var ink_mat: StandardMaterial3D = entry["ink_mat"]
+
+	_attach_or_show_pooled(root, parent, entry)
+	root.global_position = world_pos
+	var flat_d := Vector3(dir.x, 0.0, dir.z)
+	if flat_d.length_squared() < 0.001:
+		flat_d = Vector3.LEFT
+	root.rotation = Vector3(0.0, atan2(flat_d.x, flat_d.z), 0.0)
+	root.scale = Vector3.ONE * maxf(0.25, scale_r * 0.22)
+
+	plane_a.rotation_degrees = Vector3(randf_range(-12.0, 12.0), randf_range(-14.0, 14.0), randf_range(-25.0, 25.0))
+	plane_b.rotation_degrees = Vector3(26.0, 58.0, randf_range(-20.0, 20.0))
+	plane_c.visible = show_ground_web
+	plane_c.position = Vector3(0.0, maxf(-world_pos.y + 0.16, -scale_r * 0.55), 0.0)
+
+	core_mat.albedo_color = Color(0.92, 0.98, 1.0, 1.0)
+	ink_mat.albedo_color = Color(0.03, 0.05, 0.15, 0.96)
+
+	var dur := maxf(0.24, duration)
+	var snap_t := minf(0.075, dur * 0.22)
+	var hold_t := dur * 0.48
+	var fade_t := maxf(0.08, dur - snap_t - hold_t)
+
+	var tw := root.create_tween()
+	entry["_tw"] = tw
+	tw.tween_property(root, "scale", Vector3.ONE * scale_r, snap_t).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(root, "scale", Vector3.ONE * (scale_r * 1.08), hold_t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(core_mat, "albedo_color", Color(0.56, 0.90, 1.0, 0.96), hold_t)
+	tw.tween_property(core_mat, "albedo_color:a", 0.0, fade_t)
+	tw.parallel().tween_property(ink_mat, "albedo_color:a", 0.0, fade_t)
+	tw.parallel().tween_property(root, "scale", Vector3.ONE * (scale_r * 1.16), fade_t)
+	tw.chain().tween_callback(Callable(VfxHelper, "_recycle_parked_entry").bind(root, _pool_quake_crack, entry, 14))
+
+
+## Compact ink-outlined air-fracture windup snapping around Whitebeard's clenched fist or Murakumogiri tip.
+static func spawn_whitebeard_quake_windup(
+	parent: Node,
+	world_pos: Vector3,
+	dir: Vector3 = Vector3.LEFT,
+	scale_r: float = 1.65,
+	duration: float = 0.44
+) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_WHITEBEARD_QUAKE_CRACK", VfxQualityFlags.ENABLE_WHITEBEARD_QUAKE_CRACK):
+		return
+	if parent == null or not is_instance_valid(parent):
+		return
+	_spawn_quake_crack_web_instance(parent, world_pos, dir, clampf(scale_r, 0.85, 2.8), duration, false)
+	spawn_hit_sparks(parent, world_pos, Color(0.76, 0.94, 1.0), 5, scale_r * 0.72, 0.20, Vector3.UP)
+
+
+## Full-scale A-grade Whitebeard Gura-Gura shattered-air detonation (ink radial cracks + ice_prism shock arcs + cel dust + impact frame).
+static func spawn_whitebeard_quake_crack(
+	parent: Node,
+	world_pos: Vector3,
+	dir: Vector3 = Vector3.LEFT,
+	radius: float = 5.5,
+	is_ring: bool = false,
+	safezone_ratio: float = 0.34
+) -> void:
+	if not VfxQualityFlags.is_enabled("ENABLE_WHITEBEARD_QUAKE_CRACK", VfxQualityFlags.ENABLE_WHITEBEARD_QUAKE_CRACK):
+		return
+	if parent == null or not is_instance_valid(parent):
+		return
+	var flat_d := Vector3(dir.x, 0.0, dir.z)
+	flat_d = flat_d.normalized() if flat_d.length_squared() > 0.001 else Vector3.LEFT
+	var eff_r := clampf(radius, 2.6, 14.0)
+	var ice_cyan := Color(0.76, 0.94, 1.0)
+	var sea_blue := Color(0.28, 0.74, 0.98)
+
+	if is_ring:
+		# SEAQUAKE_TSUNAMI_RING: Keep inner cyan safezone (< radius * safezone_ratio) crystal-clean!
+		# Burst 6 dramatic air-fracture crack webs + tsunami crescent arcs along the OUTER hazard band!
+		var ring_mid_r := eff_r * lerpf(safezone_ratio + 0.14, 0.86, 0.55)
+		for i: int in 6:
+			var ang: float = (float(i) / 6.0) * TAU + 0.25
+			var radial := Vector3(cos(ang), 0.0, sin(ang))
+			var pt := Vector3(world_pos.x, 0.0, world_pos.z) + radial * ring_mid_r
+			_spawn_quake_crack_web_instance(parent, pt + Vector3(0.0, 2.2, 0.0), radial, clampf(eff_r * 0.28, 2.4, 3.8), 0.52, true)
+			if i % 2 == 0:
+				spawn_slash_arc_exact(parent, pt + Vector3(0.0, 1.1, 0.0), radial, sea_blue, eff_r * 0.36, 0.32, 10.0, "ice_prism")
+				spawn_dust(parent, pt + Vector3(0.0, 0.22, 0.0), 4)
+		spawn_hit_sparks(parent, Vector3(world_pos.x, 2.4, world_pos.z), ice_cyan, 10, eff_r * 0.45, 0.30, Vector3.UP)
+		spawn_anime_impact_frame(parent, ice_cyan, 0.045)
+	else:
+		# Focused Gura-Gura air-shatter punch / slam / tremor
+		var crack_center := Vector3(world_pos.x, maxf(world_pos.y, 1.85), world_pos.z)
+		var crack_scale := clampf(eff_r * 0.58, 2.4, 4.6)
+		_spawn_quake_crack_web_instance(parent, crack_center, flat_d, crack_scale, 0.50, true)
+		spawn_slash_arc_exact(parent, Vector3(world_pos.x, 1.35, world_pos.z), flat_d, ice_cyan, eff_r * 0.88, 0.30, 8.0, "ice_prism")
+		spawn_slash_arc_exact(parent, Vector3(world_pos.x, 1.65, world_pos.z), flat_d, sea_blue, eff_r * 0.72, 0.26, 78.0, "ice_prism")
+		spawn_hit_sparks(parent, crack_center, ice_cyan, 10, eff_r * 0.56, 0.28, Vector3.UP)
+		spawn_floor_decal(parent, Vector3(world_pos.x, 0.09, world_pos.z), eff_r * 0.92, "ice", 2.2, ice_cyan)
+		spawn_dust(parent, Vector3(world_pos.x, 0.18, world_pos.z), 5)
+		spawn_anime_impact_frame(parent, ice_cyan, 0.042)
 
 static func _create_enrage_windup_entry() -> Dictionary:
 	var root := Node3D.new()

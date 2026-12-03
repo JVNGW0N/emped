@@ -1,8 +1,9 @@
-# EMPED 외부 3D 애니메이션 캐릭터 (VRoid `.vrm`/`.glb` & CC0 휴머노이드) 파일럿 도입 설계서
+# HeroCraft (BioForge 스튜디오) 외부 3D 애니메이션 캐릭터 (VRoid `.vrm`/`.glb` & CC0 휴머노이드) 파일럿 및 런타임 모듈형 조립 설계서
 
-> **작성:** EMPED 스튜디오 `[Wave 1 - 3D·아트팀 & 리깅 리드]`  
+> **작성:** BioForge 스튜디오 `#4 3D 파이프라인 수석 아키텍트` & `#7 리깅·모션 수석 엔지니어`  
 > **기준 엔진/렌더러:** Godot `4.7.2-stable` (PC `Forward+` D3D12/Vulkan · Web `gl_compatibility` WebGL2 듀얼 타깃)  
-> **관련 코드/스펙:** [`scripts/sd_character_rig.gd`](../scripts/sd_character_rig.gd), [`scripts/rig/combat_motion_choreographer.gd`](../scripts/rig/combat_motion_choreographer.gd), [`shaders/toon_character.gdshader`](../shaders/toon_character.gdshader), [`shaders/toon_outline.gdshader`](../shaders/toon_outline.gdshader), [`tests/verify_performance.gd`](../tests/verify_performance.gd), [`docs/FULL_19_ROSTER_ASSET_SPEC.md`](FULL_19_ROSTER_ASSET_SPEC.md)
+> **상위 정본 마스터:** [`docs/art/ULTRA_SYNC_CHARACTER_PIPELINE.md`](art/ULTRA_SYNC_CHARACTER_PIPELINE.md)  
+> **관련 코드/스펙:** [`scripts/rig/modular_avatar_assembler.gd`](../scripts/rig/modular_avatar_assembler.gd), [`tests/verify_modular_avatar.gd`](../tests/verify_modular_avatar.gd), [`scripts/sd_character_rig.gd`](../scripts/sd_character_rig.gd), [`scripts/rig/combat_motion_choreographer.gd`](../scripts/rig/combat_motion_choreographer.gd), [`shaders/toon_character.gdshader`](../shaders/toon_character.gdshader), [`shaders/toon_outline.gdshader`](../shaders/toon_outline.gdshader), [`tests/verify_performance.gd`](../tests/verify_performance.gd), [`docs/FULL_19_ROSTER_ASSET_SPEC.md`](FULL_19_ROSTER_ASSET_SPEC.md)
 
 ---
 
@@ -192,3 +193,34 @@ VRoid `J_Bip_*`와 `base_fighter.glb` `DEF-*` 본의 원점/축 차이(실측 �
 ### 9.3 즉시 롤백 안전장치 (Zero-Risk Rollback)
 1. 파일럿 연결은 `set_external_model_path("")` 기본값 또는 스타일/스킨별 선택 플래그(`external_glb`)로만 opt-in 됩니다.
 2. 기존 `base_fighter.glb`, `combat_ual2.glb`, `19`종 악세서리 프로시저럴 리깅(`scripts/rig/*`)은 파일럿 자산과 물리적으로 분리되어 있어, 문제 발생 시 해당 1줄 설정 제거만으로 **1초 만에 100% 기존 빌드로 무손실 롤백**됩니다.
+
+---
+
+## 10. [2026-12-03 `1812` 누적] Godot 4.7 런타임 모듈형 조립기 (`ModularAvatarAssembler`) 상세 구현 규격
+
+대표님·공동창업자 최종 확정(`1812`)에 따라 단일 통메쉬 외부 모델 로드를 넘어 **공용 남/여 마네킹 + 교체형 헤드/가발 + 본 공유 의상 6슬롯**을 런타임에 실시간 조립하는 독립 모듈 [`scripts/rig/modular_avatar_assembler.gd`](../scripts/rig/modular_avatar_assembler.gd)와 헤드리스 검증 스위트 [`tests/verify_modular_avatar.gd`](../tests/verify_modular_avatar.gd)를 구축했습니다.
+
+### 10.1 Godot 4.7 `Skeleton3D` 본 공유(`NodePath("..")`) 및 Named Skin 리바인딩
+- 외부 `.glb` 의상이나 스키닝 헤드를 `GLTFDocument`로 개별 로드하면 각 파츠마다 임시 `Skeleton3D`와 인덱스 기반 `Skin` 바인드가 생성됩니다.
+- `ModularAvatarAssembler._rebind_mesh_to_mannequin_skeleton()`은 원본 파츠의 `Skin`에서 각 바인드 본 이름(`get_bind_name` 또는 소스 스켈레톤의 `get_bone_name(get_bind_bone)`)과 `bind_pose` 역행렬을 추출해 `Skin.add_named_bind(bone_name, bind_pose)`로 재구축한 뒤, `MeshInstance3D`를 공용 마네킹 `_skeleton`의 직속 자식으로 이동시키고 **`mesh_inst.skeleton = NodePath("..")`** 로 고정합니다.
+- 이로써 파츠 `.glb` 간 본 인덱스 순서가 일부 다르더라도 버텍스 찢어짐(Spaghetti Skinning)이 `0%`이며, 단 1개의 `Skeleton3D` 포즈 업데이트만으로 마네킹·스키닝 헤드·상/하의·외투·신발이 동시에 변형됩니다.
+
+### 10.2 `Neck Seam Ring` 경계 정합 & `Head_Wig_Socket` 직립 보정 피벗
+1. **`Neck Seam Ring` (`NECK_SEAM_STANDARD_Y = 1.38` 기준 / 스켈레톤 자동 캘리브레이션):**
+   - Blender 전처리 단계에서 VRoid CC0 인체 스킨(`Body` `M00_001_01_Body_00_SKIN`)을 `J_Bip_C_Head` 지배 폴리곤(귀·후두부 포함 `head_*`)과 `J_Bip_C_Neck` 이하 폴리곤(`mannequin_neck` + 바디 서브메쉬)으로 상호 배타 분할합니다.
+   - 분할 전 원본 스플릿 노말을 잠그고 경계 루프 버텍스를 `PIN_NECK_SEAM`으로 고정해 Decimate 경량화 중에도 **경계 버텍스 좌표·UV·노말 오차 `0.000mm`** 를 유지합니다.
+   - 목 칼라(`mannequin_neck`)와 5손가락 손(`mannequin_hands`)은 `BodyRegionMask` 은폐 대상에서 제외해 오픈 칼라 후디나 반팔 착용 시에도 목 이음새가 빈틈없이 연결됩니다.
+2. **`Head_Wig_Socket` (`BoneAttachment3D` + `WigCrownPivot`):**
+   - Godot 4의 `BoneAttachment3D`는 매 프레임 자신의 `transform`을 대상 본의 글로벌 포즈로 덮어쓰므로, `Head_Wig_Socket` 하위에 `WigCrownPivot` (`Node3D`)을 두고 `inv_head_rest_basis * Vector3(0.0, 0.165, 0.0)`으로 정방향 보정합니다.
+   - 그 결과 `J_Bip_C_Head`·`DEF-spine.006`·`mixamorig:Head` 등 어떤 본 로컬 축 규격에서도 가발 원점 `(0, 0, 0)`이 정수리 소켓에 정확히 일치하며, 전투 중 머리 회전 시 100% 일체 거동합니다.
+
+### 10.3 `Body Sub-Mesh Mask` 6영역 비트마스크 & 3체형 프리셋 호환
+- **서브메쉬 자동 매핑 (`BodyRegionMask`):**
+  - `UPPER_ARMS = 1` (`mannequin_upper_arms`), `FOREARMS = 2` (`mannequin_forearms`), `TORSO_INNER = 4` (`mannequin_torso`), `THIGHS = 8` (`mannequin_thighs`), `CALVES = 16` (`mannequin_calves`), `FEET = 32` (`mannequin_feet`).
+  - `equip_garment()` / `unequip_garment()` 호출 즉시 장착 슬롯 전체의 비트마스크 OR 합을 계산해 은폐 영역 서브메쉬를 `visible = false`로 전환합니다 (`apply_test_bend_pose(115.0, 95.0)` 엘보 `115°`·니 `95°` 극한 굽힘에서도 이너 피부 클리핑 `0%`).
+- **3체형(`AGILE` / `BALANCED` / `HEAVY`) 실시간 전환:**
+  - `apply_body_preset()`이 공용 `_skeleton`의 루트·흉곽·상완·대퇴 본 스케일과 선택적 BlendShape(`body_slim`/`body_bulk`)를 동기 제어하고 머리 본 역보정을 수행해, 동일 의상·헤드·가발 세트가 3체형 모두에서 비율 왜곡 없이 호환됩니다.
+
+### 10.4 1차 CC0 VRoid 슬라이스 파일럿 산출물 격리 구조 (`Web 번들 증가 0KB`)
+- 저장소 외부 `C:/dev/emped_videos/modular_avatar_pilot/parts/`에 CC0 VRoid 실조형 베이스(`vroid_cc0_male_anime_base_normalized.glb`, `vrmc_official_vrm1_twist_sample.glb`) 및 하드서피스 파츠(`mask_zed_shadow.glb`)로부터 슬라이스·경량화한 7종 파일럿 `.glb`(`mannequin_male_base`, `head_01_anime_human`, `head_02_visor_helmet`, `wig_01_layered_short`, `wig_02_twist_bob`, `outfit_01_hoodie_set`, `outfit_02_short_training_set`)와 `pilot_manifest.json`, Forward+ 실GPU 검수 스트립 2종(`pilot_5angles_strip.png`, `pilot_swap_matrix_and_bend_noclip.png`)을 생성해 `[ART-AUDITOR]` 독립 검수에 상정합니다.
+

@@ -1,7 +1,7 @@
 /* ==========================================================================
-   EMPED STUDIO — Editorial Design System & Live Office Stylesheet
+   BIOFORGE STUDIO — HeroCraft Editorial Design System & Live Office Stylesheet
    Palette: Studio Paper (#F5F3EE), Sumi Ink (#14151A),
-            Arcade Vermilion (#E5392D), Blueprint Cobalt (#1D4ED8),
+            Signature Vermilion (#E5392D), Blueprint Cobalt (#1D4ED8),
             Obsidian Plate (#121318), Drafting Hairline (#DDD8CE)
    ========================================================================== */
 
@@ -3584,5 +3584,234 @@ a.delivery-chip:hover {
 
   .learning-entry-actions .btn {
     flex: 1 1 180px;
+  }
+}
+
+/* ==========================================================================
+   BioForge × HeroCraft — Anti-AI-Slop Editorial Refinement Layer
+   (Hallmark Floor + UI/UX Pro Max + Taste Skill + Jakub UI Craft)
+   ========================================================================== */
+
+body {
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.hero-title,
+.section-title,
+.contact-meta h3,
+.video-point-card h3,
+.learning-preview-body h3 {
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.hero-desc,
+.delivery-sub,
+.learning-entry-sub,
+.office-subtitle,
+.section-lead,
+.column-sub,
+.footer-note {
+  text-wrap: pretty;
+}
+
+/* Crisp single-row 1280px desktop nav (zero wrap across 7 links) */
+.site-header {
+  border-bottom: 1px solid var(--hairline-strong);
+  background-color: rgba(245, 243, 238, 0.96);
+  backdrop-filter: blur(8px);
+}
+
+.site-nav {
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+.site-nav a {
+  white-space: nowrap;
+  font-size: 13px;
+  padding: 6px 9px;
+}
+
+.site-nav a.nav-blog-link {
+  border-color: var(--hairline-strong);
+  background: var(--paper-card);
+  color: var(--ink);
+}
+
+.site-nav a.nav-blog-link .nav-idx {
+  color: var(--vermilion);
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .site-nav a.nav-blog-link:hover {
+    border-color: var(--vermilion);
+    background: var(--paper-card);
+    color: var(--vermilion);
+  }
+}
+
+@media (max-width: 1040px) {
+  .site-nav {
+    display: none;
+  }
+
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+}
+
+/* Editorial whitespace & 1px architectural hairline plates (replacing chunky offset shadows) */
+.hero-section {
+  padding: 22px 0 44px;
+  border-bottom: 1px solid var(--hairline-strong);
+}
+
+.hero-title {
+  line-height: 1.13;
+}
+
+.spec-ledger,
+.telemetry-strip,
+.delivery-month-wrap,
+.learning-preview-card,
+.video-showcase-frame,
+.compartment-card {
+  border: 1px solid var(--hairline-strong);
+  box-shadow: 0 1px 2px rgba(20, 21, 26, 0.05), 0 10px 26px rgba(20, 21, 26, 0.04);
+}
+
+.spec-ledger {
+  border-top: 2px solid var(--ink);
+}
+
+.telemetry-strip {
+  border-top: 2px solid var(--ink);
+  border-color: var(--hairline-strong);
+  box-shadow: 0 1px 2px rgba(20, 21, 26, 0.04);
+}
+
+.telemetry-cell {
+  border-right: 1px solid var(--hairline);
+}
+
+.editorial-frame {
+  border: 1px solid var(--ink);
+  box-shadow: 0 2px 4px rgba(20, 21, 26, 0.06), 0 18px 40px rgba(20, 21, 26, 0.1);
+}
+
+.delivery-month-wrap,
+.learning-preview-card,
+.compartment-card,
+.video-showcase-frame {
+  border-top: 2px solid var(--ink);
+}
+
+.contact-card {
+  border: 1px solid var(--hairline-strong);
+  box-shadow: 0 1px 2px rgba(20, 21, 26, 0.04);
+}
+
+/* Pure neutral 1px inset image/video outlines */
+.frame-media img,
+.contact-img-wrap img,
+.learning-preview-thumb img,
+.studio-video-player {
+  outline: 1px solid oklch(0 0 0 / 0.1);
+  outline-offset: -1px;
+}
+
+/* Editorial Devlog Blog Callout Bar inside Changelog */
+.blog-callout-bar {
+  margin-top: 24px;
+  padding: 16px 18px;
+  background: var(--paper);
+  border: 1px solid var(--hairline-strong);
+  border-left: 3px solid var(--vermilion);
+  border-radius: var(--radius-xs);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+}
+
+.blog-callout-copy {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.blog-callout-kicker {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--vermilion);
+  margin-bottom: 4px;
+}
+
+.blog-callout-copy p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+
+/* Scroll containment inside overlays & scrollable panels */
+.lightbox-panel,
+.mobile-drawer,
+.idea-list {
+  overscroll-behavior: contain;
+}
+
+/* Instant keyboard focus-visible rings */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--vermilion);
+  outline-offset: 2px;
+}
+
+/* Tactile press micro-feedback */
+.btn:not(:disabled):active,
+.delivery-nav-btn:not(:disabled):active,
+.video-ctrl-btn:not(:disabled):active,
+.inbox-chip:not(:disabled):active,
+.filter-btn:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+/* Prevent latched hover lifts on touch devices */
+@media (hover: none) {
+  .btn-vermilion:hover,
+  .learning-preview-card:hover,
+  a.delivery-chip:hover,
+  .contact-card:hover {
+    transform: none;
+  }
+}
+
+/* Prevent iOS Safari zoom on narrow form inputs & ensure 44px tap targets */
+@media (max-width: 640px) {
+  .inbox-author-input,
+  .inbox-textarea {
+    font-size: 16px;
+  }
+
+  .mobile-nav-list a:not(.btn) {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
   }
 }

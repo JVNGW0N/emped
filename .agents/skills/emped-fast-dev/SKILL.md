@@ -13,11 +13,11 @@ description: Fast, parallelized development workflow for EMPED (Godot 4.7). Use 
    - For multi-feature sprints (e.g. new character + new stage + VFX + AI), suggest `/teamwork` so separate workers own separate modules without blocking each other.
 3. **Always verify headlessly in <5s before launching GUI**:
    ```powershell
-   & "$env:LOCALAPPDATA\Programs\Godot\Godot_v4.7.2-stable_win64_console.exe" --headless --path "c:\Users\wjdgu\OneDrive\Desktop\jungwon\emped" --script res://tests/verify_combat.gd
+   & "$env:LOCALAPPDATA\Programs\Godot\Godot_v4.7.2-stable_win64_console.exe" --headless --path "C:\dev\emped" --script res://tests/verify_combat.gd
    ```
 4. **Launch visible desktop window on Windows** (never use hidden background daemon):
    ```powershell
-   explorer.exe "c:\Users\wjdgu\OneDrive\Desktop\jungwon\실행_EMPED.bat"
+   & "$env:LOCALAPPDATA\Programs\Godot\Godot_v4.7.2-stable_win64.exe" --path "C:\dev\emped"
    ```
 
 ## Fast File Map (`emped/scripts/`)

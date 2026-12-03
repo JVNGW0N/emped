@@ -6,7 +6,7 @@
   [switch]$Loop
 )
 
-# EMPED AX ROI #1 — Parallel 20-Suite Headless QA Runner (strict suite count, PASS marker + SCRIPT ERROR + per-suite 240s timeout gate, PID-isolated!)
+# BioForge x HeroCraft — Parallel 27-Suite Headless QA Runner (strict suite count, PASS marker + SCRIPT ERROR + per-suite 240s timeout gate, PID-isolated!)
 # Never globally kill unrelated running Godot sessions; only kill processes spawned by this runner.
 
 $parallelSuites = @(
@@ -14,6 +14,8 @@ $parallelSuites = @(
   "tests/verify_combat.gd",
   "tests/verify_3body_real_input_qa.gd",
   "tests/verify_signature_combo_trials.gd",
+  "tests/verify_combo_extension.gd",
+  "tests/verify_jungwon_combo_profile.gd",
   "tests/verify_key_mash_stability.gd",
   "tests/verify_wave10_combat_depth.gd",
   "tests/verify_balance_metrics.gd",
@@ -26,7 +28,12 @@ $parallelSuites = @(
   "tests/compile_shaders.gd",
   "tests/verify_pve.gd",
   "tests/verify_challenge_mode.gd",
-  "tests/verify_progression.gd"
+  "tests/verify_progression.gd",
+  "tests/verify_closed_arena.gd",
+  "tests/verify_audio_bgm.gd",
+  "tests/verify_emote_gacha.gd",
+  "tests/verify_camera_tracking.gd",
+  "tests/verify_modular_avatar.gd"
 )
 
 if ($Loop) {

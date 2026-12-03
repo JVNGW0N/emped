@@ -37,6 +37,7 @@ const ELITE_DEFAULT_SQUAD: Array[int] = [
 const RIG_DISPATCHER := preload("res://scripts/rig/rig_dispatcher.gd")
 const CUSTOM_LAB := preload("res://scripts/custom_fighter_lab.gd")
 const BODY_MORPH := preload("res://scripts/body_morph_data.gd")
+const JUNGWON_PROFILE := preload("res://scripts/jungwon_combo_profile.gd")
 const TUTORIAL_DIR_SCRIPT := preload("res://scripts/tutorial_director.gd")
 const CHALLENGE_LAB_GATE := preload("res://scripts/challenge/challenge_lab_gate.gd")
 const CHALLENGE_DATA := preload("res://scripts/challenge/challenge_campaign_data.gd")
@@ -157,6 +158,35 @@ func _pick_elite_opponents(count: int, exclude_acc: int = -1) -> Array[Character
 		res.append(pool[i % pool.size()])
 	return res
 
+static func stage_to_id_str(stage: ArenaBuilder.StageId) -> String:
+	match stage:
+		ArenaBuilder.StageId.ROOFTOP_RING:
+			return "rooftop_ring"
+		ArenaBuilder.StageId.CLOSED_ARENA:
+			return "closed_arena"
+		_:
+			return "sky_arena"
+
+static func stage_from_any(raw: Variant, fallback: ArenaBuilder.StageId = ArenaBuilder.StageId.SKY_ARENA) -> ArenaBuilder.StageId:
+	if raw is int or raw is float:
+		var si := int(raw)
+		if si in ArenaBuilder.StageId.values():
+			return si as ArenaBuilder.StageId
+		return fallback
+	var s := str(raw).strip_edges().to_lower()
+	if s.is_valid_int():
+		var si2 := int(s)
+		if si2 in ArenaBuilder.StageId.values():
+			return si2 as ArenaBuilder.StageId
+	match s:
+		"closed_arena", "closed", "barrier_arena":
+			return ArenaBuilder.StageId.CLOSED_ARENA
+		"rooftop_ring", "rooftop":
+			return ArenaBuilder.StageId.ROOFTOP_RING
+		"sky_arena", "sky", "colosseum":
+			return ArenaBuilder.StageId.SKY_ARENA
+	return fallback
+
 func _ensure_arena_built() -> void:
 	var sid := int(selected_stage)
 	if _built_stage_id == sid and arena_node != null and arena_node.get_child_count() > 0:
@@ -199,6 +229,7 @@ func _ready() -> void:
 		VfxHelper.prewarm(effects_node)
 		_prewarm_combat_projectile()
 	else:
+		DisplayServer.window_set_title("HeroCraft — by BioForge")
 		bgm.prewarm([BgmManager.Track.LOBBY])
 		_ensure_arena_built()
 		RigMeshBuilder.prewarm_core()
@@ -211,6 +242,8 @@ func _ready() -> void:
 	player.net_input_packet.connect(_on_local_net_input)
 	player.stats_changed.connect(_on_any_fighter_stats_changed)
 	player.combo_updated.connect(_on_player_combo_metrics)
+	player.emote_started.connect(_on_local_player_emote_started)
+	player.emote_cancelled.connect(_on_local_player_emote_cancelled)
 
 	enemy_ai.projectiles_parent = projectiles_node
 	enemy_ai.vfx_parent = effects_node
@@ -228,6 +261,8 @@ func _ready() -> void:
 	tutorial.tutorial_stopped.connect(_on_tutorial_stopped)
 
 	_local_hud_fighter = player
+	var boot_prof := resolve_boot_combat_profile()
+	set_combat_profile(boot_prof, false)
 	_load_and_sanitize_player_squad()
 	hud.bind_main(self)
 	_enhance_podium_viewports()
@@ -238,6 +273,62 @@ func _ready() -> void:
 		start_tutorial()
 	else:
 		start_mode(GameMode.HQ_TRAINING)
+
+static func parse_profile_from_url_query(query_or_url: String) -> String:
+	var raw := query_or_url.strip_edges()
+	if raw == "":
+		return JUNGWON_PROFILE.PROFILE_DEFAULT
+	var q_idx := raw.find("?")
+	var q_str := raw.substr(q_idx + 1) if q_idx >= 0 else raw.trim_prefix("?")
+	var h_idx := q_str.find("#")
+	if h_idx >= 0:
+		q_str = q_str.substr(0, h_idx)
+	for pair in q_str.split("&", false):
+		var kv := pair.split("=", true, 1)
+		if kv.size() == 2 and kv[0].strip_edges().to_lower() == "profile":
+			var val := kv[1].strip_edges().to_lower()
+			return JUNGWON_PROFILE.PROFILE_JUNGWON if val == JUNGWON_PROFILE.PROFILE_JUNGWON else JUNGWON_PROFILE.PROFILE_DEFAULT
+	return JUNGWON_PROFILE.PROFILE_DEFAULT
+
+func resolve_boot_combat_profile() -> String:
+	var web_prof := NetManager.get_web_query_param("profile").strip_edges().to_lower()
+	if web_prof == JUNGWON_PROFILE.PROFILE_JUNGWON:
+		return JUNGWON_PROFILE.PROFILE_JUNGWON
+	var env_prof := OS.get_environment("EMPED_COMBAT_PROFILE").strip_edges().to_lower()
+	if env_prof == JUNGWON_PROFILE.PROFILE_JUNGWON:
+		return JUNGWON_PROFILE.PROFILE_JUNGWON
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--profile="):
+			var v := arg.trim_prefix("--profile=").strip_edges().to_lower()
+			if v == JUNGWON_PROFILE.PROFILE_JUNGWON:
+				return JUNGWON_PROFILE.PROFILE_JUNGWON
+	return JUNGWON_PROFILE.PROFILE_DEFAULT
+
+func get_combat_profile() -> String:
+	return JUNGWON_PROFILE.get_active_profile()
+
+func _sync_fighters_combat_profile() -> void:
+	var prof := JUNGWON_PROFILE.get_active_profile()
+	var seen: Dictionary = {}
+	for f in [player, enemy_ai] + _all_fighters + _extra_fighters:
+		if f is FighterBase and is_instance_valid(f):
+			var fb := f as FighterBase
+			var iid: int = fb.get_instance_id()
+			if not seen.has(iid):
+				seen[iid] = true
+				fb.set_fighter_combat_profile(prof, false)
+
+func set_combat_profile(prof: String, show_feedback: bool = false) -> String:
+	JUNGWON_PROFILE.set_active_profile(prof)
+	var clean_prof := JUNGWON_PROFILE.get_active_profile()
+	_sync_fighters_combat_profile()
+	if is_instance_valid(hud) and hud.has_method("refresh_combat_profile_ui"):
+		hud.call("refresh_combat_profile_ui", show_feedback)
+	return clean_prof
+
+func toggle_combat_profile() -> String:
+	var next_p := JUNGWON_PROFILE.PROFILE_DEFAULT if JUNGWON_PROFILE.get_active_profile() == JUNGWON_PROFILE.PROFILE_JUNGWON else JUNGWON_PROFILE.PROFILE_JUNGWON
+	return set_combat_profile(next_p, true)
 
 func _is_pve_mode(mode: GameMode = current_mode) -> bool:
 	return mode in [GameMode.CHALLENGE, GameMode.TOWER, GameMode.RAID]
@@ -270,9 +361,9 @@ func _physics_process(delta: float) -> void:
 					if not has_live_tels:
 						_pve_boss_telegraph_cd -= delta
 					if _pve_boss_telegraph_cd <= 0.0 and not has_live_tels and not (_pve_boss_fighter.state in [FighterBase.State.STUNNED, FighterBase.State.DOWNED]):
-						var is_roof := ArenaBuilder.current_stage == ArenaBuilder.StageId.ROOFTOP_RING
-						var hx: float = ArenaBuilder.ROOFTOP_HALF_X if is_roof else ArenaBuilder.ARENA_HALF_X
-						var hz: float = ArenaBuilder.ROOFTOP_HALF_Z if is_roof else ArenaBuilder.ARENA_HALF_Z
+						var st_ext := ArenaBuilder.get_stage_half_extents(ArenaBuilder.current_stage)
+						var hx: float = st_ext.x
+						var hz: float = st_ext.y
 						var pat_res := pve.start_boss_raid_pattern(_pve_boss_fighter.global_position, player.global_position, -1, hx, hz)
 						_pve_boss_fighter.begin_pve_raid_pattern(pat_res)
 						_pve_boss_telegraph_cd = 2.25 if bool(bstate.get("is_phase2", false)) else 3.05
@@ -614,8 +705,8 @@ func start_mode(mode: GameMode) -> void:
 	player.training_infinite_mp = is_hq
 	player.team_id = 0 if mode == GameMode.TEAM_2V2 else -1
 	player.reset_pve_modifiers(false)
-	# Enforce Fair Play 1.0x stat neutralization on standard PVP & HQ Training
-	if progression != null:
+	# Enforce Fair Play 1.0x stat neutralization on standard PVP & HQ Training (and hide gear stats when ENABLE_GEAR_ENHANCEMENT_UI == false)
+	if progression != null and ProgressionManager.ENABLE_GEAR_ENHANCEMENT_UI:
 		var _fair_chk := progression.get_match_stat_bonus(player.accessory_id, mode)
 		player.pve_atk_mult = float(_fair_chk.get("atk_mult", 1.0))
 		player.pve_incoming_dmg_mult = float(_fair_chk.get("incoming_damage_mult", 1.0))
@@ -691,6 +782,7 @@ func start_mode(mode: GameMode) -> void:
 	elif player.custom_lab_active:
 		player.apply_custom_lab_loadout({}, false)
 
+	_sync_fighters_combat_profile()
 	_place_and_bind_fighters(is_hq)
 
 func start_online_match(mode: GameMode) -> void:
@@ -756,6 +848,7 @@ func start_online_match(mode: GameMode) -> void:
 		"k": "start",
 		"mode": int(mode),
 		"stage": int(selected_stage),
+		"stage_key": stage_to_id_str(selected_stage),
 		"stocks": match_stocks,
 		"items": items_enabled,
 		"roster": roster,
@@ -766,7 +859,10 @@ func start_online_match(mode: GameMode) -> void:
 func _apply_online_start(pkt: Dictionary, host_authority: bool) -> void:
 	is_online_match = true
 	current_mode = int(pkt.get("mode", int(GameMode.DUEL_1V1))) as GameMode
-	selected_stage = int(pkt.get("stage", int(ArenaBuilder.StageId.SKY_ARENA))) as ArenaBuilder.StageId
+	if pkt.has("stage_key"):
+		selected_stage = stage_from_any(pkt.get("stage_key", "sky_arena"))
+	else:
+		selected_stage = stage_from_any(pkt.get("stage", int(ArenaBuilder.StageId.SKY_ARENA)))
 	match_stocks = int(pkt.get("stocks", 3))
 	items_enabled = bool(pkt.get("items", true))
 	_match_generation += 1
@@ -911,8 +1007,57 @@ func _on_local_net_input(pkt: Dictionary) -> void:
 	if is_online_match and net.is_online() and not net.is_host():
 		net.send_to_host(pkt)
 
+func _on_local_player_emote_started(emote_id: String, is_victory: bool) -> void:
+	if is_online_match and net != null and net.is_online():
+		net.send_to_all({"t": "emote", "eid": emote_id, "vic": is_victory})
+
+func _on_local_player_emote_cancelled() -> void:
+	if is_online_match and net != null and net.is_online():
+		net.send_to_all({"t": "emote", "eid": "", "vic": false})
+
+func _find_fighter_by_peer_id(pid: int) -> FighterBase:
+	if pid <= 0:
+		return null
+	var mapped = _peer_to_fighter.get(pid, null)
+	if is_instance_valid(mapped) and mapped is FighterBase:
+		return mapped as FighterBase
+	for f in _all_fighters + _extra_fighters:
+		if is_instance_valid(f) and f is FighterBase and (f as FighterBase).net_peer_id == pid:
+			return f as FighterBase
+	return null
+
+func _trigger_victory_ceremony(winner: FighterBase, custom_emote_id: String = "") -> void:
+	if not is_instance_valid(winner) or winner.is_dead_or_respawning:
+		return
+	var vic_eid := custom_emote_id.strip_edges()
+	if vic_eid == "":
+		if winner == player and progression != null:
+			vic_eid = progression.get_equipped_victory_emote()
+		elif winner.active_emote_id != "":
+			vic_eid = winner.active_emote_id
+		else:
+			vic_eid = "emote_dust_shoulder"
+	winner.start_emote(vic_eid, true, winner == player)
+	if camera_rig != null:
+		camera_rig.set_dramatic_focus(winner.global_position + Vector3(0.0, 1.0, 0.0), 0.72, 3.4)
+		camera_rig.kick_fov(-7.0, 3.2)
+
 func _on_net_game_packet(from_peer: int, data: Dictionary) -> void:
+	var pkt_t := str(data.get("t", ""))
 	var k := str(data.get("k", ""))
+	if pkt_t == "emote" or k == "emote":
+		var eid := str(data.get("eid", "")).strip_edges()
+		var is_vic := bool(data.get("vic", false))
+		var target_f := _find_fighter_by_peer_id(from_peer)
+		if is_instance_valid(target_f) and target_f != player:
+			if eid == "":
+				target_f.cancel_emote(false)
+			else:
+				target_f.start_emote(eid, is_vic, false)
+				if is_vic and camera_rig != null:
+					camera_rig.set_dramatic_focus(target_f.global_position + Vector3(0.0, 1.0, 0.0), 0.72, 3.4)
+					camera_rig.kick_fov(-7.0, 3.2)
+		return
 	if k == "start" and not net.is_host():
 		_apply_online_start(data, false)
 	elif k == "in" and net.is_host() and is_online_match:
@@ -941,7 +1086,15 @@ func _on_net_game_packet(from_peer: int, data: Dictionary) -> void:
 		var is_over := bool(data.get("over", false))
 		if is_over:
 			_match_over = true
-			var won := (int(data.get("win_peer", -1)) == net.my_peer_id) or (int(data.get("win_team", -9)) == player.team_id and player.team_id >= 0)
+			var win_p := int(data.get("win_peer", -1))
+			var win_t := int(data.get("win_team", -9))
+			var won := (win_p == net.my_peer_id) or (win_t == player.team_id and player.team_id >= 0)
+			if won:
+				_trigger_victory_ceremony(player)
+			elif win_p > 0:
+				var remote_w := _find_fighter_by_peer_id(win_p)
+				if is_instance_valid(remote_w) and remote_w.active_emote_id == "":
+					_trigger_victory_ceremony(remote_w)
 			var rw_sub := _grant_pvp_match_reward_once(won)
 			hud.show_match_result_custom(txt, won, rw_sub)
 			if won:
@@ -1051,7 +1204,12 @@ func _finish_online_or_local_match(result: Dictionary) -> void:
 	var win_txt: String = result["text"]
 	var win_peer: int = int(result["win_peer"])
 	var win_team: int = int(result["win_team"])
+	var win_fighter: FighterBase = result.get("winner", null) as FighterBase
 	var host_won := (win_peer == player.net_peer_id and not is_online_match) or (is_online_match and win_peer == net.my_peer_id) or (win_team == player.team_id and player.team_id >= 0)
+	if is_instance_valid(win_fighter):
+		_trigger_victory_ceremony(win_fighter)
+	elif host_won and is_instance_valid(player) and not player.is_dead_or_respawning:
+		_trigger_victory_ceremony(player)
 	var rw_sub := _grant_pvp_match_reward_once(host_won)
 	get_tree().create_timer(1.4).timeout.connect(func() -> void:
 		if gen != _match_generation:
@@ -1208,7 +1366,7 @@ func _spawn_current_pve_wave() -> void:
 	if _pve_stage_override >= 0:
 		selected_stage = _pve_stage_override as ArenaBuilder.StageId
 	else:
-		selected_stage = ArenaBuilder.StageId.ROOFTOP_RING if stage_str == "ROOFTOP_RING" else ArenaBuilder.StageId.SKY_ARENA
+		selected_stage = stage_from_any(stage_str)
 	_ensure_arena_built()
 
 	for p in projectiles_node.get_children():
@@ -1371,7 +1529,14 @@ func _spawn_current_pve_wave() -> void:
 func _apply_player_pve_modifiers(is_run_start: bool) -> void:
 	if progression == null or pve == null or not is_instance_valid(player):
 		return
-	var bonus := progression.get_match_stat_bonus(player.accessory_id, current_mode)
+	var use_gear_enh := ProgressionManager.ENABLE_GEAR_ENHANCEMENT_UI or DisplayServer.get_name() == "headless"
+	var bonus: Dictionary = progression.get_match_stat_bonus(player.accessory_id, current_mode) if use_gear_enh else {
+		"atk_mult": 1.0,
+		"incoming_damage_mult": 1.0,
+		"hp_mult": 1.0,
+		"mp_mult": 1.0,
+		"passives": [],
+	}
 	var mods := pve.get_aggregated_modifiers()
 	var passives: Array = bonus.get("passives", [])
 
@@ -1486,7 +1651,7 @@ func _handle_pve_wave_cleared(gen: int) -> void:
 		if camera_rig:
 			camera_rig.trigger_slowmo(0.20, 0.30)
 			camera_rig.trigger_impact_frame(2, Color(1.0, 0.88, 0.22), 0.34)
-			camera_rig.kick_fov(4.5, 0.28)
+		_trigger_victory_ceremony(player)
 		if is_instance_valid(hud):
 			hud.show_ko_stamp("BOSS CLEAR!!" if boss_won else "VICTORY!!", GameHUD.COL_GOLD, "전투 승리!!  //  결과 정산 중...", 1.2)
 		get_tree().create_timer(1.1).timeout.connect(func() -> void:
@@ -1804,14 +1969,22 @@ func _evaluate_match_winner() -> Dictionary:
 	if current_mode == GameMode.TEAM_2V2:
 		var blue_alive := 0
 		var red_alive := 0
+		var blue_lead: FighterBase = null
+		var red_lead: FighterBase = null
 		for f in _all_fighters:
 			if is_instance_valid(f) and f.stocks > 0:
-				if f.team_id == 0: blue_alive += 1
-				else: red_alive += 1
+				if f.team_id == 0:
+					blue_alive += 1
+					if blue_lead == null or f == player:
+						blue_lead = f
+				else:
+					red_alive += 1
+					if red_lead == null or f == player:
+						red_lead = f
 		if red_alive == 0:
-			return {"ended": true, "text": "BLUE TEAM WIN!", "win_peer": -1, "win_team": 0}
+			return {"ended": true, "text": "BLUE TEAM WIN!", "win_peer": -1, "win_team": 0, "winner": blue_lead}
 		if blue_alive == 0:
-			return {"ended": true, "text": "RED TEAM WIN!", "win_peer": -1, "win_team": 1}
+			return {"ended": true, "text": "RED TEAM WIN!", "win_peer": -1, "win_team": 1, "winner": red_lead}
 		return {"ended": false}
 	else:
 		var alive_fighters: Array[FighterBase] = []
@@ -1819,13 +1992,14 @@ func _evaluate_match_winner() -> Dictionary:
 			if is_instance_valid(f) and f.stocks > 0:
 				alive_fighters.append(f)
 		if not is_online_match and player.stocks <= 0:
-			return {"ended": true, "text": "YOU LOSE!", "win_peer": -1, "win_team": -9}
+			var opp_w: FighterBase = alive_fighters[0] if not alive_fighters.is_empty() else null
+			return {"ended": true, "text": "YOU LOSE!", "win_peer": -1, "win_team": -9, "winner": opp_w}
 		if alive_fighters.size() <= 1:
 			if alive_fighters.size() == 1:
 				var w := alive_fighters[0]
 				var txt := "YOU WIN!" if (not is_online_match and w == player) else ("%s WIN!" % w.fighter_name)
-				return {"ended": true, "text": txt, "win_peer": w.net_peer_id, "win_team": -9}
-			return {"ended": true, "text": "DRAW!", "win_peer": -1, "win_team": -9}
+				return {"ended": true, "text": txt, "win_peer": w.net_peer_id, "win_team": -9, "winner": w}
+			return {"ended": true, "text": "DRAW!", "win_peer": -1, "win_team": -9, "winner": null}
 		return {"ended": false}
 
 
@@ -1998,6 +2172,9 @@ func _enhance_podium_viewports() -> void:
 	var myroom_stage: Dictionary = hud._myroom_preview
 	if not myroom_stage.is_empty() and bool(myroom_stage.get("ready", false)):
 		_enhance_single_podium_stage(myroom_stage, false, -2)
+	var emote_stage_v: Variant = hud.get("_emote_shop_preview")
+	if emote_stage_v is Dictionary and not (emote_stage_v as Dictionary).is_empty() and bool((emote_stage_v as Dictionary).get("ready", false)):
+		_enhance_single_podium_stage(emote_stage_v as Dictionary, false, -3)
 	var room_slots: Array = hud._room_3d_stage.get("slots", [])
 	for idx in room_slots.size():
 		var sl: Variant = room_slots[idx]
@@ -2249,6 +2426,9 @@ func _apply_all_podium_hero_framing() -> void:
 		_apply_podium_hero_framing(hud._lobby_preview)
 	if not hud._myroom_preview.is_empty() and bool(hud._myroom_preview.get("ready", false)):
 		_apply_podium_hero_framing(hud._myroom_preview)
+	var emote_stage_v2: Variant = hud.get("_emote_shop_preview")
+	if emote_stage_v2 is Dictionary and not (emote_stage_v2 as Dictionary).is_empty() and bool((emote_stage_v2 as Dictionary).get("ready", false)):
+		_apply_podium_hero_framing(emote_stage_v2 as Dictionary)
 	var room_slots: Array = hud._room_3d_stage.get("slots", [])
 	for sl_v in room_slots:
 		if sl_v is Dictionary and not (sl_v as Dictionary).is_empty() and bool((sl_v as Dictionary).get("ready", false)):

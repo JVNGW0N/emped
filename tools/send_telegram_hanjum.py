@@ -377,7 +377,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             "[ERROR] TELEGRAM_BOT_TOKEN 또는 TELEGRAM_CHAT_ID가 설정되지 않았습니다.\n"
             "다음 중 하나를 설정한 뒤 다시 실행하세요:\n"
             "  1) 환경변수 TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID 설정\n"
-            "  2) 레포 외부 파일 C:\\Users\\wjdgu\\.emped_telegram.env 에 KEY=VALUE 형식으로 저장\n"
+            "  2) 레포 외부 파일 ~/.emped_telegram.env 에 KEY=VALUE 형식으로 저장\n"
             "     예:\n"
             "       TELEGRAM_BOT_TOKEN=123456:ABC...\n"
             "       TELEGRAM_CHAT_ID=-100...\n"

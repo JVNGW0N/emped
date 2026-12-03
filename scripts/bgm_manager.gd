@@ -2,6 +2,7 @@ class_name BgmManager
 extends Node
 
 signal track_changed(track: Track, is_external: bool)
+signal bgm_selection_changed(selected_bgm_id: String, active_bgm_id: String)
 
 enum Track {
 	NONE,
@@ -14,23 +15,107 @@ enum Track {
 const SAMPLE_RATE := 22050
 const SILENT_DB := -80.0
 const DEFAULT_VOLUME_DB := -10.0
+const DEFAULT_LINEAR_VOLUME := 0.85
 
+const SETTINGS_PATH := "user://emped_audio_settings.json"
+const SETTINGS_PATH_HEADLESS := "user://emped_audio_settings_headless.json"
+const SETTINGS_SCHEMA_VERSION := 1
+
+# Data-driven selectable BGM catalog (swap .ogg files anytime without code edits)
+const BGM_CATALOG: Array[Dictionary] = [
+	{
+		"id": "dawn_plaza",
+		"title": "여명의 정원",
+		"subtitle": "로비·본부 · 어쿠스틱 기타 & 우든 플룻",
+		"mood": "서정 · 평온",
+		"path": "res://assets/audio/bgm/bgm_dawn_plaza.ogg",
+		"fallback_paths": ["res://assets/audio/lobby.ogg", "res://assets/audio/bgm_lobby.ogg"],
+		"fallback_track": Track.LOBBY,
+		"loop": true,
+		"bpm": 96,
+		"recommended_context": "로비·본부",
+	},
+	{
+		"id": "temple_chronicle",
+		"title": "시간의 성소",
+		"subtitle": "스토리·챌린지 · 오르골 & 첼로·오케스트라",
+		"mood": "서사 · 웅장",
+		"path": "res://assets/audio/bgm/bgm_temple_chronicle.ogg",
+		"fallback_paths": ["res://assets/audio/lobby.ogg"],
+		"fallback_track": Track.LOBBY,
+		"loop": true,
+		"bpm": 88,
+		"recommended_context": "스토리·챌린지",
+	},
+	{
+		"id": "sky_colosseum",
+		"title": "창공의 결투장",
+		"subtitle": "PVP 아레나 · 경쾌한 피아노 & 브라스",
+		"mood": "경쾌 · 열혈",
+		"path": "res://assets/audio/bgm/bgm_sky_colosseum.ogg",
+		"fallback_paths": ["res://assets/audio/battle.ogg", "res://assets/audio/bgm_battle.ogg"],
+		"fallback_track": Track.BATTLE,
+		"loop": true,
+		"bpm": 136,
+		"recommended_context": "PVP 대전",
+	},
+	{
+		"id": "crimson_horizon",
+		"title": "진홍의 결전",
+		"subtitle": "거대 보스·각성 · 스타카토 스트링 & 팀파니",
+		"mood": "긴박 · 클라이맥스",
+		"path": "res://assets/audio/bgm/bgm_crimson_horizon.ogg",
+		"fallback_paths": ["res://assets/audio/awakening.ogg", "res://assets/audio/bgm_awakening.ogg"],
+		"fallback_track": Track.AWAKENING,
+		"loop": true,
+		"bpm": 152,
+		"recommended_context": "보스·각성",
+	},
+]
+
+const VICTORY_BGM_ENTRY: Dictionary = {
+	"id": "victory_fanfare",
+	"title": "승리의 축포",
+	"subtitle": "경기 승리 브라스 & 하프 팡파르",
+	"mood": "승리 · 축포",
+	"path": "res://assets/audio/bgm/bgm_victory_fanfare.ogg",
+	"fallback_paths": ["res://assets/audio/victory.ogg", "res://assets/audio/bgm_victory.ogg"],
+	"fallback_track": Track.VICTORY,
+	"loop": false,
+	"bpm": 132,
+	"recommended_context": "승리",
+}
+
+const AUTO_TRACK_TO_BGM_ID: Dictionary = {
+	Track.LOBBY: "dawn_plaza",
+	Track.BATTLE: "sky_colosseum",
+	Track.AWAKENING: "crimson_horizon",
+	Track.VICTORY: "victory_fanfare",
+}
+
+# Backwards-compatible external path map (prioritizes new theme OGGs, then legacy OGGs)
 const EXTERNAL_AUDIO_PATHS: Dictionary = {
-	Track.LOBBY: ["res://assets/audio/lobby.ogg", "res://assets/audio/bgm_lobby.ogg"],
-	Track.BATTLE: ["res://assets/audio/battle.ogg", "res://assets/audio/bgm_battle.ogg"],
-	Track.AWAKENING: ["res://assets/audio/awakening.ogg", "res://assets/audio/bgm_awakening.ogg"],
-	Track.VICTORY: ["res://assets/audio/victory.ogg", "res://assets/audio/bgm_victory.ogg"],
+	Track.LOBBY: ["res://assets/audio/bgm/bgm_dawn_plaza.ogg", "res://assets/audio/lobby.ogg", "res://assets/audio/bgm_lobby.ogg"],
+	Track.BATTLE: ["res://assets/audio/bgm/bgm_sky_colosseum.ogg", "res://assets/audio/battle.ogg", "res://assets/audio/bgm_battle.ogg"],
+	Track.AWAKENING: ["res://assets/audio/bgm/bgm_crimson_horizon.ogg", "res://assets/audio/awakening.ogg", "res://assets/audio/bgm_awakening.ogg"],
+	Track.VICTORY: ["res://assets/audio/bgm/bgm_victory_fanfare.ogg", "res://assets/audio/victory.ogg", "res://assets/audio/bgm_victory.ogg"],
 }
 
 static var _shared_procedural_cache: Dictionary = {}
 static var _midi_hz_table: PackedFloat32Array = PackedFloat32Array()
 
+var selected_bgm_id: String = "auto"
+
 var _player_a: AudioStreamPlayer
 var _player_b: AudioStreamPlayer
 var _active_slot: int = 0
 var _current_track: Track = Track.NONE
+var _active_bgm_id: String = ""
 var _volume_db: float = DEFAULT_VOLUME_DB
+var _bgm_volume_linear: float = DEFAULT_LINEAR_VOLUME
+var _sfx_volume_linear: float = DEFAULT_LINEAR_VOLUME
 var _muted: bool = false
+var _sfx_muted: bool = false
 
 var _gain_a: float = 0.0
 var _gain_b: float = 0.0
@@ -43,8 +128,8 @@ var _fade_duration: float = 0.0
 var _fade_active: bool = false
 var _stopping: bool = false
 
-var _stream_cache: Dictionary = {}
-var _external_flags: Dictionary = {}
+var _stream_cache: Dictionary = {}        # Keyed by bgm_id (String)
+var _external_flags: Dictionary = {}      # Keyed by Track or bgm_id
 
 var _web_unlocked: bool = false
 var _web_needs_resume: bool = false
@@ -65,7 +150,9 @@ static func attach(parent: Node) -> BgmManager:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_ensure_players()
+	load_audio_settings()
 	_apply_player_volumes()
+	_sync_sfx_globals()
 
 
 func _ensure_players() -> void:
@@ -133,24 +220,128 @@ func _input(event: InputEvent) -> void:
 	_web_needs_resume = false
 
 
+# =============================================================================
+# Data-Driven BGM Catalog & Selection API
+# =============================================================================
+
+func get_bgm_catalog() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for entry in BGM_CATALOG:
+		out.append(entry.duplicate(true))
+	return out
+
+
+func get_bgm_entry(bgm_id: String) -> Dictionary:
+	var key := bgm_id.strip_edges().to_lower()
+	if key == str(VICTORY_BGM_ENTRY["id"]):
+		return VICTORY_BGM_ENTRY.duplicate(true)
+	for entry in BGM_CATALOG:
+		if str(entry.get("id", "")) == key:
+			return entry.duplicate(true)
+	return {}
+
+
+func _is_valid_selectable_id(bgm_id: String) -> bool:
+	if bgm_id == "auto":
+		return true
+	for entry in BGM_CATALOG:
+		if str(entry.get("id", "")) == bgm_id:
+			return true
+	return false
+
+
+func get_selected_bgm_id() -> String:
+	return selected_bgm_id
+
+
+func get_active_bgm_id() -> String:
+	return _active_bgm_id
+
+
+func select_bgm_by_id(bgm_id: String, crossfade_sec: float = 0.40, save_now: bool = true) -> bool:
+	var clean := bgm_id.strip_edges().to_lower()
+	if clean.is_empty():
+		clean = "auto"
+	if not _is_valid_selectable_id(clean):
+		push_warning("BgmManager: Unknown selectable BGM id '%s'" % bgm_id)
+		return false
+
+	selected_bgm_id = clean
+	if save_now:
+		save_audio_settings()
+
+	var target_track := _current_track
+	if target_track == Track.NONE or target_track == Track.VICTORY:
+		target_track = Track.LOBBY
+
+	var target_bgm_id: String
+	if clean == "auto":
+		target_bgm_id = _resolve_auto_bgm_id(target_track)
+	else:
+		target_bgm_id = clean
+
+	_start_bgm_id(target_bgm_id, target_track, crossfade_sec, false)
+	bgm_selection_changed.emit(selected_bgm_id, _active_bgm_id)
+	return true
+
+
 func play_track(track: Track, crossfade_sec: float = 0.45, force_restart: bool = false) -> void:
 	if track == Track.NONE:
 		stop_bgm(crossfade_sec)
 		return
 
-	_ensure_players()
+	var target_bgm_id := _resolve_bgm_id_for_track(track)
+	_start_bgm_id(target_bgm_id, track, crossfade_sec, force_restart)
 
-	if track == _current_track and not force_restart and not _stopping:
+
+func play_track_name(track_name: String, crossfade_sec: float = 0.45, force_restart: bool = false) -> void:
+	var raw := track_name.strip_edges()
+	var lower := raw.to_lower()
+	if lower == "victory_fanfare":
+		play_track(Track.VICTORY, crossfade_sec, force_restart)
+		return
+	if _is_valid_selectable_id(lower) and lower != "auto":
+		var entry := get_bgm_entry(lower)
+		var fallback_t: Track = int(entry.get("fallback_track", Track.BATTLE)) as Track
+		_start_bgm_id(lower, fallback_t, crossfade_sec, force_restart)
+		return
+
+	var key := raw.to_upper()
+	match key:
+		"LOBBY", "HQ", "HQ_TRAINING", "TRAINING", "MENU":
+			play_track(Track.LOBBY, crossfade_sec, force_restart)
+		"STORY", "CHALLENGE", "PVE", "TEMPLE", "CHRONICLE":
+			var target_id := "temple_chronicle" if selected_bgm_id == "auto" else selected_bgm_id
+			_start_bgm_id(target_id, Track.BATTLE, crossfade_sec, force_restart)
+		"BATTLE", "FIGHT", "DUEL", "MATCH", "COMBAT", "PVP":
+			play_track(Track.BATTLE, crossfade_sec, force_restart)
+		"AWAKENING", "AWAKE", "CLIMAX", "OVERDRIVE", "BOSS":
+			play_track(Track.AWAKENING, crossfade_sec, force_restart)
+		"VICTORY", "WIN", "KO", "RESULT", "FANFARE":
+			play_track(Track.VICTORY, crossfade_sec, force_restart)
+		"NONE", "STOP", "":
+			stop_bgm(crossfade_sec)
+		_:
+			push_warning("BgmManager: Unknown track name '%s'" % track_name)
+
+
+func _start_bgm_id(target_bgm_id: String, logical_track: Track, crossfade_sec: float, force_restart: bool) -> void:
+	_ensure_players()
+	if target_bgm_id.is_empty():
+		return
+
+	if target_bgm_id == _active_bgm_id and not force_restart and not _stopping:
+		_current_track = logical_track
 		if OS.has_feature("web") and not _is_headless():
 			var cur_player := _player_a if _active_slot == 0 else _player_b
-			if cur_player != null and not cur_player.playing and track != Track.VICTORY:
+			if cur_player != null and not cur_player.playing and logical_track != Track.VICTORY:
 				if _web_unlocked:
 					cur_player.play(0.0)
 				else:
 					_web_needs_resume = true
 		return
 
-	var stream := _get_or_build_stream(track)
+	var stream := _get_or_build_stream_by_id(target_bgm_id)
 	if stream == null:
 		return
 
@@ -160,7 +351,8 @@ func play_track(track: Track, crossfade_sec: float = 0.45, force_restart: bool =
 
 	next_player.stream = stream
 	_active_slot = next_slot
-	_current_track = track
+	_current_track = logical_track
+	_active_bgm_id = target_bgm_id
 	_stopping = false
 
 	var fade := maxf(crossfade_sec, 0.0)
@@ -198,30 +390,16 @@ func play_track(track: Track, crossfade_sec: float = 0.45, force_restart: bool =
 	if OS.has_feature("web") and not _is_headless() and not _web_unlocked:
 		_web_needs_resume = true
 
-	track_changed.emit(track, is_using_external_audio(track))
-
-
-func play_track_name(track_name: String, crossfade_sec: float = 0.45, force_restart: bool = false) -> void:
-	var key := track_name.strip_edges().to_upper()
-	match key:
-		"LOBBY", "HQ", "HQ_TRAINING", "TRAINING", "MENU":
-			play_track(Track.LOBBY, crossfade_sec, force_restart)
-		"BATTLE", "FIGHT", "DUEL", "MATCH", "COMBAT":
-			play_track(Track.BATTLE, crossfade_sec, force_restart)
-		"AWAKENING", "AWAKE", "CLIMAX", "OVERDRIVE":
-			play_track(Track.AWAKENING, crossfade_sec, force_restart)
-		"VICTORY", "WIN", "KO", "RESULT", "FANFARE":
-			play_track(Track.VICTORY, crossfade_sec, force_restart)
-		"NONE", "STOP", "":
-			stop_bgm(crossfade_sec)
-		_:
-			push_warning("BgmManager: Unknown track name '%s'" % track_name)
+	var is_ext := is_bgm_id_external(target_bgm_id)
+	_external_flags[logical_track] = is_ext
+	track_changed.emit(logical_track, is_ext)
 
 
 func stop_bgm(fade_sec: float = 0.35) -> void:
 	_ensure_players()
-	var had_track := (_current_track != Track.NONE)
+	var had_track := (_current_track != Track.NONE or not _active_bgm_id.is_empty())
 	_current_track = Track.NONE
+	_active_bgm_id = ""
 	_web_needs_resume = false
 
 	var fade := maxf(fade_sec, 0.0)
@@ -252,6 +430,10 @@ func stop_bgm(fade_sec: float = 0.35) -> void:
 		track_changed.emit(Track.NONE, false)
 
 
+# =============================================================================
+# Volume, Mute & Persistence API
+# =============================================================================
+
 func set_volume_db(vol_db: float) -> void:
 	_volume_db = clampf(vol_db, -60.0, 6.0)
 	_apply_player_volumes()
@@ -261,17 +443,123 @@ func get_volume_db() -> float:
 	return _volume_db
 
 
-func set_muted(muted: bool) -> void:
+func set_bgm_volume_linear(vol: float, save_now: bool = false) -> void:
+	_bgm_volume_linear = clampf(vol, 0.0, 1.0)
+	_apply_player_volumes()
+	if save_now:
+		save_audio_settings()
+
+
+func get_bgm_volume_linear() -> float:
+	return _bgm_volume_linear
+
+
+func set_sfx_volume_linear(vol: float, save_now: bool = false) -> void:
+	_sfx_volume_linear = clampf(vol, 0.0, 1.0)
+	_sync_sfx_globals()
+	if save_now:
+		save_audio_settings()
+
+
+func get_sfx_volume_linear() -> float:
+	return _sfx_volume_linear
+
+
+func set_muted(muted: bool, save_now: bool = false) -> void:
 	_muted = muted
 	_apply_player_volumes()
+	if save_now:
+		save_audio_settings()
 
 
 func is_muted() -> bool:
 	return _muted
 
 
+func set_sfx_muted(muted: bool, save_now: bool = false) -> void:
+	_sfx_muted = muted
+	_sync_sfx_globals()
+	if save_now:
+		save_audio_settings()
+
+
+func is_sfx_muted() -> bool:
+	return _sfx_muted
+
+
+func get_settings_path() -> String:
+	return SETTINGS_PATH_HEADLESS if _is_headless() else SETTINGS_PATH
+
+
+func save_audio_settings() -> bool:
+	var payload := {
+		"schema_version": SETTINGS_SCHEMA_VERSION,
+		"selected_bgm_id": selected_bgm_id,
+		"bgm_volume_linear": _bgm_volume_linear,
+		"sfx_volume_linear": _sfx_volume_linear,
+		"bgm_muted": _muted,
+		"sfx_muted": _sfx_muted,
+	}
+	var path := get_settings_path()
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify(payload, "\t"))
+	file.close()
+	return true
+
+
+func load_audio_settings() -> bool:
+	var path := get_settings_path()
+	if not FileAccess.file_exists(path):
+		return false
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return false
+	var text := file.get_as_text()
+	file.close()
+	if text.strip_edges().is_empty():
+		return false
+	var parsed = JSON.parse_string(text)
+	if not (parsed is Dictionary):
+		return false
+	var data: Dictionary = parsed
+
+	var saved_id := str(data.get("selected_bgm_id", "auto")).strip_edges().to_lower()
+	selected_bgm_id = saved_id if _is_valid_selectable_id(saved_id) else "auto"
+	_bgm_volume_linear = clampf(float(data.get("bgm_volume_linear", DEFAULT_LINEAR_VOLUME)), 0.0, 1.0)
+	_sfx_volume_linear = clampf(float(data.get("sfx_volume_linear", DEFAULT_LINEAR_VOLUME)), 0.0, 1.0)
+	_muted = bool(data.get("bgm_muted", false))
+	_sfx_muted = bool(data.get("sfx_muted", false))
+
+	_apply_player_volumes()
+	_sync_sfx_globals()
+	return true
+
+
+func _sync_sfx_globals() -> void:
+	SfxHelper.set_master_volume_linear(_sfx_volume_linear)
+	SfxHelper.set_muted(_sfx_muted)
+
+
 func get_current_track() -> Track:
 	return _current_track
+
+
+func is_bgm_id_external(bgm_id: String) -> bool:
+	var key := bgm_id.strip_edges().to_lower()
+	if key.is_empty():
+		return false
+	if _external_flags.has(key):
+		return bool(_external_flags[key])
+	var entry := get_bgm_entry(key)
+	if entry.is_empty():
+		return false
+	var paths := _collect_paths_for_entry(entry)
+	for path in paths:
+		if _external_path_available(path):
+			return true
+	return false
 
 
 func is_using_external_audio(track: Track) -> bool:
@@ -279,28 +567,36 @@ func is_using_external_audio(track: Track) -> bool:
 		return false
 	if _external_flags.has(track):
 		return bool(_external_flags[track])
+	var bgm_id := _resolve_bgm_id_for_track(track)
+	if not bgm_id.is_empty() and is_bgm_id_external(bgm_id):
+		return true
 	var paths: Array = EXTERNAL_AUDIO_PATHS.get(track, [])
 	for raw_path in paths:
-		var p := str(raw_path)
-		if ResourceLoader.exists(p):
-			return true
-		if not OS.has_feature("web") and FileAccess.file_exists(p) and p.ends_with(".ogg"):
+		if _external_path_available(str(raw_path)):
 			return true
 	return false
 
 
 func prewarm(tracks: Array = []) -> void:
-	var list: Array = tracks
-	if list.is_empty():
-		list = [Track.LOBBY, Track.BATTLE, Track.AWAKENING, Track.VICTORY]
-	for item in list:
-		var t: Track = Track.NONE
+	if tracks.is_empty():
+		for entry in BGM_CATALOG:
+			_get_or_build_stream_by_id(str(entry["id"]))
+		_get_or_build_stream_by_id(str(VICTORY_BGM_ENTRY["id"]))
+		return
+
+	for item in tracks:
 		if item is int:
-			t = item as Track
+			var t := item as Track
+			if t != Track.NONE:
+				_get_or_build_stream_by_id(_resolve_auto_bgm_id(t))
 		elif item is String:
-			t = _parse_track_name(item)
-		if t != Track.NONE:
-			_get_or_build_stream(t)
+			var s := (item as String).strip_edges().to_lower()
+			if not get_bgm_entry(s).is_empty():
+				_get_or_build_stream_by_id(s)
+			else:
+				var parsed := _parse_track_name(item as String)
+				if parsed != Track.NONE:
+					_get_or_build_stream_by_id(_resolve_auto_bgm_id(parsed))
 
 
 func build_procedural_stream(track: Track) -> AudioStreamWAV:
@@ -325,18 +621,19 @@ func _apply_player_volumes() -> void:
 
 
 func _gain_to_db(gain: float) -> float:
-	if _muted or gain <= 0.0005:
+	var eff := gain * _bgm_volume_linear
+	if _muted or eff <= 0.0005:
 		return SILENT_DB
-	return clampf(_volume_db + linear_to_db(gain), SILENT_DB, 6.0)
+	return clampf(_volume_db + linear_to_db(eff), SILENT_DB, 6.0)
 
 
 func _parse_track_name(track_name: String) -> Track:
 	match track_name.strip_edges().to_upper():
 		"LOBBY", "HQ", "HQ_TRAINING", "TRAINING", "MENU":
 			return Track.LOBBY
-		"BATTLE", "FIGHT", "DUEL", "MATCH", "COMBAT":
+		"BATTLE", "FIGHT", "DUEL", "MATCH", "COMBAT", "STORY", "CHALLENGE", "PVE":
 			return Track.BATTLE
-		"AWAKENING", "AWAKE", "CLIMAX", "OVERDRIVE":
+		"AWAKENING", "AWAKE", "CLIMAX", "OVERDRIVE", "BOSS":
 			return Track.AWAKENING
 		"VICTORY", "WIN", "KO", "RESULT", "FANFARE":
 			return Track.VICTORY
@@ -344,44 +641,57 @@ func _parse_track_name(track_name: String) -> Track:
 			return Track.NONE
 
 
-func _get_or_build_stream(track: Track) -> AudioStream:
+func _resolve_auto_bgm_id(track: Track) -> String:
+	return str(AUTO_TRACK_TO_BGM_ID.get(track, ""))
+
+
+func _resolve_bgm_id_for_track(track: Track) -> String:
 	if track == Track.NONE:
-		return null
-	if _stream_cache.has(track):
-		return _stream_cache[track] as AudioStream
-
-	var ext := _try_load_external_stream(track)
-	if ext != null:
-		_stream_cache[track] = ext
-		_external_flags[track] = true
-		return ext
-
-	var wav: AudioStreamWAV
-	if _shared_procedural_cache.has(track):
-		wav = _shared_procedural_cache[track] as AudioStreamWAV
-	else:
-		wav = build_procedural_stream(track)
-		if wav != null:
-			_shared_procedural_cache[track] = wav
-
-	if wav != null:
-		_stream_cache[track] = wav
-		_external_flags[track] = false
-	return wav
+		return ""
+	# Victory fanfare ALWAYS plays normally regardless of user BGM lock
+	if track == Track.VICTORY:
+		return str(VICTORY_BGM_ENTRY["id"])
+	if selected_bgm_id != "auto" and _is_valid_selectable_id(selected_bgm_id):
+		return selected_bgm_id
+	return _resolve_auto_bgm_id(track)
 
 
-func _try_load_external_stream(track: Track) -> AudioStream:
-	var paths: Array = EXTERNAL_AUDIO_PATHS.get(track, [])
-	var should_loop := (track != Track.VICTORY)
-	for raw_path in paths:
-		var path := str(raw_path)
+func _collect_paths_for_entry(entry: Dictionary) -> Array[String]:
+	var paths: Array[String] = []
+	var primary := str(entry.get("path", ""))
+	if not primary.is_empty():
+		paths.append(primary)
+	var fallbacks: Array = entry.get("fallback_paths", [])
+	for fp in fallbacks:
+		var s := str(fp)
+		if not s.is_empty() and not (s in paths):
+			paths.append(s)
+	return paths
+
+
+func _external_path_available(path: String) -> bool:
+	if path.is_empty():
+		return false
+	if ResourceLoader.exists(path):
+		return true
+	if not OS.has_feature("web") and path.ends_with(".ogg"):
+		var abs_path := ProjectSettings.globalize_path(path)
+		if FileAccess.file_exists(abs_path):
+			return true
+	return false
+
+
+func _load_external_stream_from_paths(paths: Array[String], should_loop: bool) -> AudioStream:
+	for path in paths:
 		var stream: AudioStream = null
 		if ResourceLoader.exists(path):
 			var res := ResourceLoader.load(path)
 			if res is AudioStream:
 				stream = res as AudioStream
-		elif not OS.has_feature("web") and FileAccess.file_exists(path) and path.ends_with(".ogg"):
-			stream = AudioStreamOggVorbis.load_from_file(path)
+		elif not OS.has_feature("web") and path.ends_with(".ogg"):
+			var abs_path := ProjectSettings.globalize_path(path)
+			if FileAccess.file_exists(abs_path):
+				stream = AudioStreamOggVorbis.load_from_file(abs_path)
 		if stream != null:
 			if stream is AudioStreamOggVorbis:
 				(stream as AudioStreamOggVorbis).loop = should_loop
@@ -392,6 +702,44 @@ func _try_load_external_stream(track: Track) -> AudioStream:
 				stream.set("loop", should_loop)
 			return stream
 	return null
+
+
+func _get_or_build_stream_by_id(bgm_id: String) -> AudioStream:
+	var key := bgm_id.strip_edges().to_lower()
+	if key.is_empty():
+		return null
+	if _stream_cache.has(key):
+		return _stream_cache[key] as AudioStream
+
+	var entry := get_bgm_entry(key)
+	var should_loop := bool(entry.get("loop", key != "victory_fanfare"))
+	var fallback_track: Track = int(entry.get("fallback_track", Track.LOBBY)) as Track
+	var paths := _collect_paths_for_entry(entry)
+
+	var ext := _load_external_stream_from_paths(paths, should_loop)
+	if ext != null:
+		_stream_cache[key] = ext
+		_external_flags[key] = true
+		return ext
+
+	var wav: AudioStreamWAV
+	if _shared_procedural_cache.has(fallback_track):
+		wav = _shared_procedural_cache[fallback_track] as AudioStreamWAV
+	else:
+		wav = build_procedural_stream(fallback_track)
+		if wav != null:
+			_shared_procedural_cache[fallback_track] = wav
+
+	if wav != null:
+		_stream_cache[key] = wav
+		_external_flags[key] = false
+	return wav
+
+
+func _get_or_build_stream(track: Track) -> AudioStream:
+	if track == Track.NONE:
+		return null
+	return _get_or_build_stream_by_id(_resolve_bgm_id_for_track(track))
 
 
 # =============================================================================

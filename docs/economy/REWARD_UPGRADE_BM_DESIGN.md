@@ -1,3 +1,9 @@
+> [!WARNING]
+> **DEPRECATED / SUPERSEDED (`2026-12-03` 대표님 정책 전환 확정)**
+> - **장비 강화 상점 UI 노출 보류:** 본 문서에 정의된 `+0 → +10` 악세서리 강화 상점 기획은 `2026-12-03` 대표님 지시에 따라 UI에서 숨김(`ProgressionManager.ENABLE_GEAR_ENHANCEMENT_UI = false`) 처리되었으며, 향후 상점·BM 개발 기준으로 사용하지 않습니다.
+> - **현행 정본 마스터:** **[VICTORY_EMOTE_GACHA_DESIGN.md](VICTORY_EMOTE_GACHA_DESIGN.md)** (`docs/economy/VICTORY_EMOTE_GACHA_DESIGN.md` — Zero P2W · PVP 승리/도발 '비틱질' 이모션 랜덤박스 마스터 기획서).
+> - **하위 호환 참고:** `scripts/progression_manager.gd` 내 기존 PVE 세이브 필드(`gold`, `enhance_stones` 등)의 비파괴 호환 참조 용도로만 본 문서를 보존하며, 신규 상점·BM 기획 및 UI 수정은 반드시 정본 마스터를 따릅니다.
+
 # EMPED 경제 · 보상 · 강화 · BM 마스터 기획서
 
 > **작성 부서:** 15. 보상 · 성장 · 강화 · BM 사업부  

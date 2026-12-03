@@ -1,0 +1,95 @@
+{
+  "id": "2026-12-03-1930",
+  "date": "2026-12-03",
+  "slot": "19:30",
+  "status": "pending",
+  "title": "BioForge × HeroCraft 리브랜딩 · 서울 8.9ms · 40° 카메라 · 비틱 상점 · 4곡 BGM · 27/27 QA",
+  "summary": "AWS Lightsail 서울 실서버(8.90ms, -90.3%) 개통, 40° 망원 속도 트래킹 카메라, 제3맵 결계 격투장, 4곡 감성 BGM 선택기, 13종 비틱 이모션 가챠(멀티 동기화·장비강화 UI 숨김), 12:30 모션 P1 교정 및 27/27 QA + DOC-GUARDIAN 통과. 신규 3D 파일럿은 [ART-AUDITOR] REJECT로 본선 미탑재 격리 보호.",
+  "commit": "59fc4a5",
+  "generated_at": "2026-12-03 19:01 KST",
+  "play_url": "https://emped-team.github.io/emped/",
+  "changes": [
+    {
+      "title": "40° 망원 카메라 + 이동방향 속도 트래킹",
+      "tag": "CAM-40 · 1635",
+      "before_media": "",
+      "after_media": "compare_camera_52_vs_40",
+      "before_note": "52° 광각 고정 시야 · 교전 중 이동 선행 리드 소실",
+      "caption": "40° 망원 압축 시야 + 대시 동적 FOV(+3.8°)·속도 Look-Ahead·절제된 Yaw(±4°)/Roll(±1.1°) 트래킹 및 설정 52° 클래식 전환 지원."
+    },
+    {
+      "title": "12:30 반려 모션 P1 교정 (런처·무릎꿇기·단상)",
+      "tag": "MOT-P1 · W27",
+      "before_media": "launcher_before",
+      "after_media": "launcher_after",
+      "caption": "런처 발 접촉 공백·기울기, X1 스윕 뒷발 들림, 콜로세움 단상 고도 하드코딩 회귀를 수정하고 엄격 assert 복원 (부분 시각 검수 7스트립 검증)."
+    },
+    {
+      "title": "애니 작화 등급 VFX 정리 (C등급 21종 OFF)",
+      "tag": "VFX-GRADE · A/B",
+      "before_media": "",
+      "after_media": "vfx_anime_after",
+      "before_note": "구형 구체·원기둥 기반 C등급 21종 과다 발광",
+      "caption": "C등급 구형 VFX 21종 전면 비활성화 · 3D 검기 리본 및 알파시저 먹선 임팩트 중심으로 시인성 정화."
+    }
+  ],
+  "showcase": [
+    {
+      "body": "날렵이 (AGILE)",
+      "move": "C1→C2→C3 복부 니킥 · VV 탈출",
+      "media": "showcase_agile_knee",
+      "caption": "복부 니킥 밀착 접촉·복부 접힘(body_crumple) 교정 + 공중/바운드 피격자 VV 긴급 탈출(-28 MP) 및 정원 모델(10타/70% 상한) 통합."
+    },
+    {
+      "body": "평범이 (BALANCED)",
+      "move": "C1→C2→C3 바디훅 · 결계 벽꽝",
+      "media": "showcase_balanced_bodyhook",
+      "caption": "바디훅 뒷발 접지·접촉 거리 정합 및 제3맵 결계 격투장(CLOSED_ARENA · 낙사 0% · 4면 벽꽝) 전투 연계 검증 완료."
+    },
+    {
+      "body": "뚱이 (HEAVY)",
+      "move": "C1→C2→C3 바닥찍기→X1 땅긁",
+      "media": "showcase_heavy_otg",
+      "caption": "한쪽 무릎 접지(kneel)→바닥찍기→대시 추격→땅긁(OTG) 엄격 assert 복원 + 13종 비틱 이모션(G/T 1프레임 캔슬·승리 줌인·멀티 동기화) 연동."
+    }
+  ],
+  "gates": [
+    {
+      "name": "27종 병렬 헤드리스 QA + DOC-GUARDIAN 전부 EXIT=0",
+      "status": "pass",
+      "note": "tools/run_qa_parallel.ps1 27/27 PASS (FAILED=0, MISSING=0) · UI 66화면 0위반 · 28셰이더 · 4P 6.899ms(obj_delta=0) · DOC_GUARDIAN_PASS · PII 0건"
+    },
+    {
+      "name": "AWS 서울 실서버(8.90ms) · 콤보 확장 · 비틱 상점 · 4곡 BGM · 결계 맵",
+      "status": "pass",
+      "note": "싱가포르 91.30ms→서울 8.90ms(-90.3% · 2인 E2E 16.99ms) · 13종 비틱 랜덤박스(장비강화 UI 숨김) · 4곡 실시간 BGM · 결계 격투장 30/30 PASS"
+    },
+    {
+      "name": "Forward+ 시각 검수 & 독립 [ART-AUDITOR] 3D 게이트",
+      "status": "pass",
+      "note": "전투 7스트립·40° 카메라·결계맵·이모션 대사 비겹침 확인. 신규 3D 파일럿(1812 마네킹·경로A)은 [ART-AUDITOR] REJECT로 본선 미탑재 격리 보호 (조립기 코드 47/47 PASS)"
+    },
+    {
+      "name": "독립 Carbon 감사관 + DOC-GUARDIAN 최종 승인",
+      "status": "pending",
+      "note": "후보 커밋 독립 감사 진행 중 (판정 수신 즉시 원문 반영 예정)"
+    },
+    {
+      "name": "BioForge × HeroCraft 리브랜딩 · 교과서 18편 · 블로그 14편",
+      "status": "pass",
+      "note": "대외 브랜드 BioForge/HeroCraft 통일 · /studio/learning/ 18덱+69그림사전(noindex) · /studio/blog/ 휴머나이저 14편(타사 IP 0%)"
+    }
+  ],
+  "auditor": {
+    "model_label": "CARBON HIGH AUDITOR + DOC-GUARDIAN",
+    "verdict": "PENDING",
+    "one_line": "후보 커밋 독립 감사 진행 중입니다."
+  },
+  "mobile_pad_note": "모바일 접속 시 좌측 가상 조이스틱 + 우측 C/X/V/Z 격투 패드가 자동 표시됩니다(피격 중 V 2연타 'VV 탈출!' 큐 및 멀티터치 지원). 설정 모달에서 4곡 BGM·40°/52° 카메라·정원 콤보 모델을 즉시 전환할 수 있습니다.",
+  "remaining": [
+    "1812 모듈형 3D 아바타 Phase 2 ([ART-AUDITOR] REJECT 5건 교정): 반팔 소매/반바지 엣지 루프 재구성, 마네킹 허벅지·발목 정리(<=5,000 tris), 가발 데시메이트 완화 및 칼라 클리핑 제거, 바이저 목 실링, 115° 굽힘 구도/조명 교정 후 [ART-AUDITOR] 재승인 시 기존 base_fighter.glb 교체.",
+    "모션 시각 검수 범위 확장: 현재 3체형 핵심 7스트립 및 27종 헤드리스 QA 검증 완료. 19종 용병 개별 무기·특수기 전수 Forward+ 연속 프레임 검수는 후속 슬롯에서 순차 완료 예정.",
+    "?lab=1 챌린지 보스 3D 리스컬핑 및 오리지널 IP 전환: [ART-AUDITOR] 구형 원시 보스 지적에 따라 웹 본선은 ?lab=1 격리를 유지하며 차세대 모듈형/루트 C 하이브리드 파이프라인으로 전면 교체 예정."
+  ],
+  "next_preview": "2026-12-04 07:30 KST — 1812 모듈형 남/여 마네킹 Phase 2 [ART-AUDITOR] 승인 돌파 + 19종 무기/모션 시각 검수 확장 + 오늘의 한줌/논문 신규 발행"
+}

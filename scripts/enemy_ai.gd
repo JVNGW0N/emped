@@ -33,6 +33,8 @@ const AMBUSH_MAX_DIST := 11.0
 const ZONER_PREF_MIN := 4.6
 const ZONER_PREF_MAX := 7.8
 const CHALLENGE_SANITIZER := preload("res://scripts/challenge/challenge_skill_sanitizer.gd")
+const ACC_WHITEBEARD := preload("res://scripts/rig/acc_onepiece_whitebeard.gd")
+const HERO_COLOR_SCRIPT := preload("res://scripts/rig/hero_color_script.gd")
 
 @export var difficulty: Difficulty = Difficulty.NORMAL
 @export_range(0.4, 2.0, 0.05) var reaction_speed_scale: float = 1.0
@@ -114,6 +116,13 @@ var challenge_character_id: String = ""
 var challenge_is_elite: bool = false
 var _challenge_ranged_burst_cd: float = 0.0
 var _challenge_attack_proj_count: int = 0
+var _applied_challenge_visual_id: String = ""
+var _applied_challenge_visual_p2: bool = false
+var _boss_pattern_windup_fx_fired: bool = false
+var _boss_pattern_impact_fx_fired: bool = false
+var _boss_last_pattern_mv_id: String = "x1"
+var _boss_last_pattern_style: String = "overhead_slam"
+var _boss_pattern_recovery_total: float = 0.90
 
 
 func _ready() -> void:
@@ -178,6 +187,9 @@ func _reset_ai_runtime_state(reset_awakening_flags: bool) -> void:
 	_boss_pattern_is_leap = false
 	_boss_pattern_recovery = 0.0
 	_boss_pattern_next_recovery = 0.85
+	_boss_pattern_recovery_total = 0.90
+	_boss_pattern_windup_fx_fired = false
+	_boss_pattern_impact_fx_fired = false
 	_boss_heavy_cd = 0.8
 	_challenge_ranged_burst_cd = 0.0
 	_challenge_attack_proj_count = 0
@@ -191,6 +203,7 @@ func _reset_ai_runtime_state(reset_awakening_flags: bool) -> void:
 		challenge_fair_kit_enabled = false
 		challenge_character_id = ""
 		challenge_is_elite = false
+		_clear_challenge_character_visuals()
 		if visual_root:
 			visual_root.scale = Vector3.ONE
 			visual_root.position = Vector3.ZERO
@@ -450,10 +463,20 @@ func _physics_process(delta: float) -> void:
 		if _boss_active_pattern != "" and not _boss_pattern_is_leap and not pve_boss_is_staggered and sd_rig != null and state == State.IDLE:
 			var pat_t := clampf(_boss_pattern_elapsed / maxf(_boss_pattern_duration, 0.2), 0.0, 1.0)
 			var ph := "windup" if pat_t < 0.78 else "active"
-			var is_cleave := _boss_active_pattern in ["COLOSSAL_CLEAVE", "THUNDER_BAGUA_SWEEP", "TOTSUKA_CLEAVE", "QUAKE_PUNCH_CRACK"]
-			var mv_id := "x1" if is_cleave else "z_special"
-			var m_style := "overhead_slam" if _boss_active_pattern == "QUAKE_PUNCH_CRACK" else ("iaido_draw_slash" if is_cleave else "beam_cast")
+			var pose_spec := _resolve_boss_pattern_pose(_boss_active_pattern)
+			var mv_id: String = str(pose_spec["mv_id"])
+			var m_style: String = str(pose_spec["m_style"])
+			_boss_last_pattern_mv_id = mv_id
+			_boss_last_pattern_style = m_style
 			sd_rig.call("update_pose", delta, int(State.ATTACK), is_on_floor(), 0.0, ph, mv_id, pat_t, get_weapon_archetype(), pat_t, m_style, 0)
+			if pat_t >= 0.78 and not _boss_pattern_impact_fx_fired:
+				_boss_pattern_impact_fx_fired = true
+				_emit_boss_pattern_impact_fx(_boss_active_pattern)
+		elif _boss_active_pattern == "" and _boss_pattern_recovery > 0.0 and not pve_boss_is_staggered and sd_rig != null and state == State.IDLE:
+			var rec_tot := maxf(0.4, _boss_pattern_recovery_total)
+			var rec_p := clampf(1.0 - (_boss_pattern_recovery / rec_tot), 0.0, 1.0)
+			if rec_p < 0.72:
+				sd_rig.call("update_pose", delta, int(State.ATTACK), is_on_floor(), 0.0, "recovery", _boss_last_pattern_mv_id, rec_p / 0.72, get_weapon_archetype(), rec_p / 0.72, _boss_last_pattern_style, 0)
 
 
 func _update_ai_brain(delta: float) -> void:
@@ -606,8 +629,8 @@ func _update_ai_brain(delta: float) -> void:
 		_ai_strafe_flip_timer = randf_range(0.85, 1.85)
 		_ai_strafe_sign = -_ai_strafe_sign
 
-	# 2) Edge / Ring-Out avoidance takes highest priority when near open cliff!
-	if ArenaBuilder.is_position_near_open_edge(global_position, 2.0):
+	# 2) Edge / Ring-Out avoidance takes highest priority when near open cliff! (Disabled on hermetic CLOSED_ARENA!)
+	if ArenaBuilder.current_stage != ArenaBuilder.StageId.CLOSED_ARENA and ArenaBuilder.is_position_near_open_edge(global_position, 2.0):
 		ai_state = AIState.CHASE
 		_ai_dash_want = false
 		_ai_pending_guard_timer = 0.0
@@ -1535,15 +1558,22 @@ func _compute_escort_flank_dir(target: FighterBase, dir_to_target: Vector3, flat
 
 
 func _compute_cliff_throw_dir() -> Vector3:
-	# Aim grab throw toward the nearest open ring-out edge!
-	var half_x: float = ArenaBuilder.ROOFTOP_HALF_X if ArenaBuilder.current_stage == ArenaBuilder.StageId.ROOFTOP_RING else ArenaBuilder.ARENA_HALF_X
-	var half_z: float = ArenaBuilder.ROOFTOP_HALF_Z if ArenaBuilder.current_stage == ArenaBuilder.StageId.ROOFTOP_RING else ArenaBuilder.ARENA_HALF_Z
+	# Aim grab throw toward the nearest open ring-out edge (or nearest barrier wall on CLOSED_ARENA for wall-splat!)
+	var half_x: float = ArenaBuilder.ARENA_HALF_X
+	var half_z: float = ArenaBuilder.ARENA_HALF_Z
+	if ArenaBuilder.current_stage == ArenaBuilder.StageId.CLOSED_ARENA:
+		half_x = ArenaBuilder.CLOSED_HALF_X
+		half_z = ArenaBuilder.CLOSED_HALF_Z
+	elif ArenaBuilder.current_stage == ArenaBuilder.StageId.ROOFTOP_RING:
+		half_x = ArenaBuilder.ROOFTOP_HALF_X
+		half_z = ArenaBuilder.ROOFTOP_HALF_Z
+
 	var candidates: Array[Vector3] = [
 		Vector3(half_x, 0.0, global_position.z),
 		Vector3(-half_x, 0.0, global_position.z),
-		Vector3(clampf(global_position.x, -6.5, 6.5), 0.0, half_z),
+		Vector3(global_position.x if ArenaBuilder.current_stage == ArenaBuilder.StageId.CLOSED_ARENA else clampf(global_position.x, -6.5, 6.5), 0.0, half_z),
 	]
-	if ArenaBuilder.current_stage == ArenaBuilder.StageId.ROOFTOP_RING:
+	if ArenaBuilder.current_stage in [ArenaBuilder.StageId.ROOFTOP_RING, ArenaBuilder.StageId.CLOSED_ARENA]:
 		candidates.append(Vector3(global_position.x, 0.0, -half_z))
 
 	var best_dir := facing_dir
@@ -1562,6 +1592,21 @@ func _make_cliff_safe_dir(desired: Vector3, probe_dist: float = 1.6, margin: flo
 	if flat.length_squared() < 0.0001:
 		return Vector3.ZERO
 	flat = flat.normalized()
+	if ArenaBuilder.current_stage == ArenaBuilder.StageId.CLOSED_ARENA:
+		# Hermetic 4-wall arena: zero ring-out panic! Only steer laterally if walking nose-first into an empty wall.
+		var p_pos := global_position + flat * minf(probe_dist, 1.0)
+		if absf(p_pos.x) <= ArenaBuilder.CLOSED_HALF_X - 0.65 and absf(p_pos.z) <= ArenaBuilder.CLOSED_HALF_Z - 0.65:
+			return flat
+		if is_instance_valid(opponent):
+			var to_opp := Vector3(opponent.global_position.x - global_position.x, 0.0, opponent.global_position.z - global_position.z)
+			if to_opp.length_squared() > 0.01 and flat.dot(to_opp.normalized()) >= 0.45:
+				return flat
+		for deg in [55.0, -55.0, 110.0, -110.0]:
+			var cand_c := flat.rotated(Vector3.UP, deg_to_rad(deg))
+			var cp := global_position + cand_c * 1.0
+			if absf(cp.x) <= ArenaBuilder.CLOSED_HALF_X - 0.65 and absf(cp.z) <= ArenaBuilder.CLOSED_HALF_Z - 0.65:
+				return cand_c
+		return flat
 	if not ArenaBuilder.is_position_near_open_edge(global_position + flat * probe_dist, margin):
 		return flat
 	for deg in [50.0, -50.0, 100.0, -100.0, 145.0, -145.0]:
@@ -1602,8 +1647,131 @@ func set_boss_giant_scale(target_total_scale: float, is_phase2: bool, accent_col
 	boss_scale_mult = clampf(target_total_scale, 1.0, CHALLENGE_SANITIZER.BOSS_SCALE_CAP)
 	pve_boss_is_phase2 = is_phase2
 	scale = Vector3.ONE
+	_sync_challenge_character_visuals(is_phase2)
 	_sync_boss_rig_and_collider_scale()
-	_ensure_boss_aura_visual(accent_col, is_phase2)
+	var eff_accent := Color(0.76, 0.94, 1.0) if challenge_character_id == "op_whitebeard" else accent_col
+	_ensure_boss_aura_visual(eff_accent, is_phase2)
+
+
+func _get_rig_accessory_sockets() -> Dictionary:
+	if sd_rig == null:
+		return {}
+	return {
+		"head": sd_rig.accessory_head_attach,
+		"torso": sd_rig.accessory_torso_attach,
+		"back": sd_rig.accessory_back_attach,
+		"left_hand": sd_rig.left_hand_attach,
+		"right_hand": sd_rig.right_hand_attach,
+	}
+
+
+func _clear_challenge_character_visuals() -> void:
+	if _applied_challenge_visual_id == "" and sd_rig == null:
+		return
+	if sd_rig != null and (_applied_challenge_visual_id == "op_whitebeard" or ACC_WHITEBEARD.has_whitebeard_parts(_get_rig_accessory_sockets())):
+		ACC_WHITEBEARD.clear_from_sockets(_get_rig_accessory_sockets(), held_item_visual)
+		if is_instance_valid(sd_rig.style_ornament_root):
+			sd_rig.style_ornament_root.visible = true
+		if is_instance_valid(sd_rig.awakening_rig_root):
+			sd_rig.awakening_rig_root.visible = true
+	_applied_challenge_visual_id = ""
+	_applied_challenge_visual_p2 = false
+
+
+func _sync_challenge_character_visuals(is_phase2: bool) -> void:
+	if sd_rig == null:
+		return
+	if challenge_character_id == "op_whitebeard":
+		var sockets := _get_rig_accessory_sockets()
+		var need_rebuild := (
+			_applied_challenge_visual_id != "op_whitebeard"
+			or _applied_challenge_visual_p2 != is_phase2
+			or not ACC_WHITEBEARD.has_whitebeard_parts(sockets)
+		)
+		if need_rebuild:
+			ACC_WHITEBEARD.build(sockets, is_phase2, held_item_visual)
+			for sname in sockets.keys():
+				var sock: Node3D = sockets[sname] as Node3D
+				if sock == null:
+					continue
+				for ch in sock.get_children():
+					if ch.has_meta(ACC_WHITEBEARD.META_TAG):
+						sd_rig._disable_shadows_recursive(ch)
+			sd_rig._cached_weapon_tip_z = 2.18
+			_applied_challenge_visual_id = "op_whitebeard"
+			_applied_challenge_visual_p2 = is_phase2
+		if is_instance_valid(sd_rig.style_ornament_root):
+			sd_rig.style_ornament_root.visible = false
+		if is_instance_valid(sd_rig.awakening_rig_root):
+			# Hide base GRAVITY_HAMMER orbital gyro/cubes so Phase 2 Whitebeard stays 100% authentic!
+			sd_rig.awakening_rig_root.visible = false
+		var wb_pal := HERO_COLOR_SCRIPT.get_challenge_character_palette("op_whitebeard").duplicate()
+		if is_phase2:
+			wb_pal["rim"] = Color(0.76, 0.94, 1.0)
+		if not wb_pal.is_empty():
+			sd_rig._apply_palette_to_rig_mats(wb_pal)
+	elif _applied_challenge_visual_id != "":
+		_clear_challenge_character_visuals()
+
+
+func _resolve_boss_pattern_pose(pat_name: String) -> Dictionary:
+	match pat_name:
+		"QUAKE_PUNCH_CRACK":
+			return {"mv_id": "x2", "m_style": "heavy_punch"}
+		"NAGINATA_QUAKE_CLEAVE":
+			return {"mv_id": "x1", "m_style": "overhead_slam"}
+		"TREMOR_AFTERSHOCK_TRIO":
+			return {"mv_id": "c3", "m_style": "heavy_punch"}
+		"SEAQUAKE_TSUNAMI_RING":
+			return {"mv_id": "z_special", "m_style": "overhead_slam"}
+		"BOLO_BREATH_VOLLEY":
+			return {"mv_id": "a_s_kaido_bolo", "m_style": "beam_cast"}
+		"FLAMING_DRAGON_SAFEZONE":
+			return {"mv_id": "z_xc", "m_style": "beam_cast"}
+		"THUNDER_BAGUA_SWEEP":
+			return {"mv_id": "x1", "m_style": "iaido_draw_slash"}
+		"TOTSUKA_CLEAVE":
+			return {"mv_id": "x3", "m_style": "iaido_draw_slash"}
+		"AMATERASU_TRIO":
+			return {"mv_id": "a_b_amaterasu", "m_style": "beam_cast"}
+		"YATA_CATACLYSM_RING":
+			return {"mv_id": "z_susanoo", "m_style": "overhead_slam"}
+		"COLOSSAL_CLEAVE":
+			return {"mv_id": "x1", "m_style": "iaido_draw_slash"}
+		_:
+			return {"mv_id": "z_special", "m_style": "beam_cast"}
+
+
+func _get_boss_vfx_parent() -> Node:
+	if vfx_parent != null and is_instance_valid(vfx_parent):
+		return vfx_parent
+	return get_parent()
+
+
+func _emit_boss_pattern_windup_fx(pat_name: String) -> void:
+	if challenge_character_id != "op_whitebeard":
+		return
+	var fx_p := _get_boss_vfx_parent()
+	if fx_p == null or not is_instance_valid(fx_p):
+		return
+	var hand_pos := global_position + Vector3(0.0, 1.05 * boss_scale_mult, 0.0) + facing_dir * (0.58 * boss_scale_mult)
+	if pat_name == "SEAQUAKE_TSUNAMI_RING":
+		VfxHelper.spawn_whitebeard_quake_windup(fx_p, global_position + Vector3(0.0, 1.12 * boss_scale_mult, 0.0), facing_dir, 2.25, 0.56)
+	elif pat_name in ["QUAKE_PUNCH_CRACK", "NAGINATA_QUAKE_CLEAVE", "TREMOR_AFTERSHOCK_TRIO"]:
+		VfxHelper.spawn_whitebeard_quake_windup(fx_p, hand_pos, facing_dir, 1.75, 0.46)
+
+
+func _emit_boss_pattern_impact_fx(pat_name: String) -> void:
+	if challenge_character_id != "op_whitebeard":
+		return
+	var fx_p := _get_boss_vfx_parent()
+	if fx_p == null or not is_instance_valid(fx_p):
+		return
+	var punch_pos := global_position + Vector3(0.0, 0.98 * boss_scale_mult, 0.0) + facing_dir * (0.85 * boss_scale_mult)
+	if pat_name == "QUAKE_PUNCH_CRACK":
+		VfxHelper.spawn_whitebeard_quake_windup(fx_p, punch_pos, facing_dir, 2.45, 0.44)
+	elif pat_name == "SEAQUAKE_TSUNAMI_RING":
+		VfxHelper.spawn_whitebeard_quake_windup(fx_p, global_position + Vector3(0.0, 0.92 * boss_scale_mult, 0.0), facing_dir, 2.55, 0.46)
 
 
 func _sync_boss_rig_and_collider_scale() -> void:
@@ -1618,7 +1786,8 @@ func _sync_boss_rig_and_collider_scale() -> void:
 		if _hitstop_timer <= 0.0:
 			var hover_offset := 0.0
 			if sd_rig != null and is_awakened and sd_rig._awakening_hover_y > 0.1:
-				hover_offset = -(sd_rig._awakening_hover_y * 0.62) * vr_scale
+				# Balanced hover anchoring: Phase 2 Azure Dragon (<=2.73x) hovers heroically ~0.85m above floor with 0 floor clipping!
+				hover_offset = -(sd_rig._awakening_hover_y * 0.42) * vr_scale
 			visual_root.position = Vector3(0.0, hover_offset, 0.0)
 	if collision_shape != null and collision_shape.shape is CapsuleShape3D:
 		var base_r: float = float(style_cfg.get("capsule_radius", 0.42))
@@ -1646,7 +1815,7 @@ func _ensure_boss_aura_visual(accent_col: Color, is_phase2: bool) -> void:
 		_boss_aura_ring_mat.render_priority = 2
 
 		var tm := TorusMesh.new()
-		tm.inner_radius = 0.86
+		tm.inner_radius = 0.945
 		tm.outer_radius = 1.0
 		tm.rings = 32
 		tm.ring_segments = 8
@@ -1676,10 +1845,10 @@ func _ensure_boss_aura_visual(accent_col: Color, is_phase2: bool) -> void:
 		_boss_aura_inner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_boss_aura_root.add_child(_boss_aura_inner)
 
-	var ring_col := Color(0.95, 0.22, 0.65) if is_phase2 else accent_col.lerp(Color(1.0, 0.45, 0.14), 0.35)
-	_boss_aura_ring_mat.albedo_color = Color(ring_col.r, ring_col.g, ring_col.b, 0.82 if is_phase2 else 0.65)
-	_boss_aura_inner_mat.albedo_color = Color(ring_col.r * 0.45, ring_col.g * 0.25, ring_col.b * 0.35, 0.28 if is_phase2 else 0.18)
-	var aura_r := boss_scale_mult * (1.22 if is_phase2 else 1.12)
+	var ring_col := Color(0.76, 0.94, 1.0) if challenge_character_id == "op_whitebeard" else (Color(0.95, 0.22, 0.65) if is_phase2 else accent_col.lerp(Color(1.0, 0.45, 0.14), 0.35))
+	_boss_aura_ring_mat.albedo_color = Color(ring_col.r, ring_col.g, ring_col.b, 0.44 if is_phase2 else 0.32)
+	_boss_aura_inner_mat.albedo_color = Color(ring_col.r * 0.45, ring_col.g * 0.35, ring_col.b * 0.45, 0.06 if is_phase2 else 0.04)
+	var aura_r := boss_scale_mult * (1.14 if is_phase2 else 1.06)
 	_boss_aura_root.position = Vector3(0.0, 0.055, 0.0)
 	_boss_aura_root.scale = Vector3(aura_r, 1.0, aura_r)
 	_boss_aura_root.visible = (boss_scale_mult > 1.05) and not is_dead_or_respawning
@@ -1710,6 +1879,9 @@ func begin_pve_raid_pattern(pat_res: Dictionary) -> void:
 	_boss_pattern_recovery = 0.0
 	var default_rec := 0.75 if pve_boss_is_phase2 else 0.90
 	_boss_pattern_next_recovery = maxf(CHALLENGE_SANITIZER.BOSS_MIN_PUNISH_RECOVERY_SEC, float(pat_res.get("punish_recovery_sec", default_rec)))
+	_boss_pattern_recovery_total = _boss_pattern_next_recovery
+	_boss_pattern_windup_fx_fired = false
+	_boss_pattern_impact_fx_fired = false
 	_ai_combo_remaining = 0
 	try_guard(false)
 	if _boss_pattern_is_leap:
@@ -1727,6 +1899,8 @@ func begin_pve_raid_pattern(pat_res: Dictionary) -> void:
 		if to_o.length_squared() > 0.001:
 			facing_dir = to_o.normalized()
 			_update_visual_facing()
+	_boss_pattern_windup_fx_fired = true
+	_emit_boss_pattern_windup_fx(_boss_active_pattern)
 
 
 func cancel_pve_raid_pattern() -> void:
@@ -1756,11 +1930,17 @@ func _step_boss_leap_physics(delta: float) -> void:
 	if sd_rig != null:
 		_rig_update_pose(delta, int(State.MOVE), false, 0.85, "windup" if t < 0.72 else "active", "x1", t, get_weapon_archetype(), t)
 	if t >= 1.0:
+		var slam_pat := _boss_active_pattern
 		_boss_leap_slammed = true
 		_boss_pattern_is_leap = false
 		global_position = Vector3(_boss_leap_target.x, 0.05, _boss_leap_target.z)
 		_boss_active_pattern = ""
 		_boss_pattern_recovery = maxf(CHALLENGE_SANITIZER.BOSS_MIN_PUNISH_RECOVERY_SEC, _boss_pattern_next_recovery)
+		_boss_pattern_recovery_total = _boss_pattern_recovery
+		if challenge_character_id == "op_whitebeard" and slam_pat == "NAGINATA_QUAKE_CLEAVE":
+			var fx_p := _get_boss_vfx_parent()
+			if fx_p != null and is_instance_valid(fx_p):
+				VfxHelper.spawn_whitebeard_quake_crack(fx_p, _boss_leap_target, facing_dir, 6.4, false, 0.34)
 
 
 func _update_pve_raid_boss_brain(delta: float) -> void:
@@ -1822,8 +2002,8 @@ func _update_pve_raid_boss_brain(delta: float) -> void:
 		facing_dir = facing_dir.lerp(dir_to_t, clampf(delta * 3.0, 0.0, 1.0)).normalized()
 		return
 
-	# 4) Cliff safety (prevent giant boss from walking off edges accidentally)
-	if ArenaBuilder.is_position_near_open_edge(global_position, 2.8):
+	# 4) Cliff safety (prevent giant boss from walking off edges accidentally; disabled on CLOSED_ARENA)
+	if ArenaBuilder.current_stage != ArenaBuilder.StageId.CLOSED_ARENA and ArenaBuilder.is_position_near_open_edge(global_position, 2.8):
 		ai_state = AIState.CHASE
 		var to_center := Vector3(-global_position.x, 0.0, -global_position.z)
 		_ai_move_dir = to_center.normalized() if to_center.length_squared() > 0.01 else Vector3.ZERO

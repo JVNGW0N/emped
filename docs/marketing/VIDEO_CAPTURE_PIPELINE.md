@@ -77,7 +77,7 @@ powershell -ExecutionPolicy Bypass -File "C:\dev\emped\tools\build_promo_videos.
   - **길이 / 용량 / 비트레이트:** `20.766667s` · `36,579,704 bytes` (~34.9 MB) · `14,091,699 bps` (~14.1 Mbps)
 
 ### 4.2 키프레임 PNG 실사 눈 검수 결과 (`3s / 10s / 16s`)
-검수용 추출 경로(`C:\Users\wjdgu\AppData\Local\Temp\emped_w4_video_qa\`):
+검수용 추출 경로(`%TEMP%\emped_w4_video_qa\`):
 - `qa_16x9_3s.png` / `qa_9x16_3s.png` — 천공 콜로세움 중앙에서 `F1 에이스` 태그 링(`TAG!`), `8 HIT! 그라비티 스매시!`, 하단 4인 용병 덱 하이라이트 정상 확인. 로비 가림·잘림·검은 화면 없음.
 - `qa_16x9_10s.png` / `qa_9x16_10s.png` — `2.55×` 거대 백수 카이도우의 마젠타 `CATACLYSM_SAFEZONE` 장판 안쪽에서 루피가 `COUNTER ×1.35!` 및 `BRK 73%` 스태거 게이지를 깎는 장면 선명 확인. 9:16 크롭 좌우 HUD 잘림 0건.
 - `qa_16x9_16s.png` / `qa_9x16_16s.png` — 네온 타워 옥상 전경에서 `2.45×` 화염빛 **완성체 스사노오**(날개 + 토츠카의 검 + 골격/영체 셰이더)와 네온 가장자리 `AI 야스오`를 조준한 **시안-골드 `Z` 3D 락온 레티클·조준선**이 뚜렷하게 포착됨 확인 (`18.8s` 부근 `RING OUT!!` 피니시까지 정상 연결).

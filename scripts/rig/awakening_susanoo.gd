@@ -648,17 +648,17 @@ static func build(
 		Vector3(0.0, 0.0, 0.10),
 		Vector3(0.0, 0.0, 0.19),
 	])
-	var gourd_rads := PackedFloat32Array([0.020, 0.096, 0.056, 0.036, 0.072, 0.038])
+	var gourd_rads := PackedFloat32Array([0.024, 0.118, 0.064, 0.042, 0.086, 0.046])
 	MB.add_mesh(totsuka_root, MB.build_lofted_tube(gourd_pts, gourd_rads, 14, true, true), armor_ch_mat)
-	MB.add_mesh(totsuka_root, MB.build_band_ring(0.044, 0.044, 0.024, 0.014, 12), skeleton_core_mat, Vector3(0.0, 0.0, 0.0), Vector3(90.0, 0.0, 0.0))
+	MB.add_mesh(totsuka_root, MB.build_band_ring(0.052, 0.052, 0.028, 0.016, 12), skeleton_core_mat, Vector3(0.0, 0.0, 0.0), Vector3(90.0, 0.0, 0.0))
 
-	var totsuka_core: ArrayMesh = MB.build_blade_mesh(1.52, 0.068, 0.020, 0.15, 14, true)
+	var totsuka_core: ArrayMesh = MB.build_blade_mesh(1.66, 0.082, 0.024, 0.17, 14, true)
 	MB.add_mesh(totsuka_root, totsuka_core, totsuka_core_mat, Vector3(0.0, 0.0, 0.18))
-	var totsuka_flame_sheet: ArrayMesh = MB.build_flame_blade_sheet(1.68, 0.38, 0.17, 16)
+	var totsuka_flame_sheet: ArrayMesh = MB.build_flame_blade_sheet(1.82, 0.44, 0.19, 16)
 	MB.add_mesh(totsuka_root, totsuka_flame_sheet, totsuka_flame_mat, Vector3(0.0, 0.0, 0.17))
 	MB.add_mesh(totsuka_root, totsuka_flame_sheet, totsuka_flame_mat, Vector3(0.0, 0.0, 0.17), Vector3(0.0, 0.0, 90.0))
-	MB.add_mesh(totsuka_root, _build_helical_ribbon(1.48, 0.125, 0.030, 2.2, 0.0), totsuka_flame_mat, Vector3(0.0, 0.0, 0.20))
-	MB.add_mesh(totsuka_root, _build_helical_ribbon(1.48, 0.105, 0.026, 2.2, PI), totsuka_flame_mat, Vector3(0.0, 0.0, 0.20))
+	MB.add_mesh(totsuka_root, _build_helical_ribbon(1.58, 0.135, 0.032, 2.2, 0.0), totsuka_flame_mat, Vector3(0.0, 0.0, 0.20))
+	MB.add_mesh(totsuka_root, _build_helical_ribbon(1.58, 0.112, 0.028, 2.2, PI), totsuka_flame_mat, Vector3(0.0, 0.0, 0.20))
 
 	# --- LEFT ARM (-X): Sculpted O-Sode + Gauntlet + Curved Octagonal Yata Mirror Shield ---
 	var l_arm_piv := Node3D.new()
@@ -706,17 +706,17 @@ static func build(
 	yata_root.rotation_degrees = Vector3(6.0, -46.0, 0.0)
 	l_elbow_piv.add_child(yata_root)
 
-	MB.add_mesh(yata_root, _build_yata_mirror_frame(0.43, 0.22), armor_ch_mat)
-	MB.add_mesh(yata_root, MB.build_hemisphere_dome(0.42, 0.22, 24, 10), yata_dome_mat)
-	MB.add_mesh(yata_root, MB.build_hemisphere_dome(0.35, 0.16, 20, 8), yata_inner_mat, Vector3(0.0, 0.0, -0.01))
+	MB.add_mesh(yata_root, _build_yata_mirror_frame(0.49, 0.24), armor_ch_mat)
+	MB.add_mesh(yata_root, MB.build_hemisphere_dome(0.48, 0.24, 24, 10), yata_dome_mat)
+	MB.add_mesh(yata_root, MB.build_hemisphere_dome(0.40, 0.18, 20, 8), yata_inner_mat, Vector3(0.0, 0.0, -0.01))
 
 	var yata_sigil := Node3D.new()
 	yata_sigil.name = "YataOctagonSigil"
 	yata_root.add_child(yata_sigil)
-	MB.add_mesh(yata_sigil, _build_curved_sigil_ring(0.30, 0.32, 0.42, 0.22, 8), skeleton_core_mat)
-	MB.add_mesh(yata_sigil, _build_curved_sigil_ring(0.20, 0.215, 0.42, 0.22, 4), skeleton_core_mat)
-	MB.add_mesh(yata_sigil, _build_curved_sigil_ring(0.20, 0.215, 0.42, 0.22, 4), skeleton_core_mat, Vector3.ZERO, Vector3(0.0, 0.0, 45.0))
-	MB.add_mesh(yata_sigil, _build_curved_sigil_ring(0.09, 0.105, 0.42, 0.22, 8), skeleton_core_mat)
+	MB.add_mesh(yata_sigil, _build_curved_sigil_ring(0.34, 0.365, 0.48, 0.24, 8), skeleton_core_mat)
+	MB.add_mesh(yata_sigil, _build_curved_sigil_ring(0.23, 0.248, 0.48, 0.24, 4), skeleton_core_mat)
+	MB.add_mesh(yata_sigil, _build_curved_sigil_ring(0.23, 0.248, 0.48, 0.24, 4), skeleton_core_mat, Vector3.ZERO, Vector3(0.0, 0.0, 45.0))
+	MB.add_mesh(yata_sigil, _build_curved_sigil_ring(0.10, 0.120, 0.48, 0.24, 8), skeleton_core_mat)
 
 	anim_parts["susanoo_root"] = susanoo_root
 	anim_parts["pelvis"] = pelvis_piv
@@ -806,8 +806,8 @@ static func animate(
 	var l_ebase: Vector3 = anim_parts.get("l_elbow_base", Vector3.ZERO)
 	var yata_base: Vector3 = anim_parts.get("yata_base", Vector3.ZERO)
 
-	# Default IDLE (State 0): Grounded heroic Samurai War-God stance
-	var root_pos := Vector3(0.0, -0.010 + breath * 0.012, 0.0)
+	# Default IDLE (State 0): Grounded heroic Samurai War-God stance (0 floor clipping at 2.69x!)
+	var root_pos := Vector3(0.0, 0.028 + breath * 0.010, 0.0)
 	var root_rot := Vector3.ZERO
 	var pelvis_dy: float = -breath * 0.008
 	var pelvis_rot := Vector3(0.0, 0.06 + sin(t * 1.2) * 0.025, 0.0)
@@ -1395,6 +1395,11 @@ static func animate(
 		pilot_root.position.y = base_py + sin(t * 3.1) * 0.005
 
 	if is_instance_valid(susanoo_root):
+		# Guarantee 0 floor clipping across giant boss scales (up to 2.69x) during idle/attack/stunned/recovery!
+		if state != STATE_DOWNED:
+			root_pos.y = maxf(root_pos.y, 0.020)
+		else:
+			root_pos.y = maxf(root_pos.y, -0.04)
 		susanoo_root.position = susanoo_root.position.lerp(root_pos, blend)
 		susanoo_root.rotation = susanoo_root.rotation.lerp(root_rot, blend)
 	if is_instance_valid(pelvis):

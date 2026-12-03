@@ -14,11 +14,32 @@ signal mission_claimed(mission_id: String, rewards: Dictionary)
 signal custom_part_unlocked(part_id: String, source: String)
 signal custom_preset_saved(slot_index: int, preset: Dictionary)
 signal weekly_missions_refreshed(week_key: String)
+signal emote_gacha_pulled(results: Array, state: Dictionary)
+signal emote_unlocked(emote_id: String, source: String)
+signal emote_equipped_changed(victory_emote: String, taunt_emotes: Array)
+
+const EMOTE_CATALOG := preload("res://scripts/emote_gacha_catalog.gd")
+
+## Feature flag (CEO directive 2026-12-03): hide gear stat enhancement shop UI
+## and focus the storefront 100% on Fair-Play PVP Victory/Taunt Emote Random Boxes.
+## Legacy enhancement backend remains intact for backward compatibility & tests.
+const ENABLE_GEAR_ENHANCEMENT_UI := false
 
 const DEFAULT_SAVE_PATH := "user://emped_profile.json"
 const PROFILE_VERSION := 2
 const MAX_ENHANCE_LEVEL := 10
 const ACCESSORY_COUNT := 19
+
+const INITIAL_EMOTE_COINS := 1500
+const EMOTE_PULL_1_COST := 150
+const EMOTE_PULL_5_COST := 700
+const EMOTE_PITY_EPIC_CAP := 15
+const EMOTE_PITY_LEGENDARY_CAP := 30
+const EMOTE_REWARD_PVP_PLAY := 180
+const EMOTE_REWARD_PVP_WIN := 300
+const EMOTE_REWARD_PVE_CLEAR := 250
+const EMOTE_REWARD_PVE_PLAY := 120
+const EMOTE_HISTORY_LIMIT := 20
 
 const STARTER_ACCESSORIES := [
 	CharacterStyleData.AccessoryId.FLAME_GAUNTLET,
@@ -274,6 +295,8 @@ var gold: int = 500
 var enhance_stones: int = 5
 var boss_cores: int = 0
 var crystals: int = 100
+var emote_coins: int = INITIAL_EMOTE_COINS
+var emote_tokens: int = 0
 var level: int = 1
 var xp: int = 0
 
@@ -331,6 +354,15 @@ var battle_pass: Dictionary = {
 	"claimed_premium_tiers": [],
 }
 
+# PVP Victory / Taunt Emote Random Box & Locker state (Zero P2W, 0 combat stats)
+var owned_emotes: Array[String] = []
+var equipped_victory_emote: String = "emote_dust_shoulder"
+var equipped_taunt_emotes: Array[String] = ["emote_dust_shoulder", "emote_yawn_stretch"]
+var emote_pity_epic: int = 0
+var emote_pity_legendary: int = 0
+var emote_total_pulls: int = 0
+var emote_pull_history: Array[Dictionary] = []
+
 func _init(custom_save_path: String = DEFAULT_SAVE_PATH, auto_load: bool = true) -> void:
 	_rng.randomize()
 	_save_path = custom_save_path if custom_save_path != "" else DEFAULT_SAVE_PATH
@@ -352,6 +384,8 @@ func reset_profile(save_immediately: bool = false) -> void:
 	enhance_stones = 5
 	boss_cores = 0
 	crystals = 100
+	emote_coins = INITIAL_EMOTE_COINS
+	emote_tokens = 0
 	level = 1
 	xp = 0
 
@@ -410,6 +444,7 @@ func reset_profile(save_immediately: bool = false) -> void:
 		"claimed_free_tiers": [],
 		"claimed_premium_tiers": [],
 	}
+	_reset_emote_gacha_state()
 
 	if save_immediately:
 		save_profile(_save_path)
@@ -497,6 +532,17 @@ func _serialize_profile() -> Dictionary:
 		"saved_custom_presets": saved_custom_presets.duplicate(true),
 		"custom_milestone_claims": custom_milestone_claims.duplicate(),
 		"battle_pass": battle_pass.duplicate(true),
+		"emote_gacha": {
+			"emote_coins": emote_coins,
+			"emote_tokens": emote_tokens,
+			"owned_emotes": owned_emotes.duplicate(),
+			"equipped_victory_emote": equipped_victory_emote,
+			"equipped_taunt_emotes": equipped_taunt_emotes.duplicate(),
+			"emote_pity_epic": emote_pity_epic,
+			"emote_pity_legendary": emote_pity_legendary,
+			"emote_total_pulls": emote_total_pulls,
+			"emote_pull_history": emote_pull_history.duplicate(true),
+		},
 	}
 
 func _deserialize_profile(data: Dictionary) -> void:
@@ -648,6 +694,47 @@ func _deserialize_profile(data: Dictionary) -> void:
 		battle_pass["claimed_free_tiers"] = _to_int_array(bp.get("claimed_free_tiers", []))
 		battle_pass["claimed_premium_tiers"] = _to_int_array(bp.get("claimed_premium_tiers", []))
 
+	# Emote Random Box & Locker deserialization (migrates legacy saves cleanly with 1,500 starter coins)
+	var raw_eg: Variant = data.get("emote_gacha", null)
+	if typeof(raw_eg) == TYPE_DICTIONARY:
+		var eg: Dictionary = raw_eg
+		emote_coins = maxi(0, int(eg.get("emote_coins", INITIAL_EMOTE_COINS)))
+		emote_tokens = maxi(0, int(eg.get("emote_tokens", 0)))
+		owned_emotes.clear()
+		var raw_owned: Variant = eg.get("owned_emotes", [])
+		if typeof(raw_owned) == TYPE_ARRAY:
+			for eid_v in (raw_owned as Array):
+				var eid := str(eid_v).strip_edges()
+				if EMOTE_CATALOG.has_emote(eid) and not owned_emotes.has(eid):
+					owned_emotes.append(eid)
+		for starter_eid in EMOTE_CATALOG.get_starter_emote_ids():
+			if not owned_emotes.has(starter_eid):
+				owned_emotes.append(starter_eid)
+		var eq_vic := str(eg.get("equipped_victory_emote", "emote_dust_shoulder")).strip_edges()
+		equipped_victory_emote = eq_vic if owned_emotes.has(eq_vic) else "emote_dust_shoulder"
+		var default_taunts := EMOTE_CATALOG.get_starter_emote_ids()
+		var raw_taunts: Variant = eg.get("equipped_taunt_emotes", default_taunts)
+		equipped_taunt_emotes = [default_taunts[0], default_taunts[1]]
+		if typeof(raw_taunts) == TYPE_ARRAY:
+			var ta := raw_taunts as Array
+			for slot_i in mini(2, ta.size()):
+				var tid := str(ta[slot_i]).strip_edges()
+				if owned_emotes.has(tid):
+					equipped_taunt_emotes[slot_i] = tid
+		emote_pity_epic = maxi(0, int(eg.get("emote_pity_epic", 0)))
+		emote_pity_legendary = maxi(0, int(eg.get("emote_pity_legendary", 0)))
+		emote_total_pulls = maxi(0, int(eg.get("emote_total_pulls", 0)))
+		emote_pull_history.clear()
+		var raw_hist: Variant = eg.get("emote_pull_history", [])
+		if typeof(raw_hist) == TYPE_ARRAY:
+			for h_entry in (raw_hist as Array):
+				if typeof(h_entry) == TYPE_DICTIONARY:
+					emote_pull_history.append((h_entry as Dictionary).duplicate(true))
+					if emote_pull_history.size() >= EMOTE_HISTORY_LIMIT:
+						break
+	else:
+		_reset_emote_gacha_state()
+
 # ==============================================================================
 # CURRENCIES & LEVEL / XP
 # ==============================================================================
@@ -658,6 +745,8 @@ func get_currencies() -> Dictionary:
 		"enhance_stones": enhance_stones,
 		"boss_cores": boss_cores,
 		"crystals": crystals,
+		"emote_coins": emote_coins,
+		"emote_tokens": emote_tokens,
 		"level": level,
 		"xp": xp,
 		"xp_needed": get_xp_for_next_level(level),
@@ -685,6 +774,8 @@ func add_currencies(deltas: Dictionary, auto_save: bool = true) -> Dictionary:
 	enhance_stones = maxi(0, enhance_stones + int(deltas.get("enhance_stones", 0)))
 	boss_cores = maxi(0, boss_cores + int(deltas.get("boss_cores", 0)))
 	crystals = maxi(0, crystals + int(deltas.get("crystals", 0)))
+	emote_coins = maxi(0, emote_coins + int(deltas.get("emote_coins", 0)))
+	emote_tokens = maxi(0, emote_tokens + int(deltas.get("emote_tokens", 0)))
 	if auto_save:
 		save_profile(_save_path)
 	var snap := get_currencies()
@@ -697,6 +788,8 @@ func can_afford(cost: Dictionary) -> bool:
 		and enhance_stones >= int(cost.get("enhance_stones", 0))
 		and boss_cores >= int(cost.get("boss_cores", 0))
 		and crystals >= int(cost.get("crystals", 0))
+		and emote_coins >= int(cost.get("emote_coins", 0))
+		and emote_tokens >= int(cost.get("emote_tokens", 0))
 	)
 
 func spend_currencies(cost: Dictionary, auto_save: bool = true) -> bool:
@@ -706,6 +799,8 @@ func spend_currencies(cost: Dictionary, auto_save: bool = true) -> bool:
 	enhance_stones -= maxi(0, int(cost.get("enhance_stones", 0)))
 	boss_cores -= maxi(0, int(cost.get("boss_cores", 0)))
 	crystals -= maxi(0, int(cost.get("crystals", 0)))
+	emote_coins -= maxi(0, int(cost.get("emote_coins", 0)))
+	emote_tokens -= maxi(0, int(cost.get("emote_tokens", 0)))
 	if auto_save:
 		save_profile(_save_path)
 	currencies_changed.emit(get_currencies())
@@ -1085,6 +1180,7 @@ func grant_match_reward(
 	var reward_stones := 0
 	var reward_cores := 0
 	var reward_crystals := 0
+	var reward_emote_coins := 0
 	var reward_xp := 0
 	var first_clear_crystals := 0
 	var first_clear_cores := 0
@@ -1097,7 +1193,7 @@ func grant_match_reward(
 			"rank": clean_rank,
 			"floor_reached": floor_clamped,
 			"won": won,
-			"rewards": {"gold": 0, "enhance_stones": 0, "boss_cores": 0, "crystals": 0, "xp": 0},
+			"rewards": {"gold": 0, "enhance_stones": 0, "boss_cores": 0, "crystals": 0, "emote_coins": 0, "xp": 0},
 			"level_up": add_xp(0, false),
 			"new_record": false,
 			"best_tower_floor": best_tower_floor,
@@ -1110,12 +1206,14 @@ func grant_match_reward(
 			reward_gold = roundi((180.0 + float(waves) * 90.0) * rank_mult)
 			reward_stones = roundi((3.0 + float(waves) * 2.0) * rank_mult)
 			reward_cores = 2 if clean_rank == "S" else 1
+			reward_emote_coins = EMOTE_REWARD_PVE_CLEAR
 			reward_xp = roundi((120.0 + float(waves) * 60.0) * rank_mult)
 			pve_clears += 1
 		else:
 			reward_gold = roundi((70.0 + float(waves) * 45.0) * rank_mult)
 			reward_stones = maxi(1, roundi(float(waves) * 1.0 * rank_mult))
 			reward_cores = 0
+			reward_emote_coins = EMOTE_REWARD_PVE_PLAY
 			reward_xp = roundi((50.0 + float(waves) * 25.0) * rank_mult)
 
 	elif mode_key == "tower":
@@ -1126,12 +1224,14 @@ func grant_match_reward(
 			reward_gold = roundi((120.0 + float(f_eff) * 45.0) * rank_mult)
 			reward_stones = roundi(float(2 + f_eff) * rank_mult) + milestone_stone_bonus
 			reward_cores = int(f_eff / 5) + (1 if (clean_rank == "S" and f_eff >= 5) else 0)
+			reward_emote_coins = EMOTE_REWARD_PVE_CLEAR
 			reward_xp = roundi((90.0 + float(f_eff) * 30.0) * rank_mult)
 			pve_clears += 1
 		else:
 			reward_gold = roundi((50.0 + float(cleared_floor) * 25.0) * rank_mult)
 			reward_stones = maxi(1, roundi((1.0 + float(cleared_floor) * 0.5) * rank_mult))
 			reward_cores = int(cleared_floor / 5)
+			reward_emote_coins = EMOTE_REWARD_PVE_PLAY
 			reward_xp = roundi((40.0 + float(cleared_floor) * 16.0) * rank_mult)
 
 		var prev_best := best_tower_floor
@@ -1157,12 +1257,14 @@ func grant_match_reward(
 			reward_gold = roundi((260.0 + float(tier) * 120.0) * rank_mult)
 			reward_stones = roundi((5.0 + float(tier) * 3.0) * rank_mult)
 			reward_cores = 2 + int(tier / 2) + (1 if clean_rank == "S" else 0)
+			reward_emote_coins = EMOTE_REWARD_PVE_CLEAR
 			reward_xp = roundi((180.0 + float(tier) * 80.0) * rank_mult)
 			pve_clears += 1
 		else:
 			reward_gold = roundi((110.0 + float(tier) * 55.0) * rank_mult)
 			reward_stones = maxi(2, roundi(float(tier) * 1.5 * rank_mult))
 			reward_cores = 1 if tier >= 2 else 0
+			reward_emote_coins = EMOTE_REWARD_PVE_PLAY
 			reward_xp = roundi((80.0 + float(tier) * 35.0) * rank_mult)
 
 	elif mode_key == "pve":
@@ -1171,11 +1273,13 @@ func grant_match_reward(
 			reward_gold = roundi((150.0 + float(stage_n) * 60.0) * rank_mult)
 			reward_stones = roundi((3.0 + float(stage_n) * 2.0) * rank_mult)
 			reward_cores = 1 if stage_n >= 3 else 0
+			reward_emote_coins = EMOTE_REWARD_PVE_CLEAR
 			reward_xp = roundi((100.0 + float(stage_n) * 40.0) * rank_mult)
 			pve_clears += 1
 		else:
 			reward_gold = roundi(70.0 * rank_mult)
 			reward_stones = 1
+			reward_emote_coins = EMOTE_REWARD_PVE_PLAY
 			reward_xp = roundi(45.0 * rank_mult)
 
 	else:
@@ -1187,11 +1291,13 @@ func grant_match_reward(
 			reward_gold = roundi((160.0 + multi_bonus) * rank_mult)
 			reward_stones = 3 if clean_rank == "S" else 2
 			reward_cores = 0
+			reward_emote_coins = EMOTE_REWARD_PVP_WIN
 			reward_xp = roundi(110.0 * rank_mult)
 		else:
 			reward_gold = 75
 			reward_stones = 1
 			reward_cores = 0
+			reward_emote_coins = EMOTE_REWARD_PVP_PLAY
 			reward_xp = 50
 
 	# Update chapter / mode clear record for PVE chapters & raids
@@ -1226,6 +1332,7 @@ func grant_match_reward(
 	enhance_stones += reward_stones
 	boss_cores += reward_cores
 	crystals += reward_crystals
+	emote_coins += reward_emote_coins
 	var lv_info := add_xp(reward_xp, false)
 
 	# Update matching daily missions, weekly challenges & achievements
@@ -1269,6 +1376,7 @@ func grant_match_reward(
 			"enhance_stones": reward_stones,
 			"boss_cores": reward_cores,
 			"crystals": reward_crystals,
+			"emote_coins": reward_emote_coins,
 			"xp": reward_xp,
 			"first_clear_crystals": first_clear_crystals,
 			"first_clear_cores": first_clear_cores,
@@ -1929,6 +2037,10 @@ func _get_afford_fail_reason(cost: Dictionary) -> String:
 		return "insufficient_cores"
 	if crystals < int(cost.get("crystals", 0)):
 		return "insufficient_crystals"
+	if emote_coins < int(cost.get("emote_coins", 0)):
+		return "insufficient_emote_coins"
+	if emote_tokens < int(cost.get("emote_tokens", 0)):
+		return "insufficient_emote_tokens"
 	return ""
 
 func _get_today_date() -> String:
@@ -2018,3 +2130,314 @@ func _to_int_array(raw: Variant) -> Array:
 		for v in (raw as Array):
 			out.append(int(v))
 	return out
+
+# ==============================================================================
+# PVP VICTORY / TAUNT EMOTE RANDOM BOX & LOCKER ENGINE (ZERO P2W)
+# ==============================================================================
+
+func _reset_emote_gacha_state() -> void:
+	emote_coins = INITIAL_EMOTE_COINS
+	emote_tokens = 0
+	owned_emotes.clear()
+	for sid in EMOTE_CATALOG.get_starter_emote_ids():
+		owned_emotes.append(sid)
+	equipped_victory_emote = "emote_dust_shoulder"
+	equipped_taunt_emotes = ["emote_dust_shoulder", "emote_yawn_stretch"]
+	emote_pity_epic = 0
+	emote_pity_legendary = 0
+	emote_total_pulls = 0
+	emote_pull_history.clear()
+
+static func get_emote_catalog() -> Array[Dictionary]:
+	return EMOTE_CATALOG.get_all_emotes()
+
+func is_emote_owned(emote_id: String) -> bool:
+	return owned_emotes.has(emote_id.strip_edges())
+
+func get_equipped_victory_emote() -> String:
+	return equipped_victory_emote
+
+func get_equipped_taunt_emote(slot_index: int = 0) -> String:
+	if slot_index >= 0 and slot_index < equipped_taunt_emotes.size():
+		return equipped_taunt_emotes[slot_index]
+	return equipped_taunt_emotes[0] if not equipped_taunt_emotes.is_empty() else "emote_dust_shoulder"
+
+func equip_victory_emote(emote_id: String, auto_save: bool = true) -> Dictionary:
+	var clean_id := emote_id.strip_edges()
+	if not EMOTE_CATALOG.has_emote(clean_id):
+		return {"ok": false, "reason": "invalid_emote", "emote_id": clean_id}
+	if not owned_emotes.has(clean_id):
+		return {"ok": false, "reason": "emote_not_owned", "emote_id": clean_id}
+	equipped_victory_emote = clean_id
+	if auto_save:
+		save_profile(_save_path)
+	emote_equipped_changed.emit(equipped_victory_emote, equipped_taunt_emotes.duplicate())
+	return {
+		"ok": true,
+		"reason": "equipped",
+		"slot": "victory",
+		"emote_id": clean_id,
+		"equipped_victory_emote": equipped_victory_emote,
+	}
+
+func equip_taunt_emote(slot_index: int, emote_id: String, auto_save: bool = true) -> Dictionary:
+	var clean_id := emote_id.strip_edges()
+	if slot_index < 0 or slot_index > 1:
+		return {"ok": false, "reason": "invalid_taunt_slot", "slot": slot_index}
+	if not EMOTE_CATALOG.has_emote(clean_id):
+		return {"ok": false, "reason": "invalid_emote", "emote_id": clean_id}
+	if not owned_emotes.has(clean_id):
+		return {"ok": false, "reason": "emote_not_owned", "emote_id": clean_id}
+	while equipped_taunt_emotes.size() < 2:
+		equipped_taunt_emotes.append("emote_dust_shoulder")
+	equipped_taunt_emotes[slot_index] = clean_id
+	if auto_save:
+		save_profile(_save_path)
+	emote_equipped_changed.emit(equipped_victory_emote, equipped_taunt_emotes.duplicate())
+	return {
+		"ok": true,
+		"reason": "equipped",
+		"slot": slot_index,
+		"emote_id": clean_id,
+		"equipped_taunt_emotes": equipped_taunt_emotes.duplicate(),
+	}
+
+func pull_emote_1x(auto_save: bool = true) -> Dictionary:
+	return pull_emote_gacha(1, auto_save)
+
+func pull_emote_5x(auto_save: bool = true) -> Dictionary:
+	return pull_emote_gacha(5, auto_save)
+
+func pull_emote_gacha(count: int = 1, auto_save: bool = true, forced_tier: String = "") -> Dictionary:
+	if count != 1 and count != 5:
+		return {"ok": false, "reason": "invalid_pull_count", "count": count, "results": []}
+	var cost := EMOTE_PULL_1_COST if count == 1 else EMOTE_PULL_5_COST
+	if emote_coins < cost:
+		return {
+			"ok": false,
+			"reason": "insufficient_emote_coins",
+			"count": count,
+			"cost": cost,
+			"emote_coins": emote_coins,
+			"results": [],
+		}
+
+	emote_coins -= cost
+	var results: Array[Dictionary] = []
+	var new_unlocks: Array[String] = []
+	var highest_tier := "common"
+	var highest_rank := -1
+	var total_refund_tokens := 0
+	var total_refund_coins := 0
+	var had_rare_plus := false
+
+	var clean_forced := forced_tier.strip_edges().to_lower()
+	var use_forced := (clean_forced != "" and EMOTE_CATALOG.TIER_WEIGHTS.has(clean_forced))
+
+	for i in count:
+		emote_total_pulls += 1
+		emote_pity_epic += 1
+		emote_pity_legendary += 1
+
+		var tier := "common"
+		var pity_triggered := ""
+		var five_pull_guaranteed := false
+
+		if use_forced:
+			tier = clean_forced
+		elif emote_pity_legendary >= EMOTE_PITY_LEGENDARY_CAP:
+			tier = "legendary"
+			pity_triggered = "legendary"
+		elif emote_pity_epic >= EMOTE_PITY_EPIC_CAP:
+			tier = _pick_epic_plus_pity_tier()
+			pity_triggered = "epic"
+		else:
+			tier = _roll_weighted_emote_tier()
+			if count == 5 and i == 4 and not had_rare_plus and tier == "common":
+				tier = "rare"
+				five_pull_guaranteed = true
+
+		var t_rank := EMOTE_CATALOG.get_tier_rank(tier)
+		if t_rank >= 1:
+			had_rare_plus = true
+		if t_rank > highest_rank:
+			highest_rank = t_rank
+			highest_tier = tier
+
+		if tier == "legendary":
+			emote_pity_legendary = 0
+			emote_pity_epic = 0
+		elif tier == "epic":
+			emote_pity_epic = 0
+
+		var chosen_id := _pick_emote_id_for_tier(tier, pity_triggered != "")
+		var info := EMOTE_CATALOG.get_emote(chosen_id)
+		var t_meta := EMOTE_CATALOG.get_tier_meta(tier)
+		var is_dup := owned_emotes.has(chosen_id)
+		var refund_tokens := 0
+		var refund_coins := 0
+
+		if is_dup:
+			var refund := EMOTE_CATALOG.get_duplicate_refund(tier)
+			refund_tokens = int(refund["tokens"])
+			refund_coins = int(refund["coins"])
+			emote_tokens += refund_tokens
+			emote_coins += refund_coins
+			total_refund_tokens += refund_tokens
+			total_refund_coins += refund_coins
+		else:
+			owned_emotes.append(chosen_id)
+			new_unlocks.append(chosen_id)
+			emote_unlocked.emit(chosen_id, "gacha")
+
+		var entry := {
+			"id": chosen_id,
+			"name": str(info.get("name", chosen_id)),
+			"tagline": str(info.get("tagline", "")),
+			"tier": tier,
+			"tier_label": str(t_meta.get("label", tier)),
+			"color_hex": str(t_meta.get("color_hex", "#94A3B8")),
+			"sfx": str(info.get("sfx", "emote_taunt_spark")),
+			"vfx_style": str(info.get("vfx_style", "none")),
+			"camera_zoom": bool(info.get("camera_zoom", false)),
+			"is_new": not is_dup,
+			"is_duplicate": is_dup,
+			"refund_tokens": refund_tokens,
+			"refund_coins": refund_coins,
+			"pity_triggered": pity_triggered,
+			"five_pull_guaranteed": five_pull_guaranteed,
+		}
+		results.append(entry)
+
+		emote_pull_history.push_front({
+			"pull_no": emote_total_pulls,
+			"id": chosen_id,
+			"name": entry["name"],
+			"tier": tier,
+			"is_duplicate": is_dup,
+			"pity_triggered": pity_triggered,
+		})
+		while emote_pull_history.size() > EMOTE_HISTORY_LIMIT:
+			emote_pull_history.pop_back()
+
+	if auto_save:
+		save_profile(_save_path)
+	var emote_state := get_emote_state()
+	currencies_changed.emit(get_currencies())
+	emote_gacha_pulled.emit(results, emote_state)
+	return {
+		"ok": true,
+		"reason": "pulled",
+		"count": count,
+		"cost": cost,
+		"results": results,
+		"highest_tier": highest_tier,
+		"new_unlocks": new_unlocks,
+		"total_refund_tokens": total_refund_tokens,
+		"total_refund_coins": total_refund_coins,
+		"emote_coins": emote_coins,
+		"emote_tokens": emote_tokens,
+		"emote_pity_epic": emote_pity_epic,
+		"emote_pity_legendary": emote_pity_legendary,
+		"emote_total_pulls": emote_total_pulls,
+	}
+
+func exchange_emote_with_tokens(emote_id: String, auto_save: bool = true) -> Dictionary:
+	var clean_id := emote_id.strip_edges()
+	if not EMOTE_CATALOG.has_emote(clean_id):
+		return {"ok": false, "reason": "invalid_emote", "emote_id": clean_id}
+	if owned_emotes.has(clean_id):
+		return {"ok": false, "reason": "already_owned", "emote_id": clean_id}
+	var info := EMOTE_CATALOG.get_emote(clean_id)
+	var tier := str(info.get("tier", "rare"))
+	var cost := EMOTE_CATALOG.get_exchange_token_cost(tier)
+	if emote_tokens < cost:
+		return {
+			"ok": false,
+			"reason": "insufficient_emote_tokens",
+			"emote_id": clean_id,
+			"tier": tier,
+			"cost_tokens": cost,
+			"emote_tokens": emote_tokens,
+		}
+	emote_tokens -= cost
+	owned_emotes.append(clean_id)
+	if auto_save:
+		save_profile(_save_path)
+	currencies_changed.emit(get_currencies())
+	emote_unlocked.emit(clean_id, "token_exchange")
+	return {
+		"ok": true,
+		"reason": "exchanged",
+		"emote_id": clean_id,
+		"tier": tier,
+		"cost_tokens": cost,
+		"emote_tokens": emote_tokens,
+		"emote": info,
+	}
+
+func get_emote_state() -> Dictionary:
+	return {
+		"enable_gear_enhancement_ui": ENABLE_GEAR_ENHANCEMENT_UI,
+		"emote_coins": emote_coins,
+		"emote_tokens": emote_tokens,
+		"owned_emotes": owned_emotes.duplicate(),
+		"owned_count": owned_emotes.size(),
+		"total_count": EMOTE_CATALOG.EMOTES.size(),
+		"equipped_victory_emote": equipped_victory_emote,
+		"equipped_taunt_emotes": equipped_taunt_emotes.duplicate(),
+		"emote_pity_epic": emote_pity_epic,
+		"emote_pity_epic_cap": EMOTE_PITY_EPIC_CAP,
+		"emote_pity_legendary": emote_pity_legendary,
+		"emote_pity_legendary_cap": EMOTE_PITY_LEGENDARY_CAP,
+		"emote_total_pulls": emote_total_pulls,
+		"pull_1_cost": EMOTE_PULL_1_COST,
+		"pull_5_cost": EMOTE_PULL_5_COST,
+		"tier_weights": EMOTE_CATALOG.TIER_WEIGHTS.duplicate(true),
+		"probability_table": EMOTE_CATALOG.get_probability_disclosure(),
+		"pull_history": emote_pull_history.duplicate(true),
+	}
+
+func _roll_weighted_emote_tier() -> String:
+	var roll := _rng.randf_range(0.0, 100.0)
+	var leg_w := EMOTE_CATALOG.get_tier_weight("legendary")
+	if roll < leg_w:
+		return "legendary"
+	var epic_w := leg_w + EMOTE_CATALOG.get_tier_weight("epic")
+	if roll < epic_w:
+		return "epic"
+	var rare_w := epic_w + EMOTE_CATALOG.get_tier_weight("rare")
+	if roll < rare_w:
+		return "rare"
+	return "common"
+
+func _pick_epic_plus_pity_tier() -> String:
+	var unowned_epics := _get_unowned_emote_ids_in_tier("epic")
+	var unowned_legs := _get_unowned_emote_ids_in_tier("legendary")
+	if not unowned_epics.is_empty() and not unowned_legs.is_empty():
+		var leg_w := EMOTE_CATALOG.get_tier_weight("legendary")
+		var epic_w := EMOTE_CATALOG.get_tier_weight("epic")
+		return "legendary" if _rng.randf() < (leg_w / maxf(0.001, leg_w + epic_w)) else "epic"
+	if not unowned_epics.is_empty():
+		return "epic"
+	if not unowned_legs.is_empty():
+		return "legendary"
+	return "legendary" if _rng.randf() < 0.25 else "epic"
+
+func _get_unowned_emote_ids_in_tier(tier: String) -> Array[String]:
+	var out: Array[String] = []
+	for eid in EMOTE_CATALOG.get_emote_ids_by_tier(tier):
+		if not owned_emotes.has(eid):
+			out.append(eid)
+	return out
+
+func _pick_emote_id_for_tier(tier: String, prefer_unowned: bool) -> String:
+	var pool: Array[String] = []
+	if prefer_unowned:
+		pool = _get_unowned_emote_ids_in_tier(tier)
+	if pool.is_empty():
+		pool = EMOTE_CATALOG.get_emote_ids_by_tier(tier)
+	if pool.is_empty():
+		return "emote_dust_shoulder"
+	var pick_idx := _rng.randi_range(0, pool.size() - 1)
+	return pool[pick_idx]

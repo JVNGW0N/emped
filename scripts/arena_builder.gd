@@ -6,10 +6,12 @@ const FLOOR_SHADER := preload("res://shaders/arena_stone_floor.gdshader")
 const PILLAR_SHADER := preload("res://shaders/arena_pillar_stone.gdshader")
 const CLOUDS_SHADER := preload("res://shaders/arena_sky_clouds.gdshader")
 const BANNER_SHADER := preload("res://shaders/arena_banner_wind.gdshader")
+const BARRIER_SHADER := preload("res://shaders/arena_barrier_field.gdshader")
 
 enum StageId {
 	SKY_ARENA,
 	ROOFTOP_RING,
+	CLOSED_ARENA,
 }
 
 # Expanded GetAmped-scale battle arenas (+40% wider/deeper for giant raid bosses & spacing!)
@@ -17,6 +19,10 @@ const ARENA_HALF_X := 23.0
 const ARENA_HALF_Z := 17.5
 const ROOFTOP_HALF_X := 19.0
 const ROOFTOP_HALF_Z := 15.0
+const CLOSED_HALF_X := 17.5
+const CLOSED_HALF_Z := 13.5
+const CLOSED_WALL_THICKNESS := 4.0
+const CLOSED_WALL_HEIGHT := 26.0
 const RING_OUT_Y := -9.0
 
 static var current_stage: StageId = StageId.SKY_ARENA
@@ -28,7 +34,22 @@ static var _env_cache: Dictionary = {}
 static var _merged_decor_cache: Dictionary = {}
 
 static func get_stage_name(stage: StageId) -> String:
-	return "천공 콜로세움 (광활)" if stage == StageId.SKY_ARENA else "네온 타워 옥상 (링아웃)"
+	match stage:
+		StageId.ROOFTOP_RING:
+			return "네온 타워 옥상 (링아웃)"
+		StageId.CLOSED_ARENA:
+			return "결계 격투장 (번지 없음 · 벽꽝)"
+		_:
+			return "천공 콜로세움 (광활)"
+
+static func get_stage_half_extents(stage: StageId) -> Vector2:
+	match stage:
+		StageId.ROOFTOP_RING:
+			return Vector2(ROOFTOP_HALF_X, ROOFTOP_HALF_Z)
+		StageId.CLOSED_ARENA:
+			return Vector2(CLOSED_HALF_X, CLOSED_HALF_Z)
+		_:
+			return Vector2(ARENA_HALF_X, ARENA_HALF_Z)
 
 static func build_arena(parent: Node3D, stage: StageId = StageId.SKY_ARENA) -> void:
 	current_stage = stage
@@ -38,6 +59,9 @@ static func build_arena(parent: Node3D, stage: StageId = StageId.SKY_ARENA) -> v
 	if stage == StageId.ROOFTOP_RING:
 		_build_environment(parent, true)
 		_build_rooftop_stage(parent)
+	elif stage == StageId.CLOSED_ARENA:
+		_build_closed_environment(parent)
+		_build_closed_arena(parent)
 	else:
 		_build_environment(parent, false)
 		_build_sky_colosseum(parent)
@@ -130,6 +154,88 @@ static func _build_environment(parent: Node3D, sunset: bool) -> void:
 			env.adjustment_brightness = 1.0
 		else:
 			# WebGL2 (gl_compatibility): fast single-pass lighting budget without post-FX overhead
+			env.ssao_enabled = false
+			env.glow_enabled = false
+			env.adjustment_enabled = false
+		_env_cache[env_key] = env
+
+	var world_env := WorldEnvironment.new()
+	world_env.name = "WorldEnvironment"
+	world_env.environment = env
+	parent.add_child(world_env)
+
+static func _build_closed_environment(parent: Node3D) -> void:
+	var is_light := _is_lightweight_renderer()
+	# Exact node name "SunLight" & SHADOW_ORTHOGONAL for performance/test contracts
+	var sun := DirectionalLight3D.new()
+	sun.name = "SunLight"
+	sun.rotation_degrees = Vector3(-40.0, 32.0, 0.0)
+	sun.light_energy = 0.96
+	sun.light_color = Color(1.0, 0.94, 0.84)
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 44.0 if is_light else 64.0
+	sun.shadow_bias = 0.03
+	sun.shadow_normal_bias = 1.2
+	sun.shadow_blur = 0.0 if is_light else 0.85
+	parent.add_child(sun)
+
+	if not is_light:
+		var rim := DirectionalLight3D.new()
+		rim.name = "RimLight"
+		rim.rotation_degrees = Vector3(-22.0, -148.0, 0.0)
+		rim.light_energy = 0.22
+		rim.light_color = Color(0.68, 0.80, 0.94)
+		rim.shadow_enabled = false
+		parent.add_child(rim)
+
+	var env_key := 4 + (2 if is_light else 0)
+	var env: Environment = _env_cache.get(env_key, null)
+	if env == null:
+		var sky_mat := ProceduralSkyMaterial.new()
+		# Calm late-afternoon martial tournament sky (crisp slate-azure zenith -> warm misty champagne horizon)
+		sky_mat.sky_top_color = Color(0.14, 0.28, 0.50)
+		sky_mat.sky_horizon_color = Color(0.76, 0.78, 0.80)
+		sky_mat.sky_curve = 0.19
+		sky_mat.ground_bottom_color = Color(0.20, 0.28, 0.42)
+		sky_mat.ground_horizon_color = Color(0.68, 0.72, 0.76)
+		sky_mat.sun_angle_max = 24.0
+		sky_mat.sun_curve = 0.16
+
+		var sky := Sky.new()
+		sky.sky_material = sky_mat
+
+		env = Environment.new()
+		env.background_mode = Environment.BG_SKY
+		env.sky = sky
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.ambient_light_color = Color(0.58, 0.66, 0.78)
+		env.ambient_light_sky_contribution = 0.72
+		env.ambient_light_energy = 0.50 if is_light else 0.42
+		env.tonemap_mode = Environment.TONE_MAPPER_ACES
+		env.tonemap_exposure = 0.90 if is_light else 0.92
+		env.fog_enabled = true
+		env.fog_light_color = Color(0.64, 0.72, 0.80)
+		env.fog_density = 0.0020
+		env.fog_aerial_perspective = 0.0 if is_light else 0.38
+		env.fog_sky_affect = 0.24
+
+		if not is_light:
+			env.ssao_enabled = true
+			env.ssao_radius = 1.0
+			env.ssao_intensity = 1.25
+			env.ssao_power = 1.5
+			env.ssao_detail = 0.5
+			env.glow_enabled = true
+			env.glow_hdr_threshold = 1.48
+			env.glow_intensity = 0.14
+			env.glow_bloom = 0.02
+			env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+			env.adjustment_enabled = true
+			env.adjustment_contrast = 1.03
+			env.adjustment_saturation = 0.98
+			env.adjustment_brightness = 1.0
+		else:
 			env.ssao_enabled = false
 			env.glow_enabled = false
 			env.adjustment_enabled = false
@@ -610,6 +716,331 @@ static func _build_rooftop_stage(parent: Node3D) -> void:
 	else:
 		_attach_merged_decor(parent, stage_key)
 
+static func _build_closed_arena(parent: Node3D) -> void:
+	var is_light := _is_lightweight_renderer()
+	var stage_key := "closed_gl" if is_light else "closed_fp"
+	var build_decor := not _merged_decor_cache.has(stage_key)
+
+	# Calm mid-value tournament slate-sandstone & martial bronze palette so every fighter & VFX pops!
+	var floor_mat := _get_closed_floor_shader_mat(0.0)
+	var outer_med_mat := _get_closed_floor_shader_mat(1.0)
+	var inner_med_mat := _get_closed_floor_shader_mat(2.0)
+	var wall_stone_mat := _get_pillar_shader_mat("closed_wall_stone", 0.0, 12.0, 0.14, 0.10, Color(0.50, 0.49, 0.46), Color(0.30, 0.30, 0.32))
+	var curb_stone_mat := _get_pillar_shader_mat("closed_curb_stone", 0.0, 10.0, 0.0, 0.04, Color(0.40, 0.42, 0.46), Color(0.24, 0.26, 0.30))
+	var col_fluted_mat := _get_pillar_shader_mat("closed_col_fluted", 0.76, 14.0, 0.24, 0.08, Color(0.57, 0.55, 0.50), Color(0.36, 0.35, 0.35))
+	var arch_stone_mat := _get_pillar_shader_mat("closed_arch_stone", 0.12, 10.0, 0.20, 0.06, Color(0.54, 0.52, 0.48), Color(0.34, 0.33, 0.34))
+	var dark_stone_mat := _get_cached_toon_mat("closed_dark_stone", Color(0.25, 0.26, 0.30), Color(0.35, 0.37, 0.43), 0.06)
+	var crowd_mat := _get_cached_toon_mat("closed_crowd_silhouette", Color(0.16, 0.18, 0.26), Color(0.24, 0.27, 0.36), 0.05)
+	var crowd_warm_mat := _get_cached_toon_mat("closed_crowd_warm", Color(0.23, 0.20, 0.23), Color(0.31, 0.28, 0.32), 0.05)
+	var gold_mat := _get_cached_metal_mat("col_gold", Color(0.74, 0.59, 0.28), 0.72, 0.32, Color(0.70, 0.56, 0.24), 0.03)
+	var bronze_mat := _get_cached_metal_mat("col_bronze", Color(0.48, 0.36, 0.22), 0.64, 0.40, Color(-1.0, 0.0, 0.0), 0.0)
+	var barrier_crystal_mat := _get_cached_glow_mat("closed_barrier_crystal", Color(0.30, 0.74, 0.90), 0.42)
+	var banner_indigo_mat := _get_banner_shader_mat(
+		"closed_banner_indigo",
+		Color(0.18, 0.28, 0.52),
+		Color(0.09, 0.13, 0.26),
+		Color(0.80, 0.65, 0.30),
+		Color(0.72, 0.82, 0.94),
+		0.070, 2.3, 5.2, 0.0
+	)
+	var banner_crimson_mat := _get_banner_shader_mat(
+		"banner_crimson_wind",
+		Color(0.52, 0.14, 0.16),
+		Color(0.26, 0.06, 0.09),
+		Color(0.78, 0.62, 0.28),
+		Color(0.86, 0.78, 0.60),
+		0.075, 2.5, 5.4, 0.0
+	)
+	var barrier_field_mat := _get_barrier_shader_mat(
+		"closed_south_barrier",
+		Color(0.28, 0.78, 0.94),
+		Color(0.92, 0.78, 0.42),
+		0.60,
+		CLOSED_HALF_X
+	)
+
+	# 1) Unobstructed 35m x 27m Tournament Floor (plus wider safety collider under all 4 walls!)
+	var floor_body := _create_static_box_mat(
+		parent,
+		"MainFloor",
+		Vector3(0.0, -0.75, 0.0),
+		Vector3(CLOSED_HALF_X * 2.0, 1.5, CLOSED_HALF_Z * 2.0),
+		floor_mat,
+		false
+	)
+	_add_box_collider(
+		floor_body,
+		Vector3.ZERO,
+		Vector3((CLOSED_HALF_X + CLOSED_WALL_THICKNESS) * 2.0, 1.5, (CLOSED_HALF_Z + CLOSED_WALL_THICKNESS) * 2.0)
+	)
+
+	# Central Martial Medallion (flush at top_y = 0.009 < 0.025, zero obstacle glare)
+	var cro := _create_visual_cylinder_mat(floor_body, "CenterRingOuter", Vector3(0.0, 0.753, 0.0), 6.60, 6.60, 0.006, outer_med_mat, 32)
+	cro.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var cri := _create_visual_cylinder_mat(floor_body, "CenterRingInner", Vector3(0.0, 0.756, 0.0), 4.45, 4.45, 0.006, inner_med_mat, 32)
+	cri.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# 2) Hermetic 4-Wall Invisible Physics Box (Thickness 4.0m >= 2.0m, Clear Height 26.0m above floor!)
+	# Overlapping 4m x 4m solid corners guarantee 0% Ring-Out and exact +/-X, +/-Z vertical normals for wall_splat.
+	var wall_t := CLOSED_WALL_THICKNESS
+	var wall_full_h := CLOSED_WALL_HEIGHT + 1.5 # y = -1.5 .. +26.0
+	var wall_cy := -1.5 + wall_full_h * 0.5
+	var span_x := (CLOSED_HALF_X + wall_t) * 2.0
+	var span_z := (CLOSED_HALF_Z + wall_t) * 2.0
+	_create_invisible_static_box(parent, "NorthClosedWall", Vector3(0.0, wall_cy, -CLOSED_HALF_Z - wall_t * 0.5), Vector3(span_x, wall_full_h, wall_t))
+	_create_invisible_static_box(parent, "SouthClosedWall", Vector3(0.0, wall_cy, CLOSED_HALF_Z + wall_t * 0.5), Vector3(span_x, wall_full_h, wall_t))
+	_create_invisible_static_box(parent, "WestClosedWall", Vector3(-CLOSED_HALF_X - wall_t * 0.5, wall_cy, 0.0), Vector3(wall_t, wall_full_h, span_z))
+	_create_invisible_static_box(parent, "EastClosedWall", Vector3(CLOSED_HALF_X + wall_t * 0.5, wall_cy, 0.0), Vector3(wall_t, wall_full_h, span_z))
+
+	# 3) Heavy Stone Arena Walls on North (-Z), West (-X), East (+X) — inner faces flush at +/-17.5 & -13.5!
+	# Only these 3 primary walls cast shadows (3 shadow meshes <= 6 budget).
+	var vis_wall_h := 4.8
+	var vis_wall_t := 1.6
+	var north_vis := _create_visual_box_mat(
+		parent,
+		"NorthWallVisual",
+		Vector3(0.0, vis_wall_h * 0.5, -CLOSED_HALF_Z - vis_wall_t * 0.5),
+		Vector3(CLOSED_HALF_X * 2.0 + vis_wall_t * 2.0, vis_wall_h, vis_wall_t),
+		wall_stone_mat
+	)
+	north_vis.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var west_vis := _create_visual_box_mat(
+		parent,
+		"WestWallVisual",
+		Vector3(-CLOSED_HALF_X - vis_wall_t * 0.5, vis_wall_h * 0.5, 0.0),
+		Vector3(vis_wall_t, vis_wall_h, CLOSED_HALF_Z * 2.0),
+		wall_stone_mat
+	)
+	west_vis.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var east_vis := _create_visual_box_mat(
+		parent,
+		"EastWallVisual",
+		Vector3(CLOSED_HALF_X + vis_wall_t * 0.5, vis_wall_h * 0.5, 0.0),
+		Vector3(vis_wall_t, vis_wall_h, CLOSED_HALF_Z * 2.0),
+		wall_stone_mat
+	)
+	east_vis.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+	# 4) South (+Z, Camera Side) Zero-Occlusion Boundary: Low 0.30m Stone Curb + 0.60m Translucent Barrier Ribbon!
+	var south_curb_h := 0.30
+	var south_curb := _create_visual_box_mat(
+		parent,
+		"SouthCurbVisual",
+		Vector3(0.0, south_curb_h * 0.5, CLOSED_HALF_Z + 0.45),
+		Vector3(CLOSED_HALF_X * 2.0 + 1.6, south_curb_h, 0.90),
+		curb_stone_mat
+	)
+	south_curb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var south_barrier := MeshInstance3D.new()
+	south_barrier.name = "SouthBarrierField"
+	south_barrier.position = Vector3(0.0, south_curb_h + 0.30, CLOSED_HALF_Z + 0.04)
+	south_barrier.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	south_barrier.mesh = _get_quad_mesh(Vector2(CLOSED_HALF_X * 2.0, 0.60))
+	south_barrier.material_override = barrier_field_mat
+	parent.add_child(south_barrier)
+
+	# 5) Merged Static Tournament Architecture (Pilasters, Grand Gate, Banners, Stepped Grandstands & Crowd!)
+	if build_decor:
+		# Floor medallion rings + flush wall-bounce boundary frame strips on the ground
+		var c_gold_outer := _create_visual_torus_mat(floor_body, "ClosedMedallionOuter", Vector3(0.0, 0.759, 0.0), 6.46, 6.66, gold_mat)
+		c_gold_outer.scale = Vector3(1.0, 0.12, 1.0)
+		var c_jade_mid := _create_visual_torus_mat(floor_body, "ClosedMedallionMid", Vector3(0.0, 0.760, 0.0), 4.36, 4.50, barrier_crystal_mat)
+		c_jade_mid.scale = Vector3(1.0, 0.10, 1.0)
+		var c_gold_inner := _create_visual_torus_mat(floor_body, "ClosedMedallionInner", Vector3(0.0, 0.761, 0.0), 2.10, 2.24, gold_mat)
+		c_gold_inner.scale = Vector3(1.0, 0.12, 1.0)
+
+		var inset := 0.32
+		var strip_w := 0.22
+		var strip_y := 0.754
+		_create_visual_box_mat(floor_body, "BoundStripN", Vector3(0.0, strip_y, -CLOSED_HALF_Z + inset), Vector3(CLOSED_HALF_X * 2.0 - inset * 2.0, 0.008, strip_w), gold_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_create_visual_box_mat(floor_body, "BoundStripS", Vector3(0.0, strip_y, CLOSED_HALF_Z - 0.26), Vector3(CLOSED_HALF_X * 2.0 - inset * 2.0, 0.008, 0.16), barrier_crystal_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_create_visual_box_mat(floor_body, "BoundStripW", Vector3(-CLOSED_HALF_X + inset, strip_y, 0.0), Vector3(strip_w, 0.008, CLOSED_HALF_Z * 2.0 - inset * 2.0), gold_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_create_visual_box_mat(floor_body, "BoundStripE", Vector3(CLOSED_HALF_X - inset, strip_y, 0.0), Vector3(strip_w, 0.008, CLOSED_HALF_Z * 2.0 - inset * 2.0), gold_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+		# Heavy molded stone cornices, gold trim frieze & cerulean barrier energy conduits on N/W/E walls
+		var nw_z := -CLOSED_HALF_Z - vis_wall_t * 0.5
+		_create_visual_box_mat(parent, "NorthCornice", Vector3(0.0, vis_wall_h + 0.14, nw_z + 0.06), Vector3(CLOSED_HALF_X * 2.0 + vis_wall_t * 2.0 + 0.35, 0.28, vis_wall_t + 0.36), arch_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_create_visual_box_mat(parent, "NorthBaseKick", Vector3(0.0, 0.22, -CLOSED_HALF_Z - 0.04), Vector3(CLOSED_HALF_X * 2.0, 0.44, 0.10), dark_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_create_visual_box_mat(parent, "NorthGoldBand", Vector3(0.0, vis_wall_h - 0.32, -CLOSED_HALF_Z - 0.02), Vector3(CLOSED_HALF_X * 2.0, 0.14, 0.08), gold_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_create_visual_box_mat(parent, "NorthBarrierRail", Vector3(0.0, vis_wall_h - 0.10, -CLOSED_HALF_Z - 0.02), Vector3(CLOSED_HALF_X * 2.0, 0.09, 0.08), barrier_crystal_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_create_visual_box_mat(parent, "NorthMidBelt", Vector3(0.0, 2.40, -CLOSED_HALF_Z - 0.04), Vector3(CLOSED_HALF_X * 2.0, 0.20, 0.10), arch_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+		# Flush masonry wall bay reliefs & stone pilasters along North inner wall face
+		for nbx in [-14.8, -8.8, 8.8, 14.8]:
+			_create_visual_box_mat(parent, "NorthBayFrame_%d" % int(nbx * 10), Vector3(nbx, 2.35, -CLOSED_HALF_Z - 0.03), Vector3(3.8, 2.90, 0.08), dark_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_create_visual_box_mat(parent, "NorthBayInner_%d" % int(nbx * 10), Vector3(nbx, 2.35, -CLOSED_HALF_Z - 0.015), Vector3(3.35, 2.45, 0.06), wall_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+		for side_sign in [-1.0, 1.0]:
+			var s_tag := "West" if side_sign < 0.0 else "East"
+			var wx: float = side_sign * (CLOSED_HALF_X + vis_wall_t * 0.5)
+			var inner_x: float = side_sign * (CLOSED_HALF_X + 0.02)
+			# Stop side cornice cleanly 6cm north of South edge so zero opaque vertex crosses z = +13.5!
+			_create_visual_box_mat(parent, "%sCornice" % s_tag, Vector3(wx - side_sign * 0.06, vis_wall_h + 0.14, -0.06), Vector3(vis_wall_t + 0.36, 0.28, CLOSED_HALF_Z * 2.0 - 0.12), arch_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_create_visual_box_mat(parent, "%sBaseKick" % s_tag, Vector3(side_sign * (CLOSED_HALF_X + 0.04), 0.22, 0.0), Vector3(0.10, 0.44, CLOSED_HALF_Z * 2.0), dark_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_create_visual_box_mat(parent, "%sGoldBand" % s_tag, Vector3(inner_x, vis_wall_h - 0.32, 0.0), Vector3(0.08, 0.14, CLOSED_HALF_Z * 2.0), gold_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_create_visual_box_mat(parent, "%sBarrierRail" % s_tag, Vector3(inner_x, vis_wall_h - 0.10, 0.0), Vector3(0.08, 0.09, CLOSED_HALF_Z * 2.0), barrier_crystal_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_create_visual_box_mat(parent, "%sMidBelt" % s_tag, Vector3(side_sign * (CLOSED_HALF_X + 0.04), 2.40, 0.0), Vector3(0.10, 0.20, CLOSED_HALF_Z * 2.0), arch_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for sbz in [-10.1, -3.35, 3.35, 10.1]:
+				_create_visual_box_mat(parent, "%sBayFrame_%d" % [s_tag, int(sbz * 10)], Vector3(side_sign * (CLOSED_HALF_X + 0.03), 2.35, sbz), Vector3(0.08, 2.90, 4.2), dark_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				_create_visual_box_mat(parent, "%sBayInner_%d" % [s_tag, int(sbz * 10)], Vector3(side_sign * (CLOSED_HALF_X + 0.015), 2.35, sbz), Vector3(0.06, 2.45, 3.75), wall_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+		# Sculpted Wall Pilasters & Upper Parapet Colonnade + Barrier Emitter Crystals along N/W/E walls!
+		var pillar_shard := _get_cached_shard("closed_pillar_shard", 1.15, 0.28, 6, 0.34)
+		var north_pil_xs: Array[float] = [-17.95, -11.8, -5.8, 5.8, 11.8, 17.95]
+		for px in north_pil_xs:
+			var is_gate_pair := absf(absf(px) - 5.8) < 0.3
+			if is_gate_pair:
+				_build_fluted_column(parent, "ClosedNorthCol_%d" % int(px * 10), Vector3(px, 0.0, -CLOSED_HALF_Z - 0.55), 6.5, 0.54, false, true, col_fluted_mat, arch_stone_mat, gold_mat, barrier_crystal_mat)
+			else:
+				# Carved flush vertical buttress pier on lower wall + rising fluted parapet pillar atop cornice!
+				_create_visual_box_mat(parent, "ClosedNorthPier_%d" % int(px * 10), Vector3(px, vis_wall_h * 0.5, -CLOSED_HALF_Z - 0.20), Vector3(1.05, vis_wall_h + 0.08, 0.44), arch_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				_build_fluted_column(parent, "ClosedNorthTopCol_%d" % int(px * 10), Vector3(px, vis_wall_h + 0.14, -CLOSED_HALF_Z - 0.65), 2.05, 0.40, false, true, col_fluted_mat, arch_stone_mat, gold_mat, barrier_crystal_mat)
+
+		# Grand North Triumphal Tournament Gate Arch + Golden Crest Plaque + Fluttering Banners
+		_build_stone_arch(parent, "ClosedNorthGateArch", -5.8, 5.8, -CLOSED_HALF_Z - 0.55, 6.25, 3.15, 0.44, arch_stone_mat, gold_mat, 0.0)
+		_create_visual_box_mat(parent, "NorthCrestBack", Vector3(0.0, 2.75, -CLOSED_HALF_Z - 0.06), Vector3(3.10, 1.85, 0.14), dark_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_create_visual_box_mat(parent, "NorthCrestFrame", Vector3(0.0, 2.75, -CLOSED_HALF_Z - 0.04), Vector3(2.80, 1.55, 0.12), gold_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_create_visual_box_mat(parent, "NorthCrestInlay", Vector3(0.0, 2.75, -CLOSED_HALF_Z - 0.02), Vector3(2.35, 1.15, 0.10), wall_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var crest_diamond := _create_visual_box_mat(parent, "NorthCrestCore", Vector3(0.0, 2.75, -CLOSED_HALF_Z - 0.01), Vector3(0.72, 0.72, 0.09), barrier_crystal_mat)
+		crest_diamond.rotation_degrees = Vector3(0.0, 0.0, 45.0)
+		crest_diamond.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+		for bx in [-14.8, -8.8, 8.8, 14.8]:
+			_build_tournament_banner(parent, "ClosedNorthBanner_%d" % int(bx * 10), Vector3(bx, 4.45, -CLOSED_HALF_Z - 0.02), 1.18, 2.55, 0.0, banner_indigo_mat, gold_mat)
+		for bx_g in [-5.8, 5.8]:
+			_build_tournament_banner(parent, "ClosedGateBanner_%d" % int(bx_g * 10), Vector3(bx_g, 5.85, -CLOSED_HALF_Z - 0.02), 1.02, 2.75, 0.0, banner_crimson_mat, gold_mat)
+
+		for side_sign in [-1.0, 1.0]:
+			var s_tag := "West" if side_sign < 0.0 else "East"
+			var col_x: float = side_sign * (CLOSED_HALF_X + 0.65)
+			for pz in [-6.75, 0.0, 6.75]:
+				_create_visual_box_mat(parent, "Closed%sPier_%d" % [s_tag, int(pz * 10)], Vector3(side_sign * (CLOSED_HALF_X + 0.20), vis_wall_h * 0.5, pz), Vector3(0.44, vis_wall_h + 0.08, 1.05), arch_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				_build_fluted_column(parent, "Closed%sCol_%d" % [s_tag, int(pz * 10)], Vector3(col_x, vis_wall_h + 0.14, pz), 1.95, 0.40, false, true, col_fluted_mat, arch_stone_mat, gold_mat, barrier_crystal_mat)
+			for bz in [-10.1, -3.35, 3.35, 10.1]:
+				var b_yaw: float = 90.0 if side_sign < 0.0 else -90.0
+				_build_tournament_banner(parent, "Closed%sBanner_%d" % [s_tag, int(bz * 10)], Vector3(side_sign * (CLOSED_HALF_X + 0.02), 4.45, bz), 1.12, 2.45, b_yaw, banner_indigo_mat, gold_mat)
+
+		# South Low Curb Trim + Compact SW/SE Corner Barrier Emitter Pylons (strictly outside |x| <= 17.5!)
+		_create_visual_box_mat(parent, "SouthCurbGoldLip", Vector3(0.0, south_curb_h + 0.008, CLOSED_HALF_Z + 0.16), Vector3(CLOSED_HALF_X * 2.0 + 0.2, 0.016, 0.12), gold_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for sx in [-1.0, 1.0]:
+			var tag := "SW" if sx < 0.0 else "SE"
+			var px: float = sx * (CLOSED_HALF_X + 0.65)
+			var pz: float = CLOSED_HALF_Z + 0.45
+			_create_visual_box_mat(parent, "Closed%sPylonBase" % tag, Vector3(px, 0.36, pz), Vector3(1.15, 0.72, 1.15), arch_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_create_visual_box_mat(parent, "Closed%sPylonCap" % tag, Vector3(px, 0.78, pz), Vector3(0.88, 0.14, 0.88), gold_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			MB.add_mesh(parent, pillar_shard, barrier_crystal_mat, Vector3(px, 0.88, pz), Vector3(0.0, 20.0, 0.0), Vector3(0.75, 0.70, 0.75))
+
+		# 6) Stepped Amphitheater Grandstands & Organic 2-Tone Spectator Silhouettes behind N/W/E walls (ZERO ceiling/roof!)
+		var tier_defs: Array[Dictionary] = [
+			{"off": 2.8, "y": 5.25, "h": 1.30, "d": 2.4},
+			{"off": 5.2, "y": 6.55, "h": 1.30, "d": 2.4},
+			{"off": 7.6, "y": 7.85, "h": 1.40, "d": 2.6},
+		]
+		var crowd_rng := RandomNumberGenerator.new()
+		crowd_rng.seed = 20261203
+		for ti in tier_defs.size():
+			var td: Dictionary = tier_defs[ti]
+			var off: float = float(td["off"])
+			var ty: float = float(td["y"])
+			var th: float = float(td["h"])
+			var td_w: float = float(td["d"])
+			var tier_mat: Material = dark_stone_mat if (ti % 2 == 0) else wall_stone_mat
+			var north_len: float = (CLOSED_HALF_X + vis_wall_t + off + td_w * 0.5) * 2.0
+			var side_len: float = CLOSED_HALF_Z * 2.0 + vis_wall_t + off
+
+			# North Grandstand Tier + Aisle Stair Dividers
+			var nz: float = -CLOSED_HALF_Z - vis_wall_t - off + td_w * 0.5
+			_create_visual_box_mat(parent, "NorthTier_%d" % ti, Vector3(0.0, ty - th * 0.5, nz), Vector3(north_len, th, td_w), tier_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_create_visual_box_mat(parent, "NorthTierLip_%d" % ti, Vector3(0.0, ty + 0.04, nz + td_w * 0.5 - 0.14), Vector3(north_len, 0.12, 0.28), arch_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for aisle_x in [-9.2, 0.0, 9.2]:
+				_create_visual_box_mat(parent, "NorthAisle_%d_%d" % [ti, int(aisle_x)], Vector3(aisle_x, ty + 0.06, nz), Vector3(1.55, 0.14, td_w), arch_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+			# West & East Grandstand Tiers
+			for side_sign in [-1.0, 1.0]:
+				var s_tag := "West" if side_sign < 0.0 else "East"
+				var sx_pos: float = side_sign * (CLOSED_HALF_X + vis_wall_t + off - td_w * 0.5)
+				var side_cz: float = -(vis_wall_t + off) * 0.5
+				_create_visual_box_mat(parent, "%sTier_%d" % [s_tag, ti], Vector3(sx_pos, ty - th * 0.5, side_cz), Vector3(td_w, th, side_len), tier_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				_create_visual_box_mat(parent, "%sTierLip_%d" % [s_tag, ti], Vector3(sx_pos - side_sign * (td_w * 0.5 - 0.14), ty + 0.04, side_cz), Vector3(0.28, 0.12, side_len), arch_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+			# Organic 2-Tone Anime Spectator Silhouettes (varied heights/shoulders/leans, aisle gaps!)
+			var crowd_step := 2.15 if is_light else 1.48
+			var n_count := int(floor((CLOSED_HALF_X * 2.0 + 4.0) / crowd_step))
+			for ci in n_count:
+				var cx: float = -(CLOSED_HALF_X + 2.0) + float(ci) * crowd_step + crowd_rng.randf_range(-0.26, 0.26)
+				if absf(cx) < 1.15 or absf(absf(cx) - 9.2) < 1.05 or crowd_rng.randf() < 0.20:
+					continue
+				var ch_h: float = crowd_rng.randf_range(0.70, 1.06)
+				var sh_w: float = crowd_rng.randf_range(0.46, 0.64)
+				var cmat: Material = crowd_mat if crowd_rng.randf() < 0.60 else crowd_warm_mat
+				var lean_z: float = crowd_rng.randf_range(-9.0, 9.0)
+				var torso := _create_visual_box_mat(parent, "CrowdNT_%d_%d" % [ti, ci], Vector3(cx, ty + ch_h * 0.42, nz + crowd_rng.randf_range(-0.22, 0.22)), Vector3(sh_w, ch_h * 0.68, 0.34), cmat)
+				torso.rotation_degrees = Vector3(0.0, crowd_rng.randf_range(-14.0, 14.0), lean_z)
+				torso.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var head := _create_visual_sphere_mat(parent, "CrowdNH_%d_%d" % [ti, ci], Vector3(cx, ty + ch_h * 0.88, torso.position.z), crowd_rng.randf_range(0.18, 0.22), cmat)
+				head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+			var s_count := int(floor((CLOSED_HALF_Z * 2.0 - 2.0) / crowd_step))
+			for side_sign in [-1.0, 1.0]:
+				var sx_crowd: float = side_sign * (CLOSED_HALF_X + vis_wall_t + off - td_w * 0.5)
+				for ci in s_count:
+					var cz: float = -(CLOSED_HALF_Z - 1.0) + float(ci) * crowd_step + crowd_rng.randf_range(-0.26, 0.26)
+					if absf(cz) < 1.05 or crowd_rng.randf() < 0.24:
+						continue
+					var ch_h: float = crowd_rng.randf_range(0.70, 1.04)
+					var sh_w: float = crowd_rng.randf_range(0.46, 0.62)
+					var cmat: Material = crowd_mat if crowd_rng.randf() < 0.60 else crowd_warm_mat
+					var torso := _create_visual_box_mat(parent, "CrowdST_%d_%d_%d" % [int(side_sign + 2), ti, ci], Vector3(sx_crowd + crowd_rng.randf_range(-0.22, 0.22), ty + ch_h * 0.42, cz), Vector3(0.34, ch_h * 0.68, sh_w), cmat)
+					torso.rotation_degrees = Vector3(crowd_rng.randf_range(-8.0, 8.0), crowd_rng.randf_range(-14.0, 14.0), 0.0)
+					torso.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					var head := _create_visual_sphere_mat(parent, "CrowdSH_%d_%d_%d" % [int(side_sign + 2), ti, ci], Vector3(torso.position.x, ty + ch_h * 0.88, cz), crowd_rng.randf_range(0.18, 0.22), cmat)
+					head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+		# Outer Stadium Back Parapet Wall + Tall Open-Air Flagpoles (North, West, East)
+		var back_off := 9.2
+		var back_h := 2.4
+		var back_y := 7.85 + back_h * 0.5
+		var back_n_len := (CLOSED_HALF_X + vis_wall_t + back_off) * 2.0
+		_create_visual_box_mat(parent, "StadiumBackN", Vector3(0.0, back_y, -CLOSED_HALF_Z - vis_wall_t - back_off), Vector3(back_n_len, back_h, 1.2), wall_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for side_sign in [-1.0, 1.0]:
+			var s_tag := "West" if side_sign < 0.0 else "East"
+			var bx_out: float = side_sign * (CLOSED_HALF_X + vis_wall_t + back_off)
+			var back_s_len := CLOSED_HALF_Z * 2.0 + vis_wall_t + back_off
+			_create_visual_box_mat(parent, "StadiumBack%s" % s_tag, Vector3(bx_out, back_y, -(vis_wall_t + back_off) * 0.5), Vector3(1.2, back_h, back_s_len), wall_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+		# Open-air stadium flagpoles crowning the back rim (sky stays 100% open!)
+		var pole_top_y := 7.85 + back_h
+		for fx in [-21.0, -10.5, 0.0, 10.5, 21.0]:
+			var fz := -CLOSED_HALF_Z - vis_wall_t - back_off
+			_create_visual_cylinder_mat(parent, "RimPoleN_%d" % int(fx), Vector3(fx, pole_top_y + 2.4, fz), 0.07, 0.11, 4.8, bronze_mat, 8).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_create_visual_sphere_mat(parent, "RimFinialN_%d" % int(fx), Vector3(fx, pole_top_y + 4.9, fz), 0.22, gold_mat)
+			_build_tournament_banner(parent, "RimFlagN_%d" % int(fx), Vector3(fx, pole_top_y + 4.3, fz + 0.18), 0.95, 2.35, 0.0, banner_crimson_mat if absf(fx) < 1.0 else banner_indigo_mat, gold_mat)
+
+		# Grounded Lower Citadel Terrace Skirt & Stepped Stone South Promenade (all strictly below y = 0.0!)
+		_create_visual_box_mat(parent, "ClosedOuterPlinth", Vector3(0.0, -2.6, -2.5), Vector3(CLOSED_HALF_X * 2.0 + 26.0, 3.6, CLOSED_HALF_Z * 2.0 + 28.0), dark_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_create_visual_box_mat(parent, "SouthPromenadeStep1", Vector3(0.0, -0.22, CLOSED_HALF_Z + 2.35), Vector3(CLOSED_HALF_X * 2.0 + 12.0, 0.44, 3.0), curb_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_create_visual_box_mat(parent, "SouthPromenadeStep2", Vector3(0.0, -0.62, CLOSED_HALF_Z + 5.8), Vector3(CLOSED_HALF_X * 2.0 + 16.0, 0.56, 4.8), wall_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_create_visual_box_mat(parent, "SouthPromenadeTrim", Vector3(0.0, -0.01, CLOSED_HALF_Z + 3.72), Vector3(CLOSED_HALF_X * 2.0 + 11.4, 0.04, 0.18), bronze_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_create_visual_box_mat(parent, "SouthOuterTerrace", Vector3(0.0, -1.10, CLOSED_HALF_Z + 12.5), Vector3(CLOSED_HALF_X * 2.0 + 22.0, 0.90, 12.0), dark_stone_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Calm Distant Cloud-Sea far below the elevated martial citadel
+	var cloud_closed_mat := _get_cloud_shader_mat(
+		"closed_cloud_sea_" + ("gl" if is_light else "fp"),
+		Color(0.90, 0.87, 0.82),
+		Color(0.70, 0.77, 0.85),
+		Color(0.38, 0.49, 0.66),
+		Color(0.60, 0.69, 0.78),
+		0.032, 4.0, 0.62 if is_light else 0.56, 0.78, 190.0, Vector2(0.85, 0.28),
+		0.0, Color(0.32, 0.54, 0.68), 1.0 if is_light else 0.0
+	)
+	_create_visual_plane(parent, "CloudSeaUpper", Vector3(0.0, -14.5, 4.0), Vector2(360.0, 360.0), cloud_closed_mat)
+
+	if build_decor:
+		_merge_and_cache_decor(parent, stage_key)
+	else:
+		_attach_merged_decor(parent, stage_key)
+
 # ==============================================================================
 # SCULPTED ANIME ARCHITECTURE BUILDERS (Columns, Curved Arches, Banners, Daises, Islands)
 # ==============================================================================
@@ -1009,6 +1440,54 @@ static func _get_floor_shader_mat(stage_mode: float, half_x: float, half_z: floa
 	_mat_cache[key] = m
 	return m
 
+static func _get_closed_floor_shader_mat(medallion_tier: float = 0.0) -> ShaderMaterial:
+	var key := "closed_floor_sh_%.1f" % medallion_tier
+	var cached: ShaderMaterial = _mat_cache.get(key, null)
+	if cached != null:
+		return cached
+	var m := ShaderMaterial.new()
+	m.shader = FLOOR_SHADER
+	m.set_shader_parameter("stage_mode", 0.0)
+	m.set_shader_parameter("medallion_tier", medallion_tier)
+	# Push cliff-danger trim beyond enclosed wall bounds so 0% ring-out floor shows zero danger chevrons!
+	m.set_shader_parameter("half_x", CLOSED_HALF_X + 5.0)
+	m.set_shader_parameter("half_z", CLOSED_HALF_Z + 5.0)
+	m.set_shader_parameter("stone_light", Color(0.49, 0.51, 0.54))
+	m.set_shader_parameter("stone_mid", Color(0.39, 0.41, 0.45))
+	m.set_shader_parameter("stone_warm", Color(0.44, 0.45, 0.47))
+	m.set_shader_parameter("mortar_color", Color(0.16, 0.18, 0.21))
+	m.set_shader_parameter("gold_inlay", Color(0.74, 0.60, 0.28))
+	m.set_shader_parameter("bronze_inlay", Color(0.36, 0.52, 0.58))
+	var stone_alb := _load_optional_tex("res://assets/textures/arena/colosseum_stone_albedo.png")
+	if stone_alb != null:
+		m.set_shader_parameter("stone_albedo_tex", stone_alb)
+		m.set_shader_parameter("use_stone_albedo_tex", 1.0)
+	var stone_nrm := _load_optional_tex("res://assets/textures/arena/colosseum_stone_normal.png")
+	if stone_nrm != null:
+		m.set_shader_parameter("stone_normal_tex", stone_nrm)
+		m.set_shader_parameter("use_stone_normal_tex", 1.0)
+	_mat_cache[key] = m
+	return m
+
+static func _get_barrier_shader_mat(
+	key: String,
+	barrier_col: Color,
+	accent_col: Color,
+	band_h: float,
+	half_span: float
+) -> ShaderMaterial:
+	var cached: ShaderMaterial = _mat_cache.get(key, null)
+	if cached != null:
+		return cached
+	var m := ShaderMaterial.new()
+	m.shader = BARRIER_SHADER
+	m.set_shader_parameter("barrier_color", barrier_col)
+	m.set_shader_parameter("accent_color", accent_col)
+	m.set_shader_parameter("band_height", band_h)
+	m.set_shader_parameter("half_span", half_span)
+	_mat_cache[key] = m
+	return m
+
 static func _get_rooftop_structure_shader_mat(
 	key: String,
 	light_col: Color,
@@ -1302,6 +1781,15 @@ static func _get_plane_mesh(size: Vector2) -> PlaneMesh:
 		_mesh_cache[key] = pm
 	return pm
 
+static func _get_quad_mesh(size: Vector2) -> QuadMesh:
+	var key := "quad:%.3f:%.3f" % [size.x, size.y]
+	var qm: QuadMesh = _mesh_cache.get(key, null)
+	if qm == null:
+		qm = QuadMesh.new()
+		qm.size = size
+		_mesh_cache[key] = qm
+	return qm
+
 static func _get_cyl_mesh(top_r: float, bot_r: float, height: float, radial_segs: int) -> CylinderMesh:
 	var key := "cyl:%.3f:%.3f:%.3f:%d" % [top_r, bot_r, height, radial_segs]
 	var cm: CylinderMesh = _mesh_cache.get(key, null)
@@ -1353,6 +1841,16 @@ static func _add_box_collider(body: StaticBody3D, local_pos: Vector3, size: Vect
 	col.position = local_pos
 	col.shape = _get_box_shape(size)
 	body.add_child(col)
+
+static func _create_invisible_static_box(parent: Node3D, node_name: String, pos: Vector3, size: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = node_name
+	body.position = pos
+	var col := CollisionShape3D.new()
+	col.shape = _get_box_shape(size)
+	body.add_child(col)
+	parent.add_child(body)
+	return body
 
 static func _create_static_box_mat(parent: Node3D, node_name: String, pos: Vector3, size: Vector3, mat: Material, cast_shadow_on: bool = true) -> StaticBody3D:
 	var body := StaticBody3D.new()
@@ -1419,6 +1917,8 @@ static func _is_protected_node_name(n_name: String) -> bool:
 		or n_name == "CloudSeaLower"
 		or n_name == "LowerNeonCityGrid"
 		or n_name == "SunsetCloudMist"
+		or n_name == "SouthCurbVisual"
+		or n_name == "SouthBarrierField"
 		or n_name.begins_with("SkyIslandTop_")
 	)
 
@@ -1528,6 +2028,8 @@ static func _attach_merged_decor(parent: Node3D, stage_key: String) -> void:
 		parent.add_child(mi)
 
 static func is_position_near_open_edge(pos: Vector3, margin: float = 2.0) -> bool:
+	if current_stage == StageId.CLOSED_ARENA:
+		return pos.y < -0.5
 	if current_stage == StageId.ROOFTOP_RING:
 		if absf(pos.x) >= ROOFTOP_HALF_X - margin or absf(pos.z) >= ROOFTOP_HALF_Z - margin:
 			return true

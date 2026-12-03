@@ -132,7 +132,7 @@ runner는 예상 suite/case가 모두 돌아왔는지, suite별 성공 마커·e
 
 ## 8. 이번 감사 산출물 위치
 
-사용자에게 전달한 보존본: `C:\Users\wjdgu\Documents\Codex\2026-12-03\a\outputs\emped-motion-review\`.
+사용자에게 전달한 보존본: `~\Documents\Codex\2026-12-03\a\outputs\emped-motion-review\`.
 
 - `review.md`: 이 문서 사본.
 - `body-reaction-sheet.png`: 현재 기본 체형 경로의 분리 리그 GPU 증거.

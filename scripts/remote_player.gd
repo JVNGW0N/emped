@@ -197,6 +197,8 @@ func apply_remote_input(pkt: Dictionary) -> void:
 	_rem_dash_held = bool(pkt.get("dash", false))
 	_rem_guard_held = bool(pkt.get("guard", false))
 	_rem_aim_held = bool(pkt.get("aim", false))
+	if active_emote_id != "" and not active_emote_is_victory and (_rem_move.length_squared() > 0.01 or _rem_dash_held or _rem_guard_held or _rem_aim_held):
+		cancel_emote(false)
 
 	if pkt.has("fx") and pkt.has("fz") and state in [State.IDLE, State.MOVE, State.AIMING]:
 		var cf := Vector3(float(pkt.get("fx", 0.0)), 0.0, float(pkt.get("fz", 0.0)))
@@ -536,7 +538,7 @@ func _sample_puppet_timeline(render_ts: float) -> Dictionary:
 	var last_e: Dictionary = _puppet_snap_buf[n - 1]
 	var last_ts := float(last_e["ts"])
 	if render_ts >= last_ts:
-		var stationary := is_dead_or_respawning or (state in [State.IDLE, State.GUARD, State.DEAD, State.DOWNED, State.AIMING])
+		var stationary := is_dead_or_respawning or active_emote_id != "" or (state in [State.IDLE, State.GUARD, State.DEAD, State.DOWNED, State.AIMING])
 		var out_pos: Vector3 = last_e["pos"]
 		if not stationary and _puppet_est_vel.length_squared() > 0.04:
 			var over_sec := minf((render_ts - last_ts) / 1000.0, PUPPET_MAX_EXTRAP_MS / 1000.0)

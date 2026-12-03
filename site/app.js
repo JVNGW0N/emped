@@ -1,5 +1,5 @@
 /* ==========================================================================
-   EMPED STUDIO — Live Office Floorplan, Inspector & Editorial Gallery App
+   BioForge — HeroCraft Live Office Floorplan, Inspector & Editorial Gallery
    ========================================================================== */
 
 (() => {
@@ -68,7 +68,7 @@
 
   // Fallback used ONLY when opened directly via file:// protocol where fetch() is blocked by browser CORS.
   const FALLBACK_STUDIO_DATA = {
-    "studio_name": "EMPED STUDIO",
+    "studio_name": "BioForge",
     "sprint": "Sprint 42",
     "version": "v0.42.0-w12b",
     "qa_status": "16/16 QA",
@@ -78,17 +78,17 @@
     "repo_url": "https://github.com/emped-team/emped",
     "mirror_urls": [
       {
-        "label": "Official (emped-team)",
+        "label": "Official (HeroCraft Live)",
         "url": "https://emped-team.github.io/emped/",
         "note": "Primary GitHub Pages WebGL2"
       },
       {
-        "label": "Mirror 1 (emped-play)",
+        "label": "Mirror 1 (Backup Server A)",
         "url": "https://ljh-9809.github.io/emped-play/",
         "note": "Secondary Mirror"
       },
       {
-        "label": "Mirror 2 (JVNGW0N)",
+        "label": "Mirror 2 (Backup Server B)",
         "url": "https://jvngw0n.github.io/emped/",
         "note": "Co-Founder Mirror"
       }
@@ -230,8 +230,8 @@
           "실시간 공유 REST API 기반 [공동창업자 아이디어 제출함] & 60fps 웹 트레일러 운영"
         ],
         "owned_files": [
-          ".agents/rules/emped_studio_director.md",
-          "docs/STUDIO_HANDOFF.md"
+          "docs/STUDIO_HANDOFF.md",
+          "docs/design/ANTI_AI_SLOP_DESIGN_SYSTEM.md"
         ],
         "speech_bubble": "제16부서 색감·룩뎁팀과 외부 자문 AX Team 합류! 이제 손채색 셀화 색감까지 완성형으로 올라왔습니다.",
         "desk_coord": {
@@ -530,7 +530,7 @@
         "current_task": "무파괴 +0→+10 천장 강화 & PVE 토벌 연계 커스텀 파츠/스킬 해금 저장 훅 구축 (PVP 1.0× 공정 스탯 준수)",
         "recent_deliverables": [
           "파괴·하락 0% 장인의 기운 100% 천장 확정 강화 & PVP 1.0× Fair Play 평준화",
-          "IndexedDB / Windows user://emped_profile.json 영구 세이브",
+          "IndexedDB / 데스크톱 로컬 프로필 영구 세이브",
           "상업화 커스텀 파츠·SkillRegistry 스킬 해금 인벤토리 훅 연동 중"
         ],
         "owned_files": [
@@ -618,14 +618,13 @@
         "status": "shipped",
         "current_task": "오리지널 영웅 톤앤매너 기반 3단계 개발일지 · NotebookLM 7분19초 쇼케이스 & 2인 실사 릴스 파이프라인 준비 완료",
         "recent_deliverables": [
-          "NotebookLM 한국어 홍보 동영상 'EMPED 3D 액션 아레나 쇼케이스'(7:19 · 720p) 제작",
+          "NotebookLM 한국어 홍보 동영상 'HeroCraft 3D 액션 아레나 쇼케이스'(7:19 · 720p) 제작",
           "커뮤니티 무링크 개발일지 1~3화 & 2인 공동창업자 실사 릴스 5편 대본 완성",
           "CEO 지식 도우미 '오늘의 한줌' 블로그/카드뉴스/30초 릴스 원소스 연계"
         ],
         "owned_files": [
           "docs/marketing/COMMUNITY_PR_PLAYBOOK.md",
           "docs/marketing/DEVLOG_EPISODES_DRAFT.md",
-          "docs/marketing/EMPED_PROMO_NOTEBOOKLM_SOURCE.md",
           "docs/marketing/NOTEBOOKLM_VIDEO_GUIDE.md"
         ],
         "speech_bubble": "'당신이 원하는 영웅으로' 브랜드 메시지에 맞춰 쇼케이스·릴스 공개 준비 끝났습니다!",
@@ -712,8 +711,8 @@
         "current_task": "Godot --write-movie 60fps Forward+ 캡처 + 웹 스트리밍 최적화 7.8MB 16:9 트레일러 홈페이지 탑재 완료",
         "recent_deliverables": [
           "3씬 실전 전투 디렉팅(4인 스쿼드 태그 → 2.5× 레이드 보스 브레이크 → 아레나 링아웃)",
-          "1280×720 60fps 웹 스트리밍 MP4(emped_trailer_web.mp4 · 7.8MB) & 10s 포스터 JPG 추출",
-          "tools/.gdignore + C:\\dev\\emped_videos\\ 리포 외부 격리 및 키프레임 6종 눈검수 통과"
+          "1280×720 60fps 웹 스트리밍 MP4(7.8MB) & 10s 포스터 JPG 추출",
+          "tools/.gdignore 리포 외부 대용량 영상 격리 및 키프레임 6종 눈검수 통과"
         ],
         "owned_files": [
           "tools/capture_gameplay_video.gd",
@@ -2216,11 +2215,11 @@
 
     const syncControls = () => {
       if (playBtn) {
-        playBtn.textContent = video.paused ? '▶ 재생' : '⏸ 일시정지';
+        playBtn.textContent = video.paused ? '재생' : '일시정지';
       }
       if (muteBtn) {
         const muted = video.muted;
-        muteBtn.textContent = muted ? '🔊 음소거 해제' : '🔇 음소거';
+        muteBtn.textContent = muted ? '음소거 해제' : '음소거';
         muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
         muteBtn.classList.toggle('is-muted', muted);
         muteBtn.classList.toggle('is-unmuted', !muted);
@@ -2294,17 +2293,18 @@
 
     const apiEndpoint = `${apiBase}/api/ideas`;
     if (apiCopyBtn) {
-      apiCopyBtn.textContent = `API: GET ${apiEndpoint}`;
+      apiCopyBtn.textContent = 'API 주소 복사 (GET /api/ideas)';
+      apiCopyBtn.title = `직통 JSON API 복사: ${apiEndpoint}`;
     }
     if (bannerEl) {
       bannerEl.innerHTML = '';
       const span = document.createElement('span');
-      span.appendChild(document.createTextNode('총괄디렉터 직통: '));
+      span.appendChild(document.createTextNode('총괄디렉터 직통 JSON API 연동 ('));
       const code = document.createElement('code');
-      code.textContent = `GET ${apiEndpoint}`;
+      code.textContent = 'GET /api/ideas';
       span.appendChild(code);
       span.appendChild(
-        document.createTextNode(' · 대표님이 “정원이 아이디어 확인해봐” 하시면 1초 만에 가져와 패치합니다.')
+        document.createTextNode(') · 공동창업자 메모를 1초 만에 가져와 HeroCraft 패치에 반영합니다.')
       );
       bannerEl.appendChild(span);
     }
@@ -2953,7 +2953,7 @@
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return await res.json();
     } catch (err) {
-      console.warn('[EMPED] Falling back to embedded studio snapshot:', err);
+      console.warn('[BioForge] Falling back to embedded studio snapshot:', err);
       return FALLBACK_STUDIO_DATA;
     }
   }
@@ -2970,7 +2970,7 @@
       if (!json || !Array.isArray(json.deliveries)) return emptyData;
       return json;
     } catch (err) {
-      console.warn('[EMPED] Delivery calendar fallback (empty):', err);
+      console.warn('[BioForge] Delivery calendar fallback (empty):', err);
       return emptyData;
     }
   }
@@ -3208,7 +3208,7 @@
       if (!json || !Array.isArray(json.items) || !json.items.length) return null;
       return json;
     } catch (err) {
-      console.warn('[EMPED] Learning hub preview using static fallback cards:', err);
+      console.warn('[BioForge] Learning hub preview using static fallback cards:', err);
       return null;
     }
   }
@@ -3217,12 +3217,12 @@
     const gridEl = document.getElementById('learning-preview-grid');
     if (!gridEl || !learningData || !Array.isArray(learningData.items) || !learningData.items.length) return;
 
-    const latestHanjum = learningData.items.find((it) => it.category === 'hanjum');
-    const latestPapers = learningData.items.filter((it) => it.category === 'paper').slice(0, 2);
+    const latestGame = learningData.items.find((it) => it.track === 'gamedev' || it.category === 'hanjum');
+    const latestAi = learningData.items.find((it) => it.track === 'ai-harness');
+    const latestPaper = learningData.items.find((it) => it.track === 'papers' || it.category === 'paper');
     const featured = [];
-    if (latestHanjum) featured.push(latestHanjum);
-    latestPapers.forEach((p) => {
-      if (featured.length < 3) featured.push(p);
+    [latestGame, latestAi, latestPaper].forEach((it) => {
+      if (it && !featured.includes(it) && featured.length < 3) featured.push(it);
     });
     learningData.items.forEach((it) => {
       if (featured.length < 3 && !featured.includes(it)) featured.push(it);
@@ -3230,9 +3230,19 @@
 
     const resolveThumb = (src) => {
       if (!src) return '';
-      if (src.startsWith('./assets/')) return `./learning/${src.slice(2)}`;
-      if (src.startsWith('../assets/')) return `./${src.slice(3)}`;
-      return src;
+      const s = String(src).trim();
+      if (s.startsWith('http://') || s.startsWith('https://') || s.startsWith('data:')) return s;
+      if (s.startsWith('../assets/')) return `./${s.slice(3)}`;
+      if (
+        s.startsWith('./assets/') ||
+        s.startsWith('./gamedev/') ||
+        s.startsWith('./ai-harness/') ||
+        s.startsWith('./papers/') ||
+        s.startsWith('./glossary/')
+      ) {
+        return `./learning/${s.slice(2)}`;
+      }
+      return s;
     };
 
     gridEl.innerHTML = featured

@@ -419,6 +419,26 @@ static func _add_akatsuki_cloak(back_root: Node3D, torso_root: Node3D) -> void:
 		var inner_collar: ArrayMesh = MB.build_curved_plate(0.184, 0.192, 258.0, 0.158, 0.010, 14, 3, 0.022)
 		MB.add_mesh(torso_root, inner_collar, crimson_mat, Vector3(0.0, 0.468, -0.012), Vector3(0.0, 180.0, 0.0))
 
+		# 2 Iconic Front-Coat Crimson Akatsuki Red Clouds (sitting flush on front coat, clearly visible from quarter-view!)
+		_add_akatsuki_cloud_emblem(
+			torso_root,
+			Vector3(0.115, 0.345, 0.215),
+			Vector3(-6.0, -162.0, -10.0),
+			0.92,
+			crimson_mat,
+			cloud_white_mat,
+			1.2
+		)
+		_add_akatsuki_cloud_emblem(
+			torso_root,
+			Vector3(-0.118, 0.045, 0.222),
+			Vector3(4.0, 162.0, 10.0),
+			0.94,
+			crimson_mat,
+			cloud_white_mat,
+			2.7
+		)
+
 		# Front coat center zipper seam + twin black shoulder drape lapels hugging torso cleanly
 		var seam_pts := PackedVector3Array([
 			Vector3(0.0, 0.38, 0.148),
@@ -1055,13 +1075,12 @@ static func _build_itachi(
 		0.014,
 		Color(0.68, 0.05, 0.08, 1.0)
 	)
-	var susanoo_flame_mat: ShaderMaterial = MB.make_aura_mat(
-		Color(0.88, 0.10, 0.08),
-		Color(1.0, 0.44, 0.18),
-		0.78,
-		2.35,
-		3.0,
-		5.4
+	var susanoo_flame_mat: ShaderMaterial = MB.make_toon_mat(
+		Color(0.06, 0.015, 0.04),
+		Color(0.94, 0.16, 0.18),
+		0.86,
+		0.014,
+		Color(0.56, 0.04, 0.08, 1.0)
 	)
 	var crimson_ring_mat: StandardMaterial3D = MB.make_metal_mat(
 		Color(0.88, 0.08, 0.10),
@@ -1126,10 +1145,10 @@ static func _build_itachi(
 		)
 		# 2 primary dark obsidian crow feathers trailing from the cloak shoulders + 2 delicate echo feathers
 		var feather_specs: Array = [
-			{"pos": Vector3(-0.20, 0.14, -0.14), "rot": Vector3(-38.0, -24.0, 22.0), "len": 0.32, "w": 0.088},
-			{"pos": Vector3(0.20, 0.14, -0.14), "rot": Vector3(-38.0, 24.0, -22.0), "len": 0.32, "w": 0.088},
-			{"pos": Vector3(-0.30, 0.02, -0.20), "rot": Vector3(-32.0, -36.0, 34.0), "len": 0.23, "w": 0.064},
-			{"pos": Vector3(0.30, 0.02, -0.20), "rot": Vector3(-32.0, 36.0, -34.0), "len": 0.23, "w": 0.064},
+			{"pos": Vector3(-0.22, 0.16, -0.15), "rot": Vector3(-38.0, -24.0, 24.0), "len": 0.38, "w": 0.105},
+			{"pos": Vector3(0.22, 0.16, -0.15), "rot": Vector3(-38.0, 24.0, -24.0), "len": 0.38, "w": 0.105},
+			{"pos": Vector3(-0.34, 0.03, -0.21), "rot": Vector3(-32.0, -38.0, 36.0), "len": 0.28, "w": 0.076},
+			{"pos": Vector3(0.34, 0.03, -0.21), "rot": Vector3(-32.0, 38.0, -36.0), "len": 0.28, "w": 0.076},
 		]
 		for cf_idx in feather_specs.size():
 			var cf: Dictionary = feather_specs[cf_idx]

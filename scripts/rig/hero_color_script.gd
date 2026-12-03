@@ -25,6 +25,7 @@ const METAL_GUNMETAL_INK := Color(0.10, 0.12, 0.22, 1.0)
 
 static var _merc_cache: Dictionary = {}
 static var _custom_cache: Dictionary = {}
+static var _challenge_cache: Dictionary = {}
 
 static func sanitize_painterly_color(col: Color) -> Color:
 	# Lift pitch-black into deep ink charcoal, tame pure white to warm gouache, and soften raw oversaturated RGB
@@ -617,10 +618,68 @@ static func get_custom_fighter_palette(top_id: String, bottom_id: String, head_i
 	_custom_cache[cache_key] = entry
 	return entry
 
+static func get_challenge_character_palette(char_id: String) -> Dictionary:
+	var key := char_id.strip_edges().to_lower()
+	if key == "":
+		return {}
+	if _challenge_cache.has(key):
+		return _challenge_cache[key] as Dictionary
+	var entry := _build_challenge_character_palette(key)
+	if not entry.is_empty():
+		_challenge_cache[key] = entry
+	return entry
+
+static func _build_challenge_character_palette(char_id: String) -> Dictionary:
+	match char_id:
+		"op_whitebeard":
+			# Whitebeard (Edward Newgate) 60-30-10 Anime Color Script:
+			# 60%: Warm off-white captain coat (#E8E4DA, <=0.92) + tanned bronze bare torso (#D9A484)
+			# 30%: Deep charcoal pants/boots/bandana (#222430) + antique gold trim (#D4AF3C) + crimson sash
+			# 10%: Cool off-white crescent mustache (<=0.92) + ice-cyan Gura-Gura quake rim (#C2F0FF)
+			var coat_primary := Color(0.91, 0.89, 0.85)
+			var skin_bronze := Color(0.85, 0.64, 0.52)
+			var charcoal := Color(0.13, 0.14, 0.19)
+			var gold_trim := Color(0.83, 0.69, 0.24)
+			var sash_crimson := Color(0.68, 0.14, 0.16)
+			var mustache_white := Color(0.90, 0.91, 0.915)
+			var quake_rim := Color(0.76, 0.94, 1.0)
+			var entry := _make_entry({
+				"skin": skin_bronze,
+				"hair": mustache_white,
+				"hair_highlight": Color(0.86, 0.94, 1.0),
+				"primary": skin_bronze,
+				"secondary": sash_crimson,
+				"pants": charcoal,
+				"glove": skin_bronze,
+				"shoe": Color(0.12, 0.13, 0.17),
+				"trim": gold_trim,
+				"rim": quake_rim,
+				"shadow_tint": Color(0.46, 0.50, 0.72),
+				"key_warm_tint": Color(0.99, 0.95, 0.88),
+				"sky_bounce_tint": Color(0.74, 0.88, 1.0),
+				"outline_ink": SKIN_SEPIA_INK,
+				"skin_outline_ink": SKIN_SEPIA_INK,
+				"hair_outline_ink": CLOTH_INDIGO_INK,
+				"metal_outline_ink": METAL_GUNMETAL_INK,
+				"forearm_skin": 1.0,
+				"collar_skin": 1.0,
+				"bare_chest": true,
+				"sss_strength": 0.26,
+				"angel_ring_strength": 1.08,
+			})
+			entry["coat_primary"] = coat_primary
+			entry["bandana_charcoal"] = charcoal
+			entry["gold_trim"] = gold_trim
+			entry["sash_crimson"] = sash_crimson
+			entry["mustache_white"] = mustache_white
+			entry["quake_rim"] = quake_rim
+			return entry
+	return {}
+
 static func classify_surface_type(node_name: String, ancestor_names: String, mat_albedo: Color, has_metal_hint: bool = false) -> float:
 	var combined := (ancestor_names + " " + node_name).to_lower()
 	# 1. Hair takes precedence if inside hair group or hair keyword (before "spike")
-	if combined.contains("hair") or combined.contains("styleornaments") or combined.contains("mane") or combined.contains("bang") or combined.contains("ponytail") or combined.contains("topknot") or combined.contains("braid") or combined.contains("sideburn"):
+	if combined.contains("hair") or combined.contains("styleornaments") or combined.contains("mane") or combined.contains("bang") or combined.contains("ponytail") or combined.contains("topknot") or combined.contains("braid") or combined.contains("sideburn") or combined.contains("mustache") or combined.contains("brow"):
 		return SURFACE_HAIR
 	# 2. Explicit Skin parts
 	if combined.contains("skin") or combined.contains("neck") or combined.contains("sternum") or combined.contains("barechest") or combined.contains("bare_chest") or combined.contains("face") or combined.contains("ear"):
@@ -629,7 +688,7 @@ static func classify_surface_type(node_name: String, ancestor_names: String, mat
 	if combined.contains("wooden") or combined.contains("bokken") or combined.contains("straw") or combined.contains("grip") or combined.contains("wrap"):
 		return SURFACE_CLOTH
 	# 4. Metal / Armor / Blades / Jewels
-	if has_metal_hint or combined.contains("blade") or combined.contains("sword") or combined.contains("katana") or combined.contains("kanabo") or combined.contains("steel") or combined.contains("metal") or combined.contains("gold") or combined.contains("brass") or combined.contains("silver") or combined.contains("armor") or combined.contains("pauldron") or combined.contains("gauntlet") or combined.contains("plate") or combined.contains("rivet") or combined.contains("buckle") or combined.contains("visor") or combined.contains("guard") or combined.contains("tsuba") or combined.contains("tiara") or combined.contains("crown") or combined.contains("shuriken") or combined.contains("kunai") or combined.contains("pipe") or combined.contains("horn") or combined.contains("claw") or combined.contains("hammer"):
+	if has_metal_hint or combined.contains("blade") or combined.contains("sword") or combined.contains("katana") or combined.contains("kanabo") or combined.contains("naginata") or combined.contains("bisento") or combined.contains("murakumogiri") or combined.contains("epaulette") or combined.contains("clasp") or combined.contains("steel") or combined.contains("metal") or combined.contains("gold") or combined.contains("brass") or combined.contains("silver") or combined.contains("armor") or combined.contains("pauldron") or combined.contains("gauntlet") or combined.contains("plate") or combined.contains("rivet") or combined.contains("buckle") or combined.contains("visor") or combined.contains("guard") or combined.contains("tsuba") or combined.contains("tiara") or combined.contains("crown") or combined.contains("shuriken") or combined.contains("kunai") or combined.contains("pipe") or combined.contains("horn") or combined.contains("claw") or combined.contains("hammer"):
 		return SURFACE_METAL
 	# Check warm skin tone fallback for unlabeled bare skin sub-meshes
 	var rg := mat_albedo.r - mat_albedo.g

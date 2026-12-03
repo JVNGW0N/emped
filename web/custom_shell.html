@@ -3,20 +3,24 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-	<title>$GODOT_PROJECT_NAME</title>
+	<title>HeroCraft — by BioForge</title>
 	<style>
 :root {
-	--bg-deep: #0b0e17;
-	--card-bg: rgba(16, 22, 38, 0.94);
-	--card-border: rgba(96, 130, 189, 0.28);
-	--pill-bg: rgba(11, 16, 29, 0.85);
-	--text-main: #f3f6fc;
-	--text-sub: #9fb0cc;
-	--text-muted: #6e81a1;
-	--accent-cyan: #38bdf8;
-	--accent-gold: #f59e0b;
-	--accent-red: #ef4444;
-	--accent-green: #22c55e;
+	--paper: #F5F3EE;
+	--surface: #FAF8F4;
+	--paper-deep: #EBE7DE;
+	--ink: #14151A;
+	--ink-muted: #4C505B;
+	--ink-soft: #6E7380;
+	--hairline: #DDD8CE;
+	--hairline-strong: #C5BFB2;
+	--vermilion: #E5392D;
+	--vermilion-hover: #C82C21;
+	--emerald: #16A34A;
+	--emerald-soft: #ECFDF5;
+	--obsidian: #121318;
+	--font-sans: 'Pretendard Variable', 'Pretendard', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, -apple-system, sans-serif;
+	--font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 *, *::before, *::after {
@@ -32,11 +36,17 @@ html, body, #canvas {
 	overscroll-behavior: none;
 }
 
+html, body {
+	overflow-x: clip;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
 body {
-	color: var(--text-main);
+	color: var(--ink);
 	background-color: $GODOT_SPLASH_COLOR;
-	background: radial-gradient(circle at 50% 18%, rgba(42, 74, 138, 0.28), #0b0e17 66%);
-	font-family: 'Pretendard', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, -apple-system, sans-serif;
+	background: var(--obsidian);
+	font-family: var(--font-sans);
 	overflow: hidden;
 	touch-action: none;
 	user-select: none;
@@ -55,6 +65,7 @@ body {
 	-webkit-touch-callout: none;
 }
 
+/* Internal boot overlay ID preserved for Godot JS hook compatibility */
 #emped-loader {
 	position: fixed;
 	inset: 0;
@@ -63,8 +74,9 @@ body {
 	align-items: center;
 	justify-content: center;
 	padding: 20px;
-	background: radial-gradient(circle at 50% 22%, rgba(28, 44, 84, 0.52), rgba(11, 14, 23, 0.98) 70%);
-	transition: opacity 0.28s ease, visibility 0.28s ease;
+	background: var(--paper);
+	color: var(--ink);
+	transition: opacity 0.28s cubic-bezier(0.2, 0, 0, 1), visibility 0.28s cubic-bezier(0.2, 0, 0, 1);
 }
 
 #emped-loader.is-fading {
@@ -75,47 +87,67 @@ body {
 
 .loader-card {
 	width: 100%;
-	max-width: 580px;
-	background: var(--card-bg);
-	border: 1px solid var(--card-border);
-	border-radius: 16px;
-	padding: 24px 26px 20px;
-	box-shadow: 0 24px 72px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+	max-width: 600px;
+	background: var(--surface);
+	border: 1px solid var(--ink);
+	border-top: 3px solid var(--vermilion);
+	border-radius: 2px;
+	padding: 26px 28px 22px;
+	box-shadow: 0 1px 2px rgba(20, 21, 26, 0.06), 0 18px 40px rgba(20, 21, 26, 0.08);
 	position: relative;
-	overflow: hidden;
-}
-
-.loader-card::before {
-	content: "";
-	position: absolute;
-	top: 0;
-	left: 0;
-	right: 0;
-	height: 3px;
-	background: linear-gradient(90deg, var(--accent-cyan), var(--accent-gold), var(--accent-red));
 }
 
 .brand-row {
 	display: flex;
 	align-items: center;
 	gap: 14px;
+	padding-bottom: 18px;
 	margin-bottom: 18px;
+	border-bottom: 1px solid var(--hairline);
 }
 
 .splash-badge {
-	width: 52px;
-	height: 52px;
-	border-radius: 12px;
-	background: rgba(10, 14, 24, 0.9);
-	border: 1px solid rgba(255, 255, 255, 0.12);
+	width: 48px;
+	height: 48px;
+	border-radius: 2px;
+	background: var(--paper);
+	border: 1px solid var(--ink);
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	overflow: hidden;
 	flex-shrink: 0;
+	position: relative;
+}
+
+.splash-monogram {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	padding: 9px;
+	pointer-events: none;
+}
+
+.splash-monogram-bar {
+	display: block;
+	width: 100%;
+	height: 4px;
+	background: var(--ink);
+}
+
+.splash-monogram-dot {
+	display: block;
+	width: 10px;
+	height: 10px;
+	background: var(--vermilion);
+	align-self: flex-end;
 }
 
 #status-splash {
+	position: relative;
+	z-index: 1;
 	width: 100%;
 	height: 100%;
 	object-fit: cover;
@@ -132,8 +164,9 @@ body {
 
 .brand-title-line {
 	display: flex;
-	align-items: center;
-	gap: 8px;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 10px;
 	flex-wrap: wrap;
 }
 
@@ -141,26 +174,30 @@ body {
 	margin: 0;
 	font-size: 22px;
 	font-weight: 800;
-	letter-spacing: 0.06em;
-	color: #ffffff;
+	letter-spacing: -0.025em;
+	color: var(--ink);
 	line-height: 1.15;
 }
 
 .brand-tag {
-	font-size: 11px;
+	font-family: var(--font-mono);
+	font-size: 10.5px;
 	font-weight: 700;
-	letter-spacing: 0.06em;
-	color: var(--accent-cyan);
-	background: rgba(56, 189, 248, 0.12);
-	border: 1px solid rgba(56, 189, 248, 0.34);
-	border-radius: 999px;
-	padding: 2px 8px;
+	letter-spacing: 0.08em;
+	color: var(--ink-muted);
+	background: var(--paper);
+	border: 1px solid var(--hairline-strong);
+	border-radius: 2px;
+	padding: 2px 7px;
+	white-space: nowrap;
 }
 
 .brand-sub {
 	margin: 4px 0 0;
-	font-size: 12px;
-	color: var(--text-sub);
+	font-size: 13px;
+	line-height: 1.45;
+	color: var(--ink-muted);
+	word-break: keep-all;
 }
 
 .stages-row {
@@ -173,52 +210,52 @@ body {
 .stage-pill {
 	display: flex;
 	align-items: center;
-	gap: 7px;
+	gap: 8px;
 	padding: 8px 10px;
-	border-radius: 10px;
-	background: var(--pill-bg);
-	border: 1px solid rgba(110, 129, 161, 0.22);
+	border-radius: 2px;
+	background: var(--paper);
+	border: 1px solid var(--hairline);
 	font-size: 11.5px;
 	font-weight: 600;
-	color: var(--text-muted);
-	transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+	color: var(--ink-soft);
+	transition: border-color 0.16s ease-out, color 0.16s ease-out, background-color 0.16s ease-out;
 }
 
 .stage-pill .stage-dot {
-	width: 16px;
-	height: 16px;
-	border-radius: 50%;
+	width: 18px;
+	height: 18px;
+	border-radius: 2px;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	font-size: 10px;
-	font-weight: 800;
-	background: rgba(110, 129, 161, 0.2);
-	color: var(--text-muted);
+	font-family: var(--font-mono);
+	font-size: 10.5px;
+	font-weight: 700;
+	background: var(--paper-deep);
+	color: var(--ink-soft);
 	flex-shrink: 0;
 }
 
 .stage-pill.is-active {
-	color: var(--text-main);
-	border-color: rgba(56, 189, 248, 0.55);
-	background: rgba(56, 189, 248, 0.1);
+	color: var(--ink);
+	border-color: var(--ink);
+	background: #FFFFFF;
 }
 
 .stage-pill.is-active .stage-dot {
-	background: var(--accent-cyan);
-	color: #06131f;
-	box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+	background: var(--vermilion);
+	color: #FFFFFF;
 }
 
 .stage-pill.is-done {
-	color: #d7fbe4;
-	border-color: rgba(34, 197, 94, 0.42);
-	background: rgba(34, 197, 94, 0.08);
+	color: var(--ink);
+	border-color: rgba(22, 163, 74, 0.45);
+	background: var(--emerald-soft);
 }
 
 .stage-pill.is-done .stage-dot {
-	background: var(--accent-green);
-	color: #041b0d;
+	background: var(--emerald);
+	color: #FFFFFF;
 }
 
 .progress-head {
@@ -232,59 +269,67 @@ body {
 #stage-status-text {
 	font-size: 14px;
 	font-weight: 700;
-	color: var(--text-main);
+	color: var(--ink);
 }
 
 #progress-pct {
+	font-family: var(--font-mono);
 	font-size: 22px;
 	font-weight: 800;
 	font-variant-numeric: tabular-nums;
-	color: var(--accent-gold);
+	color: var(--vermilion);
 }
 
 .progress-track {
 	width: 100%;
-	height: 11px;
-	border-radius: 999px;
-	background: rgba(8, 12, 22, 0.95);
-	border: 1px solid rgba(120, 145, 195, 0.22);
+	height: 8px;
+	border-radius: 1px;
+	background: var(--paper-deep);
+	border: 1px solid var(--hairline-strong);
 	overflow: hidden;
-	margin-bottom: 14px;
+	margin-bottom: 16px;
 }
 
 #progress-fill {
 	width: 0%;
 	height: 100%;
-	border-radius: 999px;
-	background: linear-gradient(90deg, #0ea5e9 0%, #38bdf8 48%, #f59e0b 100%);
-	transition: width 0.16s ease-out;
-	box-shadow: 0 0 14px rgba(56, 189, 248, 0.55);
+	background: var(--vermilion);
+	transition: width 0.14s linear;
 }
 
 .metrics-grid {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 8px;
+	border: 1px solid var(--hairline-strong);
+	border-radius: 2px;
+	background: #FFFFFF;
 	margin-bottom: 16px;
 }
 
 .metric-box {
-	background: var(--pill-bg);
-	border: 1px solid rgba(110, 129, 161, 0.2);
-	border-radius: 10px;
-	padding: 9px 11px;
+	padding: 10px 12px;
+	border-right: 1px solid var(--hairline);
+	min-width: 0;
+}
+
+.metric-box:last-child {
+	border-right: 0;
 }
 
 .metric-label {
-	font-size: 11px;
-	color: var(--text-muted);
-	margin-bottom: 3px;
+	font-family: var(--font-mono);
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.05em;
+	color: var(--ink-soft);
+	margin-bottom: 4px;
 }
 
 .metric-value {
-	font-size: 13px;
+	font-family: var(--font-mono);
+	font-size: 12.5px;
 	font-weight: 700;
-	color: var(--text-main);
+	color: var(--ink);
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 	overflow: hidden;
@@ -292,39 +337,44 @@ body {
 }
 
 .metric-value.is-eta {
-	color: #fcd34d;
+	color: var(--vermilion);
 }
 
 .controls-bar {
-	border-top: 1px solid rgba(110, 129, 161, 0.2);
+	border-top: 1px solid var(--hairline);
 	padding-top: 12px;
 	display: flex;
-	align-items: center;
+	align-items: baseline;
 	justify-content: space-between;
-	gap: 8px;
-	font-size: 11.5px;
-	color: var(--text-sub);
+	gap: 8px 14px;
+	font-size: 12px;
+	color: var(--ink-muted);
 	flex-wrap: wrap;
 }
 
 .controls-label {
+	font-family: var(--font-mono);
+	font-size: 10.5px;
 	font-weight: 700;
-	color: var(--accent-cyan);
+	letter-spacing: 0.06em;
+	color: var(--ink);
 	flex-shrink: 0;
 }
 
 .controls-keys {
-	color: #dbe6fa;
+	color: var(--ink-muted);
 	font-weight: 500;
+	word-break: keep-all;
 }
 
 #error-panel {
 	display: none;
 	margin-top: 16px;
 	padding: 15px 16px;
-	border-radius: 12px;
-	background: rgba(127, 29, 29, 0.34);
-	border: 1px solid rgba(248, 113, 113, 0.45);
+	border-radius: 2px;
+	background: #FEF2F2;
+	border: 1px solid var(--vermilion);
+	border-left: 4px solid var(--vermilion);
 }
 
 #error-panel.is-visible {
@@ -335,50 +385,80 @@ body {
 	margin: 0 0 6px;
 	font-size: 14.5px;
 	font-weight: 800;
-	color: #fecaca;
+	color: #991B1B;
 }
 
 #error-desc {
 	margin: 0 0 8px;
 	font-size: 13px;
-	line-height: 1.5;
-	color: #fee2e2;
+	line-height: 1.55;
+	color: var(--ink);
+	word-break: keep-all;
 }
 
 #error-tech {
 	margin: 0 0 12px;
 	font-size: 11px;
-	color: rgba(254, 202, 202, 0.78);
+	color: var(--ink-muted);
 	word-break: break-word;
-	font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+	font-family: var(--font-mono);
 }
 
 .retry-btn {
 	appearance: none;
-	border: 0;
-	border-radius: 8px;
-	padding: 9px 16px;
+	border: 1px solid var(--vermilion);
+	border-radius: 2px;
+	padding: 10px 18px;
+	min-height: 44px;
 	font-size: 13px;
-	font-weight: 800;
-	color: #ffffff;
-	background: linear-gradient(135deg, #ef4444, #dc2626);
+	font-weight: 700;
+	color: #FFFFFF;
+	background: var(--vermilion);
 	cursor: pointer;
-	box-shadow: 0 6px 18px rgba(239, 68, 68, 0.35);
+	transition: background-color 0.14s ease-out, transform 0.14s ease-out;
 }
 
-.retry-btn:hover {
-	filter: brightness(1.08);
+.retry-btn:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: 2px;
+}
+
+.retry-btn:active {
+	transform: scale(0.97);
+}
+
+@media (hover: hover) {
+	.retry-btn:hover {
+		background: var(--vermilion-hover);
+		border-color: var(--vermilion-hover);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#emped-loader,
+	.stage-pill,
+	#progress-fill,
+	.retry-btn {
+		transition: none;
+	}
 }
 
 @media (max-width: 540px) {
 	.loader-card {
-		padding: 18px 16px 16px;
+		padding: 20px 18px 18px;
 	}
 	.stages-row, .metrics-grid {
-		grid-template-columns: 1fr;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.metric-box {
+		border-right: 0;
+		border-bottom: 1px solid var(--hairline);
+	}
+	.metric-box:last-child {
+		border-bottom: 0;
 	}
 	.brand-title {
-		font-size: 19px;
+		font-size: 20px;
 	}
 }
 	</style>
@@ -390,8 +470,8 @@ body {
 	</canvas>
 
 	<noscript>
-		<div style="padding:24px;color:#fff;font-family:sans-serif;text-align:center;">
-			EMPED를 실행하려면 브라우저에서 JavaScript를 활성화해 주세요.
+		<div style="padding:24px;background:#F5F3EE;color:#14151A;font-family:sans-serif;text-align:center;">
+			HeroCraft를 실행하려면 브라우저에서 JavaScript를 활성화해 주세요.
 		</div>
 	</noscript>
 
@@ -399,14 +479,18 @@ body {
 		<div class="loader-card">
 			<div class="brand-row">
 				<div class="splash-badge">
-					<img id="status-splash" class="$GODOT_SPLASH_CLASSES" src="$GODOT_SPLASH" alt="EMPED" onerror="this.style.display='none'">
+					<span class="splash-monogram" aria-hidden="true">
+						<span class="splash-monogram-bar"></span>
+						<span class="splash-monogram-dot"></span>
+					</span>
+					<img id="status-splash" class="$GODOT_SPLASH_CLASSES" src="$GODOT_SPLASH" alt="HeroCraft" onerror="this.style.display='none'">
 				</div>
 				<div class="brand-meta">
 					<div class="brand-title-line">
-						<h1 class="brand-title">$GODOT_PROJECT_NAME</h1>
-						<span class="brand-tag">WEBGL2 · 60FPS</span>
+						<h1 class="brand-title">HeroCraft</h1>
+						<span class="brand-tag">BIOFORGE · WEBGL2</span>
 					</div>
-					<p class="brand-sub">3D 쿼터뷰 액션 브롤러 · 로딩 완료 시 즉시 아레나에 입장합니다</p>
+					<p class="brand-sub">당신이 원하는 영웅으로 · 3D 쿼터뷰 액션 아레나를 준비하고 있습니다</p>
 				</div>
 			</div>
 
@@ -435,22 +519,22 @@ body {
 				</div>
 				<div class="metrics-grid">
 					<div class="metric-box">
-						<div class="metric-label">다운로드 용량</div>
+						<div class="metric-label">DOWNLOAD</div>
 						<div class="metric-value" id="metric-bytes">0.0 MB / 57.5 MB</div>
 					</div>
 					<div class="metric-box">
-						<div class="metric-label">실시간 속도</div>
+						<div class="metric-label">SPEED</div>
 						<div class="metric-value" id="metric-speed">측정 중...</div>
 					</div>
 					<div class="metric-box">
-						<div class="metric-label">남은 시간</div>
+						<div class="metric-label">ESTIMATED TIME</div>
 						<div class="metric-value is-eta" id="metric-eta">예상 남은 시간: 계산 중...</div>
 					</div>
 				</div>
 			</div>
 
 			<div class="controls-bar">
-				<span class="controls-label">조작 미리보기</span>
+				<span class="controls-label">CONTROLS</span>
 				<span class="controls-keys">이동: 방향키 · 대시: 방향×2 · 약: C · 강: X · 가드: X+C · 점프: V · 락온: Z</span>
 			</div>
 
@@ -736,7 +820,7 @@ const engine = new Engine(GODOT_CONFIG);
 				console.error('Error while registering service worker:', err);
 				showError(
 					'브라우저 필수 기능이 지원되지 않습니다',
-					'이 브라우저 환경에서는 EMPED WebGL2 실행에 필요한 기능이 누락되었습니다. Chrome, Edge 또는 최신 Safari로 접속해 주세요.',
+					'이 브라우저 환경에서는 HeroCraft WebGL2 실행에 필요한 기능이 누락되었습니다. Chrome, Edge 또는 최신 Safari로 접속해 주세요.',
 					missing.join(', ')
 				);
 			});

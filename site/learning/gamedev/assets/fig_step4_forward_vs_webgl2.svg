@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" role="img" aria-label="드로우콜(택배 상자 묶음 배송)과 PC Forward+ vs 웹 WebGL2 듀얼 엔진 비교 도식">
+  <rect width="960" height="540" fill="#F5F3EE"/>
+  <rect x="18" y="18" width="924" height="504" rx="8" fill="#FAF8F4" stroke="#14151A" stroke-width="2.5"/>
+  <rect x="18" y="18" width="924" height="48" rx="6" fill="#14151A"/>
+  <text x="38" y="48" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="16" font-weight="800" fill="#F5F3EE">브라우저에서도 60fps를 지키는 비결 — 드로우콜(택배 묶음) &amp; PC vs 웹 듀얼 엔진</text>
+
+  <!-- Top: Draw Call Delivery Analogy -->
+  <rect x="40" y="84" width="880" height="148" rx="10" fill="#FFFFFF" stroke="#14151A" stroke-width="2.2"/>
+  <rect x="40" y="84" width="880" height="34" rx="8" fill="#FFFBEB"/>
+  <text x="60" y="106" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="14.5" font-weight="800" fill="#B45309">📦 드로우콜(Draw Call) = CPU(주문)가 GPU(화가)에게 그림 1번 시키는 택배 호출 횟수!</text>
+
+  <!-- Bad: 100 tiny trips -->
+  <rect x="64" y="132" width="380" height="84" rx="8" fill="#FEF2F2" stroke="#E5392D" stroke-width="2"/>
+  <text x="84" y="158" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="13.5" font-weight="800" fill="#E5392D">❌ 상자 1개씩 300번 왕복 (렉 발생!)</text>
+  <text x="84" y="182" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#4C505B">돌멩이·이펙트를 매 프레임 새로 만들고 따로 그리면</text>
+  <text x="84" y="202" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#4C505B">화가가 붓 들기도 전에 주문 받다 지쳐요!</text>
+
+  <text x="480" y="180" text-anchor="middle" font-size="28" font-weight="900" fill="#16A34A">→</text>
+
+  <!-- Good: Bundled & Pooled -->
+  <rect x="516" y="132" width="380" height="84" rx="8" fill="#F0FDF4" stroke="#16A34A" stroke-width="2"/>
+  <text x="536" y="158" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="13.5" font-weight="800" fill="#15803D">✅ 트럭에 묶어서 배송 + 재활용(풀링)!</text>
+  <text x="536" y="182" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#14151A">EMPED는 자주 쓰는 이펙트·조명을 미리 만들어</text>
+  <text x="536" y="202" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#14151A">재활용(풀링)해 4인 난투에서도 60fps 유지!</text>
+
+  <!-- Bottom Left: PC Forward+ -->
+  <rect x="40" y="250" width="424" height="200" rx="10" fill="#14151A" stroke="#FDE047" stroke-width="2.5"/>
+  <text x="64" y="286" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="16" font-weight="800" fill="#FDE047">🏎️ PC 버전 · Forward+ (F1 경주차)</text>
+  <text x="64" y="318" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="13.5" fill="#F5F3EE">• 강력한 그래픽카드(GPU) 엔진 직접 가동</text>
+  <text x="64" y="346" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="13.5" fill="#F5F3EE">• 4× 계단현상 제거(MSAA) + 입체 그림자(SSAO)</text>
+  <text x="64" y="374" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="13.5" fill="#F5F3EE">• 선택적 HDR 빛번짐 + 60fps 트레일러 녹화용!</text>
+  <rect x="64" y="398" width="376" height="34" rx="6" fill="#272935"/>
+  <text x="252" y="420" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="800" fill="#38BDF8">용도: 스팀·PC 설치판 &amp; 60fps 고화질 검수</text>
+
+  <!-- Bottom Right: Web WebGL2 -->
+  <rect x="496" y="250" width="424" height="200" rx="10" fill="#FFFFFF" stroke="#0EA5E9" stroke-width="2.8"/>
+  <text x="520" y="286" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="16" font-weight="800" fill="#0369A1">🛴 웹 버전 · WebGL2 (접이식 전동킥보드)</text>
+  <text x="520" y="318" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="13.5" fill="#14151A">• 설치 0초! 링크만 누르면 크롬·사파리에서 바로!</text>
+  <text x="520" y="346" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="13.5" fill="#14151A">• 가벼운 호환 모드(gl_compatibility)로 셰이더 25종+ 통과</text>
+  <text x="520" y="374" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="13.5" fill="#14151A">• 눈부신 형광 빼고 3단계 로딩 ETA 바로 쾌적 진입!</text>
+  <rect x="520" y="398" width="376" height="34" rx="6" fill="#E0F2FE"/>
+  <text x="708" y="420" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="800" fill="#0369A1">용도: 친구에게 링크 1초 공유 · 즉시 멀티 대전</text>
+
+  <!-- Footer -->
+  <line x1="38" y1="472" x2="922" y2="472" stroke="#DDD8CE" stroke-width="1.5"/>
+  <text x="38" y="500" font-family="Pretendard, 'Malgun Gothic', sans-serif" font-size="12.5" fill="#4C505B">EMPED 듀얼 엔진 철칙: 모든 셰이더는 PC Forward+에서 예쁘면서 동시에 웹 WebGL2 오류 0건 통과 필수!</text>
+</svg>

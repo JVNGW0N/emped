@@ -47,6 +47,7 @@ const ENABLE_ANIME_WIND_BLADES: bool = true           # spawn_tornado_vortex & s
 const ENABLE_ANIME_ROOM_DOME: bool = true             # spawn_room_dome (crisp cyan Fresnel rim + ROOM floor grid)
 const ENABLE_ANIME_GROUND_DECALS: bool = true         # spawn_floor_decal & spawn_ground_slam_impact (cleave arc + crater decal)
 const ENABLE_PVE_TELEGRAPHS: bool = true              # spawn_ground_telegraph, create_pve_telegraph_visual, boss enrage floor/ribbons
+const ENABLE_WHITEBEARD_QUAKE_CRACK: bool = true      # Whitebeard Gura-Gura anime air-fracture crack web + safezone ring detonation
 const ENABLE_ANIME_PROJECTILES: bool = true           # CombatProjectile 3D sculpted cel projectiles
 const ENABLE_COMBAT_TEXT_POPUPS: bool = true          # spawn_damage_popup & spawn_floating_text
 
@@ -99,6 +100,7 @@ static func get_all_flags() -> Dictionary:
 		"ENABLE_ANIME_ROOM_DOME": is_enabled("ENABLE_ANIME_ROOM_DOME", ENABLE_ANIME_ROOM_DOME),
 		"ENABLE_ANIME_GROUND_DECALS": is_enabled("ENABLE_ANIME_GROUND_DECALS", ENABLE_ANIME_GROUND_DECALS),
 		"ENABLE_PVE_TELEGRAPHS": is_enabled("ENABLE_PVE_TELEGRAPHS", ENABLE_PVE_TELEGRAPHS),
+		"ENABLE_WHITEBEARD_QUAKE_CRACK": is_enabled("ENABLE_WHITEBEARD_QUAKE_CRACK", ENABLE_WHITEBEARD_QUAKE_CRACK),
 		"ENABLE_ANIME_PROJECTILES": is_enabled("ENABLE_ANIME_PROJECTILES", ENABLE_ANIME_PROJECTILES),
 		"ENABLE_COMBAT_TEXT_POPUPS": is_enabled("ENABLE_COMBAT_TEXT_POPUPS", ENABLE_COMBAT_TEXT_POPUPS),
 	}
