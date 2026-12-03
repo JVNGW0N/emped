@@ -2967,3 +2967,475 @@ code {
     padding: 0 0 48px;
   }
 }
+
+/* ==========================================================================
+   Delivery Calendar Section (3x Daily Releases — Editorial Paper + Obsidian)
+   ========================================================================== */
+
+.delivery-section {
+  background: var(--paper);
+  border-top: 1px solid var(--hairline-strong);
+  border-bottom: 1px solid var(--hairline-strong);
+  padding: 0 0 64px;
+}
+
+.delivery-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 36px 0 22px;
+}
+
+.delivery-title-block {
+  max-width: 660px;
+}
+
+.delivery-sub {
+  margin: 8px 0 0;
+  color: var(--ink-muted);
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+.delivery-controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.delivery-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 12px;
+  background: var(--paper-card);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-xs);
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.delivery-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.delivery-led {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #64748B;
+}
+
+.delivery-led.is-pass {
+  background: #22C55E;
+  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.22);
+}
+
+.delivery-led.is-hold {
+  background: #E5392D;
+  box-shadow: 0 0 0 2px rgba(229, 57, 45, 0.24);
+}
+
+.delivery-led.is-planned {
+  background: #64748B;
+}
+
+.delivery-month-nav {
+  display: inline-flex;
+  align-items: center;
+  background: var(--paper-card);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+}
+
+.delivery-nav-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 36px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.delivery-nav-btn:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.delivery-month-label {
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  border-left: 1px solid var(--hairline-strong);
+  border-right: 1px solid var(--hairline-strong);
+  line-height: 36px;
+}
+
+.delivery-latest-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding: 16px 20px;
+  background: var(--obsidian);
+  color: var(--obsidian-text);
+  border: 1px solid var(--obsidian-border);
+  border-left: 4px solid var(--vermilion);
+  border-radius: var(--radius-xs);
+}
+
+.delivery-latest-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.delivery-latest-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+}
+
+.delivery-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: var(--radius-xs);
+  font-weight: 700;
+  background: var(--obsidian-card);
+  border: 1px solid var(--obsidian-border);
+  color: var(--obsidian-text);
+}
+
+.delivery-status-pill.is-pass {
+  border-color: #22C55E;
+}
+
+.delivery-status-pill.is-hold {
+  border-color: #E5392D;
+}
+
+.delivery-latest-id {
+  color: var(--obsidian-text);
+  font-weight: 600;
+}
+
+.delivery-latest-sha {
+  color: var(--obsidian-muted);
+  padding: 2px 6px;
+  background: var(--obsidian-panel);
+  border: 1px solid var(--obsidian-border);
+  border-radius: var(--radius-xs);
+}
+
+.delivery-latest-summary {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #FFFFFF;
+  line-height: 1.45;
+}
+
+.delivery-latest-auditor {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--obsidian-muted);
+}
+
+.delivery-latest-cta {
+  flex-shrink: 0;
+}
+
+.delivery-month-wrap {
+  background: var(--paper-card);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+  box-shadow: 5px 5px 0 var(--ink);
+}
+
+.delivery-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  background: var(--obsidian);
+  color: var(--obsidian-text);
+  border-bottom: 1px solid var(--ink);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.delivery-weekdays span {
+  padding: 10px 8px;
+  text-align: center;
+  border-right: 1px solid var(--obsidian-border);
+}
+
+.delivery-weekdays span:last-child {
+  border-right: 0;
+}
+
+.delivery-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.delivery-day {
+  min-height: 118px;
+  padding: 8px;
+  border-right: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--paper-card);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.delivery-day:nth-child(7n) {
+  border-right: 0;
+}
+
+.delivery-day.is-outside {
+  background: var(--paper-deep);
+  opacity: 0.55;
+}
+
+.delivery-day.is-today {
+  background: #FFFBF4;
+  box-shadow: inset 0 3px 0 var(--vermilion);
+}
+
+.delivery-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.delivery-today-badge {
+  font-size: 9.5px;
+  padding: 1px 5px;
+  background: var(--vermilion);
+  color: #FFFFFF;
+  border-radius: var(--radius-xs);
+  letter-spacing: 0.06em;
+}
+
+.delivery-day-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.delivery-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: var(--radius-xs);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid var(--hairline-strong);
+  background: var(--paper);
+  color: var(--ink);
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+a.delivery-chip:hover {
+  transform: translateY(-1px);
+  border-color: var(--ink);
+  background: var(--obsidian);
+  color: #FFFFFF;
+}
+
+.delivery-chip.is-pass {
+  border-left: 3px solid #22C55E;
+}
+
+.delivery-chip.is-hold {
+  border-left: 3px solid #E5392D;
+}
+
+.delivery-chip.is-planned {
+  border-left: 3px solid #64748B;
+  color: var(--ink-muted);
+  border-style: dashed;
+  border-left-style: solid;
+}
+
+.delivery-chip-tag {
+  margin-left: auto;
+  font-size: 10.5px;
+  opacity: 0.85;
+}
+
+.delivery-week-wrap {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .delivery-section {
+    padding: 0 0 44px;
+  }
+
+  .delivery-header {
+    padding: 24px 0 16px;
+    gap: 14px;
+  }
+
+  .delivery-month-nav {
+    display: none;
+  }
+
+  .delivery-month-wrap {
+    display: none;
+  }
+
+  .delivery-week-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .delivery-week-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--paper-card);
+    border: 1px solid var(--ink);
+    border-radius: var(--radius-xs);
+    overflow: hidden;
+  }
+
+  .delivery-week-toolbar .delivery-nav-btn {
+    min-height: 44px;
+    padding: 8px 12px;
+  }
+
+  .delivery-week-label {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .delivery-week-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .delivery-week-day {
+    background: var(--paper-card);
+    border: 1px solid var(--hairline-strong);
+    border-radius: var(--radius-xs);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .delivery-week-day.is-today {
+    border-color: var(--ink);
+    border-left: 4px solid var(--vermilion);
+    background: #FFFBF4;
+  }
+
+  .delivery-week-day.is-empty {
+    opacity: 0.72;
+  }
+
+  .delivery-week-date {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .delivery-week-chips {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .delivery-week-chips .delivery-chip {
+    min-height: 44px;
+    padding: 10px 12px;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 13px;
+  }
+
+  .delivery-chip-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .delivery-chip-status {
+    font-size: 11px;
+    padding: 2px 6px;
+    background: var(--paper-deep);
+    border-radius: var(--radius-xs);
+  }
+
+  .delivery-chip-summary {
+    flex: 1;
+    min-width: 0;
+    font-size: 12.5px;
+    color: var(--ink-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  a.delivery-chip:hover .delivery-chip-summary {
+    color: var(--obsidian-text);
+  }
+
+  .delivery-chip-arrow {
+    flex-shrink: 0;
+    font-weight: 700;
+  }
+
+  .delivery-week-none {
+    font-size: 11.5px;
+    color: var(--ink-soft);
+  }
+
+  .delivery-latest-banner {
+    padding: 14px;
+  }
+
+  .delivery-latest-cta {
+    width: 100%;
+    justify-content: center;
+    min-height: 44px;
+  }
+}

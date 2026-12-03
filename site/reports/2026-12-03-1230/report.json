@@ -1,0 +1,92 @@
+{
+  "id": "2026-12-03-1230",
+  "date": "2026-12-03",
+  "slot": "12:30",
+  "status": "hold",
+  "title": "Wave 25~26 전투 모션 10건 수정 + 하루 3회 납품 체제 가동",
+  "summary": "모바일 가상 패드·모션/피격 10결함 수정·Opus/Neon 모델 라우팅·3회 납품 시스템 구축 (시각 WARN 3건 잔여로 다음 회차 보강 예정)",
+  "commit": "dd1a3d0",
+  "generated_at": "2026-12-03 10:50 KST",
+  "play_url": "https://emped-team.github.io/emped/",
+  "changes": [
+    {
+      "title": "평범이 C1 잽 경직 정상화",
+      "tag": "HIT-02 · MOT-04",
+      "before_media": "jab_before",
+      "after_media": "jab_after",
+      "caption": "과장된 만세·뒤로 꺾임 경직과 60% 후딜 정지를 제거하고 제자리 짧은 잽 경직과 부드러운 회수로 교정."
+    },
+    {
+      "title": "공중 피격 무릎꿇기 차단",
+      "tag": "HIT-01",
+      "before_media": "air_kneel_before",
+      "after_media": "air_kneel_after",
+      "caption": "공중(y=1.45) 피격 시 지상 kneel이 나오던 결함을 차단하고 공중 아치 피격(air_hit)을 유지."
+    },
+    {
+      "title": "런처 388° 헬리콥터 회전 제거",
+      "tag": "HIT-03",
+      "before_media": "launcher_before",
+      "after_media": "launcher_after",
+      "caption": "날렵이 C→X 어퍼 스카이 킥 피격 시 강제 헬리콥터 회전을 제거하고 깔끔한 상향 발사 궤적으로 정리."
+    }
+  ],
+  "showcase": [
+    {
+      "body": "날렵이 (AGILE)",
+      "move": "C1→C2→C3 복부 니킥",
+      "media": "showcase_agile_knee",
+      "caption": "접힌 무릎(1.86 rad) 복부 타격 → 선 채로 배를 감싸는 body_crumple → 회수."
+    },
+    {
+      "body": "평범이 (BALANCED)",
+      "move": "C1→C2→C3 바디훅",
+      "media": "showcase_balanced_bodyhook",
+      "caption": "낮게 파고드는 왼손 바디훅 → 복부 접힘(body_crumple) → 자연 복귀."
+    },
+    {
+      "body": "뚱이 (HEAVY)",
+      "move": "C1→C2→C3 바닥찍기→X1 땅긁",
+      "media": "showcase_heavy_otg",
+      "caption": "무릎꿇기(kneel) → 다운 슬램 → 대시 추격 → 땅긁(OTG) 콤보 풀 시퀀스."
+    }
+  ],
+  "gates": [
+    {
+      "name": "18종 헤드리스 QA 전부 EXIT=0",
+      "status": "pass",
+      "note": "tools/run_qa_parallel.ps1 (MaxParallel=14) 18/18 PASS (244s, FAILED=0, MISSING=0) + -Loop 17/17 PASS"
+    },
+    {
+      "name": "실키 입력 콤보·연타·점프 통과",
+      "status": "pass",
+      "note": "3body 12/12 (brawl 1800f) · key_mash 7/7 (1425f) · signature_combo_trials 23/23 전원 PASS"
+    },
+    {
+      "name": "Forward+ 연속 프레임 직접 육안 검수",
+      "status": "warn",
+      "note": "핵심 3종(잽·바디훅·공중 kneel 차단) PASS / 3종(X1 로우 스윕·C+X 공격자 기울기·C3 니킥 빈틈 15~20cm) WARN"
+    },
+    {
+      "name": "Opus 5.5 감사관 승인",
+      "status": "pending",
+      "note": "별도 읽기 전용 claude-opus-5-5-high 감사관 검증 대기 중"
+    },
+    {
+      "name": "증거 기반 납품 보고서·미디어 패키지",
+      "status": "pass",
+      "note": "전/후 3쌍 + 3체형 3종 총 9편 MP4(<=498KB) 외부 폴더 인코딩 및 PII 차단 검증 통과"
+    }
+  ],
+  "auditor": {
+    "verdict": "HOLD",
+    "one_line": "Opus 5.5 감사관 세션 검증 대기 중"
+  },
+  "mobile_pad_note": "모바일 접속 시 좌측 가상 조이스틱 + 우측 C/X/V/Z 격투 패드가 자동 표시됩니다(멀티터치·홀드 차지 지원).",
+  "remaining": [
+    "날렵이 X1 발목 스윕: 공격자 상체가 직립해 스윕 실루엣이 약하며 피격자 kneel 뒷발이 지면에서 들림 (19:30 납품 최우선 수정).",
+    "날렵이 C+X 런처: 공격자 몸통이 판자처럼 뒤로 과도하게 기울며 착지까지 이어지는 회수 보강 필요.",
+    "날렵이 C3 니킥: C2 넉백 뒤 접촉 프레임에서 무릎과 상대 복부 간 15~20cm 간격 밀착 필요 + 잔여 기술 전수 시각 검수 미완료."
+  ],
+  "next_preview": "2026-12-03 19:30 KST — Opus 5.5 #7 리깅·모션 워커로 WARN 3건 집중 교정 후 재캡처·재감사"
+}

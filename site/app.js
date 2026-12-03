@@ -2958,10 +2958,249 @@
     }
   }
 
+  async function loadDeliveryData() {
+    const emptyData = { version: 1, updated: '', slots: ['07:30', '12:30', '19:30'], deliveries: [] };
+    if (window.location.protocol === 'file:') {
+      return emptyData;
+    }
+    try {
+      const res = await fetch('./data/deliveries.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      if (!json || !Array.isArray(json.deliveries)) return emptyData;
+      return json;
+    } catch (err) {
+      console.warn('[EMPED] Delivery calendar fallback (empty):', err);
+      return emptyData;
+    }
+  }
+
+  function getKstNowParts() {
+    const nowUtc = new Date();
+    const kst = new Date(nowUtc.getTime() + 9 * 60 * 60 * 1000);
+    const y = kst.getUTCFullYear();
+    const m = kst.getUTCMonth() + 1;
+    const d = kst.getUTCDate();
+    const hh = kst.getUTCHours();
+    const mm = kst.getUTCMinutes();
+    const pad = (n) => String(n).padStart(2, '0');
+    return {
+      year: y,
+      month: m,
+      day: d,
+      dateStr: `${y}-${pad(m)}-${pad(d)}`,
+      hhmm: `${pad(hh)}:${pad(mm)}`,
+      kstDate: new Date(Date.UTC(y, m - 1, d)),
+    };
+  }
+
+  function formatDateYmd(utcDate) {
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${utcDate.getUTCFullYear()}-${pad(utcDate.getUTCMonth() + 1)}-${pad(utcDate.getUTCDate())}`;
+  }
+
+  function addUtcDays(utcDate, delta) {
+    return new Date(utcDate.getTime() + delta * 86400000);
+  }
+
+  function deliveryStatusMeta(status) {
+    if (status === 'pass') return { cls: 'is-pass', label: '통과' };
+    if (status === 'hold') return { cls: 'is-hold', label: '보류' };
+    return { cls: 'is-planned', label: '예정' };
+  }
+
+  function escapeHtmlDelivery(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function renderDeliveryCalendar(deliveryData) {
+    const gridEl = document.getElementById('delivery-cal-grid');
+    const monthLabelEl = document.getElementById('delivery-month-label');
+    const prevMonthBtn = document.getElementById('delivery-prev-month');
+    const nextMonthBtn = document.getElementById('delivery-next-month');
+    const weekListEl = document.getElementById('delivery-week-list');
+    const weekLabelEl = document.getElementById('delivery-week-label');
+    const prevWeekBtn = document.getElementById('delivery-prev-week');
+    const nextWeekBtn = document.getElementById('delivery-next-week');
+    const latestBannerEl = document.getElementById('delivery-latest-banner');
+    if (!gridEl || !monthLabelEl) return;
+
+    const slots = Array.isArray(deliveryData.slots) && deliveryData.slots.length
+      ? deliveryData.slots
+      : ['07:30', '12:30', '19:30'];
+    const deliveries = Array.isArray(deliveryData.deliveries) ? deliveryData.deliveries : [];
+
+    const byKey = new Map();
+    deliveries.forEach((item) => {
+      if (item && item.date && item.slot) {
+        byKey.set(`${item.date}|${item.slot}`, item);
+      }
+    });
+
+    const kstNow = getKstNowParts();
+    const todayStr = kstNow.dateStr;
+    const tomorrowStr = formatDateYmd(addUtcDays(kstNow.kstDate, 1));
+
+    // Latest delivery highlight banner
+    if (latestBannerEl && deliveries.length > 0) {
+      const sorted = [...deliveries].sort((a, b) => String(b.id || '').localeCompare(String(a.id || '')));
+      const latest = sorted[0];
+      const st = deliveryStatusMeta(latest.status);
+      latestBannerEl.hidden = false;
+      latestBannerEl.innerHTML = `
+        <div class="delivery-latest-inner">
+          <div class="delivery-latest-meta">
+            <span class="delivery-status-pill ${st.cls} mono"><i class="delivery-led ${st.cls}"></i>${st.label}</span>
+            <span class="delivery-latest-id mono">${escapeHtmlDelivery(latest.date)} · ${escapeHtmlDelivery(latest.slot)} KST</span>
+            ${latest.commit ? `<span class="delivery-latest-sha mono">${escapeHtmlDelivery(latest.commit)}</span>` : ''}
+          </div>
+          <p class="delivery-latest-summary">${escapeHtmlDelivery(latest.summary || latest.title || '')}</p>
+          ${latest.auditor ? `<p class="delivery-latest-auditor mono">AUDITOR // ${escapeHtmlDelivery(latest.auditor)}</p>` : ''}
+        </div>
+        ${latest.report ? `<a class="btn btn-vermilion delivery-latest-cta" href="${escapeHtmlDelivery(latest.report)}">최신 보고서 보기 ↗</a>` : ''}
+      `;
+    }
+
+    let viewYear = kstNow.year;
+    let viewMonth = kstNow.month; // 1..12
+
+    // Monday of the current KST week for mobile weekly list
+    const dowMon0 = (kstNow.kstDate.getUTCDay() + 6) % 7;
+    let weekStartUtc = addUtcDays(kstNow.kstDate, -dowMon0);
+
+    const buildChipHtml = (dateStr, slot, isMobile) => {
+      const entry = byKey.get(`${dateStr}|${slot}`);
+      if (entry) {
+        const st = deliveryStatusMeta(entry.status);
+        const tip = escapeHtmlDelivery(`${entry.date} ${entry.slot} [${st.label}] ${entry.summary || entry.title || ''}`);
+        const inner = isMobile
+          ? `<span class="delivery-chip-left"><i class="delivery-led ${st.cls}"></i><strong class="mono">${escapeHtmlDelivery(slot)}</strong><span class="delivery-chip-status mono">${st.label}</span></span><span class="delivery-chip-summary">${escapeHtmlDelivery(entry.summary || entry.title || '')}</span><span class="delivery-chip-arrow mono" aria-hidden="true">→</span>`
+          : `<i class="delivery-led ${st.cls}"></i><span class="mono">${escapeHtmlDelivery(slot)}</span><span class="delivery-chip-tag">${st.label}</span>`;
+        if (entry.report) {
+          return `<a class="delivery-chip ${st.cls}" href="${escapeHtmlDelivery(entry.report)}" title="${tip}">${inner}</a>`;
+        }
+        return `<span class="delivery-chip ${st.cls} is-static" title="${tip}">${inner}</span>`;
+      }
+
+      // Upcoming scheduled slots for today (not yet passed) and tomorrow
+      const isUpcomingToday = dateStr === todayStr && slot >= kstNow.hhmm;
+      const isTomorrow = dateStr === tomorrowStr;
+      if (isUpcomingToday || isTomorrow) {
+        const inner = isMobile
+          ? `<span class="delivery-chip-left"><i class="delivery-led is-planned"></i><strong class="mono">${escapeHtmlDelivery(slot)}</strong><span class="delivery-chip-status mono">예정</span></span><span class="delivery-chip-summary">정기 납품 예정</span>`
+          : `<i class="delivery-led is-planned"></i><span class="mono">${escapeHtmlDelivery(slot)}</span><span class="delivery-chip-tag">예정</span>`;
+        return `<span class="delivery-chip is-planned is-upcoming" aria-label="${escapeHtmlDelivery(dateStr)} ${escapeHtmlDelivery(slot)} 예정">${inner}</span>`;
+      }
+      return '';
+    };
+
+    const renderMonth = () => {
+      const pad = (n) => String(n).padStart(2, '0');
+      monthLabelEl.textContent = `${viewYear}.${pad(viewMonth)}`;
+
+      const firstOfMonth = new Date(Date.UTC(viewYear, viewMonth - 1, 1));
+      const daysInMonth = new Date(Date.UTC(viewYear, viewMonth, 0)).getUTCDate();
+      const leadBlanks = (firstOfMonth.getUTCDay() + 6) % 7; // Monday = 0
+      const totalCells = Math.ceil((leadBlanks + daysInMonth) / 7) * 7;
+
+      const cellsHtml = [];
+      for (let i = 0; i < totalCells; i++) {
+        const dayNum = i - leadBlanks + 1;
+        const cellDate = new Date(Date.UTC(viewYear, viewMonth - 1, dayNum));
+        const inMonth = dayNum >= 1 && dayNum <= daysInMonth;
+        const dateStr = formatDateYmd(cellDate);
+        const isToday = dateStr === todayStr;
+
+        const chips = slots
+          .map((slot) => buildChipHtml(dateStr, slot, false))
+          .filter(Boolean)
+          .join('');
+
+        cellsHtml.push(`
+          <div class="delivery-day${inMonth ? '' : ' is-outside'}${isToday ? ' is-today' : ''}" data-date="${dateStr}">
+            <div class="delivery-day-head mono">
+              <span class="delivery-day-num">${cellDate.getUTCDate()}</span>
+              ${isToday ? '<span class="delivery-today-badge">TODAY</span>' : ''}
+            </div>
+            <div class="delivery-day-chips">${chips}</div>
+          </div>
+        `);
+      }
+      gridEl.innerHTML = cellsHtml.join('');
+    };
+
+    const renderWeek = () => {
+      if (!weekListEl || !weekLabelEl) return;
+      const wdNames = ['일', '월', '화', '수', '목', '금', '토'];
+      const endUtc = addUtcDays(weekStartUtc, 6);
+      const pad = (n) => String(n).padStart(2, '0');
+      weekLabelEl.textContent = `${pad(weekStartUtc.getUTCMonth() + 1)}.${pad(weekStartUtc.getUTCDate())} – ${pad(endUtc.getUTCMonth() + 1)}.${pad(endUtc.getUTCDate())}`;
+
+      const rows = [];
+      for (let i = 0; i < 7; i++) {
+        const dUtc = addUtcDays(weekStartUtc, i);
+        const dateStr = formatDateYmd(dUtc);
+        const isToday = dateStr === todayStr;
+        const wd = wdNames[dUtc.getUTCDay()];
+        const chips = slots
+          .map((slot) => buildChipHtml(dateStr, slot, true))
+          .filter(Boolean)
+          .join('');
+
+        rows.push(`
+          <div class="delivery-week-day${isToday ? ' is-today' : ''}${chips ? '' : ' is-empty'}">
+            <div class="delivery-week-date mono">
+              <span>${pad(dUtc.getUTCMonth() + 1)}.${pad(dUtc.getUTCDate())} (${wd})</span>
+              ${isToday ? '<span class="delivery-today-badge">TODAY</span>' : ''}
+            </div>
+            <div class="delivery-week-chips">
+              ${chips || '<span class="delivery-week-none mono">납품 기록 없음</span>'}
+            </div>
+          </div>
+        `);
+      }
+      weekListEl.innerHTML = rows.join('');
+    };
+
+    if (prevMonthBtn) {
+      prevMonthBtn.addEventListener('click', () => {
+        viewMonth -= 1;
+        if (viewMonth < 1) { viewMonth = 12; viewYear -= 1; }
+        renderMonth();
+      });
+    }
+    if (nextMonthBtn) {
+      nextMonthBtn.addEventListener('click', () => {
+        viewMonth += 1;
+        if (viewMonth > 12) { viewMonth = 1; viewYear += 1; }
+        renderMonth();
+      });
+    }
+    if (prevWeekBtn) {
+      prevWeekBtn.addEventListener('click', () => {
+        weekStartUtc = addUtcDays(weekStartUtc, -7);
+        renderWeek();
+      });
+    }
+    if (nextWeekBtn) {
+      nextWeekBtn.addEventListener('click', () => {
+        weekStartUtc = addUtcDays(weekStartUtc, 7);
+        renderWeek();
+      });
+    }
+
+    renderMonth();
+    renderWeek();
+  }
+
   function setupScrollSpy() {
     const progressBar = document.getElementById('scroll-progress-bar');
     const navLinks = Array.from(document.querySelectorAll('.site-nav a[data-section]'));
-    const targets = ['overview', 'office', 'gallery', 'changelog', 'controls']
+    const targets = ['overview', 'deliveries', 'office', 'gallery', 'changelog', 'controls']
       .map((id) => ({ id, el: document.getElementById(id) }))
       .filter((t) => t.el);
 
@@ -3009,6 +3248,9 @@
     hydrateMeta(studioData);
     renderFloorplan(studioData);
     renderDeskPills(studioData);
+
+    const deliveryData = await loadDeliveryData();
+    renderDeliveryCalendar(deliveryData);
 
     // Default active desk: #0 총괄디렉터
     selectDesk('0');

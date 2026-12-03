@@ -6,3 +6,6 @@
 # Local Telegram & secret env files
 .env.telegram
 *.telegram.env
+
+# Delivery report media (injected from C:\dev\emped_videos\ at deploy time only)
+site/reports/*/media/

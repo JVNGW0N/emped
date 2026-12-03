@@ -59,7 +59,7 @@ When splitting work across parallel waves, assign crisp specialist scopes:
 - **Python on Office PC**: Prefer `py` (Python 3.13 + Pillow/NumPy) on Windows workstations where `python` may point to Microsoft Store alias.
 - **Windows PowerShell 5.1**: NEVER chain commands with `&&`. Always separate commands with `;` and inspect `$LASTEXITCODE`.
 - **Dual Renderer Safety**: Every `.gdshader` MUST compile cleanly under `--rendering-method gl_compatibility` (WebGL2) with 0 errors, while PC runs `Forward+` (D3D12/Vulkan, 4× MSAA, SSAO, selective HDR bloom).
-- **Mandatory 18-Suite Headless QA (`EXIT=0` on all 18 before release push)**:
+- **Mandatory 18-Suite Headless QA (`EXIT=0` on all 18 at every Delivery Gate — during rapid fix loops run 1–2 targeted tests or `tools/run_qa_parallel.ps1 -Loop`)**:
   1. `tests/compile_shaders.gd` (`gl_compatibility`, 25+ shaders)
   2. `tests/verify_rig_and_basics.gd` (`gl_compatibility`)
   3. `tests/verify_combat.gd` (`gl_compatibility`)
@@ -108,3 +108,28 @@ When splitting work across parallel waves, assign crisp specialist scopes:
   - Python 표준 라이브러리(`urllib.request`, `json`, `os`, `pathlib`, `argparse`)만 사용하며 외부 패키지 의존성 `0`개 유지.
   - 자격증명은 환경변수(`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`) 또는 리포지토리 외부 로컬 파일(`C:\Users\wjdgu\.emped_telegram.env`)에서만 로드하며 **토큰·Chat ID를 코드나 Git에 절대 하드코딩/커밋하지 않습니다** (`.gitignore`의 `.env.telegram`, `*.telegram.env` 유지).
   - 검증 및 발송: `py tools/send_telegram_hanjum.py --episode latest --dry-run` 으로 미리보기(`EXIT=0`) 검증 후, 실발송 시 `--dry-run` 없이 실행합니다.
+
+## 6. 하루 3회 납품 체제 (2026-12-03 CEO 지시 · 릴레이 1030)
+- **정기 납품 시각 (KST):** `07:30` 메인 납품(대표님 취침 전 지시한 밤샘 대형 작업) / `12:30` 가벼운 수정분 / `19:30` 오후 작업분.
+  - 정해진 납품 시각 외에는 "다 됐다" 보고로 대표님을 부르지 않습니다. 납품 사이에도 계속 수정·검수 루프를 돌립니다.
+- **납품 관문 5단계 (순서 고정 — 하나라도 실패하면 고치고 1번부터 재실행, 끝내 실패하면 `보류(hold)` 납품 + 솔직한 사유 공개):**
+  1. **18종 헤드리스 QA 전부 `EXIT=0`:** `powershell -File tools\run_qa_parallel.ps1` (기본 = 전체 18종, `MaxParallel=14`).
+  2. **실키 입력 콤보·연타·점프 통과:** `verify_3body_real_input_qa.gd`, `verify_key_mash_stability.gd`, `verify_signature_combo_trials.gd` 전원 PASS.
+  3. **공격→접촉→피격→복귀 Forward+ GPU 연속 프레임 캡처 직접 육안 검수** (`read_file` 확인, 거짓 PASS 금지).
+  4. **Opus 감사관 승인:** 별도 `claude-opus-5-5-high` 감사관 세션(`ConversationService/CreateConversation`, `tags: ["emped-auditor"]`)을 띄워 검증. 감사관은 코드·git·배포 수정 금지, 결함 찾기 전용(거짓 PASS·엉성한 모션·직전 납품 대비 회귀·과장 보고 적발). 결과는 `C:\dev\emped_ceo_relay\audit\<YYYY-MM-DD-HHMM>.json`에 기록.
+  5. **증거 기반 납품 보고서 작성:** `site/reports/<YYYY-MM-DD-HHMM>/report.json` → `py tools/build_delivery_report.py --id <id>`로 슬라이드형 모바일 우선 보고서 HTML 생성, `site/data/deliveries.json` 갱신.
+- **모델 배분 (토큰 무제한 기준 · Hydrogen 및 `"pro"` 별칭 영구 금지):**
+  - `#1 전투`, `#7 리깅/모션`, `#11 버그`, `#17 실전검수`, **감사관** → `claude-opus-5-5-high`
+  - 나머지 부서 · QA · 배포 · 문서 → `gemini-4-neon-xhigh`
+  - `#4 3D 구조 대개편` · 전체 아키텍처 대수술 → `gemini-4-carbon-high`
+- **납품물·미디어·배포·알림 규칙:**
+  - 납품 캘린더 데이터: `site/data/deliveries.json`, 보고서: `site/reports/<YYYY-MM-DD-HHMM>/` (이메일 주소·토큰·대화 ID·로컬 사용자 경로 절대 금지).
+  - 짧은 루프 MP4/포스터 원본은 `C:\dev\emped_videos\deliveries\<id>\media\`(리포 외부, 개당 ≤3MB)에만 저장하고 `.gitignore`의 `site/reports/*/media/`로 리포 비대화 차단.
+  - 배포는 반드시 `powershell -File tools\deploy_web.ps1 -Message "<msg>"`로만 수행(최근 7일치 납품 미디어만 `build/web/studio/reports/<id>/media/`에 주입 후 3곳 동시 배포).
+  - 알림은 `py tools/send_delivery_report.py --id <id>` 사용(`C:\Users\wjdgu\.emped_mail.env`의 `GMAIL_ADDRESS`/`GMAIL_APP_PASSWORD`/`REPORT_RECIPIENTS` 로드; 메일 설정이 비어 있으면 기존 텔레그램 봇으로 자동 대체 발송).
+- **검수 회전율 최적화:**
+  - 수정 루프 중에는 관련 테스트 1~2개만 실행하고, 전체 18종은 납품 관문에서만 실행합니다.
+  - `powershell -File tools\run_qa_parallel.ps1 -Loop`는 최장 스위트(`verify_awakening_skills.gd`)를 제외하고 17종으로 실행합니다(각성 작업 재개 전까지).
+- **자동 기상 cron (`schedule` daemon):**
+  - `*/30 * * * *`: `C:\dev\emped_ceo_relay\inbox\*.md` 확인 및 오름차순 처리.
+  - `30 6 * * *` / `30 11 * * *` / `30 18 * * *`: 각 납품 60분 전 관문 시작. 준비가 일찍 끝나면 납품 시각까지 one-shot `schedule` 타이머로 대기 후 배포·알림하고, 지연되면 끝나는 즉시 `"지연"` 표기와 함께 납품합니다.

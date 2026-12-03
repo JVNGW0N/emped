@@ -1,7 +1,8 @@
 ﻿param(
   [string]$GodotPath = "$env:LOCALAPPDATA\Programs\Godot\Godot_v4.7.2-stable_win64_console.exe",
   [string]$ProjectPath = "C:\dev\emped",
-  [int]$MaxParallel = 6
+  [int]$MaxParallel = 14,
+  [switch]$Loop
 )
 
 # EMPED AX ROI #1 — Parallel 18-Suite Headless QA Runner (strict suite count, SCRIPT ERROR gate, PID-isolated!)
@@ -25,6 +26,10 @@ $parallelSuites = @(
   "tests/verify_pve.gd",
   "tests/verify_progression.gd"
 )
+
+if ($Loop) {
+  $parallelSuites = @($parallelSuites | Where-Object { $_ -ne "tests/verify_awakening_skills.gd" })
+}
 
 $totalSw = [System.Diagnostics.Stopwatch]::StartNew()
 $jobs = @()
@@ -104,6 +109,7 @@ $totalSw.Stop()
 $expectedCount = $parallelSuites.Count + 2
 $failed = ($results | Where-Object { $_.Exit -ne 0 }).Count
 $missing = [Math]::Max(0, $expectedCount - $results.Count)
-Write-Output ("=== PARALLEL QA SUMMARY ({0}/{1} SUITES) in {2}s | FAILED={3} MISSING={4} ===" -f $results.Count, $expectedCount, [int]$totalSw.Elapsed.TotalSeconds, $failed, $missing)
+$modeTag = if ($Loop) { " (LOOP MODE: awakening excluded)" } else { "" }
+Write-Output ("=== PARALLEL QA SUMMARY ({0}/{1} SUITES) in {2}s | FAILED={3} MISSING={4}{5} ===" -f $results.Count, $expectedCount, [int]$totalSw.Elapsed.TotalSeconds, $failed, $missing, $modeTag)
 $results | Select-Object Suite, Exit, Sec, Tail | Format-Table -AutoSize -Wrap
 if ($failed -gt 0 -or $missing -gt 0) { exit 1 } else { exit 0 }

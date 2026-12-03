@@ -53,10 +53,11 @@
 
         <nav class="site-nav" aria-label="주요 섹션">
           <a href="#overview" data-section="overview" class="is-current"><span class="nav-idx mono">01</span>게임 소개</a>
-          <a href="#office" data-section="office"><span class="nav-idx mono">02</span>오피스 &amp; 아이디어함</a>
-          <a href="#gallery" data-section="gallery"><span class="nav-idx mono">03</span>플레이 영상 &amp; 갤러리</a>
-          <a href="#changelog" data-section="changelog"><span class="nav-idx mono">04</span>개발 일지</a>
-          <a href="#controls" data-section="controls"><span class="nav-idx mono">05</span>조작법</a>
+          <a href="#deliveries" data-section="deliveries"><span class="nav-idx mono">02</span>납품</a>
+          <a href="#office" data-section="office"><span class="nav-idx mono">03</span>오피스 &amp; 아이디어함</a>
+          <a href="#gallery" data-section="gallery"><span class="nav-idx mono">04</span>플레이 영상 &amp; 갤러리</a>
+          <a href="#changelog" data-section="changelog"><span class="nav-idx mono">05</span>개발 일지</a>
+          <a href="#controls" data-section="controls"><span class="nav-idx mono">06</span>조작법</a>
         </nav>
 
         <div class="header-actions">
@@ -87,11 +88,12 @@
       <div class="mobile-drawer" id="mobile-drawer" hidden>
         <nav class="mobile-nav-list" aria-label="모바일 내비게이션">
           <a href="#overview">01 · 게임 소개</a>
-          <a href="#office">02 · 스튜디오 오피스</a>
+          <a href="#deliveries">02 · 납품 캘린더</a>
+          <a href="#office">03 · 스튜디오 오피스</a>
           <a href="#ceo-command-console">💡 공동창업자 아이디어 제출함</a>
-          <a href="#gallery">03 · 60fps 플레이 영상 &amp; 갤러리</a>
-          <a href="#changelog">04 · 개발 일지</a>
-          <a href="#controls">05 · 조작법</a>
+          <a href="#gallery">04 · 60fps 플레이 영상 &amp; 갤러리</a>
+          <a href="#changelog">05 · 개발 일지</a>
+          <a href="#controls">06 · 조작법</a>
           <a class="btn btn-vermilion play-cta mobile-play-btn" href="../">
             브라우저에서 바로 플레이 ↗
           </a>
@@ -210,6 +212,66 @@
               <span class="tel-label mono">ACTIVE DESKS</span>
               <span class="tel-value mono tel-vermilion" id="stat-desks">18 / 18 ONLINE</span>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 01B. 3x Daily Delivery Calendar Section -->
+      <section class="delivery-section" id="deliveries" aria-labelledby="delivery-cal-heading">
+        <div class="section-band-bar mono">
+          <div class="container band-bar-inner">
+            <span class="band-chip band-chip-vermilion">DELIVERY LOG</span>
+            <span>3× DAILY RELEASE CADENCE // 07:30 · 12:30 · 19:30 KST</span>
+            <span class="band-end">5-GATE + OPUS AUDITOR</span>
+          </div>
+        </div>
+        <div class="container">
+          <div class="delivery-header">
+            <div class="delivery-title-block">
+              <p class="eyebrow mono">DELIVERY CALENDAR // DAILY 07:30 · 12:30 · 19:30</p>
+              <h2 class="section-title" id="delivery-cal-heading">납품 캘린더</h2>
+              <p class="delivery-sub">
+                매일 <strong>07:30 · 12:30 · 19:30</strong> 정기 납품 회차를 5단계 관문과 Opus 감사관 판정으로 기록합니다. 칩을 누르면 모바일 슬라이드 보고서로 바로 이동합니다.
+              </p>
+            </div>
+            <div class="delivery-controls-bar">
+              <div class="delivery-legend mono" aria-label="납품 상태 범례">
+                <span class="delivery-legend-item"><i class="delivery-led is-pass"></i>통과</span>
+                <span class="delivery-legend-item"><i class="delivery-led is-hold"></i>보류</span>
+                <span class="delivery-legend-item"><i class="delivery-led is-planned"></i>예정</span>
+              </div>
+              <div class="delivery-month-nav" role="group" aria-label="월 이동">
+                <button type="button" class="delivery-nav-btn mono" id="delivery-prev-month" aria-label="이전 달">◀</button>
+                <span class="delivery-month-label mono" id="delivery-month-label">2026.12</span>
+                <button type="button" class="delivery-nav-btn mono" id="delivery-next-month" aria-label="다음 달">▶</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="delivery-latest-banner" id="delivery-latest-banner" hidden></div>
+
+          <!-- Desktop / Tablet Month Calendar Grid (Mon-Sun) -->
+          <div class="delivery-month-wrap" aria-label="월간 납품 달력">
+            <div class="delivery-weekdays mono" aria-hidden="true">
+              <span>월</span>
+              <span>화</span>
+              <span>수</span>
+              <span>목</span>
+              <span>금</span>
+              <span>토</span>
+              <span>일</span>
+            </div>
+            <div class="delivery-cal-grid" id="delivery-cal-grid"></div>
+          </div>
+
+          <!-- Mobile Weekly List (<= 640px) -->
+          <div class="delivery-week-wrap" id="delivery-week-wrap" aria-label="모바일 주간 납품 목록">
+            <div class="delivery-week-toolbar">
+              <button type="button" class="delivery-nav-btn mono" id="delivery-prev-week" aria-label="이전 주">◀ 이전 주</button>
+              <span class="delivery-week-label mono" id="delivery-week-label">이번 주</span>
+              <button type="button" class="delivery-nav-btn mono" id="delivery-next-week" aria-label="다음 주">다음 주 ▶</button>
+            </div>
+            <div class="delivery-week-list" id="delivery-week-list"></div>
           </div>
         </div>
       </section>
