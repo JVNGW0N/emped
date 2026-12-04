@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+	<title>HeroCraft — by BioForge</title>
+	<style>
+:root {
+	--paper: #F5F3EE;
+	--surface: #FAF8F4;
+	--paper-deep: #EBE7DE;
+	--ink: #14151A;
+	--ink-muted: #4C505B;
+	--ink-soft: #6E7380;
+	--hairline: #DDD8CE;
+	--hairline-strong: #C5BFB2;
+	--vermilion: #E5392D;
+	--vermilion-hover: #C82C21;
+	--emerald: #16A34A;
+	--emerald-soft: #ECFDF5;
+	--obsidian: #121318;
+	--font-sans: 'Pretendard Variable', 'Pretendard', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, -apple-system, sans-serif;
+	--font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+*, *::before, *::after {
+	box-sizing: border-box;
+}
+
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	width: 100%;
+	height: 100%;
+	overscroll-behavior: none;
+}
+
+html, body {
+	overflow-x: clip;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+body {
+	color: var(--ink);
+	background-color: #242424;
+	background: var(--obsidian);
+	font-family: var(--font-sans);
+	overflow: hidden;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+#canvas {
+	display: block;
+	position: fixed;
+	inset: 0;
+	outline: none;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+/* Internal boot overlay ID preserved for Godot JS hook compatibility */
+#emped-loader {
+	position: fixed;
+	inset: 0;
+	z-index: 50;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 20px;
+	background: var(--paper);
+	color: var(--ink);
+	transition: opacity 0.28s cubic-bezier(0.2, 0, 0, 1), visibility 0.28s cubic-bezier(0.2, 0, 0, 1);
+}
+
+#emped-loader.is-fading {
+	opacity: 0;
+	visibility: hidden;
+	pointer-events: none;
+}
+
+.loader-card {
+	width: 100%;
+	max-width: 600px;
+	background: var(--surface);
+	border: 1px solid var(--ink);
+	border-top: 3px solid var(--vermilion);
+	border-radius: 2px;
+	padding: 26px 28px 22px;
+	box-shadow: 0 1px 2px rgba(20, 21, 26, 0.06), 0 18px 40px rgba(20, 21, 26, 0.08);
+	position: relative;
+}
+
+.brand-row {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	padding-bottom: 18px;
+	margin-bottom: 18px;
+	border-bottom: 1px solid var(--hairline);
+}
+
+.splash-badge {
+	width: 48px;
+	height: 48px;
+	border-radius: 2px;
+	background: var(--paper);
+	border: 1px solid var(--ink);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	overflow: hidden;
+	flex-shrink: 0;
+	position: relative;
+}
+
+.splash-monogram {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	padding: 9px;
+	pointer-events: none;
+}
+
+.splash-monogram-bar {
+	display: block;
+	width: 100%;
+	height: 4px;
+	background: var(--ink);
+}
+
+.splash-monogram-dot {
+	display: block;
+	width: 10px;
+	height: 10px;
+	background: var(--vermilion);
+	align-self: flex-end;
+}
+
+#status-splash {
+	position: relative;
+	z-index: 1;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+#status-splash.show-image--false {
+	display: none;
+}
+
+.brand-meta {
+	flex: 1;
+	min-width: 0;
+}
+
+.brand-title-line {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.brand-title {
+	margin: 0;
+	font-size: 22px;
+	font-weight: 800;
+	letter-spacing: -0.025em;
+	color: var(--ink);
+	line-height: 1.15;
+}
+
+.brand-tag {
+	font-family: var(--font-mono);
+	font-size: 10.5px;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	color: var(--ink-muted);
+	background: var(--paper);
+	border: 1px solid var(--hairline-strong);
+	border-radius: 2px;
+	padding: 2px 7px;
+	white-space: nowrap;
+}
+
+.brand-sub {
+	margin: 4px 0 0;
+	font-size: 13px;
+	line-height: 1.45;
+	color: var(--ink-muted);
+	word-break: keep-all;
+}
+
+.stages-row {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 8px;
+	margin-bottom: 18px;
+}
+
+.stage-pill {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 10px;
+	border-radius: 2px;
+	background: var(--paper);
+	border: 1px solid var(--hairline);
+	font-size: 11.5px;
+	font-weight: 600;
+	color: var(--ink-soft);
+	transition: border-color 0.16s ease-out, color 0.16s ease-out, background-color 0.16s ease-out;
+}
+
+.stage-pill .stage-dot {
+	width: 18px;
+	height: 18px;
+	border-radius: 2px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	font-family: var(--font-mono);
+	font-size: 10.5px;
+	font-weight: 700;
+	background: var(--paper-deep);
+	color: var(--ink-soft);
+	flex-shrink: 0;
+}
+
+.stage-pill.is-active {
+	color: var(--ink);
+	border-color: var(--ink);
+	background: #FFFFFF;
+}
+
+.stage-pill.is-active .stage-dot {
+	background: var(--vermilion);
+	color: #FFFFFF;
+}
+
+.stage-pill.is-done {
+	color: var(--ink);
+	border-color: rgba(22, 163, 74, 0.45);
+	background: var(--emerald-soft);
+}
+
+.stage-pill.is-done .stage-dot {
+	background: var(--emerald);
+	color: #FFFFFF;
+}
+
+.progress-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 8px;
+}
+
+#stage-status-text {
+	font-size: 14px;
+	font-weight: 700;
+	color: var(--ink);
+}
+
+#progress-pct {
+	font-family: var(--font-mono);
+	font-size: 22px;
+	font-weight: 800;
+	font-variant-numeric: tabular-nums;
+	color: var(--vermilion);
+}
+
+.progress-track {
+	width: 100%;
+	height: 8px;
+	border-radius: 1px;
+	background: var(--paper-deep);
+	border: 1px solid var(--hairline-strong);
+	overflow: hidden;
+	margin-bottom: 16px;
+}
+
+#progress-fill {
+	width: 0%;
+	height: 100%;
+	background: var(--vermilion);
+	transition: width 0.14s linear;
+}
+
+.metrics-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	border: 1px solid var(--hairline-strong);
+	border-radius: 2px;
+	background: #FFFFFF;
+	margin-bottom: 16px;
+}
+
+.metric-box {
+	padding: 10px 12px;
+	border-right: 1px solid var(--hairline);
+	min-width: 0;
+}
+
+.metric-box:last-child {
+	border-right: 0;
+}
+
+.metric-label {
+	font-family: var(--font-mono);
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.05em;
+	color: var(--ink-soft);
+	margin-bottom: 4px;
+}
+
+.metric-value {
+	font-family: var(--font-mono);
+	font-size: 12.5px;
+	font-weight: 700;
+	color: var(--ink);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.metric-value.is-eta {
+	color: var(--vermilion);
+}
+
+.controls-bar {
+	border-top: 1px solid var(--hairline);
+	padding-top: 12px;
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px 14px;
+	font-size: 12px;
+	color: var(--ink-muted);
+	flex-wrap: wrap;
+}
+
+.controls-label {
+	font-family: var(--font-mono);
+	font-size: 10.5px;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	color: var(--ink);
+	flex-shrink: 0;
+}
+
+.controls-keys {
+	color: var(--ink-muted);
+	font-weight: 500;
+	word-break: keep-all;
+}
+
+#error-panel {
+	display: none;
+	margin-top: 16px;
+	padding: 15px 16px;
+	border-radius: 2px;
+	background: #FEF2F2;
+	border: 1px solid var(--vermilion);
+	border-left: 4px solid var(--vermilion);
+}
+
+#error-panel.is-visible {
+	display: block;
+}
+
+#error-title {
+	margin: 0 0 6px;
+	font-size: 14.5px;
+	font-weight: 800;
+	color: #991B1B;
+}
+
+#error-desc {
+	margin: 0 0 8px;
+	font-size: 13px;
+	line-height: 1.55;
+	color: var(--ink);
+	word-break: keep-all;
+}
+
+#error-tech {
+	margin: 0 0 12px;
+	font-size: 11px;
+	color: var(--ink-muted);
+	word-break: break-word;
+	font-family: var(--font-mono);
+}
+
+.retry-btn {
+	appearance: none;
+	border: 1px solid var(--vermilion);
+	border-radius: 2px;
+	padding: 10px 18px;
+	min-height: 44px;
+	font-size: 13px;
+	font-weight: 700;
+	color: #FFFFFF;
+	background: var(--vermilion);
+	cursor: pointer;
+	transition: background-color 0.14s ease-out, transform 0.14s ease-out;
+}
+
+.retry-btn:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: 2px;
+}
+
+.retry-btn:active {
+	transform: scale(0.97);
+}
+
+@media (hover: hover) {
+	.retry-btn:hover {
+		background: var(--vermilion-hover);
+		border-color: var(--vermilion-hover);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#emped-loader,
+	.stage-pill,
+	#progress-fill,
+	.retry-btn {
+		transition: none;
+	}
+}
+
+@media (max-width: 540px) {
+	.loader-card {
+		padding: 20px 18px 18px;
+	}
+	.stages-row, .metrics-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.metric-box {
+		border-right: 0;
+		border-bottom: 1px solid var(--hairline);
+	}
+	.metric-box:last-child {
+		border-bottom: 0;
+	}
+	.brand-title {
+		font-size: 20px;
+	}
+}
+
+#herocraft-build-badge {
+	position: fixed;
+	right: 10px;
+	bottom: 6px;
+	z-index: 60;
+	pointer-events: none;
+	font-family: var(--font-mono);
+	font-size: 10.5px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	padding: 3px 8px;
+	border-radius: 2px;
+	background: rgba(18, 19, 24, 0.78);
+	color: #FAF8F4;
+	border: 1px solid rgba(250, 248, 244, 0.22);
+	opacity: 0.86;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+#herocraft-build-badge.is-preview-badge {
+	border-color: var(--vermilion);
+	background: rgba(18, 19, 24, 0.92);
+	color: #FFD7D3;
+	opacity: 0.96;
+}
+
+@media (pointer: coarse) {
+	#herocraft-build-badge {
+		right: auto;
+		bottom: auto;
+		top: 4px;
+		left: 50%;
+		transform: translateX(-50%);
+	}
+}
+	</style>
+	<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+<style>body{background:#0b0e17;margin:0;overflow:hidden;}</style>
+</head>
+<body>
+	<canvas id="canvas">
+		이 브라우저는 HTML5 Canvas를 지원하지 않습니다.
+	</canvas>
+
+	<noscript>
+		<div style="padding:24px;background:#F5F3EE;color:#14151A;font-family:sans-serif;text-align:center;">
+			HeroCraft를 실행하려면 브라우저에서 JavaScript를 활성화해 주세요.
+		</div>
+	</noscript>
+
+	<div id="herocraft-build-badge" class="is-preview-badge" aria-hidden="true">[WEB QUICK-CHECK · 12-04 12:24 · d02f1aa]</div>
+
+	<div id="emped-loader" role="status" aria-live="polite">
+		<div class="loader-card">
+			<div class="brand-row">
+				<div class="splash-badge">
+					<span class="splash-monogram" aria-hidden="true">
+						<span class="splash-monogram-bar"></span>
+						<span class="splash-monogram-dot"></span>
+					</span>
+					<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.png" alt="HeroCraft" onerror="this.style.display='none'">
+				</div>
+				<div class="brand-meta">
+					<div class="brand-title-line">
+						<h1 class="brand-title">HeroCraft</h1>
+						<span class="brand-tag">BIOFORGE · WEBGL2</span>
+					</div>
+					<p class="brand-sub">당신이 원하는 영웅으로 · 3D 쿼터뷰 액션 아레나를 준비하고 있습니다</p>
+				</div>
+			</div>
+
+			<div class="stages-row">
+				<div class="stage-pill is-active" id="pill-download" data-stage="download">
+					<span class="stage-dot" id="dot-download">1</span>
+					<span>1. 게임 데이터 다운로드</span>
+				</div>
+				<div class="stage-pill" id="pill-engine" data-stage="engine">
+					<span class="stage-dot" id="dot-engine">2</span>
+					<span>2. WebGL2 엔진 시동</span>
+				</div>
+				<div class="stage-pill" id="pill-shaders" data-stage="shaders">
+					<span class="stage-dot" id="dot-shaders">3</span>
+					<span>3. 3D 셰이더 준비</span>
+				</div>
+			</div>
+
+			<div id="progress-section">
+				<div class="progress-head">
+					<span id="stage-status-text">게임 데이터 다운로드 준비 중...</span>
+					<span id="progress-pct">0%</span>
+				</div>
+				<div class="progress-track">
+					<div id="progress-fill"></div>
+				</div>
+				<div class="metrics-grid">
+					<div class="metric-box">
+						<div class="metric-label">DOWNLOAD</div>
+						<div class="metric-value" id="metric-bytes">0.0 MB / 57.5 MB</div>
+					</div>
+					<div class="metric-box">
+						<div class="metric-label">SPEED</div>
+						<div class="metric-value" id="metric-speed">측정 중...</div>
+					</div>
+					<div class="metric-box">
+						<div class="metric-label">ESTIMATED TIME</div>
+						<div class="metric-value is-eta" id="metric-eta">예상 남은 시간: 계산 중...</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="controls-bar">
+				<span class="controls-label">CONTROLS</span>
+				<span class="controls-keys">이동: 방향키 · 대시: 방향×2 · 약: C · 강: X · 가드: X+C · 점프: V · 락온: Z</span>
+			</div>
+
+			<div id="error-panel">
+				<h2 id="error-title">실행 중 문제가 발생했습니다</h2>
+				<p id="error-desc">브라우저 그래픽/메모리 상태를 확인한 뒤 다시 시도해 주세요.</p>
+				<p id="error-tech"></p>
+				<button type="button" class="retry-btn" onclick="window.location.reload()">새로고침 재시도</button>
+			</div>
+		</div>
+	</div>
+
+	<script>
+window.__HEROCRAFT_ASSET_VER = "d02f1aa_122432";
+(function () {
+	var ver = window.__HEROCRAFT_ASSET_VER;
+	if (!ver || ver === "d02f1aa_122432") return;
+	function bustUrl(u) {
+		if (typeof u !== "string") return u;
+		if (!/(^|\/)index(\.side)?\.(pck|wasm)(\?|$)/i.test(u)) return u;
+		if (u.indexOf("v=") !== -1) return u;
+		return u + (u.indexOf("?") === -1 ? "?" : "&") + "v=" + encodeURIComponent(ver);
+	}
+	if (typeof window.fetch === "function") {
+		var origFetch = window.fetch.bind(window);
+		window.fetch = function (input, init) {
+			if (typeof input === "string") {
+				var busted = bustUrl(input);
+				if (busted !== input) {
+					return origFetch(busted, init);
+				}
+			} else if (input && typeof input.url === "string") {
+				var bustedReq = bustUrl(input.url);
+				if (bustedReq !== input.url) {
+					return origFetch(new Request(bustedReq, input), init);
+				}
+			}
+			return origFetch(input, init);
+		};
+	}
+	if (typeof XMLHttpRequest !== "undefined" && XMLHttpRequest.prototype && XMLHttpRequest.prototype.open) {
+		var origOpen = XMLHttpRequest.prototype.open;
+		XMLHttpRequest.prototype.open = function (method, url) {
+			var args = Array.prototype.slice.call(arguments);
+			if (typeof url === "string") args[1] = bustUrl(url);
+			return origOpen.apply(this, args);
+		};
+	}
+	if ("serviceWorker" in navigator) {
+		navigator.serviceWorker.getRegistrations().then(function (regs) {
+			for (var i = 0; i < regs.length; i++) {
+				regs[i].unregister();
+			}
+		}).catch(function () {});
+	}
+})();
+	</script>
+	<script src="index.js?v=d02f1aa_122432"></script>
+	<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":37916156,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_THREADS_ENABLED = false;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const loaderEl = document.getElementById('emped-loader');
+	const canvasEl = document.getElementById('canvas');
+	const stageTextEl = document.getElementById('stage-status-text');
+	const pctEl = document.getElementById('progress-pct');
+	const fillEl = document.getElementById('progress-fill');
+	const bytesEl = document.getElementById('metric-bytes');
+	const speedEl = document.getElementById('metric-speed');
+	const etaEl = document.getElementById('metric-eta');
+	const errorPanel = document.getElementById('error-panel');
+	const errorTitleEl = document.getElementById('error-title');
+	const errorDescEl = document.getElementById('error-desc');
+	const errorTechEl = document.getElementById('error-tech');
+
+	const pillDownload = document.getElementById('pill-download');
+	const pillEngine = document.getElementById('pill-engine');
+	const pillShaders = document.getElementById('pill-shaders');
+	const dotDownload = document.getElementById('dot-download');
+	const dotEngine = document.getElementById('dot-engine');
+	const dotShaders = document.getElementById('dot-shaders');
+
+	const fileSizes = (GODOT_CONFIG && GODOT_CONFIG.fileSizes) ? Object.values(GODOT_CONFIG.fileSizes) : [];
+	const configTotalBytes = fileSizes.reduce(function (acc, val) {
+		return acc + (Number(val) || 0);
+	}, 0);
+	const initialTotalMb = configTotalBytes > 0 ? (configTotalBytes / 1000000).toFixed(1) : '57.5';
+	bytesEl.textContent = '0.0 MB / ' + initialTotalMb + ' MB';
+
+	let bootFinished = false;
+	let hasError = false;
+	let currentStage = 'download';
+	let maxPctShown = 0;
+	let maxShaderDone = 0;
+
+	const downloadStartMs = performance.now();
+	let lastSampleMs = downloadStartMs;
+	let lastSampleBytes = 0;
+	let latestCurrentBytes = 0;
+	let latestTotalBytes = configTotalBytes;
+	let emaBytesPerSec = 0;
+	let safetyHideTimer = null;
+
+	function setPillState(pill, dot, state, numText) {
+		pill.classList.remove('is-active', 'is-done');
+		if (state === 'active') {
+			pill.classList.add('is-active');
+			dot.textContent = numText;
+		} else if (state === 'done') {
+			pill.classList.add('is-done');
+			dot.textContent = '✓';
+		} else {
+			dot.textContent = numText;
+		}
+	}
+
+	function setProgressPct(pct) {
+		const clamped = Math.max(maxPctShown, Math.min(100, Math.round(pct)));
+		maxPctShown = clamped;
+		pctEl.textContent = clamped + '%';
+		fillEl.style.width = clamped + '%';
+	}
+
+	function formatSpeed(bps) {
+		if (!bps || bps <= 0) {
+			return '측정 중...';
+		}
+		if (bps >= 1000000) {
+			return (bps / 1000000).toFixed(1) + ' MB/s';
+		}
+		return Math.max(1, Math.round(bps / 1000)) + ' KB/s';
+	}
+
+	function formatEta(remainingBytes, bps) {
+		if (!bps || bps < 1000 || remainingBytes <= 0) {
+			return '예상 남은 시간: 계산 중...';
+		}
+		const sec = Math.ceil(remainingBytes / bps);
+		if (sec <= 1) {
+			return '예상 남은 시간: 약 1초';
+		}
+		if (sec < 60) {
+			return '예상 남은 시간: 약 ' + sec + '초';
+		}
+		const mins = Math.floor(sec / 60);
+		const remSec = sec % 60;
+		return '예상 남은 시간: 약 ' + mins + '분 ' + remSec + '초';
+	}
+
+	function applyStage(stage, done, total) {
+		if (bootFinished || hasError) {
+			return;
+		}
+		currentStage = stage;
+		if (stage === 'download') {
+			setPillState(pillDownload, dotDownload, 'active', '1');
+			setPillState(pillEngine, dotEngine, 'pending', '2');
+			setPillState(pillShaders, dotShaders, 'pending', '3');
+		} else if (stage === 'engine') {
+			setPillState(pillDownload, dotDownload, 'done', '1');
+			setPillState(pillEngine, dotEngine, 'active', '2');
+			setPillState(pillShaders, dotShaders, 'pending', '3');
+			stageTextEl.textContent = '거의 완료! WebGL2 엔진 기동 중...';
+			etaEl.textContent = '거의 완료! 엔진 기동 중...';
+			setProgressPct(Math.max(maxPctShown, 82));
+		} else if (stage === 'shaders') {
+			setPillState(pillDownload, dotDownload, 'done', '1');
+			setPillState(pillEngine, dotEngine, 'done', '2');
+			setPillState(pillShaders, dotShaders, 'active', '3');
+			const safeTotal = (total && total > 0) ? total : 26;
+			let safeDone = Math.max(0, Math.min(safeTotal, Number(done) || 0));
+			if (safeDone < maxShaderDone) {
+				safeDone = maxShaderDone;
+			} else {
+				maxShaderDone = safeDone;
+			}
+			stageTextEl.textContent = '3D 셰이더 준비 중 (' + safeDone + '/' + safeTotal + ')';
+			etaEl.textContent = safeDone >= safeTotal ? '곧 아레나에 입장합니다!' : '예상 남은 시간: 약 1초';
+			const ratio = safeDone / safeTotal;
+			setProgressPct(88 + ratio * 12);
+		}
+	}
+
+	function finishBoot() {
+		if (bootFinished || hasError) {
+			return;
+		}
+		bootFinished = true;
+		if (safetyHideTimer) {
+			clearTimeout(safetyHideTimer);
+			safetyHideTimer = null;
+		}
+		setPillState(pillDownload, dotDownload, 'done', '1');
+		setPillState(pillEngine, dotEngine, 'done', '2');
+		setPillState(pillShaders, dotShaders, 'done', '3');
+		stageTextEl.textContent = '전투 준비 완료! 아레나로 입장합니다.';
+		etaEl.textContent = '로딩 완료!';
+		setProgressPct(100);
+		loaderEl.classList.add('is-fading');
+		setTimeout(function () {
+			if (loaderEl && loaderEl.parentNode) {
+				loaderEl.remove();
+			}
+			if (canvasEl && typeof canvasEl.focus === 'function') {
+				canvasEl.focus();
+			}
+		}, 320);
+	}
+
+	window.__empedSetStage = applyStage;
+	window.__empedFinishBoot = finishBoot;
+
+	function showError(title, desc, techDetail) {
+		hasError = true;
+		if (safetyHideTimer) {
+			clearTimeout(safetyHideTimer);
+			safetyHideTimer = null;
+		}
+		if (loaderEl) {
+			loaderEl.classList.remove('is-fading');
+			if (!loaderEl.parentNode) {
+				document.body.appendChild(loaderEl);
+			}
+		}
+		if (bootFinished) {
+			const progSec = document.getElementById('progress-section');
+			if (progSec) {
+				progSec.style.display = 'none';
+			}
+		}
+		errorTitleEl.textContent = title;
+		errorDescEl.textContent = desc;
+		errorTechEl.textContent = techDetail ? ('상세: ' + techDetail) : '';
+		errorPanel.classList.add('is-visible');
+	}
+
+	function translateFailure(rawMsg) {
+		const msg = String(rawMsg || 'Unknown error');
+		const lower = msg.toLowerCase();
+		if (lower.includes('webgl') || lower.includes('context')) {
+			return {
+				title: 'WebGL2 그래픽을 시작할 수 없습니다',
+				desc: '브라우저에서 WebGL2 또는 하드웨어 가속이 비활성화되어 있거나 GPU 컨텍스트가 중단되었습니다. 브라우저 설정에서 하드웨어 가속을 켠 뒤 다시 시도해 주세요.'
+			};
+		}
+		if (lower.includes('memory') || lower.includes('out of memory') || lower.includes('oom') || lower.includes('alloc')) {
+			return {
+				title: '브라우저 메모리가 부족합니다',
+				desc: '실행에 필요한 WebAssembly 메모리를 확보하지 못했습니다. 다른 브라우저 탭을 정리한 뒤 새로고침으로 다시 시도해 주세요.'
+			};
+		}
+		if (lower.includes('fetch') || lower.includes('network') || lower.includes('failed to load')) {
+			return {
+				title: '게임 데이터 다운로드에 실패했습니다',
+				desc: '네트워크 연결이 일시적으로 끊겼거나 파일 응답이 지연되었습니다. 인터넷 상태를 확인 후 새로고침으로 재시도해 주세요.'
+			};
+		}
+		return {
+			title: '게임 실행 중 오류가 발생했습니다',
+			desc: '웹 엔진 초기화 중 예기치 않은 문제가 발생했습니다. 아래 버튼을 눌러 새로고침해 주세요.'
+		};
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		let raw = 'An unknown error occurred.';
+		if (err instanceof Error) {
+			raw = err.message || err.name || raw;
+		} else if (typeof err === 'string') {
+			raw = err;
+		}
+		const mapped = translateFailure(raw);
+		showError(mapped.title, mapped.desc, raw);
+	}
+
+	if (canvasEl) {
+		canvasEl.addEventListener('webglcontextlost', function (ev) {
+			ev.preventDefault();
+			showError(
+				'WebGL2 그래픽 컨텍스트가 중단되었습니다',
+				'모바일 절전, 백그라운드 전환 또는 GPU 메모리 부족으로 화면 연결이 일시 끊어졌습니다. 아래 새로고침 버튼으로 즉시 복구할 수 있습니다.',
+				'webglcontextlost'
+			);
+		}, false);
+	}
+
+	window.addEventListener('error', function (ev) {
+		if (!bootFinished && !hasError && ev && ev.message) {
+			displayFailureNotice(ev.error || ev.message);
+		}
+	});
+
+	window.addEventListener('unhandledrejection', function (ev) {
+		if (!bootFinished && !hasError && ev && ev.reason) {
+			displayFailureNotice(ev.reason);
+		}
+	});
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			let serviceWorkerRegistrationPromise;
+			try {
+				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
+			} catch (err) {
+				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+			}
+			Promise.race([
+				serviceWorkerRegistrationPromise.then(function (registration) {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(function () {
+					return engine.installServiceWorker();
+				}),
+				new Promise(function (resolve) {
+					setTimeout(function () { resolve(); }, 2000);
+				}),
+			]).then(function () {
+				window.location.reload();
+			}).catch(function (err) {
+				console.error('Error while registering service worker:', err);
+				showError(
+					'브라우저 필수 기능이 지원되지 않습니다',
+					'이 브라우저 환경에서는 HeroCraft WebGL2 실행에 필요한 기능이 누락되었습니다. Chrome, Edge 또는 최신 Safari로 접속해 주세요.',
+					missing.join(', ')
+				);
+			});
+		} else {
+			showError(
+				'브라우저 필수 기능이 지원되지 않습니다',
+				'이 브라우저 환경에서는 WebGL2 / WebAssembly 등 필수 그래픽 기능이 비활성화되어 있습니다. 최신 Chrome 또는 Edge에서 하드웨어 가속을 활성화해 주세요.',
+				missing.join(', ')
+			);
+		}
+		return;
+	}
+
+	const tickTimer = setInterval(function () {
+		if (bootFinished || hasError || currentStage !== 'download') {
+			return;
+		}
+		if (latestCurrentBytes > 0 && emaBytesPerSec > 0 && latestTotalBytes > latestCurrentBytes) {
+			etaEl.textContent = formatEta(latestTotalBytes - latestCurrentBytes, emaBytesPerSec);
+		}
+	}, 250);
+
+	engine.startGame({
+		'onProgress': function (current, total) {
+			if (bootFinished || hasError) {
+				return;
+			}
+			const now = performance.now();
+			const effTotal = (total && total > 0) ? Math.max(total, configTotalBytes) : configTotalBytes;
+			latestTotalBytes = effTotal;
+			latestCurrentBytes = effTotal > 0 ? Math.min(current, effTotal) : current;
+
+			const dtSec = (now - lastSampleMs) / 1000.0;
+			if (current > lastSampleBytes && dtSec >= 0.12) {
+				const instSpeed = (current - lastSampleBytes) / dtSec;
+				emaBytesPerSec = emaBytesPerSec === 0 ? instSpeed : (emaBytesPerSec * 0.72 + instSpeed * 0.28);
+				lastSampleMs = now;
+				lastSampleBytes = current;
+			} else if (emaBytesPerSec === 0 && current > 0) {
+				const totalSec = Math.max(0.15, (now - downloadStartMs) / 1000.0);
+				emaBytesPerSec = current / totalSec;
+			}
+
+			const curMb = (latestCurrentBytes / 1000000).toFixed(1);
+			const totMb = effTotal > 0 ? (effTotal / 1000000).toFixed(1) : '57.5';
+			bytesEl.textContent = curMb + ' MB / ' + totMb + ' MB';
+			speedEl.textContent = formatSpeed(emaBytesPerSec);
+
+			if (effTotal > 0) {
+				const ratio = Math.min(1.0, latestCurrentBytes / effTotal);
+				if (ratio >= 0.995) {
+					applyStage('engine', effTotal, effTotal);
+				} else {
+					applyStage('download', latestCurrentBytes, effTotal);
+					stageTextEl.textContent = '게임 데이터 다운로드 중...';
+					setProgressPct(ratio * 76);
+					etaEl.textContent = formatEta(effTotal - latestCurrentBytes, emaBytesPerSec);
+				}
+			} else {
+				stageTextEl.textContent = '게임 데이터 다운로드 중...';
+			}
+		},
+	}).then(function () {
+		clearInterval(tickTimer);
+		if (bootFinished || hasError) {
+			return;
+		}
+		if (latestTotalBytes > 0) {
+			const totMb = (latestTotalBytes / 1000000).toFixed(1);
+			bytesEl.textContent = totMb + ' MB / ' + totMb + ' MB';
+		}
+		applyStage('shaders', 0, 26);
+		// Safety fallback so overlay can never get stuck if shader callback is skipped
+		safetyHideTimer = setTimeout(function () {
+			finishBoot();
+		}, 12000);
+	}, function (err) {
+		clearInterval(tickTimer);
+		displayFailureNotice(err);
+	});
+}());
+	</script>
+</body>
+</html>
+
